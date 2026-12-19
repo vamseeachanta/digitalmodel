@@ -11,6 +11,8 @@ Hand values (mm), worked independently of the module code:
   pi/4 * ((10000 - 900) * 20 + (3600 - 900) * 50) = pi/4 * 317000 = 248971.218
 - padeye, width 200, hole height 150, t 30, hole 60, no cheeks:
   (200 * 150 + pi * 100^2 / 2 - pi * 900) * 30 = (30000 + 15707.963 - 2827.433) * 30 = 1286415.927
+- pipe run, OD 10, bore 8, corners (100, 0, 0) with bend radius 20 and (100, 80, 0) as a mitre, end
+  (100, 80, 60): centreline 80 + 10 * pi + 60 + 60 = 200 + 10 * pi, area pi/4 * (100 - 64) = 9 * pi
 - pin, weld neck flange and clamp segment: worked in the comments beside their entries.
 """
 
@@ -56,6 +58,11 @@ _S = 0.5 * (25 * math.sqrt(180 ** 2 - 625) + 180 ** 2 * math.asin(25 / 180)) - 1
 HAND["clamp_segment"] = (
     dict(inner_d=300, outer_d=360, length=150, lug_width=60, lug_thickness=25),
     (math.pi / 2 * (180 ** 2 - 150 ** 2) + 2 * (90 * 25 - _S)) * 150,
+)
+
+HAND["pipe_run"] = (
+    dict(od=10, bore=8, points=[(0, 0, 0), (100, 0, 0), (100, 80, 0), (100, 80, 60)], bend_radii=[20, 0]),
+    9 * math.pi * (200 + 10 * math.pi),
 )
 
 
@@ -159,3 +166,31 @@ def test_countersink_and_tip_chamfer_hand_values():
 
     assert generate("hex_nut", **nut).volume == pytest.approx(plain - 2 * 117 * math.pi, rel=1e-6)
     assert generate("hex_bolt", **bolt).volume == pytest.approx(hand, rel=1e-6)
+
+
+@pytest.mark.parametrize("points,radii,length", [
+    ([(0, 0, 0), (0, 0, 50)], 0, 50),                                          # straight bar
+    ([(0, 0, 0), (30, 0, 0), (30, 30, 0)], 30, 15 * math.pi),                  # elbow only, no straight
+    ([(0, 0, 0), (60, 0, 0), (60, 40, 0), (0, 40, 0)], 20, 40 + 20 * math.pi + 40),  # U-bend as two corners
+])
+def test_pipe_run_length_and_solid(points, radii, length):
+    v = expected_volume("pipe_run", od=6, points=points, bend_radii=radii)
+    assert v == pytest.approx(math.pi * 9 * length, rel=1e-12)
+    pytest.importorskip("build123d")
+    from digitalmodel.cad.generators import generate
+
+    solid = generate("pipe_run", od=6, points=points, bend_radii=radii)
+    assert solid.is_valid
+    assert solid.volume == pytest.approx(v, rel=1e-6)
+
+
+@pytest.mark.parametrize("kw", [
+    dict(points=[(0, 0, 0)]),
+    dict(points=[(0, 0, 0), (0, 0, 0)]),
+    dict(points=[(0, 0, 0), (10, 0, 0), (10, 10, 0)], bend_radii=20),          # bend longer than its legs
+    dict(points=[(0, 0, 0), (10, 0, 0), (0, 0, 0)], bend_radii=1),             # folds back on itself
+    dict(points=[(0, 0, 0), (10, 0, 0), (10, 10, 0)], bend_radii=[1, 1]),      # one radius too many
+])
+def test_pipe_run_refuses_impossible_paths(kw):
+    with pytest.raises(ValueError):
+        expected_volume("pipe_run", od=2, **kw)

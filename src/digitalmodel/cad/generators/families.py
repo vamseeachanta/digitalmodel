@@ -384,6 +384,88 @@ def clamp_segment_volume(inner_d, outer_d, length, lug_width, lug_thickness, bol
     return area * length - holes
 
 
+# ---------------------------------------------------------------- pipe runs
+
+
+def _pipe_path(points, bend_radii):
+    """Centreline of a pipe run: [("line", p, q)] and [("arc", p, q, tangent, radius, angle)] pieces.
+
+    Each corner is a tangent arc of its bend radius, or a mitre when the radius is 0.
+    """
+    pts = [tuple(float(c) for c in p) for p in points]
+    if len(pts) < 2:
+        raise ValueError("a pipe run needs at least 2 points")
+    n = len(pts) - 2
+    radii = [float(bend_radii)] * n if isinstance(bend_radii, (int, float)) else [float(r) for r in bend_radii]
+    if len(radii) != n:
+        raise ValueError(f"{n} corners but {len(radii)} bend radii")
+
+    def along(p, d, s):
+        return tuple(a + b * s for a, b in zip(p, d))
+
+    size = max(math.dist(pts[0], p) for p in pts)
+    dirs, lens = [], []
+    for p, q in zip(pts, pts[1:]):
+        length = math.dist(p, q)
+        if length <= 1e-9 * size:
+            raise ValueError("two consecutive points coincide")
+        lens.append(length)
+        dirs.append(tuple((b - a) / length for a, b in zip(p, q)))
+    out, at, used = [], pts[0], 0.0  # used = length of this leg taken by the previous bend
+    for k, r in enumerate(radii):
+        cos = max(-1.0, min(1.0, sum(a * b for a, b in zip(dirs[k], dirs[k + 1]))))
+        angle = math.acos(cos)
+        if angle > math.pi - 1e-6:
+            raise ValueError("a corner turns back on itself; use two corners for a U-bend")
+        t = r * math.tan(angle / 2)
+        straight = lens[k] - used - t
+        if straight < -1e-6 * size:
+            raise ValueError(f"the bends at both ends of leg {k + 1} do not fit in its length")
+        corner = pts[k + 1]
+        start, end = along(corner, dirs[k], -t), along(corner, dirs[k + 1], t)
+        if straight > 1e-7 * size:
+            out.append(("line", at, start))
+        if t > 0:
+            out.append(("arc", start, end, dirs[k], r, angle))
+        at, used = end, t
+    straight = lens[-1] - used
+    if straight < -1e-6 * size:
+        raise ValueError("the last bend does not fit in its leg")
+    if straight > 1e-7 * size:
+        out.append(("line", at, pts[-1]))
+    return out, dirs[0]
+
+
+def pipe_run(od, points, bore=0.0, bend_radii=0.0):
+    """Round pipe, tube or bar along a path of centreline points.
+
+    bend_radii: centreline radius at each corner (one value for all, or a list); 0 makes a mitre.
+    The ends are cut square. A U-bend needs two corners.
+    """
+    if not 0 <= bore < od:
+        raise ValueError("bore must be at least 0 and smaller than od")
+    b = _b3d()
+    pieces, first = _pipe_path(points, bend_radii)
+    edges, at = [], pieces[0][1]
+    for pc in pieces:  # chained, so that neighbouring edges share their end point exactly
+        if pc[0] == "line":
+            edges.append(b.Edge.make_line(at, pc[2]))
+        else:
+            edges.append(b.Edge.make_tangent_arc(at, pc[3], pc[2]))
+        at = pc[2]
+    plane = b.Plane(origin=pieces[0][1], z_dir=first)
+    inner = [b.Wire.make_circle(bore / 2, plane)] if bore > 0 else []
+    face = b.Face(b.Wire.make_circle(od / 2, plane), inner)
+    return b.sweep(face, path=b.Wire(edges), transition=b.Transition.RIGHT)
+
+
+def pipe_run_volume(od, points, bore=0.0, bend_radii=0.0):
+    """Section area times centreline length. Exact for bends (Pappus) and for mitres (cut on the bisector)."""
+    pieces, _ = _pipe_path(points, bend_radii)
+    length = sum(math.dist(p[1], p[2]) if p[0] == "line" else p[4] * p[5] for p in pieces)
+    return math.pi / 4 * (od ** 2 - bore ** 2) * length
+
+
 # ---------------------------------------------------------------- registry
 
 GENERATORS = {
@@ -397,6 +479,7 @@ GENERATORS = {
     "stepped_hub": (stepped_hub, stepped_hub_volume),
     "padeye": (padeye, padeye_volume),
     "clamp_segment": (clamp_segment, clamp_segment_volume),
+    "pipe_run": (pipe_run, pipe_run_volume),
 }
 
 
