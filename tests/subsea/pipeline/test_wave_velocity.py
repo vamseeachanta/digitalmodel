@@ -93,6 +93,48 @@ def test_mcp_worked_case_5056():
     assert 2.0 * math.pi / k < deep_water_length  # finite depth shortens L
 
 
+@pytest.mark.parametrize(
+    "omega,depth,kwargs,name",
+    [
+        (np.array([]), 50.0, {}, "omega"),
+        (np.array([0.0]), 50.0, {}, "omega"),
+        (np.array([-0.5]), 50.0, {}, "omega"),
+        (np.array([0.5, np.nan]), 50.0, {}, "omega"),
+        (np.array([np.inf]), 50.0, {}, "omega"),
+        (np.array(["a"]), 50.0, {}, "omega"),
+        (np.array([0.5]), 0.0, {}, "depth"),
+        (np.array([0.5]), -10.0, {}, "depth"),
+        (np.array([0.5]), math.nan, {}, "depth"),
+        (np.array([0.5]), math.inf, {}, "depth"),
+        (np.array([0.5]), True, {}, "depth"),
+        (np.array([0.5]), "50", {}, "depth"),
+        (np.array([0.5]), 50.0, {"tol": 0.0}, "tol"),
+        (np.array([0.5]), 50.0, {"tol": math.nan}, "tol"),
+        (np.array([0.5]), 50.0, {"max_iter": -1}, "max_iter"),
+        (np.array([0.5]), 50.0, {"max_iter": 2.5}, "max_iter"),
+        (np.array([0.5]), 50.0, {"max_iter": True}, "max_iter"),
+    ],
+)
+def test_dispersion_rejects_out_of_range_input(omega, depth, kwargs, name):
+    """Out-of-range input raises ValueError naming the input (#5056).
+
+    k and L are undefined at omega = 0 or h <= 0; these are domain checks,
+    not limits from a standard.
+    """
+    with pytest.raises(ValueError, match=rf"^{name} "):
+        solve_dispersion(omega, depth, **kwargs)
+
+
+def test_dispersion_accepts_scalar_list_and_integer_depth():
+    """The stable signature still accepts array-likes and integer depth."""
+    omega = 2.0 * math.pi / 10.0
+    expected = solve_dispersion(np.array([omega]), 50.0)
+    assert solve_dispersion([omega], 50)[0] == pytest.approx(expected[0], rel=1e-14)
+    assert float(solve_dispersion(omega, np.int64(50))) == pytest.approx(
+        expected[0], rel=1e-14
+    )
+
+
 @pytest.mark.parametrize("iterations", [0, 1])
 @pytest.mark.xfail(
     strict=True,
