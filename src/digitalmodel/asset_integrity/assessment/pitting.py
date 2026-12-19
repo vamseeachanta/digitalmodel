@@ -527,7 +527,9 @@ def assess_pitting_level2_equivalent_lta(
 
     The mean-wall representation is not established when the deepest net
     ligament ratio is below ``rt_min`` (``pitting.deep_ligament``) or the pit
-    depths are nonuniform (``pitting.nonuniform_depth``).  Either flag is
+    depths are nonuniform (``pitting.nonuniform_depth``), and the
+    equivalent-LTA length is not established when the axial pitch is assumed
+    (``pitting.row_spacing_assumed``, #3279 A20).  Any of these flags is
     raised and a favourable equivalent-LTA verdict is withheld as
     ``NOT_EVALUATED`` (the numeric RSF is kept for reference only); a failing
     verdict is retained (#3279 A19).
@@ -583,13 +585,15 @@ def assess_pitting_level2_equivalent_lta(
         row_spacing_in=c.row_spacing_in,
     )
     result = engine.evaluate(eq_grid)
+
+    representation = []
+    # An assumed axial pitch sets the equivalent-LTA length; an ACCEPT built
+    # on it is withheld like the other representation flags (#3279 A20).
     if c.row_spacing_source == "assumed_unit_spacing":
-        result["applicability"] = merge(result.get("applicability"), flagged(
+        representation.append(flagged(
             "pitting.row_spacing_assumed",
             "Axial pitch is assumed; supply row_spacing_in or physical index spacing.",
         ))
-
-    representation = []
     if net_min / c.nominal_wt_in < rt_min:
         representation.append(flagged(
             "pitting.deep_ligament",

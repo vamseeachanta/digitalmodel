@@ -46,7 +46,7 @@ combined axial+circumferential stress). See the validation doc
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional, Sequence
 
 import numpy as np
@@ -218,6 +218,28 @@ def project_grid(
     raise ValueError(f"projection must be one of {_PROJECTIONS}, got {projection!r}.")
 
 
+def _gate_on_raw_grid(
+    result: CorrodedPipeResult,
+    raw_applicability: Applicability,
+    maop_psi: Optional[float],
+) -> CorrodedPipeResult:
+    """#3279 A43: no numeric pass when the deepest raw cell is outside range.
+
+    Projection (area weighting) can bring the profile inside the depth range
+    while a supplied cell is outside it. A numeric failure is preserved; a
+    numeric pass becomes ``None`` (not evaluated). The projected-profile
+    ``applicability`` record of the embedded result is left unchanged.
+    """
+    if raw_applicability.ok or maop_psi is None or result.acceptable is not True:
+        return result
+    details = {
+        **result.details,
+        "acceptance_status": "not_evaluated_outside_applicability",
+        "acceptance_gated_by": "raw_grid_applicability",
+    }
+    return replace(result, acceptable=None, details=details)
+
+
 def rstreng_2d_river_bottom(
     D: float,
     t: float,
@@ -254,6 +276,9 @@ def rstreng_2d_river_bottom(
         axial segment, raw-grid and projected-profile qualification, and the
         full 1D RSTRENG result. ``within_applicability`` retains its legacy
         projected-profile meaning; use ``applicability`` for decisions.
+        ``result.acceptable`` is ``None`` (never ``True``) when the deepest
+        raw grid cell is outside the depth range, even if the projected
+        profile is inside it; a numeric failure stays ``False`` (#3279 A43).
     """
     if projection not in _PROJECTIONS:
         raise ValueError(
@@ -300,6 +325,7 @@ def rstreng_2d_river_bottom(
         raw_max_dt, _B31G_MAX_DT, flag=RAW_DEPTH_FLAG,
         quantity="raw grid max(d)/t", method="ASME B31G raw-measurement",
     )
+    result = _gate_on_raw_grid(result, raw_applicability, maop_psi)
 
     assessment = RiverBottom2DResult(
         projection_rule=projection,

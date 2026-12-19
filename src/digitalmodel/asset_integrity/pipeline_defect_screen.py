@@ -141,6 +141,9 @@ def _decision(rows, applicability):
     decision.pop("rsf_a")
     decision["remaining_life_yr"] = None
     if not applicability.ok:
+        failed = [row for row in rows if row["applicability"]["ok"] and row["margin"] < 1]
+        if failed:
+            return _flagged_with_known_failure(rows, failed, applicability, decision)
         decision["demand_limits_psi"] = None
         decision["governing_criterion"] = (
             "A fitness verdict is not established; engineering review required. "
@@ -158,11 +161,7 @@ def _decision(rows, applicability):
     if decision["verdict"] == "DERATE":
         pressure_failed = any(row["margin"] < 1 for row in rows[:-1])
         axial_failed = rows[-1]["margin"] < 1
-        decision["action"] = (
-            "REDUCE PRESSURE AND AXIAL STRESS"
-            if pressure_failed and axial_failed
-            else "RE_RATE" if pressure_failed else "REDUCE AXIAL STRESS"
-        )
+        decision["action"] = _reduce_action(pressure_failed, axial_failed)
         criterion = (
             f"Demand exceeds allowable: pressure limit={pressure:.3f} psi; "
             f"axial membrane stress limit={axial:.3f} psi. "
@@ -171,6 +170,60 @@ def _decision(rows, applicability):
     decision["governing_criterion"] = (
         f"{governing['method']}: allowable/demand={governing['margin']:.3f}; "
         + criterion
+    )
+    return governing["method"], decision
+
+
+def _reduce_action(pressure_failed, axial_failed):
+    return (
+        "REDUCE PRESSURE AND AXIAL STRESS"
+        if pressure_failed and axial_failed
+        else "RE_RATE" if pressure_failed else "REDUCE AXIAL STRESS"
+    )
+
+
+def _flagged_with_known_failure(rows, failed, applicability, decision):
+    """Retain an unflagged allowable/demand < 1 when other methods are flagged.
+
+    A flagged method is not evaluated; it cannot replace a failure that an
+    unflagged method established (#3279 A15).
+    """
+    governing = min(failed, key=lambda row: row["margin"])
+    pressure_rows = [row for row in rows[:-1] if row["applicability"]["ok"]]
+    axial_row = rows[-1]
+    pressure_failed = any(row in failed for row in rows[:-1])
+    axial_failed = axial_row in failed
+    pressure = (
+        min(row["allowable_pressure_psi"] for row in pressure_rows)
+        if pressure_rows
+        else None
+    )
+    axial = (
+        axial_row["allowable_axial_stress_psi"]
+        if axial_row["applicability"]["ok"]
+        else None
+    )
+    decision.update(
+        verdict="DERATE",
+        action=_reduce_action(pressure_failed, axial_failed),
+        margin=governing["margin"],
+        demand_limits_psi=dict(pressure=pressure, axial_membrane_stress=axial),
+    )
+    exceeded = "; ".join(
+        f"{row['method']}: allowable/demand={row['margin']:.3f} "
+        f"(allowable={row['allowable_axial_stress_psi'] if row is axial_row else row['allowable_pressure_psi']:.3f} psi, "
+        f"demand={row['demand_psi']:.3f} psi)"
+        for row in failed
+    )
+    not_evaluated = ", ".join(
+        row["method"] for row in rows if not row["applicability"]["ok"]
+    )
+    decision["governing_criterion"] = (
+        f"Demand exceeds allowable in unflagged method(s): {exceeded}. "
+        "Reduce each exceeded demand to its limit. "
+        f"Not evaluated (applicability flags): {not_evaluated}; "
+        "a fitness verdict for those checks is not established; engineering "
+        "review required. " + "; ".join(applicability.notes)
     )
     return governing["method"], decision
 
