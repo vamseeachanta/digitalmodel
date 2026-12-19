@@ -17,6 +17,17 @@ procurement year 2024). The rates sit in the case file under
 `cost_bases.quantities`. The package's monopile, transition piece, cable and
 vessel rates equal those the reference case cites from ORBIT commit ed8f76cb.
 
+Installation in the same basis (all read 19 Dec 2026):
+
+| Item | Value | Money year | Source |
+|---|---|---|---|
+| Heavy feeder; scour protection vessel | 147,239; 149,907 USD/day | 2024 USD | ORBIT 1.3.1 `library/vessels/`, `ORBIT/core/defaults/costs_by_procurement_year.csv` |
+| Onshore substation construction | 5,214,158 USD each (HVAC) | 2024 USD | ORBIT 1.3.1 `common_costs.yaml` `onshore_construction_rate` |
+| Labour | 46.50 USD per hour worked | December 2023 | BLS, Employer Costs for Employee Compensation, USDL-24-0485, 13 Mar 2024, Table 4, construction, total compensation: https://www.bls.gov/news.release/archives/ecec_03132024.htm |
+| Full-time year | 2,080 h | - | BLS, Occupational Employment and Wage Statistics: https://www.bls.gov/oes/2023/may/oes499081.htm |
+| Crew sizes, onshore progress rates, landfall weeks | 25 port workers; 20 per onshore crew; 35 m/day; 2 + 6 per conduit + 1 weeks | - | Vineyard Northeast COP Appendix II-A (March 2024), Tables 2.2-10 and 2.2-11: https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf |
+| Comparison breakdown | 112, 172, 226, 305, 15 USD/kW (830) | 2023 USD | NREL/PR-5000-91775, slides 37 and 65: https://www.osti.gov/servlets/purl/2479271 |
+
 ## Processing of the NDBC file
 
 - Missing value codes (99, 999, 9999) removed; missing fields stay empty.

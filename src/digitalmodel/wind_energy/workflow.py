@@ -34,13 +34,21 @@ import yaml
 from . import atmosphere, resource
 from .costing import (
     capital_cost,
+    crew_costs,
+    installation_comparison,
     lcoe_discounted,
     lcoe_fcr,
     offshore_substation,
     port_months,
     string_cable_length_km,
 )
-from .installation import Operation, fill_short_gaps, simulate_operation
+from .installation import (
+    Operation,
+    fill_short_gaps,
+    scour_port_hours_per_pile,
+    scour_rock_mass_t,
+    simulate_operation,
+)
 from .monopile import SupportInputs, WindLoadInputs, arany_wind_cases, size_monopile
 from .power_curve import DATA_DIR, HOURS_PER_YEAR, PowerCurve
 from .wake import farm_table, grid_layout
@@ -186,41 +194,64 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
     hs = fill_short_gaps(met["hs"])
     start = _start_index(met["time"], cfg["installation"]["start_month"])
     campaign, vessel_days = [], {}
+    detailed = "installation_reference" in cfg  # extra keys; the reference output stays as published
     arr = string_cable_length_km(lay, (0.0, 0.0), farm["turbines_per_string"],
                                  farm.get("routing_factor", 1.1))
     export_circuits = math.ceil(cap_mw / cfg["electrical"]["export_circuit_mw"])
-    units = {"turbines": n, "array_cables": n, "export_circuits": export_circuits}
+    rates = cfg["rates"]
+    substation = offshore_substation(cap_mw, rates["substation_design"]) if "substation_design" in rates else None
+    units = {"turbines": n, "array_cables": n, "export_circuits": export_circuits,
+             "offshore_substations": substation["substations"] if substation else 0}
     ends: dict[str, int] = {}
     crane_wind = _hourly_hub_wind(met, ok_w, u_hub / site.get("long_term_factor", 1.0))  # the year's own wind
-    for op in cfg["installation"]["operations"]:
+    for op in cfg["installation"]["operations"] + cfg["installation"].get("additional_operations", []):
         steps = op["steps_hours"]
         if op.get("lay_km_per_h"):  # cable: lay and bury split into chunks
             length = arr["length_km"] / n if op["per"] == "array_cables" else site["export_route_km"]
             lay_h = length / op["lay_km_per_h"]
             chunk = op.get("lay_chunk_hours", 24.0)
             steps = list(steps) + [chunk] * int(lay_h // chunk) + ([lay_h % chunk] if lay_h % chunk else [])
+        port_hours = op.get("port_transit_hours_per_unit", 0.0)
+        rock_t = None
+        if op.get("rock"):  # scour protection: trips follow from the rock mass per pile
+            rock_t = scour_rock_mass_t(pile["diameter_m"], op["rock"])
+            port_hours = scour_port_hours_per_pile(rock_t, op["rock"])
         o = Operation(op["name"], units[op["per"]], steps, op["hs_limit_m"], op["vessel"],
-                      op.get("port_transit_hours_per_unit", 0.0), op.get("wind_limit_ms"))
+                      port_hours, op.get("wind_limit_ms"))
         t0 = ends[op["after"]] if op.get("after") else start
         res = simulate_operation(hs, o, t0, wind=crane_wind)
         res["start_day"] = (t0 - start) / 24.0
         ends[o.name] = t0 + int(round(res["elapsed_days"] * 24))
+        used = {o.vessel: res["elapsed_days"]}
+        for v, extra_h in op.get("support_vessels", {}).items():  # on hire for the operation plus its own trip
+            used[v] = res["elapsed_days"] + extra_h * o.units / 24.0
+        if detailed:
+            res["vessel_days"] = used
+            if rock_t is not None:
+                res["rock_t_per_pile"] = rock_t
         campaign.append(res)
-        vessel_days[o.vessel] = vessel_days.get(o.vessel, 0.0) + res["elapsed_days"]
+        for v, d in used.items():
+            vessel_days[v] = vessel_days.get(v, 0.0) + d
+    programme_days = max(c["start_day"] + c["elapsed_days"] for c in campaign)
 
     # --- 6. cost ----------------------------------------------------------
     q = {"capacity_kw": cap_mw * 1000.0, "n_turbines": n, "monopile_mass_t": pile["mass_t"],
          "tp_mass_t": fd["tp_mass_t"], "array_km": arr["length_km"],
          "export_km": site["export_route_km"], "export_circuits": export_circuits,
          "vessel_days": vessel_days}
-    rates = cfg["rates"]
-    substation = None
-    if "substation_design" in rates:
-        substation = offshore_substation(cap_mw, rates["substation_design"])
+    if substation is not None:
         q["substation_lines"] = substation["lines"]
     port_ops = cfg["installation"].get("port_operations")
     if port_ops:
         q["port_months"] = port_months(campaign, port_ops)
+    if "onshore_substation_usd_each" in rates:  # one onshore per offshore substation, as ORBIT
+        q["onshore_substations"] = substation["substations"]
+    crews = []
+    if "crews" in cfg["installation"]:
+        crews = crew_costs(cfg["installation"]["crews"], programme_days=programme_days,
+                           export_circuits=export_circuits,
+                           operation_days={c["operation"]: c["elapsed_days"] for c in campaign})
+        q["crew_lines"] = crews
     cost = capital_cost(q, rates)
     fin = cfg["finance"]
     net_mwh_per_mw = net_mwh / cap_mw
@@ -263,7 +294,7 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
         "foundation_trials": pile["trials"],
         "installation": {"start_month": cfg["installation"]["start_month"], "campaign": campaign,
                          "mobilisation_days_per_vessel": cfg["rates"].get("mobilisation_days", 0.0),
-                         "programme_days": _r(max(c["start_day"] + c["elapsed_days"] for c in campaign), 1),
+                         "programme_days": _r(programme_days, 1),
                          "vessel_days": {k: _r(v, 1) for k, v in vessel_days.items()}},
         "electrical": {"array": arr, "export_circuits": export_circuits},
         "cost": cost,
@@ -280,6 +311,12 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
         if port_ops:
             out["installation"]["port_operations"] = list(port_ops)
             out["installation"]["port_months"] = _r(q["port_months"], 3)
+        if crews:
+            out["installation"]["crews"] = crews
+        if detailed:
+            ref = cfg["installation_reference"]
+            out["installation"]["comparison"] = installation_comparison(campaign, cost, rates, ref)
+            out["installation"]["not_priced"] = ref["not_priced"]
     return out
 
 
