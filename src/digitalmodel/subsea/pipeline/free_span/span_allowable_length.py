@@ -1,50 +1,54 @@
 """
-DNV RP F105 Section 4.2 Level 1 — Allowable free span length.
+Allowable free span length from the DNV-RP-F105 screening fatigue criteria.
 
-Two complementary Level-1 checks are applied; the controlling (smaller) limit governs:
+Edition: DNV-RP-F105, February 2006. Two screens are solved for the span length L:
 
-1. Static deflection criterion (F105 Sec 4.2 simplified):
-       δ_static = c_bc × W_sub × L⁴ / EI   [uniform load]
-       c_PP = 5/384; c_FF = 1/384; c_FP from the integrated beam polynomial
-       δ_allow  = 0.0225 × D                  [DNV static limit]
-       → L_max_static = (EI × 0.0225 × D / (c_bc × W_sub))^0.25
+1. In-line VIV (Sec. 2.3.3):
+       fn_IL / gamma_IL > Uc / (VR_onset_IL D) x (1 - (L/D)/250) / alpha
+       alpha = max(Uc / (Uc + Uw), 0.6)
+2. Cross-flow VIV (Sec. 2.3.4):
+       fn_CF / gamma_CF > (Uc + Uw) / (VR_onset_CF D)
 
-2. Natural frequency / onset criterion (Uc must not exceed IL onset velocity):
-       fn_min = Uc / (Vr_onset_IL × D)        [minimum fn to avoid IL onset]
-       fn     = C1 / (2π L²) × √(EI/m_e)
-       → L_max_freq = √( C1 × √(EI/m_e) × D × Vr_onset_IL / (2π × Uc) )
+Uc is the 100 year current and Uw the significant 1 year wave induced velocity at
+pipe level. gamma_IL = gamma_CF = 1.4 (Table 2-1). VR_onset_IL = 1.0 / gamma_on_IL,
+the value for a low stability parameter (Sec. 4.3.5); VR_onset_CF follows
+Sec. 4.4.5 with the seabed proximity factor.
 
-3. Axial stability, for a compressive effective axial force only:
-       P_cr = k_bc × EI / L²  (Euler load for the selected supports)
-       → L_max_axial = √( k_bc × EI / |S_eff| ); lengths at or above it buckle.
+The module uses Uc + Uw in place of Uc / alpha. The two are equal for
+alpha >= 0.6; for a wave dominated flow Uc + Uw is larger and gives a shorter
+span. ``wave_fatigue_check_required`` reports where Sec. 2.3.6 asks for a fatigue
+analysis for direct wave action.
 
-Governing limit: the smallest of the three. The onset criterion uses the current
-only. If neither weight, current nor compression bounds the span while a wave
-velocity or sea state is present, no limit is returned: ValueError is raised.
+3. Axial stability, for a compressive effective axial force only: spans at or
+   above the length whose Euler load equals the compression buckle.
+
+The screens calibrate VIV fatigue to a life above 50 years. They are not a strength
+check: Sec. 2.3.1 requires the ULS criterion of Sec. 2.5 in every case.
+
+Sec. 2.2.2 gives one other length: for scour spans with no better data, the
+expected maximum span is the length whose static mid-span deflection is one
+outer diameter. ``expected_scour_span_m`` returns it. It is an estimate of the
+span that can occur, not an allowable span.
 """
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from typing import Callable
 
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_natural_frequency import (
+    _C1,
     _EULER_FACTORS,
     _validate_finite,
     _validate_span_input,
 )
 
-# C1 factors — same as span_natural_frequency
-_C1 = {
-    BoundaryConditionF105.PINNED_PINNED: 9.87,
-    BoundaryConditionF105.FIXED_FIXED: 22.4,
-    BoundaryConditionF105.FIXED_PINNED: 15.42,
-}
+# Reduced onset velocity for a stability parameter below 0.4 (Sec. 4.3.5), the lowest value.
+_VR_ONSET_IL_DEFAULT: float = 1.0
 
-# Static deflection allowable: δ_allow = _DELTA_FACTOR × D  (F105 Sec 4.2)
-_DELTA_FACTOR: float = 0.0225
-
-# IL onset Ks threshold — use Ks=0 (most conservative: Vr_onset=1.0)
-_VR_ONSET_IL_DEFAULT: float = 1.0  # conservative; no Ks correction
+# Divisor of L/D in the in-line screen (Sec. 2.3.3).
+_LD_DIVISOR: float = 250.0
 
 _TWO_PI = 2.0 * math.pi
 
@@ -62,16 +66,70 @@ _STATIC_COEFFICIENT = {
     ),
 }
 
+CRITERION_IN_LINE = "in-line VIV screen, DNV-RP-F105 (2006) Sec. 2.3.3"
+CRITERION_CROSS_FLOW = "cross-flow VIV screen, DNV-RP-F105 (2006) Sec. 2.3.4"
+CRITERION_AXIAL = "axial stability (Euler load)"
+CRITERION_NONE = "none: no flow velocity and no effective compression"
+
+
+@dataclass(frozen=True)
+class SpanLimits:
+    """Span limits [m]; ``math.inf`` where a criterion gives no limit."""
+
+    in_line_m: float
+    cross_flow_m: float
+    axial_m: float
+
+    @property
+    def allowable_m(self) -> float:
+        """The smallest of the three lengths."""
+        return min(self.in_line_m, self.cross_flow_m, self.axial_m)
+
+    @property
+    def criterion(self) -> str:
+        """Name of the criterion that gives ``allowable_m``."""
+        if math.isinf(self.allowable_m):
+            return CRITERION_NONE
+        return {
+            self.axial_m: CRITERION_AXIAL,
+            self.cross_flow_m: CRITERION_CROSS_FLOW,
+            self.in_line_m: CRITERION_IN_LINE,
+        }[self.allowable_m]
+
+
+def _first_violation(margin: Callable[[float], float], start: float, cap: float) -> float:
+    """Smallest length in (start, cap) at which ``margin`` turns negative, else inf."""
+    low = start
+    if margin(low) < 0.0:
+        raise ValueError("no allowable span: the screen fails at a span of one tenth of a diameter")
+    while low < cap:
+        high = min(low * 1.02, cap)
+        if margin(high) < 0.0:
+            for _ in range(100):
+                middle = (low + high) / 2.0
+                if margin(middle) < 0.0:
+                    high = middle
+                else:
+                    low = middle
+            return low
+        low = high
+    return math.inf
+
 
 class SpanAllowableLength:
-    """Level-1 allowable free-span length per F105 Sec 4.2.
+    """Allowable free span length from the F105 (2006) Sec. 2.3 screens.
 
     Parameters
     ----------
-    inp                  PipeSpanInput
-    submerged_weight_N_m Submerged weight of pipe + contents + coating [N/m]
+    inp                  PipeSpanInput; wave_velocity_ms must be resolved if a
+                         sea state is given (FreespanVIVFatigue does that)
+    submerged_weight_N_m Submerged weight of pipe + contents + coating [N/m],
+                         used only by ``expected_scour_span_m``
     m_e                  Effective mass [kg/m]; if None it is estimated from inp
     EI                   Bending stiffness [N·m²]; if None computed from inp
+    external_frequencies (fn_IL, fn_CF) [Hz] of the span of inp.span_length_m
+                         from a modal analysis. They are scaled with 1/L² in
+                         place of the straight-beam frequency.
     """
 
     def __init__(
@@ -80,13 +138,22 @@ class SpanAllowableLength:
         submerged_weight_N_m: float,
         m_e: float | None = None,
         EI: float | None = None,
+        external_frequencies: tuple[float, float] | None = None,
     ) -> None:
         _validate_span_input(inp)
         _validate_finite("submerged_weight_N_m", submerged_weight_N_m, minimum=0.0)
+        if inp.wave_velocity_ms is None and any(
+            value is not None for value in (inp.Hs_m, inp.Tp_s, inp.water_depth_m)
+        ):
+            raise ValueError(
+                "No allowable span: a sea state is given without wave_velocity_ms; "
+                "resolve the wave induced velocity at pipe level first"
+            )
         self._inp = inp
         self._W_sub = submerged_weight_N_m
         self._EI = EI if EI is not None else self._compute_EI()
         self._m_e = m_e if m_e is not None else self._compute_m_e()
+        self._external = external_frequencies
         _validate_finite("EI", self._EI, strictly_positive=True)
         _validate_finite("m_e", self._m_e, strictly_positive=True)
 
@@ -117,29 +184,54 @@ class SpanAllowableLength:
     # Allowable span limits
     # ------------------------------------------------------------------
 
-    def _L_max_static(self) -> float:
-        """Level-1 span limit from static deflection criterion [m]."""
-        delta_allow = _DELTA_FACTOR * self._inp.od_m
-        if self._W_sub == 0.0:
-            return math.inf  # No static load, hence no static deflection bound.
-        coefficient = _STATIC_COEFFICIENT[self._inp.bc]
-        return (self._EI * delta_allow / (coefficient * self._W_sub)) ** 0.25
+    def _frequency(self, length: float, mode: int) -> float:
+        """Natural frequency [Hz] at span ``length``; mode 0 = in-line, 1 = cross-flow.
 
-    def _L_max_freq(self) -> float:
-        """Level-1 span limit from IL onset natural frequency criterion [m].
-
-        Ensure fn ≥ fn_min = Uc / (Vr_onset × D) by solving for L.
-        Uses the conservative Vr_onset_IL = 1.0 / gamma_on_IL.
+        The straight-beam value is the SpanNaturalFrequency form without the sag
+        term, which raises the frequency and belongs to the surveyed span.
         """
+        if self._external is not None:
+            return self._external[mode] * (self._inp.span_length_m / length) ** 2
+        axial = 1.0 + self._inp.effective_axial_force_N * length**2 / (
+            _EULER_FACTORS[self._inp.bc] * self._EI
+        )
+        return (
+            _C1[self._inp.bc] / (_TWO_PI * length**2)
+            * math.sqrt(self._EI / self._m_e) * math.sqrt(max(0.0, axial))
+        )
+
+    def _flow_velocity(self) -> float:
+        """Uc + Uw at pipe level [m/s]."""
+        return self._inp.current_velocity_ms + (self._inp.wave_velocity_ms or 0.0)
+
+    def _L_max_in_line(self) -> float:
+        """Span limit of the in-line screen, Sec. 2.3.3 [m]."""
         inp = self._inp
-        if inp.current_velocity_ms <= 0.0:
+        velocity = self._flow_velocity()
+        if velocity <= 0.0:
             return math.inf
-        Vr_onset = _VR_ONSET_IL_DEFAULT / inp.gamma_on_IL
-        fn_min = inp.current_velocity_ms / (Vr_onset * inp.od_m)
-        C1 = _C1[inp.bc]
-        # fn = C1 / (2π L²) × √(EI/m_e)  → L² = C1 / (2π fn_min) × √(EI/m_e)
-        freq_factor = C1 / (_TWO_PI * fn_min) * math.sqrt(self._EI / self._m_e)
-        return math.sqrt(freq_factor)
+        demand = velocity * inp.gamma_on_IL / (_VR_ONSET_IL_DEFAULT * inp.od_m)
+        ld_limit = _LD_DIVISOR * inp.od_m
+
+        def margin(length: float) -> float:
+            return self._frequency(length, 0) / inp.gamma_IL - demand * (1.0 - length / ld_limit)
+
+        return _first_violation(margin, 0.1 * inp.od_m, min(ld_limit, self._L_max_axial()))
+
+    def _L_max_cross_flow(self) -> float:
+        """Span limit of the cross-flow screen, Sec. 2.3.4 [m]."""
+        from .span_onset_screening import _cf_onset_velocity
+
+        inp = self._inp
+        velocity = self._flow_velocity()
+        if velocity <= 0.0:
+            return math.inf
+        demand = velocity / (_cf_onset_velocity(inp) * inp.od_m)
+
+        def margin(length: float) -> float:
+            return self._frequency(length, 1) / inp.gamma_CF - demand
+
+        return _first_violation(margin, 0.1 * inp.od_m, min(1e6 * inp.od_m, self._L_max_axial()))
 
     def _L_max_axial(self) -> float:
         """Span length at which effective compression equals the Euler load [m].
@@ -157,16 +249,33 @@ class SpanAllowableLength:
     # Public interface
     # ------------------------------------------------------------------
 
-    def max_span_m(self) -> float:
-        """Governing Level-1 allowable free span length [m].
+    def limits(self) -> SpanLimits:
+        """The three span limits and the one that governs."""
+        return SpanLimits(self._L_max_in_line(), self._L_max_cross_flow(), self._L_max_axial())
 
-        Returns min(L_static, L_freq, L_axial).
+    def max_span_m(self) -> float:
+        """Allowable free span length [m], the smallest of the three limits.
+
+        ``math.inf`` means that there is no flow and no compression, so no
+        screen applies. It does not mean that the span is acceptable: the ULS
+        criterion of Sec. 2.5 is not evaluated here.
         """
-        limit = min(self._L_max_static(), self._L_max_freq(), self._L_max_axial())
-        inp = self._inp
-        if math.isinf(limit) and (inp.wave_velocity_ms or inp.Hs_m):
-            raise ValueError(
-                "No allowable span: weight, current and axial force give no limit, and "
-                "the Level-1 onset criterion does not cover wave velocity alone"
-            )
-        return limit
+        return self.limits().allowable_m
+
+    @property
+    def wave_fatigue_check_required(self) -> bool:
+        """True where Uc / (Uc + Uw) <= 2/3: Sec. 2.3.6 then requires a fatigue
+        analysis for direct wave action, whatever the span length."""
+        velocity = self._flow_velocity()
+        return velocity > 0.0 and self._inp.current_velocity_ms / velocity <= 2.0 / 3.0
+
+    def expected_scour_span_m(self) -> float:
+        """Expected maximum scour span without better data, Sec. 2.2.2 [m].
+
+        Length whose static mid-span deflection equals one outer diameter. Not an
+        allowable span.
+        """
+        if self._W_sub == 0.0:
+            return math.inf
+        coefficient = _STATIC_COEFFICIENT[self._inp.bc]
+        return (self._EI * self._inp.od_m / (coefficient * self._W_sub)) ** 0.25
