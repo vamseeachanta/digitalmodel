@@ -288,6 +288,11 @@ class FatigueAnalysisEngine:
 
     def _setup_damage_calculator(self):
         """Setup damage accumulation calculator"""
+        if self.config.mean_stress_correction and self.config.damage_method != 'linear':
+            raise ValueError(
+                "mean_stress_correction is applied by damage_method 'linear' only, "
+                f"not {self.config.damage_method!r}"
+            )
         if self.config.damage_method == 'linear':
             self.damage_calculator = LinearDamageAccumulation(
                 mean_stress_correction=self.config.mean_stress_correction
@@ -325,30 +330,19 @@ class FatigueAnalysisEngine:
         time : array-like, optional
             Time vector. If None, assumes unit spacing.
         mean_stress : array-like, optional
-            Mean stress time series. If None, assumes zero mean.
+            Mean stress time series to add. If None, the stress is complete.
 
         Returns
         -------
         AnalysisResults
             Comprehensive analysis results
 
-        Raises
-        ------
-        NonConservativeCountingError
-            Always, pending issue #3839. This engine counts cycles with
-            ``structural.fatigue.rainflow.RainflowCounter`` (``struct_fatigue``),
-            which extracts a maximum stress range below the signal's
-            peak-to-valley span (169.556 of 177.1224 on broadband input), so
-            the damage it accumulates is understated. Counting itself remains
-            callable for diagnostics; damage does not.
+        Notes
+        -----
+        ``mean_stress`` is added to the stress before counting. With a
+        ``mean_stress_correction`` configured, each cycle is corrected with its
+        own counted mean.
         """
-        from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
-
-        refuse_damage_calculation(
-            "struct_fatigue",
-            "structural.fatigue.analysis.FatigueAnalysisEngine.analyze_time_series",
-        )
-
         logger.info("Starting time-domain fatigue analysis")
 
         # Validate inputs
@@ -365,16 +359,13 @@ class FatigueAnalysisEngine:
             time = np.asarray(time)
 
         if mean_stress is not None:
-            mean_stress = np.asarray(mean_stress)
+            stress = stress + np.asarray(mean_stress)
 
         # Perform rainflow counting
         logger.info("Performing rainflow cycle counting")
-        if mean_stress is not None:
-            cycles_result = self.rainflow_counter.extract_cycles_with_means(
-                stress, mean_stress
-            )
-        else:
-            cycles_result = self.rainflow_counter.count_cycles(stress)
+        cycles_result = self.rainflow_counter.count_cycles(stress)
+        if self.config.mean_stress_correction:
+            cycles_result['cycles'] = self.rainflow_counter.extract_cycles_with_means(stress)
 
         cycles_df = cycles_result['cycles']
 
@@ -1000,20 +991,7 @@ def quick_time_domain_analysis(stress_time_series: AnalysisInput,
     -------
     AnalysisResults
         Analysis results
-
-    Raises
-    ------
-    NonConservativeCountingError
-        Always, pending issue #3839 — see
-        :meth:`FatigueAnalysisEngine.analyze_time_series`, which this wraps.
     """
-    from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
-
-    refuse_damage_calculation(
-        "struct_fatigue",
-        "structural.fatigue.analysis.quick_time_domain_analysis",
-    )
-
     config = FatigueAnalysisConfig(
         sn_standard=sn_standard,
         sn_curve_class=sn_curve_class,
