@@ -162,3 +162,5 @@ The nested tests parse source text without importing or executing either
 producer. They compare modal base and conditional keys, fatigue document and
 station keys, and the merged point fields against the transcribed inventory.
 The existing symbolic adapter tests continue to cover availability conditions.
+
+<!-- CI timing probe for PR #5117; this pull request is closed unmerged. -->
