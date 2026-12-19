@@ -273,7 +273,7 @@ def register():
 
 
 def test_register_ranking_regression_anchor(register):
-    ranked = rbi_rank_register(register)
+    ranked = rbi_rank_register(register, default_cof="C")
     assert len(ranked) == 142
     summary = summarize_ranking(ranked)
     # REGRESSION-ANCHOR: band counts on the real register with default
@@ -289,7 +289,7 @@ def test_register_ranking_regression_anchor(register):
 
 
 def test_register_ranking_sorted_most_critical_first(register):
-    ranked = rbi_rank_register(register)
+    ranked = rbi_rank_register(register, default_cof="C")
     scores = ranked["risk_score"].tolist()
     assert scores == sorted(scores, reverse=True)
     # the shortest-life joint (J01) ranks in the top rows
@@ -297,7 +297,7 @@ def test_register_ranking_sorted_most_critical_first(register):
 
 
 def test_register_intervals_bounded_by_half_life_and_code_max(register):
-    ranked = rbi_rank_register(register)
+    ranked = rbi_rank_register(register, default_cof="C")
     assert (ranked["recommended_interval_yr"] <= PARAMS.code_max_interval_yr).all()
     assert (
         ranked["recommended_interval_yr"] <= ranked["half_life_interval_yr"] + 1e-12
@@ -312,7 +312,7 @@ def test_register_cof_overrides_shift_bands(register):
     assert high["band_counts"]["HIGH"] >= 1
     assert high["min_recommended_interval_yr"] <= low["min_recommended_interval_yr"]
     # per-joint override: bump one joint to class E, its rows move up
-    ranked = rbi_rank_register(register, cof_by_joint={"J03": "E"})
+    ranked = rbi_rank_register(register, cof_by_joint={"J03": "E"}, default_cof="C")
     j03 = ranked[ranked["joint_id"] == "J03"]
     assert (j03["cof_category"] == 5).all()
 
@@ -338,7 +338,7 @@ def test_baseline_heuristics_constant_shape():
 )
 def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
     """#2334: pandas drops these from min() and value_counts() without a word."""
-    ranked = rbi_rank_register(register)
+    ranked = rbi_rank_register(register, default_cof="C")
     ranked[column] = ranked[column].astype(object)
     ranked.loc[3, column] = value
     with pytest.raises(ValueError, match=r"invalid rows: \[3\]"):
@@ -347,4 +347,4 @@ def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
 
 def test_summary_refuses_an_empty_ranking(register):
     with pytest.raises(ValueError, match="no rows"):
-        summarize_ranking(rbi_rank_register(register).iloc[:0])
+        summarize_ranking(rbi_rank_register(register, default_cof="C").iloc[:0])
