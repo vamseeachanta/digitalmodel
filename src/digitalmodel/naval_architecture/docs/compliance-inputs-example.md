@@ -12,6 +12,7 @@ approval or a class-rule assessment.
 | 1 | 2026-10-21 | Record missing-data behavior and oscillator answers for #2597. |
 | 2 | 2026-10-21 | Align direct and aggregate validation, require curve coverage and identify the limited stability scope. |
 | 3 | 2026-12-18 | Add the IS Code 2008 Part A 2.3 weather criterion row for #4926. |
+| 4 | 2026-12-19 | Apply the downflooding limit and check levers at or above 30 degrees for #199. |
 
 ## Input contract
 
@@ -28,9 +29,20 @@ The block coefficient requires `0 < cb <= 1`; displacement is positive and
 the supplied section modulus is nonnegative. Caller-supplied ratio bounds are
 finite, positive and ordered.
 
-GZ angles start at zero and cover at least 40 degrees. A truncated interval
-returns `NOT_EVALUATED` without criterion results. The interface does not take a
-downflooding angle and cannot evaluate an alternative integration endpoint.
+For [IS Code 2008 Part A §2.2](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267%2885%29.pdf#page=12),
+GZ angles start at zero and cover 30 degrees and the lesser of 40 degrees
+and the downflooding angle. A truncated interval returns `NOT_EVALUATED`
+without criterion results. The direct call `check_imo_intact` accepts the
+optional keyword `downflooding_angle_deg`. The aggregate uses the same angle
+as the weather screen from `imo_weather`. Omission assumes no limiting
+opening on the supplied curve for §2.2. The weather screen requires the angle.
+
+The screen interpolates GZ linearly at the integration limits. For §2.2.2
+it reports GZ at 30 degrees when that value reaches 0.20 m. Otherwise it
+reports the largest available lever from 30 degrees through downflooding
+or the end of the table. The criterion label gives the angle used.
+Downflooding at or below 30 degrees leaves zero area for the final
+interval, below the §2.2.1 minimum of 0.030 m·rad.
 
 | Check | Required input keys |
 | --- | --- |
@@ -82,7 +94,7 @@ The legacy draft/depth bound remains an unqualified screening assumption.
 >>> (report['status'], report['overall_pass'])
 ('NOT_EVALUATED', False)
 >>> (report['total'], report['passed'], report['failed'], report['not_evaluated'])
-(9, 1, 0, 8)
+(10, 1, 0, 9)
 >>> run_compliance_checks({})['status']
 'NOT_EVALUATED'
 

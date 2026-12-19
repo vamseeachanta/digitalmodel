@@ -54,8 +54,10 @@ of use; callers may override every factor.
 .. note::
    Part B safe working pressure uses total usage factor F = F1 x F2,
    with modelling factor F1 = 0.9 and operational factor F2 based on the
-   original design factor. The deprecated ``usage_factor`` alias means total F;
-   its legacy default 0.72 is preserved numerically, not selected as Part B F2.
+   original design factor (DNV-RP-F101, October 2010, Sec. 8.2).  With no usage
+   input, F2 defaults to the design factor 0.72 that Appendix B Example 6
+   assumes, so the default total F is 0.648 (#5154; it was 0.72 before, which
+   left out F1).  The deprecated ``usage_factor`` alias still means total F.
    Part A is the separate PSF format (:func:`dnv_f101_psf`).
 """
 
@@ -91,11 +93,23 @@ from digitalmodel.materials import legacy_smts_psi_dict
 # ---------------------------------------------------------------------------
 SMTS_PSI = legacy_smts_psi_dict()
 
-# Legacy total-F default retained for existing callers and validation records.
-# Part B instead applies F1 (modelling) times F2 (operational/design usage).
-# The legacy scalar 0.72 is bound to the ASME constant for provenance; it is
-# not a DNV safety-class selection and must not be silently reinterpreted as F2.
-_DEFAULT_USAGE_FACTOR = ASME_B318_CLASS1_DESIGN_FACTOR  # 0.72
+# Part B total usage factor, DNV-RP-F101 (October 2010) Sec. 8.2: F = F1 F2.
+# F1 = 0.9 is the modelling factor.  F2 is the operational usage factor,
+# "normally taken as equal to the Design Factor".  With no usage input the
+# function takes F2 = 0.72, the design factor assumed in Appendix B Example 6
+# (B.1.1); the value is bound to the ASME B31.8 class 1 design factor constant.
+PART_B_MODELLING_FACTOR = 0.9
+PART_B_DEFAULT_OPERATIONAL_FACTOR = ASME_B318_CLASS1_DESIGN_FACTOR  # 0.72
+PART_B_BASIS = "DNV-RP-F101 (October 2010) Sec. 8.2: F = F1 F2, F1 = 0.9"
+
+# Edition of the Part A factor tables below.  The January 2015 text is not held
+# in the standards wiki; the held October 2010 edition has different class
+# names (Low / Normal / High) and values (Table 3-2: Normal, relative sizing
+# gamma_m = 0.74), so the 2015 values below are not checked against a held text.
+PSF_TABLE_EDITION = (
+    "DNV-RP-F101 (January 2015) Tables 3-2 and 3-8, as transcribed in this "
+    "module; not checked against a held copy of that edition"
+)
 
 # ---------------------------------------------------------------------------
 # DNV-RP-F101 Part-A partial-safety-factor (LRFD) tables.
@@ -123,12 +137,13 @@ _GAMMA_M_TABLE = {
     "very high": {"relative": 0.76, "absolute": 0.77},
 }
 
-# Safety-class name normalisation.  DNV uses Low/Medium/High/Very High; "normal"
-# is accepted as an alias for "medium" for callers who use that wording.
+# Safety-class name normalisation.  The 2015 tables use Low/Medium/High/Very
+# High.  "normal" is refused (#5154): it is the October 2010 class name, whose
+# factors differ (Table 3-2: 0.74 against 0.85 for relative sizing), and its
+# mapping to "medium" is not confirmed against the 2015 text.
 _SAFETY_CLASS_ALIASES = {
     "low": "low",
     "medium": "medium",
-    "normal": "medium",
     "high": "high",
     "very high": "very high",
     "very_high": "very high",
@@ -147,6 +162,13 @@ _DEFAULT_MEASUREMENT_METHOD = "absolute"
 
 def _normalise_safety_class(safety_class: str) -> str:
     sc = safety_class.strip().lower()
+    if sc == "normal":
+        raise ValueError(
+            "safety_class 'normal' is the DNV-RP-F101 (October 2010) class name; "
+            "its mapping to the January 2015 classes used here is not confirmed. "
+            "Pass low / medium / high / 'very high', or gamma_m, gamma_d and "
+            "epsilon_d explicitly."
+        )
     if sc not in _SAFETY_CLASS_ALIASES:
         raise ValueError(
             f"safety_class {safety_class!r} must be one of "
@@ -174,7 +196,7 @@ def gamma_m_factor(
     """DNV-RP-F101 (Jan-2015) Table 3-2 model partial safety factor ``gamma_m``.
 
     Looked up from the safety-class / sizing-method table.  ``safety_class`` is
-    one of ``low``/``medium``/``high``/``very high`` (``normal`` is an alias for
+    one of ``low``/``medium``/``high``/``very high`` (``normal`` is refused, see
     ``medium``); ``measurement_method`` is ``relative`` (depth sized as a
     fraction of t, e.g. MFL) or ``absolute`` (e.g. UT).
     """
@@ -223,7 +245,7 @@ def gamma_d_factor(
         Very High : a < 0.03          -> 1.0 + 4.0 a
                     0.03 <= a <= 0.16  -> 0.92 + 7.1 a - 8.3 a**2
 
-    (``normal`` aliases ``medium``.)  Larger StD and higher safety class both
+    (``normal`` is refused.)  Larger StD and higher safety class both
     raise ``gamma_d`` (more conservative); e.g. at a = 0.08 gamma_d is 1.20
     (Low) / 1.279 (Medium) / 1.318 (High) / 1.435 (Very High), matching the
     Table 3-7 tabulated points.  ``a`` above 0.16 is clamped to the 0.16 point.
@@ -326,15 +348,30 @@ def dnv_f101_single_defect(
         modelling_factor: Part B F1 (resolved default 0.9); requires explicit F2.
         operational_usage_factor: Part B F2 in (0, 1], based on original design.
             Safe working pressure is modelling_factor * operational_usage_factor
-            * capacity. A default 0.72 total F is used when both usage inputs are absent.
+            * capacity.  With no usage input, F1 = 0.9 and F2 = 0.72 (total
+            F = 0.648, the basis of DNV-RP-F101 October 2010 Appendix B
+            Example 6); ``details["operational_usage_factor_basis"]`` records
+            whether F2 was given or defaulted.
     """
     _validate(D, t, d, L)
+    _validate_strength_and_demand(smts_psi, maop_psi)
     f_u = smts_psi
     dt = d / t
     Q = length_correction_factor(D, t, L)
     p_cap = _capacity(t, f_u, D, dt, Q)
+    f2_basis = None
+    if usage_factor is None and operational_usage_factor is None:
+        if modelling_factor is not None:
+            raise ValueError("modelling_factor requires operational_usage_factor F2")
+        operational_usage_factor = PART_B_DEFAULT_OPERATIONAL_FACTOR
+        f2_basis = (
+            "default: design factor 0.72 assumed, as in DNV-RP-F101 "
+            "(October 2010) Appendix B Example 6"
+        )
+    elif operational_usage_factor is not None:
+        f2_basis = "given"
     if operational_usage_factor is not None and modelling_factor is None:
-        modelling_factor = 0.9
+        modelling_factor = PART_B_MODELLING_FACTOR
     total_factor = _single_defect_usage_factor(
         usage_factor, modelling_factor, operational_usage_factor
     )
@@ -347,14 +384,20 @@ def dnv_f101_single_defect(
         Q=Q,
         d_over_t=dt,
         intact_pressure_psi=_intact_pressure(t, f_u, D),
-        acceptable=(None if maop_psi is None else bool(p_allow >= maop_psi)),
+        acceptable=_gated_acceptance(p_allow, maop_psi, applicability),
         details={
+            "acceptance_status": _acceptance_status(maop_psi, applicability),
             "usage_factor": total_factor,
             "total_usage_factor": total_factor,
             "modelling_factor": (
                 modelling_factor if operational_usage_factor is not None else None
             ),
             "operational_usage_factor": operational_usage_factor,
+            "operational_usage_factor_basis": f2_basis,
+            "part_b_basis": (
+                PART_B_BASIS if operational_usage_factor is not None
+                else "deprecated total F alias (usage_factor)"
+            ),
             "L_in": L,
             "smts_psi": f_u,
             "format": "allowable_stress",
@@ -375,7 +418,11 @@ def _single_defect_usage_factor(total_alias, modelling_factor, operational_facto
                 DeprecationWarning,
                 stacklevel=3,
             )
-        return _DEFAULT_USAGE_FACTOR if total_alias is None else total_alias
+        # #3279 A44: the legacy total-F alias gets the same (0, 1] domain check
+        # as explicit F1/F2.
+        if not _finite_in(total_alias, 0.0, 1.0, lo_open=True):
+            raise ValueError("usage_factor must be finite and in (0, 1]")
+        return total_alias
     if total_alias is not None:
         raise ValueError("Specify either legacy total F or operational F2, not both")
     for name, value in (
@@ -432,6 +479,22 @@ def dnv_f101_psf(
     capacity is also returned for reference.
     """
     _validate(D, t, d, L)
+    _validate_strength_and_demand(smts_psi, maop_psi)
+    # #3279 A45: sizing uncertainty must be finite and nonnegative.  Values
+    # above the 0.16 calibration are still flagged by the applicability record.
+    if not _finite_in(std_rel_depth, 0.0, math.inf):
+        raise ValueError(
+            f"std_rel_depth={std_rel_depth!r} must be finite and >= 0 "
+            "(StD[d/t], fraction of t).")
+    # #3279 A44: explicit overrides must stay in the qualified factor domain.
+    if gamma_m is not None and not _finite_in(gamma_m, 0.0, 1.0, lo_open=True):
+        raise ValueError(f"gamma_m={gamma_m!r} must be finite and in (0, 1].")
+    if gamma_d is not None and not _finite_in(gamma_d, 1.0, math.inf):
+        raise ValueError(
+            f"gamma_d={gamma_d!r} must be finite and >= 1.0; a depth factor "
+            "below 1 removes the calibrated depth penalty.")
+    if epsilon_d is not None and not _finite_in(epsilon_d, 0.0, math.inf):
+        raise ValueError(f"epsilon_d={epsilon_d!r} must be finite and >= 0.")
     f_u = smts_psi
     dt = d / t
     if gamma_m is None:
@@ -467,8 +530,9 @@ def dnv_f101_psf(
         Q=Q,
         d_over_t=dt,
         intact_pressure_psi=intact,
-        acceptable=(None if maop_psi is None else bool(p_corr >= maop_psi)),
+        acceptable=_gated_acceptance(p_corr, maop_psi, applicability),
         details={
+            "acceptance_status": _acceptance_status(maop_psi, applicability),
             "gamma_m": gamma_m,
             "gamma_d": gamma_d,
             "epsilon_d": epsilon_d,
@@ -479,6 +543,7 @@ def dnv_f101_psf(
             "L_in": L,
             "smts_psi": f_u,
             "format": "partial_safety_factor",
+            "psf_table_edition": PSF_TABLE_EDITION,
             **applicability.legacy_details(),
         },
         applicability=applicability,
@@ -533,12 +598,15 @@ def dnv_f101_interacting(
     (zero spacing); a non-zero gap dilutes the combined depth below the members'.
     """
     _validate_geometry(D, t)
+    _validate_strength_and_demand(smts_psi, maop_psi)
     if not defects:
         raise ValueError("defects must be a non-empty sequence.")
 
     items = []
     for pos, length, depth in defects:
-        if length < 0:
+        if not _is_finite_number(pos):
+            raise ValueError(f"defect position {pos!r} must be finite.")
+        if not _is_finite_number(length) or length < 0:
             raise ValueError(f"defect length {length} must be >= 0.")
         if not (0.0 <= depth <= t):
             raise ValueError(f"defect depth {depth} must be in [0, t={t}].")
@@ -604,6 +672,7 @@ def dnv_f101_interacting(
         "n_defects": int(n),
         "usage_factor": gres.details["usage_factor"],
         "n_candidates": int(len(candidates)),
+        "acceptance_status": _acceptance_status(maop_psi, applicability),
         **applicability.legacy_details(),
     }
     if governing["kind"] == "composite":
@@ -616,8 +685,8 @@ def dnv_f101_interacting(
         Q=gres.Q,
         d_over_t=gres.d_over_t,
         intact_pressure_psi=gres.intact_pressure_psi,
-        acceptable=(
-            None if maop_psi is None else bool(gres.allowable_pressure_psi >= maop_psi)
+        acceptable=_gated_acceptance(
+            gres.allowable_pressure_psi, maop_psi, applicability
         ),
         details=gov_details,
         applicability=applicability,
@@ -627,14 +696,65 @@ def dnv_f101_interacting(
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
+def _is_finite_number(value) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float, np.number))
+        and math.isfinite(value)
+    )
+
+
+def _finite_in(value, lo: float, hi: float, *, lo_open: bool = False) -> bool:
+    if not _is_finite_number(value):
+        return False
+    return (lo < value if lo_open else lo <= value) and value <= hi
+
+
+def _validate_strength_and_demand(smts_psi, maop_psi) -> None:
+    """#3279 A39/A44: finite positive strength and (if given) MAOP."""
+    if not _is_finite_number(smts_psi) or smts_psi <= 0:
+        raise ValueError(f"smts_psi={smts_psi!r} must be finite and > 0.")
+    if maop_psi is not None and (not _is_finite_number(maop_psi) or maop_psi <= 0):
+        raise ValueError(f"maop_psi={maop_psi!r} must be finite and > 0 when given.")
+
+
+def _gated_acceptance(pressure: float, maop_psi, applicability) -> Optional[bool]:
+    """#3279 A41: no numeric pass outside the applicability range.
+
+    Outside the qualified range a numeric failure is preserved (False) but a
+    numeric pass is reported as not evaluated (None).
+    """
+    if maop_psi is None:
+        return None
+    if not applicability.ok:
+        return False if pressure < maop_psi else None
+    return bool(pressure >= maop_psi)
+
+
+def _acceptance_status(maop_psi, applicability) -> str:
+    if maop_psi is None:
+        return "not_evaluated_no_maop"
+    if not applicability.ok:
+        return "not_evaluated_outside_applicability"
+    return "evaluated"
+
+
 def _validate_geometry(D: float, t: float) -> None:
+    if not (_is_finite_number(D) and _is_finite_number(t)):
+        raise ValueError(f"Invalid geometry: D={D}, t={t} must be finite.")
     if D <= 0 or t <= 0 or t >= D:
         raise ValueError(f"Invalid geometry: D={D}, t={t} (need D > t > 0).")
 
 
 def _validate(D: float, t: float, d: float, L: float) -> None:
     _validate_geometry(D, t)
-    if not (0.0 <= d <= t):
+    if not (_is_finite_number(d) and 0.0 <= d <= t):
         raise ValueError(f"defect depth d={d} must be in [0, t={t}].")
-    if L < 0:
-        raise ValueError(f"defect length L={L} must be >= 0.")
+    if not _is_finite_number(L) or L < 0:
+        raise ValueError(f"defect length L={L} must be finite and >= 0.")
+    # #3279 A40: a nonzero-depth flaw needs a positive measured length.
+    if d > 0 and L <= 0:
+        raise ValueError(
+            f"defect length L={L} must be > 0 for a nonzero-depth flaw (d={d}); "
+            "an unmeasured length is not a no-defect condition."
+        )

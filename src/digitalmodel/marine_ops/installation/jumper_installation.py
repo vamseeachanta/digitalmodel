@@ -208,10 +208,10 @@ def stage_3_go_no_go(jumper_name: str, results: Dict,
                      conditions: Optional[Dict] = None) -> GoNoGoDecision:
     """Stage 3: Evaluate Go/No-Go decision criteria.
 
-    Implements 12 DNV-compliant criteria including:
+    Evaluates the criteria of :func:`evaluate_go_no_go`, including:
     - Crane SWL utilisation (SZ + DZ)
-    - Dynamic capacity utilisation
-    - Sling WLL safety margin
+    - Dynamic capacity utilisation (factor on the load, API Spec 2C)
+    - Sling safety factor (API RP 2A-WSD Sec. 2.4.2.f)
     - Sling stiffness adequacy
     - DAF min/max range
     - Minimum bend radius

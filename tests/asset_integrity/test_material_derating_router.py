@@ -44,18 +44,23 @@ def test_setup_other_code_fails_before_mutation(pipe_flag):
     assert cfg == original
 
 
+# A design temperature inside the 250 degF no-de-rating domain (#3279 A79).
+TEMPERATURE = {"Ambient": {"Outer_Pipe": 50, "Inner_Pipe": 50},
+               "Operating": {"Outer_Pipe": 82, "Inner_Pipe": 82}}
+
+
 @pytest.mark.parametrize("code", NAMED_CODES)
 def test_routed_codes_keep_unit_factor(code):
-    data = {"Code": code}
+    data = {"Code": code, "temperature": 82}
     result = MaterialProperties({}).temperatureDerating(data)
     assert result is data
-    assert result == {"Code": code, "temperature_derating": 1}
+    assert result == {"Code": code, "temperature": 82, "temperature_derating": 1}
 
 
 @pytest.mark.parametrize("pipe_flag", ["Outer_Pipe", "Inner_Pipe"])
 @pytest.mark.parametrize("code", NAMED_CODES)
 def test_setup_routed_codes_keep_unit_factor(code, pipe_flag):
-    cfg = {"Design": [{"Code": [{pipe_flag: code}]}]}
+    cfg = {"Design": [{"Code": [{pipe_flag: code}], "Temperature": TEMPERATURE}]}
     MaterialProperties(cfg).set_up_temperature_derating(pipe_flag)
     assert cfg["Design"][0]["Material"]["temperature_derating"] == {
         pipe_flag: {code: 1}
@@ -112,7 +117,8 @@ def test_mixed_codes_refused_before_first_write(pipe_flag, same_condition):
 @pytest.mark.parametrize("pipe_flag", ["Outer_Pipe", "Inner_Pipe"])
 def test_setup_keeps_family_substrings_and_load_destinations(pipe_flag):
     codes = ["per ASME B31.4", "API RP 16Q-2017"]
-    cfg = {"Design": [{"Code": [{pipe_flag: code}]} for code in codes]}
+    cfg = {"Design": [{"Code": [{pipe_flag: code}], "Temperature": TEMPERATURE}
+                      for code in codes]}
     MaterialProperties(cfg).set_up_temperature_derating(pipe_flag)
     for condition, code in zip(cfg["Design"], codes, strict=True):
         assert condition["Material"]["temperature_derating"] == {pipe_flag: {code: 1}}

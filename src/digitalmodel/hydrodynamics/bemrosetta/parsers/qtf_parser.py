@@ -107,15 +107,20 @@ class QTFParser(BaseParser):
         """
         content = "".join(lines)
 
-        # Determine QTF type from header
-        first_line = lines[0].upper() if lines else ""
-        if "SUM" in first_line:
+        # Determine QTF type from the header (text before the first DOF
+        # block). AQ-06: the type must be stated; it is not defaulted.
+        header = re.split(r"\bDOF\b", content, maxsplit=1, flags=re.IGNORECASE)[0]
+        header = header.upper()
+        is_sum = re.search(r"\bSUM\b", header) is not None
+        is_diff = re.search(r"\bDIFF(?:ERENCE)?\b", header) is not None
+        if is_sum and not is_diff:
             qtf_type = QTFType.SUM_FREQUENCY
-        elif "DIFFERENCE" in first_line or "DIFF" in first_line:
+        elif is_diff and not is_sum:
             qtf_type = QTFType.DIFFERENCE_FREQUENCY
         else:
-            # Default to difference frequency (more common)
-            qtf_type = QTFType.DIFFERENCE_FREQUENCY
+            raise ValueError(
+                "QTF type (SUM or DIFFERENCE frequency) is not stated unambiguously in the header"
+            )
 
         # Extract structure/body name
         body_name = self._extract_body_name(content)
@@ -142,13 +147,15 @@ class QTFParser(BaseParser):
 
         # Extract headings
         headings = self._extract_headings(content)
-        if len(headings) == 0:
-            headings = np.array([0.0])  # Default to head seas
 
         # Parse QTF components
         components = self._parse_components(
             lines, qtf_type, frequencies_1, frequencies_2, headings
         )
+
+        if len(headings) == 0:
+            # AQ-06: headings come from the parsed blocks, never a 0 deg default.
+            headings = np.array(sorted({c.heading for c in components}))
 
         return QTFData(
             qtf_type=qtf_type,
@@ -307,28 +314,34 @@ class QTFParser(BaseParser):
             real_matrix = self._parse_matrix(real_text, n1, n2)
             imag_matrix = self._parse_matrix(imag_text, n1, n2)
 
-            if real_matrix is not None and imag_matrix is not None:
-                # Convert to amplitude and phase
-                complex_qtf = real_matrix + 1j * imag_matrix
-                amplitude = np.abs(complex_qtf)
-                phase = np.angle(complex_qtf)
-
-                component = QTFComponent(
-                    dof=dof - 1,  # Convert to 0-based index
-                    heading=heading,
-                    qtf_type=qtf_type,
-                    frequencies_1=frequencies_1,
-                    frequencies_2=frequencies_2,
-                    amplitude=amplitude,
-                    phase=phase,
+            if real_matrix is None or imag_matrix is None:
+                # AQ-06: a block with the wrong value count is a parse error,
+                # not a component to drop.
+                raise ValueError(
+                    f"QTF block DOF {dof} heading {heading}: REAL/IMAG value "
+                    f"count does not match the {n1}x{n2} frequency grid"
                 )
-                components.append(component)
 
-        # If no components found with structured format, try simpler parsing
-        if not components:
-            components = self._parse_simple_format(
-                lines, qtf_type, frequencies_1, frequencies_2, headings
+            # Convert to amplitude and phase
+            complex_qtf = real_matrix + 1j * imag_matrix
+            amplitude = np.abs(complex_qtf)
+            phase = np.angle(complex_qtf)
+
+            component = QTFComponent(
+                dof=dof - 1,  # Convert to 0-based index
+                heading=heading,
+                qtf_type=qtf_type,
+                frequencies_1=frequencies_1,
+                frequencies_2=frequencies_2,
+                amplitude=amplitude,
+                phase=phase,
             )
+            components.append(component)
+
+        # AQ-06: no parsed QTF block is a parse failure; zero-filled
+        # placeholder components are not substituted.
+        if not components:
+            raise ValueError("No QTF matrix block (DOF/HEADING/REAL/IMAG) could be parsed")
 
         return components
 
@@ -356,56 +369,10 @@ class QTFParser(BaseParser):
                 continue
 
         expected_size = n_rows * n_cols
-        if len(values) >= expected_size:
+        if len(values) == expected_size:
             try:
                 return np.array(values[:expected_size]).reshape(n_rows, n_cols)
             except ValueError:
                 pass
 
         return None
-
-    def _parse_simple_format(
-        self,
-        lines: List[str],
-        qtf_type: QTFType,
-        frequencies_1: np.ndarray,
-        frequencies_2: np.ndarray,
-        headings: np.ndarray,
-    ) -> List[QTFComponent]:
-        """Parse QTF data from simple tabular format.
-
-        Args:
-            lines: File lines.
-            qtf_type: Type of QTF.
-            frequencies_1: First frequency array.
-            frequencies_2: Second frequency array.
-            headings: Heading array.
-
-        Returns:
-            List of QTFComponent objects.
-        """
-        components = []
-
-        n1 = len(frequencies_1)
-        n2 = len(frequencies_2)
-
-        # Create default component if we have frequency data
-        if n1 > 0 and n2 > 0:
-            for i_head, heading in enumerate(headings):
-                for dof in range(6):
-                    # Create placeholder with zeros
-                    amplitude = np.zeros((n1, n2))
-                    phase = np.zeros((n1, n2))
-
-                    component = QTFComponent(
-                        dof=dof,
-                        heading=heading,
-                        qtf_type=qtf_type,
-                        frequencies_1=frequencies_1,
-                        frequencies_2=frequencies_2,
-                        amplitude=amplitude,
-                        phase=phase,
-                    )
-                    components.append(component)
-
-        return components

@@ -81,6 +81,7 @@ def cube_packet_source(tmp_path):
 
 
 def platform_packet_source(tmp_path, edge=1):
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     import importlib.util
     path = Path(__file__).with_name("test_oc4_extended_band.py")
     spec = importlib.util.spec_from_file_location("mesh_fixtures", path)

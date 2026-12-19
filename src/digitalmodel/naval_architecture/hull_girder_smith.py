@@ -48,6 +48,7 @@ ship's hull".
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -87,6 +88,24 @@ class HullGirderElement:
     youngs_modulus_mpa: float = _DEFAULT_E_MPA
     post_buckling_residual: float = _DEFAULT_POST_BUCKLING_RESIDUAL
     name: str = ""
+
+    def __post_init__(self) -> None:
+        # NA-11: min(E*eps, nan) drops the tension cap and a residual above 1
+        # makes a buckled element gain capacity; both are refused here.
+        label = self.name or "element"
+        for field_name in ("area_m2", "fy_mpa", "sigma_u_mpa", "youngs_modulus_mpa"):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not math.isfinite(value) or value <= 0.0:
+                raise ValueError(
+                    f"{label}: {field_name} must be finite and positive, got {value}"
+                )
+        if isinstance(self.z_m, bool) or not math.isfinite(self.z_m):
+            raise ValueError(f"{label}: z_m must be finite, got {self.z_m}")
+        r = self.post_buckling_residual
+        if isinstance(r, bool) or not math.isfinite(r) or not 0.0 <= r <= 1.0:
+            raise ValueError(
+                f"{label}: post_buckling_residual must be finite and in [0, 1], got {r}"
+            )
 
     @property
     def buckles(self) -> bool:
