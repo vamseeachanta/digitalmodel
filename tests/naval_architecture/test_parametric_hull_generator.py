@@ -154,7 +154,7 @@ def test_wigley_every_resolution_is_closed(resolution):
 
 def test_offsets_csv_round_trip(wigley, tmp_path):
     table = wigley.offsets(n_stations=5, n_waterlines=3)
-    rows = list(csv.reader(table.write_csv(tmp_path / "offsets.csv").open()))
+    rows = list(csv.reader(table.write_csv(tmp_path / "offsets.csv").open(encoding="utf-8")))
     assert rows[0][0] == "x_from_ap_m" and len(rows) == 6 and len(rows[1]) == 4
     assert float(rows[3][-1]) == pytest.approx(5.0, rel=1e-6)
 

@@ -176,7 +176,7 @@ class OffsetsTable:
     def write_csv(self, path: Path | str) -> Path:
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        with out.open("w", newline="") as fh:
+        with out.open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["x_from_ap_m"] + [f"z={z:.6f}m" for z in self.z])
             for x, row in zip(self.x_from_ap, self.half_breadth):
