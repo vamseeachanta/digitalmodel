@@ -164,7 +164,7 @@ They are not exported from the package root. See [integration_guide.md](integrat
 | `--dry-run` | off | List what would run |
 | `--cache` / `--no-cache` | cache on | Accepted; the single-file and batch paths do not pass it to the calculator |
 | `--verbose`, `-v` / `--quiet`, `-q` | | Output level |
-| `--plot`, `--plot-format {png,pdf,svg}`, `--interactive` | | Currently fails when `--plot` is used (see [README.md](README.md#known-limitations)) |
+| `--plot`, `--plot-format {png,pdf,svg}`, `--interactive` | | Write a plot to the output folder: force curves in `forces.<format>` for a stagger sweep, otherwise one bar per configuration in `comparison.<format>`. `--interactive` also opens the window |
 
 Each file supplies `calculation.lateral_separation` (default 50 m if missing), `stagger_distance` (default 0)
 and `passing_velocity`. A single run writes `{"surge", "sway", "yaw"}`; a stagger sweep adds
