@@ -578,7 +578,7 @@ def api_ovality_reduction_factor(ovality: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# API RP 1111: Combined Bending and External Pressure (Section 4.3.3.2)
+# API RP 1111 (2009): Combined Bending and External Pressure (Section 4.3.2.2)
 # ---------------------------------------------------------------------------
 
 def api_combined_loading_external_check(
@@ -592,7 +592,7 @@ def api_combined_loading_external_check(
     condition: str = "installation",
     manufacturing: str = "seamless",
 ) -> dict[str, object]:
-    """Combined bending and external pressure check per API RP 1111 Eq. (12).
+    """Bending with external pressure, API RP 1111 (2009) Section 4.3.2.2, Eq. (13).
 
     Interaction formula::
 
@@ -601,9 +601,17 @@ def api_combined_loading_external_check(
     where::
         epsilon_b = t / (2 * D)
 
-    Factors (f_i):
+    Factors (f_i), as used in the Annex D example of the 2009 edition:
     - 3.33 for installation.
     - 2.00 for in-place.
+
+    Section 4.3.2.2 suggests 2.0 for both and leaves the choice to the designer.
+
+    The collapse factor f_o is 0.7 (seamless, ERW) or 0.6 (DSAW), as printed in
+    the 2009 edition. The May 2011 errata replaces it with f_o / g(delta), which
+    lowers the pressure term. This check keeps the printed value, so its
+    utilization is never below the errata value. The standard gives D/t = 50 as
+    the maximum for Eq. (13); the function does not enforce it.
 
     Args:
         epsilon:       Signed bending strain. The check uses its magnitude.
@@ -645,6 +653,14 @@ def api_combined_loading_external_check(
 # API RP 1111: Combined Bending, Tension, and Internal Pressure (Section 4.3.1.2)
 # ---------------------------------------------------------------------------
 
+def _require_net_internal_pressure(p_i: float, p_e: float) -> None:
+    if not p_i >= p_e:
+        raise ValueError(
+            f"p_i must be at least p_e, got p_i={p_i!r} and p_e={p_e!r}: "
+            "net external pressure needs a collapse check, not a burst ratio"
+        )
+
+
 def api_combined_loading_internal_check(
     p_i: float,
     p_e: float,
@@ -655,9 +671,13 @@ def api_combined_loading_internal_check(
     mat: PipeMaterial,
     phi: float = 0.9,
 ) -> dict[str, object]:
-    """Combined loading utilization per API RP 1111 Section 4.3.1.2 / Eq. (8).
+    """Pressure and tension per API RP 1111 (2009) Section 4.3.1.2, Eq. (8).
 
-    Interaction equation::
+    Equation (8) has the pressure and effective tension terms only. The moment
+    term is an addition made here and is not part of the standard: with ``M=0``
+    the check is exactly Equation (8).
+
+    Interaction used here::
 
         sqrt( ((p_i - p_e) / p_b)^2 + (T_e / T_y)^2 + (M / M_p)^2 ) <= phi
 
@@ -669,15 +689,20 @@ def api_combined_loading_internal_check(
         p_i:    Internal pressure [MPa].
         p_e:    External pressure [MPa].
         T_e:    Effective tension [N].
-        M:      Bending moment [N·m].
+        M:      Bending moment [N·m]. Not in Equation (8); 0 gives the code check.
         D:      Outside diameter [m].
         t:      Wall thickness [m].
         mat:    Pipeline material (SMYS/SMTS).
-        phi:    Combined load design factor. Default 0.9.
+        phi:    Limit on the root. Equation (8) gives 0.90 for operational
+                loads (default) and 0.96 for extreme and hydrotest loads.
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_b``, ``T_y``, ``M_p``.
+
+    Raises:
+        ValueError: If ``p_i`` is below ``p_e``.
     """
+    _require_net_internal_pressure(p_i, p_e)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t

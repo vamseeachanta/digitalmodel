@@ -11,6 +11,13 @@ This module provides tools for:
 - Exporting to OrcaFlex-compatible formats (YAML, CSV)
 - Converting panel mesh formats (GDF, DAT, STL)
 
+## Module report
+
+The module report at
+[`docs/reports/modules/bemrosetta/index.html`](../../../../docs/reports/modules/bemrosetta/index.html)
+records the code review, worked examples and limits. Rebuild it with
+`scripts/reports/build_bemrosetta_module_report.py`.
+
 ## Installation
 
 The module is included in the digitalmodel package. Install with:

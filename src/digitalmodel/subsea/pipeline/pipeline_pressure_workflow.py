@@ -8,7 +8,7 @@ WRK-355: Pipeline and flexibles module — pressure containment checks.
 Implements:
 - API RP 1111 burst pressure formula (Section 4.3.1)
 - API RP 1111 internal pressure design check
-- API RP 1111 combined loading check (Section 4.3.4)
+- Legacy moment, tension and pressure interaction (deprecated, not an API RP 1111 equation)
 - Config-driven YAML wall thickness sizing workflow
 
 All pressures in MPa; all dimensions in metres (SI throughout).
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import os
+import warnings
 from typing import Any
 
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
@@ -26,6 +27,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
+    _require_net_internal_pressure,
     _validate_sizing_allowances,
     dnv_wall_thickness,
     dnv_pressure_containment_check,
@@ -121,8 +123,13 @@ def api_internal_pressure_check(
 
 
 # ---------------------------------------------------------------------------
-# API RP 1111: combined loading check
+# Legacy combined loading interaction (not an API RP 1111 equation)
 # ---------------------------------------------------------------------------
+
+#: Limit on the pressure ratio in ``api_combined_loading_check``. It equals the
+#: operational limit of API RP 1111 (2009) Section 4.3.1.2, Equation (8).
+_LEGACY_PRESSURE_LIMIT: float = 0.90
+
 
 def api_combined_loading_check(
     D: float,
@@ -134,18 +141,27 @@ def api_combined_loading_check(
     p_e: float,
     df_moment: float = 0.72,
 ) -> dict[str, object]:
-    """Combined loading utilization per API RP 1111 Section 4.3.4.
+    """Deprecated moment, tension and pressure interaction. Not a code check.
 
-    Interaction equation::
+    API RP 1111 has no equation of this form. Its combined load equation is
+    Section 4.3.1.2, Equation (8) in the 2009 edition, which has pressure and
+    effective tension only. Use ``api_combined_loading_internal_check`` with
+    ``M=0`` for Equation (8), and ``api_combined_loading_external_check`` for
+    bending with net external pressure (Section 4.3.2.2).
+
+    Interaction used here::
 
         U = sqrt( (M_Sd / (df_moment * M_p))^2
                  + (S_Sd / (df_moment * S_p))^2
-                 + |(p_i - p_e) / p_b|^2 )  <= 1
+                 + ((p_i - p_e) / (0.90 * p_b))^2 )  <= 1
 
     Plastic reference quantities::
 
         M_p = SMYS [Pa] * (D^3 - d_i^3) / 6
         S_p = pi/4 * (D^2 - d_i^2) * SMYS [Pa]
+
+    With the default ``df_moment`` the result is never below the Equation (8)
+    utilization for operational loads, because 0.72 is below 0.90.
 
     Args:
         D:          Outside diameter [m].
@@ -159,7 +175,19 @@ def api_combined_loading_check(
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``M_p``, ``S_p``.
+
+    Raises:
+        ValueError: If ``p_i`` is below ``p_e``. Net external pressure needs a
+            collapse check, not a comparison with burst pressure.
     """
+    warnings.warn(
+        "api_combined_loading_check is not an API RP 1111 equation and is "
+        "deprecated. Use api_combined_loading_internal_check or "
+        "api_combined_loading_external_check.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    _require_net_internal_pressure(p_i, p_e)
     d_i = D - 2.0 * t
     smys_pa = mat.SMYS * 1.0e6
 
@@ -173,7 +201,7 @@ def api_combined_loading_check(
         s_ref = df_moment * S_p
         moment_term = (abs(M_Sd) / m_ref) ** 2
         tension_term = (abs(S_Sd) / s_ref) ** 2
-        pressure_term = abs(p_i - p_e) / p_b
+        pressure_term = (p_i - p_e) / (_LEGACY_PRESSURE_LIMIT * p_b)
         utilization = math.sqrt(moment_term + tension_term + pressure_term ** 2)
     else:
         utilization = float("inf")
