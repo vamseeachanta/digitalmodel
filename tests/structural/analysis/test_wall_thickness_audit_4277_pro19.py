@@ -142,3 +142,33 @@ def test_audit_screening_point_fails_at_the_most_restrictive_factor():
     # 350 / (0.831 x 448) = 0.9401 PASS, 350 / (0.665 x 448) = 1.1748 FAIL.
     f_d = report._most_restrictive(report.DNV_ST_F101_CONDITIONS)["f_d"]
     assert 350 / (f_d * 448) == pytest.approx(1.1748, abs=1e-4)
+
+
+# -- item 18: direct strategy calls reject a section with no remaining wall -----
+
+def test_api_rp_1111_strategy_rejects_zero_remaining_wall_when_called_directly():
+    from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
+
+    # CA equal to the 21.4 mm wall leaves 0 mm: no pressure capacity.
+    gone = PipeGeometry(0.27305, 0.0214, corrosion_allowance=0.0214)
+    with pytest.raises(ValueError, match="Remaining wall thickness must be positive"):
+        ApiRp1111Strategy().run_checks(gone, _X65, DesignLoads(25e6, 5e6), DesignFactors())
+
+
+# -- item 9: September 2015 API RP 1111 is the 5th edition ----------------------
+
+def test_api_rp_1111_2015_edition_ordinal_follows_the_inventory_record():
+    from pathlib import Path
+
+    import yaml
+
+    from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import EDITION_METADATA
+
+    inventory = Path(__file__).resolve().parents[3] / "docs/standards/subsea-pipelines-inventory.yaml"
+    records = yaml.safe_load(inventory.read_text(encoding="utf-8"))
+    rows = records if isinstance(records, list) else next(
+        value for value in records.values() if isinstance(value, list)
+    )
+    record = next(row for row in rows if isinstance(row, dict) and row.get("code_id") == "API RP 1111")
+    assert record["revision"].startswith("5th Ed, Sept 2015")
+    assert EDITION_METADATA[2015].edition_label == "5th Edition"
