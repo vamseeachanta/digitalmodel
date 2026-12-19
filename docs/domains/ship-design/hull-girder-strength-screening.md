@@ -108,7 +108,7 @@ equivalents with g = 9.81; `x` from the aft end.
 
 `tests/naval_architecture/test_hull_girder_screening.py` (+ the workflow
 tests) pin the implementation to closed-form hand calculations in the
-standard published box-barge worked-example form (PNA Vol. I longitudinal
+standard published box-barge worked-example form (PNA Volume 1, longitudinal
 strength; Hughes & Paik ch. 3; Barrass & Derrett shear/bending examples) —
 synthetic fixtures only, no client-derived values:
 
