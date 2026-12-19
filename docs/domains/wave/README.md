@@ -1,0 +1,192 @@
+# Wave and wave-plus-current loads on unit members (#5003, wave phase)
+
+Code: `src/digitalmodel/wave_loads/`. Tests: `tests/wave_loads/`.
+Method follows the wind-on-1 m² study (#4974) and the current phase
+(`docs/domains/current/README.md`): one unit reference case, each code's basis,
+the spread across codes, the step that causes it, and a lookup table.
+
+## Scope
+
+Quasi-static Morison load on a vertical circular member from the seabed to the
+instantaneous surface, with waves and current in line.
+
+- Per metre: `f = 0.5 rho Cd D |u| u + rho Cm (pi D²/4) a`.
+- `u = F_k u_w + b U_c(s')` and `a = F_k (T_app/T) du_w/dt`. `F_k` is the wave
+  kinematics factor and `b` the current blockage factor. `U_c(s')` is the
+  current profile stretched linearly to the surface,
+  `s' = d - (z + d) d / (d + eta)`.
+- Base shear `F = ∫ f dz` and overturning moment about the seabed
+  `M = ∫ f (z + d) dz`. The maxima over the wave cycle are found separately
+  (720-point phase scan, then a bounded refinement).
+
+## Wave kinematics (`theory.py`)
+
+| Method | Use | Notes |
+|---|---|---|
+| Linear (Airy) | chart region "linear"; sensitivity rows | Wheeler stretching above still water level, or loads to still water level (`stretching="none"`) |
+| Stream function, order 18 (Fenton 1988) | chart regions "Stokes 5th" and "stream function" | Fourier solution of the full nonlinear steady wave; Newton iteration with height stepping; residual < 1e-8 |
+| Doppler shift | wave plus current | `(omega - k V_I)² = g k tanh kd`, `T_app = 2 pi / (omega - k V_I)`; `V_I` is the API effective in-line current `2k / sinh 2kd ∫ U_c cosh 2k(z + d) dz` |
+
+Table: wave-kinematics methods in the module.
+
+The Stokes 5th region is evaluated with the stream-function solution. That
+solution converges to the exact steady wave that the 5th-order expansion
+approximates. A separate Stokes 5th expansion is not implemented.
+The dispersion relation uses the repository solver
+`subsea.pipeline.free_span.wave_velocity.solve_dispersion`.
+
+Selection-chart rule (`select_theory`), entered with the period the
+basis uses (`T_app` when a current acts):
+
+1. `H >= H_b = min(0.142 L tanh kd, 0.78 d)`: breaking. No regular-wave theory applies.
+2. `H/(g T²) < 0.001`: linear.
+3. Ursell number `H L²/d³ > 30` or `H/H_b > 0.5`: stream function.
+4. Otherwise: Stokes 5th.
+
+The numeric boundaries approximate DNV-RP-C205 Fig. 3-3 and API RP 2A-WSD
+Fig. 2.3.1-3. They are module rules (`module.chart.*` in the register) and
+remain `to verify` until they are read against the charts.
+
+## Code basis
+
+Every value is in `src/digitalmodel/wave_loads/data/wave_basis_register.yml`,
+with its document, edition and clause. The source documents were not
+retrievable when the register was built, so every entry is `clause_status: to verify`.
+A value and its clause shall be read against the project edition before design use.
+
+| Item | DNV-RP-C205 (2010) | API RP 2A-WSD (21st ed.) / ISO 19901-1 + 19902 |
+|---|---|---|
+| Design wave | `Hmax = 1.86 Hs`, `T_Hmax ≈ 0.9 Tp` (Sec. 3.5.11) | site design wave |
+| Theory | chart Fig. 3-3; Ursell limit 30 (Sec. 3.2.2) | chart Fig. 2.3.1-3 entered with `T_app` (Sec. 2.3.1b(3)) |
+| Kinematics factor `F_k` | 1.0 for a long-crested design wave | 0.85-0.95 tropical, 0.95-1.0 extratropical (Sec. 2.3.1b(3); ISO 19901-1) |
+| Cd | `C_DS(Δ) ψ(KC)`: 0.65 smooth, 1.05 rough, `ψ` by KC below 12; `ψ` at KC ≥ 12 from a figure, not held (caller input, 1.0 in the spread) | 0.65 smooth, 1.05 rough (Sec. 2.3.1b(7); ISO 19902 cl. 9.5.2) |
+| Cm | 2.0 for KC < 3; `max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65))` above | 1.6 smooth, 1.2 rough; commentary KC adjustment not held |
+| Current profile | tidal 1/7 power law (Sec. 4.1.4) | site-specific; slab in the spread |
+| Doppler shift | yes (Sec. 3.3, clause to verify) | apparent period `T_app` with `V_I` (Sec. 2.3.1b(1), Fig. 2.3.1-2) |
+| Current stretching | to the wave surface | to the wave surface, linear stretching (Sec. 2.3.1b(4)) |
+| Current blockage | not applied to an isolated member | jacket factors 0.70-0.90; 1.0 for an isolated member |
+| Combination | vector sum in the drag term | vector sum in the drag term (Sec. 2.3.1b(6)-(7)) |
+
+Table: code basis for the wave and wave-plus-current load (all clauses to verify).
+
+Coefficients are evaluated once per row at `KC = F_k u_m T / D`, where `u_m`
+is the wave-only crest velocity at still water level. At the reference case
+`KC ≈ 57`, so DNV and API give the same Cd and Cm when `ψ = 1.0` at high KC.
+The DNV `ψ` curve for KC ≥ 12 is the gap. A test reproduces the formula part
+(KC < 12).
+
+## Reference case
+
+Vertical cylinder D = 1 m, water depth 100 m, member from the seabed to the
+surface, rho = 1025 kg/m³. Sea state Hs 10 m, Tp 14 s; design wave
+Hmax 18.6 m, THmax 12.6 s (`1.86 Hs`, `0.9 Tp`). Surface current 1.0 m/s in
+the wave direction. The chart places the design wave in the stream-function
+region (`H/H_b = 0.541`, `H/(g T²) = 0.0119`, Ursell 1.1).
+
+| Code | Surface | Variation | Theory (chart) | T used (s) | V_I (m/s) | KC | Cd | Cm | F_k | Current | Wave shear (kN) | Wave OTM (MN m) | Wave+current shear (kN) | Wave+current OTM (MN m) | Clause status |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| DNV-RP-C205 | smooth | - | stream_function -> stream_function | 13.20 | 0.961 | 57.1 | 0.650 | 1.60 | 1.00 | power_1_7 | 258.0 | 22.42 | 427.9 | 34.39 | to verify; psi input |
+| DNV-RP-C205 | rough | - | stream_function -> stream_function | 13.20 | 0.961 | 57.1 | 1.050 | 1.20 | 1.00 | power_1_7 | 394.4 | 34.88 | 672.7 | 54.46 | to verify; psi input |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | smooth | - | stream_function -> stream_function | 13.22 | 1.000 | 57.1 | 0.650 | 1.60 | 1.00 | slab | 258.0 | 22.42 | 447.9 | 35.10 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | rough | - | stream_function -> stream_function | 13.22 | 1.000 | 57.1 | 1.050 | 1.20 | 1.00 | slab | 394.4 | 34.88 | 705.3 | 55.61 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | smooth | - | stream_function -> stream_function | 13.22 | 1.000 | 48.6 | 0.650 | 1.60 | 0.85 | slab | 191.3 | 16.49 | 357.5 | 27.62 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | rough | - | stream_function -> stream_function | 13.22 | 1.000 | 48.6 | 1.050 | 1.20 | 0.85 | slab | 286.7 | 25.30 | 560.2 | 43.57 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | rough | theory: Airy + Wheeler | stream_function -> airy | 13.22 | 1.000 | 47.7 | 1.050 | 1.20 | 1.00 | slab | 272.8 | 23.32 | 557.5 | 42.01 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | rough | no Doppler shift | stream_function -> stream_function | 12.60 | 0.000 | 57.1 | 1.050 | 1.20 | 1.00 | slab | 394.4 | 34.88 | 705.5 | 57.06 | to verify |
+| API RP 2A-WSD / ISO 19901-1 + 19902 | rough | current: 1/7 power law | stream_function -> stream_function | 13.20 | 0.961 | 57.1 | 1.050 | 1.20 | 1.00 | power_1_7 | 394.4 | 34.88 | 672.7 | 54.46 | to verify |
+
+Table: reference-case spread, generated by `codes.spread_table_markdown(codes.reference_spread())`. OTM is the overturning moment about the seabed. "Wave" columns use the absolute period and no current; "wave+current" columns use `T_app`. "psi input" marks the DNV `ψ` at KC ≥ 12 taken as 1.0.
+
+Hand checks (in `tests/wave_loads/test_wave_loads.py`), Airy with loads to still
+water level, `k = 0.025658 1/m`, `a = 9.3 m`:
+
+- drag only, Cd = 1, at the crest: `F = 0.5 rho D (omega a)²/sinh² kd (d/2 + sinh 2kd / 4k) = 230.52 kN`;
+- inertia only, Cm = 1: `F = rho A g a tanh kd = 72.56 kN`;
+- both moments in closed form; the module reproduces all four to 1e-9.
+
+Further checks: the Airy + Wheeler load agrees with the existing
+`wind_energy.waves.morison_pile_load` (moment within 0.1 %). The stream function
+reduces to Airy for small `H` and matches the Stokes 2nd-order crest elevation
+at `H = 2 m`. For a uniform current, the Doppler-shifted wave plus added current
+matches the exact stream-function wave on the current (within 0.2 %).
+
+### Spread and its cause
+
+The spread covers the code rows. Sensitivity rows (one step varied) are excluded.
+
+| Quantity | Min | Max | Max / min |
+|---|---|---|---|
+| Wave base shear (kN) | 191.3 | 394.4 | 2.06 |
+| Wave OTM (MN m) | 16.49 | 34.88 | 2.12 |
+| Wave + current base shear (kN) | 357.5 | 705.3 | 1.97 |
+| Wave + current OTM (MN m) | 27.62 | 55.61 | 2.01 |
+
+Table: reference-case spread across code rows (`codes.spread_summary`).
+
+| Step (others fixed; wave + current, API rough unless stated) | Shear ratio | Moment ratio |
+|---|---|---|
+| Current: wave + current / wave only | 1.788 | 1.594 |
+| Roughness: Cd/Cm 1.05/1.2 over 0.65/1.6 | 1.575 | 1.584 |
+| Theory: stream function / Airy + Wheeler | 1.265 | 1.324 |
+| Kinematics factor: 1.0 / 0.85 | 1.259 | 1.276 |
+| Current profile: slab / 1/7 power law | 1.048 | 1.021 |
+| Doppler: with / without | 1.000 | 0.975 |
+| Coefficient rule: DNV rough (1/7 profile) / API rough (slab) | 0.954 | 0.979 |
+
+Table: spread by step for the reference case (`codes.spread_by_step`).
+
+The current adds the largest step: drag on `|u_w + U_c|(u_w + U_c)` grows with
+the cross term `2 u_w U_c`, so 1.0 m/s on a 5.9 m/s crest velocity raises the
+base shear by 79 %. Roughness and the kinematics factor follow. The kinematics
+factor enters squared in drag. `F_k` = 1.0 over 0.85 gives 1.376 on the
+wave-only base shear (drag dominant, `1/0.85² = 1.384`). With current the ratio
+is 1.26, because `F_k` does not scale the current. The theory step is 1.27 to 1.32,
+because the stream-function crest (10.51 m above still water level) and its crest
+velocity (5.88 m/s) exceed the Airy + Wheeler values (9.30 m, 4.69 m/s).
+The codes do not disagree on the coefficients at this KC. The spread comes from
+the kinematics factor, the marine-growth state, and the current profile the
+analyst chooses. The DNV ψ at KC ≥ 12 is not held, so the DNV rows rest on an
+input of 1.0.
+
+### Static and dynamic
+
+This phase covers quasi-static Morison loads from a regular design wave.
+Dynamic amplification, the OrcaFlex check of mean, peak and dynamic response,
+irregular-sea statistics, slamming and ringing are not established. They need
+an OrcaFlex model of the unit member, which is not available in this phase.
+
+## Lookup table
+
+`wave-unit-member-lookup.csv` contains 168 rows and is regenerated by
+`python -m digitalmodel.wave_loads.lookup <out.csv>`. Tests check the grid and
+the breaking rows, and regenerate five sample rows against the committed file.
+
+- Rows: wave height (2 to 30 m) × period (6 to 16 s) × water depth (25, 50,
+  100, 200 m). Wave only, `F_k = 1.0`, no current.
+- Chart columns: region, method, `H/H_b`, Ursell number, wavelength and crest
+  elevation, crest velocity.
+- Load columns (maxima over the cycle, D = 1 m, rho = 1025 kg/m³):
+  drag only with Cd = 1 (scale by `Cd × D`); inertia only with Cm = 1 (scale by
+  `Cm × D²`); combined smooth (Cd 0.65, Cm 1.6) and rough (Cd 1.05, Cm 1.2).
+  Drag and inertia peak at different phases. The combined columns are therefore
+  not the sum of the single-term columns.
+- Breaking rows (55 of 168) keep the chart values and leave the loads blank.
+  The method column reads `none` for them.
+
+Limits of use:
+
+- vertical member, waves and current in line, D/L small (no diffraction;
+  MacCamy-Fuchs applies above about D/L = 0.2);
+- regular design wave, quasi-static. There is no dynamic amplification,
+  slamming, shielding or irregular-sea statistics;
+- the stream-function order is 18. Over the grid, order 18 and order 26 loads
+  differ by at most 0.4 %, with the largest difference at `H/H_b` above 0.95;
+- Cd and Cm are constant over the member. They are evaluated at the
+  still-water KC. Below the crest, KC falls, and DNV Cd/Cm would vary with depth;
+- for a current, use the code rows (`codes.evaluate`) rather than the table;
+- the table checks the order of magnitude of a design answer. It does not
+  replace a project wave and coefficient basis.
+
+The issue's "checked against a worked job" criterion is not yet met. Only the
+hand calculations in the tests and the comparison with
+`wind_energy.waves.morison_pile_load` check the table.

@@ -193,6 +193,12 @@ modules:
     owner_wiki: docs/domains/current/README.md
     key_tests: [tests/current_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
+  - module: wave_loads
+    entry_point: src/digitalmodel/wave_loads/
+    maturity: development
+    owner_wiki: docs/domains/wave/README.md
+    key_tests: [tests/wave_loads/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
     entry_point: src/digitalmodel/hydrodynamics/
     maturity: production
