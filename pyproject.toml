@@ -343,6 +343,7 @@ digitalmodel = [
     "wind_propulsion/data/*.csv",
     "wind_propulsion/data/*.md",
     "current_loads/data/*.yml",
+    "corrosion_allowance/data/*.yml",
     "wind_energy/data/*.csv",
     "wind_energy/data/*.csv.gz",
     "wind_energy/data/*.md",
