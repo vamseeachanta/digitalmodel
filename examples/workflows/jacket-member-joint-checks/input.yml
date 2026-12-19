@@ -21,6 +21,9 @@ jacket_checks:
         fb: 5.0
         Cm: 0.85
         is_tension: false
+        # API RP 2A-WSD Sec. 3.2.5: net external pressure (ksi); 0.0 states
+        # a member above water or flooded. Omit it and the member is NOT_EVALUATED.
+        hydrostatic_pressure: 0.0
     - id: TSD-BRACE-01
       section:
         outer_diameter: 24.0
@@ -33,6 +36,9 @@ jacket_checks:
         fb: 3.0
         Cm: 0.85
         is_tension: true
+        # API RP 2A-WSD Sec. 3.2.5: net external pressure (ksi); 0.0 states
+        # a member above water or flooded. Omit it and the member is NOT_EVALUATED.
+        hydrostatic_pressure: 0.0
   joints:
     - id: JNT-T-01
       geometry:
