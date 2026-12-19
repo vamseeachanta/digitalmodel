@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 from typing import Callable
+from digitalmodel.common.limits import within_limit
 from .models import (
     Vessel,
     Structure,
@@ -195,7 +196,7 @@ def weather_window_operability(
 ) -> float:
     """Compute % operability from a wave scatter diagram.
 
-    Sums occurrences where Hs < Hs_limit for each Tp bin.
+    Sums occurrences where Hs <= Hs_limit for each Tp bin.
 
     Parameters
     ----------
@@ -229,7 +230,7 @@ def weather_window_operability(
             hs_lim = operability.hs_limit_m
 
         for i, hs_bin in enumerate(scatter_hs):
-            if hs_bin <= hs_lim:
+            if within_limit(hs_bin, hs_lim):
                 operable += scatter_counts[i, j]
 
     return 100.0 * operable / total

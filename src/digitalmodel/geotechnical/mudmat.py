@@ -34,6 +34,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class BearingCapacityResult:
@@ -250,7 +252,7 @@ def mudmat_bearing_capacity(
             vertical_load_kn * math.tan(math.radians(delta_deg)) + cohesion * area_eff
         )
 
-    if horizontal_load_kn > max(sliding_capacity, 0.0):
+    if not within_limit(horizontal_load_kn, max(sliding_capacity, 0.0)):
         inclination = {"ic": 0.0, "iq": 0.0, "igamma": 0.0}
         notes.append(
             "horizontal load exceeds the base sliding resistance: the base slides and "

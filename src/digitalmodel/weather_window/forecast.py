@@ -25,6 +25,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.weather_window.workflow import assess_weather_window
 
 
@@ -39,8 +40,8 @@ def _first_viable_start(
     """Return the start of the first unbroken spell with at least ``steps_needed`` samples."""
     length = 0
     for index, height in enumerate(heights):
-        length = length + 1 if height <= hs_limit else 0
-        if length and length >= steps_needed:
+        length = length + 1 if within_limit(height, hs_limit) else 0
+        if length and within_limit(steps_needed, length):
             return times[index - length + 1]
     return None
 
