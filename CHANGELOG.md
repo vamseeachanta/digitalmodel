@@ -20,6 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
   overlapping hulls.
 
+- hydrodynamics (#4979, HY-13, HY-14, HY-22): the wave spectrum generators
+  refuse a negative or nonfinite Hs or Tp, and a JONSWAP gamma outside 1 to 7.
+  Spectral moments and wave power refuse negative or nonfinite density and
+  descending frequencies. `VesselProperties`, `WaveParameters`,
+  `EnvironmentalConditions` and `HydrodynamicMatrix` refuse NaN.
+  `RAOData.get_rao` raises outside the tabulated frequencies instead of
+  returning the edge value. The berth mooring report recomputes every stored
+  status and checks the input digest before it prints a verdict.
+
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
   input for boolean, non-finite or non-positive values and for a block
