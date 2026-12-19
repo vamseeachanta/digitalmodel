@@ -8,28 +8,14 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | --- | --- | --- | --- |
 | [`.claude/`](../.claude/) | Collects repository guidance, skills, hooks and configuration for Claude-assisted development. | — | — |
 | [`.claude/cli/`](../.claude/cli/) | Implements interactive commands and progress reporting for the agent CLI. | — | — |
-| [`.claude/context/`](../.claude/context/) | Defines project patterns and team conventions used as agent context. | — | — |
-| [`.claude/helpers/`](../.claude/helpers/) | Provides setup and checkpoint scripts for local agent workflows. | — | — |
 | [`.claude/hooks/`](../.claude/hooks/) | Runs pre-task preparation and captures corrections during agent sessions. | — | — |
-| [`.claude/instructions/`](../.claude/instructions/) | Describes how to analyze the product, plan work and execute tasks. | — | — |
 | [`.claude/integration/`](../.claude/integration/) | Provides Python helpers for assembling context, updating prompts and refreshing workflows. | — | — |
-| [`.claude/knowledge/`](../.claude/knowledge/) | Collects reusable observations drawn from repository changes. | — | — |
-| [`.claude/knowledge/patterns/`](../.claude/knowledge/patterns/) | Records the development patterns identified in a reviewed commit. | — | — |
 | [`.claude/learning/`](../.claude/learning/) | Configures how agent learnings are captured and reported. | — | — |
-| [`.claude/memory/`](../.claude/memory/) | Retains repository-specific context for use in later sessions. | — | — |
 | [`.claude/product/`](../.claude/product/) | Describes the product mission, architecture, technology stack and roadmap. | — | — |
-| [`.claude/progress/`](../.claude/progress/) | Provides the template for recording work progress. | — | — |
-| [`.claude/requirements/`](../.claude/requirements/) | Documents the requirements process and user-story format. | — | — |
-| [`.claude/resources/`](../.claude/resources/) | Catalogs agent definitions and templates available for reuse. | — | — |
 | [`.claude/rules/`](../.claude/rules/) | Defines repository rules for engineering prose, formatting, geometry validation and package releases. | — | — |
 | [`.claude/skills/`](../.claude/skills/) | Indexes repository skills and provides workflow and engineering instructions. | — | — |
-| [`.claude/skills/converted-agents/`](../.claude/skills/converted-agents/) | Stores skill definitions converted from existing agent descriptions. | — | — |
 | [`.claude/skills/engineering/`](../.claude/skills/engineering/) | Provides engineering skills for solver modeling, CAD, meshing and cathodic protection. | — | — |
-| [`.claude/specs/`](../.claude/specs/) | Directs readers to the central location for repository specifications. | — | — |
 | [`.claude/standards/`](../.claude/standards/) | Defines conventions for code, data files, tests and repository maintenance. | — | — |
-| [`.claude/sub-agents/`](../.claude/sub-agents/) | Defines the development subagent role. | — | — |
-| [`.claude/work-queue/`](../.claude/work-queue/) | Retains review evidence for queued work. | — | — |
-| [`.claude/work-queue/assets/`](../.claude/work-queue/assets/) | Stores a work item's review iteration record. | — | — |
 | [`.claude/workflows/`](../.claude/workflows/) | Describes development workflows and how to document their execution. | — | — |
 | [`.claude/workflows/implementation/`](../.claude/workflows/implementation/) | Provides planning, change documentation and implementation tracking templates. | — | — |
 | [`.codex/`](../.codex/) | Records the repository's pointer to shared skills for Codex. | — | — |
@@ -39,9 +25,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`.github/ci/`](../.github/ci/) | Tracks flaky checks for continuous integration. | — | — |
 | [`.github/codeql/`](../.github/codeql/) | Configures the scope of CodeQL analysis. | — | — |
 | [`.github/workflows/`](../.github/workflows/) | Defines automation for tests, documentation, releases and repository checks. | — | — |
-| [`.planning/`](../.planning/) | Collects issue implementation plans and supporting review evidence. | — | — |
-| [`.planning/plan-approved/`](../.planning/plan-approved/) | Retains issue plans filed under the plan-approved workflow stage. | — | — |
-| [`.planning/quick/`](../.planning/quick/) | Preserves focused review notes and test output for individual changes. | — | — |
 | [`assets/`](../assets/) | Supplies vessel specification files, project logos and static resources for web pages. | — | — |
 | [`assets/data/`](../assets/data/) | Stores heavy-lift and pipelay vessel specifications with schemas and provenance. | — | — |
 | [`assets/logo/`](../assets/logo/) | Supplies the project logo in vector and raster formats. | — | — |
