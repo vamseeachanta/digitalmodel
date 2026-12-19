@@ -164,8 +164,13 @@ def test_single_bay_reduces_to_single_stiffener():
 # Governing-mode selection switches correctly
 # ---------------------------------------------------------------------------
 def test_governing_mode_switches_with_layout():
-    """Widely spaced frames -> long, slender longitudinal columns govern;
-    closely spaced frames -> the plate field governs."""
+    """Widely spaced frames -> long, slender longitudinal columns govern and
+    fail; closer frames lower the longitudinal stiffener utilisation.
+
+    The longitudinal stiffener is the DNV-RP-C201 (2010) Sec. 7.7.1 check
+    with the Sec. 7.3 effective width, which covers the plate between
+    stiffeners (Sec. 7.1); at s_T = 1800 mm it governs at 1.186 (#5173).
+    """
     A = GrillageBucklingAnalyzer(STEEL_AH36)
 
     wide = A.check_grillage(_canonical_grillage(s_T=4800, length_x=14400), 150.0)
@@ -173,8 +178,9 @@ def test_governing_mode_switches_with_layout():
     assert wide.utilization > 1.0  # slender columns -> fails
 
     tight = A.check_grillage(_canonical_grillage(s_T=1800, length_x=14400), 150.0)
-    assert tight.governing_mode == "plate_field"
-    assert tight.governing_mode != wide.governing_mode
+    assert tight.longitudinal_utilization < wide.longitudinal_utilization
+    assert tight.longitudinal_utilization == pytest.approx(1.186, abs=0.001)
+    assert tight.plate_utilization == pytest.approx(0.851, abs=0.001)
 
 
 def test_transverse_frame_can_govern_under_biaxial_load():
@@ -182,7 +188,9 @@ def test_transverse_frame_can_govern_under_biaxial_load():
     become the governing mode."""
     A = GrillageBucklingAnalyzer(STEEL_AH36)
     g = _canonical_grillage(s_T=1800, length_x=14400)
-    r = A.check_grillage(g, sigma_x=120.0, sigma_y=120.0)
+    # sigma_y = 200 MPa: at 120 MPa the Sec. 7.7 longitudinal stiffener
+    # check (0.949) is just above the transverse frame (0.940).
+    r = A.check_grillage(g, sigma_x=120.0, sigma_y=200.0)
     assert r.governing_mode == "transverse_frame"
     assert r.transverse_utilization > 0.0
 

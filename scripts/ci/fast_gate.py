@@ -32,7 +32,10 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
               contracts read the whole tree, so any change can break them and
-              no import points from the change to the test.
+              no import points from the change to the test. When every
+              changed path is a document or data file that no source or test
+              file names (``skip_tests``), only the repository contract tests
+              run; the smoke set is left out.
 
 ``run``     runs the selected files and records the outcome and the time it
             took. Files are grouped by the extras their nightly shard installs,
@@ -70,6 +73,14 @@ NODE_TESTS = {"tests/docs/test_source_locators.py"}
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
+# Paths a pull request may change without running the test job: documents and
+# images under docs/ and data files under data/. Routing tables and the operator
+# map are read by contract tests, so they always run the gate.
+SKIPPABLE_ROOTS = ("docs/", "data/")
+SKIPPABLE_DOC_SUFFIXES = {".md", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
+NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
+PR_MARKERS = "not slow"  # tests over 5 s run nightly only
+PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 
 
 def load_owners(text: str) -> dict:
@@ -199,6 +210,31 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
+def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
+    """True when every changed path is a document or data file no code reads.
+
+    A path qualifies when it lies under ``docs/`` (document or image suffix) or
+    ``data/``, outside ``NEVER_SKIPPABLE``, and its file name appears in no file
+    under ``src/`` or ``tests/``. A name match is enough to run the gate, so a
+    test that reads the file still runs."""
+    paths = [detector.normalize_root(path) for path in changed]
+    if not paths:
+        return False
+    for path in paths:
+        if not path.startswith(SKIPPABLE_ROOTS) or path.startswith(NEVER_SKIPPABLE):
+            return False
+        if path.startswith("docs/") and Path(path).suffix.lower() not in SKIPPABLE_DOC_SUFFIXES:
+            return False
+    names = sorted({Path(path).name for path in paths})
+    command = ["git", "grep", "-l", "-F", "-I"]
+    for name in names:
+        command += ["-e", name]
+    found = subprocess.run([*command, "--", "src", "tests"], cwd=root, capture_output=True, text=True)
+    if found.returncode not in (0, 1):
+        return False  # git grep failed: run the gate
+    return found.returncode == 1  # 1: no file names any of them
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
@@ -257,7 +293,14 @@ def command_select(args: argparse.Namespace) -> int:
             always += [path for path in read_list(args.harness)
                        if durations.get(path, 0.0) <= args.harness_slow_seconds]
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
-    result.update(base=args.base, head=args.head, owners_current=current,
+    skip = bool(args.pr and skip_tests(changed))
+    if skip:
+        # The repository-wide contracts still run: they read the whole tree (#4793).
+        contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}
+        result = {**result, **needs(contracts, owners)}
+        result["reasons"] = {path: "document or data file that no source or test file names"
+                             for path in result["changed"]}
+    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip,
                   groups=run_groups(result["selected"], owners, read_list(args.serial)))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -266,7 +309,11 @@ def command_select(args: argparse.Namespace) -> int:
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
         "history": str(needs_history(result["selected"])).lower(),
+        "skip": str(not result["selected"]).lower(),
     })
+    if skip:
+        print("documents or data only, and no source or test file names them: only the "
+              "repository contract tests run")
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
     for path, reason in sorted(result["reasons"].items()):
@@ -298,14 +345,23 @@ def verdict_of(exit_code: int | None, selected: int) -> str:
     return "fail"
 
 
-def pytest_command(group: dict, junit: Path, workers: str, uv_with: str) -> list[str]:
-    """One pytest process. ``uv_with`` runs it through uv with the group's extras installed."""
+def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
+                   markers: str = "", timeout: int = 0) -> list[str]:
+    """One pytest process. ``uv_with`` runs it through uv with the group's extras installed.
+
+    ``markers`` is a pytest ``-m`` expression and ``timeout`` a per-test limit in seconds
+    (pytest-timeout); empty and 0 leave them out.
+    """
     launcher = [sys.executable]
     if uv_with:
         extras = [part for extra in group["extras"] for part in ("--extra", extra)]
         launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
     command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
+    if markers:
+        command += ["-m", markers]
+    if timeout:
+        command += [f"--timeout={timeout}"]
     # Worker start-up (a few seconds) costs more than it saves on a small selection.
     if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
         # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
@@ -327,7 +383,7 @@ def command_run(args: argparse.Namespace) -> int:
         label = f"{', '.join(group['extras'])}{' (serial)' if group['serial'] else ''}"
         print(f"fast gate: {len(group['tests'])} test files with extras {label}", flush=True)
         began = time.monotonic()
-        code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with), cwd=ROOT).returncode
+        code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout), cwd=ROOT).returncode
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
         for key, value in junit_counts(junit).items():
@@ -461,6 +517,9 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument("--uv-with", default="",
                         help="run each group through uv with its extras and this extra requirement")
     runner.add_argument("--enforce", action="store_true", help="exit 1 when the selected tests fail")
+    runner.add_argument("--markers", default=PR_MARKERS, help="pytest -m expression; empty runs every test")
+    runner.add_argument("--timeout", type=int, default=PR_TIMEOUT_SECONDS,
+                        help="per-test limit in seconds (pytest-timeout); 0 for none")
     judge = commands.add_parser("agree")
     judge.add_argument("--selection", type=Path)
     judge.add_argument("--result", type=Path)
