@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sn_library` take log a from the published category constants (A 12.913,
   B 12.595, B' 12.301, C 12.159, D 11.858, E 11.557, E' 11.107). The former
   B', E and E' values gave lives 5%, 13% and 56% longer.
+- current_loads (#5003): steady current drag on a vertical circular member.
+  Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
+  and summed. The module gives drag per metre, force and seabed moment over a
+  depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
+  spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
+  carry clause references marked `to verify`.
+
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
   2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and

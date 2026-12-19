@@ -1,0 +1,203 @@
+"""Current loads on unit members (#5003), checked against hand calculations.
+
+Reference case: D = 1 m, Cd = 0.65, rho = 1025 kg/m3, V_s = 1.0 m/s, d = 100 m.
+K = 0.5 rho Cd D = 0.5 * 1025 * 0.65 * 1 = 333.125 N/m per (m/s)^2.
+
+Slab:      F = K Vs^2 d           = 333.125 * 100        = 33 312.5 N
+           M = F d/2              = 33 312.5 * 50         = 1 665 625 N m
+1/7 power: integral ((h/d)^(2/7)) dh over 0..d = 7d/9 = 77.777.. m
+           F = 333.125 * 700/9                            = 25 909.722 N
+           integral h (h/d)^(2/7) dh = 7 d^2/16 = 4375 m^2
+           M = 333.125 * 4375                             = 1 457 421.875 N m
+DNV wind:  V = Vs (1 - s/d0), d0 = 50 m, zero below.
+           integral (1 - s/d0)^2 ds = d0/3 = 16.667 m;  F = 5 552.083 N
+           integral (d - s)(1 - s/d0)^2 ds = d d0/3 - d0^2/12 = 1458.333 m^2
+           M = 333.125 * 1458.333                         = 485 807.29 N m
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.current_loads import (
+    PROFILE_RULES,
+    PowerLawProfile,
+    SumProfile,
+    TabulatedProfile,
+    dnv_cd_steady,
+    drag_per_metre,
+    linear_shear_profile,
+    load_register,
+    member_load,
+    reference_spread,
+    reynolds_number,
+    slab_profile,
+    spread_by_step,
+    spread_summary,
+)
+from digitalmodel.current_loads import lookup
+from digitalmodel.current_loads.sources import MissingCodeValue, parse_register
+
+K = 0.5 * 1025.0 * 0.65 * 1.0
+D_W = 100.0
+REL = 1e-9
+REPO = Path(__file__).resolve().parents[2]
+
+
+def test_drag_per_metre_hand():
+    assert drag_per_metre(1.0, 1.0, 0.65) == pytest.approx(333.125)
+    # 2 m/s, D = 0.5 m, Cd = 1.05: 0.5*1025*1.05*0.5*4 = 1076.25 N/m
+    assert drag_per_metre(2.0, 0.5, 1.05) == pytest.approx(1076.25)
+
+
+def test_slab_reference():
+    ld = member_load(slab_profile(1.0, D_W), 1.0, 0.65)
+    assert ld.force == pytest.approx(33312.5, rel=REL)
+    assert ld.moment_seabed == pytest.approx(1665625.0, rel=REL)
+    assert ld.centre_depth == pytest.approx(50.0)
+
+
+def test_power_law_1_7_reference():
+    p = PowerLawProfile(1.0, D_W)
+    assert p.speed(0.0) == 1.0 and p.speed(D_W) == 0.0
+    assert p.speed(50.0) == pytest.approx(0.5 ** (1 / 7))
+    ld = member_load(p, 1.0, 0.65)
+    assert ld.force == pytest.approx(K * 7 * D_W / 9, rel=REL)
+    assert ld.force == pytest.approx(25909.7222, rel=1e-8)
+    assert ld.moment_seabed == pytest.approx(K * 7 * D_W**2 / 16, rel=REL)
+    assert ld.lever_above_seabed == pytest.approx(9 * D_W / 16, rel=REL)  # 56.25 m
+
+
+def test_power_law_partial_depth_hand():
+    # surface to 50 m, alpha = 1/7: integral over h = 50..100 of (h/100)^(2/7) dh
+    # = (7/9) * 100 * (1 - 0.5^(9/7)) = 45.8855... m
+    p = PowerLawProfile(1.0, D_W)
+    expected = (7 / 9) * 100 * (1 - 0.5 ** (9 / 7))
+    ld = member_load(p, 1.0, 1.0, 0.0, 50.0)
+    assert ld.force == pytest.approx(512.5 * expected, rel=REL)
+
+
+def test_power_law_matches_numeric_sum_profile():
+    p = PowerLawProfile(1.3, 80.0, exponent=0.2)
+    exact = member_load(p, 1.0, 1.0, 10.0, 70.0)
+    num = member_load(SumProfile((p,)), 1.0, 1.0, 10.0, 70.0)
+    assert num.force == pytest.approx(exact.force, rel=1e-7)
+    assert num.moment_seabed == pytest.approx(exact.moment_seabed, rel=1e-7)
+
+
+def test_dnv_wind_generated_reference():
+    p = PROFILE_RULES["dnv_wind_linear_d0"](1.0, D_W)
+    assert p.speed(25.0) == pytest.approx(0.5)
+    assert p.speed(60.0) == 0.0
+    ld = member_load(p, 1.0, 0.65)
+    assert ld.force == pytest.approx(K * 50 / 3, rel=REL)
+    assert ld.moment_seabed == pytest.approx(K * (100 * 50 / 3 - 50**2 / 12), rel=REL)
+    assert ld.moment_seabed == pytest.approx(485807.29, rel=1e-8)
+
+
+def test_linear_shear_full_depth_triangle():
+    # V from 1 at surface to 0 at seabed: integral (1-s/d)^2 ds = d/3
+    # moment about seabed: integral h (h/d)^2 dh = d^2/4
+    ld = member_load(linear_shear_profile(1.0, D_W), 1.0, 0.65)
+    assert ld.force == pytest.approx(K * D_W / 3, rel=REL)
+    assert ld.moment_seabed == pytest.approx(K * D_W**2 / 4, rel=REL)
+
+
+def test_linear_shear_with_bottom_speed():
+    # V = 1 - 0.5 s/d: integral V^2 ds = d (1 - 0.5 + 0.25/3) = 58.333 m (d = 100)
+    ld = member_load(linear_shear_profile(1.0, D_W, bottom_speed=0.5), 1.0, 1.0)
+    assert ld.force == pytest.approx(512.5 * 100 * (1 - 0.5 + 0.25 / 3), rel=REL)
+
+
+def test_tabulated_measured_profile_hand():
+    # measured: 1.2 m/s at 0 m, 0.8 m/s at 20 m, 0.4 m/s at 60 m, 0.2 m/s at 100 m
+    # segment integral of V^2 over length L, linear a->b: L (a^2 + ab + b^2)/3
+    p = TabulatedProfile((0, 20, 60, 100), (1.2, 0.8, 0.4, 0.2), 100.0)
+    seg = [(20, 1.2, 0.8), (40, 0.8, 0.4), (40, 0.4, 0.2)]
+    i0 = sum(L * (a * a + a * b + b * b) / 3 for L, a, b in seg)  # 20.267+14.933+3.733 = 38.933
+    assert i0 == pytest.approx(38.9333333, rel=1e-8)
+    ld = member_load(p, 1.0, 1.0)
+    assert ld.force == pytest.approx(512.5 * i0, rel=REL)
+    assert p.speed(40.0) == pytest.approx(0.6)
+
+
+def test_tabulated_rejects_partial_cover_and_negative():
+    with pytest.raises(ValueError):
+        TabulatedProfile((5, 100), (1.0, 0.5), 100.0)
+    with pytest.raises(ValueError):
+        TabulatedProfile((0, 100), (1.0, -0.1), 100.0)
+    with pytest.raises(ValueError):
+        member_load(slab_profile(1.0, 100.0), 1.0, 0.65, 0.0, 120.0)
+
+
+def test_sum_profile_tidal_plus_wind():
+    # tidal 1/7 (0.6 m/s) + wind linear to 50 m (0.4 m/s): at surface V = 1.0
+    d = 100.0
+    tidal = PowerLawProfile(0.6, d)
+    wind = PROFILE_RULES["dnv_wind_linear_d0"](0.4, d)
+    s = SumProfile((tidal, wind))
+    assert s.speed(0.0) == pytest.approx(1.0)
+    assert s.speed(75.0) == pytest.approx(tidal.speed(75.0))
+    # below 50 m only the tidal part acts: force 50..100 equals the tidal-only force
+    assert member_load(s, 1.0, 1.0, 50.0, 100.0).force == pytest.approx(
+        member_load(tidal, 1.0, 1.0, 50.0, 100.0).force, rel=1e-7)
+
+
+def test_dnv_cd_steady():
+    assert dnv_cd_steady(0.0) == 0.65
+    assert dnv_cd_steady(5e-2) == 1.05
+    assert dnv_cd_steady(1e-3) == pytest.approx((29 - 12) / 20)  # 0.85
+    # continuous at both ends of the transition
+    assert dnv_cd_steady(1e-4 * (1 + 1e-9)) == pytest.approx(0.65, abs=1e-8)
+    assert dnv_cd_steady(1e-2 * (1 - 1e-9)) == pytest.approx(1.05, abs=1e-8)
+
+
+def test_reynolds_reference_case():
+    assert reynolds_number(1.0, 1.0) == pytest.approx(1.0 / 1.19e-6)
+
+
+def test_reference_spread_and_steps():
+    rows = reference_spread()
+    summary = spread_summary(rows)
+    assert summary["force_min"] == pytest.approx(25909.72, rel=1e-6)
+    assert summary["force_max"] == pytest.approx(53812.5, rel=1e-9)  # slab, Cd 1.05
+    assert summary["force_ratio"] == pytest.approx((9 / 7) * (1.05 / 0.65), rel=1e-9)
+    steps = spread_by_step(rows)
+    assert steps["profile"]["force"] == pytest.approx(9 / 7, rel=1e-9)
+    assert steps["profile"]["moment"] == pytest.approx(8 / 7, rel=1e-9)
+    assert steps["cd"]["force"] == pytest.approx(1.05 / 0.65)
+
+
+def test_register_entries_cite_clause_and_status():
+    reg = load_register()
+    assert reg and all(v.clause and v.clause_status in ("confirmed", "to verify") for v in reg.values())
+    with pytest.raises(MissingCodeValue):
+        reg["api2sk.cd.circular_member"].require()
+    bad = {"documents": {"x": {"title": "X", "edition": "1"}},
+           "values": {"k": {"value": 1, "unit": "-", "document": "x", "clause": "c", "clause_status": "maybe"}}}
+    with pytest.raises(ValueError):
+        parse_register(bad)
+
+
+def test_committed_lookup_csv_matches_generator():
+    path = REPO / "docs/domains/current/current-unit-member-lookup.csv"
+    with open(path, newline="", encoding="utf-8") as fh:
+        committed = list(csv.DictReader(fh))
+    assert committed == lookup.build_rows()
+
+
+def test_lookup_rows_hand_values():
+    rows = {(r["profile"], r["water_depth_m"], r["depth_m"], r["surface_speed_m_per_s"]): r
+            for r in lookup.build_rows()}
+    # slab, d = 100, surface to 50 m, 1 m/s, Cd = 1: F = 512.5*50 = 25.625 kN, lever 75 m
+    r = rows[("slab", "100", "50", "1")]
+    assert float(r["force_0_to_depth_kN"]) == pytest.approx(25.625)
+    assert float(r["moment_seabed_kNm"]) == pytest.approx(1921.875)
+    # power law, d = 100, 2 m/s: total = 0.5*1025*4*700/9 = 159 444.4 N
+    r = rows[("power_1_7", "100", "100", "2")]
+    assert float(r["total_force_kN"]) == pytest.approx(159.4444, abs=1e-4)
+    assert math.isclose(float(r["f_at_depth_N_per_m"]), 0.0)
