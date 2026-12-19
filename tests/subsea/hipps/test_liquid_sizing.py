@@ -261,8 +261,8 @@ def test_small_recovery_factor_square_does_not_underflow_first():
         coefficient=1.0,
         **liquid_inputs(p_upstream=1e300, recovery_factor=1e-200),
     )
-    assert result.effective_drop == pytest.approx(1e-100, rel=1e-12)
-    assert result.rate == pytest.approx(1e-50, rel=1e-12)
+    assert result.effective_drop == pytest.approx(1e-100, rel=1e-12, abs=0.0)
+    assert result.rate == pytest.approx(1e-50, rel=1e-12, abs=0.0)
     assert result.choked is True
 
 
@@ -276,9 +276,9 @@ def test_small_piping_factor_ratio_square_does_not_overflow_first():
     inputs = liquid_inputs(p_upstream=1e-300, recovery_factor=1.0,
                            piping_factor=1e-200, unit_constant=1e200)
     result = liquid_capacity(coefficient=1.0, **inputs)
-    assert result.effective_drop == pytest.approx(1e-300, rel=1e-12)
+    assert result.effective_drop == pytest.approx(1e-300, rel=1e-12, abs=0.0)
     assert result.choked is False
-    assert result.rate == pytest.approx(1e-150, rel=1e-12)
+    assert result.rate == pytest.approx(1e-150, rel=1e-12, abs=0.0)
 
 
 @pytest.mark.parametrize(
