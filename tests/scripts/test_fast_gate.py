@@ -238,3 +238,53 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
     assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
     assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
+
+
+def _repo(tmp_path):
+    """A git repository whose src/ and tests/ name one document and one data file."""
+    import subprocess
+    (tmp_path / "src").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "src/reader.py").write_text("SHAPES = 'aisc_shapes.yaml'\n")
+    (tmp_path / "tests/test_docs.py").write_text("PAGE = 'operator-guide.md'\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize("changed,skip", [
+    (["docs/domains/subsea/notes.md"], True),
+    (["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"], True),
+    (["data/aisc_shapes.yaml"], False),  # named by source
+    (["docs/guides/operator-guide.md"], False),  # named by a test
+    (["docs/registry/module-routing.yaml"], False),  # routing table
+    (["docs/maps/digitalmodel-operator-map.md"], False),  # operator map
+    (["docs/domains/subsea/build.py"], False),  # code under docs/
+    (["docs/domains/subsea/notes.md", "src/digitalmodel/units.py"], False),
+    (["README.md"], False),
+    ([], False),
+])
+def test_pr_skips_tests_only_for_documents_and_data_no_code_names(changed, skip, tmp_path):
+    assert fast_gate.skip_tests(changed, _repo(tmp_path)) is skip
+
+
+def test_run_deselects_slow_tests_and_limits_each_test(tmp_path, monkeypatch):
+    calls = []
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(fast_gate.subprocess, "run", lambda command, **kw: calls.append(command) or Done())
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": ["tests/test_a.py"], "shards": []}))
+    assert fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
+                           "--out", str(tmp_path / "r.json")]) == 0
+    command = calls[0]
+    assert command[len(command) - 1 - command[::-1].index("-m") + 1] == "not slow"
+    assert "--timeout=60" in command
+
+
+def test_slow_list_names_tests_by_node_id():
+    for line in fast_gate.read_list(ROOT / "scripts/ci/slow_tests.txt"):
+        path = line.split("::", 1)[0]
+        assert "::" in line and (ROOT / path).is_file(), line

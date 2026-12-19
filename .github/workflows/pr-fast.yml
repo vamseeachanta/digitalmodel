@@ -10,7 +10,11 @@ name: PR fast gate
 #      Shared files that would pull in whole domains (packaging, conftest, CI
 #      files, documents) and unchanged test files slower than 5 s are left to the
 #      nightly full run (Full Matrix Sweep).
-#   2. pytest runs the selection over all CPU cores (pytest-xdist).
+#      A pull request that changes only documents or data files that no source
+#      or test file names runs no tests; the job still passes under its name.
+#   2. pytest runs the selection over all CPU cores (pytest-xdist), leaves out
+#      tests marked slow (over 5 s; scripts/ci/slow_tests.txt) and stops any
+#      single test after 60 s.
 #
 # "Domain test aggregate" is the required check name (protect-main ruleset), so
 # the summary job keeps that name. The per-domain matrix in
@@ -93,6 +97,7 @@ jobs:
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
+        if: steps.select.outputs.skip != 'true'
         env:
           EXTRAS: ${{ steps.select.outputs.extras }}
           GH_TOKEN: ${{ github.token }}

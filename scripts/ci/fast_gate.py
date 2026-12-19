@@ -26,11 +26,17 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
             * an unchanged test file that took longer than ``--slow-seconds``
               in the last full run (``scripts/ci/test_durations.json``) is
               left to the nightly full run;
-            * the smoke set (``scripts/ci/smoke_tests.txt``) is always added.
+            * the smoke set (``scripts/ci/smoke_tests.txt``) is always added,
+              except when every changed path is a document or data file that
+              no source or test file names (``skip_tests``): the test job then
+              passes without installing anything.
 
 ``run``     runs the selected files in one pytest process (``--workers`` spreads
             them over pytest-xdist workers) and records the outcome and the
-            time it took.
+            time it took. Tests marked ``slow`` (over 5 s, listed in
+            ``scripts/ci/slow_tests.txt``) are deselected and each test has a
+            time limit (``--timeout``). The nightly full run runs the slow
+            tests.
 
 ``agree``   records the fast gate's verdict beside the domain matrix's verdict
             for the same head, as JSON and as a job summary.
@@ -59,6 +65,14 @@ TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
+# Paths a pull request may change without running the test job: documents and
+# images under docs/ and data files under data/. Routing tables and the operator
+# map are read by contract tests, so they always run the gate.
+SKIPPABLE_ROOTS = ("docs/", "data/")
+SKIPPABLE_DOC_SUFFIXES = {".md", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
+NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
+PR_MARKERS = "not slow"  # tests over 5 s run nightly only
+PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 
 
 def load_owners(text: str) -> dict:
@@ -170,6 +184,31 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
+def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
+    """True when every changed path is a document or data file no code reads.
+
+    A path qualifies when it lies under ``docs/`` (document or image suffix) or
+    ``data/``, outside ``NEVER_SKIPPABLE``, and its file name appears in no file
+    under ``src/`` or ``tests/``. A name match is enough to run the gate, so a
+    test that reads the file still runs."""
+    paths = [detector.normalize_root(path) for path in changed]
+    if not paths:
+        return False
+    for path in paths:
+        if not path.startswith(SKIPPABLE_ROOTS) or path.startswith(NEVER_SKIPPABLE):
+            return False
+        if path.startswith("docs/") and Path(path).suffix.lower() not in SKIPPABLE_DOC_SUFFIXES:
+            return False
+    names = sorted({Path(path).name for path in paths})
+    command = ["git", "grep", "-l", "-F", "-I"]
+    for name in names:
+        command += ["-e", name]
+    found = subprocess.run([*command, "--", "src", "tests"], cwd=root, capture_output=True, text=True)
+    if found.returncode not in (0, 1):
+        return False  # git grep failed: run the gate
+    return found.returncode == 1  # 1: no file names any of them
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
@@ -228,7 +267,12 @@ def command_select(args: argparse.Namespace) -> int:
             result["selected"] = sorted(set(result["selected"]) | set(harness))
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
         result = trim_for_pr(result, changed, owners, durations, read_list(args.smoke), args.slow_seconds)
-    result.update(base=args.base, head=args.head, owners_current=current)
+    skip = bool(args.pr and skip_tests(changed))
+    if skip:
+        result = {**result, **needs(set(), owners)}
+        result["reasons"] = {path: "document or data file that no source or test file names"
+                             for path in result["changed"]}
+    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
@@ -237,7 +281,11 @@ def command_select(args: argparse.Namespace) -> int:
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
         "history": str(needs_history(result["selected"])).lower(),
+        "skip": str(skip).lower(),
     })
+    if skip:
+        print("documents or data only, and no source or test file names them: the test job passes "
+              "without running tests")
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
     for path, reason in sorted(result["reasons"].items()):
@@ -277,6 +325,10 @@ def command_run(args: argparse.Namespace) -> int:
     if files:
         command = [sys.executable, "-m", "pytest", *files, "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                    "--no-header", "-q", "--tb=line", f"--junitxml={args.junit}", "-o", "junit_family=xunit2"]
+        if args.markers:
+            command += ["-m", args.markers]
+        if args.timeout:
+            command += [f"--timeout={args.timeout}"]
         # Worker start-up (a few seconds) costs more than it saves on a small selection.
         if args.workers and len(files) > SERIAL_MAX_FILES:
             command += ["-n", args.workers]
@@ -400,6 +452,9 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument("--out", type=Path, required=True)
     runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. auto")
     runner.add_argument("--enforce", action="store_true", help="exit 1 when the selected tests fail")
+    runner.add_argument("--markers", default=PR_MARKERS, help="pytest -m expression; empty runs every test")
+    runner.add_argument("--timeout", type=int, default=PR_TIMEOUT_SECONDS,
+                        help="per-test limit in seconds (pytest-timeout); 0 for none")
     judge = commands.add_parser("agree")
     judge.add_argument("--selection", type=Path)
     judge.add_argument("--result", type=Path)

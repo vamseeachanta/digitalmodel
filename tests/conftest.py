@@ -103,6 +103,22 @@ def network_tests_opted_in(config):
     return (getattr(config.option, "markexpr", "") or "").strip() == "network"
 
 
+# Tests that took over 5 s in a measured run (scripts/ci/slow_tests.txt) carry the
+# ``slow`` marker. The pull request gate deselects them (scripts/ci/fast_gate.py
+# run, -m "not slow"); the nightly full run keeps them.
+_SLOW_LIST = Path(__file__).resolve().parents[1] / "scripts" / "ci" / "slow_tests.txt"
+SLOW_TESTS = frozenset(
+    line.strip()
+    for line in (_SLOW_LIST.read_text(encoding="utf-8").splitlines() if _SLOW_LIST.is_file() else [])
+    if line.strip() and not line.lstrip().startswith("#")
+)
+
+
+def pytest_itemcollected(item):
+    if item.nodeid in SLOW_TESTS:
+        item.add_marker(pytest.mark.slow)
+
+
 def pytest_runtest_setup(item):
     if item.get_closest_marker("network") is not None and not network_tests_opted_in(item.config):
         pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
