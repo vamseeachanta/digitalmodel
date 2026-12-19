@@ -15,11 +15,11 @@
     "total_force_kn": 402.21,
     "wave_drift_force_kn": 402.21
   },
-  "fd_geometric_stiffness_kn_m": 137.53993439847423,
+  "fd_geometric_stiffness_kn_m": 137.53993,
   "finding_f2": {
-    "elastic_full_length_kn_m": 833.3333333333334,
-    "ratio_reported_to_full": 1.0346256667579945,
-    "series_full_length_kn_m": 118.05517403635754
+    "elastic_full_length_kn_m": 833.333333333,
+    "ratio_reported_to_full": 1.03462566676,
+    "series_full_length_kn_m": 118.055174036
   },
   "implemented_g_m_s2": 9.81,
   "inputs": {
@@ -46,57 +46,57 @@
     {
       "case": "intact",
       "load_increase_factor": 1.0,
-      "max_tension_kn": 1079.1000000000001,
+      "max_tension_kn": 1079.1000000000358,
       "mbl_kn": 3000.0,
       "n_results": 4,
       "passes": true,
       "required_factor": 1.67,
-      "safety_factor": 2.780094523213789,
+      "safety_factor": 2.780094523213697,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.3597
+      "utilization": 0.35970000000001195
     },
     {
       "case": "damaged",
       "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8000000000002,
+      "max_tension_kn": 1438.8000000000477,
       "mbl_kn": 3000.0,
       "n_results": 3,
       "passes": true,
       "required_factor": 1.25,
-      "safety_factor": 2.0850708924103416,
+      "safety_factor": 2.0850708924102728,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.4796000000000001
+      "utilization": 0.4796000000000159
     },
     {
       "case": "intact",
       "load_increase_factor": 1.0,
-      "max_tension_kn": 1079.1000000000001,
+      "max_tension_kn": 1079.1000000000358,
       "mbl_kn": 1700.0,
       "n_results": 4,
       "passes": false,
       "required_factor": 1.67,
-      "safety_factor": 1.5753868964878137,
+      "safety_factor": 1.5753868964877615,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.634764705882353
+      "utilization": 0.634764705882374
     },
     {
       "case": "damaged",
       "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8000000000002,
+      "max_tension_kn": 1438.8000000000477,
       "mbl_kn": 1700.0,
       "n_results": 3,
       "passes": false,
       "required_factor": 1.25,
-      "safety_factor": 1.1815401723658603,
+      "safety_factor": 1.1815401723658212,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.8463529411764706
+      "utilization": 0.8463529411764986
     }
   ],
   "stiffness": {
     "elastic_stiffness": 1091.089451179962,
-    "geometric_stiffness": 137.53993522416303,
-    "horizontal_stiffness": 122.14291315159751,
-    "vertical_stiffness": 8.904309978496737
+    "geometric_stiffness": 137.5399352241641,
+    "horizontal_stiffness": 122.14291315159836,
+    "vertical_stiffness": 8.90430997849679
   },
   "touchdown": {
     "has_touchdown": true,

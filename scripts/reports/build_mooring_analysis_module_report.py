@@ -108,6 +108,11 @@ INVENTORY = {
 }
 
 
+def _sig(value, digits):
+    """Round to significant digits so platform libm and roundoff noise cannot reach the bytes."""
+    return float(f"{value:.{digits - 1}e}")
+
+
 def json_text(value):
     """Use stable UTF-8 JSON with finite numbers and LF termination."""
     return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
@@ -218,14 +223,15 @@ def calculate(scratch):
         "implemented_g_m_s2": analyzer.g,
         "catenary": asdict(result),
         "stiffness": asdict(stiffness),
-        "fd_geometric_stiffness_kn_m": fd_k_geom,
+        "fd_geometric_stiffness_kn_m": _sig(fd_k_geom, 8),
         "inverse_horizontal_tension_kn": inverse.horizontal_tension,
         "touchdown": {k: v for k, v in touchdown.items() if k != "min_horizontal_tension"},
         "anchor_reach_m": anchor_reach,
         "screens": screens,
         "drift": {"wave_drift_force_kn": drift.wave_drift_force, "total_force_kn": drift.total_force},
-        "finding_f2": {"elastic_full_length_kn_m": k_el_full, "series_full_length_kn_m": k_series_full,
-                       "ratio_reported_to_full": stiffness.horizontal_stiffness / k_series_full},
+        "finding_f2": {"elastic_full_length_kn_m": _sig(k_el_full, 12),
+                       "series_full_length_kn_m": _sig(k_series_full, 12),
+                       "ratio_reported_to_full": _sig(stiffness.horizontal_stiffness / k_series_full, 12)},
     }
 
 
