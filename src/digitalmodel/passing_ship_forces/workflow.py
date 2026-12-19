@@ -21,6 +21,8 @@ Config schema (YAML basename ``passing_ship_forces``)::
       water_density: 1.9905          # slug/ft^3 (or kg/m^3 for SI)
       passing_velocity: 6.0          # ft/s (or m/s); sign = direction
       separation_distance: 364.042   # centreline to centreline
+      # Optional ``beam`` in both vessel mappings: the hulls are then checked
+      # for overlap; without it ``hull_overlap_check`` is not_evaluated.
       water_depth: 55.0              # optional; omit for deep water
       n_images: 10                   # optional (legacy default 10)
       stagger:                       # either explicit values ...
@@ -64,6 +66,7 @@ def router(cfg: dict) -> dict:
         raise ValueError("passing_ship_forces n_images must be >= 1")
     n_nodes = int(settings.get("quadrature_nodes", DEFAULT_QUAD_NODES))
     stagger = _stagger(settings, moored)
+    beams = _beams(settings)
 
     result = wang_passing_forces(
         stagger,
@@ -75,6 +78,7 @@ def router(cfg: dict) -> dict:
         depth=depth,
         n_images=n_images,
         n_nodes=n_nodes,
+        beams=beams,
     )
 
     rows = [
@@ -108,6 +112,9 @@ def router(cfg: dict) -> dict:
         "passing_velocity": velocity,
         "separation_distance": separation,
         "water_depth": depth,
+        # The method does not use the beams, so overlap is checked only when
+        # both are supplied (#4979 HY-17).
+        "hull_overlap_check": "not_evaluated" if beams is None else "clear",
         **summary,
         "forces": rows,
         "results_csv": _display_path(csv_path),
@@ -150,6 +157,17 @@ def _vessel(settings: dict[str, Any], name: str) -> WangVessel:
     length = _positive_float(raw, "length", f"{name}.length")
     area = _positive_float(raw, "midship_area", f"{name}.midship_area")
     return WangVessel(length=length, midship_area=area)
+
+
+def _beams(settings: dict[str, Any]) -> tuple[float, float] | None:
+    """(moored, passing) beam, None when neither is given; one alone is an error."""
+    names = ("moored_vessel", "passing_vessel")
+    if all(settings[name].get("beam") is None for name in names):
+        return None
+    moored, passing = (
+        _positive_float(settings[name], "beam", f"{name}.beam") for name in names
+    )
+    return moored, passing
 
 
 def _stagger(settings: dict[str, Any], moored: WangVessel) -> np.ndarray:

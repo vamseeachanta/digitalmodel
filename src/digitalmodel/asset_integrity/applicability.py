@@ -24,6 +24,7 @@ human-readable explanation, one per flag, in the same order.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
@@ -42,6 +43,15 @@ DNV_F101_SIZING_STD_FLAG = "DNV_F101_STD_GT_0.16"
 
 API579_FOLIAS_LAMBDA_FLAG = "API579_FOLIAS_LAMBDA_GT_20"
 """API 579-1 Table 4.4 Folias factor: shell parameter lambda beyond 20 (frozen)."""
+
+APPLICABILITY_UNFLAGGED_INVALID_FLAG = "APPLICABILITY_NOT_OK_UNFLAGGED"
+"""A record stated ``ok=False`` (or a non-boolean ok) without naming a flag (#3279 A16)."""
+
+APPLICABILITY_RECORD_MISSING_FLAG = "APPLICABILITY_RECORD_MISSING"
+
+# Relative tolerance for a value at an upper limit (floating-point rounding only).
+_LIMIT_REL_TOL = 1e-9
+"""Validity evidence was required but absent; applicability is unknown (#3279 A16)."""
 
 
 @dataclass
@@ -103,7 +113,9 @@ def check_upper_limit(
         method: method / standard name for the note.
         advice: what to do instead of trusting the extrapolated number.
     """
-    if value <= limit:
+    # A value that equals the limit up to floating-point rounding (for example
+    # d = 0.8 t computed in inches) is inside the range (review of #4965).
+    if value <= limit or math.isclose(value, limit, rel_tol=_LIMIT_REL_TOL):
         return Applicability()
     return flagged(
         flag,
@@ -116,34 +128,75 @@ def merge(*items: Optional[Applicability]) -> Applicability:
     """Combine several records; ``None`` entries are skipped.
 
     The result is ok only when every input is ok; flags and notes keep their
-    input order.
+    input order.  An input stating ``ok=False`` (or a non-boolean ``ok``)
+    without any flag still makes the result not-ok and gains the
+    :data:`APPLICABILITY_UNFLAGGED_INVALID_FLAG` flag, so validity is never
+    reconstructed from the flag list alone (#3279 A16).
     """
     flags: list[str] = []
     notes: list[str] = []
     for item in items:
         if item is None:
             continue
+        if not isinstance(item, Applicability):
+            raise TypeError(
+                f"merge() expects Applicability records or None, got {type(item).__name__}"
+            )
         flags.extend(item.flags)
         notes.extend(item.notes)
+        if item.ok is not True and not item.flags:
+            flags.append(APPLICABILITY_UNFLAGGED_INVALID_FLAG)
+            notes.append(
+                f"an applicability record stated ok={item.ok!r} without naming a "
+                "flag; the result is outside its qualified range or unknown"
+            )
     return Applicability(ok=not flags, flags=flags, notes=notes)
 
 
 def from_details(details: Mapping, *, flag: str) -> Applicability:
     """Rebuild a record from the legacy ``within_applicability`` /
-    ``applicability_note`` detail keys (missing keys mean "within range")."""
-    if details.get("within_applicability", True):
+    ``applicability_note`` detail keys.
+
+    A missing ``within_applicability`` key is unknown validity, not "within
+    range": it returns a not-ok record flagged
+    :data:`APPLICABILITY_RECORD_MISSING_FLAG` (#3279 A16).
+    """
+    if "within_applicability" not in details:
+        return flagged(
+            APPLICABILITY_RECORD_MISSING_FLAG,
+            f"within_applicability not recorded for {flag}; applicability is unknown",
+        )
+    if details["within_applicability"] is True:
         return Applicability()
     note = details.get("applicability_note") or f"{flag} raised"
     return flagged(flag, str(note))
 
 
 def collect(results: Iterable) -> Applicability:
-    """Merge the ``applicability`` attribute of every object that has one."""
-    return merge(*(getattr(r, "applicability", None) for r in results))
+    """Merge the ``applicability`` attribute of every result.
+
+    A result without an ``applicability`` record (attribute missing or
+    ``None``) contributes :data:`APPLICABILITY_RECORD_MISSING_FLAG` instead of
+    being skipped, so lost validity evidence never reads as all-clear
+    (#3279 A16).
+    """
+    records: list[Applicability] = []
+    for r in results:
+        record = getattr(r, "applicability", None)
+        if record is None:
+            record = flagged(
+                APPLICABILITY_RECORD_MISSING_FLAG,
+                f"{type(r).__name__} result carries no applicability record; "
+                "applicability is unknown",
+            )
+        records.append(record)
+    return merge(*records)
 
 
 __all__ = [
     "API579_FOLIAS_LAMBDA_FLAG",
+    "APPLICABILITY_RECORD_MISSING_FLAG",
+    "APPLICABILITY_UNFLAGGED_INVALID_FLAG",
     "Applicability",
     "B31G_RELATIVE_DEPTH_FLAG",
     "DNV_F101_RELATIVE_DEPTH_FLAG",

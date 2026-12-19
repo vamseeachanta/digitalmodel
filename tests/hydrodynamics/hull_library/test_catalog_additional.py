@@ -85,8 +85,14 @@ def test_compute_motions_selects_nearest_heading_direction():
     sea_95 = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=95.0)
     sea_175 = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=175.0)
 
-    resp_95 = cat.compute_motions("synthetic_box", sea_95, rao)
-    resp_175 = cat.compute_motions("synthetic_box", sea_175, rao)
+    # HL-03: the synthetic RAO band is narrow; the coverage limit is lifted
+    # explicitly so the test isolates heading selection.
+    resp_95 = cat.compute_motions(
+        "synthetic_box", sea_95, rao, max_uncovered_m0_fraction=1.0
+    )
+    resp_175 = cat.compute_motions(
+        "synthetic_box", sea_175, rao, max_uncovered_m0_fraction=1.0
+    )
 
     assert resp_175.significant_values["heave_sig"] > resp_95.significant_values["heave_sig"]
 
@@ -105,8 +111,13 @@ def test_compute_accelerations_rotation_terms_increase_response():
     rao = RAOData(frequencies=frequencies, directions=directions, amplitudes=amps, phases=phases)
     sea = SeaStateDefinition(significant_height=2.0, peak_period=8.0)
 
-    near = cat.compute_accelerations("synthetic_box", sea, rao, point=(0.0, 0.0, 0.0))
-    far = cat.compute_accelerations("synthetic_box", sea, rao, point=(20.0, 10.0, 10.0))
+    relax = {"max_uncovered_m0_fraction": 1.0}  # HL-03 coverage limit lifted
+    near = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(0.0, 0.0, 0.0), **relax
+    )
+    far = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(20.0, 10.0, 10.0), **relax
+    )
 
     assert far["vertical"] > near["vertical"]
     assert far["lateral"] >= near["lateral"]
@@ -157,9 +168,14 @@ def test_catalog_wraps_heading(method):
 
     def heave_response(heading):
         sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=heading)
+        relax = {"max_uncovered_m0_fraction": 1.0}  # HL-03 coverage limit lifted
         if method == "compute_motions":
-            return cat.compute_motions("synthetic_box", sea, rao).significant_values["heave_sig"]
-        return cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))["vertical"]
+            return cat.compute_motions("synthetic_box", sea, rao, **relax).significant_values[
+                "heave_sig"
+            ]
+        return cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0), **relax)[
+            "vertical"
+        ]
 
     at_zero = heave_response(0.0)
     assert at_zero > 0
@@ -204,5 +220,11 @@ def test_point_acceleration_single_frequency(monkeypatch):
     amps[0, 0, 2] = 1.0
     rao = RAOData(np.array([1.0]), np.array([0.0]), amps, np.full_like(amps, 90.0))
 
-    result = cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
+    # HL-03: the default coverage limit rejects a single-frequency RAO; it is
+    # lifted explicitly to pin the zero-fill arithmetic.
+    with pytest.raises(ValueError, match="uncovered"):
+        cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
+    result = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(0, 0, 0), max_uncovered_m0_fraction=1.0
+    )
     assert result == pytest.approx({"vertical": 2.0, "lateral": 0.0, "longitudinal": 0.0})

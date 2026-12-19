@@ -224,7 +224,7 @@ def test_ufc_f_basis_refuses_an_unknown_reading():
 def test_rom_velocity_and_accidental_factor():
     assert fd.rom_velocity(40_000, "moderate") == pytest.approx(0.15)
     assert fd.rom_velocity(500_000, "favourable") == pytest.approx(0.08)
-    assert fd.rom_velocity(1_000, "unfavourable") == pytest.approx(0.60)
+    assert fd.rom_velocity(2_000, "unfavourable") == pytest.approx(0.60)
     assert fd.rom_accidental_factor(60_000, True, 0.15, 100) == pytest.approx(1.5)
     assert fd.rom_accidental_factor(60_000, True, 0.08, 100) == pytest.approx(1.8)
     assert fd.rom_accidental_factor(100_000, False, 0.15, 400) == pytest.approx(1.25 * 1.25 * 1.15)
@@ -298,7 +298,7 @@ def test_contact_beyond_the_lbp_gives_one_error_for_all_methods():
     skipped = fd.compare_methods_skipped(case, citations="off")
     assert set(skipped) == set(fd.METHODS)
     assert set(skipped.values()) == {"first contact 1800 m from the bow is not on the ship (0 to LBP 180 m)"}
-    assert fd.compare_methods(case, citations="off") == []
+    assert fd.compare_methods(case, citations="off", allow_skip=True) == []
     with pytest.raises(ValueError, match=r"^first contact 1800 m from the bow is not on the ship"):
         fd.eccentricity(SHIP, _contact_berth(1_800.0))
 

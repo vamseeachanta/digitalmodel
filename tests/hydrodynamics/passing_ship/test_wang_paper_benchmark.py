@@ -560,7 +560,6 @@ class TestEdgeCases:
             (REF1_SEP_M, REF1_L1_M * 0.5),
             (REF1_SEP_M, -REF1_L1_M * 0.5),
             (REF1_SEP_M * 3.0, REF1_L1_M),
-            (REF1_SEP_M * 0.5, 0.0),
         ]
         for sep, stagger in test_cases:
             result = ref1_calculator.calculate_forces(
@@ -570,6 +569,12 @@ class TestEdgeCases:
                 assert math.isfinite(result[key]), (
                     f"{key} not finite at sep={sep:.0f}m, stagger={stagger:.0f}m"
                 )
+        # 0.5 * REF1_SEP_M is inside the combined half-beams (hulls overlap);
+        # PS-03 requires a refusal instead of a finite force.
+        with pytest.raises(ValueError, match="half-beams"):
+            ref1_calculator.calculate_forces(
+                separation=REF1_SEP_M * 0.5, stagger=0.0, velocity=REF1_U_MS
+            )
 
 
 # Generic cross-validation at both depths lives in test_wang_cross_check.py.

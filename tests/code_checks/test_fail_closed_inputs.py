@@ -4,7 +4,11 @@ import math
 
 import pytest
 
-from digitalmodel.code_checks.dnv_os_f101 import collapse_pressure, propagation_check
+from digitalmodel.code_checks.dnv_os_f101 import (
+    collapse_pressure,
+    propagation_check,
+    propagation_pressure,
+)
 from digitalmodel.code_checks.workflow import router
 
 NONFINITE = (math.nan, math.inf, -math.inf)
@@ -94,3 +98,18 @@ def test_propagation_check_rejects_unusable_inputs(changes, message):
     assert propagation_check(**valid).propagates is False
     with pytest.raises(ValueError, match=message):
         propagation_check(**{**valid, **changes})
+
+
+@pytest.mark.parametrize("changes, message", [
+    *(({name: value}, f"^{name} must be finite and positive")
+      for name in ("diameter", "t", "f_y", "alpha_fab")
+      for value in (0.0, -1.0, math.nan, math.inf, -math.inf)),
+    ({"t": 0.2}, "^diameter must exceed twice the wall thickness"),
+    ({"t": 0.16195}, "^diameter must exceed twice the wall thickness"),
+])
+def test_propagation_pressure_rejects_unusable_inputs(changes, message):
+    # Worked case of issue #5057 in metres and MPa.
+    valid = {"diameter": 0.3239, "t": 0.0159, "f_y": 450.0, "alpha_fab": 1.0}
+    assert propagation_pressure(**valid) > 0.0
+    with pytest.raises(ValueError, match=message):
+        propagation_pressure(**{**valid, **changes})

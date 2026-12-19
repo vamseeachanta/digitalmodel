@@ -57,8 +57,9 @@ def test_setup_merges_resolved_factors_into_each_load_condition():
     first = {
         "Code": [{pipe: SUPPORTED}, {pipe: other_code}],
         "Material": {"temperature_derating": deepcopy(existing)},
+        "Temperature": {"Operating": {pipe: 82}},  # inside 250 degF (#3279 A79)
     }
-    second = {"Code": [{pipe: other_code}]}
+    second = {"Code": [{pipe: other_code}], "Temperature": {"Operating": {pipe: 82}}}
     router = MaterialProperties({"Design": [first, second]})
 
     router.set_up_temperature_derating(pipe)

@@ -76,7 +76,7 @@ pip install digitalmodel
 Or install from a checkout. No sibling repository is needed. `assetutilities` comes from a pinned commit of its public GitHub repository (`[tool.uv.sources]` in `pyproject.toml`), because the PyPI release 0.1.0 lacks `assetutilities.workflow_api`:
 
 ```bash
-uv venv --python 3.11
+uv venv --python 3.12
 uv pip install .
 ```
 
@@ -91,19 +91,19 @@ uv pip install -e ../assetutilities
 One command installs digitalmodel in a uv-managed environment and runs the DNV-RP-F103 edition comparison:
 
 ```bash
-uv run --no-project --python 3.11 --with . python examples/cathodic_protection/run_edition_study.py
+uv run --no-project --python 3.12 --with . python examples/cathodic_protection/run_edition_study.py
 ```
 
 The script holds the public 1,500 m pipeline inputs fixed and prints **9 anodes for the 2010 edition and 34 for the 2019 edition**, with mean current and required anode mass. It checks the values against its regression baseline. It uses the package's cited tables, so no standard needs to be downloaded. Inputs, edition values and defaults are in the [edition study basis](src/digitalmodel/cathodic_protection/README.md#edition-study).
 
 ## Testing
 
-Run from the repository root with `uv` installed. Each command installs the package and the full `test` extra, with the same extra and public-index dependencies as CI. `--no-project` uses an isolated cached environment and leaves `uv.lock` and any project environment unchanged. `--python 3.11` selects the interpreter of the domain test gates.
+Run from the repository root with `uv` installed. Each command installs the package and the full `test` extra, with the same extra and public-index dependencies as CI. `--no-project` uses an isolated cached environment and leaves `uv.lock` and any project environment unchanged. `--python 3.12` selects the interpreter of the domain test gates.
 
 Start with the documentation contract, which runs offline:
 
 ```bash
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
+uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
 ```
 
 Installing dependencies may reach the public package index; the tests themselves install nothing. After the first run, add `--offline` to `uv run` to block network access.
@@ -111,7 +111,7 @@ Installing dependencies may reach the public package index; the tests themselves
 Run one test folder at a time, for example:
 
 ```bash
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
+uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
 ```
 
 With `make`, `make install-test` builds the same environment and `make test` runs pytest in it. Override the default whole-suite arguments for a bounded run:
