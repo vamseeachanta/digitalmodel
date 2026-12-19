@@ -172,7 +172,9 @@ def _require_positive_finite(name: str, value: float) -> None:
     try:
         number = float(value)
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be a positive finite number, got {value!r}") from None
+        raise ValueError(
+            f"{name} must be a positive finite number, got {value!r}"
+        ) from None
     if not np.isfinite(number) or number <= 0:
         raise ValueError(f"{name} must be a positive finite number, got {value!r}")
 

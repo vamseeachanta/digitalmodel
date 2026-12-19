@@ -312,7 +312,11 @@ class TestJonswapWorkedCase5055:
 
     @pytest.mark.parametrize(
         "omega",
-        [np.array([-0.1, 0.5, 1.0]), np.array([0.5, np.nan, 1.0]), np.array([0.5, np.inf])],
+        [
+            np.array([-0.1, 0.5, 1.0]),
+            np.array([0.5, np.nan, 1.0]),
+            np.array([0.5, np.inf]),
+        ],
     )
     def test_out_of_range_frequency_names_omega(self, omega):
         with pytest.raises(ValueError, match="omega"):
