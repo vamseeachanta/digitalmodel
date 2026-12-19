@@ -246,5 +246,6 @@ class MarkdownReporter:
             ValidationStatus.WARN: "⚠️",
             ValidationStatus.FAIL: "❌",
             ValidationStatus.SKIPPED: "⏭️",
-            ValidationStatus.UNKNOWN: "❔"
+            ValidationStatus.UNKNOWN: "❔",
+            ValidationStatus.INCOMPLETE: "🟠"
         }.get(status, "❔")
