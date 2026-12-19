@@ -15,6 +15,11 @@ Two methods are supported, mirroring the underlying module:
 With ``propulsion.open_water`` (torque coefficients, the J range they cover and their
 source) each row also holds J, K_T, K_Q, thrust, torque and power in open water.
 A stopped shaft, or J outside that range, is NOT_EVALUATED.
+
+Every row names its regime (``ahead``, ``bollard``, ``braking``, ``engine_off``) and a
+``force_status``: ``EVALUATED``; ``MODEL_ASSUMED_ZERO`` (stopped shaft, soding);
+``UNVALIDATED`` (K_T <= 0 without four-quadrant data); or ``NOT_EVALUATED``, where the
+forces are blank because J is outside the declared range or the model is undefined.
 """
 
 from __future__ import annotations
@@ -47,6 +52,9 @@ CSV_HEADERS = [
     "F_surge_N",
     "F_sway_N",
     "F_yaw_Nm",
+    "regime",
+    "force_status",
+    "force_reason",
 ]
 
 OPEN_WATER_UNITS = {
@@ -312,10 +320,56 @@ def _open_water_point(
     return point
 
 
+def _force_point(
+    V_s: float, n: float, delta_deg: float, config: PropellerRudderInput,
+) -> dict[str, Any]:
+    """Return the rudder forces with their regime and status (HY-11)."""
+    vessel = config.vessel
+    row: dict[str, Any] = dict.fromkeys(("F_surge_N", "F_sway_N", "F_yaw_Nm"))
+    row.update(regime="engine_off", force_status="NOT_EVALUATED", force_reason=None)
+    if n > 0.0:
+        V_A = V_s * (1.0 - vessel.w)
+        J = V_A / (n * vessel.D)
+        K_T = kt_from_poly(J, vessel.kt_coeffs)
+        row["regime"] = "braking" if K_T <= 0.0 else ("bollard" if V_A == 0.0 else "ahead")
+        limits = config.open_water
+        if limits and not limits["J_min"] <= J <= limits["J_max"]:
+            row["force_reason"] = (
+                f"J = {J:.4g} is outside the declared range "
+                f"[{limits['J_min']:g}, {limits['J_max']:g}] of K_T"
+            )
+            return row
+        pressure_area = 0.5 * vessel.rho * V_A**2 * math.pi * vessel.D**2 / 4.0
+        net_thrust = (1.0 - vessel.t) * K_T * vessel.rho * n**2 * vessel.D**4
+        if config.method == "soding" and net_thrust < 0.0 and net_thrust <= -pressure_area:
+            row["force_reason"] = (
+                "thrust loading C_th <= -1: the soding model is not defined; "
+                "four-quadrant propeller data are required"
+            )
+            return row
+    forces: RudderForces = _METHOD_FUNCS[config.method](
+        V_s, n, delta_deg, vessel, config.rudder
+    )
+    row.update(
+        F_surge_N=forces.F_surge, F_sway_N=forces.F_sway, F_yaw_Nm=forces.F_yaw,
+        force_status="EVALUATED",
+    )
+    if n == 0.0 and config.method == "soding":
+        row.update(
+            force_status="MODEL_ASSUMED_ZERO",
+            force_reason="stopped shaft: the model holds only the propeller increment",
+        )
+    elif row["regime"] == "braking":
+        row.update(
+            force_status="UNVALIDATED",
+            force_reason="K_T <= 0: four-quadrant propeller data are required",
+        )
+    return row
+
+
 def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
     """Run every (speed, shaft-speed, rudder-angle) combination and return rows."""
 
-    force_fn = _METHOD_FUNCS[config.method]
     rows: list[dict[str, Any]] = []
     for V_s, V_kn in zip(config.ship_speeds_m_s, config.ship_speeds_kn):
         for n in config.shaft_speeds_rev_s:
@@ -325,20 +379,15 @@ def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
                 else {}
             )
             for delta_deg in config.rudder_angles_deg:
-                forces: RudderForces = force_fn(
-                    V_s, n, delta_deg, config.vessel, config.rudder
-                )
                 rows.append(
                     {
                         "case_id": config.case_id,
-                        "method": forces.method,
+                        "method": config.method,
                         "ship_speed_m_s": V_s,
                         "ship_speed_kn": V_kn,
                         "shaft_speed_rev_s": n,
                         "rudder_angle_deg": delta_deg,
-                        "F_surge_N": forces.F_surge,
-                        "F_sway_N": forces.F_sway,
-                        "F_yaw_Nm": forces.F_yaw,
+                        **_force_point(V_s, n, delta_deg, config),
                         **open_water,
                     }
                 )
