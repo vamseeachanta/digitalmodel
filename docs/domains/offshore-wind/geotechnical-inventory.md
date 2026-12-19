@@ -7,7 +7,7 @@ Status: draft for owner review, 16 December 2026. Source: `src/digitalmodel/geot
 | Subcategory | Function (module) | Method | Standard or source as stated in the code | Verification held |
 |---|---|---|---|---|
 | Axial, clay | `skin_friction_clay`, `end_bearing_clay`, `axial_capacity` (`piles.py`); `alpha_method_capacity`, `alpha_method_capacity_multilayer` (`pile_capacity.py`) | Alpha method, alpha capped at 1.0; Nc = 9 | API RP 2GEO (2011), alpha method | Unit tests; cross-check against groundhog (section 2) |
-| Axial, sand | `skin_friction_sand`, `end_bearing_sand` (`piles.py`) | beta = K tan(phi - 5 deg); q = Nq sigma'v | Docstring cites API RP 2GEO 8.2 and 8.3; the form is the older API RP 2A K and delta method, with no limiting values | Cross-check against groundhog shows the gap (section 2) |
+| Axial, sand | `sand_design_parameters`, `skin_friction_sand`, `end_bearing_sand` (`piles.py`) | f = min(beta sigma'v, f limit); q = min(Nq sigma'v, q limit) by density class; loose sand and silt refused | API RP 2GEO (2011) Sec. 8.1.4, Table 1 | Unit tests; cross-check against groundhog (section 2) |
 | Axial load transfer | `clay_tz`, `clay_qz`, `clay_tz_kraft` (`py_curves.py`) | Caller-supplied t-z and Q-z tables; Kraft et al. (1981) shaft backbone | API RP 2GEO (2011) tables, conformance NOT_EVALUATED | Unit tests |
 | Lateral, soft clay | `soft_clay_py`, `assemble_py_family`, `solve_lateral_pile` (`py_curves.py`) | Matlock (1970) static and cyclic p-y; Euler beam on nonlinear springs, secant iteration | OTC 1204 (1970) via public OpenPile notes; Hetenyi (1946) closed form as solver check | Unit tests; cross-check against openpile and published LPILE case (section 2) |
 | Lateral, clay and sand points | `lateral_soil_response.py`, `lateral_soil_springs.py` | Matlock clay; API sand (tanh) with caller-supplied C1, C2, C3 | Public OpenPile notes; API edition and clause NOT_EVALUATED | Citation JSON and unit tests |
@@ -54,8 +54,8 @@ the gross 18 in section (8,748 in^4) with E = 4,415 ksi, J = 0.5.
 | Lateral, same, 4 MN at 30 m | Mudline deflection / peak moment | 32.3 mm, 138.6 MN m (Matlock); 44.5 mm, 137.1 MN m (API table) | openpile 43.6 mm, 137.0 MN m | None | API table +2.0 %, +0.1 % |
 | Axial clay, Example 2-3 soil, 17.28 m | Shaft / base / total | 556.2 / 45.9 / 602.0 kN | groundhog with alpha capped at 1.0: 556.2 / 45.9 / 602.0 kN | No axial result published | 0.0 % |
 | Axial clay, same | Shaft / total | 556.2 / 602.0 kN | groundhog as released: 799.3 / 845.2 kN | | groundhog +40 % (no alpha cap) |
-| Axial sand, Example 2-2 soil, 17.28 m | Shaft / base / total | 1,923.5 / 3,178.9 / 5,102.4 kN | groundhog API RP 2GEO medium dense: 1,621.6 / 1,330.6 / 2,952.2 kN | No axial result published | digitalmodel +73 % |
-| Axial sand, same | Total | 5,102.4 kN | groundhog dense: 4,635.1 kN; very dense: 5,578.3 kN | | +10 % and -9 % |
+| Axial sand, Example 2-2 soil, 17.28 m, medium dense | Shaft / base / total | 1,621.6 / 1,330.6 / 2,952.2 kN | groundhog API RP 2GEO: 1,621.6 / 1,330.6 / 2,952.2 kN | No axial result published | 0.0 % |
+| Axial sand, same, dense and very dense | Total | 4,635.1 and 5,578.3 kN | groundhog: 4,635.1 and 5,578.3 kN | | 0.0 % |
 
 Table 2. Cross-check results. Monopile: 8 m diameter, 80 mm wall, steel, 40 m
 embedded, uniform clay Su 60 kPa, gamma' 8 kN/m3, e50 0.01; an illustrative case,
@@ -83,11 +83,11 @@ Findings:
    at 1.0. groundhog 0.15.0 does not apply the API RP 2GEO cap and returns
    alpha 1.97 at Su/sigma'v 0.064. This is a groundhog defect worth an upstream
    issue.
-5. Axial sand: `skin_friction_sand` and `end_bearing_sand` use K tan(phi - 5)
-   and Nq without the API RP 2GEO limits. For a medium dense sand the total is
-   73 percent above the RP 2GEO value; base resistance is 2.4 times. The
-   function should take the RP 2GEO table (beta, f limit, Nq, q limit) by
-   relative density, and its docstring should stop naming RP 2GEO until then.
+5. Axial sand: until 19 December 2026 `skin_friction_sand` and `end_bearing_sand`
+   used K tan(phi - 5) and Nq without the API RP 2GEO limits. For a medium dense
+   sand the total was 73 percent above the RP 2GEO value; base resistance was
+   2.4 times. Both functions now take beta, f limit, Nq and q limit from
+   Table 1 by relative density (#5168).
 
 ## 3. OrcaFlex benchmark
 
