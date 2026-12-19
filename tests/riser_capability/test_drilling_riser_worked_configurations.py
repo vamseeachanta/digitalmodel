@@ -119,6 +119,42 @@ def test_combined_response_and_flexjoint_criteria(results, hand):
     assert rows[-1]["lower_angle_mean_limit"]["status"] == "violation"  # 4 % offset exceeds 2.0 deg
 
 
+def test_varying_tension_lower_angle_against_string_hand_calculation(results, hand):
+    """#4860: the 762 m case with tension falling from top to bottom (Table 4a).
+
+    Hand comparator: taut string, T(z) = Tb + q z, T y' = C - w z,
+    C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb), lower slope C/Tb, less
+    the pinned-end bending layer term y''(0)/k0, y''(0) = -(q C + w Tb)/Tb^2,
+    k0 = sqrt(Tb/EI).
+    """
+    ratio, length, w, ei = hand["v"]["base_tension_ratio"], hand["L"], hand["w"], hand["ei"]
+    top = ratio * hand["minimum"]
+    bottom = top - (hand["ws"] + hand["head"])
+    q, log = (top - bottom) / length, math.log(top / bottom)
+    rows = results["base"]["static_response"]
+    for row in rows:
+        x = row["offset_fraction"] * hand["v"]["water_depth_m"]
+        c = (x + w * (length / q - bottom * log / q**2)) * q / log
+        string = c / bottom
+        layer = -(q * c + w * bottom) / bottom**2 / math.sqrt(bottom / ei)
+        vt = row["varying_tension"]
+        assert vt["top_tension_kn"] * 1000 == pytest.approx(top, rel=1e-9)
+        assert vt["bottom_tension_kn"] * 1000 == pytest.approx(bottom, rel=1e-9)
+        assert vt["string_angle_lower_deg"] == pytest.approx(math.degrees(string), rel=1e-9)
+        # First-order hand estimate. The bending layer here is long against the
+        # tension change (q/(Tb k0) = 0.064), so the estimate omits terms of
+        # about 1.5 %; tests/drilling_riser/test_riser_response.py checks the
+        # solver against solve_bvp to 1e-4.
+        assert vt["angle_lower_deg"] == pytest.approx(math.degrees(string + layer), rel=0.02)
+        assert math.degrees(string + layer) < vt["angle_lower_deg"] < vt["string_angle_lower_deg"]
+        assert vt["angle_lower_deg"] > row["angle_lower_deg"]  # constant mid-length T understates it
+    # the 2 % offset passes the 2.0 deg mean limit by 0.002 deg at constant
+    # tension and fails it once the tension varies along the riser
+    assert rows[1]["lower_angle_mean_limit"]["status"] == "pass"
+    assert rows[1]["varying_tension"]["lower_angle_mean_limit"]["status"] == "violation"
+    assert rows[1]["varying_tension"]["angle_lower_deg"] == pytest.approx(3.785, abs=0.001)
+
+
 def test_period_methods_agree_for_string_dominated_modes(results, hand):
     v, length = hand["v"], hand["L"]
     top = v["base_tension_ratio"] * hand["minimum"]

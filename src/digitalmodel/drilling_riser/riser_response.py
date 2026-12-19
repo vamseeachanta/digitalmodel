@@ -2,7 +2,7 @@
 
 Solves the tensioned beam-column boundary-value problem
 
-    EI y'''' - T y'' = w        (SI: y[m], z[m], T[N], EI[N.m^2], w[N/m])
+    EI y'''' - (T y')' = w      (SI: y[m], z[m], T[N], EI[N.m^2], w[N/m])
 
 for a top-tensioned drilling riser under a static vessel offset and a uniform
 current-drag load, yielding the deflected shape, the flex-joint angles (slopes
@@ -13,12 +13,14 @@ the vessel). Flex-joints transmit ~no moment, so the boundary conditions are
 pinned (``M=0``) at both ends with ``y(0)=0`` and ``y(L)=offset`` (the vessel
 watch-circle radius).
 
-This is a STATIC SCREENING model: constant effective tension, uniform current
-load, no dynamic amplification / VIV / vessel-motion dynamics — those require
-the solver tier (#1281c). Provenance: standard tensioned-beam / beam-column
-marine-riser mechanics (e.g. Sparks, *Fundamentals of Marine Riser Mechanics*),
-NOT any licensed project material.
+This is a STATIC SCREENING model: uniform current load, no dynamic
+amplification / VIV / vessel-motion dynamics — those require the solver tier
+(#1281c). Provenance: standard tensioned-beam / beam-column marine-riser
+mechanics (e.g. Sparks, *Fundamentals of Marine Riser Mechanics*), NOT any
+licensed project material.
 
+Constant tension (``bottom_tension_n`` omitted)
+-----------------------------------------------
 Closed-form solution (stable exponential form, avoiding the cosh/sinh
 cancellation that blows up at the large ``kL`` of a real riser):
 
@@ -29,13 +31,57 @@ cancellation that blows up at the large ``kL`` of a real riser):
 Sanity: pure offset (w=0) -> rigid tilt y=Xz/L, both angles X/L, zero moment;
 pure current -> lower-joint angle ~ wL/(2T) with a small -w/(kT) beam
 correction, and a nonzero interior moment.
+
+A constant tension understates the lower flex-joint angle of a riser whose
+effective tension falls towards the seabed: by about half on bare joints with
+the mid-length tension (#4860). It is kept as an explicit option.
+
+Linearly varying tension (``bottom_tension_n`` given, #4860)
+------------------------------------------------------------
+``T(z) = Tb + q z``, ``q = (Tt - Tb)/L``, so ``EI y'''' - T y'' - q y' = w``.
+It is solved as two second-order equations (``y'' = u``,
+``EI u'' - T u - q y' = w``) by central finite differences on a uniform grid
+whose spacing is a fifth of the shortest bending length ``sqrt(EI/Tt)``,
+twice (spacing h and h/2), with Richardson extrapolation of the end angles.
+
+Hand check: for a bending length short against the riser the lower angle
+tends to the taut-string value ``C/Tb`` with ``T y' = C - w z`` and
+
+    C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb),
+
+less the pinned-end bending layer term (``w/(k T)`` at q = 0).
+``tests/drilling_riser/test_riser_response.py`` checks the solution against
+this string value, against the constant-tension closed form as q -> 0, and
+against an independent ``scipy.integrate.solve_bvp`` solution.
+
+Small-angle limit
+-----------------
+The model takes ``tan(theta) = theta``. At 10 degrees the angle in radians is
+1.0 % below ``tan(theta)``. ``RiserResponse.small_angle_exceeded`` is True when
+either flex-joint angle exceeds ``small_angle_limit_deg`` (default 10 deg);
+such an angle lies outside the model and is not a valid result.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+
+#: Small-angle model limit [deg]: tan(10 deg) = 0.17633 against 0.17453 rad,
+#: a 1.0 % difference (#4860).
+SMALL_ANGLE_LIMIT_DEG = 10.0
+
+#: Below this relative tension change (Tt - Tb)/Tt the constant-tension closed
+#: form is used with the mean tension; the varying-tension terms lose precision.
+_UNIFORM_TENSION_RTOL = 1e-6
+
+#: Finite-difference interval bounds for the varying-tension solve (#4860).
+_FD_MIN_INTERVALS = 400
+_FD_MAX_INTERVALS = 20000
 
 
 @dataclass(frozen=True)
@@ -53,8 +99,14 @@ class RiserResponse:
     angle_upper_rad: float
     #: Lateral shear (transverse reaction) at the lower flex-joint, V(0) magnitude
     #: [N]. A pinned end carries zero moment but non-zero shear; this is the
-    #: lateral load handed to the conductor model (#1345). Equals T*X/L + w*L/2.
+    #: lateral load handed to the conductor model (#1345). Equals T*X/L + w*L/2
+    #: at constant tension.
     shear_lower_n: float = 0.0
+    #: Effective tension along ``z_m`` [N]; constant unless a bottom tension
+    #: was given (#4860).
+    tension_n: Optional[np.ndarray] = None
+    #: Angle above which the small-angle model is not valid [deg] (#4860).
+    small_angle_limit_deg: float = SMALL_ANGLE_LIMIT_DEG
 
     @property
     def angle_lower_deg(self) -> float:
@@ -68,6 +120,12 @@ class RiserResponse:
     def max_bending_moment_nm(self) -> float:
         return float(np.max(np.abs(self.bending_moment_nm)))
 
+    @property
+    def small_angle_exceeded(self) -> bool:
+        """True when either flex-joint angle is beyond the small-angle limit (#4860)."""
+        largest = max(abs(self.angle_lower_deg), abs(self.angle_upper_deg))
+        return largest > self.small_angle_limit_deg
+
 
 def solve_static_response(
     *,
@@ -77,6 +135,8 @@ def solve_static_response(
     ei_nm2: float,
     current_load_n_per_m: float,
     n_nodes: int = 201,
+    bottom_tension_n: Optional[float] = None,
+    small_angle_limit_deg: float = SMALL_ANGLE_LIMIT_DEG,
 ) -> RiserResponse:
     """Solve the static tensioned beam-column BVP; see module docstring.
 
@@ -87,18 +147,49 @@ def solve_static_response(
     top_offset_m : float
         Vessel offset at the upper flex-joint X [m] (e.g. watch-circle radius).
     tension_n : float
-        Effective (constant, screening) tension T [N], must be > 0.
+        Effective tension [N], must be > 0. With ``bottom_tension_n`` it is the
+        tension at the upper flex joint (z = L). Without it, it is one constant
+        screening tension, which understates the lower flex-joint angle of a
+        riser whose tension falls towards the seabed (#4860).
     ei_nm2 : float
         Bending stiffness EI [N.m^2], must be > 0.
     current_load_n_per_m : float
         Uniform lateral current-drag load w [N/m] (w = 1/2 rho Cd D U^2).
     n_nodes : int
         Number of z-grid nodes (>= 3).
+    bottom_tension_n : float, optional
+        Effective tension at the lower flex joint (z = 0) [N], with
+        0 < Tb <= ``tension_n``. Tension then varies linearly between the ends.
+    small_angle_limit_deg : float
+        Angle above which ``RiserResponse.small_angle_exceeded`` is set [deg].
     """
     if length_m <= 0 or tension_n <= 0 or ei_nm2 <= 0:
         raise ValueError("length_m, tension_n, ei_nm2 must all be positive")
     if n_nodes < 3:
         raise ValueError("n_nodes must be >= 3")
+    if not (math.isfinite(small_angle_limit_deg) and 0.0 < small_angle_limit_deg < 90.0):
+        raise ValueError(
+            f"small_angle_limit_deg must be in (0, 90), got {small_angle_limit_deg!r}"
+        )
+    if bottom_tension_n is not None:
+        tb = float(bottom_tension_n)
+        if not (math.isfinite(tb) and 0.0 < tb <= float(tension_n)):
+            raise ValueError(
+                "bottom_tension_n must be finite, > 0 and <= tension_n (the top "
+                f"tension), got {bottom_tension_n!r}"
+            )
+        if (float(tension_n) - tb) / float(tension_n) >= _UNIFORM_TENSION_RTOL:
+            return _solve_varying_tension(
+                length_m=float(length_m),
+                top_offset_m=float(top_offset_m),
+                top_tension_n=float(tension_n),
+                bottom_tension_n=tb,
+                ei_nm2=float(ei_nm2),
+                w=float(current_load_n_per_m),
+                n_nodes=n_nodes,
+                small_angle_limit_deg=float(small_angle_limit_deg),
+            )
+        tension_n = 0.5 * (float(tension_n) + tb)
 
     L = float(length_m)
     X = float(top_offset_m)
@@ -137,4 +228,108 @@ def solve_static_response(
         angle_lower_rad=float(angle_lower),
         angle_upper_rad=float(angle_upper),
         shear_lower_n=float(shear_lower),
+        tension_n=np.full(z.size, T),
+        small_angle_limit_deg=float(small_angle_limit_deg),
+    )
+
+
+def _fd_solve(L, X, tb, q, EI, w, n):
+    """Second-order finite differences on n intervals for y and u = y''.
+
+    Rows: y'' - u = 0 and EI u'' - T u - q y' = w at interior nodes;
+    y(0) = 0, y(L) = X, u(0) = u(L) = 0.
+    """
+    h = L / n
+    z = np.linspace(0.0, L, n + 1)
+    t = tb + q * z
+    m = n + 1
+    rows, cols, vals = [], [], []
+
+    def put(r, c, v):
+        rows.append(r)
+        cols.append(c)
+        vals.append(v)
+
+    rhs = np.zeros(2 * m)
+    # unknown order: y_0..y_n, then u_0..u_n
+    put(0, 0, 1.0)
+    put(n, n, 1.0)
+    rhs[n] = X
+    put(m, m, 1.0)
+    put(m + n, m + n, 1.0)
+    i = np.arange(1, n)
+    for r, c, v in (
+        (i, i - 1, np.full(i.size, 1.0 / h**2)),
+        (i, i, np.full(i.size, -2.0 / h**2)),
+        (i, i + 1, np.full(i.size, 1.0 / h**2)),
+        (i, m + i, np.full(i.size, -1.0)),
+        (m + i, m + i - 1, np.full(i.size, EI / h**2)),
+        (m + i, m + i, -2.0 * EI / h**2 - t[i]),
+        (m + i, m + i + 1, np.full(i.size, EI / h**2)),
+        (m + i, i - 1, np.full(i.size, q / (2.0 * h))),
+        (m + i, i + 1, np.full(i.size, -q / (2.0 * h))),
+    ):
+        rows.extend(r.tolist())
+        cols.extend(c.tolist())
+        vals.extend(v.tolist())
+    rhs[m + i] = w
+    a = sparse.csr_matrix((vals, (rows, cols)), shape=(2 * m, 2 * m))
+    sol = spsolve(a, rhs)
+    y, u = sol[:m], sol[m:]
+    # end slopes, exact for a cubic: y'(0) = (y1 - y0)/h - h (2 u0 + u1)/6
+    lower = (y[1] - y[0]) / h - h * (2.0 * u[0] + u[1]) / 6.0
+    upper = (y[-1] - y[-2]) / h + h * (2.0 * u[-1] + u[-2]) / 6.0
+    # V(0) = EI u'(0) - Tb y'(0), one-sided second-order u'(0)
+    shear = EI * (-3.0 * u[0] + 4.0 * u[1] - u[2]) / (2.0 * h) - tb * lower
+    return z, y, u, lower, upper, shear
+
+
+def _solve_varying_tension(
+    *,
+    length_m: float,
+    top_offset_m: float,
+    top_tension_n: float,
+    bottom_tension_n: float,
+    ei_nm2: float,
+    w: float,
+    n_nodes: int,
+    small_angle_limit_deg: float,
+) -> RiserResponse:
+    """Varying-tension beam by finite differences with Richardson extrapolation (#4860).
+
+    The grid spacing is a fifth of the shortest bending length ``sqrt(EI/Tt)``
+    (at least ``_FD_MIN_INTERVALS`` intervals, at most ``_FD_MAX_INTERVALS``).
+    Two solutions, at spacing h and h/2, are combined as ``(4 f(h/2) - f(h))/3``
+    for the end angles and the lower-end shear.
+    """
+    L, X, EI = length_m, top_offset_m, ei_nm2
+    tb, tt = bottom_tension_n, top_tension_n
+    q = (tt - tb) / L
+    k_top = math.sqrt(tt / EI)
+    n = int(min(max(math.ceil(5.0 * k_top * L), _FD_MIN_INTERVALS), _FD_MAX_INTERVALS))
+    coarse = _fd_solve(L, X, tb, q, EI, w, n)
+    fine = _fd_solve(L, X, tb, q, EI, w, 2 * n)
+
+    def extrapolate(idx):
+        return (4.0 * fine[idx] - coarse[idx]) / 3.0
+
+    z_fine, y_fine, u_fine = fine[0], fine[1], fine[2]
+    z = np.linspace(0.0, L, n_nodes)
+    moment_fine = EI * u_fine
+    # report the extreme moment exactly where it occurs on the fine grid
+    moment = np.interp(z, z_fine, moment_fine)
+    peak = int(np.argmax(np.abs(moment_fine)))
+    nearest = int(np.argmin(np.abs(z - z_fine[peak])))
+    if abs(moment_fine[peak]) > abs(moment[nearest]):
+        moment[nearest] = moment_fine[peak]
+
+    return RiserResponse(
+        z_m=z,
+        deflection_m=np.interp(z, z_fine, y_fine),
+        bending_moment_nm=moment,
+        angle_lower_rad=float(extrapolate(3)),
+        angle_upper_rad=float(extrapolate(4)),
+        shear_lower_n=float(abs(extrapolate(5))),
+        tension_n=tb + q * z,
+        small_angle_limit_deg=small_angle_limit_deg,
     )

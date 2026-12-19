@@ -469,3 +469,22 @@ def test_flexjoint_governing_min_uses_hardware_rating():
         with_rating.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
         > no_rating.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
     )
+
+
+def test_bottom_tension_raises_flexjoint_utilisation_to_the_varying_tension_angle():
+    """#4860: with the lower flex-joint tension given, the envelope uses T(z)."""
+    from digitalmodel.drilling_riser.envelope import CurrentProfile
+    from digitalmodel.drilling_riser.operability import watch_circle_radius_m
+    from digitalmodel.drilling_riser.riser_response import solve_static_response
+
+    const = _env([1.0], [0.5], [SeaState(0.0, 1.0)])
+    varying = _env([1.0], [0.5], [SeaState(0.0, 1.0)], bottom_tension_n=1.0e6)
+    resp = solve_static_response(
+        length_m=1500.0, top_offset_m=watch_circle_radius_m(1.0, 1500.0), tension_n=3.0e6,
+        ei_nm2=_SECTION.ei_nm2, bottom_tension_n=1.0e6,
+        current_load_n_per_m=CurrentProfile(0.5).drag_load_n_per_m(_SECTION.outer_diameter_m),
+    )
+    expected = max(abs(resp.angle_lower_deg), abs(resp.angle_upper_deg)) / 2.0
+    assert varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0] == pytest.approx(expected, rel=1e-9)
+    assert (varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
+            > 1.5 * const.per_limit_utilisation["flexjoint_angle"][0, 0, 0])
