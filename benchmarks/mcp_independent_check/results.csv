@@ -1,0 +1,363 @@
+tool,case,field,expected,returned,difference_percent,verdict
+berthing_energy,ordinary,berthing_energy_kj,134.17604928,134.17604928,0,match
+berthing_energy,ordinary,utilisation,0.5963379968,0.5963379968,0,match
+berthing_energy,ordinary,adequate,True,True,,match
+berthing_energy,limit,berthing_energy_kj,257.23692288,257.23692287999995,-2.20976904e-14,match
+berthing_energy,limit,utilisation,1.0001435570762054,1.0001435570762052,-2.22012733e-14,match
+berthing_energy,limit,adequate,False,False,,match
+berthing_energy,scale,validation,refuse or warn,Input refused. approach_speed_m_s: must be at most 5,,refused
+berthing_energy,negative,validation,refuse or warn,Input refused. displacement_t: must be at least 1,,refused
+berthing_energy,missing,validation,refuse or warn,Input refused. fender_rated_energy_kj: field required,,refused
+berthing_energy,equality,berthing_energy_kj,52.5,52.50000000000001,1.35341473e-14,match
+berthing_energy,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
+berthing_energy,equality,adequate,True,False,,wrong decision
+bollard_pull_required,ordinary,required_bollard_pull_tf,11.346454896207648,11.346454896207648,0,match
+bollard_pull_required,ordinary,current_force_tf,8.623305721117813,8.623305721117813,0,match
+bollard_pull_required,ordinary,tow_force_tf,8.623305721117813,8.623305721117813,0,match
+bollard_pull_required,ordinary,wind_force_tf,0,0,,match
+bollard_pull_required,ordinary,wave_drift_force_tf,0,0,,match
+bollard_pull_required,limit,required_bollard_pull_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
+bollard_pull_required,limit,current_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
+bollard_pull_required,limit,tow_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
+bollard_pull_required,limit,wind_force_tf,0,0,,match
+bollard_pull_required,limit,wave_drift_force_tf,0,0,,match
+bollard_pull_required,scale,validation,refuse or warn,Input refused. current_speed_m_s: must be at most 10,,refused
+bollard_pull_required,negative,validation,refuse or warn,Input refused. bow_area_m2: must be at least 0,,refused
+bollard_pull_required,missing,validation,refuse or warn,Input refused. tug_efficiency: field required,,refused
+bsee_production_lookup,ordinary,total.oil_bbl,18737513,18737513,0,match
+bsee_production_lookup,ordinary,total.gas_mcf,2006961,2006961,0,match
+bsee_production_lookup,ordinary,total.water_bbl,9564,9564,0,match
+bsee_production_lookup,limit,total.oil_bbl,0,null,,source discrepancy
+bsee_production_lookup,limit,total.gas_mcf,0,null,,source discrepancy
+bsee_production_lookup,limit,total.water_bbl,0,null,,source discrepancy
+bsee_production_lookup,scale,validation,refuse or warn,Input refused. first_year: must be at most 2026,,refused
+bsee_production_lookup,negative,validation,refuse or warn,Input refused. first_year: must be at least 2005,,refused
+bsee_production_lookup,missing,validation,refuse or warn,Input refused. code: field required,,refused
+cathodic_protection_anode_design,ordinary,number_of_anodes,128,128,0,match
+cathodic_protection_anode_design,ordinary,required_total_net_anode_mass_kg,13289.542933333334,13289.54,-2.20724922e-05,rounded kg
+cathodic_protection_anode_design,ordinary,installed_net_anode_mass_kg,13384.21012013465,13384.21012013465,0,match
+cathodic_protection_anode_design,limit,number_of_anodes,1,1,0,match
+cathodic_protection_anode_design,limit,required_total_net_anode_mass_kg,3.45436,3.45,-0.126217302,rounded kg
+cathodic_protection_anode_design,limit,installed_net_anode_mass_kg,104.56414156355196,104.56414156355196,0,match
+cathodic_protection_anode_design,scale,validation,refuse or warn,Input refused. anode_length_m: must be at most 5,,refused
+cathodic_protection_anode_design,negative,validation,refuse or warn,Input refused. anode_net_mass_kg: must be at least 0.5,,refused
+cathodic_protection_anode_design,missing,validation,refuse or warn,Input refused. design_life_years: field required,,refused
+corrosion_capacity,ordinary,capacity_pressure_psi,2725.1958571316404,2725.1958571316404,0,match
+corrosion_capacity,ordinary,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match
+corrosion_capacity,ordinary,Q,1.5817108114029854,1.5817108114029854,0,match
+corrosion_capacity,limit,capacity_pressure_psi,1061.7275077783602,1061.7275077783602,0,match
+corrosion_capacity,limit,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match
+corrosion_capacity,limit,Q,1.5817108114029854,1.5817108114029854,0,match
+corrosion_capacity,scale,validation,refuse or warn,Input refused. outside_diameter_in: must be at most 200,,refused
+corrosion_capacity,negative,validation,refuse or warn,Input refused. wall_thickness_in: must be at least 0.04,,refused
+corrosion_capacity,missing,validation,refuse or warn,Input refused. defect_depth_in: field required,,refused
+corrosion_capacity,equality,result,"{""capacity_pressure_psi"": 325.5884044236768, ""d_over_t"": 0.85, ""Q"": 2.163539838917025}",Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85,,wrong refusal
+cost_escalation_factor,ordinary,factor,0.8551663067279816,0.8551663067279816,0,match
+cost_escalation_factor,ordinary,amount_usd,373472.50530577777,373472.50530577777,0,match
+cost_escalation_factor,limit,factor,2.3444450404498958,2.3444450404498958,0,match
+cost_escalation_factor,limit,amount_usd,1023877.7602904807,1023877.7602904807,0,match
+cost_escalation_factor,scale,validation,refuse or warn,"{""factor"": 0.8551663067279816, ""amount_usd"": 37347250.53057777} The 2026 index values are part-year means and provisional. They affect the factor between any two different years.",,missed warning
+cost_escalation_factor,scale,amount_usd,373472.50530577777,37347250.53057777,9900,unit impact
+cost_escalation_factor,negative,validation,refuse or warn,Input refused. amount_usd: must be at least 0,,refused
+cost_escalation_factor,missing,validation,refuse or warn,Input refused. target_year: field required,,refused
+current_drag,ordinary,drag_n_per_m,1009.15808175,1009.1580817500001,1.12655133e-14,match
+current_drag,ordinary,reynolds_number,1100347.8260869563,1100347.8260869563,0,match
+current_drag,limit,drag_n_per_m,0.0003451175,0.00034511750000000004,1.57077252e-14,match
+current_drag,limit,reynolds_number,643.4782608695652,643.4782608695652,0,match
+current_drag,scale,validation,refuse or warn,Input refused. diameter_m: must be at most 50,,refused
+current_drag,negative,validation,refuse or warn,Input refused. diameter_m: must be at least 0.001,,refused
+current_drag,missing,validation,refuse or warn,Input refused. current_speed_m_s: field required,,refused
+decline_and_eur,ordinary,eur_bbl,262088.30317549777,262088.30317549777,0,match
+decline_and_eur,ordinary,produced_in_history_bbl,197383.176091744,197383.17609174404,1.47448385e-14,match
+decline_and_eur,ordinary,remaining_bbl,64705.12708375377,64705.12708375372,-6.74687581e-14,match
+decline_and_eur,ordinary,initial_rate_qi_bopd,714,713.9999999999998,-3.18450526e-14,match
+decline_and_eur,ordinary,nominal_decline_di_per_year,0.48,0.4800000000000001,2.31296463e-14,match
+decline_and_eur,ordinary,economic_limit_reached,True,True,,match
+decline_and_eur,limit,eur_bbl,136154.81364176306,136154.81364176306,0,match
+decline_and_eur,limit,produced_in_history_bbl,118628.70477079532,118628.70477079532,0,match
+decline_and_eur,limit,remaining_bbl,17526.108870967746,17526.10887096774,-4.1514963e-14,match
+decline_and_eur,limit,initial_rate_qi_bopd,714,713.9999999999999,-1.59225263e-14,match
+decline_and_eur,limit,nominal_decline_di_per_year,0.48,0.4799999999999998,-3.46944695e-14,match
+decline_and_eur,limit,economic_limit_reached,False,False,,match
+decline_and_eur,scale,validation,refuse or warn,Input refused. economic_limit_bopd: must be at most 100000,,refused
+decline_and_eur,negative,validation,refuse or warn,Input refused. max_forecast_months: must be at least 1,,refused
+decline_and_eur,missing,validation,refuse or warn,Input refused. first_month: field required,,refused
+mooring_catenary,ordinary,fairlead_tension_kn,592.46461,592.46461,0,match
+mooring_catenary,ordinary,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match
+mooring_catenary,ordinary,arc_length_m,292.52902071436955,292.52902071436955,0,match
+mooring_catenary,ordinary,grounded_length_m,347.47097928563045,347.47097928563045,0,match
+mooring_catenary,ordinary,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match
+mooring_catenary,limit,fairlead_tension_kn,592.46461,592.46461,0,match
+mooring_catenary,limit,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match
+mooring_catenary,limit,arc_length_m,292.52902071436955,292.52902071436955,0,match
+mooring_catenary,limit,grounded_length_m,0.0009792856304216002,0.0009792856304216002,0,match
+mooring_catenary,limit,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match
+mooring_catenary,scale,validation,refuse or warn,"The submerged weight is above 700 kg/m, heavier than 200 mm studless chain. Check that it is in kg/m and not N/m. submerged_weight_kn_per_m gives the weight the calculation used.",,unit warning
+mooring_catenary,scale,fairlead_tension_kn,592.46461,1204.4478240999997,103.294476,unit impact
+mooring_catenary,negative,validation,refuse or warn,Input refused. length: must be at least 0.01,,refused
+mooring_catenary,missing,validation,refuse or warn,Input refused. H: field required,,refused
+morison_pipe_loads,ordinary,total_horizontal_n_per_m,-294.9978013182377,-294.9978013182377,-0,match
+morison_pipe_loads,ordinary,drag_n_per_m,-677.4039417599998,-677.4039417599998,-0,match
+morison_pipe_loads,ordinary,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match
+morison_pipe_loads,ordinary,lift_n_per_m,561.7496102399999,561.7496102399998,-2.02379914e-14,match
+morison_pipe_loads,limit,total_horizontal_n_per_m,382.40614044176215,382.40614044176215,0,match
+morison_pipe_loads,limit,drag_n_per_m,0.0,0,,match
+morison_pipe_loads,limit,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match
+morison_pipe_loads,limit,lift_n_per_m,0.0,0,,match
+morison_pipe_loads,scale,validation,refuse or warn,Input refused. coated_diameter_m: must be at most 6,,refused
+morison_pipe_loads,negative,validation,refuse or warn,Input refused. coated_diameter_m: must be at least 0.01,,refused
+morison_pipe_loads,missing,validation,refuse or warn,Input refused. cm: field required,,refused
+mudmat_bearing_capacity,ordinary,vertical_capacity_kn,3678.439348972438,3678.439348972438,0,match
+mudmat_bearing_capacity,ordinary,sliding_capacity_kn,642.6,642.6,0,match
+mudmat_bearing_capacity,ordinary,effective_width_m,5.1,5.1,0,match
+mudmat_bearing_capacity,ordinary,bearing_utilisation,0.25445573820905026,0.25445573820905026,0,match
+mudmat_bearing_capacity,limit,vertical_capacity_kn,2.4919078667312284,2.4919078667312284,0,match
+mudmat_bearing_capacity,limit,sliding_capacity_kn,0.4846153846153829,0.4846153846153829,0,match
+mudmat_bearing_capacity,limit,effective_width_m,0.0038461538461538325,0.0038461538461538325,0,match
+mudmat_bearing_capacity,limit,bearing_utilisation,375.61581328759246,375.61581328759246,0,match
+mudmat_bearing_capacity,scale,validation,refuse or warn,Input refused. length_l_m: must be at most 100,,refused
+mudmat_bearing_capacity,negative,validation,refuse or warn,Input refused. width_b_m: must be at least 0.1,,refused
+mudmat_bearing_capacity,missing,validation,refuse or warn,Input refused. vertical_load_kn: field required,,refused
+ovality_collapse,ordinary,collapse_pressure_mpa,24.603809658423067,24.603809658423067,0,match
+ovality_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
+ovality_collapse,ordinary,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match
+ovality_collapse,limit,collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
+ovality_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
+ovality_collapse,limit,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match
+ovality_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+ovality_collapse,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+ovality_collapse,missing,validation,refuse or warn,Input refused. ovality_fraction: field required,,refused
+pile_axial_capacity_clay,ordinary,total_capacity_kn,2260.2732581725695,2260.2732581725695,0,match
+pile_axial_capacity_clay,ordinary,shaft_friction_kn,1972.933219518572,1972.933219518572,0,match
+pile_axial_capacity_clay,ordinary,end_bearing_kn,287.3400386539976,287.3400386539977,1.97826308e-14,match
+pile_axial_capacity_clay,ordinary,alpha,0.6841674549282352,0.6841674549282352,0,match
+pile_axial_capacity_clay,limit,total_capacity_kn,1483.641602879153,1483.6416028791534,3.06507549e-14,match
+pile_axial_capacity_clay,limit,shaft_friction_kn,1349.2031464961442,1349.2031464961447,3.37048837e-14,match
+pile_axial_capacity_clay,limit,end_bearing_kn,134.43845638300868,134.4384563830087,2.11410561e-14,match
+pile_axial_capacity_clay,limit,alpha,1,1,0,match
+pile_axial_capacity_clay,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 3,,refused
+pile_axial_capacity_clay,negative,validation,refuse or warn,Input refused. embedded_length_m: must be at least 10,,refused
+pile_axial_capacity_clay,missing,validation,refuse or warn,Input refused. effective_overburden_kpa: field required,,refused
+pipe_bending_external_pressure,ordinary,utilisation,0.6761434018587731,0.676143401858773,-1.64199343e-14,match
+pipe_bending_external_pressure,ordinary,pure_bending_buckling_strain_percent,2.083333333333333,2.083333333333333,0,match
+pipe_bending_external_pressure,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
+pipe_bending_external_pressure,ordinary,pass_fail,PASS,PASS,,match
+pipe_bending_external_pressure,limit,utilisation,1.25233358727852,1.25233358727852,0,match
+pipe_bending_external_pressure,limit,pure_bending_buckling_strain_percent,1.000109649122807,1.0001096491228072,2.22020261e-14,match
+pipe_bending_external_pressure,limit,collapse_pressure_mpa,3.556248498747501,3.5562484987475007,-1.24875753e-14,match
+pipe_bending_external_pressure,limit,pass_fail,FAIL,FAIL,,match
+pipe_bending_external_pressure,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+pipe_bending_external_pressure,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+pipe_bending_external_pressure,missing,validation,refuse or warn,Input refused. load_condition: field required,,refused
+pipe_bending_external_pressure,equality,result,"{""utilisation"": 3.4052305583657287, ""collapse_pressure_mpa"": 3.555114700541234, ""pass_fail"": ""FAIL""}","Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13)",,wrong refusal
+pipe_burst,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
+pipe_burst,ordinary,allowable_pressure_mpa,26.53982608695652,26.53982608695652,0,match
+pipe_burst,ordinary,utilisation,0.7460485963670678,0.7460485963670678,0,match
+pipe_burst,ordinary,pass_fail,PASS,PASS,,match
+pipe_burst,limit,burst_pressure_mpa,60.68190059127413,60.68190059127413,0,match
+pipe_burst,limit,allowable_pressure_mpa,43.69096842571737,43.69096842571737,0,match
+pipe_burst,limit,utilisation,1.0002067149026002,1.0002067149026002,0,match
+pipe_burst,limit,pass_fail,FAIL,FAIL,,match
+pipe_burst,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+pipe_burst,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+pipe_burst,missing,validation,refuse or warn,Input refused. smts_mpa: field required,,refused
+pipe_burst,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match
+pipe_burst,equality,allowable_pressure_mpa,20.3472,20.347199999999997,-1.74604549e-14,match
+pipe_burst,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
+pipe_burst,equality,pass_fail,PASS,FAIL,,wrong decision
+pipe_collapse,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
+pipe_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
+pipe_collapse,ordinary,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match
+pipe_collapse,ordinary,utilisation,0.5645733822019118,0.5645733822019118,0,match
+pipe_collapse,ordinary,pass_fail,PASS,PASS,,match
+pipe_collapse,limit,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
+pipe_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
+pipe_collapse,limit,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match
+pipe_collapse,limit,utilisation,2.4100715810772964,2.4100715810772964,0,match
+pipe_collapse,limit,pass_fail,FAIL,FAIL,,match
+pipe_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+pipe_collapse,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+pipe_collapse,missing,validation,refuse or warn,Input refused. poisson_ratio: field required,,refused
+pipe_combined_loading,ordinary,utilisation,0.5499301931986555,0.5499301931986555,0,match
+pipe_combined_loading,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
+pipe_combined_loading,ordinary,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match
+pipe_combined_loading,ordinary,pass_fail,PASS,PASS,,match
+pipe_combined_loading,limit,utilisation,1.000758065476232,1.000758065476232,0,match
+pipe_combined_loading,limit,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
+pipe_combined_loading,limit,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match
+pipe_combined_loading,limit,pass_fail,FAIL,FAIL,,match
+pipe_combined_loading,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+pipe_combined_loading,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+pipe_combined_loading,missing,validation,refuse or warn,Input refused. effective_tension_kn: field required,,refused
+pipe_combined_loading,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match
+pipe_combined_loading,equality,combined_load_ratio,0.9,0.9000000000000001,1.23358114e-14,match
+pipe_combined_loading,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
+pipe_combined_loading,equality,pass_fail,PASS,FAIL,,wrong decision
+pipe_pressure_containment_dnv,ordinary,burst_resistance_mpa,32.06879872672878,32.06879872672878,0,match
+pipe_pressure_containment_dnv,ordinary,maop_mpa,22.276651171341985,22.276651171341985,0,match
+pipe_pressure_containment_dnv,ordinary,t1_m,0.0158,0.0158,0,match
+pipe_pressure_containment_dnv,ordinary,f_cb_mpa,386.88,386.88,0,match
+pipe_pressure_containment_dnv,limit,burst_resistance_mpa,0.2018129828867256,0.20181298288672558,-1.3753117e-14,match
+pipe_pressure_containment_dnv,limit,maop_mpa,0.14018976700454,0.14018976700453997,-1.97985746e-14,match
+pipe_pressure_containment_dnv,limit,t1_m,9.99999999999994e-05,9.99999999999994e-05,0,match
+pipe_pressure_containment_dnv,limit,f_cb_mpa,398.4,398.4,0,match
+pipe_pressure_containment_dnv,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+pipe_pressure_containment_dnv,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+pipe_pressure_containment_dnv,missing,validation,refuse or warn,Input refused. safety_class: field required,,refused
+pipe_wall_thickness,ordinary,governing_nominal_thickness_mm,15.090335535691148,15.090335535691148,0,match
+pipe_wall_thickness,ordinary,thinnest_nominal_thickness_mm,12.687951807228913,12.687951807228913,0,match
+pipe_wall_thickness,limit,governing_nominal_thickness_mm,8.325088589652728,8.325088589652728,0,match
+pipe_wall_thickness,limit,thinnest_nominal_thickness_mm,7.75518849591916,7.75518849591916,0,match
+pipe_wall_thickness,scale,validation,refuse or warn,Input refused. design_pressure_mpa: must be at most 100,,refused
+pipe_wall_thickness,negative,validation,refuse or warn,Input refused. outside_diameter_mm: must be at least 10,,refused
+pipe_wall_thickness,missing,validation,refuse or warn,Input refused. corrosion_allowance_mm: field required,,refused
+propagating_buckle,ordinary,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match
+propagating_buckle,ordinary,transition_water_depth_m,482.346893165441,482.346893165441,0,match
+propagating_buckle,limit,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match
+propagating_buckle,limit,transition_water_depth_m,482.346893165441,482.346893165441,0,match
+propagating_buckle,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+propagating_buckle,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+propagating_buckle,missing,validation,refuse or warn,Input refused. smys_mpa: field required,,refused
+scatter_workability,ordinary,operability_pct,38.297872340425535,38.297872340425535,0,match
+scatter_workability,limit,operability_pct,6.382978723404255,6.382978723404255,0,match
+scatter_workability,scale,validation,refuse or warn,Input refused. Hs.0: must be at most 30; Hs.1: must be at most 30; Hs.2: must be at most 30,,refused
+scatter_workability,negative,validation,refuse or warn,Input refused. Tp.0: must be greater than 0,,refused
+scatter_workability,missing,validation,refuse or warn,Input refused. counts: field required,,refused
+seabed_pressure,inventory,,listed,unavailable,,not independently checked
+slay_strain,ordinary,overbend_strain,0.003842105263157895,0.003842105263157895,0,match
+slay_strain,ordinary,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match
+slay_strain,ordinary,overbend_utilisation,0.768421052631579,0.768421052631579,0,match
+slay_strain,ordinary,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match
+slay_strain,ordinary,pass_fail,PASS,PASS,,match
+slay_strain,limit,overbend_strain,0.005000114157857486,0.005000114157857486,0,match
+slay_strain,limit,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match
+slay_strain,limit,overbend_utilisation,1.0000228315714972,1.0000228315714972,0,match
+slay_strain,limit,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match
+slay_strain,limit,pass_fail,FAIL,FAIL,,match
+slay_strain,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
+slay_strain,negative,validation,refuse or warn,Input refused. outside_diameter_m: must be at least 0.01,,refused
+slay_strain,missing,validation,refuse or warn,Input refused. sagbend_radius_m: field required,,refused
+slay_strain,equality,overbend_strain,0.005,0.005000000000000001,1.73472348e-14,match
+slay_strain,equality,overbend_utilisation,1,1.0000000000000002,2.22044605e-14,match
+slay_strain,equality,pass_fail,PASS,FAIL,,wrong decision
+sling_tension,ordinary,tension_per_leg_kn,80.7737206303036,80.7737206303036,0,match
+sling_tension,ordinary,vertical_force_per_leg_kn,68.5,68.5,0,match
+sling_tension,ordinary,left_horizontal_force_kn,-42.80355060578893,-42.80355060578893,-0,match
+sling_tension,ordinary,right_horizontal_force_kn,42.80355060578893,42.80355060578893,0,match
+sling_tension,limit,tension_per_leg_kn,1317.8056049761924,1317.8056049761924,0,match
+sling_tension,limit,vertical_force_per_leg_kn,4.6,4.6,0,match
+sling_tension,limit,left_horizontal_force_kn,-1317.797576453481,-1317.797576453481,-0,match
+sling_tension,limit,right_horizontal_force_kn,1317.797576453481,1317.797576453481,0,match
+sling_tension,scale,validation,refuse or warn,"{""tension_per_leg_kn"": 80773.72063030361, ""vertical_force_per_leg_kn"": 68500, ""left_horizontal_force_kn"": -42803.55060578893, ""right_horizontal_force_kn"": 42803.55060578893} ",,missed warning
+sling_tension,scale,tension_per_leg_kn,80.7737206303036,80773.72063030361,99900,unit impact
+sling_tension,negative,validation,refuse or warn,Input refused. load_kn: must be greater than 0,,refused
+sling_tension,missing,validation,refuse or warn,Input refused. angle_from_vertical_deg: field required,,refused
+sn_fatigue_life,ordinary,miner_damage_over_design_life,0.4549233641597041,0.4549233641597044,7.32138495e-14,match
+sn_fatigue_life,ordinary,fatigue_life_years,19.78355193214584,19.783551932145826,-7.18316648e-14,match
+sn_fatigue_life,ordinary,pass_fail,PASS,PASS,,match
+sn_fatigue_life,limit,miner_damage_over_design_life,0.4994621253344101,0.4986960108032765,-0.153387913,continuous knee
+sn_fatigue_life,limit,fatigue_life_years,18.019384340652728,18.047066359129715,0.153623553,continuous knee
+sn_fatigue_life,limit,pass_fail,PASS,PASS,,match
+sn_fatigue_life,scale,validation,refuse or warn,Input refused. thickness_mm: must be at least 3,,refused
+sn_fatigue_life,negative,validation,refuse or warn,Input refused. thickness_mm: must be at least 3,,refused
+sn_fatigue_life,missing,validation,refuse or warn,Input refused. environment: field required,,refused
+snapback_energy,ordinary,stored_energy_kj,1322.4577208684211,1322.4577208684211,0,match
+snapback_energy,ordinary,line_stretch_m,4.281052631578948,4.281052631578948,0,match
+snapback_energy,ordinary,load_to_mbl_ratio,0.3684210526315789,0.3684210526315789,0,match
+snapback_energy,limit,stored_energy_kj,9743.0048415,9743.004841500002,1.86696962e-14,match
+snapback_energy,limit,line_stretch_m,11.620000000000001,11.620000000000001,0,match
+snapback_energy,limit,load_to_mbl_ratio,1.0,1,0,match
+snapback_energy,scale,validation,refuse or warn,Input refused. line_length_m: must be at most 5000,,refused
+snapback_energy,negative,validation,refuse or warn,Input refused. line_length_m: must be at least 1,,refused
+snapback_energy,missing,validation,refuse or warn,Input refused. line_mbl_t: field required,,refused
+stability_weight,ordinary,required_weight_n_per_m,558.35,558.35,0,match
+stability_weight,ordinary,weight_margin_n_per_m,123.64999999999998,123.64999999999998,0,match
+stability_weight,ordinary,lateral_utilisation,0.8186950146627566,0.8186950146627566,0,match
+stability_weight,ordinary,vertical_utilisation,0.16583577712609973,0.16583577712609973,0,match
+stability_weight,ordinary,is_stable,True,True,,match
+stability_weight,limit,required_weight_n_per_m,558.35,558.35,0,match
+stability_weight,limit,weight_margin_n_per_m,-0.009999999999990905,-0.009999999999990905,-0,match
+stability_weight,limit,lateral_utilisation,1.0000179102339077,1.0000179102339077,0,match
+stability_weight,limit,vertical_utilisation,0.20256474549557618,0.20256474549557618,0,match
+stability_weight,limit,is_stable,False,False,,match
+stability_weight,scale,validation,refuse or warn,"{""required_weight_n_per_m"": 558.35, ""weight_margin_n_per_m"": -557.668, ""lateral_utilisation"": 818.6950146627565, ""vertical_utilisation"": 165.8357771260997, ""is_stable"": false} The supplied submerged weight fails the lateral slip check. The supplied submerged weight fails the uplift check.",,missed warning
+stability_weight,scale,lateral_utilisation,0.8186950146627566,818.6950146627565,99900,unit impact
+stability_weight,negative,validation,refuse or warn,Input refused. submerged_weight_n_per_m: must be greater than 0,,refused
+stability_weight,missing,validation,refuse or warn,Input refused. mu_soil: field required,,refused
+stability_weight,scale_horizontal,validation,refuse or warn,"{""required_weight_n_per_m"": 113.54525000000002, ""weight_margin_n_per_m"": 444.79475, ""lateral_utilisation"": 0.20336219866031455, ""vertical_utilisation"": 0.20256474549557618, ""is_stable"": true} ",,missed warning
+stability_weight,scale_horizontal,required_weight_n_per_m,558.35,113.54525000000002,-79.6641444,unit impact
+stability_weight,equality,required_weight_n_per_m,379.6,379.6000000000001,1.49745571e-14,match
+stability_weight,equality,lateral_utilisation,1,1.0000000000000002,2.22044605e-14,match
+stability_weight,equality,is_stable,True,False,,wrong decision
+submerged_pipe_weight,ordinary,submerged_weight_n_per_m,1989.2404656712279,1989.2404656712279,0,match
+submerged_pipe_weight,ordinary,steel_mass_kg_per_m,186.4409576199396,186.44095761993964,1.52443486e-14,match
+submerged_pipe_weight,ordinary,coating_mass_kg_per_m,114.9491159029645,114.94911590296451,1.23627351e-14,match
+submerged_pipe_weight,ordinary,contents_mass_kg_per_m,107.50419162363602,107.504191623636,-1.32188843e-14,match
+submerged_pipe_weight,ordinary,displaced_water_mass_kg_per_m,206.11745926771977,206.11745926771977,0,match
+submerged_pipe_weight,limit,submerged_weight_n_per_m,-0.76151296384935,-0.7615129638499148,7.41788389e-11,match
+submerged_pipe_weight,limit,steel_mass_kg_per_m,154.36314719621825,154.3631471962182,-3.68244752e-14,match
+submerged_pipe_weight,limit,coating_mass_kg_per_m,0.0,0,,match
+submerged_pipe_weight,limit,contents_mass_kg_per_m,0.0,0,,match
+submerged_pipe_weight,limit,displaced_water_mass_kg_per_m,154.44077339029056,154.44077339029056,0,match
+submerged_pipe_weight,scale,validation,refuse or warn,Input refused. coating_thickness_m: must be at most 0.5,,refused
+submerged_pipe_weight,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
+submerged_pipe_weight,missing,validation,refuse or warn,Input refused. contents_density_kg_m3: field required,,refused
+tank_sloshing_period,ordinary,convective_period_s,6.0912541342793745,6.0912541342793745,0,match
+tank_sloshing_period,ordinary,sloshing_period_coefficient_ks,0.6077897436161601,0.6077897436161601,0,match
+tank_sloshing_period,limit,convective_period_s,52.90391914206451,52.90391914206451,0,match
+tank_sloshing_period,limit,sloshing_period_coefficient_ks,5.27879131995032,5.27879131995032,0,match
+tank_sloshing_period,scale,validation,refuse or warn,Input refused. tank_diameter_m: must be at most 200,,refused
+tank_sloshing_period,negative,validation,refuse or warn,Input refused. tank_diameter_m: must be at least 1,,refused
+tank_sloshing_period,missing,validation,refuse or warn,Input refused. liquid_height_m: field required,,refused
+tank_sloshing_period,below_minimum,validation,refuse or warn,Input refused. liquid_height_m: must be at least 0.1,,refused
+thermal_growth,inventory,,listed,unavailable,,not independently checked
+towline_load,ordinary,required_towline_mbl_t,182.4,182.4,0,match
+towline_load,ordinary,required_bridle_leg_ulc_t,222.4,222.4,0,match
+towline_load,ordinary,towline_utilisation,0.8685714285714285,0.8685714285714285,0,match
+towline_load,ordinary,towline_strong_enough,True,True,,match
+towline_load,limit,required_towline_mbl_t,119.97,119.97,0,match
+towline_load,limit,required_bridle_leg_ulc_t,149.9625,149.9625,0,match
+towline_load,limit,towline_utilisation,1.0000833611203734,1.0000833611203734,0,match
+towline_load,limit,towline_strong_enough,False,False,,match
+towline_load,scale,validation,refuse or warn,Input refused. continuous_bollard_pull_t: must be at most 1000,,refused
+towline_load,negative,validation,refuse or warn,Input refused. continuous_bollard_pull_t: must be at least 0.1,,refused
+towline_load,missing,validation,refuse or warn,Input refused. towing_area: field required,,refused
+towline_load,equality,required_towline_mbl_t,99.6,99.60000000000001,1.42679264e-14,match
+towline_load,equality,towline_utilisation,1,1.0000000000000002,2.22044605e-14,match
+towline_load,equality,towline_strong_enough,True,False,,wrong decision
+wave_number,ordinary,wavelength_m,115.82200395054502,115.82200395054504,1.22695638e-14,match
+wave_number,ordinary,wave_number_rad_per_m,0.054248632322597794,0.05424863232259779,-1.27909103e-14,match
+wave_number,ordinary,phase_speed_m_s,12.453978919413442,12.453978919413444,1.4263368e-14,match
+wave_number,ordinary,depth_regime,intermediate,intermediate,,match
+wave_number,limit,wavelength_m,13.942206010950041,13.942206010950043,1.27408592e-14,match
+wave_number,limit,wave_number_rad_per_m,0.450659336280417,0.450659336280417,0,match
+wave_number,limit,phase_speed_m_s,1.4991619366612947,1.499161936661295,1.48112488e-14,match
+wave_number,limit,depth_regime,shallow,shallow,,match
+wave_number,scale,validation,refuse or warn,"{""wavelength_m"": 141780.78595108155, ""wave_number_rad_per_m"": 4.431619746661205e-05, ""phase_speed_m_s"": 15.245245801191563, ""depth_regime"": ""shallow""} The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m.",,missed warning
+wave_number,scale,wavelength_m,115.82200395054502,141780.78595108155,122312.651,unit impact
+wave_number,negative,validation,refuse or warn,Input refused. water_depth_m: must be at least 0.01,,refused
+wave_number,missing,validation,refuse or warn,Input refused. period_s: field required,,refused
+weather_window,ordinary,workability_pct,62.5,62.5,0,match
+weather_window,ordinary,calm_hours_pct,75,75,0,match
+weather_window,ordinary,number_of_windows_long_enough,2,2,0,match
+weather_window,ordinary,operation_fits_a_window,True,True,,match
+weather_window,ordinary,pass_fail,PASS,PASS,,match
+weather_window,limit,workability_pct,0.0,0,,match
+weather_window,limit,calm_hours_pct,75,75,0,match
+weather_window,limit,number_of_windows_long_enough,0,0,,match
+weather_window,limit,operation_fits_a_window,False,False,,match
+weather_window,limit,pass_fail,FAIL,FAIL,,match
+weather_window,scale,validation,refuse or warn,Input refused. hs_limit_m: must be at most 15,,refused
+weather_window,negative,validation,refuse or warn,Input refused. time_step_hours: must be at least 0.5,,refused
+weather_window,missing,validation,refuse or warn,Input refused. required_duration_hours: field required,,refused
+wind_lcoe,ordinary,lcoe_usd_per_mwh,80.34215450414328,80.3421545041433,1.76879184e-14,match
+wind_lcoe,ordinary,capital_part_usd_per_mwh,58.155573376102645,58.15557337610265,1.22179646e-14,match
+wind_lcoe,ordinary,operating_part_usd_per_mwh,22.18658112804063,22.18658112804063,0,match
+wind_lcoe,ordinary,net_capacity_factor_percent,42.705479452054796,42.705479452054796,0,match
+wind_lcoe,limit,lcoe_usd_per_mwh,34.31050228310502,34.31050228310503,2.07091907e-14,match
+wind_lcoe,limit,capital_part_usd_per_mwh,24.835616438356166,24.83561643835617,1.43049144e-14,match
+wind_lcoe,limit,operating_part_usd_per_mwh,9.474885844748858,9.474885844748858,0,match
+wind_lcoe,limit,net_capacity_factor_percent,100.0,100,0,match
+wind_lcoe,scale,validation,refuse or warn,Input refused. net_energy_mwh_per_mw_yr: must be at most 8760,,refused
+wind_lcoe,negative,validation,refuse or warn,Input refused. net_energy_mwh_per_mw_yr: must be at least 1,,refused
+wind_lcoe,missing,validation,refuse or warn,Input refused. fixed_charge_rate_percent: field required,,refused
