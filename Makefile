@@ -66,7 +66,7 @@ FAST_BASE ?= origin/main
 fast-check:
 	@mkdir -p reports/fast-gate
 	@uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr --base $(FAST_BASE) --head HEAD --out reports/fast-gate/selection.json
-	@uv run --python 3.12 --no-sources --extra test --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/fast_gate.py run --enforce --workers auto --selection reports/fast-gate/selection.json --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+	@uv run --python 3.12 --no-sources $$(python3 -c "import json; print(' '.join('--extra ' + e for e in json.load(open('reports/fast-gate/selection.json'))['extras']))") --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/fast_gate.py run --enforce --workers auto --selection reports/fast-gate/selection.json --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
 check-register:
 	@python scripts/enforcement/check-engineering-register.py docs/ src/
