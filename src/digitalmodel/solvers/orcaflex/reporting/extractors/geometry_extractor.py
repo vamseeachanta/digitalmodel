@@ -28,14 +28,14 @@ def extract_geometry(line: 'ofx.OrcaFlexLineObject') -> GeometryData:
         KeyPointData(label="End B", arc_length_m=arc_lengths[-1], x=x_s[-1], y=y_s[-1], z=z_s[-1]),
     ]
     
-    # Attempt to find TDP (min Z point on laid section if any)
-    # This is a simplification
-    tdp_idx = z_s.index(min(z_s))
-    if 0 < tdp_idx < len(z_s) - 1:
+    # The lowest node is reported as such. It is not the touchdown point:
+    # touchdown needs seabed contact, which this extractor does not read.
+    low_idx = z_s.index(min(z_s))
+    if 0 < low_idx < len(z_s) - 1:
         key_points.append(KeyPointData(
-            label="Static TDP", 
-            arc_length_m=arc_lengths[tdp_idx], 
-            x=x_s[tdp_idx], y=y_s[tdp_idx], z=z_s[tdp_idx]
+            label="Lowest node (static)",
+            arc_length_m=arc_lengths[low_idx],
+            x=x_s[low_idx], y=y_s[low_idx], z=z_s[low_idx]
         ))
 
     return GeometryData(
