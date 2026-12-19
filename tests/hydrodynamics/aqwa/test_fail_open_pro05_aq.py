@@ -75,6 +75,27 @@ def test_aq12_deck4_inertia_reads_pmas_record_only():
     assert inertia == {"I44": 1.0e9, "I55": 2.0e9, "I66": 3.0e9}
 
 
+def test_aq12_deck4_reads_pmas_written_with_negative_products():
+    # Codex review of #5002: get_dc_04_body writes .3e values in 10-character
+    # fields; a negative product of inertia fills its field, so it touches
+    # the previous coefficient. The parser must read the card it writes.
+    cfg = {}
+    dc_cfg = {
+        "data": {
+            "element_type": "PMAS",
+            "raw": [{
+                "structure": 1, "node": 98000,
+                "Ixx": 1.0e9, "Ixy": -1.0e8, "Ixz": -1.0e8,
+                "Iyy": 2.0e9, "Iyz": -5.0e7, "Izz": 3.0e9,
+            }],
+        }
+    }
+    card = AqwaDATFiles().get_dc_04_body(cfg, dc_cfg)[1]
+    assert "1.000e+09-1.000e+08-1.000e+08" in card
+    inertia = AqwaDATFiles()._parse_deck4(["          GEOM", card, " END"])
+    assert inertia == {"I44": 1.0e9, "I55": 2.0e9, "I66": 3.0e9}
+
+
 def test_aq13_mes_unstructured_errors_mark_file(tmp_path):
     (tmp_path / "run1.MES").write_text(
         " **** ERROR **** SOLUTION DIVERGED\n *** FATAL ERROR: matrix singular\n"

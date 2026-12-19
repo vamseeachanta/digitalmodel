@@ -649,8 +649,11 @@ class AqwaDATFiles:
     _DECK3_RECORD = re.compile(
         rf"^\s*(\d+)?\s*(PMAS)?\s+(\d+)\s+({_NUM})\s*$", re.IGNORECASE
     )
+    # Deck 4 PMAS coefficients occupy fixed 10-character fields. A negative
+    # value written as .3e fills its whole field, so adjacent fields can touch
+    # (1.000e+09-1.000e+08); the leading sign then separates the numbers.
     _DECK4_PMAS = re.compile(
-        r"^\s*(\d+)?\s*PMAS\s+(\d+)" + rf"\s+({_NUM})" * 6 + r"\s*$",
+        r"^\s*(\d+)?\s*PMAS\s+(\d+)" + rf"\s*({_NUM})" * 6 + r"\s*$",
         re.IGNORECASE,
     )
     _CARD_HEADER = re.compile(r"^\s*\d*\s*[A-Z]{3,4}(?:\s+\d+)?\s*$", re.IGNORECASE)
