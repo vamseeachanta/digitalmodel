@@ -329,6 +329,7 @@ def dnv_f101_single_defect(
             * capacity. A default 0.72 total F is used when both usage inputs are absent.
     """
     _validate(D, t, d, L)
+    _validate_strength_and_demand(smts_psi, maop_psi)
     f_u = smts_psi
     dt = d / t
     Q = length_correction_factor(D, t, L)
@@ -347,8 +348,9 @@ def dnv_f101_single_defect(
         Q=Q,
         d_over_t=dt,
         intact_pressure_psi=_intact_pressure(t, f_u, D),
-        acceptable=(None if maop_psi is None else bool(p_allow >= maop_psi)),
+        acceptable=_gated_acceptance(p_allow, maop_psi, applicability),
         details={
+            "acceptance_status": _acceptance_status(maop_psi, applicability),
             "usage_factor": total_factor,
             "total_usage_factor": total_factor,
             "modelling_factor": (
@@ -375,7 +377,13 @@ def _single_defect_usage_factor(total_alias, modelling_factor, operational_facto
                 DeprecationWarning,
                 stacklevel=3,
             )
-        return _DEFAULT_USAGE_FACTOR if total_alias is None else total_alias
+        if total_alias is None:
+            return _DEFAULT_USAGE_FACTOR
+        # #3279 A44: the legacy total-F alias gets the same (0, 1] domain check
+        # as explicit F1/F2.
+        if not _finite_in(total_alias, 0.0, 1.0, lo_open=True):
+            raise ValueError("usage_factor must be finite and in (0, 1]")
+        return total_alias
     if total_alias is not None:
         raise ValueError("Specify either legacy total F or operational F2, not both")
     for name, value in (
@@ -432,6 +440,22 @@ def dnv_f101_psf(
     capacity is also returned for reference.
     """
     _validate(D, t, d, L)
+    _validate_strength_and_demand(smts_psi, maop_psi)
+    # #3279 A45: sizing uncertainty must be finite and nonnegative.  Values
+    # above the 0.16 calibration are still flagged by the applicability record.
+    if not _finite_in(std_rel_depth, 0.0, math.inf):
+        raise ValueError(
+            f"std_rel_depth={std_rel_depth!r} must be finite and >= 0 "
+            "(StD[d/t], fraction of t).")
+    # #3279 A44: explicit overrides must stay in the qualified factor domain.
+    if gamma_m is not None and not _finite_in(gamma_m, 0.0, 1.0, lo_open=True):
+        raise ValueError(f"gamma_m={gamma_m!r} must be finite and in (0, 1].")
+    if gamma_d is not None and not _finite_in(gamma_d, 1.0, math.inf):
+        raise ValueError(
+            f"gamma_d={gamma_d!r} must be finite and >= 1.0; a depth factor "
+            "below 1 removes the calibrated depth penalty.")
+    if epsilon_d is not None and not _finite_in(epsilon_d, 0.0, math.inf):
+        raise ValueError(f"epsilon_d={epsilon_d!r} must be finite and >= 0.")
     f_u = smts_psi
     dt = d / t
     if gamma_m is None:
@@ -467,8 +491,9 @@ def dnv_f101_psf(
         Q=Q,
         d_over_t=dt,
         intact_pressure_psi=intact,
-        acceptable=(None if maop_psi is None else bool(p_corr >= maop_psi)),
+        acceptable=_gated_acceptance(p_corr, maop_psi, applicability),
         details={
+            "acceptance_status": _acceptance_status(maop_psi, applicability),
             "gamma_m": gamma_m,
             "gamma_d": gamma_d,
             "epsilon_d": epsilon_d,
@@ -533,12 +558,15 @@ def dnv_f101_interacting(
     (zero spacing); a non-zero gap dilutes the combined depth below the members'.
     """
     _validate_geometry(D, t)
+    _validate_strength_and_demand(smts_psi, maop_psi)
     if not defects:
         raise ValueError("defects must be a non-empty sequence.")
 
     items = []
     for pos, length, depth in defects:
-        if length < 0:
+        if not _is_finite_number(pos):
+            raise ValueError(f"defect position {pos!r} must be finite.")
+        if not _is_finite_number(length) or length < 0:
             raise ValueError(f"defect length {length} must be >= 0.")
         if not (0.0 <= depth <= t):
             raise ValueError(f"defect depth {depth} must be in [0, t={t}].")
@@ -604,6 +632,7 @@ def dnv_f101_interacting(
         "n_defects": int(n),
         "usage_factor": gres.details["usage_factor"],
         "n_candidates": int(len(candidates)),
+        "acceptance_status": _acceptance_status(maop_psi, applicability),
         **applicability.legacy_details(),
     }
     if governing["kind"] == "composite":
@@ -616,8 +645,8 @@ def dnv_f101_interacting(
         Q=gres.Q,
         d_over_t=gres.d_over_t,
         intact_pressure_psi=gres.intact_pressure_psi,
-        acceptable=(
-            None if maop_psi is None else bool(gres.allowable_pressure_psi >= maop_psi)
+        acceptable=_gated_acceptance(
+            gres.allowable_pressure_psi, maop_psi, applicability
         ),
         details=gov_details,
         applicability=applicability,
@@ -627,14 +656,65 @@ def dnv_f101_interacting(
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
+def _is_finite_number(value) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float, np.number))
+        and math.isfinite(value)
+    )
+
+
+def _finite_in(value, lo: float, hi: float, *, lo_open: bool = False) -> bool:
+    if not _is_finite_number(value):
+        return False
+    return (lo < value if lo_open else lo <= value) and value <= hi
+
+
+def _validate_strength_and_demand(smts_psi, maop_psi) -> None:
+    """#3279 A39/A44: finite positive strength and (if given) MAOP."""
+    if not _is_finite_number(smts_psi) or smts_psi <= 0:
+        raise ValueError(f"smts_psi={smts_psi!r} must be finite and > 0.")
+    if maop_psi is not None and (not _is_finite_number(maop_psi) or maop_psi <= 0):
+        raise ValueError(f"maop_psi={maop_psi!r} must be finite and > 0 when given.")
+
+
+def _gated_acceptance(pressure: float, maop_psi, applicability) -> Optional[bool]:
+    """#3279 A41: no numeric pass outside the applicability range.
+
+    Outside the qualified range a numeric failure is preserved (False) but a
+    numeric pass is reported as not evaluated (None).
+    """
+    if maop_psi is None:
+        return None
+    if not applicability.ok:
+        return False if pressure < maop_psi else None
+    return bool(pressure >= maop_psi)
+
+
+def _acceptance_status(maop_psi, applicability) -> str:
+    if maop_psi is None:
+        return "not_evaluated_no_maop"
+    if not applicability.ok:
+        return "not_evaluated_outside_applicability"
+    return "evaluated"
+
+
 def _validate_geometry(D: float, t: float) -> None:
+    if not (_is_finite_number(D) and _is_finite_number(t)):
+        raise ValueError(f"Invalid geometry: D={D}, t={t} must be finite.")
     if D <= 0 or t <= 0 or t >= D:
         raise ValueError(f"Invalid geometry: D={D}, t={t} (need D > t > 0).")
 
 
 def _validate(D: float, t: float, d: float, L: float) -> None:
     _validate_geometry(D, t)
-    if not (0.0 <= d <= t):
+    if not (_is_finite_number(d) and 0.0 <= d <= t):
         raise ValueError(f"defect depth d={d} must be in [0, t={t}].")
-    if L < 0:
-        raise ValueError(f"defect length L={L} must be >= 0.")
+    if not _is_finite_number(L) or L < 0:
+        raise ValueError(f"defect length L={L} must be finite and >= 0.")
+    # #3279 A40: a nonzero-depth flaw needs a positive measured length.
+    if d > 0 and L <= 0:
+        raise ValueError(
+            f"defect length L={L} must be > 0 for a nonzero-depth flaw (d={d}); "
+            "an unmeasured length is not a no-defect condition."
+        )

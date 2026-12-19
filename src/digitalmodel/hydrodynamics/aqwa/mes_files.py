@@ -14,21 +14,28 @@ class MesFiles:
         pass
 
     def read_mes_files(self, directory):
+        # AQ-13: an unreadable directory or a directory without MES files is
+        # an error, not a (None, None, None) result after a log message.
         try:
-            mes_files = [f for f in os.listdir(directory) if f.endswith(".MES")]
-            if not mes_files:  # checks if the directory is empty
-                logging.info(f"No MES files found in directory: {directory}")
-                return None, None, None
-        except Exception as e:
-            logging.error(f"Error reading files from directory: {directory}")
-            logging.error(e)
-            return None, None, None
+            mes_files = sorted(
+                f for f in os.listdir(directory) if f.lower().endswith(".mes")
+            )
+        except OSError as e:
+            raise FileNotFoundError(
+                f"Cannot read MES directory: {directory}: {e}"
+            ) from e
+        if not mes_files:
+            raise FileNotFoundError(f"No MES files found in directory: {directory}")
         warnings = defaultdict(lambda: defaultdict(Counter))
         errors = defaultdict(lambda: defaultdict(Counter))
         file_status = {}
 
         warning_pattern = re.compile(r"\*\*\*\* (.+?) WARNING \*\*\*\* (.+)")
         error_pattern = re.compile(r"\*\*\*\* (.+?) ERROR \*\*\*\* (.+)")
+        # Lines in any other layout that still name an error or warning are
+        # recorded as UNCLASSIFIED rather than ignored.
+        generic_error_pattern = re.compile(r"\b(ERROR|FATAL)\b", re.IGNORECASE)
+        generic_warning_pattern = re.compile(r"\bWARNING\b", re.IGNORECASE)
 
         for mes_file in mes_files:
             file_warnings_errors = 0
@@ -46,6 +53,12 @@ class MesFiles:
                     elif error_match:
                         error_type, error_message = error_match.groups()
                         errors[error_type.strip()][error_message.strip()][mes_file] += 1
+                        file_warnings_errors += 1
+                    elif generic_error_pattern.search(line):
+                        errors["UNCLASSIFIED"][line.strip()][mes_file] += 1
+                        file_warnings_errors += 1
+                    elif generic_warning_pattern.search(line):
+                        warnings["UNCLASSIFIED"][line.strip()][mes_file] += 1
                         file_warnings_errors += 1
             file_status[mes_file] = "X" if file_warnings_errors > 0 else "-"
 

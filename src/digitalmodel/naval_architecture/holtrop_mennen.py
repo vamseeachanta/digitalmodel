@@ -25,11 +25,30 @@ from digitalmodel.naval_architecture.holtrop_coefficients import (
 )
 
 
+#: Upper Froude number of the Holtrop-Mennen wave-resistance regression used here.
+FN_MAX_WAVE = 0.4
+
+
 def _validate_positive(**kwargs: float) -> None:
-    """Raise ValueError if any argument is non-positive."""
+    """Raise ValueError if any argument is non-finite or non-positive."""
     for name, value in kwargs.items():
-        if value <= 0:
-            raise ValueError(f"{name} must be positive, got {value}")
+        # NA-07: NaN passes ``value <= 0``; finiteness is checked explicitly.
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+
+
+def _validate_coefficient(**kwargs: float) -> None:
+    """Raise ValueError unless each hull form coefficient is finite in (0, 1]."""
+    for name, value in kwargs.items():
+        if not math.isfinite(value) or not 0.0 < value <= 1.0:
+            raise ValueError(f"{name} must be finite and in (0, 1], got {value}")
+
+
+def _validate_finite(**kwargs: float) -> None:
+    """Raise ValueError if any argument is non-finite."""
+    for name, value in kwargs.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
 
 
 def form_factor_k1(
@@ -79,9 +98,20 @@ def wave_resistance(
     lcb_pct: float, cstern: int, speed_ms: float,
     abt: float, tf: float, hb: float, at: float,
 ) -> float:
-    """Wave-making resistance RW (N) for Fn < 0.4."""
+    """Wave-making resistance RW (N) for Fn <= 0.4.
+
+    Raises ValueError for non-finite inputs, form coefficients outside (0, 1]
+    and Fn above the 0.4 range of the regression implemented here (NA-07).
+    """
     _validate_positive(lwl=lwl, beam=beam, draft=draft, speed_ms=speed_ms)
+    _validate_coefficient(cb=cb, cm=cm, cwp=cwp, cp=cp)
+    _validate_finite(lcb_pct=lcb_pct, abt=abt, tf=tf, hb=hb, at=at)
     fn = speed_ms / math.sqrt(G * lwl)
+    if fn > FN_MAX_WAVE:
+        raise ValueError(
+            f"Froude number {fn:.3f} exceeds the Holtrop-Mennen wave-resistance "
+            f"range Fn <= {FN_MAX_WAVE}"
+        )
     vol = lwl * beam * draft * cb
     weight = RHO_SW * G * vol
 
@@ -102,7 +132,12 @@ def wave_resistance(
         _c1 * _c2 * _c5
         * math.exp(_m1 * fn ** d + m4 * math.cos(_lambda * fn ** (-2)))
     )
-    return max(0.0, rw_over_w * weight)
+    rw = rw_over_w * weight
+    # NA-07: max(0.0, nan) returns 0.0, so a non-finite result is refused
+    # before the clamp of a finite negative regression value to zero.
+    if not math.isfinite(rw):
+        raise ValueError(f"wave resistance is not finite ({rw}); check hull inputs")
+    return max(0.0, rw)
 
 
 def appendage_resistance(
@@ -110,12 +145,28 @@ def appendage_resistance(
     appendage_factors: list[float], lwl: float,
 ) -> float:
     """Appendage resistance RAPP (N)."""
+    # NA-08: zip() truncates to the shorter list, so missing factors silently
+    # drop appendages from (1+k2); the lists must correspond one-to-one.
+    if len(appendage_areas) != len(appendage_factors):
+        raise ValueError(
+            f"appendage_factors ({len(appendage_factors)}) must match "
+            f"appendage_areas ({len(appendage_areas)}) one-to-one"
+        )
     if not appendage_areas:
         return 0.0
+    for i, (area, factor) in enumerate(zip(appendage_areas, appendage_factors)):
+        if not math.isfinite(area) or area < 0.0:
+            raise ValueError(f"appendage_areas[{i}] must be finite and >= 0, got {area}")
+        if not math.isfinite(factor) or factor < 0.0:
+            raise ValueError(
+                f"appendage_factors[{i}] must be finite and >= 0, got {factor}"
+            )
     _validate_positive(speed_ms=speed_ms, lwl=lwl)
     rn = speed_ms * lwl / NU_SW
     cf = 0.075 / (math.log10(rn) - 2.0) ** 2
     s_app = sum(appendage_areas)
+    if s_app == 0.0:
+        return 0.0
     k2_equiv = sum(
         a * f for a, f in zip(appendage_areas, appendage_factors)
     ) / s_app

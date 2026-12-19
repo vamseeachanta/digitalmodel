@@ -183,6 +183,10 @@ class RBIScreeningResult:
     inspection_plan: Optional[InspectionPlan]
     basis: list[str]
     phases: tuple[str, ...] = RBI_PHASES
+    # #3279 A36: "SCHEDULED", or "WITHHELD" when the source FFS assessment has
+    # unresolved gaps; the interval is then an RBI estimate only.
+    scheduling_status: str = "SCHEDULED"
+    withheld_reasons: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         out = asdict(self)
@@ -225,7 +229,9 @@ def pof_category(
 
     Returns ``(category, subscores)`` where ``subscores`` records each
     contribution (``None`` when that input was not supplied). At least one of
-    the strength-margin or remaining-life inputs is required.
+    the strength-margin or remaining-life inputs is required. An omitted
+    corrosion rate records ``corrosion_trend_bump=None`` (trend unknown, no
+    bump applied); a NaN, infinite or negative rate raises ValueError.
     """
     subscores: dict[str, Optional[int]] = {
         "rsf_margin": None,
@@ -251,14 +257,23 @@ def pof_category(
         )
     category = max(base_scores)
 
-    bump = 0
-    if (
-        corrosion_rate_mm_yr is not None
-        and corrosion_rate_mm_yr >= params.high_corrosion_rate_mm_yr
-    ):
-        bump = 1
+    # #3279 A37: an omitted rate leaves the trend unknown (bump recorded as
+    # None, not 0); an invalid rate is rejected rather than read as "low".
+    bump: Optional[int] = None
+    if corrosion_rate_mm_yr is not None:
+        try:
+            rate = float(corrosion_rate_mm_yr)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "corrosion_rate_mm_yr must be a finite non-negative rate"
+            ) from exc
+        if not math.isfinite(rate) or rate < 0.0:
+            raise ValueError(
+                f"corrosion_rate_mm_yr must be a finite non-negative rate, got {rate!r}"
+            )
+        bump = 1 if rate >= params.high_corrosion_rate_mm_yr else 0
     subscores["corrosion_trend_bump"] = bump
-    return min(5, category + bump), subscores
+    return min(5, category + (bump or 0)), subscores
 
 
 def risk_band(
@@ -379,7 +394,15 @@ def screen_ffs_result(
     checked against ``remaining_life_yr``. Only a finite projection without a
     recorded rate supports back-calculation; unbounded life requires explicit
     zero-rate evidence. An unknown or conflicting projection raises ValueError.
+
+    The source disposition is carried (#3279 A36): a missing or unrecognised
+    ``verdict`` / ``sufficiency_status`` / ``applicability`` record, an
+    ``ESCALATE`` verdict or a not-ok applicability record raises ValueError.
+    A non-passing verdict (RE_RATE/REPAIR/REPLACE) or insufficient
+    measurements return ``scheduling_status="WITHHELD"`` with the reasons; the
+    interval is then an RBI estimate only and must not be used for scheduling.
     """
+    withheld = _source_gaps(result)
     mm = 25.4
     current_in = float(result.t_measured_min_in)
     required_in = float(result.t_min_in)
@@ -435,7 +458,7 @@ def screen_ffs_result(
         else:
             raise ValueError("remaining_life_yr is inconsistent with the remaining wall allowance")
 
-    return screen_component(
+    screened = screen_component(
         component_id=str(result.component_id),
         consequence_class=consequence_class,
         current_mm=current_mm,
@@ -445,13 +468,65 @@ def screen_ffs_result(
         rsf_a=float(result.rsf_a),
         params=params,
     )
+    screened.inputs["source_verdict"] = result.verdict
+    screened.inputs["source_sufficiency_status"] = result.sufficiency_status
+    if withheld:
+        screened.scheduling_status = "WITHHELD"
+        screened.withheld_reasons = withheld
+        screened.governing = (
+            "WITHHELD: " + "; ".join(withheld)
+            + f" — RBI estimate only, resolve before scheduling ({screened.governing})"
+        )
+    return screened
+
+
+_SOURCE_VERDICTS = {"ACCEPT", "MONITOR", "RE_RATE", "REPAIR", "REPLACE", "ESCALATE"}
+_PASSING_VERDICTS = {"ACCEPT", "MONITOR"}
+_SUFFICIENCY_STATUSES = {"SUFFICIENT", "TAKE_MORE", "ESCALATE"}
+
+
+def _source_gaps(result: Any) -> list[str]:
+    """Validate the source FFS disposition; return reasons to withhold scheduling."""
+    verdict = getattr(result, "verdict", None)
+    if verdict not in _SOURCE_VERDICTS:
+        raise ValueError(
+            f"source FFS verdict must be one of {sorted(_SOURCE_VERDICTS)}, got {verdict!r}"
+        )
+    if verdict == "ESCALATE":
+        raise ValueError(
+            "source FFS verdict ESCALATE is not an eligible basis for RBI screening"
+        )
+    sufficiency = getattr(result, "sufficiency_status", None)
+    if sufficiency not in _SUFFICIENCY_STATUSES:
+        raise ValueError(
+            f"source sufficiency_status must be one of {sorted(_SUFFICIENCY_STATUSES)}, "
+            f"got {sufficiency!r}"
+        )
+    applicability = getattr(result, "applicability", None)
+    if isinstance(applicability, Mapping):
+        ok, flags = applicability.get("ok"), applicability.get("flags") or []
+    elif applicability is not None and hasattr(applicability, "ok"):
+        ok, flags = applicability.ok, list(getattr(applicability, "flags", []) or [])
+    else:
+        raise ValueError("source FFS applicability record is missing; applicability unknown")
+    if ok is not True or flags:
+        raise ValueError(
+            f"source FFS applicability is not established (ok={ok!r}, flags={flags}); "
+            "not an eligible basis for RBI screening"
+        )
+    gaps = []
+    if verdict not in _PASSING_VERDICTS:
+        gaps.append(f"source FFS verdict {verdict}")
+    if sufficiency != "SUFFICIENT":
+        gaps.append(f"source measurement sufficiency {sufficiency}")
+    return gaps
 
 
 def rbi_rank_register(
     register_df: pd.DataFrame,
     *,
     cof_by_joint: Optional[Mapping[str, str | int]] = None,
-    default_cof: str | int = "C",
+    default_cof: str | int | None = None,
     params: RBIParameters = RBIParameters(),
 ) -> pd.DataFrame:
     """Rank an inspection register (one row per scan) by RBI screening.
@@ -459,20 +534,33 @@ def rbi_rank_register(
     Expects the GML results-register schema: ``component``, ``joint_id``,
     ``measured_avg_wt_mm``, ``min_required_wt_mm``,
     ``corrosion_rate_mm_per_year`` (``scan_location`` echoed when present).
-    ``cof_by_joint`` maps joint_id -> consequence class (A-E or 1-5); joints
-    not in the map fall back to ``default_cof``.
+    ``cof_by_joint`` maps joint_id -> consequence class (A-E or 1-5). Joints
+    not in the map use ``default_cof`` only when it is supplied explicitly,
+    and those rows are marked ``cof_basis="ASSUMED_DEFAULT"`` (mapped rows are
+    ``"MAPPED"``); without a default an unmapped joint raises ValueError
+    (#3279 A38).
 
     Returns one row per input row with PoF/CoF/risk band/recommended
     interval, sorted most-critical first (risk score desc, remaining life
     asc). This is the "risk prioritization" phase-3 feed of the RBI cycle.
     """
     cof_by_joint = cof_by_joint or {}
+    if default_cof is None:
+        unmapped = sorted(
+            {str(j) for j in register_df["joint_id"]} - set(cof_by_joint)
+        )
+        if unmapped:
+            raise ValueError(
+                f"no consequence class mapped for joints {unmapped}; supply "
+                "cof_by_joint or an explicit default_cof (recorded as assumed)"
+            )
     rows: list[dict[str, Any]] = []
     for _, rec in register_df.iterrows():
         joint = str(rec["joint_id"])
+        mapped = joint in cof_by_joint
         res = screen_component(
             component_id=joint,
-            consequence_class=cof_by_joint.get(joint, default_cof),
+            consequence_class=cof_by_joint[joint] if mapped else default_cof,
             current_mm=float(rec["measured_avg_wt_mm"]),
             required_mm=float(rec["min_required_wt_mm"]),
             corrosion_rate_mm_yr=float(rec["corrosion_rate_mm_per_year"]),
@@ -488,6 +576,7 @@ def rbi_rank_register(
                 "pof_category": res.pof_category,
                 "cof_category": res.cof_category,
                 "cof_class": res.cof_class,
+                "cof_basis": "MAPPED" if mapped else "ASSUMED_DEFAULT",
                 "risk_score": res.risk_score,
                 "risk_band": res.risk_band,
                 "half_life_interval_yr": res.half_life_interval_yr,

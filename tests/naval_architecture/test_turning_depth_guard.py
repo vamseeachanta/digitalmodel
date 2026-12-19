@@ -147,5 +147,6 @@ def envelope_payload():
                                 "lateral_underwater_area_m2": 500,
                                 "windage_area_m2": 500}],
         "sweep": {"current_speeds": {"units": "kn", "values": [1]}},
+        "imo": {"advance_m": 300},
         "outputs": {},
     }

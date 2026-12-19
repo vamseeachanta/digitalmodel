@@ -224,6 +224,8 @@ class OrcaFlexConverter(BaseConverter):
         if self._qtf_data is None:
             raise ConverterError("No QTF data set")
 
+        self._check_qtf_complete()
+
         qtf_file = output_dir / f"{vessel_name}_qtf.csv"
 
         # OrcaFlex QTF format: frequency pairs with complex coefficients
@@ -241,6 +243,45 @@ class OrcaFlexConverter(BaseConverter):
             self._write_qtf_data(writer)
 
         return qtf_file
+
+    def _check_qtf_complete(self) -> None:
+        """Raise ConverterError unless every DOF/heading has a matching QTF.
+
+        AQ-07: a missing component would otherwise be exported as a zero QTF
+        under ``WaveDrift: Full QTF``, and a component on a different
+        frequency grid would be indexed with the container's grid.
+        """
+        import numpy as np
+
+        qtf = self._qtf_data
+        freqs = np.asarray(qtf.frequencies, dtype=float)
+        if freqs.size == 0 or len(qtf.headings) == 0:
+            raise ConverterError("QTF data has no frequencies or no headings")
+
+        missing = []
+        for heading in qtf.headings:
+            for dof in range(6):
+                component = qtf.get_component(dof, heading)
+                if component is None:
+                    missing.append((dof + 1, float(heading)))
+                    continue
+                f1 = np.asarray(component.frequencies_1, dtype=float)
+                f2 = np.asarray(component.frequencies_2, dtype=float)
+                if (
+                    f1.shape != freqs.shape
+                    or f2.shape != freqs.shape
+                    or not np.allclose(f1, freqs)
+                    or not np.allclose(f2, freqs)
+                ):
+                    raise ConverterError(
+                        f"QTF component DOF {dof + 1} heading {heading} frequency "
+                        "grid does not match QTFData.frequencies"
+                    )
+        if missing:
+            raise ConverterError(
+                f"QTF components missing for (DOF, heading) {missing}; "
+                "a zero QTF is not substituted"
+            )
 
     def _write_qtf_data(self, writer: csv.writer) -> None:
         """Write QTF data rows to CSV writer.
