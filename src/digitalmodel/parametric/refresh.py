@@ -40,7 +40,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
     "rao_tabulation": [],
-    "free_span": [{"id": "DNV-RP-F105", "edition": "2017-06"}],
+    "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
     # Public wind-cable scope reference; no MBR factor or clause is established.
     "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],

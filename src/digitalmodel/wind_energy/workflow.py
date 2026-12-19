@@ -110,6 +110,39 @@ def apply_cost_basis(config: dict, basis: str | None) -> dict:
     return _merge(config, over)
 
 
+def resource_bases(config: dict | None = None) -> list[str]:
+    """Names of the wind resource bases a case offers; ``reference`` is always first."""
+    cfg = config or load_config()
+    return [REFERENCE_BASIS] + [k for k in cfg.get("resource_bases", {}) if k != REFERENCE_BASIS]
+
+
+def _resource_basis(config: dict, basis: str | None) -> dict | None:
+    if basis in (None, REFERENCE_BASIS):
+        return None
+    bases = config.get("resource_bases", {})
+    if basis not in bases:
+        raise ValueError(f"unknown resource basis {basis!r}; choose from {resource_bases(config)}")
+    return bases[basis]
+
+
+def _energy_wind(rb: dict, hub: float, shear: dict):
+    """Hub height wind of a resource basis: (time, measured speed, hub speed, direction).
+
+    Calm hours (speed 0, no direction) are kept: they produce no power in any
+    direction, so they enter the energy average with direction 0. They are
+    left out of the sector frequencies.
+    """
+    met = load_metocean(rb["metocean_file"])
+    ok = np.isfinite(met["wspd"]) & (np.isfinite(met["wdir"]) | (met["wspd"] == 0.0))
+    u = met["wspd"][ok]
+    d = np.where(np.isfinite(met["wdir"][ok]), met["wdir"][ok], 0.0)
+    u_hub = atmosphere.extrapolate(u, rb["anemometer_height_m"], hub, method=shear["method"],
+                                   **{k: v for k, v in shear.items() if k != "method"})
+    u_hub = u_hub * rb.get("long_term_factor", 1.0)
+    calm = ~np.isfinite(met["wdir"][ok])
+    return met["time"][ok], u, u_hub, d, calm
+
+
 def _r(x, n=3):
     return float(round(float(x), n))
 
@@ -123,14 +156,23 @@ def _round_all(x, n=4):
     return _r(x, n) if isinstance(x, float) else x
 
 
-def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, Any]:
+def run(config: dict | None = None, cost_basis: str | None = None,
+        resource_basis: str | None = None) -> dict[str, Any]:
     """Run the whole chain; returns a JSON-serialisable result.
 
     ``cost_basis`` selects a named basis from ``cost_bases`` in the case
     (see :func:`apply_cost_basis`). The default, ``reference``, gives the
     published reference results unchanged.
+
+    ``resource_basis`` selects a named wind record from ``resource_bases``
+    in the case. It replaces the wind of the energy calculation only; the
+    foundation and the installation campaign keep the case's own metocean
+    year, where wind and waves are paired hour by hour. The result then
+    carries a ``resource_basis`` section with the energy, capacity factor
+    and levelised cost of every calendar year of the record.
     """
     cfg = apply_cost_basis(config or load_config(), cost_basis)
+    rb = _resource_basis(cfg, resource_basis)
     site, tur, farm, loss = cfg["site"], cfg["turbine"], cfg["farm"], cfg["losses"]
     met = load_metocean(site["metocean_file"])
 
@@ -147,6 +189,15 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
     wb_meas = resource.fit_weibull_mle(u_meas)
     wb_hub = resource.fit_weibull_mle(u_hub)
     sectors = resource.sector_frequencies(d_meas, 12)
+    # wind of the energy calculation: the case's own year unless a resource basis is chosen
+    e_meas, e_hub, e_dir, e_time, e_calm = u_meas, u_hub, d_meas, None, None
+    if rb is not None:
+        e_time, e_meas, e_hub, e_dir, e_calm = _energy_wind(rb, hub, shear)
+        wb_meas_e = resource.fit_weibull_mle(e_meas)
+        wb_hub_e = resource.fit_weibull_mle(e_hub)
+        sectors = resource.sector_frequencies(e_dir[~e_calm], 12)
+    else:
+        wb_meas_e, wb_hub_e = wb_meas, wb_hub
 
     # --- 2. turbine at site density ---------------------------------------
     rho = site.get("air_density_kg_m3", atmosphere.RHO_STANDARD)
@@ -158,17 +209,20 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
                       farm.get("rotation_deg", 0.0))
     n = lay.n
     cap_mw = n * curve.rated_kw / 1000.0
-    free_p = curve.power(u_hub)  # kW per turbine
+    free_p = curve.power(e_hub)  # kW per turbine
     gross_mwh = float(free_p.mean() * n * HOURS_PER_YEAR / 1000.0)
     wakes = {}
+    farm_hourly_kw = {}
     for model in farm["wake_models"]:
         table = farm_table(lay, curve, model=model, k=farm["wake_k"][model],
                            direction_sigma_deg=farm.get("direction_sigma_deg", 5.0))
-        p_turb = table.turbine_power(u_hub, d_meas)  # [hour, turbine]
+        p_turb = table.turbine_power(e_hub, e_dir)  # [hour, turbine]
+        if rb is not None:
+            farm_hourly_kw[model] = p_turb.sum(axis=1)
         waked_mwh = float(p_turb.sum(axis=1).mean() * HOURS_PER_YEAR / 1000.0)
         eff = p_turb.mean(axis=0) / free_p.mean()
         by_sector = []
-        sec = resource.sector_index(d_meas, 12)
+        sec = resource.sector_index(e_dir, 12)
         for s in range(12):
             m = sec == s
             g = free_p[m].sum() * n
@@ -284,18 +338,18 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
                  "anemometer_height_m": site["anemometer_height_m"], "shear": site["shear"],
                  "long_term_factor": site.get("long_term_factor", 1.0)},
         "resource": {
-            "records_used": int(ok_w.sum()),
-            "mean_speed_measured_ms": _r(u_meas.mean()),
-            "weibull_measured": {"k": _r(wb_meas.k), "A": _r(wb_meas.A)},
-            "mean_speed_hub_ms": _r(u_hub.mean()),
-            "weibull_hub": {"k": _r(wb_hub.k), "A": _r(wb_hub.A)},
+            "records_used": int(ok_w.sum()) if rb is None else int(e_hub.size),
+            "mean_speed_measured_ms": _r(e_meas.mean()),
+            "weibull_measured": {"k": _r(wb_meas_e.k), "A": _r(wb_meas_e.A)},
+            "mean_speed_hub_ms": _r(e_hub.mean()),
+            "weibull_hub": {"k": _r(wb_hub_e.k), "A": _r(wb_hub_e.A)},
             "hub_height_m": hub,
             "sector_frequency_pct": [_r(100 * s, 2) for s in sectors],
             "air_density_kg_m3": rho,
         },
         "turbine": {"name": curve.name, "rated_mw": curve.rated_kw / 1000.0, "rotor_m": D,
                     "single_turbine_gross_cf": _r(free_p.mean() / curve.rated_kw, 4),
-                    "single_turbine_gross_cf_weibull": _r(curve.aep_mwh_from_weibull(wb_hub)
+                    "single_turbine_gross_cf_weibull": _r(curve.aep_mwh_from_weibull(wb_hub_e)
                                                           / (curve.rated_kw / 1000.0 * HOURS_PER_YEAR), 4),
                     "peak_thrust_kn": _r(peak_thrust, 1)},
         "farm": {"turbines": n, "capacity_mw": cap_mw, "layout_x_m": [_r(x, 1) for x in lay.x],
@@ -319,6 +373,12 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
         "lcoe": {"fcr_usd_per_mwh": _r(lcoe, 1), "dcf_crosscheck_usd_per_mwh": _r(lcoe_dcf, 1),
                  "opex_usd_per_kw_yr": fin["opex_usd_per_kw_yr"], "fcr_real": fin["fcr_real"]},
     }
+    if rb is not None:  # the reference output stays as published
+        out["resource_basis"] = _yearly(resource_basis, rb, e_time, e_hub, e_calm, free_p, n, cap_mw,
+                                        farm_hourly_kw[main], other, cost["total_usd_per_kw"], fin)
+        out["site"]["resource_basis_wind"] = {"metocean_file": rb["metocean_file"],
+                                              "anemometer_height_m": rb["anemometer_height_m"],
+                                              "long_term_factor": rb.get("long_term_factor", 1.0)}
     if cost_basis not in (None, REFERENCE_BASIS):  # the reference output stays as published
         basis = cfg["cost_bases"][cost_basis]
         out["cost_basis"] = {"name": cost_basis, "description": basis.get("description", ""),
@@ -376,6 +436,39 @@ def run_sensitivities(config: dict | None = None, cases: dict | None = None) -> 
     return out
 
 
+def _yearly(name, rb, times, u_hub, calm, free_kw, n, cap_mw, farm_kw, other, capex_kw, fin) -> dict:
+    """Energy, capacity factor and levelised cost of each calendar year of a resource basis.
+
+    Each year is the mean over its valid hours, scaled to a full year; gaps
+    are assumed to carry the same wind as the hours recorded.
+    """
+    years = np.array([int(t[:4]) for t in times])
+    rows = []
+    for y in np.unique(years):
+        m = years == y
+        net_mwh_y = float(farm_kw[m].mean() * HOURS_PER_YEAR / 1000.0) * other
+        gross_y = float(free_kw[m].mean() * n * HOURS_PER_YEAR / 1000.0)
+        net_cf_y = net_mwh_y / (cap_mw * HOURS_PER_YEAR)
+        lcoe_y = lcoe_fcr(capex_kw, fin["opex_usd_per_kw_yr"], net_mwh_y / cap_mw, fin["fcr_real"])
+        rows.append({"year": int(y), "hours": int(m.sum()), "calm_hours": int(calm[m].sum()),
+                     "mean_speed_hub_ms": _r(u_hub[m].mean()), "gross_cf": _r(gross_y / (cap_mw * HOURS_PER_YEAR), 4),
+                     "net_cf": _r(net_cf_y, 4), "lcoe_fcr_usd_per_mwh": _r(lcoe_y, 1),
+                     "_cf": net_cf_y, "_lcoe": lcoe_y})
+
+    def spread(key, nd):
+        v = np.array([r[key] for r in rows])
+        return {"mean": _r(v.mean(), nd), "std": _r(v.std(ddof=1), nd), "min": _r(v.min(), nd),
+                "max": _r(v.max(), nd), "max_minus_min": _r(v.max() - v.min(), nd)}
+
+    out = {"name": name, "description": rb.get("description", ""), "sources": rb.get("sources", {}),
+           "years_used": len(rows), "hours_used": int(years.size),
+           "net_cf_spread": spread("_cf", 4), "lcoe_fcr_spread_usd_per_mwh": spread("_lcoe", 1),
+           "note": "Spread over calendar years (std with n - 1). Capital cost, foundation and installation "
+                   "are those of the case year; only the wind of the energy calculation changes."}
+    out["years"] = [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows]
+    return out
+
+
 def _hourly_hub_wind(met, ok, u_hub) -> np.ndarray:
     """Hub height wind on the full hourly index (missing hours stay NaN)."""
     out = np.full(met["wspd"].size, np.nan)
@@ -399,9 +492,11 @@ def main(argv=None) -> int:
     p.add_argument("--sensitivities", help="also run the one-at-a-time cases; write JSON here")
     p.add_argument("--cost-basis", default=REFERENCE_BASIS,
                    help="named cost basis from the case file (default: reference)")
+    p.add_argument("--resource-basis", default=REFERENCE_BASIS,
+                   help="named wind resource basis from the case file (default: reference)")
     a = p.parse_args(argv)
     cfg = load_config(a.config)
-    res = run(cfg, cost_basis=a.cost_basis)
+    res = run(cfg, cost_basis=a.cost_basis, resource_basis=a.resource_basis)
     if a.sensitivities:
         Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1), encoding="utf-8")
     text = json.dumps(res, indent=1, default=float)

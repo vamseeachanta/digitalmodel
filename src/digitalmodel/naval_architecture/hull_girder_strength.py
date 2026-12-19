@@ -325,6 +325,14 @@ def combined_bending_moment(
     # the hogging extreme (for example a positive sag entered with the sign
     # reversed) would shrink the sagging envelope. A ship that hogs in every
     # still-water condition has a positive sagging extreme and is accepted.
+    # NA-09: the envelope carries no applicability flag, so a wave moment
+    # extrapolated outside the rule length range is refused here.
+    if not wave.length_applicable:
+        lo, hi = WAVE_LENGTH_RANGE_M
+        raise ValueError(
+            "the wave bending moment is an extrapolation outside the IACS UR S11 "
+            f"rule length range ({lo:g}-{hi:g} m); the envelope is not evaluated"
+        )
     if not isfinite(msw_hogging_kn_m):
         raise ValueError("msw_hogging_kn_m must be finite")
     if not isfinite(msw_sagging_kn_m):

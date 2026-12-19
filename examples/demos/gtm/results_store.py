@@ -64,9 +64,8 @@ def _validate_run_id(run_id: str) -> str:
 
 # Status keys, kept local so the module is importable without the demo module.
 _STATUS_PASS = "PASS"
-_STATUS_INLINE = "INLINE_ONLY"
+_STATUS_FAIL_IL = "FAIL_IL"
 _STATUS_FAIL_CF = "FAIL_CF"
-_STATUS_FAIL_LOCKIN = "FAIL_LOCKIN"
 
 # ---------------------------------------------------------------------------
 # Explicit typed schema for the `cases` table (BD-1).
@@ -91,7 +90,6 @@ _CASE_COLUMNS: List[tuple[str, str]] = [
     # --- outputs ---
     ("f_n_hz", "REAL"),
     ("v_r", "REAL"),
-    ("a_over_d", "REAL"),
     ("status", "TEXT"),
     ("max_allowable_span_m", "REAL"),
     ("m_eff_kg_per_m", "REAL"),
@@ -99,6 +97,9 @@ _CASE_COLUMNS: List[tuple[str, str]] = [
     ("c_n", "REAL"),
     ("od_exposed_m", "REAL"),
     ("max_allowable_span_status", "TEXT"),
+    ("in_line_limit_m", "REAL"),
+    ("cross_flow_limit_m", "REAL"),
+    ("max_allowable_span_criterion", "TEXT"),
 ]
 
 _CASE_COL_NAMES = [name for name, _ in _CASE_COLUMNS]
@@ -117,14 +118,13 @@ _RUNS_COLUMNS: List[tuple[str, str]] = [
     ("git_sha", "TEXT"),
     ("total_cases", "INTEGER"),
     ("n_pass", "INTEGER"),
-    ("n_inline", "INTEGER"),
+    ("n_fail_il", "INTEGER"),
     ("n_fail_cf", "INTEGER"),
-    ("n_lockin", "INTEGER"),
 ]
 
 _INDEX_COLUMNS = [
     "run_id", "utc", "total_cases",
-    "n_pass", "n_inline", "n_fail_cf", "n_lockin",
+    "n_pass", "n_fail_il", "n_fail_cf",
     "input_ref", "git_sha",
 ]
 
@@ -232,9 +232,8 @@ def _summary_counts(summary_df: "pd.DataFrame") -> Dict[str, int]:
     """Aggregate the per-(type,size) summary table into the four overall status counts."""
     return {
         "PASS": int(summary_df["PASS"].sum()),
-        "INLINE_ONLY": int(summary_df["INLINE_ONLY"].sum()),
+        "FAIL_IL": int(summary_df["FAIL_IL"].sum()),
         "FAIL_CF": int(summary_df["FAIL_CF"].sum()),
-        "FAIL_LOCKIN": int(summary_df["FAIL_LOCKIN"].sum()),
     }
 
 
@@ -368,9 +367,8 @@ def _index_row_from_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
         "utc": manifest["utc"],
         "total_cases": int(manifest["total_cases"]),
         "n_pass": int(counts["PASS"]),
-        "n_inline": int(counts["INLINE_ONLY"]),
+        "n_fail_il": int(counts["FAIL_IL"]),
         "n_fail_cf": int(counts["FAIL_CF"]),
-        "n_lockin": int(counts["FAIL_LOCKIN"]),
         "input_ref": manifest.get("raw_source_path", ""),
         "git_sha": manifest.get("git_sha", ""),
     }
@@ -449,9 +447,8 @@ def write_run(
         "total_cases": total_cases,
         "summary_counts": {
             "PASS": counts["PASS"],
-            "INLINE_ONLY": counts["INLINE_ONLY"],
+            "FAIL_IL": counts["FAIL_IL"],
             "FAIL_CF": counts["FAIL_CF"],
-            "FAIL_LOCKIN": counts["FAIL_LOCKIN"],
         },
         "resolved_config": _json_safe(resolved_snapshot),
     }
@@ -465,9 +462,8 @@ def write_run(
         "utc": utc,
         "total_cases": total_cases,
         "n_pass": counts["PASS"],
-        "n_inline": counts["INLINE_ONLY"],
+        "n_fail_il": counts["FAIL_IL"],
         "n_fail_cf": counts["FAIL_CF"],
-        "n_lockin": counts["FAIL_LOCKIN"],
         "input_ref": str(input_ref),
         "git_sha": git_sha,
     })
@@ -481,9 +477,8 @@ def write_run(
         "git_sha": git_sha,
         "total_cases": total_cases,
         "n_pass": counts["PASS"],
-        "n_inline": counts["INLINE_ONLY"],
+        "n_fail_il": counts["FAIL_IL"],
         "n_fail_cf": counts["FAIL_CF"],
-        "n_lockin": counts["FAIL_LOCKIN"],
     }
     conn = sqlite3.connect(_db_path(base_dir))
     try:
@@ -542,9 +537,8 @@ def rebuild_db(base_dir: Path) -> Path:
                 "git_sha": manifest["git_sha"],
                 "total_cases": int(manifest["total_cases"]),
                 "n_pass": int(counts["PASS"]),
-                "n_inline": int(counts["INLINE_ONLY"]),
+                "n_fail_il": int(counts["FAIL_IL"]),
                 "n_fail_cf": int(counts["FAIL_CF"]),
-                "n_lockin": int(counts["FAIL_LOCKIN"]),
             }
             case_rows = [
                 _typed_case_row(run_id, row.to_dict()) for _, row in df.iterrows()
