@@ -36,7 +36,7 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # Cited standard editions per basename — the documentary source of the curves
 # / formulae an atlas encodes. Bumping an edition invalidates the atlas.
 STANDARDS: dict[str, list[dict[str, str]]] = {
-    "mooring_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"}],
+    "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
     "rao_tabulation": [],
@@ -65,6 +65,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
 # adding an unrelated workflow doesn't invalidate every atlas).
 SOURCE_FILES: dict[str, list[str]] = {
     "mooring_fatigue": [
+        "src/digitalmodel/mooring_fatigue/curves.py",
         "src/digitalmodel/fatigue/sn_curves.py",
         "src/digitalmodel/fatigue/c203_sn_tables.py",
         "src/digitalmodel/fatigue/damage.py",

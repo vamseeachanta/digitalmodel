@@ -90,6 +90,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
   Appendix A3 case is pinned for the 2010 and 2019 editions.
 
+- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
+  longer cites API RP 1111, which has no such equation. Its pressure term is
+  now limited to 0.90 of burst pressure (it passed at 1.00). It and
+  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
+  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
+  4.3.2.2 Eq. (13).
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a
