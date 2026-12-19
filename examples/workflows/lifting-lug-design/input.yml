@@ -10,7 +10,7 @@ default:
 lifting_lug:
   case:
     id: registry_lifting_lug
-    description: AISC / DNV-ST-0378 padeye strength screening for an offshore lift
+    description: AISC ASD padeye strength screening for an offshore lift
   lug:
     plate_thickness_mm: 40.0
     cheek_plate_thickness_mm: 0.0      # per side; 0 = no cheek plates
@@ -22,10 +22,11 @@ lifting_lug:
     num_slings: 2                     # determinate two-leg rigging, no spreader
     static_load_kN: 420.0              # most-loaded leg static tension at extreme CoG; includes angle
     dynamic_amplification_factor: 2.0  # DAF
+    consequence_factor: 1.30           # DNVGL-ST-N001 (2016) Table 16-5, lift points
     skew_load_factor: 1.1
     skew_load_factor_source: "DNVGL-ST-E273, 2.7-3 Portable offshore units, Edition April 2016, section 3.5.5 (two-leg minimum)"
   design:
-    standard: AISC ASD
+    standard: AISC ASD                 # or DNVGL-ST-N001, DNV 2.7-3; see README
   outputs:
     directory: results/lifting_lug
     summary_json: lifting_lug_summary.json
