@@ -239,6 +239,17 @@ def test_na10_positive_still_water_sag_is_refused():
     wave = wave_bending_moment(200.0, 32.0, 0.8)
     with pytest.raises(ValueError, match="msw_sagging_kn_m"):
         combined_bending_moment(1e5, 2e5, wave)
+    with pytest.raises(ValueError, match="msw_sagging_kn_m"):
+        combined_bending_moment(1e5, NAN, wave)
+
+
+def test_na10_ship_hogging_in_every_condition_is_accepted():
+    # Review of #5002: the still-water extremes need only be ordered; a
+    # sagging extreme above zero (hogging in every condition) is valid.
+    wave = wave_bending_moment(200.0, 32.0, 0.8)
+    env = combined_bending_moment(1e5, 5e4, wave)
+    assert env.hogging_kn_m == pytest.approx(1e5 + wave.hogging_kn_m)
+    assert env.sagging_kn_m == pytest.approx(5e4 + wave.sagging_kn_m)
 
 
 # --------------------------------------------------------------------------- #

@@ -287,11 +287,19 @@ def combined_bending_moment(
     Hogging adds positive still-water + positive wave; sagging adds the
     (negative) still-water sag + the (negative) wave sag.
     """
-    # NA-10: a positive "sagging" value would shrink the sagging envelope.
-    if not isfinite(msw_hogging_kn_m) or msw_hogging_kn_m < 0.0:
-        raise ValueError("msw_hogging_kn_m must be finite and >= 0 (hogging positive)")
-    if not isfinite(msw_sagging_kn_m) or msw_sagging_kn_m > 0.0:
-        raise ValueError("msw_sagging_kn_m must be finite and <= 0 (sagging negative)")
+    # NA-10: the still-water envelope must be ordered. A sagging extreme above
+    # the hogging extreme (for example a positive sag entered with the sign
+    # reversed) would shrink the sagging envelope. A ship that hogs in every
+    # still-water condition has a positive sagging extreme and is accepted.
+    if not isfinite(msw_hogging_kn_m):
+        raise ValueError("msw_hogging_kn_m must be finite")
+    if not isfinite(msw_sagging_kn_m):
+        raise ValueError("msw_sagging_kn_m must be finite")
+    if msw_sagging_kn_m > msw_hogging_kn_m:
+        raise ValueError(
+            "msw_sagging_kn_m must not exceed msw_hogging_kn_m "
+            f"({msw_sagging_kn_m:g} > {msw_hogging_kn_m:g}); hogging is positive"
+        )
     return CombinedEnvelope(
         hogging_kn_m=msw_hogging_kn_m + wave.hogging_kn_m,
         sagging_kn_m=msw_sagging_kn_m + wave.sagging_kn_m,
