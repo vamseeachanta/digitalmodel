@@ -23,7 +23,7 @@ passing_vessel:          # required, same fields
   block_coefficient: 0.72
 
 environment:             # required (may be empty: {})
-  water_depth: 40.0      # m, > 0; null or omitted = infinite depth
+  water_depth: null      # null or omitted = infinite depth; a depth in m is refused by default
   water_density: 1025.0  # kg/m³, > 0 (default 1025)
   current_velocity: 0.0  # m/s, >= 0 (default 0)
 
@@ -55,9 +55,11 @@ Keys not in the schema (for example `operational_limits` in `offshore.yml`) are 
 | `CalculationConfig.max_iterations` | 100 < n ≤ 10000 | 1000 |
 | `CalculationConfig.cache_size` | 100 < n ≤ 10000 | 1000 |
 | `CalculationConfig.depth_modes` | 1 < n ≤ 50 | 10 |
+| `CalculationConfig.accept_placeholder_depth_factor` | `true` or `false` | `false` |
 
 Cross-check: the file is rejected if `water_depth` is smaller than the moored vessel draft.
-Only `cache_size` changes behaviour today; `num_points`, `integration_tolerance`,
+A finite `water_depth` is refused at calculation unless `accept_placeholder_depth_factor` is `true`.
+Of the numerical settings only `cache_size` changes behaviour today; `num_points`, `integration_tolerance`,
 `max_iterations` and `depth_modes` are validated and stored but the integration uses fixed
 tolerances and 10 harmonic terms ([README.md](README.md#known-limitations)).
 `stagger_distance`, `lateral_separation` and `passing_velocity` are read by the CLI and the workflow

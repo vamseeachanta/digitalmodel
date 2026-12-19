@@ -89,6 +89,8 @@ def _build_calculator():
         water_depth_ft=95, water_density_slug_ft3=1.9905,
         lateral_separation=sep_m, passing_velocity=vel_m_s,
         stagger_distance=0.0,
+        # The report states that the depth factor is a placeholder (PS-04).
+        accept_placeholder_depth_factor=True,
     )
 
 
@@ -352,6 +354,7 @@ def generate_benchmark_report(
 <ul>
 <li><strong>Kernel corrections:</strong> Surge kernel now uses <code>dS/dx</code> for both vessels; sway kernel uses correct 1/r&sup3; form.</li>
 <li><strong>A&sub1;&times;A&sub2; scaling:</strong> Product of both vessel midship areas instead of single-area approximation.</li>
+<li><strong>Finite depth:</strong> The depth factor is an uncited placeholder, so the 95 ft results are not a qualified finite-depth prediction (#4979 PS-04).</li>
 <li><strong>1/(2&pi;) factor:</strong> Restored missing normalization in infinite-depth formulation.</li>
 </ul></div>
 <div class="section" id="conv"><h2>Coordinate System &amp; Conventions</h2>

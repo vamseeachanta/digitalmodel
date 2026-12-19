@@ -139,6 +139,80 @@ def dnv_e301_strength(
     )
 
 
+_E301_2010_FACTORS = {
+    # (limit state, consequence class, analysis): (gamma_mean, gamma_dyn);
+    # quasi-static rows have one factor on the total tension.
+    ("ULS", 1, "dynamic"): ("1.10", "1.50"),
+    ("ULS", 2, "dynamic"): ("1.40", "2.10"),
+    ("ULS", 1, "quasi-static"): ("1.70", "1.70"),
+    ("ULS", 2, "quasi-static"): ("2.50", "2.50"),
+    ("ALS", 1, "dynamic"): ("1.00", "1.10"),
+    ("ALS", 2, "dynamic"): ("1.00", "1.25"),
+    ("ALS", 1, "quasi-static"): ("1.10", "1.10"),
+    ("ALS", 2, "quasi-static"): ("1.35", "1.35"),
+}
+
+
+def dnv_e301_2010_strength(
+    *,
+    mean_tension_kn: float,
+    dynamic_tension_kn: float,
+    consequence_class: Literal[1, 2],
+    limit_state: Literal["ULS", "ALS"],
+    analysis: Literal["quasi-static", "dynamic"],
+    mbs_kn: float | None = None,
+    characteristic_capacity_kn: float | None = None,
+) -> StrengthScreen:
+    """DNV-OS-E301 (October 2010), Ch.2 Sec.2 D200 and D300, Tables D1 and D2.
+
+    Supply the characteristic mean and dynamic tensions of the line; with
+    quasi-static analysis the single factor acts on their sum. In consequence
+    class 1 with dynamic analysis, a mean tension above 2/3 of the dynamic
+    tension takes 1.3 on both parts (D202). Give exactly one capacity: the
+    minimum breaking strength of new components without strength statistics,
+    taken as Sc = 0.95 Smbs (C203), or a characteristic capacity from C202.
+    The returned required capacity is in the same terms: required MBS, or
+    required Sc. Not covered: the 1.2 increase for systems without redundancy
+    (D203). Equality counts as a failure, as the operator of the D201 design
+    equation is not legible in the held text.
+    """
+    key = (limit_state, consequence_class, analysis)
+    if isinstance(consequence_class, bool) or key not in _E301_2010_FACTORS:
+        raise ValueError(
+            "Expected ULS or ALS, consequence class 1 or 2, and quasi-static or "
+            "dynamic analysis"
+        )
+    if (mbs_kn is None) == (characteristic_capacity_kn is None):
+        raise ValueError("give exactly one of mbs_kn and characteristic_capacity_kn")
+    mean = Decimal(str(non_negative("mean_tension_kn", mean_tension_kn)))
+    dyn = Decimal(str(non_negative("dynamic_tension_kn", dynamic_tension_kn)))
+    g_mean, g_dyn = map(Decimal, _E301_2010_FACTORS[key])
+    clause = "Table D1" if limit_state == "ULS" else "Table D2"
+    if key == ("ULS", 1, "dynamic") and 3 * mean > 2 * dyn:
+        g_mean = g_dyn = Decimal("1.3")
+        clause = "D202"
+    demand = g_mean * mean + g_dyn * dyn
+    if mbs_kn is not None:
+        reduction = Decimal("0.95")
+        supplied = Decimal(str(positive("mbs_kn", mbs_kn)))
+        capacity_basis = "Sc = 0.95 Smbs (C203), required MBS"
+    else:
+        reduction = Decimal(1)
+        supplied = Decimal(
+            str(positive("characteristic_capacity_kn", characteristic_capacity_kn))
+        )
+        capacity_basis = "characteristic capacity (C202)"
+    required = demand / reduction
+    basis = (
+        f"DNV-OS-E301 (2010-10) Ch.2 Sec.2 {clause}, {limit_state}, "
+        f"CC{consequence_class}, {analysis}, factors {g_mean:.2f}/{g_dyn:.2f}; "
+        f"{capacity_basis}"
+    )
+    return StrengthScreen(
+        float(required), float(required / supplied), required < supplied, basis
+    )
+
+
 # Both common studless link curves have slope 3. Each bin contains
 # (peak-to-trough tension range in kN, cycles in the exposure period).
 CycleBins = Iterable[tuple[float, float]]
