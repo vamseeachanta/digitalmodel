@@ -4772,6 +4772,99 @@
       }
     },
     {
+      "manifest": "atlases/mooring_fatigue/f939cf413b8e/manifest.yaml",
+      "workflow_id": "mooring-fatigue",
+      "recorded_code_version": "24d4fb081",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "f939cf413b8e6a5b9ac0172270cc82dc8e5d6dd5abe4ee383eff32210e206a5a",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "damage",
+          "axes": [
+            {
+              "name": "stress_MPa",
+              "scale": "log",
+              "grid": [
+                11,
+                14,
+                18,
+                22,
+                27,
+                33,
+                40,
+                50,
+                62,
+                78,
+                98,
+                122,
+                150
+              ],
+              "derived": {
+                "fn": "stress_from_tension_area",
+                "inputs": [
+                  "tension_range_kN",
+                  "area_mm2"
+                ]
+              }
+            },
+            {
+              "name": "n_cycles",
+              "scale": "log",
+              "grid": [
+                10000,
+                100000,
+                1000000
+              ]
+            },
+            {
+              "name": "sn_curve",
+              "values": [
+                "DNVGL-OS-E301:stud_chain",
+                "DNVGL-OS-E301:studless_chain",
+                "DNVGL-OS-E301:stranded_rope",
+                "DNVGL-OS-E301:spiral_rope"
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNVGL-OS-E301",
+            "edition": "2018-07"
+          }
+        ],
+        "input": "examples/workflows/mooring-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/mooring_fatigue/curves.py",
+          "src/digitalmodel/fatigue/sn_curves.py",
+          "src/digitalmodel/fatigue/c203_sn_tables.py",
+          "src/digitalmodel/fatigue/damage.py",
+          "src/digitalmodel/fatigue/_deterministic.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "8805a151c0da689214afc7b8d7f891c80ba374024c2e9b2ce61c6c15e4990f90",
+        "src/digitalmodel/parametric/refresh.py": "653495591fdf08a37d81fd1ac3bfc33fd1e1ea375c149cca35bc5a94ec65e89e",
+        "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
+        "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
+        "src/digitalmodel/mooring_fatigue/curves.py": "5f4691bce4b287787e772f090bfb9377f67ca74c9ad31b6dd8273e1eabb7f85a",
+        "src/digitalmodel/fatigue/sn_curves.py": "8d51e45bd7c93907dd2caeef5d53d872bb2a0e2df1ed8c46df125c4a3c161788",
+        "src/digitalmodel/fatigue/c203_sn_tables.py": "6404edb5004a187d6c5bb4ede720c958ec4c74dcf5dd7a7d286ec1e6a83f23de",
+        "src/digitalmodel/fatigue/damage.py": "cd51bd042b572cdd1015523c32847ce6e2a3ea3753cf439feaacff6d3cb12cfd",
+        "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374"
+      },
+      "artifacts": {
+        "atlases/mooring_fatigue/f939cf413b8e/grid.parquet": "284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c",
+        "atlases/mooring_fatigue/f939cf413b8e/manifest.yaml": "2ba77d6f2499f58af5fed5ecf36abbccc32f66dd6f59a2799417e4bf25e0545c",
+        "atlases/mooring_fatigue/f939cf413b8e/surrogate.json": "6859aca667c8de961db581621b88d85daab6be760c2f7f0ab16bde1c8cb7d1d4",
+        "atlases/mooring_fatigue/f939cf413b8e/validation.json": "a4ec74a2ab791117f9be444944855aade3109ba0401d7a49e54ace5547602013"
+      }
+    },
+    {
       "manifest": "atlases/riser_fatigue/ed7d14b2880a/manifest.yaml",
       "workflow_id": "riser-fatigue",
       "recorded_code_version": "ba942b098",
