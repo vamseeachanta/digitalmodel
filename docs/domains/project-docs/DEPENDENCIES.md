@@ -42,7 +42,6 @@
 - **loguru**: Logging made simple
 - **sympy**: Symbolic mathematics
 - **webcolors**: Color name/value conversions
-- **imgkit**: HTML to image conversion
 - **tabulate**: Pretty-print tabular data
 
 ## Development Dependencies
@@ -65,7 +64,7 @@
 
 ## Version Policy
 
-We follow these versioning practices:
+The project follows these versioning practices:
 - **Major version cap**: Prevent breaking changes (e.g., `pandas>=2.0.0,<3.0.0`)
 - **Security updates**: Regular dependency updates for security patches
 - **Compatibility testing**: All updates tested in CI/CD before merge

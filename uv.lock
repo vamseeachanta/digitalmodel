@@ -1326,7 +1326,6 @@ dependencies = [
     { name = "h5py" },
     { name = "html5lib" },
     { name = "imageio" },
-    { name = "imgkit" },
     { name = "jinja2" },
     { name = "jsonschema" },
     { name = "loguru" },
@@ -1568,7 +1567,6 @@ requires-dist = [
     { name = "hullprod", marker = "extra == 'test'", specifier = ">=1.0.1,<2" },
     { name = "hypothesis", marker = "extra == 'test'", specifier = ">=6.100.0,<7.0.0" },
     { name = "imageio", specifier = ">=2.25.0,<3.0.0" },
-    { name = "imgkit", specifier = ">=1.2.0,<2.0.0" },
     { name = "ipython", marker = "extra == 'dev'", specifier = ">=8.0.0,<9.0.0" },
     { name = "jinja2", specifier = ">=3.1.0,<4.0.0" },
     { name = "jsonschema", specifier = ">=4.20.0,<5.0.0" },
@@ -2758,18 +2756,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/a7/84/62473fb57d61e31fef6e36d64a179c8781605429fd927b5dd608c997be31/imagesize-1.4.1.tar.gz", hash = "sha256:69150444affb9cb0d5cc5a92b3676f0b2fb7cd9ae39e947a5e11a36b4497cd4a", size = 1280026, upload-time = "2022-07-01T12:21:05.687Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ff/62/85c4c919272577931d407be5ba5d71c20f0b616d31a0befe0ae45bb79abd/imagesize-1.4.1-py2.py3-none-any.whl", hash = "sha256:0d8d18d08f840c19d0ee7ca1fd82490fdc3729b7ac93f49870406ddde8ef8d8b", size = 8769, upload-time = "2022-07-01T12:21:02.467Z" },
-]
-
-[[package]]
-name = "imgkit"
-version = "1.2.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "six" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/96/66/49089f7ca929e854f4f110259de392ec8bbed5ac3f2f9e1ff493f6623b15/imgkit-1.2.3.tar.gz", hash = "sha256:c9ade93d0281277c898b983c959f11f0cc1cb4a5fed144560dfa4d273fb50cd8", size = 11690, upload-time = "2023-02-23T08:01:58.396Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bf/b0/e0c8aaafb20377eccb9aedbb9e00c21aeaac9cdc13d31d1c7532e1241bab/imgkit-1.2.3-py3-none-any.whl", hash = "sha256:cba8e3f67da6e0a5c87345a8b41605337851f9b9b75719500fa6810ecff84791", size = 10634, upload-time = "2023-02-23T08:01:57.223Z" },
 ]
 
 [[package]]

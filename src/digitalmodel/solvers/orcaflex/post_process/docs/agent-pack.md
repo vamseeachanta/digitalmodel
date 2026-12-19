@@ -17,7 +17,7 @@ The executable path is `postProcessPlotting` delegating to `rangePlot`, which pl
 
 The package initializer contains only a descriptive docstring; the extraction, summary and linked-statistics sketch is entirely commented, including the solver import. [src/digitalmodel/solvers/orcaflex/post_process/__init__.py:L1-L1] [src/digitalmodel/solvers/orcaflex/post_process/orcaflex_post_process.py:L1-L168]
 
-Scope includes all three package Python files; the adjacent extraction pipeline and `post_results` package are dependencies or comparison candidates, rather than implementations supplied by this package. [src/digitalmodel/solvers/orcaflex/post_process/__init__.py:L1-L1] [src/digitalmodel/solvers/orcaflex/post_process/orcaflex_post_process.py:L1-L168] [src/digitalmodel/solvers/orcaflex/post_process/postProcessPlotting.py:L1-L62] [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L14-L51]
+Scope includes all three package Python files; the adjacent extraction pipeline is a dependency or comparison candidate, rather than an implementation supplied by this package. The former `post_results` package and the top-level copy of `orcaflex_post_process.py` were removed in #4964 because nothing called them. [src/digitalmodel/solvers/orcaflex/post_process/__init__.py:L1-L1] [src/digitalmodel/solvers/orcaflex/post_process/orcaflex_post_process.py:L1-L168] [src/digitalmodel/solvers/orcaflex/post_process/postProcessPlotting.py:L1-L62]
 
 The routing registry assigns beta maturity to the containing `solvers` domain; it supplies no separate maturity field for this package. [docs/registry/module-routing.yaml:L477-L525]
 
@@ -188,9 +188,6 @@ Repository-wide search, including `scripts/`, used `rg -n 'postProcessPlotting|d
 
 | Candidate | Classification and evidence |
 |---|---|
-| `post_results/postProcessPlotting.py` | Byte-identical plot implementation and wrapper, confirmed by direct file comparison; candidate duplicate outside package. [src/digitalmodel/solvers/orcaflex/post_results/postProcessPlotting.py:L1-L62] [src/digitalmodel/solvers/orcaflex/post_process/postProcessPlotting.py:L1-L62] |
-| Sibling `orcaflex_post_process.py` | Byte-identical commented sketch; no executable duplicate. [src/digitalmodel/solvers/orcaflex/orcaflex_post_process.py:L1-L168] [src/digitalmodel/solvers/orcaflex/post_process/orcaflex_post_process.py:L1-L168] |
-| `post_results/postProcess.py` | Executable extraction/summary candidate outside scope; not an independent hand-check reference. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L54-L123] [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L126-L165] |
 | `opp_range_graph.py`, `orcaflex_analysis_components.py` | Other extraction/reduction candidates outside scope; requires family classification, issue pending (4). [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L34-L80] [src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py:L401-L455] [src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py:L526-L570] |
 
 ## 10. Coverage and open items

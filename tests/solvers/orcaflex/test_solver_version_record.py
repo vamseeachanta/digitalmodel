@@ -275,13 +275,13 @@ FACADE = ORCAFLEX_PKG / "orcaflex_api.py"
 # lazy_api() or available().
 KNOWN_MODULE_SCOPE_IMPORTERS: set = set()
 
-# The 21 modules migrated onto the gate in #5219, less ``OrcaFlexAnalysis`` and
-# ``comprehensive_benchmark``, which #4964 removed because nothing called them.
+# The 21 modules migrated onto the gate in #5219, less ``OrcaFlexAnalysis``,
+# ``comprehensive_benchmark`` and ``post_results.postProcess``, which #4964
+# removed because nothing called them.
 MIGRATED_5219 = (
     "digitalmodel.structural.parametric_coordinator",
     "digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter",
     "digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction",
-    "digitalmodel.solvers.orcaflex.post_results.postProcess",
     "digitalmodel.solvers.orcaflex.reporting.extractors.geometry_extractor",
     "digitalmodel.solvers.orcaflex.reporting.extractors.boundary_conditions_extractor",
     "digitalmodel.solvers.orcaflex.reporting.extractors.aggregator",

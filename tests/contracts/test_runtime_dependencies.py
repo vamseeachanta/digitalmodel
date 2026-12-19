@@ -132,7 +132,7 @@ KNOWN_UNDECLARED: frozenset[str] = frozenset({
     "data-manager", "datamanager", "dataprovision",
     "excel-reader", "extractdata", "fatigue-plotraodirection", "filelist",
     "logs", "pilot-dashboard", "plotraodirection", "results", "scrapers",
-    "services", "xlsx-to-dataframe",
+    "services",
     # (b) real packages, legacy corners only
     "bokeh", "exchangelib", "flask-cors", "flask-flatpages",
     "finvizfinance", "flask-wtf", "markitdown",
