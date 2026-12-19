@@ -151,9 +151,9 @@ def lift_dynamic_factor(
 # and the internal members, with both end connections, framing into the padeye
 # joint and transmitting the lift forces. The factor includes the dynamic effect.
 _API_2A_WSD_LIFT_FACTOR = {
-    "offshore": (2.0, 1.35),  # open, exposed sea
-    "sheltered": (1.5, 1.15),  # other marine situations, e.g. loadout at a sheltered site
-    "land": (1.0, 1.0),  # crane and lifted structure both land-based: none required
+    "offshore": (2.0, 1.35),  # lift at an offshore location
+    "sheltered": (1.5, 1.15),  # other marine lifts, such as a loadout at a sheltered site
+    "land": (1.0, 1.0),  # crane and lifted structure both on land: no dynamic factor
 }
 # Held texts of the 21st edition with the same 2.4.2 and 3.2.1.
 _API_2A_WSD_LIFT_EDITIONS = ("21st edition, Supplement 2 (2005)",
