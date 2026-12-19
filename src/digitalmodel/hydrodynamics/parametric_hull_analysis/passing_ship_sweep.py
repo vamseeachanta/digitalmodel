@@ -44,14 +44,25 @@ def hull_profile_to_vessel_config(profile: object) -> object:
     -------
     VesselConfig
         Passing ship vessel configuration.
+
+    Raises
+    ------
+    ValueError
+        If the profile has no block coefficient. The passing-ship forces scale
+        with Cb, so no value is assumed (HL-20).
     """
+    if profile.block_coefficient is None:
+        raise ValueError(
+            f"hull profile {profile.name!r} has no block_coefficient; "
+            "the passing-ship forces depend on it"
+        )
     from digitalmodel.hydrodynamics.passing_ship.configuration import VesselConfig
 
     return VesselConfig(
         length=profile.length_bp,
         beam=profile.beam,
         draft=profile.draft,
-        block_coefficient=profile.block_coefficient or 0.80,
+        block_coefficient=profile.block_coefficient,
         name=profile.name,
     )
 

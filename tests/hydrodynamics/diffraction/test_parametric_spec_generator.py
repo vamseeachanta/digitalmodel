@@ -126,13 +126,16 @@ class TestMassEstimation:
     def test_mass_non_positive_displacement_falls_through_to_cb(self):
         """Back-compat: displacement<=0 means 'unknown' -> use the Cb formula.
 
-        The HullProfile->PrincipalDimensions wrapper enforces gt=0, so a 0.0
-        displacement must be treated as absent (not raise ValidationError),
-        preserving the original estimate_mass falsy-guard semantics.
+        HullProfile refuses such a value (#4979 HL-12), so it can only come from
+        an object that was changed after validation.
         """
+        with pytest.raises(ValueError, match="displacement"):
+            _make_barge_profile(
+                length=100.0, beam=20.0, draft=5.0, cb=0.85, displacement=0.0
+            )
         profile = _make_barge_profile(
-            length=100.0, beam=20.0, draft=5.0, cb=0.85, displacement=0.0
-        )
+            length=100.0, beam=20.0, draft=5.0, cb=0.85
+        ).model_copy(update={"displacement": 0.0})
         expected = 0.85 * 100.0 * 20.0 * 5.0 * 1025.0
         mass = estimate_mass(profile)
         assert mass == pytest.approx(expected)
