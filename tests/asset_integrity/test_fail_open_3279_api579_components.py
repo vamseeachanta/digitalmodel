@@ -109,22 +109,65 @@ def test_a65_finite_profile_unchanged():
 
 # --- A66 -------------------------------------------------------------------
 
-def test_a66_failed_local_wall_ratio_withholds_pressure_and_life(tmp_path):
-    """A66: ratio 0.75 < 1.0 must suppress the MAWP/FCA/remaining-life envelope.
+def test_a66_failed_life_ratio_withholds_life_only(tmp_path):
+    """A66: life is withheld; rows that meet Table 4.4 at their own FCA stay.
 
     Hand check for a four-reading window (tmin 0.3, tam 1.75/4 = 0.4375,
-    tmm 0.25): LHS = 0.25 - (0.4375 - 0.3) = 0.1125;
-    RHS = max(0.5*0.3, 0.2*0.5, 0.1) = 0.15; ratio = 0.75.
+    tmm 0.25): limit = max(0.5*0.3, 0.2*0.5, 0.1) = 0.15.
+    Life (allowance 0.4375 - 0.3 = 0.1375): (0.25 - 0.1375)/0.15 = 0.75 < 1.
+    Rows: (0.25 - 0)/0.15 = 1.667 and (0.25 - 0.05)/0.15 = 1.333, both pass.
+    MAWP uses the smallest window average. The legacy second averaging pass
+    repeats cells, so that window is (0.25, 0.25, 0.5, 0.5) with tam 0.375;
+    with the stub MAWP = 1000 t the rows are 375 and 325.
     """
     result = _gml(_gml_cfg(tmp_path, [[0.5, 0.5, 0.25, 0.5]] * 2))
     summary = result["Circumference"][0]
     assert summary["Min WT Acceptability Ratio"] == pytest.approx(0.75)
+    assert summary["Rem. Life (yrs)"] is None
+    assert "withheld" in summary["Rem. Life Reason"]
+    assert summary["WT Acceptability Status"] == "ACCEPTABLE"
+    rows = result["GML_MAWP"][0]
+    assert [r["Local WT Ratio"] for r in rows] == pytest.approx([5 / 3, 4 / 3])
+    assert [r["MAWP"] for r in rows] == pytest.approx([375.0, 325.0])
+
+
+def test_a66_row_failing_table_4_4_is_withheld_and_caps_allowable_fca(tmp_path):
+    """A66: tmm 0.18 meets the 0.15 limit at FCA 0 (1.2) but not at 0.05 (0.867).
+
+    The demand is met at every pressure row, so only the local criterion stops
+    the 0.05 allowance; the allowable FCA must not exceed the last passing row.
+    """
+    result = _gml(_gml_cfg(tmp_path, [[0.5, 0.5, 0.18, 0.5]] * 2))
+    summary = result["Circumference"][0]
+    assert summary["WT Acceptability Status"] == "LIMITED_FCA"
+    assert summary["FCA Withheld"] == [0.05]
+    assert [r["FCA"] for r in result["GML_MAWP"][0]] == [0.0]
+    assert result["GML_Acceptable_FCA"] == [0.0]
+    assert "MAWP withheld" in result["GML_Acceptable_FCA_Status"][0]["reason"]
+
+
+def test_a66_local_failure_at_zero_fca_withholds_everything(tmp_path):
+    """A66: tmm 0.12 is below the 0.15 limit with no allowance at all."""
+    result = _gml(_gml_cfg(tmp_path, [[0.5, 0.5, 0.12, 0.5]] * 2))
+    summary = result["Circumference"][0]
     assert summary["WT Acceptability Status"] == "NOT_ACCEPTABLE"
-    assert "WTAcceptabilityRatio" in summary["WT Acceptability Reason"]
     assert summary["Rem. Life (yrs)"] is None
     assert result["GML_MAWP"] == [[]]
     assert result["GML_Acceptable_FCA"] == [None]
     assert result["GML_Acceptable_FCA_Status"][0]["status"] == "NOT_EVALUATED"
+
+
+def test_a66_wall_at_exactly_the_limit_passes(tmp_path):
+    """A66: Table 4.4 is an inclusive limit; a reviewer's case stays assessable.
+
+    tmin 0.30, nominal 0.55, one cell 0.38: limit 0.15; FCA 0.05 gives 2.2.
+    """
+    cfg = _gml_cfg(tmp_path, [[0.55, 0.55, 0.38, 0.55]] * 2)
+    cfg["Outer_Pipe"]["Geometry"]["Design_WT"] = 0.55
+    rows = _gml(cfg)["GML_MAWP"][0]
+    assert [r["FCA"] for r in rows] == [0.0, 0.05]
+    limit = API579_components._local_thickness_limit({"tmin": 0.3, "NominalWT": 0.55})
+    assert limit == pytest.approx(0.15)
 
 
 def test_a66_passing_local_wall_ratio_keeps_envelope(tmp_path):

@@ -133,6 +133,8 @@ class API579_components():
                     self.cfg['Design'][0]['InternalPressure']['Outer_Pipe'],
                     GMLMAWPResultsDF['FCA'].values,
                     GMLMAWPResultsDF['MAWP'].values)
+                if summary["FCA Withheld"]:
+                    fca_status["reason"] += "; " + summary["WT Acceptability Reason"]
             else:
                 # The local wall criterion failed; the envelope is withheld.
                 Acceptable_FCA = None
@@ -869,33 +871,56 @@ class API579_components():
                     AveragingLength_df.min(axis=0, skipna=True).min()
             }
 
-            # Local ligament criterion: (tmm - FCAml) / max(0.5 tmin, 0.2 tnom,
-            # 0.1) >= 1.0 in every window, else no pressure/life envelope.
+            # Thickness-based life assumes the average wall thins down to tmin, an
+            # allowance of tam - tmin, so the local minimum must still satisfy
+            # Table 4.4 with that allowance (tmm - FCAml) in every window.
             ratios = np.asarray(wt_acceptability_ratios, dtype=float)
             min_ratio = float(ratios.min()) if ratios.size else math.nan
             summary["Min WT Acceptability Ratio"] = min_ratio
             if ratios.size and np.isfinite(ratios).all() and min_ratio >= 1.0:
-                summary["WT Acceptability Status"] = "ACCEPTABLE"
-                summary["WT Acceptability Reason"] = (
+                summary["Rem. Life Reason"] = (
                     "min WTAcceptabilityRatio {0} >= 1.0".format(min_ratio))
             else:
-                summary["WT Acceptability Status"] = "NOT_ACCEPTABLE"
-                summary["WT Acceptability Reason"] = (
-                    "min WTAcceptabilityRatio {0} is below 1.0 or not finite; "
-                    "GML pressure envelope and remaining life withheld".format(
-                        min_ratio))
                 summary["Rem. Life (yrs)"] = None
-                return summary, []
+                summary["Rem. Life Reason"] = (
+                    "min WTAcceptabilityRatio {0} is below 1.0 or not finite; "
+                    "remaining life withheld".format(min_ratio))
 
+            # API 579-1/ASME FFS-1 2007 Table 4.4, minimum measured thickness:
+            # (tmm - FCA) >= max(0.5 tmin, max(0.2 tnom, 0.10 inch)), with FCA
+            # the allowance being assessed. A row that fails has no MAWP.
+            tmm = Tmin_df.min(axis=0, skipna=True).min()
+            limit = self._local_thickness_limit(customdata)
             GMLMAWPResults = []
-            for FCAIndex in range(
-                    0, len(self.cfg.default['Analysis']['GML']['FCA'])):
-                FCA = self.cfg.default['Analysis']['GML']['FCA'][FCAIndex]
+            withheld = []
+            for FCA in self.cfg.default['Analysis']['GML']['FCA']:
+                local_ratio = float((tmm - FCA) / limit)
+                if not local_ratio >= 1.0:
+                    withheld.append(FCA)
+                    continue
                 t = Tmean_df.min(axis=0, skipna=True).min() - FCA
 
                 MAWP = self.getMAWP(t, cfg)
-                GMLResult = {"FCA": FCA, "t": t, "MAWP": MAWP}
+                GMLResult = {"FCA": FCA, "t": t, "MAWP": MAWP,
+                             "Local WT Ratio": local_ratio}
                 GMLMAWPResults.append(GMLResult)
+
+            summary["FCA Withheld"] = withheld
+            criterion = "(tmm - FCA) >= {0} with tmm {1}".format(limit, tmm)
+            if not withheld:
+                summary["WT Acceptability Status"] = "ACCEPTABLE"
+                summary["WT Acceptability Reason"] = (
+                    "{0} holds at every sampled FCA".format(criterion))
+            elif GMLMAWPResults:
+                summary["WT Acceptability Status"] = "LIMITED_FCA"
+                summary["WT Acceptability Reason"] = (
+                    "{0} fails at FCA {1}; MAWP withheld there".format(
+                        criterion, withheld))
+            else:
+                summary["WT Acceptability Status"] = "NOT_ACCEPTABLE"
+                summary["WT Acceptability Reason"] = (
+                    "{0} fails at every sampled FCA; GML pressure envelope "
+                    "withheld".format(criterion))
 
         return summary, GMLMAWPResults
 
@@ -947,9 +972,14 @@ class API579_components():
         }
         return AssessmentLengthResult
 
+    @staticmethod
+    def _local_thickness_limit(data):
+        """Table 4.4 limit on tmm - FCA for piping and vessels (inch)."""
+        return max(0.5 * data['tmin'], max(0.2 * data['NominalWT'], 0.1))
+
     def GMLAcceptability(self, data):
         LHS = data['tmm'] - data['FCAml']
-        RHS = max(0.5 * data['tmin'], max(0.2 * data['NominalWT'], 0.1))
+        RHS = self._local_thickness_limit(data)
         WTAcceptabilityRatio = LHS / RHS
         # >1 acceptable else unacceptable
 
