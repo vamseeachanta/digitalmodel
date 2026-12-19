@@ -112,11 +112,11 @@ def fresh(case: Path) -> None:
 
 
 def mesh_cells(log: Path) -> int:
-    return sum(int(n) for n in re.findall(r"^\s*cells:\s+(\d+)", log.read_text(), re.M))
+    return sum(int(n) for n in re.findall(r"^\s*cells:\s+(\d+)", log.read_text(encoding="utf-8"), re.M))
 
 
 def mesh_quality(log: Path) -> dict:
-    text = log.read_text()
+    text = log.read_text(encoding="utf-8")
     pick = {"max_non_orthogonality_deg": r"non-orthogonality Max: ([\d.eE+-]+)",
             "max_skewness": r"Max skewness = ([\d.eE+-]+)", "max_aspect_ratio": r"Max aspect ratio = ([\d.eE+-]+)"}
     out = {k: float(m.group(1)) for k, p in pick.items() if (m := re.search(p, text))}
@@ -127,7 +127,7 @@ def mesh_quality(log: Path) -> dict:
 def manifest(case: Path, env: dict, solver: str, ranks: int, split: list[int], seconds: float,
              iterations: int, cells: int) -> dict:
     """Run record without host name, user name or path."""
-    cpu = next((ln.split(":", 1)[1].strip() for ln in Path("/proc/cpuinfo").read_text().splitlines()
+    cpu = next((ln.split(":", 1)[1].strip() for ln in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
                 if ln.startswith("model name")), platform.machine())
     log = (case / f"log.{solver}").read_text(errors="replace")
     build = re.search(r"Build\s*:\s*(.+)", log)
@@ -156,7 +156,7 @@ def extend(case: Path, env: dict, more: int) -> dict:
 def read_table(path: Path) -> list[list[float]]:
     """Numeric rows of a function-object file; vectors are flattened, text columns are dropped."""
     rows = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
             rows.append([float(w) for w in line.replace("(", " ").replace(")", " ").split()
                          if re.fullmatch(r"[-+]?[\d.]+([eE][-+]?\d+)?", w)])
@@ -196,7 +196,7 @@ def settled(history: list[tuple[float, float]], window: int) -> dict:
 
 def final_residuals(log: Path) -> dict[str, float]:
     """Initial residual of the last solve of each variable (largest component of the last iteration)."""
-    last = log.read_text(errors="replace").rsplit("\nTime = ", 1)[-1]
+    last = log.read_text(encoding="utf-8", errors="replace").rsplit("\nTime = ", 1)[-1]
     out: dict[str, float] = {}
     for name, value in re.findall(r"Solving for (\w+), Initial residual = ([\d.eE+-]+)", last):
         out[name] = max(out.get(name, 0.0), float(value))
