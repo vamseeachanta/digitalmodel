@@ -1,8 +1,10 @@
 """Convex union clipping and conforming quadrilateral welding."""
+from collections.abc import Callable, Sequence
 from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 from scipy.spatial import cKDTree
+from .column_pontoon_flip import cross_rows
 from .column_pontoon_patches import refine
 from .column_pontoon_quality import optimize_quad_centres
 from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
@@ -34,7 +36,7 @@ def _subtract(poly: Array, cutter: Solid, source_index: int, cutter_index: int) 
     distances = poly @ cutter["planes"][:, :3].T + cutter["planes"][:, 3]
     if np.any(np.min(distances, axis=0) > _EPS):
         return [poly]
-    normal = np.sum(np.cross(poly, np.roll(poly, -1, axis=0)), axis=0)
+    normal = np.sum(cross_rows(poly, np.roll(poly, -1, axis=0)), axis=0)
     coplanar = np.max(np.abs(distances), axis=0) < _EPS
     if source_index < cutter_index and np.any(coplanar & (cutter["planes"][:, :3] @ normal > 0)):
         return [poly]  # Keep same-facing overlap once, from the earlier primitive.
@@ -92,8 +94,8 @@ def _ordinary_quads(patches: list[Array], changed: set[int]) -> set[int]:
         if len(ring) != 4 or group in changed:
             continue
         edges = np.roll(ring, -1, axis=0)-ring
-        normal = np.sum(np.cross(ring, np.roll(ring, -1, axis=0)), axis=0)
-        turns = np.cross(edges, np.roll(edges, -1, axis=0)) @ normal
+        normal = np.sum(cross_rows(ring, np.roll(ring, -1, axis=0)), axis=0)
+        turns = cross_rows(edges, np.roll(edges, -1, axis=0)) @ normal
         if np.all(turns > _EPS*np.linalg.norm(normal)):
             ordinary.add(group)
     return ordinary
@@ -105,8 +107,8 @@ def _quad_mesh(faces: list[Array], lid: bool) -> PanelMesh:
     vertices: list[Array] = []
     panels: list[list[int]] = []
     index: dict[tuple, int] = {}
-    def vertex(point: Array) -> int:
-        key = tuple(np.round(point, 8))
+    def vertex(point: Array, rounded: list[float]) -> int:
+        key = tuple(rounded)
         if key not in index:
             index[key] = len(vertices)
             vertices.append(point)
@@ -133,13 +135,32 @@ def _quad_mesh(faces: list[Array], lid: bool) -> PanelMesh:
         if group in ordinary:
             centre = ring.mean(0)
             mids = (ring + np.roll(ring, -1, axis=0))/2
-            for i, a in enumerate(ring):
-                panels.append([vertex(v) for v in (a, mids[i], centre, mids[i-1])])
+            keys = [np.round(points, 8).tolist() for points in (ring, mids, centre)]
+            panels.extend(_corner_quads(vertex, ring, mids, centre, keys))
     centres, _ = optimize_quad_centres(triangles)
-    for tri, group, centre in zip(triangles, groups, centres):
-        if group in ordinary:
-            continue
-        mids = (tri + np.roll(tri, -1, axis=0))/2
-        for i, a in enumerate(tri):
-            panels.append([vertex(v) for v in (a, mids[i], centre, mids[i-1])])
+    if triangles:
+        corners = np.asarray(triangles)
+        middles = (corners + np.roll(corners, -1, axis=1))/2
+        rounded = zip(*(np.round(points, 8).tolist() for points in (corners, middles, centres)))
+        for tri, mids, centre, group, keys in zip(corners, middles, centres, groups, rounded):
+            if group not in ordinary:
+                panels.extend(_corner_quads(vertex, tri, mids, centre, keys))
     return PanelMesh(np.array(vertices), np.array(panels, dtype=np.int32), name="column_pontoon")
+
+
+def _corner_quads(vertex: Callable[[Array, list[float]], int], corners: Array, mids: Array,
+                  centre: Array, keys: Sequence) -> list[list[int]]:
+    """One quadrilateral per corner: corner, next midpoint, centre, previous midpoint."""
+    corner_keys, mid_keys, centre_key = keys
+    return [[vertex(corners[i], corner_keys[i]), vertex(mids[i], mid_keys[i]),
+             vertex(centre, centre_key), vertex(mids[i-1], mid_keys[i-1])]
+            for i in range(len(corners))]
+
+
+def _cross3(a: Array, b: Array) -> Array:
+    """np.cross of two 3-vectors: same operations in the same order, far less overhead."""
+    if a.dtype != np.float64 or b.dtype != np.float64:
+        return cast(Array, np.cross(a, b))
+    ax, ay, az = a.tolist()
+    bx, by, bz = b.tolist()
+    return np.array([ay*bz - az*by, az*bx - ax*bz, ax*by - ay*bx])
