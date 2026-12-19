@@ -26461,7 +26461,7 @@ families:
     matching_files: 1
   reconciliation:
     matched_definitions: 11
-    unresolved_definitions: 6
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
     completeness.
 - id: extreme-statistics
@@ -26627,7 +26627,7 @@ families:
     matching_files: 5
   reconciliation:
     matched_definitions: 18
-    unresolved_definitions: 4
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
     completeness.
 - id: design-waves
@@ -26709,7 +26709,7 @@ families:
     matching_files: 4
   reconciliation:
     matched_definitions: 6
-    unresolved_definitions: 2
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
     completeness.
 - id: sloshing
@@ -26815,7 +26815,7 @@ families:
     matching_files: 1
   reconciliation:
     matched_definitions: 8
-    unresolved_definitions: 1
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
     completeness.
 - id: geotechnics
@@ -27054,7 +27054,7 @@ families:
     matching_files: 8
   reconciliation:
     matched_definitions: 28
-    unresolved_definitions: 13
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
     completeness.
 - id: scour
@@ -27146,7 +27146,7 @@ families:
     matching_files: 1
   reconciliation:
     matched_definitions: 9
-    unresolved_definitions: 4
+    unresolved_definitions: 0
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish
     semantic completeness.
 byte_identical_groups:
@@ -54112,239 +54112,179 @@ rejected_candidates:
   line: 15
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Enumeration of QTF kinds; no calculation.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
   symbol: QTFComponent
   line: 23
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
   symbol: QTFComponent.complex_qtf
   line: 62
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Returns stored amplitude and phase as complex numbers; no drift force or response is calculated.
 - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
   symbol: QTFData
   line: 81
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/orcawave/drift_forces.py
   symbol: QTFMatrix
   line: 48
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Input record for one QTF matrix; no calculation.
 - path: src/digitalmodel/orcawave/drift_forces.py
   symbol: _complete_hermitian_qtf
   line: 185
   families:
   - second-order-slow-drift-response
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Input check for a complete Hermitian QTF, used by a mapped method; no force is calculated.
 - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
   symbol: GumbelFit
   line: 29
   families:
   - extreme-statistics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
   symbol: WeibullFit
   line: 56
   families:
   - extreme-statistics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
   symbol: GumbelFit
   line: 74
   families:
   - extreme-statistics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/subsea/pipeline/free_span/weibull_current.py
   symbol: WeibullFitResult
   line: 30
   families:
   - extreme-statistics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/solvers/openfoam/wave_models.py
   symbol: RegularWaveBC.phase_speed
   line: 90
   families:
   - design-waves
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Divides the stored wavelength by the stored period; no separate design-wave method.
 - path: src/digitalmodel/solvers/openfoam/wave_models.py
   symbol: IrregularWaveBC
   line: 114
   families:
   - design-waves
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: JONSWAP sea-state input record; it does not define a design wave.
 - path: src/digitalmodel/hydrodynamics/sloshing.py
   symbol: SloshingResult
   line: 68
   families:
   - sloshing
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: DragAnchorResult
   line: 82
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: SuctionAnchorResult
   line: 102
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/anchors.py
   symbol: check_anchor_fos
   line: 131
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Compares a supplied capacity-to-demand ratio with a supplied criterion; no soil or anchor capacity is calculated.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: AnchorCapacityWorkflow
   line: 46
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: PileCapacityWorkflow
   line: 116
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: MudmatBearingCapacityWorkflow
   line: 213
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: LiquefactionWorkflow
   line: 308
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/liquefaction.py
   symbol: LiquefactionResult
   line: 45
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
   symbol: PileCapacityResult
   line: 24
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/piles.py
   symbol: validate_pile_inputs
   line: 28
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Input range check; no pile capacity is calculated.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_pile_axial_capacity
   line: 63
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_drag_anchor
   line: 117
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/workflow.py
   symbol: GeotechnicalWorkflow._run_suction_anchor
   line: 155
   families:
   - geotechnics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Configuration adapter that calls mapped capacity functions and writes a summary; no separate method is implemented.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: ScourWorkflow
   line: 177
   families:
   - scour
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
-    from implementation counts pending inspection.
+  reason: Class that holds a mapped method; the method is the family member and the class adds no separate calculation.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: PipelineScourResult
   line: 33
   families:
   - scour
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
-    from implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: MonopileScourResult
   line: 49
   families:
   - scour
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
-    from implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: Hec18ScourResult
   line: 83
   families:
   - scour
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
-    from implementation counts pending inspection.
+  reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 notes: ['Built by search with git ls-files, grep and ast; no solver was executed.', 'Function and class body digests use ast.dump without location attributes after removal of docstrings; names, defaults and decorators remain part of the digest.', 'A family can include examples, test helpers, model-section builders and explicit delegates; these relations are not independent numerical validation.', 'not_checked is an unresolved defect assessment, including delegates and non-AQWA readers; issue state does not establish whether a code path is affected.', Python table modules without a defining class are script entries; table contents and licensed strength values are not reproduced., Python module table entries use a null symbol with table_name because their defining assignment is not a function or class., Fresh main-signal search hits in prose and single-case input data are not implementations; rejected_candidates records the named or executable candidates retained after syntax inspection.]
