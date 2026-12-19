@@ -33,6 +33,7 @@ def run_damage_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
             gz_values,
             intact["gm_m"],
             downflooding_angle_deg=intact.get("downflooding_angle_deg"),
+            downflooding_not_limiting=intact.get("downflooding_not_limiting"),
         ),
         "sinkage_m": lost_buoyancy_sinkage(
             flooding["compartment_volume_m3"],

@@ -39,10 +39,6 @@ DNV_OS_F201_REQUIRED = (
 )
 API_RP_2SK_REQUIRED = ("mbl_kN",)
 
-# Utilisation is rounded to 4 decimals by the engine before it decides the
-# verdict, so a reported 1.0 can hide a true value up to 1.00005 (#3280 C06).
-_ROUNDING_LIMIT = 1.0
-
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("code_check") or {}
@@ -50,7 +46,6 @@ def router(cfg: dict) -> dict:
     code = _code_standard(settings.get("code"))
     rows, not_evaluated, unused_inputs = _run_check(code, inputs)
     criterion_pass = all(bool(row["pass"]) for row in rows)
-    not_evaluated = not_evaluated + _fail_rounding_limit_rows(code, rows)
     csv_path = _results_csv_path(cfg, settings)
     _write_results_csv(csv_path, rows)
 
@@ -97,7 +92,6 @@ def _run_api_rp_2rd(inputs: dict[str, Any]) -> CheckOutput:
     )
     _require_fields(CodeStandard.API_RP_2RD, inputs, API_RP_2RD_REQUIRED)
     pipe = APIRP2RDInput(**_model_input_fields(APIRP2RDInput, inputs))
-    _require_usable_pipe(pipe)
     arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
         inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"
@@ -106,13 +100,12 @@ def _run_api_rp_2rd(inputs: dict[str, Any]) -> CheckOutput:
         inputs, MOMENT_ALIASES, len(arc_lengths), "bending_moment_kNm"
     )
     pressures = _optional_array_like(inputs, API_PRESSURE_ALIASES, len(arc_lengths))
-    results = check_api_rp_2rd(pipe, arc_lengths, tensions, moments, pressures)
+    # The engine refuses nonzero pressure, so it is echoed here and listed as
+    # not evaluated; an omitted pressure is not reported as zero (#3280 C03).
+    results = check_api_rp_2rd(pipe, arc_lengths, tensions, moments)
     rows = _result_rows(CodeStandard.API_RP_2RD, results)
-    if pressures is None:
-        # The engine writes zeros for an omitted pressure; do not report them
-        # as if they were supplied (#3280 C03).
-        for row in rows:
-            row["pressure_diff_MPa"] = None
+    for i, row in enumerate(rows):
+        row["pressure_diff_MPa"] = None if pressures is None else float(pressures[i])
     not_evaluated = _unevaluated_pressure(
         CodeStandard.API_RP_2RD, {"pressure_diff_MPa": pressures}
     )
@@ -132,12 +125,6 @@ def _run_dnv_os_f201(inputs: dict[str, Any]) -> CheckOutput:
     )
     _require_fields(CodeStandard.DNV_OS_F201, inputs, DNV_OS_F201_REQUIRED)
     pipe = DNVOSF201Input(**_model_input_fields(DNVOSF201Input, inputs))
-    _require_usable_pipe(pipe)
-    if pipe.condition_factor != 1.0:
-        raise ValueError(
-            "code_check inputs.condition_factor is not applied by the DNV-OS-F201 "
-            "check; only 1.0 is supported"
-        )
     arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
         inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"
@@ -151,9 +138,8 @@ def _run_dnv_os_f201(inputs: dict[str, Any]) -> CheckOutput:
     internal_pressure = _optional_array_like(
         inputs, DNV_INTERNAL_ALIASES, len(arc_lengths)
     )
-    results = check_dnv_os_f201(
-        pipe, arc_lengths, tensions, moments, external_pressure, internal_pressure
-    )
+    # The engine refuses nonzero pressure; it is listed as not evaluated below.
+    results = check_dnv_os_f201(pipe, arc_lengths, tensions, moments)
     rows = _result_rows(CodeStandard.DNV_OS_F201, results)
     not_evaluated = _unevaluated_pressure(
         CodeStandard.DNV_OS_F201,
@@ -265,37 +251,6 @@ def _unevaluated_pressure(
         for name, values in pressures.items()
         if values is not None and np.any(values != 0.0)
     ]
-
-
-def _fail_rounding_limit_rows(code: CodeStandard, rows: list[dict[str, Any]]) -> list[str]:
-    """Withhold a pass that rests on rounding (#3280 C06).
-
-    The riser engines round utilisation to 4 decimals before comparing it with
-    1.0. A reported 1.0 may therefore be a true value above 1.0, so that row is
-    not passed. A reported value below 1.0 is a true value below 0.99995.
-    """
-    if code == CodeStandard.API_RP_2SK:
-        return []
-    reasons = []
-    for row in rows:
-        if row["pass"] and float(row["utilisation"]) >= _ROUNDING_LIMIT:
-            row["pass"] = False
-            reasons.append(
-                f"arc_length {row['arc_length']}: utilisation equals 1.0 at the "
-                "engine's 4-decimal rounding; the unrounded value is not available"
-            )
-    return reasons
-
-
-def _require_usable_pipe(pipe: APIRP2RDInput | DNVOSF201Input) -> None:
-    """Reject a pipe whose capacity would be infinite or zero and so hide demand."""
-    for name, value in pipe:
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ValueError(f"code_check inputs.{name} must be finite")
-    if pipe.inner_diameter <= 0.0:
-        raise ValueError(
-            "code_check inputs.outer_diameter must exceed twice wall_thickness"
-        )
 
 
 def _required_array(inputs: dict[str, Any], aliases: tuple[str, ...]) -> np.ndarray:

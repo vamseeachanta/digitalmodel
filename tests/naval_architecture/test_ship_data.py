@@ -121,5 +121,8 @@ class TestIMOComplianceWithShipData:
             gz_m.append(gz * ft_to_m)
 
         gm_m = ship["gm_ft"] * ft_to_m
-        result = check_imo_intact_stability(angles, gz_m, gm_m)
+        result = check_imo_intact_stability(
+            angles, gz_m, gm_m,
+            downflooding_not_limiting="test assumption: the table has no opening data",
+        )
         assert result["overall_pass"] is True
