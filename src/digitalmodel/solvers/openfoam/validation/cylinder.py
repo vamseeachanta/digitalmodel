@@ -10,8 +10,16 @@ Source / citation
 -----------------
 - Williamson, C.H.K. (1996). "Vortex dynamics in the cylinder wake."
   Annu. Rev. Fluid Mech. 28.
-- Henderson, R.D. (1997). "Details of the drag curve near the onset of vortex
-  shedding." Phys. Fluids 9.
+- Henderson, R.D. (1995). "Details of the drag curve near the onset of vortex
+  shedding." Phys. Fluids 7, 2102-2104. doi:10.1063/1.868459
+- Qu, L., Norberg, C., Davidson, L., Peng, S.-H., Wang, F. (2013). "Quantitative
+  numerical analysis of flow past a circular cylinder at Reynolds number between
+  50 and 200." J. Fluids Struct. 39, 347-370 (Table 2, case D9: Cd 1.319,
+  rms Cl 0.2253, St 0.1648).
+- Williamson's St-Re fit (Annu. Rev. Fluid Mech. 28, p. 494, Fig. 7a) gives
+  St = 0.1643 at Re = 100.
+- Three-grid OpenFOAM v2606 run record with grid uncertainty:
+  docs/domains/cfd/runs/vs-01-cylinder-re100/README.md
 - OpenFOAM tutorials: incompressible transient pimpleFoam cylinder; community
   canonical case (wolfdynamics "Flow around a cylinder"):
   https://www.wolfdynamics.com/wiki/tut_2D_cylinder.pdf
@@ -220,11 +228,14 @@ def _provenance(config: CylinderConfig) -> Dict[str, Any]:
     return {
         "validation_case": "cylinder_re100",
         "issue": "#1166",
-        "reference": "Williamson (1996); Henderson (1997)",
+        "reference": "Williamson (1996); Henderson (1995); Qu et al. (2013)",
         "citations": [
             "Williamson, C.H.K. (1996), Vortex dynamics in the cylinder "
-            "wake, Annu. Rev. Fluid Mech. 28",
-            "Henderson, R.D. (1997), Phys. Fluids 9",
+            "wake, Annu. Rev. Fluid Mech. 28, 477-539",
+            "Henderson, R.D. (1995), Details of the drag curve near the onset "
+            "of vortex shedding, Phys. Fluids 7, 2102-2104",
+            "Qu, L. et al. (2013), J. Fluids Struct. 39, 347-370, Table 2 case D9",
+            "docs/domains/cfd/runs/vs-01-cylinder-re100/README.md",
             "https://www.wolfdynamics.com/wiki/tut_2D_cylinder.pdf",
         ],
         "reynolds": config.reynolds,
