@@ -20,6 +20,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
   overlapping hulls.
 
+- viv_screening (#4983): an in-line lock-in gets a fatigue verdict when the
+  input declares `in_line.safety_class` and `in_line.span_type`. The response
+  amplitude, stress range and safety factors follow DNV-RP-F105 (February 2006)
+  Sec. 4.3 and Tables 2-2 and 2-3. A case in which a mode has a design reduced
+  velocity between 2 and 16 can fail but cannot pass (T9), because the F105
+  cross-flow response is not modelled. Without the block an in-line lock-in
+  still escalates (T6).
+- viv_screening and orcaflex.viv_screening (#4983): a mode with a reduced
+  velocity between 3.5 and 4.0 was outside both bands and passed. It now
+  escalates (T8), and `screening_pass` is False.
+
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
   input for boolean, non-finite or non-positive values and for a block
