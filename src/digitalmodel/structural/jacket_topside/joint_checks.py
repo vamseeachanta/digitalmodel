@@ -187,9 +187,10 @@ def classify_joint(geometry: JointGeometry) -> JointType:
     - Two braces, same chord face  -> K (only if the axial loads balance)
     - Two braces, opposite faces   -> X
 
-    API RP 2A-WSD classifies each brace by its axial load path, not by geometry.
-    Where the load path is mixed, or there are more than two braces, pass the
-    ``classification`` fractions to :func:`joint_strength_uc`.
+    This is a label only and sets no capacity. API RP 2A-WSD Sec. 4.2.4
+    classifies each brace by how its axial load is reacted: K needs the load
+    balanced to within 10 % by other braces in the plane on the same side. Pass
+    the ``classification`` fractions to :func:`joint_strength_uc`.
 
     Raises
     ------
@@ -341,9 +342,12 @@ def _can_reduction(
 
 def _load_fractions(
     geometry: JointGeometry, classification: Optional[Mapping]
-) -> tuple[Dict[JointType, float], str]:
+) -> Optional[Dict[JointType, float]]:
+    """Fractions by joint type, or None when a two-brace joint gives none."""
     if classification is None:
-        return {classify_joint(geometry): 1.0}, "geometry"
+        if classify_joint(geometry) == JointType.T_Y:
+            return {JointType.T_Y: 1.0}
+        return None
     fractions: Dict[JointType, float] = {}
     for key, value in classification.items():
         joint_type = key if isinstance(key, JointType) else JointType(key)
@@ -353,7 +357,7 @@ def _load_fractions(
             fractions[joint_type] = float(value)
     if not math.isclose(sum(fractions.values()), 1.0, abs_tol=1e-6):
         raise ValueError("classification fractions must add up to 1.0")
-    return fractions, "load fractions from the caller"
+    return fractions
 
 
 def _ratio(demand: float, capacity: float) -> float:
@@ -403,7 +407,11 @@ def joint_strength_uc(
         Brace yield strength (ksi), needed for a K joint with g/D < 0.05.
     classification : mapping, optional
         Load fractions of the brace by joint type, e.g. ``{"K": 0.6, "T/Y": 0.4}``,
-        for the weighted average of Sec. 4.3.2. Required for more than two braces.
+        from the load path of Sec. 4.2.4, for the weighted average of Sec. 4.3.2.
+        Required for more than two braces. Without it a one-brace joint is T/Y,
+        and a two-brace joint gets the lowest axial capacity of the types its
+        geometry permits: K, T/Y and X on the same chord face, T/Y and X on
+        opposite faces. Every load split has at least that capacity.
     one_third_increase : bool
         True when the 1/3 increase in allowables applies (Sec. 3.1.2).
     nominal_chord_wt, can_length : float, optional
@@ -454,12 +462,24 @@ def joint_strength_uc(
     else:
         fyc = min(float(chord_fy), 0.8 * _positive("chord_fu", chord_fu))
 
-    fractions, basis = _load_fractions(geometry, classification)
-    if basis == "geometry" and JointType.K in fractions:
-        assumptions.append("K joint from geometry: the brace axial loads are taken as balanced")
+    fractions = _load_fractions(geometry, classification)
+    if fractions is not None:
+        candidates = list(fractions)
+        basis = "load fractions from the caller"
+        if classification is None:
+            basis = "single brace"
+            assumptions.append(
+                "single brace taken as T/Y: its axial load is reacted as beam shear in the "
+                "chord, not carried through to the opposite side (Sec. 4.2.4)"
+            )
+    else:
+        candidates = [JointType.T_Y, JointType.X]
+        if geometry.braces_on_same_side:
+            candidates.insert(0, JointType.K)
+        basis = "lowest capacity of " + ", ".join(c.value for c in candidates)
 
     gap_factor = None
-    if JointType.K in fractions:
+    if JointType.K in candidates:
         if geometry.gap is None:
             raise ValueError("gap is required for a K joint (API RP 2A-WSD Table 4.3-1 note b)")
         gap_factor = _gap_factor(_finite("gap", geometry.gap) / D, gamma, tau, fyc, brace_fy)
@@ -492,14 +512,21 @@ def joint_strength_uc(
     )
 
     unit = fyc * T**2 / (fs * math.sin(math.radians(theta_deg)))
-    qu_axial, qf_axial = {}, {}
-    allowable_axial = 0.0
-    for joint_type, fraction in fractions.items():
+    qu_axial, qf_axial, capacities = {}, {}, {}
+    for joint_type in candidates:
         qu = _qu_axial(joint_type, beta, gamma, P < 0.0, gap_factor, eccentricity_ratio)
         qf = _qf_factor(_chord_coefficients(joint_type, beta), *ratios)
         reduction = 1.0 if joint_type == JointType.K else can_factor
-        allowable_axial += fraction * qu * qf * unit * reduction
+        capacities[joint_type] = qu * qf * unit * reduction
         qu_axial[joint_type.value], qf_axial[joint_type.value] = qu, qf
+
+    if fractions is None:
+        lowest = min(capacities, key=capacities.get)
+        fractions = {lowest: 1.0}
+        assumptions.append(
+            f"brace load path not given (Sec. 4.2.4): {lowest.value} taken, the {basis}"
+        )
+    allowable_axial = sum(f * capacities[joint_type] for joint_type, f in fractions.items())
 
     qu_ipb, qu_opb = _qu_ipb(beta, gamma), _qu_opb(beta, gamma)
     qf_moment = _qf_factor(_MOMENT_COEFFICIENTS, *ratios)
@@ -529,6 +556,7 @@ def joint_strength_uc(
             "Fyc": fyc,
             "Qu_axial": qu_axial,
             "Qf_axial": qf_axial,
+            "allowable_axial_by_type": {k.value: v for k, v in capacities.items()},
             "Qu_ipb": qu_ipb,
             "Qu_opb": qu_opb,
             "Qf_moment": qf_moment,

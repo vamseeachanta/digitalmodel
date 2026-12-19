@@ -1,0 +1,5 @@
+basis,period_s,F_kN,M_base_kNm,averaging and gust,height profile,air density,force coefficient,shielding
+EN 1991-1-4,600,88.5595,2418.91,2.48884,1.34766,1.02041,0.538844,1
+ASCE 7-02,3,86.1451,2330.76,2.18047,1.17437,1.00082,0.7,1
+DNV-RP-C205,5,50.887,1348.64,1.50444,1.09372,1.00082,0.6435,1
+API RP 2A-WSD,5,39.3712,1043.96,1.50444,1.09461,0.995755,0.5,1

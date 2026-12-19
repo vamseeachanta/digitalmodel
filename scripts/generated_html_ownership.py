@@ -59,10 +59,21 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_mooring_analysis_module_report.py": (
+        "renders the mooring catenary analysis under "
+        "docs/reports/modules/mooring_analysis, not docs/api; "
+        "tests/reporting/test_mooring_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_parachute_module_report.py": (
         "renders the parachute analysis under docs/reports/modules/parachute, "
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
         "byte reproduction, digest bindings and independent arithmetic"
+    ),
+    "scripts/reports/build_passing_ship_module_report.py": (
+        "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
+        "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
+        "byte reproduction, digest bindings and independent hand integrals"
     ),
     "scripts/reports/build_bemrosetta_module_report.py": (
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "

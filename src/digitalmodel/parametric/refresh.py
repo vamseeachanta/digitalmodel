@@ -42,7 +42,8 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "rao_tabulation": [],
     "free_span": [{"id": "DNV-RP-F105", "edition": "2017-06"}],
     "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
-    "fowt_mooring": [{"id": "DNV-RP-0360", "edition": "2021-09"}],
+    # Public wind-cable scope reference; no MBR factor or clause is established.
+    "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
     "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
@@ -133,7 +134,7 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/fatigue/damage.py",
         "src/digitalmodel/fatigue/_deterministic.py",
     ],
-    # tip_resistance and the unit friction and bearing are in piles.py
+    # tip_resistance, alpha, unit friction and unit end bearing are in piles.py
     "pile_capacity": [
         "src/digitalmodel/geotechnical/pile_capacity.py",
         "src/digitalmodel/geotechnical/piles.py",

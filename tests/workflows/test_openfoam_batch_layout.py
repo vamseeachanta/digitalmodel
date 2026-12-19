@@ -72,14 +72,18 @@ def test_trusted_local_requires_precreated_absolute_non_git_root(tmp_path: Path)
     (tmp_path / "checkout" / ".git").mkdir()
     external = tmp_path / "scratch"
     external.mkdir()
-    paths = resolve_batch_paths(
-        {"execution_context": "trusted-local", "work_root": str(external)}, cfg_dir, env={}
-    )
-    assert paths.operator_root == external.resolve()
     with pytest.raises(ValueError, match="Git checkout"):
         resolve_batch_paths(
             {"execution_context": "trusted-local", "work_root": str(cfg_dir)}, cfg_dir, env={}
         )
+    outer = [p for p in external.resolve().parents if (p / ".git").exists()]
+    if outer:
+        pytest.skip(f"{outer[0]} holds a .git entry on this machine, so no temporary "
+                    "folder is outside every Git checkout")
+    paths = resolve_batch_paths(
+        {"execution_context": "trusted-local", "work_root": str(external)}, cfg_dir, env={}
+    )
+    assert paths.operator_root == external.resolve()
 
 
 def test_owned_layout_rejects_foreign_marker_and_cleans_only_case(tmp_path: Path) -> None:

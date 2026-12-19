@@ -279,13 +279,17 @@ class PassingShipCalculator:
         
         # Check cache
         if use_cache:
+            # Every model input enters the key. The configs validate on
+            # assignment and may be mutated, so a key of lengths and depth
+            # alone returned stale forces after a beam, draft, Cb or
+            # density change (#4979 PS-09).
             cache_params = {
                 'separation': separation,
                 'stagger': stagger,
                 'velocity': velocity_relative,
-                'moored_length': self.moored_vessel.length,
-                'passing_length': self.passing_vessel.length,
-                'water_depth': self.environment.water_depth
+                'moored_vessel': self.moored_vessel.model_dump(),
+                'passing_vessel': self.passing_vessel.model_dump(),
+                'environment': self.environment.model_dump(),
             }
             
             cached = self.cache.get(**cache_params)

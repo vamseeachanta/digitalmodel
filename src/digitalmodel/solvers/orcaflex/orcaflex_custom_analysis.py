@@ -1,3 +1,4 @@
+import math
 import os
 import logging
 import pandas as pd
@@ -263,9 +264,19 @@ class OrcaFlexCustomAnalysis:
         model.SaveData(calculated_positions_filename)
 
     def iterate_to_target_value(self, model, iterate_cfg):
-        # #1629: refuse before the seed solve, so no solver time is spent and no
-        # .sim file is replaced while the driven output cannot be measured.
-        self._require_summary_extraction()
+        """Adjust the umbilical length until a static result reaches its target.
+
+        Returns a dict with the converged output, the variable value and the
+        iteration count. Raises before any solve when the driven column cannot
+        be read from a model (#1629), and raises when the target is not reached
+        within ``max_iterations``, so a non-converged run is never reported as
+        a result.
+        """
+        # #1629: validate before the seed solve, so no solver time is spent and
+        # no .sim file is replaced while the driven output cannot be measured.
+        self._validate_column_cfg(
+            iterate_cfg.get("iterate", {}).get("column") if iterate_cfg else None
+        )
         iterations_df = pd.DataFrame(columns=["variable", "output"])
         model.CalculateStatics()
         # #3838: an iteration seeded from a non-converged statics solve chases a
@@ -324,9 +335,24 @@ class OrcaFlexCustomAnalysis:
             ]
             iterations_df.sort_values(by=["output"], inplace=True)
 
-        print(f"Iterations done in {current_iteration} times")
-        print(f"Current target value is: {output_current_value}")
-        print(f"Variable current value is: {variable_current_value}")
+        converged = abs(output_current_value - target_value) <= 0.2
+        logging.info(
+            f"Iterations done: {current_iteration}; output {output_current_value} "
+            f"for variable {variable_current_value}; target {target_value}"
+        )
+        if not converged:
+            raise RuntimeError(
+                f"Iteration to target value {target_value} did not converge in "
+                f"{current_iteration} iterations: last measured output "
+                f"{output_current_value} at variable value {variable_current_value}"
+            )
+        return {
+            "converged": True,
+            "iterations": current_iteration,
+            "output": output_current_value,
+            "variable": variable_current_value,
+            "target": target_value,
+        }
 
     def get_variable_current_value_for_iteration(
         self, iterations_df, variable_current_value, target_value
@@ -335,6 +361,12 @@ class OrcaFlexCustomAnalysis:
         if len(iterations_df) > 1:
             xp = list(iterations_df.output)
             fp = list(iterations_df.variable)
+            if len(set(xp)) < len(xp):
+                # Two iterations with the same output give no slope to follow.
+                raise RuntimeError(
+                    "Iteration to target value stalled: the measured outputs "
+                    f"{xp} do not determine the next variable value"
+                )
             f = scipy.interpolate.interp1d(xp, fp, fill_value="extrapolate")
             variable_current_value = np.round(f(target_value), decimals=3)
 
@@ -387,16 +419,93 @@ class OrcaFlexCustomAnalysis:
             "Saving RAOs is not implemented; set default.Analysis.RAOs.flag to False"
         )
     
-    def process_summary_by_model_and_cfg(self, model, column_cfg):
-        self._require_summary_extraction()
+    _STATIC_RESULT_COMMANDS = ("Static Result", "StaticResult")
+    _LINE_END_EXTRAS = {"End A": "oeEndA", "End B": "oeEndB", "Touchdown": "oeTouchdown"}
 
-    @staticmethod
-    def _require_summary_extraction():
-        """Refuse: no summary column is read from a model yet (#1629)."""
-        raise NotImplementedError(
-            "Iterating to a target value is not implemented: the summary output "
-            "cannot be read from the model; turn off iterate.to_target_value"
-        )
+    def process_summary_by_model_and_cfg(self, model, column_cfg):
+        """Read the driven column from a solved model as a finite float (#1629).
+
+        ``column_cfg`` names ``ObjectName`` and ``Variable`` and optionally
+        ``ArcLength`` ("End A", "End B", "Touchdown" or a number in model
+        length units). The value is the object's ``StaticResult``. Every
+        failure to obtain a finite number raises; no value is substituted.
+        """
+        self._validate_column_cfg(column_cfg)
+        object_name = column_cfg["ObjectName"]
+        variable = column_cfg["Variable"]
+        try:
+            model_object = model[object_name]
+        except Exception as exc:
+            raise KeyError(
+                f"Object {object_name!r} for the iterate column is not in the model"
+            ) from exc
+
+        object_extra = self._static_object_extra(column_cfg)
+        if object_extra is None:
+            raw_value = model_object.StaticResult(variable)
+        else:
+            raw_value = model_object.StaticResult(variable, object_extra)
+
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"StaticResult({variable!r}) of {object_name!r} returned "
+                f"{raw_value!r}, not a number"
+            ) from exc
+        if not math.isfinite(value):
+            raise ValueError(
+                f"StaticResult({variable!r}) of {object_name!r} returned {value}"
+            )
+        return value
+
+    @classmethod
+    def _validate_column_cfg(cls, column_cfg):
+        """Refuse a column that cannot be read after a statics solve (#1629)."""
+        if not isinstance(column_cfg, dict):
+            raise ValueError(
+                "iterate.column is missing: the output to drive to the target "
+                "cannot be read from the model"
+            )
+        command = column_cfg.get("Command", "Static Result")
+        if command not in cls._STATIC_RESULT_COMMANDS:
+            raise NotImplementedError(
+                f"iterate.column Command {command!r} cannot be read from the model "
+                "after a statics solve; only 'Static Result' is supported"
+            )
+        missing = [key for key in ("ObjectName", "Variable") if not column_cfg.get(key)]
+        if missing:
+            raise ValueError(
+                f"iterate.column has no {', '.join(missing)}: the output to drive "
+                "to the target cannot be read from the model"
+            )
+        location = column_cfg.get("ArcLength")
+        if isinstance(location, str) and location not in cls._LINE_END_EXTRAS:
+            raise ValueError(
+                f"iterate.column ArcLength {location!r} is not 'End A', 'End B', "
+                "'Touchdown' or a number"
+            )
+        if location is not None and not isinstance(location, str):
+            try:
+                float(location)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"iterate.column ArcLength {location!r} is not a number"
+                ) from exc
+
+    @classmethod
+    def _static_object_extra(cls, column_cfg):
+        location = column_cfg.get("ArcLength")
+        if location is None:
+            return None
+        if OrcFxAPI is None:
+            raise RuntimeError(
+                "OrcaFlex license not available on this machine: a line location "
+                "for the iterate column cannot be built"
+            )
+        if isinstance(location, str):
+            return getattr(OrcFxAPI, cls._LINE_END_EXTRAS[location])
+        return OrcFxAPI.oeArcLength(float(location))
     
     def process_files_parallel(self, file_list: List[str], num_threads: int = 30):
         self._ensure_orcaflex()
