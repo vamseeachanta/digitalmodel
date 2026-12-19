@@ -1,0 +1,19 @@
+code,model,native,in_setting,period_s,F_kN,averaging_conversion,height_profile,air_density,gust_factor,shape_coefficient,dynamic_factor,shielding
+"API / ISO, 1 h static",Durst curve,False,False,3600,586.173,1,1.30761,0.995755,1,1,1,1
+"API / ISO, 1 h static","Froya, DNV",False,True,3600,586.173,1,1.30761,0.995755,1,1,1,1
+"API / ISO, 1 h static","Froya, API",True,True,3600,586.173,1,1.30761,0.995755,1,1,1,1
+"API / ISO, 1 min dynamic",Durst curve,False,False,60,841.566,1.5575,1.20535,0.995755,1,1,1,1
+"API / ISO, 1 min dynamic","Froya, DNV",False,True,60,847.383,1.56827,1.20535,0.995755,1,1,1,1
+"API / ISO, 1 min dynamic","Froya, API",True,True,60,847.383,1.56827,1.20535,0.995755,1,1,1,1
+"NORSOK N-003, 1 min",Durst curve,False,False,60,841.566,1.5575,1.20535,0.995755,1,1,1,1
+"NORSOK N-003, 1 min","Froya, DNV",False,True,60,847.383,1.56827,1.20535,0.995755,1,1,1,1
+"NORSOK N-003, 1 min","Froya, API",True,True,60,847.383,1.56827,1.20535,0.995755,1,1,1,1
+"DNV-RP-C205, 1 min",Durst curve,False,False,60,810.866,1.5575,1.20365,1.00082,1,0.96,1,1
+"DNV-RP-C205, 1 min","Froya, DNV",True,True,60,816.471,1.56827,1.20365,1.00082,1,0.96,1,1
+"DNV-RP-C205, 1 min","Froya, API",False,True,60,816.471,1.56827,1.20365,1.00082,1,0.96,1,1
+"API, 5 s gust",Durst curve,False,False,5,1158.49,2.22308,1.1625,0.995755,1,1,1,1
+"API, 5 s gust","Froya, DNV",False,True,5,1029.34,1.97524,1.1625,0.995755,1,1,1,1
+"API, 5 s gust","Froya, API",True,True,5,1029.34,1.97524,1.1625,0.995755,1,1,1,1
+"API, 1 min, sides of buildings",Durst curve,False,False,60,1262.35,1.5575,1.20535,0.995755,1,1.5,1,1
+"API, 1 min, sides of buildings","Froya, DNV",False,True,60,1271.07,1.56827,1.20535,0.995755,1,1.5,1,1
+"API, 1 min, sides of buildings","Froya, API",True,True,60,1271.07,1.56827,1.20535,0.995755,1,1.5,1,1

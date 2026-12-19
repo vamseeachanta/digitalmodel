@@ -32,7 +32,7 @@ validation:
   passes: true
 provenance:
   basename: spectral_fatigue
-  code_version: 3fc60db47
+  code_version: a4a2019ec
   standards:
   - id: DNV-RP-C203
     edition: 2011-10
