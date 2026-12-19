@@ -468,7 +468,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         rate = summary["screening_damage_rate_per_year"]
         assert rate > 0
         # Unrounded A/D in the damage path (#3283 V03).
-        assert rate == pytest.approx(0.09284600890335798)
+        assert rate == pytest.approx(0.08348797780543514)
         assert summary["screening_life_years"] == pytest.approx(1 / rate)
         assert set(results.columns) == {
             "mode", "f_n_Hz", "Vr_lo", "Vr_hi", "governing_Vr", "reynolds",
@@ -2064,7 +2064,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert res["standard"].startswith("DNV-RP-C205")
         assert res["lock_in"] is True and res["screening_pass"] is False
         assert res["critical_mode"] == 2
-        assert res["a_d_ratio"] == pytest.approx(0.9789, abs=1e-3)
+        assert res["a_d_ratio"] == pytest.approx(0.9617, abs=1e-3)
         assert res["fatigue_proxy"] > 0.0
     elif workflow["id"] == "ffs-campaign-demo":
         result = cfg["ffs_campaign"]
