@@ -37,8 +37,10 @@ Maximum range returned by the earlier code:
 `struct_fatigue` also returned no cycles at all when every range was equal, as in
 `[0, 100, 0, 100, ...]`.
 
-Damage routes: the structural and file-batch refusals are lifted. The CALM buoy
-and OrcaFlex time-trace routes still refuse, for reasons other than counting
+Damage routes: the structural and file-batch refusals are lifted, and since 19 Dec
+2026 (#4968) the OrcaFlex time-trace refusal too. That route now scales by the
+length of the history and needs the stress unit and the environment. The CALM buoy
+routes still refuse, for reasons other than counting
 (`damage_hold` in `counting_contract.py`). Results produced earlier through
 `fapps_counter` on clipped or coarsely recorded histories should be recounted.
 

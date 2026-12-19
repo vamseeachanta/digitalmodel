@@ -106,6 +106,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
   4.3.2.2 Eq. (13).
 
+- subsea.pipeline.pipeline_pressure (#5151): `dnv_pressure_containment_check`
+  divides the burst resistance by gamma_m * gamma_SC (DNV-OS-F101, October 2013,
+  Eq. 5.6) instead of gamma_inc alone, and accepts an external pressure `p_e`.
+  The former allowable was 1.09, 1.19 and 1.37 times the code value for low,
+  normal and high class. `WallThicknessSizingWorkflow` passes the external
+  pressure, so a wall governed by containment reports a utilization of 1.0.
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a

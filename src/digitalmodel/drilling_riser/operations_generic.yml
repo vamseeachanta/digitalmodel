@@ -1,0 +1,90 @@
+# Generic Gulf of Mexico drilling riser, illustrative inputs for
+# drilling_riser.operations_envelope and drilling_riser.operations_events.
+# No value describes a named rig, well or project. "assumed" values are generic
+# screening inputs. "cited" values name a public document.
+schema_version: 1
+status: illustrative
+seawater_density_kg_m3: 1025.0        # assumed
+drill_floor_height_m: 25.0            # assumed, above mean sea level
+upper_flex_joint_height_m: 18.0       # assumed, above mean sea level
+lower_flex_joint_height_m: 18.0       # assumed, above the mudline (wellhead + BOP + LMRP)
+flex_joint_stiffness_nm_per_deg: {lower: 100.0e+3, upper: 30.0e+3}   # assumed, linear
+
+joint:                                # 21 in joint, public component rows used by data/riser_fleet_study/study.yml
+  outer_diameter_m: 0.5334
+  wall_thickness_m: 0.022225          # assumed 0.875 in
+  dry_mass_kg_m: 480.0                # assumed, with choke, kill, booster and hydraulic lines
+  auxiliary_bore_area_m2: 0.0286      # assumed, two 4.5 in and one 4 in bores
+  smys_pa: 552.0e+6                   # X-80
+  bare_drag_diameter_m: 0.75          # assumed, pipe with auxiliary lines
+  foam_drag_diameter_m: 1.2446        # 49 in foam
+  drag_coefficient: 1.0               # assumed for both
+  foam_lift_fraction: 0.92            # assumed share of submerged steel weight
+slick_top_m: 70.0                     # assumed bare length through the wave zone
+slick_bottom_m: 120.0                 # assumed bare length above the stack
+
+mud_density_kg_m3: 1440.0             # assumed, about 12 lb/gal
+tensioners: {count: 6, failed: 1, reduction_factor: 0.95}   # factor range cited: ABS 2017 Section 3
+bottom_tension_target_n: 900.0e+3     # assumed effective tension at the lower flex joint
+
+conductor:                            # assumed 36 in x 1.5 in X-56 in soft clay
+  outer_diameter_m: 0.9144
+  wall_thickness_m: 0.0381
+  smys_pa: 386.0e+6
+  soil_modulus_n_m2: 3.0e+6
+
+water_depths_m: [1500.0, 3000.0]
+
+criteria:
+  # Angles and 0.67 of yield for the pipe: ABS 2017 Section 3 (which restates API RP 16Q).
+  # 9 deg is 90 percent of an assumed 10 deg flex joint. Conductor fractions, stroke,
+  # wave allowances and the whole "survival" row are assumed for this example.
+  drilling:
+    mean_angle_limit_deg: 2.0
+    max_angle_limit_deg: 4.0
+    stress_fraction_of_yield: 0.67
+    conductor_fraction_of_yield: 0.67
+    stroke_limit_m: 7.5
+    wave_angle_allowance_deg: 1.0
+    heave_allowance_m: 2.0
+  connected:
+    mean_angle_limit_deg: 9.0
+    max_angle_limit_deg: 9.0
+    stress_fraction_of_yield: 0.67
+    conductor_fraction_of_yield: 0.67
+    stroke_limit_m: 7.5
+    wave_angle_allowance_deg: 2.0
+    heave_allowance_m: 3.5
+  survival:
+    mean_angle_limit_deg: 9.0
+    max_angle_limit_deg: 9.0
+    stress_fraction_of_yield: 1.0
+    conductor_fraction_of_yield: 1.0
+    stroke_limit_m: 9.0
+    wave_angle_allowance_deg: 1.0
+    heave_allowance_m: 2.0
+
+current_profiles:                     # assumed shapes, speed over surface speed
+  background: {depths_m: [0.0, 100.0, 300.0, 800.0, 12000.0], ratios: [1.0, 0.7, 0.3, 0.1, 0.1]}
+  loop_current: {depths_m: [0.0, 100.0, 300.0, 600.0, 1000.0, 12000.0], ratios: [1.0, 0.9, 0.55, 0.25, 0.08, 0.05]}
+
+hang_off:
+  package_mass_kg: 270.0e+3           # assumed LMRP with entrained and added water
+  package_weight_in_water_n: 1.1e+6   # assumed
+  top_rating_n: 8.9e+6                # assumed, 2,000 kip support
+  damping_ratio: 0.05                 # assumed
+
+vessel:                               # assumed 230 m x 42 m x 12 m drillship
+  displacement_kg: 1.0e+8
+  beam_on: {added_mass_ratio: 0.9, wind_area_m2: 4500.0, wind_coefficient: 1.0, current_area_m2: 2760.0, current_coefficient: 0.7, exposed_length_m: 230.0, wave_drift_coefficient: 0.5}
+  bow_on: {added_mass_ratio: 0.08, wind_area_m2: 1300.0, wind_coefficient: 0.9, current_area_m2: 504.0, current_coefficient: 0.3, exposed_length_m: 42.0, wave_drift_coefficient: 0.3}
+
+station_loss:
+  disconnect_sequence_s: 60.0         # assumed; API Std 53 requires completion in under 90 s
+  preparation_s: 60.0                 # assumed
+  scenarios:
+    fair_weather: {label: Drift-off in fair weather, heading: bow_on, wind_m_s: 10.0, current_m_s: 0.5, hs_m: 1.5, profile: background}
+    winter_storm: {label: Drift-off in a winter storm, heading: beam_on, wind_m_s: 20.0, current_m_s: 0.7, hs_m: 4.5, profile: background}
+    loop_current: {label: Drift-off in a Loop Current eddy, heading: beam_on, wind_m_s: 10.0, current_m_s: 1.5, hs_m: 2.0, profile: loop_current}
+    squall: {label: Drift-off in a sudden squall, heading: beam_on, wind_m_s: 31.0, current_m_s: 0.5, hs_m: 2.0, profile: background}
+    drive_off: {label: Drive-off with thrusters ahead, heading: bow_on, wind_m_s: 10.0, current_m_s: 0.5, hs_m: 1.5, profile: background, fault_thrust_n: 3.0e+6, fault_duration_s: 90.0}

@@ -78,7 +78,7 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     p, d, s = design.pressure_pa, design.outside_diameter_m, design.allowable_stress_pa
     if p / (s * design.quality_factor) > 0.385:
         raise ValueError(
-            "B31.3 304.1.2(b) special high-pressure consideration required"
+            "pressure_pa: B31.3 304.1.2(b) special high-pressure consideration required"
         )
     t = (
         p

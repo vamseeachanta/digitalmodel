@@ -183,26 +183,47 @@ def _minimum(
     }
 
 
+DOWNFLOODING_MISSING = (
+    "Missing input: downflooding_angle_deg, or downflooding_not_limiting with the "
+    "reason. IS Code 2008 Part A 2.2.1 ends the GZ areas at the downflooding "
+    "angle when it is below 40 degrees"
+)
+
+
 def check_imo_intact_stability(
     angles_deg: list[float],
     gz_values: list[float],
     gm_m: float,
     *,
     downflooding_angle_deg: float | None = None,
+    downflooding_not_limiting: str | None = None,
 ) -> dict:
     """Screen the six IMO IS Code 2008 Part A §2.2 criteria.
 
-    Supply corrected GZ and GM in metres. Omit downflooding_angle_deg
-    only when downflooding does not limit the supplied curve.
+    Supply corrected GZ and GM in metres. §2.2.1 ends the areas at the
+    downflooding angle when that is below 40°, so give
+    ``downflooding_angle_deg``, or the reason no opening limits the curve in
+    ``downflooding_not_limiting``. Without either, a GZ criterion that the
+    curve meets is "not_evaluated" (#2597); one that it fails stays "fail".
 
-    Returns dict with overall_pass and per-criterion results. A criterion
-    whose angle lies beyond the end of the curve has ``value`` None,
-    ``pass`` False and ``status`` "not_evaluated".
+    Returns dict with ``overall_pass``, ``status`` ("pass", "fail" or
+    "not_evaluated"), ``reason`` (None unless the downflooding input is
+    missing) and per-criterion results. A criterion whose angle lies beyond
+    the end of the curve has ``value`` None, ``pass`` False and ``status``
+    "not_evaluated".
 
-    Raises ValueError unless the curve is finite, starts at 0 degrees and has
+    Raises ValueError for a blank reason, for a reason given with an angle, or
+    unless the curve is finite, starts at 0 degrees and has
     increasing angles, one GZ value for each.
     """
     finite(gm_m=gm_m)
+    if downflooding_not_limiting is not None:
+        if not isinstance(downflooding_not_limiting, str) or not downflooding_not_limiting.strip():
+            raise ValueError("downflooding_not_limiting must state the reason")
+        if downflooding_angle_deg is not None:
+            raise ValueError(
+                "give downflooding_angle_deg or downflooding_not_limiting, not both"
+            )
 
     curve = imo_curve_properties(
         angles_deg, gz_values, IMO_GZ_30_MIN, downflooding_angle_deg
@@ -226,8 +247,22 @@ def check_imo_intact_stability(
         _minimum("Initial GM", gm_m, IMO_GM_MIN, "m"),
     ]
 
+    reason = None
+    if downflooding_angle_deg is None and downflooding_not_limiting is None:
+        reason = DOWNFLOODING_MISSING
+        # Every row except GM is read from the curve up to downflooding.
+        for row in criteria[:-1]:
+            if row["pass"]:
+                row.update({"pass": False, "status": "not_evaluated"})
+
+    statuses = {c["status"] for c in criteria}
+    status = next(
+        (s for s in ("fail", "not_evaluated") if s in statuses), "pass"
+    )
     return {
-        "overall_pass": all(c["pass"] for c in criteria),
+        "overall_pass": status == "pass",
+        "status": status,
+        "reason": reason,
         "criteria": criteria,
     }
 
