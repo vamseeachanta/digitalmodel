@@ -104,7 +104,10 @@ def test_intact_stability_positive_gm_and_passes_imo():
     assert intact.gz_m[0] == pytest.approx(0.0)  # GZ(0) = 0
     assert intact.max_gz_m > 0.0
     assert intact.imo_check["overall_pass"] is True
-    assert intact.screening_status == "pass"
+    # NA-02: this barge's deck edge immerses / bilge emerges below 40 deg, so
+    # the wall-sided curve cannot support an IMO "pass" (issue #4979).
+    assert intact.wall_sided_limit_deg < 40.0
+    assert intact.screening_status == "not_evaluated"
 
 
 def test_high_kg_reduces_gm_and_can_fail():
@@ -248,7 +251,7 @@ def test_run_loading_computer_returns_full_result():
     }
     assert result["equilibrium"]["displacement_t"] == pytest.approx(6000.0)
     assert len(result["damage_stability"]) == 1
-    assert result["screening_status"] in {"pass", "fail"}
+    assert result["screening_status"] in {"pass", "fail", "not_evaluated"}
 
 
 def test_router_writes_summary_and_stamps_status(tmp_path):
@@ -262,7 +265,7 @@ def test_router_writes_summary_and_stamps_status(tmp_path):
     }
     out = router(cfg)
 
-    assert out["screening_status"] in {"pass", "fail"}
+    assert out["screening_status"] in {"pass", "fail", "not_evaluated"}
     assert out["loading_computer"]["screening_status"] == out["screening_status"]
     summary_path = tmp_path / "results" / "loading_computer" / "summary.json"
     assert summary_path.exists()
