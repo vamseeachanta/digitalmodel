@@ -87,8 +87,8 @@ def _hull_expected() -> dict[str, float | int | str]:
     M=I_mean*40*8760/(.85*2000)=33257.593525 kg (plan 66515 kg).
     N_mass=ceil(M/27.5)=1210 (plan 2419); mass governs.
     R_initial=.5875/(1.400+.150); delta_E=-.80-(-1.09)=.29 V.
-    Depletion retains length: r_final=sqrt((1-.85)*27.5/(pi*1.4*2750));
-    R_final=.5875/(1.4+2*r_final), I_anode=delta_E/R at each stage.
+    B401 §7.9.5 semicylinder: r_final=sqrt(2*(1-.85)*27.5/(pi*1.26*2750));
+    R_final=.5875/(1.26+2*r_final), I_anode=delta_E/R at each stage.
     N_current=ceil(I_demand/I_anode); N=max(N_mass,N_initial,N_final).
     """
     initial = 13446.04 * .200 * .02
@@ -96,8 +96,8 @@ def _hull_expected() -> dict[str, float | int | str]:
     final = 13446.04 * .130 * (.02 + .005 * 40)
     mass = mean * 40 * HOURS_PER_YEAR / (.85 * 2000)
     resistance = .5875 / (1.400 + .150)
-    radius_final = math.sqrt((1 - .85) * 27.5 / (math.pi * 1.400 * 2750))
-    resistance_final = .5875 / (1.400 + 2 * radius_final)
+    radius_final = math.sqrt(2 * (1 - .85) * 27.5 / (math.pi * 1.260 * 2750))
+    resistance_final = .5875 / (1.260 + 2 * radius_final)
     voltage = -.80 - (-1.09)
     counts = (math.ceil(mass / 27.5), math.ceil(initial / (voltage / resistance)),
               math.ceil(final / (voltage / resistance_final)))
@@ -187,7 +187,7 @@ def test_floating_storage_hull_source_basis(
     criterion and initial resistance above; scratch arithmetic from those
     inputs reproduces each within half the last printed digit.
     Source counts by initial/final current are excluded: its depleted-anode
-    geometry differs from the sizing module's fixed-length depletion method.
+    geometry differs from the sizing module's semicylinder model.
     """
     actual = _hull_actual(source_basis=True)[quantity]
     if places is None:

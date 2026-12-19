@@ -93,8 +93,10 @@ from digitalmodel.cathodic_protection.abs_ships import design_abs_ships
 from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeType,
     AnodeUtilization,
+    FinalAnodeGeometry,
     _long_flush,
     calculate_anode_resistance,
+    final_anode_geometry,
     governing_case,
     remaining_alloy_fraction,
     resolve_anode_utilization,
@@ -607,7 +609,7 @@ class _ResistanceGeometry(NamedTuple):
 
 class _AnodeGeometry(NamedTuple):
     initial: _ResistanceGeometry
-    final: _ResistanceGeometry
+    final: FinalAnodeGeometry
     net_mass_kg: float
     radius_source: str
     kind: AnodeType
@@ -652,9 +654,10 @@ def _b401_stand_off_factor(anode: Mapping[str, Any], kind: AnodeType, edition: E
 
 def _b401_final_geometry(
     anode: Mapping[str, Any], kind: AnodeType, initial: _ResistanceGeometry, utilization: float,
-) -> _ResistanceGeometry:
-    """Resolve only dimensions the final resistance formula can consume."""
-    remaining = remaining_alloy_fraction(utilization)
+    net_mass_kg: float, density_kg_m3: float,
+) -> FinalAnodeGeometry:
+    """End-of-life geometry, DNV-RP-B401 (2010) 7.9.3-7.9.6; supplied final dimensions win."""
+    remaining_alloy_fraction(utilization)
     fields = {"final_length_m", "length_final", "final_radius_m", "final_width_m",
               "final_thickness_m", "final_exposed_area_m2"}
     for key in anode:
@@ -666,16 +669,20 @@ def _b401_final_geometry(
     if length is not None and worked_length is not None and length != worked_length:
         raise ValueError("inputs.anode.length_final conflicts with final_length_m")
     given_length = length or worked_length
-    length = given_length or initial.length_m
     radius = _optional_anode_number(anode, "final_radius_m")
     width = _optional_anode_number(anode, "final_width_m")
     thickness = _optional_anode_number(anode, "final_thickness_m")
     area = _optional_anode_number(anode, "final_exposed_area_m2")
+    inner_radius = _optional_anode_number(anode, "inner_radius_m")
+    insert = anode.get("insert_volume_m3")
+    insert_volume = 0.0 if insert is None else _optional_anode_number(anode, "insert_volume_m3")
 
     if kind is not AnodeType.FLUSH_MOUNT and (width is not None or thickness is not None):
         raise ValueError("final_width_m and final_thickness_m require a flush-mounted anode")
     if kind is AnodeType.STAND_OFF and area is not None:
         raise ValueError("final_exposed_area_m2 is unused for a stand-off anode")
+    if kind is not AnodeType.BRACELET and inner_radius is not None:
+        raise ValueError("inputs.anode.inner_radius_m applies to a bracelet anode only")
     if kind is AnodeType.BRACELET and area is not None and (given_length or radius):
         raise ValueError(
             "final_exposed_area_m2 supersedes final_length_m/length_final and final_radius_m "
@@ -696,14 +703,18 @@ def _b401_final_geometry(
         if final_value is not None and fresh_value is not None and final_value > fresh_value:
             raise ValueError(f"{key} exceeds the declared fresh anode geometry")
 
-    # With no declared final radius, conserve (1-u) of the initial cylindrical volume.
-    if radius is None:
-        radius = initial.radius_m * math.sqrt(remaining * (initial.length_m / length))
+    final = final_anode_geometry(
+        kind, initial.length_m, initial.radius_m, net_mass_kg, utilization, density_kg_m3,
+        width_m=initial.width_m, thickness_m=initial.thickness_m,
+        inner_radius_m=inner_radius, insert_volume_m3=insert_volume,
+        final_length_m=given_length, final_radius_m=radius, final_width_m=width,
+        final_thickness_m=thickness, final_exposed_area_m2=area,
+    )
     if kind is AnodeType.FLUSH_MOUNT and area is not None:
-        final_width = width or 2 * radius
-        if _long_flush(length, final_width, thickness or final_width):
+        final_width = final.width_m or 2 * final.radius_m
+        if _long_flush(final.length_m, final_width, final.thickness_m or final_width):
             raise ValueError("final_exposed_area_m2 is unused for a long flush-mounted anode")
-    return _ResistanceGeometry(length, radius, width, thickness, area)
+    return final
 
 
 def _b401_anode_geometry(
@@ -735,7 +746,7 @@ def _b401_anode_geometry(
     )
     return _AnodeGeometry(
         initial=initial,
-        final=_b401_final_geometry(anode, kind, initial, resolved.factor),
+        final=_b401_final_geometry(anode, kind, initial, resolved.factor, m_a, density),
         net_mass_kg=m_a,
         radius_source="mass" if radius_in is None else "input",
         kind=kind,
@@ -916,6 +927,8 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         "total_anode_current_output_final_A": round(n_verified * I_a_final, 3),
         "equivalent_radius_initial_m": round(geometry.initial.radius_m, 6),
         "equivalent_radius_final_m": round(geometry.final.radius_m, 6),
+        "final_geometry_basis": geometry.final.basis,
+        "final_geometry_warning": geometry.final.warning,
         "radius_source": geometry.radius_source,  # Source of the fresh radius.
         "initial_current_demand_A": round(total_initial, 3),
         "mean_current_demand_A": round(total_mean, 3),
