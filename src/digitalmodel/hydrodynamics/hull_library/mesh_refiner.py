@@ -54,6 +54,7 @@ class MeshFamilyMember:
     level_name: str  # e.g. "coarse", "medium", "fine", "very_fine"
     factor: float  # density factor relative to source (0.25, 0.5, 1.0, 2.0, 4.0)
     metrics: MeshQualityMetrics
+    panel_ratio: float | None = None  # panels divided by source panels, as built
 
 
 def refine_mesh(mesh: PanelMesh, levels: int = 1) -> PanelMesh:
@@ -259,17 +260,26 @@ def generate_mesh_family(
             For classified sources, pass explicit identity/refinement factors
             whenever the defaults would reduce panel count. Below-unity factors
             remain valid if the four-panel target floor leaves the source unchanged.
+            Refinement splits each panel into four, so a factor above 1 gives
+            the nearest power of 4 (at least 4): factor 2.0 gives 4 times the
+            panels. ``MeshFamilyMember.panel_ratio`` and the mesh metadata key
+            ``density_factor`` hold the ratio as built; ``factor`` is the
+            request (HL-19).
 
     Returns:
         List of MeshFamilyMember sorted by ascending panel count.
 
     Raises:
+        ValueError: If a factor is not finite and > 0.
         ValueError: If the coarsening target is below the source panel count for
             a mesh with known panel classifications. The coarsening backends do
             not map those fields.
     """
     if factors is None:
         factors = [0.25, 0.5, 1.0, 2.0, 4.0]
+    for factor in factors:
+        if not (math.isfinite(factor) and factor > 0):
+            raise ValueError(f"factors must be finite and > 0, got {factor!r}")
 
     from digitalmodel.hydrodynamics.hull_library.coarsen_mesh import coarsen_mesh
 
@@ -297,7 +307,7 @@ def generate_mesh_family(
                 format_origin=source_mesh.format_origin,
                 symmetry_plane=source_mesh.symmetry_plane,
                 reference_point=list(source_mesh.reference_point),
-                metadata={**source_mesh.metadata, "density_factor": 1.0},
+                metadata=dict(source_mesh.metadata),
             )
         elif factor < 1.0:
             target_panels = max(4, int(base_panels * factor))
@@ -321,7 +331,7 @@ def generate_mesh_family(
                 format_origin=mesh.format_origin,
                 symmetry_plane=mesh.symmetry_plane,
                 reference_point=list(mesh.reference_point),
-                metadata={**mesh.metadata, "density_factor": factor},
+                metadata=dict(mesh.metadata),
             )
         else:
             # Refine: levels = round(log4(factor)), minimum 1
@@ -337,7 +347,7 @@ def generate_mesh_family(
                 format_origin=mesh.format_origin,
                 symmetry_plane=mesh.symmetry_plane,
                 reference_point=list(mesh.reference_point),
-                metadata={**mesh.metadata, "density_factor": factor},
+                metadata=dict(mesh.metadata),
             )
 
         # Each member owns its classification lists, including backend no-ops.
@@ -345,6 +355,8 @@ def generate_mesh_family(
             if key in mesh.metadata:
                 mesh.metadata[key] = list(mesh.metadata[key])
 
+        panel_ratio = mesh.n_panels / base_panels
+        mesh.metadata["density_factor"] = panel_ratio
         level_name = level_names.get(factor, f"x{factor:.1f}")
         metrics = compute_quality_metrics(mesh)
 
@@ -354,6 +366,7 @@ def generate_mesh_family(
                 level_name=level_name,
                 factor=factor,
                 metrics=metrics,
+                panel_ratio=panel_ratio,
             )
         )
 
@@ -412,6 +425,11 @@ def export_mesh_family(
     return paths
 
 
+def _ratio_text(member: MeshFamilyMember) -> str:
+    """Panel ratio as built, or n/a for a member made without it."""
+    return "n/a" if member.panel_ratio is None else f"{member.panel_ratio:.2f}"
+
+
 def convergence_summary(family: list[MeshFamilyMember]) -> str:
     """Generate a text summary table of mesh family for convergence studies.
 
@@ -422,15 +440,15 @@ def convergence_summary(family: list[MeshFamilyMember]) -> str:
         Markdown-formatted table string.
     """
     lines = [
-        "| Level | Factor | Panels | Vertices | Min Area | Max Area "
+        "| Level | Factor | Panel ratio | Panels | Vertices | Min Area | Max Area "
         "| Mean Area | Total Area | Max AR | Degen |",
-        "|-------|--------|--------|----------|----------|----------"
+        "|-------|--------|-------------|--------|----------|----------|----------"
         "|-----------|------------|--------|-------|",
     ]
     for m in family:
         q = m.metrics
         lines.append(
-            f"| {m.level_name} | {m.factor:.2f} | {q.panel_count} "
+            f"| {m.level_name} | {m.factor:.2f} | {_ratio_text(m)} | {q.panel_count} "
             f"| {q.vertex_count} | {q.min_area:.4f} | {q.max_area:.4f} "
             f"| {q.mean_area:.4f} | {q.total_area:.1f} "
             f"| {q.max_aspect_ratio:.1f} | {q.degenerate_count} |"

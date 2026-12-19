@@ -6,6 +6,22 @@ metadata:
   author: "workspace-hub/digitalmodel"
   status: draft
 
+scope:
+  objective: "Compare factored drag on the gas-filled pipeline with friction remaining after lift."
+  inclusions:
+    - "Submerged weight of the coated pipe and a steady drag and lift calculation"
+  exclusions:
+    - "Wave inertia, passive resistance and vertical stability"
+  limitations:
+    - "No acceleration is specified. This example factors drag alone and uses unfactored lift. It does not establish absolute stability under DNV-RP-F109."
+
+design_basis:
+  codes:
+    - "DNV-RP-F109, Table 3-5 for the load factor"
+    - "Example equations eq4 and eq5 for the steady friction check"
+  safety_class: "Normal, with γ = 1.32"
+  environment: "North Sea winter storms, sand seabed, aligned wave and current velocities"
+
 inputs:
   # Pipe properties
   - name: Steel outer diameter
@@ -82,10 +98,8 @@ inputs:
 
 methodology:
   description: >
-    Simplified absolute stability check for a subsea pipeline on a sandy seabed.
-    Morison equation for hydrodynamic drag, inertia, and lift loads on a near-seabed pipe.
-    Lateral stability requires pipe submerged weight to resist horizontal hydrodynamic forces
-    via soil friction, with an appropriate safety factor.
+    Steady drag and lift on a subsea pipeline on sand. This example compares
+    factored drag with friction after subtracting lift from submerged weight.
   standard: "DNV-RP-F109 (2011) On-Bottom Stability Design of Submarine Pipelines"
   equations:
     - id: eq1
@@ -103,11 +117,36 @@ methodology:
     - id: eq4
       name: "Lateral stability"
       latex: "\\gamma \\cdot F_H \\leq \\mu \\cdot (W_s - F_L)"
-      description: "Stability criterion: factored horizontal load ≤ friction resistance (§3.4)"
+      description: "Example criterion with factored drag and unfactored lift"
     - id: eq5
       name: "Utilization"
       latex: "U_{lat} = \\frac{\\gamma \\cdot F_H}{\\mu \\cdot (W_s - F_L)}"
       description: "Utilization ratio — must be ≤ 1.0 for stability"
+
+calculations:
+  - step: 1
+    description: "Find the flow area and coated diameter"
+    detail: |
+      Bore = 0.3239 − 2 × 0.0127 = 0.2985 m, giving π × 0.2985² / 4 ≈ 0.06998 m².
+      Coated diameter = 0.3239 + 2 × 0.050 = 0.4239 m.
+  - step: 2
+    description: "Calculate the submerged weight per metre"
+    detail: |
+      Multiply each cross-sectional area by density and g = 9.81 m/s².
+      Steel + concrete + gas − displaced water = 956.16 + 1751.53 + 137.30 − 1419.09
+      = 1425.90 N/m.
+  - step: 3
+    description: "Apply the combined velocity"
+    detail: |
+      U = 0.50 + 0.80 = 1.30 m/s.
+      Drag = 0.5 × 1025 × 0.7 × 0.4239 × 1.30² ≈ 257.0 N/m.
+      Lift = 0.5 × 1025 × 0.9 × 0.4239 × 1.30² ≈ 330.4 N/m.
+  - step: 4
+    description: "Compare drag with friction"
+    detail: |
+      Factored drag = 1.32 × 257.0 = 339.24 N/m.
+      Available friction = 0.6 × (1425.9 − 330.4) = 657.3 N/m.
+      Utilization = 339.24 / 657.3 ≈ 0.52, below the example limit of 1.0.
 
 outputs:
   - name: Total outer diameter
@@ -144,7 +183,7 @@ outputs:
     notes: "Code-validated: γ × F_H / (μ × (W_s - F_L)) = 1.32 × 257.0 / (0.6 × (1425.9 - 330.4))"
 
 assumptions:
-  - "Simplified absolute stability method (not generalized stability)"
+  - "Steady drag and lift only, with no acceleration term"
   - "Sandy seabed (friction coefficient μ = 0.6)"
   - "Conservative velocity superposition (U = U_c + U_s)"
   - "Steady-state Morison forces (no time-domain wave-by-wave analysis)"

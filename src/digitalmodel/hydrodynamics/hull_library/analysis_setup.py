@@ -398,6 +398,8 @@ def setup_hull_analysis(
         "target_beam_m": inp.beam_m,
         "target_draft_m": inp.draft_m,
         "scaling_factors": match.scaling_factors,
+        # Not part of the score; shows a target that the reference hull does not fit.
+        "displacement_ratio": match.displacement_ratio,
         "mesh_available": mesh_quality is not None,
         "rao_available": rao_available,
         "rao_status": rao_status,

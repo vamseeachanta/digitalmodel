@@ -123,9 +123,13 @@ def clarke_derivatives(lbp_m: float, beam_m: float, draft_m: float, Cb: float) -
 
     Prime-I non-dimensionalisation with common factor k = pi*(T/L)^2.
     Returns velocity (damping), acceleration (added-mass) and mass terms.
+
+    Raises ValueError unless the dimensions are finite and > 0 and
+    0 < Cb <= 1 (NB-06).
     """
-    if min(lbp_m, beam_m, draft_m) <= 0:
-        raise ValueError("lbp_m, beam_m, draft_m must be > 0")
+    _require_positive_finite(lbp_m=lbp_m, beam_m=beam_m, draft_m=draft_m)
+    if not 0.0 < Cb <= 1.0:
+        raise ValueError(f"Cb must be in (0, 1], got {Cb}")
     L, B, T = lbp_m, beam_m, draft_m
     BT = B / T
     TL = T / L
@@ -153,9 +157,12 @@ def course_stability_discriminant(derivs: dict[str, float], xG_prime: float = 0.
 
     C = Yv*(Nr - m*xG) - Nv*(Yr - m).
     Full-form tankers typically sit near C ≈ 0 (marginally unstable).
+    Raises ValueError when C is not finite.
     """
     m = derivs["m"]
-    return derivs["Yv"] * (derivs["Nr"] - m * xG_prime) - derivs["Nv"] * (derivs["Yr"] - m)
+    c = derivs["Yv"] * (derivs["Nr"] - m * xG_prime) - derivs["Nv"] * (derivs["Yr"] - m)
+    _require_finite(course_stability_discriminant=c)
+    return c
 
 
 # ---------------------------------------------------------------------------
@@ -271,16 +278,27 @@ def threshold_speed_for_steerage(
     ``inflow_factor`` is ~1 coasting (engine-off) and ~1.3-1.6 with the
     propeller race feeding the rudder (kick-ahead), which is why engine-on
     steerage holds to a much lower speed than coasting.
+
+    Raises ValueError unless the areas, span, wind coefficient and inflow factor
+    are finite and > 0, the wind speed is finite and >= 0, and the rudder angle
+    magnitude is above 0 and at most 90 deg (NB-05).
     """
-    if min(windage_area_m2, rudder_effective_area_m2, rudder_span_m) <= 0:
-        raise ValueError("areas and span must be > 0")
-    if inflow_factor <= 0:
-        raise ValueError("inflow_factor must be > 0")
+    _require_positive_finite(
+        windage_area_m2=windage_area_m2,
+        rudder_effective_area_m2=rudder_effective_area_m2,
+        rudder_span_m=rudder_span_m,
+        wind_force_coeff=wind_force_coeff,
+        inflow_factor=inflow_factor,
+    )
+    if not (math.isfinite(wind_speed_m_s) and wind_speed_m_s >= 0):
+        raise ValueError(f"wind_speed_m_s must be finite and >= 0, got {wind_speed_m_s}")
+    if not 0.0 < abs(rudder_angle_deg) <= 90.0:
+        raise ValueError(
+            f"rudder_angle_deg must be non-zero and within 90 deg, got {rudder_angle_deg}"
+        )
     a = rudder_lift_slope_per_rad(rudder_effective_area_m2, rudder_span_m, behind_hull)
     delta = math.radians(abs(rudder_angle_deg))
     rudder_term = RHO_SEAWATER * rudder_effective_area_m2 * a * math.sin(delta)
-    if rudder_term <= 0:
-        raise ValueError("rudder_angle_deg must be non-zero")
     ratio = (RHO_AIR * windage_area_m2 * wind_force_coeff) / rudder_term
     return (wind_speed_m_s / inflow_factor) * math.sqrt(ratio)
 

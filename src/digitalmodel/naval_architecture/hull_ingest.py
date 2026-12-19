@@ -936,6 +936,7 @@ def read_3dm_triangles(
     layers: Optional[Iterable[str]] = None,
     tessellate_breps: bool = False,
     linear_deflection: Optional[float] = None,
+    allow_partial_mesh: bool = False,
 ) -> Rhino3dmGeometry:
     """Recover tessellated geometry and the declared unit system from a ``.3dm``.
 
@@ -944,6 +945,10 @@ def read_3dm_triangles(
     whether the fallback actually ran. A supplied ``linear_deflection`` has
     no effect unless ``source == "occ-rebuild"``; enabling fallback does not
     force a rebuild. See ``brep_tessellate.tessellate_3dm`` for a forced rebuild.
+
+    A selected Brep face without a cached mesh leaves a hole in the hull, so
+    partial coverage raises HullIngestError (NA-18). ``allow_partial_mesh``
+    accepts it; the provenance then records the faces meshed and the total.
 
     ``tessellate_breps`` opts in to the CAD-kernel fallback in
     ``brep_tessellate``, which rebuilds the trimmed NURBS Breps in OpenCASCADE
@@ -1034,6 +1039,14 @@ def read_3dm_triangles(
             "rhino3dm is a file reader, not a geometry kernel: it cannot "
             "tessellate NURBS surfaces, it can only return render meshes that "
             "Rhino already stored in the file.\n" + NO_MESH_REMEDIES
+        )
+
+    if cached_faces < brep_faces and not allow_partial_mesh:
+        raise HullIngestError(
+            f"{source.name}: only {cached_faces} of {brep_faces} selected Brep faces "
+            "carry a cached render mesh, so the hull has holes. Mesh every face in "
+            "Rhino, rebuild with brep_tessellate.tessellate_3dm, select fewer layers, "
+            "or pass allow_partial_mesh=True to accept the gap"
         )
 
     return Rhino3dmGeometry(
@@ -1478,6 +1491,7 @@ def ingest_3dm(
     linear_deflection: Optional[float] = None,
     appendage_layers: Optional[Mapping[str, Sequence[str]]] = None,
     subdivision_depth: Optional[int] = None,
+    allow_partial_mesh: bool = False,
 ) -> HullManifest:
     """Ingest a Rhino ``.3dm`` hull into a normalised STL plus its manifest.
 
@@ -1503,6 +1517,10 @@ def ingest_3dm(
     selected face into a single shell, so reading the hull and the rudder
     together would try to sew two bodies that merely intersect into one, and
     would either fail or produce a shell that is not either of them.
+    It needs explicit hull ``layers``: without them the hull would read every
+    layer, the appendage layers included (NA-17).
+
+    ``allow_partial_mesh`` is passed to :func:`read_3dm_triangles`.
     """
     appendage_triangles, appendage_tessellation = _read_appendage_layers(
         path,
@@ -1510,12 +1528,14 @@ def ingest_3dm(
         appendage_layers=appendage_layers,
         tessellate_breps=tessellate_breps,
         linear_deflection=linear_deflection,
+        allow_partial_mesh=allow_partial_mesh,
     )
     geometry = read_3dm_triangles(
         path,
         layers=layers,
         tessellate_breps=tessellate_breps,
         linear_deflection=linear_deflection,
+        allow_partial_mesh=allow_partial_mesh,
     )
     used = sorted(geometry.layer_triangles)
     notes = [f"read {len(geometry.triangles)} triangles via {geometry.source}"]
@@ -1569,6 +1589,7 @@ def _read_appendage_layers(
     appendage_layers: Optional[Mapping[str, Sequence[str]]],
     tessellate_breps: bool,
     linear_deflection: Optional[float],
+    allow_partial_mesh: bool,
 ) -> Tuple[Optional[Dict[str, List[Tri]]], Dict[str, Dict[str, object]]]:
     """One read per appendage region, with the hull/appendage overlap refused.
 
@@ -1580,7 +1601,13 @@ def _read_appendage_layers(
     """
     if not appendage_layers:
         return None, {}
-    hull_layers = _normalise_layer_filter(layers) or set()
+    hull_layers = _normalise_layer_filter(layers)
+    if hull_layers is None:
+        raise HullIngestError(
+            "appendage_layers needs an explicit hull layer list in layers: the hull "
+            "would otherwise read every layer, including those of the appendages, "
+            "and emit the same geometry twice"
+        )
     out: Dict[str, List[Tri]] = {}
     records: Dict[str, Dict[str, object]] = {}
     for region in sorted(appendage_layers):
@@ -1601,6 +1628,7 @@ def _read_appendage_layers(
             layers=appendage_layers[region],
             tessellate_breps=tessellate_breps,
             linear_deflection=linear_deflection,
+            allow_partial_mesh=allow_partial_mesh,
         )
         out[region] = geometry.triangles
         records[region] = geometry.to_provenance()
