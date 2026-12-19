@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from digitalmodel.solvers.orcaflex import modular_input_validation, yaml_validator
+from digitalmodel.solvers.orcaflex import modular_input_validation
 from digitalmodel.solvers.orcaflex.format_converter.format_detector import (
     FormatType,
     detect_format,
@@ -15,12 +15,12 @@ from digitalmodel.solvers.orcaflex.format_converter.section_mapping import SECTI
 from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
     SingleToModularConverter,
 )
-from digitalmodel.solvers.orcaflex.section_names import (
+from digitalmodel.solvers.orcaflex.yaml_validator import (
     CONFIRMED_SECTIONS,
-    SECTION_NAMES,
     UNCONFIRMED_SECTIONS,
+    VALID_TOP_LEVEL_SECTIONS,
+    validate_orcaflex_yaml,
 )
-from digitalmodel.solvers.orcaflex.yaml_validator import validate_orcaflex_yaml
 
 REPO = Path(__file__).resolve().parents[3]
 ORCAFLEX = REPO / "docs/domains/orcaflex"
@@ -76,11 +76,11 @@ def test_every_confirmed_name_is_in_a_file_written_by_orcaflex():
 
 def test_the_three_users_share_one_list():
     assert CONFIRMED_SECTIONS.isdisjoint(UNCONFIRMED_SECTIONS)
-    assert yaml_validator.VALID_TOP_LEVEL_SECTIONS == SECTION_NAMES
-    assert set(SECTION_MAPPING) == SECTION_NAMES
+    assert VALID_TOP_LEVEL_SECTIONS == CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
+    assert set(SECTION_MAPPING) == VALID_TOP_LEVEL_SECTIONS
 
 
-@pytest.mark.parametrize("section", sorted(SECTION_NAMES))
+@pytest.mark.parametrize("section", sorted(VALID_TOP_LEVEL_SECTIONS))
 def test_detector_recognises_every_section(tmp_path, section):
     assert detect_format(_write(tmp_path / "m.yml", f"{section}: {{}}\n")) is FormatType.SINGLE
 

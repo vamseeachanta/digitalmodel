@@ -5,8 +5,8 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
-from ..section_names import SECTION_NAMES
 from ..yaml_utils import load_yaml_document
+from ..yaml_validator import VALID_TOP_LEVEL_SECTIONS
 
 
 class FormatType(str, Enum):
@@ -71,7 +71,7 @@ def detect_format(path: Path) -> FormatType:
         return FormatType.SPEC
 
     # Single: has OrcaFlex section keys
-    if top_keys & SECTION_NAMES:
+    if top_keys & VALID_TOP_LEVEL_SECTIONS:
         return FormatType.SINGLE
 
     raise ValueError(

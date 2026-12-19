@@ -16,7 +16,6 @@ from typing import Any
 
 import yaml
 
-from .section_names import SECTION_NAMES, UNCONFIRMED_SECTIONS
 from .starting_shape_validation import StartingShapeFinding, validate_starting_shapes
 from .yaml_timestep_validation import inspect_source
 
@@ -72,7 +71,31 @@ class ValidationResult:
 # Known-good schemas
 # ---------------------------------------------------------------------------
 
-VALID_TOP_LEVEL_SECTIONS = SECTION_NAMES
+# The one list of section names, also used by format_converter.section_mapping
+# (its keys) and format_converter.format_detector. There used to be three lists
+# that disagreed (#4955).
+# Confirmed names are a top-level key in at least one file in this repository
+# whose header says OrcaFlex wrote it; test_validators_one_rule_4955.py names
+# the files. Unconfirmed names are used by this package but are in no such
+# file: they are still read, and the validator warns that OrcaFlex may not
+# accept them.
+CONFIRMED_SECTIONS: frozenset[str] = frozenset({
+    "General", "VariableData", "ExpansionTables", "RayleighDampingCoefficients",
+    "Environment", "VesselTypes", "LineTypes", "ClumpTypes", "WingTypes",
+    "FlexJointTypes", "StiffenerTypes", "SupportTypes", "MorisonElementTypes",
+    "P-yModels", "Vessels", "Lines", "6DBuoys", "3DBuoys", "Shapes",
+    "Constraints", "Links", "Winches", "Turbines", "MultibodyGroups",
+    "FrictionCoefficients", "LineContactData", "CodeChecks", "Groups",
+})
+
+UNCONFIRMED_SECTIONS: frozenset[str] = frozenset({
+    "AttachedBuoys", "BrowserGroups", "Buoys", "BuoyTypes", "DragChains",
+    "DragChainTypes", "FlexJoints", "LineContents", "Shear7Data",
+    "SolidFrictionCoefficients", "SolidTypes", "Supports", "TurbineTypes",
+    "VIVAData", "WakeModels",
+})
+
+VALID_TOP_LEVEL_SECTIONS: frozenset[str] = CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
 
 # Valid top-level keys in include-file fragments (no section wrapper)
 VALID_FRAGMENT_TOP_LEVEL = {

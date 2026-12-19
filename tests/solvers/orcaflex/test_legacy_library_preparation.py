@@ -72,7 +72,7 @@ def test_validator_records_invalid_models_without_emitting_source_content(tmp_pa
     assert results["validator_sources_sha256"] == {
         name: sha256((ROOT / "src/digitalmodel/solvers/orcaflex" / name).read_bytes()).hexdigest()
         for name in ("yaml_validator.py", "yaml_timestep_validation.py",
-                     "starting_shape_validation.py", "section_names.py")
+                     "starting_shape_validation.py")
     }
     assert len(results["models"]) == 2
     by_name = {Path(item["path"]).name: item for item in results["models"]}
@@ -174,7 +174,7 @@ def test_resume_cache_is_invalidated_when_starting_shape_validator_changes(tmp_p
     source = root / "src/digitalmodel/solvers/orcaflex"
     source.mkdir(parents=True)
     for name in ("yaml_validator.py", "yaml_timestep_validation.py",
-                 "starting_shape_validation.py", "section_names.py"):
+                 "starting_shape_validation.py"):
         (source / name).write_bytes((ROOT / "src/digitalmodel/solvers/orcaflex" / name).read_bytes())
     monkeypatch.setattr(module, "ROOT", root)
     item = {"path": "model.yml", "sha256": "a" * 64}
@@ -240,7 +240,7 @@ def test_committed_records_cover_models_and_match_manifest_digests():
     assert validators["validator_sources_sha256"] == {
         name: sha256((ROOT / "src/digitalmodel/solvers/orcaflex" / name).read_bytes()).hexdigest()
         for name in ("yaml_validator.py", "yaml_timestep_validation.py",
-                     "starting_shape_validation.py", "section_names.py")
+                     "starting_shape_validation.py")
     }, message
     library_input_count = len(module.inspection.inventory(ROOT))
     assert library_input_count == inventory["counts"]["library_inputs"], message

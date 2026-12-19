@@ -7,7 +7,7 @@ Extracted from scripts/conversion/yaml_to_include.py.
 """
 
 # Maps OrcaFlex YAML section names to numbered include filenames. The keys are
-# the names in ``section_names.SECTION_NAMES`` (#4955).
+# the names in ``yaml_validator.VALID_TOP_LEVEL_SECTIONS`` (#4955).
 # The file names sort into the include order in master.yml. OrcaFlex reads
 # declarations in sequence, so types referenced by Lines or Shapes come before
 # 07_lines.yml, and sections that refer to other objects come after them. The
