@@ -12,6 +12,8 @@ on_bottom_stability:
   metocean:
     water_velocity_m_s: 1.5
     water_acceleration_m_s2: 0.5235987755982988
+    # Extreme-cycle amplitudes of one wave: a = (2 pi / 18 s) x 1.5 m/s.
+    load_basis: peak_amplitudes
   hydrodynamic:
     cd: 0.7
     cm: 3.29
