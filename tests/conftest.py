@@ -45,6 +45,20 @@ def store_data_marker(request):
             "run scripts/data/fetch.py <id>"
         )
 
+
+@pytest.fixture(scope="module", autouse=True)
+def default_matplotlib_settings():
+    """Start every test module from the matplotlib defaults.
+
+    Several modules set a global style when they are imported or called (for
+    example ``hydrodynamics/passing_ship/visualization.py``), which changed the
+    charts of every later test module in the same process. The backend is kept.
+    """
+    matplotlib = sys.modules.get("matplotlib")
+    if matplotlib is not None and hasattr(matplotlib, "rc_file_defaults"):
+        matplotlib.rc_file_defaults()
+
+
 # pytest's ``-m`` lexer (``_pytest.mark.expression``) reads a marker identifier
 # as one run of word characters and ``: + - . [ ] \ /``, so ``slow-solver`` and
 # ``solver.extra`` are whole identifiers that do not name ``solver``.
