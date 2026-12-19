@@ -384,16 +384,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         assert summary["screening_status"] in {"pass", "fail"}
         assert summary["screening_status"] == "pass"
-        assert summary["governing_phase"] == "splash_zone"
+        # The offshore lift factor (N001 Table 16-1) puts lift-off above the 1.30 splash zone.
+        assert summary["governing_phase"] == "lift_off"
         assert summary["max_utilisation"] == pytest.approx(
             cases["max_utilisation"].max()
         )
         assert len(cases) == 3
         assert cases["hs_m"].tolist() == [1.0, 2.0, 3.0]
         assert cases["max_utilisation"].is_monotonic_increasing
-        assert set(cases["governing_phase"]) == {"splash_zone"}
+        assert set(cases["governing_phase"]) == {"lift_off"}
         assert summary_json["summary"]["screening_status"] == "pass"
-        assert summary_json["summary"]["governing_phase"] == "splash_zone"
+        assert summary_json["summary"]["governing_phase"] == "lift_off"
     elif workflow["id"] == "mooring-fatigue":
         summary = cfg["mooring_fatigue"]
         results_path = Path(summary["results_csv"])
