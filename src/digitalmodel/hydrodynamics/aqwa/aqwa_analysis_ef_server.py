@@ -1,8 +1,10 @@
 # Standard library imports
 import logging
+import math
 import os
 
 # Third party imports
+import numpy as np
 import pandas as pd
 try:
     from assetutilities.common.data_exploration import DataExploration
@@ -39,6 +41,17 @@ colorama_init()
 fm = FileManagement() if _HAS_FILE_MANAGEMENT else None
 au = AqwaUtilities() if _HAS_AQWA_UTILS else None
 de = DataExploration() if _HAS_DATA_EXPLORATION else None
+
+
+def _motion_is_finite(CurPos, CurVel, Time):
+    """Check a node position and velocity; log them when one is not finite."""
+    if all(math.isfinite(v) for v in (*CurPos, *CurVel)):
+        return True
+    logging.error(
+        f"Node position {tuple(CurPos)} or velocity {tuple(CurVel)} is not "
+        f"finite at time {Time}; the external force is not evaluated"
+    )
+    return False
 
 
 class AqwaEFServer:
@@ -275,6 +288,9 @@ class AqwaEFServer:
                 DefAxesZ=CurPos[2],
             )
 
+            if not _motion_is_finite(CurPos, CurVel, Time):
+                return BlankForce(Analysis.NOfStruct), AddMass, 1
+
             fender_node_change = CurPos[1] - DefPos[1]
 
             delta_L = fender_node_change
@@ -362,7 +378,8 @@ class AqwaEFServer:
 
             Force = Force + result_dict["Force"]
             AddMass = AddMass + result_dict["AddMass"]
-            Error = result_dict["Error"]
+            if result_dict["Error"]:
+                return BlankForce(Analysis.NOfStruct), AddMass, result_dict["Error"]
             self.assign_results_to_df(def_pos_idx, Time, result_dict)
 
         return Force, AddMass, Error
@@ -417,6 +434,9 @@ class AqwaEFServer:
         CurNodeVel = Analysis.GetNodeCurrentVelocity(
             Struct=Struct, DefAxesX=CurPos[0], DefAxesY=CurPos[1], DefAxesZ=CurPos[2]
         )
+
+        if not _motion_is_finite(CurPos, CurNodeVel, Time):
+            return {"Force": Force, "AddMass": AddMass, "Error": 1}
 
         dl = [
             CurPos[0] - DefPos[0] - dl_correction[0],
@@ -478,15 +498,20 @@ class AqwaEFServer:
                 "time"
             ]
 
-            if added_mass is None:
-                added_mass = [
-                    [100.0 * added_mass_factor, 0.0, 0.0, 0.0, 0.0, 0.0],
-                    [0.0, 100.0 * added_mass_factor, 0.0, 0.0, 0.0, 0.0],
-                    [0.0, 0.0, 100.0 * added_mass_factor, 0.0, 0.0, 0.0],
-                    [0.0, 0.0, 0.0, 10000.0 * added_mass_factor, 0.0, 0.0],
-                    [0.0, 0.0, 0.0, 0.0, 10000.0 * added_mass_factor, 0.0],
-                    [0.0, 0.0, 0.0, 0.0, 0.0, 10000.0 * added_mass_factor],
-                ]
+            if numerical_added_mass_flag:
+                matrix = np.asarray(
+                    np.nan if added_mass is None else added_mass, dtype=float
+                )
+                if matrix.shape != (6, 6) or not np.all(np.isfinite(matrix)):
+                    raise ValueError(
+                        "numerical_added_mass needs an explicit, finite 6x6 "
+                        "added_mass matrix; no default is assumed"
+                    )
+                if added_mass_factor not in (None, 1):
+                    raise ValueError(
+                        "numerical_added_mass factor is not applied to an "
+                        f"explicit matrix; scale the matrix, got {added_mass_factor}"
+                    )
 
         if numerical_added_mass_flag and time["start"] <= Time <= time["end"]:
             for s in range(Analysis.NOfStruct):

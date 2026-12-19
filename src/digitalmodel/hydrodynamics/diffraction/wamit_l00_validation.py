@@ -7,8 +7,10 @@ Markdown and an HTML report.
 Criterion. For each quantity (added mass diagonal, damping diagonal, RAO
 magnitude) the deviation is the maximum absolute difference over the
 overlapping frequencies, normalised by the peak absolute reference value of
-that quantity. Normalising by the peak avoids a division by near-zero
-reference values at the ends of the frequency range. A DOF passes when the
+that quantity. RAO magnitudes are compared heading by heading, so each reference
+heading must be in the calculated set; RAO phase is not compared. Normalising by
+the peak avoids a division by near-zero reference values at the ends of the
+frequency range. A DOF passes when the
 deviation does not exceed the band in :class:`ToleranceBands`. The default
 bands (2 % added mass, 5 % damping, 5 % RAO magnitude) are screening bands
 taken from issue #1701. They are not derived from a measured uncertainty
@@ -51,6 +53,8 @@ PASS, FAIL, NULL = "PASS", "FAIL", "NULL"
 NOT_ESTABLISHED, NOT_RUN = "NOT_ESTABLISHED", "NOT_RUN"
 
 _ZERO = 1e-12
+
+PHASE_NOTE = "RAO phase NOT_EVALUATED: only magnitudes are compared"
 
 
 @dataclass(frozen=True)
@@ -106,14 +110,20 @@ class CaseValidation:
         return out
 
 
+def _columns(values) -> np.ndarray:
+    values = np.asarray(values, float)
+    return values[:, None] if values.ndim == 1 else values
+
+
 def _peak_deviation_pct(freq_a, a, freq_b, b, *, min_coverage=0.0, min_points=1):
     """Return (deviation %, n points) of ``a`` against reference ``b``.
 
     Returns ``(None, n)`` when the overlap holds fewer than ``min_points``
     reference frequencies or less than ``min_coverage`` of them.
     """
-    fa, a = np.asarray(freq_a, float), np.asarray(a, float)
-    fb, b = np.asarray(freq_b, float), np.asarray(b, float)
+    # One column per heading; a matrix diagonal has a single column.
+    fa, a = np.asarray(freq_a, float), _columns(a)
+    fb, b = np.asarray(freq_b, float), _columns(b)
     ia, ib = np.argsort(fa), np.argsort(fb)
     fa, a, fb, b = fa[ia], a[ia], fb[ib], b[ib]
     lo, hi = max(fa[0], fb[0]), min(fa[-1], fb[-1])
@@ -124,8 +134,8 @@ def _peak_deviation_pct(freq_a, a, freq_b, b, *, min_coverage=0.0, min_points=1)
         return None, 0
     if common.size < min_points or common.size < min_coverage * fb.size:
         return None, int(common.size)
-    a_i = np.interp(common, fa, a)
-    b_i = np.interp(common, fb, b)
+    a_i = np.column_stack([np.interp(common, fa, col) for col in a.T])
+    b_i = np.column_stack([np.interp(common, fb, col) for col in b.T])
     peak = float(np.max(np.abs(b_i)))
     if peak < _ZERO:
         return 0.0, int(common.size)
@@ -147,7 +157,7 @@ def _compare_series(quantity, dof, f_calc, calc, f_ref, ref, bands):
                 note=(f"reference is zero but max |calculated| = {calc_peak:.6g} "
                       f"exceeds the null floor {bands.null_abs_floor:g}"))
         return DofComparison(quantity, dof, NULL, tolerance_pct=tol,
-                             n_points=int(ref.size),
+                             n_points=int(ref.shape[0]),
                              note="reference and calculated values are zero "
                                   "over the whole range")
     dev, n = _peak_deviation_pct(
@@ -170,12 +180,28 @@ def _matrix_series(mset, i):
 
 
 def _rao_series(rao_set, dof):
+    """Return frequencies, headings and magnitude [frequency, heading]."""
     comp = rao_set.get_component(dof)
     mag = np.asarray(comp.magnitude, float)
     freqs = np.asarray(comp.frequencies.values, float)
-    if mag.ndim == 2 and mag.shape[0] == freqs.size:
-        mag = mag.max(axis=1)  # envelope over headings
-    return freqs, mag
+    headings = np.asarray(comp.headings.values, float)
+    if mag.shape != (freqs.size, headings.size):
+        raise ValueError(
+            f"RAO magnitude shape {mag.shape} does not match "
+            f"{freqs.size} frequencies and {headings.size} headings"
+        )
+    return freqs, headings, mag
+
+
+def _at_reference_headings(calculated, headings, reference_headings):
+    """Return the calculated columns at each reference heading (modulo 360)."""
+    columns = []
+    for wanted in reference_headings:
+        gap = np.abs((headings - wanted + 180.0) % 360.0 - 180.0)
+        if not gap.size or gap.min() > 1e-6:
+            raise ValueError(f"reference heading {wanted:g} deg was not calculated")
+        columns.append(int(np.argmin(gap)))
+    return calculated[:, columns]
 
 
 def compare_results(
@@ -219,8 +245,9 @@ def compare_results(
                 rows.append(DofComparison(quantity, name, NOT_ESTABLISHED,
                                           note=f"{type(exc).__name__}: {exc}"))
         try:
-            fc, c = _rao_series(calc.raos, dof)
-            fr, r = _rao_series(ref.raos, dof)
+            fc, hc, c = _rao_series(calc.raos, dof)
+            fr, hr, r = _rao_series(ref.raos, dof)
+            c = _at_reference_headings(c, hc, hr)
             rows.append(_compare_series("rao", name, fc, c, fr, r, bands))
         except Exception as exc:
             rows.append(DofComparison("rao", name, NOT_ESTABLISHED,
@@ -232,13 +259,13 @@ def compare_results(
         status = PASS
     elif PASS in statuses:
         status = NOT_ESTABLISHED
-        note = "some quantities could not be compared"
+        note = f"some quantities could not be compared; {PHASE_NOTE}"
         return CaseValidation(case_id, status, rows, note)
     elif statuses == {NULL}:
         status = NULL
     else:
         status = NOT_ESTABLISHED
-    return CaseValidation(case_id, status, rows)
+    return CaseValidation(case_id, status, rows, PHASE_NOTE)
 
 
 # ---------------------------------------------------------------------------

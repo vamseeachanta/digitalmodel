@@ -19,7 +19,7 @@ bodies:
         mode: free_floating
         mass: 1.0
         centre_of_gravity: [0.0, 0.0, 0.0]
-        radii_of_gyration: [0.0, 0.0, 0.0]
+        radii_of_gyration: [1.0, 1.0, 1.0]  # not used: all DOFs are fixed
         cog_z: 0.0
       fixed_dofs: [surge, sway, heave, roll, pitch, yaw]
     position: [0.0, 0.0, 0.0]

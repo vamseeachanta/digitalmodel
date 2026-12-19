@@ -7,8 +7,9 @@ Converts DiffractionResults to OrcaFlex-compatible formats including:
 """
 
 import csv
+import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 import yaml
 from loguru import logger
@@ -18,6 +19,10 @@ from .base import BaseConverter
 from ..core.exceptions import ConverterError
 from ..models import ConversionResult, QTFData
 from ..models.conversion_result import ConversionStatus
+
+
+# OrcaFlex RAOPhaseConvention for each DiffractionResults.phase_convention.
+_PHASE_CONVENTIONS = {"iso_lead": "leads", "orcina_lag": "lags"}
 
 
 class OrcaFlexConverter(BaseConverter):
@@ -43,6 +48,7 @@ class OrcaFlexConverter(BaseConverter):
         output_dir: Optional[Path] = None,
         vessel_name: Optional[str] = None,
         include_qtf: bool = True,
+        rao_origin: Optional[Sequence[float]] = None,
     ):
         """Initialize the OrcaFlex converter.
 
@@ -52,10 +58,14 @@ class OrcaFlexConverter(BaseConverter):
                 vessel name from the DiffractionResults.
             include_qtf: Whether to export QTF data if available.
                 Defaults to True.
+            rao_origin: Point [x, y, z] in vessel axes (m) that the RAOs refer
+                to. ``convert_to_vessel_yaml`` needs it, because
+                DiffractionResults does not state it.
         """
         super().__init__(output_dir)
         self.vessel_name = vessel_name
         self.include_qtf = include_qtf
+        self.rao_origin = rao_origin
         self._qtf_data: Optional[QTFData] = None
 
     def set_qtf_data(self, qtf: QTFData) -> None:
@@ -85,17 +95,20 @@ class OrcaFlexConverter(BaseConverter):
             Path to the output directory containing all generated files.
 
         Raises:
-            ConverterError: If conversion fails.
+            ConverterError: If RAOs, added mass or damping are missing, or if
+                conversion fails.
         """
         output_dir = Path(output_path) if output_path else self.output_dir
         self.output_dir = output_dir
         self._ensure_output_dir()
 
-        # Validate input and log warnings
-        warnings = self.validate_input(results)
-        if warnings:
-            for w in warnings:
-                logger.warning(w)
+        missing = self.validate_input(results)
+        if missing:
+            raise ConverterError(
+                "; ".join(missing),
+                source_format="DiffractionResults",
+                target_format="OrcaFlex",
+            )
 
         # Determine vessel name
         vessel_name = self.vessel_name or results.vessel_name or "vessel"
@@ -185,7 +198,22 @@ class OrcaFlexConverter(BaseConverter):
 
         Returns:
             Dictionary structure for YAML serialization.
+
+        Raises:
+            ConverterError: If the phase convention or the RAO origin is not
+                known.
         """
+        phase = _PHASE_CONVENTIONS.get(results.phase_convention)
+        if phase is None:
+            raise ConverterError(
+                f"RAO phase convention {results.phase_convention!r} has no "
+                f"OrcaFlex equivalent; expected one of {sorted(_PHASE_CONVENTIONS)}"
+            )
+        origin = [] if self.rao_origin is None else [float(x) for x in self.rao_origin]
+        if len(origin) != 3 or not all(math.isfinite(x) for x in origin):
+            raise ConverterError(
+                f"The RAO origin must be three finite coordinates, got {self.rao_origin}"
+            )
         wave_drift = "None" if self._qtf_data is None else "Full QTF"
 
         return {
@@ -200,8 +228,8 @@ class OrcaFlexConverter(BaseConverter):
                     "OtherDamping": "None",
                     "WaveDrift": wave_drift,
                 },
-                "RAOOrigin": [0, 0, 0],
-                "RAOPhaseConvention": "AQWA",
+                "RAOOrigin": origin,
+                "RAOPhaseConvention": phase,
             }
         }
 

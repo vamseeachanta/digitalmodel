@@ -88,22 +88,38 @@ class CapytaineSolver:
             errors.append("No mesh source specified (path or predefined_shape)")
         if len(bc.dofs) == 0:
             errors.append("At least one DOF must be specified")
+        errors.extend(self._unsupported_settings())
 
         return (len(errors) == 0, errors)
+
+    def _unsupported_settings(self) -> List[str]:
+        """Name each solver setting that would otherwise be ignored (AQ-17)."""
+        supported = {
+            "green_function": ("Delhommeau",),
+            "engine": ("BasicMatrixEngine", "DefaultMatrixEngine"),
+            "method": ("indirect",),
+        }
+        return [
+            f"{name}={getattr(self.solver_config, name)!r} is not supported; use "
+            + " or ".join(allowed)
+            for name, allowed in supported.items()
+            if getattr(self.solver_config, name) not in allowed
+        ]
 
     def solve(self, compute_hydrostatics: bool = True) -> BEMResult:
         """Run the BEM analysis and return structured results.
 
         Args:
             compute_hydrostatics: If True, compute hydrostatic stiffness and
-                rigid body inertia from the mesh (DNV-RP-C205 §7.2.1).
+                rigid body inertia from the mesh (DNV-RP-C205 §7.2.1). A matrix
+                given in the body configuration replaces the mesh value.
 
         Returns:
             BEMResult with hydrodynamic coefficients.
 
         Raises:
             ValueError: If input validation fails.
-            RuntimeError: If the solver encounters an error.
+            RuntimeError: If the hydrostatics or the solver encounter an error.
         """
         cpt = _import_capytaine()
         _require_capytaine3(cpt)
@@ -132,27 +148,37 @@ class CapytaineSolver:
     def _compute_and_attach_hydrostatics(self, cpt):
         """Compute and attach hydrostatic properties to the body."""
         rho = self.wave_conditions.rho
+        bc = self.body_config
         prescribed = (
-            self._configured_inertia()
-            if self.body_config.inertia_matrix is not None else None
+            self._configured_matrix(bc.inertia_matrix, "inertia")
+            if bc.inertia_matrix is not None else None
+        )
+        stiffness = (
+            self._configured_matrix(bc.hydrostatic_stiffness, "hydrostatic stiffness")
+            if bc.hydrostatic_stiffness is not None else None
         )
         try:
             if prescribed is None:
                 self._body.inertia_matrix = self._body.compute_rigid_body_inertia(rho=rho)
             else:
                 self._body.inertia_matrix = prescribed
-            self._body.hydrostatic_stiffness = self._body.compute_hydrostatic_stiffness(
-                rho=rho, g=self.wave_conditions.g,
-            )
-            logger.info("Computed hydrostatic stiffness and inertia for '%s'", self._body.name)
+            if stiffness is None:
+                stiffness = self._body.compute_hydrostatic_stiffness(
+                    rho=rho, g=self.wave_conditions.g,
+                )
+            self._body.hydrostatic_stiffness = stiffness
+            logger.info("Attached hydrostatic stiffness and inertia for '%s'", self._body.name)
         except Exception as e:
-            logger.warning("Could not compute hydrostatics: %s", e)
+            raise RuntimeError(
+                f"Could not compute the hydrostatic properties: {e}. Pass "
+                "compute_hydrostatics=False to solve without them."
+            ) from e
 
-    def _configured_inertia(self) -> xr.DataArray:
+    def _configured_matrix(self, values, label: str) -> xr.DataArray:
         """Label the user-provided six-DOF matrix and select the active DOFs."""
-        matrix = np.asarray(self.body_config.inertia_matrix, dtype=float)
+        matrix = np.asarray(values, dtype=float)
         if matrix.shape != (6, 6) or not np.all(np.isfinite(matrix)):
-            raise ValueError("The configured inertia matrix must be finite and 6 by 6")
+            raise ValueError(f"The configured {label} matrix must be finite and 6 by 6")
         names = [d.value for d in DOF.all_dofs()]
         selected = [d.value for d in self.body_config.dofs]
         return xr.DataArray(
@@ -164,6 +190,9 @@ class CapytaineSolver:
         """Construct the Capytaine BEMSolver with configured options."""
         _require_capytaine3(cpt)
         sc = self.solver_config
+        unsupported = self._unsupported_settings()
+        if unsupported:
+            raise ValueError("; ".join(unsupported))
         if sc.matrix_cache_size != 1:
             warnings.warn(
                 "matrix_cache_size has no effect with Capytaine 3.",
@@ -171,12 +200,8 @@ class CapytaineSolver:
                 stacklevel=2,
             )
 
-        # Green function
-        gf_map = {
-            "Delhommeau": cpt.Delhommeau,
-        }
-        gf_cls = gf_map.get(sc.green_function)
-        gf = gf_cls() if gf_cls else cpt.Delhommeau()
+        # Green function: _unsupported_settings admits only Delhommeau
+        gf = cpt.Delhommeau()
 
         # Engine
         # Capytaine (2026), 3.0 changelog, Internals: the Green function
