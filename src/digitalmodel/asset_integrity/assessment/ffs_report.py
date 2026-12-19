@@ -202,7 +202,9 @@ class FFSReport:
 
         Args:
             grid_df: Parsed wall-thickness grid (inches).
-            decision: Result dict from :meth:`FFSDecision.decide`.
+            decision: Result dict from :meth:`FFSDecision.decide`.  The
+                coordinator adds ``required_actions`` and ``routing_basis``;
+                when present they are shown directly under the summary.
             component_id: Asset / tag identifier.
             nominal_od_in: Nominal outside diameter (inches).
             nominal_wt_in: Nominal wall thickness (inches).
@@ -311,7 +313,36 @@ class FFSReport:
             heatmap_section = FFSReport._section_heatmap(plotly_heatmap_json)
             sections.insert(2, heatmap_section)
 
+        # Last insert, so the open actions sit directly under the summary.
+        required_actions = decision.get("required_actions")
+        routing_basis = decision.get("routing_basis")
+        if required_actions or routing_basis:
+            sections.insert(
+                2, FFSReport._section_actions(required_actions, routing_basis)
+            )
+
         return "\n".join(sections)
+
+    @staticmethod
+    def _section_actions(
+        required_actions: Optional[list],
+        routing_basis: Optional[Mapping[str, Any]],
+    ) -> str:
+        """Render open actions and the API 579-1 Part chosen, with its reason."""
+        parts = ["<div class='section' id='required-actions'>"]
+        if required_actions:
+            items = "".join(
+                f"<li><strong>{html.escape(str(a['description']))}</strong></li>"
+                for a in required_actions
+            )
+            parts.append(f"<h2>Required Actions</h2><ul>{items}</ul>")
+        if routing_basis:
+            text = f"{routing_basis['part']}: {routing_basis['reason']}"
+            if routing_basis.get("reference"):
+                text += f" Reference: {routing_basis['reference']}."
+            parts.append(f"<h3>Assessment routing</h3><p>{html.escape(text)}</p>")
+        parts.append("</div>")
+        return "\n".join(parts)
 
     @staticmethod
     def _section_sufficiency(result: object) -> str:
