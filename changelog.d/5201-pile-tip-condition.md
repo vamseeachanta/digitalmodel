@@ -7,5 +7,5 @@
   (#5201): the same inputs are required; both took every pile as plugged and did
   not say so. The `pile_axial_capacity` and `pile_capacity` workflows read them
   from the `pile` block, and the results carry `tip_condition`.
-- The pile capacity atlas is rebuilt on the lower bound. 8 of its 625 points,
-  short wide piles in strong clay, were up to 1.22 times too high.
+- The pile capacity atlas is rebuilt on the lower bound. 9 of its 625 points,
+  short wide piles in strong clay, go down, by up to 1.24 times.
