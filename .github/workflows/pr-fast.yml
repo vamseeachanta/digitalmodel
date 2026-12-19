@@ -19,9 +19,17 @@ name: PR fast gate
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Main writes the uv cache that pull requests read (a PR can restore a cache
+  # saved on its base branch, but not one saved by another PR).
+  push:
+    branches: [main]
+    paths: [uv.lock, pyproject.toml, .github/workflows/pr-fast.yml]
+  schedule:
+    - cron: "17 5 * * *"  # keep the cache from the 7-day eviction
+  workflow_dispatch:
 
 concurrency:
-  group: pr-fast-${{ github.event.pull_request.number }}
+  group: pr-fast-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -35,7 +43,7 @@ jobs:
   pr-tests:
     name: PR tests (touched modules + smoke)
     # Draft pull requests wait; the gate starts when the pull request is marked ready.
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,12 +55,17 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      # Restore only: main writes the cache (warm-uv-cache below). Unpruned, so
+      # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+          activate-environment: true
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Select test files
         id: select
@@ -114,7 +127,7 @@ jobs:
   domain-test-aggregate:
     name: Domain test aggregate
     needs: pr-tests
-    if: ${{ always() && !github.event.pull_request.draft }}
+    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: Check the PR test result
@@ -123,3 +136,28 @@ jobs:
         run: |
           echo "PR tests: $RESULT"
           test "$RESULT" = success
+
+  # Builds the PR test environment on main and saves the uv cache under the
+  # same key the PR job restores. Same inputs as pr-tests, except save-cache.
+  warm-uv-cache:
+    name: Warm the uv cache
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: true
+      - name: Build the test environment
+        run: |
+          uv run --no-sources --extra test \
+            --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            python -c "import digitalmodel, pytest; print('environment ready')"
