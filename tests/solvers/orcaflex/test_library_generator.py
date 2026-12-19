@@ -160,7 +160,16 @@ class TestCsvRowToBuoyType:
         assert "MomentsOfInertia" in result
         assert len(result["MomentsOfInertia"]) == 3
         # MomentsOfInertia in te.m^2: 95 * (3*6^2 + 4.5^2) / 12 = 1015.3
-        assert result["MomentsOfInertia"][0] == round(95 * (3 * 6**2 + 4.5**2) / 12)
+        assert result["MomentsOfInertia"][0] == pytest.approx(
+            95 * (3 * 6**2 + 4.5**2) / 12, abs=1e-4
+        )
+
+    def test_small_buoy_keeps_its_inertia(self):
+        """A 0.5 te marker buoy has inertias below 1 te.m^2, not zero."""
+        row = {"BuoyID": "Marker", "Diameter_m": "1.0", "Height_m": "1.0", "Mass_te": "0.5"}
+        ixx, iyy, izz = csv_row_to_buoy_type(row)["MomentsOfInertia"]
+        assert ixx == iyy == pytest.approx(0.5 * 1.75 / 12, abs=1e-4)
+        assert izz == pytest.approx(0.0625, abs=1e-4)
 
     def test_buoy_with_drag_coefficients(self):
         """Test buoy with drag and added mass coefficients."""

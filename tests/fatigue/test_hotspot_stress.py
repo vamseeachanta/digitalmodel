@@ -206,6 +206,22 @@ class TestThroughThicknessLinearisation:
             result.membrane_stress + result.bending_stress, abs=0.01
         )
 
+    @pytest.mark.parametrize("positions", [
+        [0.0, 20.0], [0.0, 10.0, 20.0], [0.0, 3.0, 11.0, 20.0],
+    ])
+    def test_linear_stress_is_exact_on_any_grid(self, positions):
+        """100 at the toe to -100 at the root is pure bending of 100 MPa."""
+        stresses = [100.0 - 10.0 * y for y in positions]
+        result = through_thickness_linearisation(20.0, positions, stresses)
+        assert result.membrane_stress == pytest.approx(0.0, abs=1e-3)
+        assert result.bending_stress == pytest.approx(100.0, abs=1e-3)
+        assert result.peak_stress == pytest.approx(0.0, abs=1e-3)
+
+    @pytest.mark.parametrize("positions", [[2.0, 20.0], [0.0, 15.0], [0.0, 25.0]])
+    def test_positions_must_span_the_thickness(self, positions):
+        with pytest.raises(ValueError, match="span the full thickness"):
+            through_thickness_linearisation(20.0, positions, [100.0, 100.0])
+
     def test_insufficient_points_raises(self):
         """Needs at least 2 points."""
         with pytest.raises(ValueError, match="at least 2"):

@@ -167,6 +167,19 @@ def temperature_derating_factor(
 
 
 # ---------------------------------------------------------------------------
+# Seawater with cathodic protection
+# ---------------------------------------------------------------------------
+
+# Class-independent life estimate used by environment_correction().
+_CP_LIFE_ESTIMATE = 0.63
+_CP_LOG_A_ESTIMATE = -0.2
+# Shift of log10(a) from Table 2-1 (air) to Table 2-2 (seawater with CP) by
+# segment slope, DNV-RP-C203 (October 2011): B1/B2 (m = 4), C to W3 (m = 3)
+# and the second segment (m = 5), which is common to both tables.
+_CP_LOG_A_SHIFT = {3.0: -0.4, 4.0: -0.2, 5.0: 0.0}
+
+
+# ---------------------------------------------------------------------------
 # Main environment correction
 # ---------------------------------------------------------------------------
 
@@ -218,9 +231,10 @@ def environment_correction(
     elif env == "seawater_cp":
         # DNV-RP-C203 Table 2-2: seawater with CP
         # log_a reduced by 0.2–0.4 depending on curve class
-        # Using typical 0.2 reduction (factored into S-N curve data)
-        life_f = 0.63  # roughly factor 3 on life for class D
-        log_a_adj = -0.2
+        # Class-independent estimate, equal to the B1/B2 shift. It overstates
+        # life for C to W3; apply_environment_to_sn uses the tabulated shift.
+        life_f = _CP_LIFE_ESTIMATE
+        log_a_adj = _CP_LOG_A_ESTIMATE
         el_factor = 0.9  # reduced endurance limit
         slope_chg = False
 
@@ -303,6 +317,10 @@ def apply_environment_to_sn(
 
     Notes
     -----
+    Seawater with CP uses the Table 2-1 to Table 2-2 shift of the segment
+    slope: -0.4 for m = 3, -0.2 for m = 4 and 0 for m = 5. Other slopes keep
+    the class-independent -0.2 estimate.
+
     Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
     temperature equation. For air and seawater-CP the returned ``log_a``
     has no temperature reduction; the modulus approximation is applied only
@@ -314,6 +332,7 @@ def apply_environment_to_sn(
     """
     result = environment_correction(inp)
     factor_key = "life_factor"
+    life_factor = result.life_factor
 
     if inp.environment.lower() == "free_corrosion":
         detail = inp.detail_class
@@ -331,7 +350,12 @@ def apply_environment_to_sn(
         new_log_a += m * math.log10(_environment_temperature_factor(inp))
         factor_key = "legacy_life_factor_estimate"
     else:
-        new_log_a = round(log_a + result.log_a_adjustment, 4)
+        adjustment = result.log_a_adjustment
+        shift = _CP_LOG_A_SHIFT.get(float(m))
+        if inp.environment.lower() == "seawater_cp" and shift is not None:
+            adjustment += shift - _CP_LOG_A_ESTIMATE
+            life_factor = round(life_factor / _CP_LIFE_ESTIMATE * 10**shift, 4)
+        new_log_a = round(log_a + adjustment, 4)
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor
@@ -345,7 +369,7 @@ def apply_environment_to_sn(
         "m": m,
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
-        factor_key: result.life_factor,
+        factor_key: life_factor,
         "description": result.description,
     }
     if inp.environment.lower() == "free_corrosion" and inp.temperature > 100.0:

@@ -1262,8 +1262,6 @@ def monte_carlo_pairs(service, monkeypatch, x, y):
     monkeypatch.setattr(service, "_generate_parameter_samples", lambda *args: [
         {"parameter": float(value), "sample": i} for i, value in enumerate(x)
     ])
-    # Keep deterministic pairing in this fixture despite asynchronous evaluation.
-    monkeypatch.setattr(sensitivity_analysis, "as_completed", lambda futures: iter(futures))
     return service.perform_monte_carlo_sensitivity(
         {"parameter": ParameterRange("parameter", x.min(), x.max(), x.mean())},
         lambda params: {"response": float(y[params["sample"]])},
@@ -1379,7 +1377,6 @@ def test_mixed_monte_carlo_results_rank_only_defined_statistics(service, monkeyp
     monkeypatch.setattr(service, "_generate_parameter_samples", lambda *args: [
         {"constant": 7.0, "linear": float(value)} for value in x
     ])
-    monkeypatch.setattr(sensitivity_analysis, "as_completed", lambda futures: iter(futures))
     result = service.perform_monte_carlo_sensitivity(
         {
             "constant": ParameterRange("constant", 7.0, 7.0, 7.0),

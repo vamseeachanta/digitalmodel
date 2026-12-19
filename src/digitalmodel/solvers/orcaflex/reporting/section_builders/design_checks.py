@@ -46,9 +46,12 @@ def _build_design_checks_html(report: OrcaFlexAnalysisReport, include_plotlyjs: 
         for ct in check_types:
             row = []
             for loc in locations:
-                # Find check matching type and location
-                match = next((c for c in checks if c.name == ct and c.location_arc_m == loc), None)
-                row.append(match.uc if match else None)
+                # Several load cases can share a check and location: show the worst
+                ucs = [
+                    c.uc for c in checks
+                    if c.name == ct and c.location_arc_m == loc and c.uc is not None
+                ]
+                row.append(max(ucs, default=None))
             z.append(row)
             
         fig = go.Figure(data=go.Heatmap(

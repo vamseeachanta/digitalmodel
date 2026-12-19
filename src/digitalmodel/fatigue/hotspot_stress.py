@@ -253,6 +253,10 @@ def through_thickness_linearisation(
 
     The hotspot stress = σ_m + σ_b.
 
+    The stress is taken as linear between the supplied points and both
+    integrals are exact for that profile, so a linear distribution is
+    recovered from two points.
+
     Per IIW-2259-15 Section 2.2.4.
 
     Parameters
@@ -261,6 +265,7 @@ def through_thickness_linearisation(
         Total plate thickness *t* (mm).
     through_thickness_positions : array-like
         Positions through thickness, 0 = weld toe surface, t = root (mm).
+        They must span the full thickness.
     through_thickness_stresses : array-like
         Corresponding stress values (MPa).
 
@@ -282,11 +287,24 @@ def through_thickness_linearisation(
     y = y[order]
     s = s[order]
 
+    tol = 1e-3 * t
+    if abs(y[0]) > tol or abs(y[-1] - t) > tol:
+        raise ValueError(
+            f"Positions must span the full thickness 0 to {t:g}, "
+            f"got {y[0]:g} to {y[-1]:g}"
+        )
+
     # Membrane: average stress
     sigma_m = float(_trapezoid(s, y) / t)
 
     # Bending: first moment about mid-thickness
-    sigma_b = float(6.0 / t ** 2 * _trapezoid(s * (t / 2.0 - y), y))
+    # (exact integral of the product of two linear functions per interval)
+    w = t / 2.0 - y
+    moment = np.sum(
+        np.diff(y) / 6.0
+        * (2.0 * s[:-1] * w[:-1] + s[:-1] * w[1:] + s[1:] * w[:-1] + 2.0 * s[1:] * w[1:])
+    )
+    sigma_b = float(6.0 / t ** 2 * moment)
 
     # Surface stress (at y=0)
     sigma_surface = float(np.interp(0.0, y, s))
