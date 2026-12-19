@@ -19,7 +19,7 @@ free_span:
     sn_curve_class: F
     environment: seawater_cp
     gamma_on_IL: 1.1
-    gamma_on_CF: 1.3
+    gamma_on_CF: 1.2
     gamma_k: 1.15
   submerged_weight_N_m: 850.0
   alpha: 1.0

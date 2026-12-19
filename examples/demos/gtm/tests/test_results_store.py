@@ -129,7 +129,7 @@ def test_json_results_resolved_input_contract(baseline_run):
     """Support, coefficient and exposed OD are required alongside the original inputs."""
     for case in baseline_run["results"]:
         assert set(case.keys()) == set(demo.FROZEN_RESULT_KEYS)
-    assert len(demo.FROZEN_RESULT_KEYS) == 19
+    assert len(demo.FROZEN_RESULT_KEYS) == 21
 
 
 def test_baseline_axis_values_are_module_defaults(baseline_run):
@@ -213,16 +213,14 @@ def test_sample_lookup(baseline_run):
     base_dir = baseline_run["base_dir"]
     conn = sqlite3.connect(base_dir / "parametric" / "demo_01" / "results.db")
     rows = conn.execute(
-        "SELECT status, a_over_d, max_allowable_span_m, span_m FROM cases "
+        "SELECT status, in_line_limit_m, cross_flow_limit_m, max_allowable_span_m FROM cases "
         "WHERE run_id='baseline' AND nominal_size='12in' AND v_current_ms=0.6 "
         "AND e_over_d='1.0' ORDER BY span_m"
     ).fetchall()
     conn.close()
-    # Corrected C_n=pi^2 and D_exposed=OD+2*t_coat give a rounded 29.2 m onset.
-    assert len(rows) == 8
-    assert rows[0] == ("PASS", 0.0, 29.2, 10)
-    assert all(r[2] == 29.2 for r in rows)
-    assert [r[0] for r in rows[1:]] == ["INLINE_ONLY", "FAIL_CF", "FAIL_LOCKIN"] + ["FAIL_CF"] * 4
+    # DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4 limits of the 12 inch pipe at 0.6 m/s.
+    assert [r[0] for r in rows] == ["PASS", "FAIL_IL"] + ["FAIL_CF"] * 6
+    assert all(r[1:] == (15.0, 22.52, 15.0) for r in rows)
 
 
 # ---------------------------------------------------------------------------
@@ -281,7 +279,7 @@ def test_rebuild_db_regenerates_index_csv(baseline_run):
     assert int(rebuilt["baseline"]["total_cases"]) == 680
     # Same columns + same baseline values the direct-write path produced.
     assert set(rebuilt["baseline"].keys()) == set(rs._INDEX_COLUMNS)
-    for col in ("total_cases", "n_pass", "n_inline", "n_fail_cf", "n_lockin"):
+    for col in ("total_cases", "n_pass", "n_fail_il", "n_fail_cf"):
         assert rebuilt["baseline"][col] == direct["baseline"][col]
 
 

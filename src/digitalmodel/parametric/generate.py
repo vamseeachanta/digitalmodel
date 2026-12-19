@@ -172,7 +172,7 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     result = FreespanVIVFatigue(
@@ -374,7 +374,7 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     allowable = SpanAllowableLength(inp, submerged_weight_N_m=850.0).max_span_m()

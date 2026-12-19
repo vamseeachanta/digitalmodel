@@ -88,15 +88,14 @@ def test_span_m_is_int_for_every_case(produced_cases):
 
 
 def test_summary_counts_match(produced_cases):
-    """Screening counts follow the corrected sine mode and coated displacement."""
-    counts = {"PASS": 0, "INLINE_ONLY": 0, "FAIL_CF": 0, "FAIL_LOCKIN": 0}
+    """Screening counts follow DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4."""
+    counts = {"PASS": 0, "FAIL_IL": 0, "FAIL_CF": 0}
     for c in produced_cases:
         counts[c["status"]] += 1
     assert counts == {
-        "PASS": 147,
-        "INLINE_ONLY": 132,
-        "FAIL_CF": 281,
-        "FAIL_LOCKIN": 120,
+        "PASS": 122,
+        "FAIL_IL": 68,
+        "FAIL_CF": 490,
     }
 
 
