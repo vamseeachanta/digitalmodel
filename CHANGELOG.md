@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
+  wraps the direction, so 270 degrees gives the same surge size as 90 degrees
+  (it took the head-current branch, 3.3 times larger), and a component is zero
+  at 0, 90, 180 and 270 degrees. These now raise instead of using an edge value
+  or dropping data: ROM 2.0-11 velocity below 2,000 t, `CoefficientDatabase`
+  outside its stored frequencies, oval tank fill outside 0.02 to 0.98, a bad
+  row in `read_moment_dat`, and a roll frequency that does not converge.
+  `compare_methods` raises when a method cannot be evaluated unless
+  `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
+  overlapping hulls.
+
+- viv_screening (#4983): an in-line lock-in gets a fatigue verdict when the
+  input declares `in_line.safety_class` and `in_line.span_type`. The response
+  amplitude, stress range and safety factors follow DNV-RP-F105 (February 2006)
+  Sec. 4.3 and Tables 2-2 and 2-3. A case in which a mode has a design reduced
+  velocity between 2 and 16 can fail but cannot pass (T9), because the F105
+  cross-flow response is not modelled. Without the block an in-line lock-in
+  still escalates (T6).
+- viv_screening and orcaflex.viv_screening (#4983): a mode with a reduced
+  velocity between 3.5 and 4.0 was outside both bands and passed. It now
+  escalates (T8), and `screening_pass` is False.
+
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
   input for boolean, non-finite or non-positive values and for a block
@@ -26,6 +48,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
   `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
   clamp outside their tables.
+
+- tug.towline (#5121): `towline_load` uses cited class rules instead of flat
+  factors. `DNV` follows DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020
+  (K 2.5 to 2.0); `DNV-2010` follows Table D1 of the 2010 ship rules (3.0 to
+  2.2); `ABS` stays at 2.0 with its clause. `LR` now raises ValueError, and the
+  default society is `DNV`, not `LR`. A 30 t pull needs a 73.2 t line by `DNV`
+  (was 60 t). Results carry the rule in `rule`; `CLASS_TOWLINE_SAFETY_FACTOR`
+  is removed. Nonfinite input raises.
 
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
