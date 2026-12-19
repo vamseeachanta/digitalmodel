@@ -2803,7 +2803,11 @@ def test_riser_joint_ffs_grid(riser_joint_report_run, grid_name, min_mm, depth_f
     assert scan["measured_min_wt_in"] == pytest.approx(min_mm / 25.4, abs=1e-12)
     placement = next(p for p in result["placements"] if p["scan"] == grid_name)
     assert placement["acceptable_depth_ft"] == pytest.approx(depth_ft, abs=0.05)
-    assert placement["verdict"] == verdict
+    # Issue 3279 (A61): grids with unmeasured cells keep the measured-stations
+    # verdict separately; an affirmative verdict is reported NOT_EVALUATED.
+    assert placement.get("measured_stations_verdict", placement["verdict"]) == verdict
+    if verdict != "REPAIR":
+        assert placement["verdict"] == "NOT_EVALUATED"
     assert len(result["joint_governing"]) == 3
     assert set(scan["envelopes"]) == {"b31g", "modified_b31g", "dnv_f101", "bs7910_option1_fad"}
     for envelope in scan["envelopes"].values():

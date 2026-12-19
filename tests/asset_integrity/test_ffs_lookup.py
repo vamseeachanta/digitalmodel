@@ -90,7 +90,8 @@ def test_index_round_trip():
     lookup = build_lookup(recs)
     assert lookup["meta"]["n_records"] == 3
     hit = query_index(lookup, "pipe_corroded_strength", method="modified_b31g",
-                      grade="X52", D_in=20.0, t_in=0.5, d_in=0.20, L_in=6.0)
+                      grade="X52", D_in=20.0, t_in=0.5, d_in=0.20, L_in=6.0,
+                      maop_psi=900.0)  # #3279 A49: demand is part of the key
     assert hit is not None
     # matches the record's metric
     rec = next(r for r in recs if r["inputs"]["d_in"] == 0.20)

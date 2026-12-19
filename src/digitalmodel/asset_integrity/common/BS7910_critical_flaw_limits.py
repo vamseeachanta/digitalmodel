@@ -7,6 +7,7 @@ The allowable Kr comes from the repo's single Option 1 curve,
 
 import logging
 import math
+import numbers
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
@@ -20,6 +21,92 @@ from .parallel_process_components import \
 from .yml_utilities import WorkingWithYAML
 
 ww_yaml = WorkingWithYAML()
+
+
+def _finite_width_secant(a, c, W, thickness):
+    """fw = sqrt(sec(sqrt(pi c / W * sqrt(2 a / thickness)))).
+
+    A domain failure used to fall back to fw = 1, the no-amplification case
+    (#3279 A73). The secant is valid only for an argument in [0, pi/2);
+    outside it the geometry is unsupported and the flaw is not assessed.
+    """
+    where = "a={}, c={}, W={}, thickness={}".format(a, c, W, thickness)
+    try:
+        sec_of_value = math.sqrt(math.pi * c / W * math.sqrt(2 * a / thickness))
+        fw = math.sqrt(1 / math.cos(sec_of_value))
+    except (ValueError, ZeroDivisionError, TypeError) as exc:
+        raise ValueError("finite-width correction undefined for {}: {}".format(
+            where, exc)) from exc
+    if not (0 <= sec_of_value < math.pi / 2) or not math.isfinite(fw):
+        raise ValueError(
+            "finite-width correction undefined for {}: secant argument {} "
+            "outside [0, pi/2)".format(where, sec_of_value))
+    return fw
+
+
+def _last_passing_fad_row(fad_df, depth_column):
+    """Index of the last row before the first FAD failure (#3279 A76).
+
+    Rows are in increasing flaw depth. A row passes when K_r <= K_r_allowable,
+    both finite. A non-finite comparison before the first failure raises, as
+    does a failing first row: no swept depth is allowable then. Returns
+    ``(last_passing_index, first_failing_index_or_None)``.
+    """
+    if len(fad_df) == 0:
+        raise ValueError("No FAD rows evaluated; no allowable flaw")
+    K_r = pd.to_numeric(fad_df['K_r'], errors='coerce').to_numpy(dtype=float)
+    K_r_allowable = pd.to_numeric(fad_df['K_r_allowable'],
+                                  errors='coerce').to_numpy(dtype=float)
+    depths = fad_df[depth_column].tolist()
+    last_passing = None
+    for index in range(len(fad_df)):
+        if not (math.isfinite(K_r[index]) and math.isfinite(K_r_allowable[index])):
+            raise ValueError(
+                "FAD comparison not evaluated at {}={}: non-finite K_r={} or "
+                "K_r_allowable={}".format(depth_column, depths[index],
+                                          K_r[index], K_r_allowable[index]))
+        if K_r[index] > K_r_allowable[index]:
+            if last_passing is None:
+                raise ValueError(
+                    "Smallest swept flaw ({}={}) fails the FAD (K_r={} > "
+                    "K_r_allowable={}); no allowable flaw in the sweep".format(
+                        depth_column, depths[index], K_r[index],
+                        K_r_allowable[index]))
+            return last_passing, index
+        last_passing = index
+    return last_passing, None
+
+
+def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
+                               duration_label):
+    """Reject fatigue demand that would silently become zero (#3279 A77).
+
+    ``number_of_cycles > 0`` is False for NaN, negative or missing counts and
+    for a zero, negative or NaN factor of safety or duration, so those inputs
+    used to apply no growth. Counts must be finite and nonnegative; an
+    explicit zero count stays a confirmed zero-demand bin.
+    """
+    if (isinstance(f_o_s, bool) or not isinstance(f_o_s, numbers.Real)
+            or not math.isfinite(f_o_s) or f_o_s <= 0):
+        raise ValueError(
+            "Fatigue factor of safety must be a finite positive number, got "
+            "{!r}".format(f_o_s))
+    if (isinstance(duration, bool) or not isinstance(duration, numbers.Real)
+            or not math.isfinite(duration) or duration <= 0):
+        raise ValueError("Fatigue {} must be a finite positive number, got "
+                         "{!r}".format(duration_label, duration))
+    column = histograms.columns[component_index]
+    counts = pd.to_numeric(histograms[column], errors='coerce').to_numpy(
+        dtype=float)
+    invalid = [
+        index for index, count in enumerate(counts)
+        if not math.isfinite(count) or count < 0
+    ]
+    if invalid:
+        raise ValueError(
+            "Histogram cycle counts for {} must be finite and nonnegative; "
+            "invalid rows {}: {}".format(
+                column, invalid, [histograms[column].iloc[i] for i in invalid]))
 
 
 class BS7910_2013():
@@ -125,14 +212,13 @@ class BS7910_2013():
                     self.flaw.location, self.flaw.theta, a, c, self.K_r,
                     self.L_r, self.K_r_allowable
                 ]
-            for df_index in range(0, len(self.fad_properties_df) - 1):
-                if self.fad_properties_df.K_r[
-                        df_index] > self.fad_properties_df.K_r_allowable[
-                            df_index]:
-                    if df_index > 0:
-                        a_end = self.fad_properties_df.flaw_depth[df_index - 1]
-                        a_nsteps = int((a_end - a_start) / a_step + 1)
-                    break
+            # The selector used to wrap to the deepest row when the first
+            # row failed and skipped NaN and the last row (#3279 A76).
+            last_passing, first_failing = _last_passing_fad_row(
+                self.fad_properties_df, 'flaw_depth')
+            if first_failing is not None:
+                a_end = self.fad_properties_df.flaw_depth.iloc[last_passing]
+                a_nsteps = int((a_end - a_start) / a_step + 1)
 
             if self.cfg.default['settings']['save_detailed_results']:
                 file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
@@ -141,7 +227,7 @@ class BS7910_2013():
 
             self.critical_allowable_flaw_df.loc[len(
                 self.critical_allowable_flaw_df)] = self.fad_properties_df.iloc[
-                    df_index - 1]
+                    last_passing]
 
     def get_flaw_fad_properties(self):
 
@@ -153,16 +239,51 @@ class BS7910_2013():
         self.get_stress_intensity_factor_solution_by_annex(
             self.stress_intensity_annex)
         self.get_stress_intensity_factor_at_discontinuities()
-        self.get_stress_intensity_factor_solution(stress_intensity_key='deep')
 
+        # Every tabulated crack-front point is evaluated and the largest K_r
+        # governs; only 'deep' used to be considered (#3279 A75). The
+        # stress-intensity range used for growth is the largest over the
+        # points. A point that cannot be evaluated raises.
+        points = self._crack_front_points()
+        K_r_by_point = {}
+        delta_K_I_by_point = {}
+        for point in points:
+            self._evaluate_fad_point(point)
+            if not (math.isfinite(self.K_r) and math.isfinite(self.delta_K_I)):
+                raise ValueError(
+                    "FAD point not evaluated at crack-front point {!r}: "
+                    "K_r={}, delta_K_I={}".format(point, self.K_r,
+                                                  self.delta_K_I))
+            K_r_by_point[point] = self.K_r
+            delta_K_I_by_point[point] = self.delta_K_I
+        governing = max(points, key=lambda point: K_r_by_point[point])
+        if governing != points[-1]:
+            self._evaluate_fad_point(governing)
+        self.governing_crack_front_point = governing
+        self.delta_K_I = max(delta_K_I_by_point.values())
+
+        logging.info("Flaw properties  ... COMPLETED")
+
+    def _crack_front_points(self):
+        """Crack-front points the stress-intensity solution tabulates."""
+        if ((self.flaw.location in ['external_surface', 'internal_surface'] and
+             self.flaw.orientation in ['axial']) or
+                (self.flaw.location in ['internal_surface'] and
+                 self.flaw.orientation in ['circumferential'])):
+            return list(self.stress_intensity.keys())
+        # Embedded and external circumferential flaws carry one solution
+        # (self.M_m, self.M_b); the key is not read on that path.
+        return ['deep']
+
+    def _evaluate_fad_point(self, stress_intensity_key):
+        self.get_stress_intensity_factor_solution(
+            stress_intensity_key=stress_intensity_key)
         K_mat = self.get_critical_stress_intensity_factor()
         self.get_reference_stress_by_annex(self.reference_stress_annex)
         self.L_r = self.reference_stress / (
             self.material_grade_properties['SMYS'])
         self.get_plasticity_correction()
         self.K_r = self.K_I / K_mat + self.plasticity_correction
-
-        logging.info("Flaw properties  ... COMPLETED")
 
     def get_reference_annexes(self):
         if self.flaw.geometry == 'thin_pipe':
@@ -267,23 +388,14 @@ class BS7910_2013():
         ]:
             fw = 1
         elif self.stress_intensity_annex in ['Annex_M_7_3_4', 'Annex_M_4_1']:
-            sec_of_value = math.sqrt(math.pi * self.c / self.W *
-                                     math.sqrt(2 * self.a / self.B))
-            try:
-                fw = math.sqrt(1 / (math.cos(sec_of_value)))
-            except:
-                fw = 1
-                print("secant of value error: {}".format(sec_of_value))
+            fw = _finite_width_secant(self.a, self.c, self.W, self.B)
         elif self.stress_intensity_annex in ['Annex_M_7_3_6', 'Annex_M_4_3']:
-            sec_of_value = math.sqrt(math.pi * self.c / self.W *
-                                     math.sqrt(2 * self.a / self.B_dash))
-            try:
-                fw = math.sqrt(1 / (math.cos(sec_of_value)))
-            except:
-                fw = 1
-                print("secant of value error: {}".format(sec_of_value))
+            fw = _finite_width_secant(self.a, self.c, self.W,
+                                     self.B_dash)
         else:
-            print("No reference found for fw calculation")
+            raise ValueError(
+                "No finite-width correction defined for stress intensity "
+                "annex {}".format(self.stress_intensity_annex))
 
         self.fw = fw
 
@@ -393,10 +505,9 @@ class BS7910_2013():
         self.get_finite_width_correction_factor()
         stress_intensity_solution_table = 'Table_M_2'
 
-        if (not self.cfg.default['settings'].__contains__(
-                'stress_intensity_factor_solution')) or (
-                    self.cfg.default['settings']
-                    ['stress_intensity_factor_solution'] == 'constant_values'):
+        selection = self._select_stress_intensity_solution(
+            table_available=True)
+        if selection == 'constant_values':
             self.stress_intensity = {
                 'deep': {
                     'M_m': 0.932,
@@ -415,6 +526,32 @@ class BS7910_2013():
             self.stress_intensity = self.get_stress_intensity_solution_by_table_data(
                 stress_intensity_solution_table)
 
+    def _select_stress_intensity_solution(self, table_available):
+        """Return the explicit solution selection and record its basis.
+
+        A missing selection used to fall back to the fixed coefficients, and
+        the external axial and internal circumferential annexes used them for
+        a requested table solution too (#3279 A74). The selection is now
+        required, a table request without table data raises, and the fixed
+        coefficients are marked as an approximate, nonqualifying basis.
+        """
+        settings = self.cfg.default['settings']
+        selection = settings.get('stress_intensity_factor_solution')
+        if selection not in ('constant_values', 'table'):
+            raise ValueError(
+                "default.settings.stress_intensity_factor_solution must be "
+                "'table' or 'constant_values' for {}, got {!r}".format(
+                    self.stress_intensity_annex, selection))
+        if selection == 'table' and not table_available:
+            raise ValueError(
+                "stress_intensity_factor_solution 'table' requested but no "
+                "table solution is implemented for {}; only approximate "
+                "'constant_values' coefficients exist".format(
+                    self.stress_intensity_annex))
+        self.stress_intensity_solution_basis = selection
+        self.stress_intensity_solution_qualified = selection == 'table'
+        return selection
+
     def get_stress_intensity_factor_solution_Annex_M_7_2_4(self):
 
         self.assign_key_flaw_dimensions_for_calculations()
@@ -423,6 +560,7 @@ class BS7910_2013():
         self.M = 1
         self.get_finite_width_correction_factor()
         # TODO Convert Table M.4 into a xlsx
+        self._select_stress_intensity_solution(table_available=False)
         self.stress_intensity = {
             'deep': {
                 'M_m': 0.953,
@@ -448,6 +586,7 @@ class BS7910_2013():
         # TODO Add contribution to global bending moment on cylinder at later date
 
         # TODO Convert Table M.7 into a xlsx
+        self._select_stress_intensity_solution(table_available=False)
         self.stress_intensity = {
             'deep': {
                 'M_m': 0.999,
@@ -661,48 +800,53 @@ class BS7910_2013():
         if self.flaw.location == 'embedded':
             a_over_B_dash = self.a / self.B_dash
 
+        # Every failed check is collected and raised before any stress
+        # intensity is evaluated; NaN ratios fail the comparisons (#3279 A72).
+        violations = []
         if a_over_B_flag:
             if (a_over_B >= a_over_B_range[0]) and (a_over_B <=
                                                     a_over_B_range[1]):
                 logging.info("a/B check acceptable")
             else:
-                logging.info(
-                    "flaw a/B, {} beyond code limits. Can not proceed further.".
-                    format(a_over_B))
+                violations.append("a/B = {} outside {}".format(
+                    a_over_B, a_over_B_range))
 
         if a_over_c_flag:
             if (a_over_c >= a_over_c_range[0]) and (a_over_c <=
                                                     a_over_c_range[1]):
                 logging.info("a/c check acceptable")
             else:
-                logging.info(
-                    "flaw a/c, {} beyond code limits. Can not proceed further.".
-                    format(a_over_c))
+                violations.append("a/c = {} outside {}".format(
+                    a_over_c, a_over_c_range))
 
         if B_over_ri_flag:
             if B_over_ri >= B_over_ri_range[0] and B_over_ri <= B_over_ri_range[
                     1]:
                 logging.info("B/ri check acceptable")
             else:
-                logging.info(
-                    "flaw B/ri, {} beyond code limits. Can not proceed further."
-                    .format(B_over_ri))
+                violations.append("B/ri = {} outside {}".format(
+                    B_over_ri, B_over_ri_range))
         if c_x_2_over_w_flag:
             if (c_x_2_over_w <= c_x_2_over_w_range[1]):
                 logging.info("2c/W check acceptable")
             else:
-                logging.info(
-                    "flaw 2c/W, {} beyond code limits. Can not proceed further."
-                    .format(c_x_2_over_w))
+                violations.append("2c/W = {} above {}".format(
+                    c_x_2_over_w, c_x_2_over_w_range[1]))
 
         if a_over_B_dash_flag:
             if self.stress_intensity_annex in ['Annex_M_4_3']:
                 if a_over_B_dash <= (0.625 * (a_over_c) + 0.6):
                     logging.info("2c/B_dash check acceptable")
                 else:
-                    logging.info(
-                        "flaw 2c/B_dash, {} beyond code limits. Can not proceed further."
-                        .format(a_over_B_dash))
+                    violations.append(
+                        "a/B_dash = {} above 0.625 * a/c + 0.6 = {}".format(
+                            a_over_B_dash, 0.625 * a_over_c + 0.6))
+
+        if violations:
+            raise ValueError(
+                "Flaw dimensions beyond code limits of {}; the flaw is not "
+                "assessed: {}".format(self.stress_intensity_annex,
+                                      "; ".join(violations)))
 
     def get_reference_stress_by_annex(self, reference_section):
         reference_function = getattr(
@@ -1031,8 +1175,10 @@ class BS7910_2013():
         # One unit lookup per run, not per histogram row (#4349).
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
-        # One unit lookup per run, not per histogram row (#4349).
-        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
+        _validate_histogram_demand(
+            histograms, component_index, f_o_s,
+            self.cfg.default['settings']['service_life']['solution_step'],
+            'service_life.solution_step')
         for c_index in range(0, len(self.cfg.default['settings']['c_array'])):
             self.flaw.dimensions['c'] = self.cfg.default['settings']['c_array'][
                 c_index]
@@ -1100,6 +1246,14 @@ class BS7910_2013():
                 self.get_flaw_fad_properties()
                 self.get_K_r_allowable()
 
+                if not (math.isfinite(self.K_r) and
+                        math.isfinite(self.K_r_allowable)):
+                    # NaN >= x is False, so a NaN K_r used to be saved as a
+                    # grown flaw (#3279 A76).
+                    raise ValueError(
+                        "FAD comparison not evaluated after {} years of "
+                        "growth: non-finite K_r={} or K_r_allowable={}".format(
+                            service_life, self.K_r, self.K_r_allowable))
                 if self.K_r >= self.K_r_allowable:
                     break
                 else:
@@ -1258,8 +1412,8 @@ class BS7910_2013():
         # One unit lookup per run, not per histogram row (#4349).
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
-        # One unit lookup per run, not per histogram row (#4349).
-        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
+        _validate_histogram_demand(histograms, component_index, f_o_s,
+                                   service_life, 'service life')
         for c in self.cfg.default['settings']['c_array']:
             self.approximate_flaw_growth_for_single_flaw_location_and_length_df = pd.DataFrame(
                 columns=self.cfg.default['settings']
@@ -1298,31 +1452,20 @@ class BS7910_2013():
                            self.K_r, self.L_r, self.K_r_allowable
                        ]
 
-            for df_index in range(
-                    0,
-                    len(self.
-                        approximate_flaw_growth_for_single_flaw_location_and_length_df
-                       ) - 1):
-                if self.approximate_flaw_growth_for_single_flaw_location_and_length_df.K_r[
-                        df_index] > self.approximate_flaw_growth_for_single_flaw_location_and_length_df.K_r_allowable[
-                            df_index]:
-                    a_end = self.approximate_flaw_growth_for_single_flaw_location_and_length_df.initial_flaw_depth[
-                        df_index]
-                    # a_nsteps = int((a_end - a_start) / a_step + 1)
-                    break
+            # Same selection as the unstable-limit sweep (#3279 A76): no
+            # wrap to the deepest row, no unchecked or NaN row, no swallowed
+            # IndexError.
+            last_passing, _ = _last_passing_fad_row(
+                self.approximate_flaw_growth_for_single_flaw_location_and_length_df,
+                'initial_flaw_depth')
 
             if self.cfg.default['settings']['save_detailed_results']:
                 self.approximate_flaw_growth_for_single_flaw_location_and_length_df.to_csv(
                     'results/len_{}.csv'.format(c))
 
-            try:
-                self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df.loc[
-                    len(self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df)] = \
-                self.approximate_flaw_growth_for_single_flaw_location_and_length_df.iloc[df_index-1]
-            except:
-                print(
-                    "IndexError: single positional indexer is out-of-bounds for df_index: {}"
-                    .format(df_index))
+            self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df.loc[
+                len(self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df)] = \
+                self.approximate_flaw_growth_for_single_flaw_location_and_length_df.iloc[last_passing]
 
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ... COMPLETE"

@@ -28,7 +28,7 @@ def components(monkeypatch):
 
 
 def test_disabled_check_warns_without_initializing_components(components):
-    """A disabled check gives NOT_EVALUATED and returns the original config."""
+    """A disabled check gives NOT_EVALUATED and changes only the Result record."""
     cfg = {"default": {"Analysis": {"fracture_mechanics": {"flaw_limits": False}}}}
     original = deepcopy(cfg)
 
@@ -36,8 +36,27 @@ def test_disabled_check_warns_without_initializing_components(components):
         result = fracture_mechanics(cfg)
 
     assert result is cfg
+    record = cfg.pop("Result")["fracture_mechanics_check_status"]["flaw_limits"]
+    assert record["status"] == "NOT_EVALUATED"
     assert cfg == original
     components.assert_not_called()
+
+
+def test_a88_disabled_check_replaces_stale_result(components):
+    """#3279 A88: an earlier passing Result is not returned for a disabled check."""
+    cfg = {
+        "default": {"Analysis": {"fracture_mechanics": {"flaw_limits": False}}},
+        "Result": {"acceptable": True},
+    }
+
+    with pytest.warns(RuntimeWarning, match="NOT_EVALUATED"):
+        fracture_mechanics(cfg)
+
+    assert "acceptable" not in cfg["Result"]
+    record = cfg["Result"]["fracture_mechanics_check_status"]["flaw_limits"]
+    assert record["status"] == "NOT_EVALUATED"
+    assert "flaw_limits disabled" in record["reason"]
+    assert len(record["input_digest"]) == 64
 
 
 def test_disabled_check_does_not_import_components(monkeypatch):

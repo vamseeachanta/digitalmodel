@@ -13,18 +13,48 @@ from digitalmodel.well.tubulars.casing import collapse_pressure
 from ..common.update_deep import update_deep_dictionary
 
 
+SUPPORTED_LOAD_CONDITIONS = (
+    'internal_pressure',
+    'external_pressure',
+    'collapse_propagation',
+)
+
+
 class PipeCapacity(APIStd2RDCollapseInverse):
 
     def __init__(self, cfg):
         self.cfg = cfg
 
     def evaluate_pipe_wall(self):
-        if self.cfg['Outer_Pipe'] != None:
-            self.evaluate_load_conditions(pipe_flag='Outer_Pipe')
-        if self.cfg['Inner_Pipe'] != None:
-            self.evaluate_load_conditions(pipe_flag='Inner_Pipe')
+        pipes = [flag for flag in ('Outer_Pipe', 'Inner_Pipe')
+                 if self.cfg.get(flag) is not None]
+        if not pipes:
+            raise ValueError(
+                "no pipe to evaluate: Outer_Pipe and Inner_Pipe are both missing")
+        for pipe_flag in pipes:
+            self.evaluate_load_conditions(pipe_flag=pipe_flag)
+
+    def validate_load_conditions(self, pipe_flag):
+        """Refuse an empty check set or unsupported load condition (#3279 A80)."""
+        design = self.cfg.get('Design')
+        if not design:
+            raise ValueError(
+                f"no design conditions to evaluate for {pipe_flag}; pipe capacity "
+                "is not evaluated")
+        for load_condition_index, condition in enumerate(design):
+            if not condition.get('Code'):
+                raise ValueError(
+                    f"no design code given in load condition {load_condition_index} "
+                    f"for {pipe_flag}; pipe capacity is not evaluated")
+            load_condition = condition['Load Condition'][pipe_flag]
+            if load_condition not in SUPPORTED_LOAD_CONDITIONS:
+                raise ValueError(
+                    f"load condition {load_condition!r} in design condition "
+                    f"{load_condition_index} for {pipe_flag} is not supported; "
+                    f"expected one of {SUPPORTED_LOAD_CONDITIONS}")
 
     def evaluate_load_conditions(self, pipe_flag):
+        self.validate_load_conditions(pipe_flag)
         for load_condition_index in range(0, len(self.cfg['Design'])):
             for code_index in range(
                     0, len(self.cfg['Design'][load_condition_index]['Code'])):
@@ -58,7 +88,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      specification_code,
                                      thickness,
                                      load_condition,
-                                     custom_tag='Zero Corrosion Allowance')
+                                     custom_tag='Zero Corrosion Allowance',
+                                     load_condition_index=load_condition_index)
 
         thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
             pipe_flag]['Geometry']['Corrosion_Allowance']
@@ -73,7 +104,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
-            custom_tag='With Corrosion Allowance')
+            custom_tag='With Corrosion Allowance',
+            load_condition_index=load_condition_index)
 
     def collapse_propagation(self, pipe_flag, specification_code,
                              load_condition_index):
@@ -89,7 +121,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      specification_code,
                                      thickness,
                                      load_condition,
-                                     custom_tag='Zero Corrosion Allowance')
+                                     custom_tag='Zero Corrosion Allowance',
+                                     load_condition_index=load_condition_index)
 
         thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
             pipe_flag]['Geometry']['Corrosion_Allowance']
@@ -104,7 +137,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
-            custom_tag='With Corrosion Allowance')
+            custom_tag='With Corrosion Allowance',
+            load_condition_index=load_condition_index)
 
     def external_pressure(self, pipe_flag, specification_code,
                           load_condition_index):
@@ -120,7 +154,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                                      specification_code,
                                      thickness,
                                      load_condition,
-                                     custom_tag='Zero Corrosion Allowance')
+                                     custom_tag='Zero Corrosion Allowance',
+                                     load_condition_index=load_condition_index)
 
         thickness = self.cfg[pipe_flag]['Geometry']['Design_WT'] - self.cfg[
             pipe_flag]['Geometry']['Corrosion_Allowance']
@@ -135,53 +170,70 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             specification_code,
             thickness,
             load_condition,
-            custom_tag='With Corrosion Allowance')
+            custom_tag='With Corrosion Allowance',
+            load_condition_index=load_condition_index)
 
     def update_pressure_results(self, minimum_thickness, pipe_flag, pressure,
                                 specification_code, thickness, load_condition,
-                                custom_tag):
+                                custom_tag, *, load_condition_index):
+        """Record one design condition and recompute the governing result.
 
+        Each design condition is kept under ``by_design_condition`` (#3279 A83).
+        The top-level keys hold the governing values over all recorded conditions:
+        the largest minimum thickness and the smallest maximum pressure, compared
+        unrounded. ``governing_design_condition`` names the condition for each.
+        """
+        for name, value in (('minimum_thickness', minimum_thickness),
+                            ('pressure', pressure), ('thickness', thickness)):
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"{name} for {pipe_flag} {load_condition} {specification_code} "
+                    f"({custom_tag}, design condition {load_condition_index}) must be "
+                    f"finite, got {value}")
+
+        result = self.cfg.setdefault('Result', {}).setdefault(pipe_flag, {}) \
+            .setdefault(load_condition, {}).setdefault(specification_code, {})
+        per_condition = result.setdefault('by_design_condition', {})
+        for index, record in per_condition.items():
+            recorded = record.get('thickness', {}).get(custom_tag)
+            if index != load_condition_index and recorded is not None \
+                    and recorded != thickness:
+                raise ValueError(
+                    f"evaluated wall {thickness} for design condition "
+                    f"{load_condition_index} differs from wall {recorded} of design "
+                    f"condition {index} ({custom_tag}); no governing result is formed")
         update_deep_dictionary(
-            self.cfg, {
-                "Result": {
-                    pipe_flag: {
-                        load_condition: {
-                            specification_code: {
-                                'thickness': {
-                                    custom_tag: thickness
-                                }
-                            }
-                        }
-                    }
+            per_condition, {
+                load_condition_index: {
+                    'thickness': {custom_tag: thickness},
+                    'Design_WT_Max_Pressure': {custom_tag: pressure},
+                    'minimum_thickness': {custom_tag: minimum_thickness},
                 }
             })
+
+        entries = [(index, record) for index, record in per_condition.items()
+                   if custom_tag in record.get('minimum_thickness', {})]
+        governing_thickness = max(
+            entries, key=lambda item: item[1]['minimum_thickness'][custom_tag])
+        governing_pressure = min(
+            entries, key=lambda item: item[1]['Design_WT_Max_Pressure'][custom_tag])
         update_deep_dictionary(
-            self.cfg, {
-                "Result": {
-                    pipe_flag: {
-                        load_condition: {
-                            specification_code: {
-                                'Design_WT_Max_Pressure': {
-                                    custom_tag: pressure
-                                }
-                            }
-                        }
+            result, {
+                'thickness': {custom_tag: thickness},
+                'Design_WT_Max_Pressure': {
+                    custom_tag:
+                    governing_pressure[1]['Design_WT_Max_Pressure'][custom_tag]
+                },
+                'minimum_thickness': {
+                    custom_tag:
+                    governing_thickness[1]['minimum_thickness'][custom_tag]
+                },
+                'governing_design_condition': {
+                    custom_tag: {
+                        'minimum_thickness': governing_thickness[0],
+                        'Design_WT_Max_Pressure': governing_pressure[0],
                     }
-                }
-            })
-        update_deep_dictionary(
-            self.cfg, {
-                "Result": {
-                    pipe_flag: {
-                        load_condition: {
-                            specification_code: {
-                                'minimum_thickness': {
-                                    custom_tag: minimum_thickness
-                                }
-                            }
-                        }
-                    }
-                }
+                },
             })
 
     def internal_pressure_specification_code_based_evaluation(
@@ -208,14 +260,15 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         if 'API RP 16Q-2017' in specification_code:
             api_rp_16q = API_RP_16Q(self.cfg)
             pressure = api_rp_16q.get_burst_pressure(pipe_flag,
-                                                     load_condition_index)
+                                                     load_condition_index,
+                                                     thickness)
             minimum_thickness = api_rp_16q.get_burst_minimum_thickness(
                 pipe_flag, load_condition_index)
 
         if '30 CFR Part 250' in specification_code:
             cfr_30_part_250 = CFR_30_Part_250(self.cfg)
             pressure = cfr_30_part_250.get_burst_pressure(
-                pipe_flag, load_condition_index)
+                pipe_flag, load_condition_index, thickness)
             minimum_thickness = cfr_30_part_250.get_burst_minimum_thickness(
                 pipe_flag, load_condition_index)
 
@@ -355,7 +408,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
         if 'API TR 5C3-2018' in specification_code:
             api_tr_5c3 = API_TR_5C3(self.cfg, pipe_flag, load_condition_index)
-            pressure = api_tr_5c3.get_collapse_pressure()
+            # Evaluated (possibly corrosion-reduced) wall, not cfg Design_WT (#3279 A81).
+            pressure = api_tr_5c3.get_collapse_pressure(thickness)
             minimum_thickness = api_tr_5c3.get_collapse_minimum_thickness()
 
         return minimum_thickness, pressure
@@ -612,9 +666,9 @@ class API_RP_16Q():
 
         return minimum_thickness
 
-    def get_burst_pressure(self, pipe_flag, load_condition_index):
+    def get_burst_pressure(self, pipe_flag, load_condition_index, thickness):
         vm = VonMises_Pipe(self.cfg, pipe_flag, load_condition_index)
-        pressure = vm.get_burst_pressure()
+        pressure = vm.get_burst_pressure(t=thickness)
 
         return pressure
 
@@ -954,11 +1008,10 @@ class CFR_30_Part_250():
 
         return minimum_thickness
 
-    def get_burst_pressure(self, pipe_flag, load_condition_index):
+    def get_burst_pressure(self, pipe_flag, load_condition_index, thickness):
         specification_code = self.specification_code
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
-        thickness = self.cfg[pipe_flag]['Geometry']['Design_WT']
         stress_hoop_allowable = self.cfg[pipe_flag]['Material']['SMYS'] \
                       *self.cfg['DesignFactors'][specification_code][load_condition]['Fd'] \
                       *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \

@@ -2,12 +2,16 @@
 
 import warnings
 
+from .common.run_status import check_record, input_digest
+
 
 def fracture_mechanics(cfg):
     """Run configured flaw checks, warning when they are NOT_EVALUATED.
 
-    With ``flaw_limits`` disabled, return the original configuration without
-    importing or initializing calculation components. No assessment is made.
+    With ``flaw_limits`` disabled, no calculation component is imported or
+    initialized. Any earlier ``Result`` is replaced by a NOT_EVALUATED record
+    bound to this run's input digest, so a stale outcome cannot be returned
+    as this run's assessment (#3279 A88).
     Enabled analysis retains its existing component sequence and return value.
     """
     if not cfg['default']['Analysis']['fracture_mechanics']['flaw_limits']:
@@ -18,6 +22,13 @@ def fracture_mechanics(cfg):
             RuntimeWarning,
             stacklevel=2,
         )
+        cfg['Result'] = {
+            'fracture_mechanics_check_status': {
+                'flaw_limits': check_record(
+                    'Analysis.fracture_mechanics.flaw_limits',
+                    'flaw limit', False, input_digest(cfg)),
+            }
+        }
         return cfg
 
     from datetime import datetime
