@@ -12,6 +12,11 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Any
 
+try:
+    from .manifest import category_and_name, load_manifest
+except ImportError:  # run as a script from this folder
+    from manifest import category_and_name, load_manifest
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
@@ -39,36 +44,24 @@ class DownloadedExamplesIntegrator:
         analyses = []
         
         # Load the download manifest
-        manifest_file = self.metadata_dir / "complete_manifest.json"
-        if manifest_file.exists():
-            with open(manifest_file, 'r') as f:
-                manifest = json.load(f)
-        else:
-            logger.error(f"Manifest file not found: {manifest_file}")
+        manifest = load_manifest(self.metadata_dir)
+        if not manifest['examples']:
+            logger.error(f"No downloaded examples recorded in {self.metadata_dir}")
             return analyses
         
         # Process examples from the manifest
         for example_name, example_info in manifest.get('examples', {}).items():
-            # Parse category from the path (format: category/filename)
-            if '/' in example_name:
-                category, filename = example_name.split('/', 1)
-            else:
-                category = 'unknown'
-                filename = example_name
+            category, filename = category_and_name(example_name, example_info)
             
-            # Get category title from letter_categories if available
-            category_title = 'Unknown'
-            if 'letter_categories' in manifest:
-                for letter, cat_info in manifest['letter_categories'].items():
-                    if letter == category:
-                        category_title = cat_info.get('title', 'Unknown')
-                        break
+            # The ZIP file of a category states its description
+            zip_info = manifest['zip_files'].get(example_info.get('zip_file')) or {}
+            category_title = zip_info.get('description') or 'Unknown'
             
             # Create file info from example info
             file_info = {
                 'name': filename,
-                'size': example_info.get('size', 0),
-                'checksum': example_info.get('checksum', '')
+                'size': example_info.get('size'),
+                'checksum': example_info.get('checksum')
             }
             
             analysis = self._analyze_example_file(
@@ -94,7 +87,7 @@ class DownloadedExamplesIntegrator:
                 'category': category,
                 'category_title': category_title,
                 'file_type': file_path.suffix.lower(),
-                'size_bytes': file_info.get('size', 0),
+                'size_bytes': file_info.get('size'),
                 'source': f"Orcina Examples Portal - Category {category.upper()}"
             },
             'components': self._infer_components(file_info['name'], category_title),

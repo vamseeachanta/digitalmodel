@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.solvers.orcaflex.model_merge import merge_include
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import (
     ModularToSingleConverter,
 )
@@ -72,28 +73,28 @@ class TestModularToSingleConverter:
         """Deep merge recursively merges nested dicts."""
         base = {"A": {"x": 1, "y": 2}}
         override = {"A": {"y": 3, "z": 4}}
-        result = ModularToSingleConverter._deep_merge(base, override)
+        result = merge_include(base, override)
         assert result == {"A": {"x": 1, "y": 3, "z": 4}}
 
     def test_deep_merge_lists_concatenate(self):
         """Deep merge concatenates lists."""
         base = {"items": [1, 2]}
         override = {"items": [3, 4]}
-        result = ModularToSingleConverter._deep_merge(base, override)
+        result = merge_include(base, override)
         assert result == {"items": [1, 2, 3, 4]}
 
     def test_deep_merge_override_non_dict(self):
         """Non-dict values are replaced by override."""
         base = {"key": "old"}
         override = {"key": "new"}
-        result = ModularToSingleConverter._deep_merge(base, override)
+        result = merge_include(base, override)
         assert result == {"key": "new"}
 
     def test_deep_merge_adds_new_keys(self):
         """New keys from override are added."""
         base = {"a": 1}
         override = {"b": 2}
-        result = ModularToSingleConverter._deep_merge(base, override)
+        result = merge_include(base, override)
         assert result == {"a": 1, "b": 2}
 
     def test_missing_include_warns(self, tmp_path: Path):
@@ -108,7 +109,8 @@ class TestModularToSingleConverter:
         converter = ModularToSingleConverter()
         report = converter.convert(source=master, target=output)
 
-        assert report.success  # Still succeeds with warnings
+        assert not report.success  # the model is incomplete (#4962)
+        assert not output.exists()
         assert any("not found" in w for w in report.warnings)
 
     def test_convert_real_a01_modular(
@@ -305,10 +307,10 @@ class TestModularToSingleConverter:
         report = ModularToSingleConverter().convert(
             source=master, target=output
         )
-        assert report.success
+        assert not report.success  # incomplete model (#4962)
         assert any("not found" in w for w in report.warnings)
 
-        with open(output) as f:
-            data = yaml.safe_load(f)
-        # Master content still preserved
+        assert not output.exists()
+        # Master content still preserved in the merge
+        data = ModularToSingleConverter().merge_to_dict(master)
         assert data["General"]["StageDuration"] == [8, 16]

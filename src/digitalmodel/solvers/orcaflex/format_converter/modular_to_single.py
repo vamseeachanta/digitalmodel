@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.common import fast_yaml
+from ..model_merge import merge_include
 from ..yaml_utils import orcaflex_dump, orcaflex_load
 from .protocols import ConversionReport
 
@@ -73,7 +74,19 @@ class ModularToSingleConverter:
             warnings.append("No includefile directives found in master.yml")
 
         # Merge master content and all includes
-        merged = self._merge_master(master, master_data, warnings)
+        include_warnings: list[str] = []
+        merged = self._merge_master(master, master_data, include_warnings)
+        warnings += include_warnings
+        if include_warnings:
+            # A model without all its includes is not the model (#4962)
+            return ConversionReport(
+                success=False,
+                source_format="modular",
+                target_format="single",
+                source_path=master,
+                target_path=tgt,
+                warnings=warnings,
+            )
 
         # Write output with preserved header
         header = "\n".join(header_lines) if header_lines else None
@@ -129,16 +142,16 @@ class ModularToSingleConverter:
                         master, item["includefile"], warnings
                     )
                     if inc_data is not None:
-                        merged = self._deep_merge(merged, inc_data)
+                        merged = merge_include(merged, inc_data)
                 else:
                     # Hybrid list item carrying inline sections
-                    merged = self._deep_merge(merged, item)
+                    merged = merge_include(merged, item)
         elif isinstance(master_data, dict):
             for key, value in master_data.items():
                 if key == "includefile" and isinstance(value, str):
                     inc_data = self._load_include(master, value, warnings)
                     if inc_data is not None:
-                        merged = self._deep_merge(merged, inc_data)
+                        merged = merge_include(merged, inc_data)
                 elif isinstance(value, dict) and isinstance(
                     value.get("includefile"), str
                 ):
@@ -156,10 +169,10 @@ class ModularToSingleConverter:
                             inc_data[key], dict
                         ):
                             inc_data = inc_data[key]
-                        section = self._deep_merge(section, inc_data)
-                    merged = self._deep_merge(merged, {key: section})
+                        section = merge_include(section, inc_data)
+                    merged = merge_include(merged, {key: section})
                 else:
-                    merged = self._deep_merge(merged, {key: value})
+                    merged = merge_include(merged, {key: value})
 
         return merged
 
@@ -210,29 +223,3 @@ class ModularToSingleConverter:
         if inc.is_absolute():
             return inc
         return (master_file.parent / inc).resolve()
-
-    @staticmethod
-    def _deep_merge(base: dict, override: dict) -> dict:
-        """Deep merge two dictionaries.
-
-        Rules:
-        - dict + dict -> recursive merge
-        - list + list -> concatenate
-        - otherwise -> override wins
-        """
-        result = base.copy()
-
-        for key, value in override.items():
-            if key in result:
-                if isinstance(result[key], dict) and isinstance(value, dict):
-                    result[key] = ModularToSingleConverter._deep_merge(
-                        result[key], value
-                    )
-                elif isinstance(result[key], list) and isinstance(value, list):
-                    result[key] = result[key] + value
-                else:
-                    result[key] = value
-            else:
-                result[key] = value
-
-        return result
