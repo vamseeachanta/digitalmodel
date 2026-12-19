@@ -3,8 +3,13 @@
 
 """Durable workflow: lifting lug / padeye strength screening.
 
-Checks a circular padeye (lifting lug) under a sling load against three
-governing failure modes, using AISC allowable-stress design:
+``design.standard`` selects the check, and the result is labelled with it:
+
+- ``AISC ASD`` (default): the three allowable-stress checks below.
+- ``DNVGL-ST-N001`` and ``DNV 2.7-3``: the code's own load factors, limits and
+  formulas, in :mod:`digitalmodel.lifting_lug.code_checks`.
+
+The AISC check covers three failure modes of a circular padeye:
 
 - Pin-hole bearing:        sigma_b = P / (d_pin * t)       <= 0.90 * Fy
 - Net-section tension:     sigma_t = P / (2 * t * (R - r)) <= 0.60 * Fy
@@ -12,10 +17,10 @@ governing failure modes, using AISC allowable-stress design:
 
 where t = main-plate thickness + 2 * cheek-plate thickness (total thickness at
 the hole), R = padeye outer radius (hole centre to loaded edge), r = hole
-radius, and P = static sling load x dynamic amplification x skew factor.
-
-References: AISC ASD allowable stresses (0.60/0.40/0.90 Fy);
-DNV-ST-0378 / DNV 2.7-3 (offshore lifting appliances — padeye design).
+radius, and P = static sling load x dynamic amplification x skew factor x
+consequence factor. AISC gives no lifting factors, so all of them are inputs.
+The consequence factor is required: DNVGL-ST-N001 (2016) Table 16-5 gives 1.30
+for lift points, and leaving it out can turn a fail into a pass (#5102).
 """
 
 from __future__ import annotations
@@ -26,6 +31,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.lifting_lug.code_checks import (
+    DNV_273,
+    G_M_S2,
+    N001,
+    NOT_CHECKED,
+    LoadFactor,
+    Padeye,
+    dnv_273_checks,
+    dnv_273_load_factors,
+    n001_checks,
+    n001_load_factors,
+)
 from digitalmodel.lifting_lug.mechanics import plate_demands_mpa
 from digitalmodel.orcaflex.installation_analysis import _SKL_BY_LEG_COUNT, _SKL_REFERENCE
 
@@ -33,6 +50,7 @@ from digitalmodel.orcaflex.installation_analysis import _SKL_BY_LEG_COUNT, _SKL_
 BEARING_FACTOR = 0.90
 TENSION_FACTOR = 0.60
 SHEAR_FACTOR = 0.40
+AISC = "AISC ASD"
 
 
 @dataclass
@@ -45,16 +63,21 @@ class LugCheck:
 
 
 def design_load_kn(
-    static_load_kn: float, dynamic_amplification: float, skew_factor: float
+    static_load_kn: float,
+    dynamic_amplification: float,
+    skew_factor: float,
+    consequence_factor: float = 1.0,
 ) -> float:
-    """Factored sling load P = static * DAF * skew."""
+    """Factored sling load P = static * DAF * skew * consequence."""
     if static_load_kn <= 0.0:
         raise ValueError("static_load_kN must be positive")
     if dynamic_amplification <= 0.0:
         raise ValueError("dynamic_amplification_factor must be positive")
     if skew_factor <= 0.0:
         raise ValueError("skew_load_factor must be positive")
-    return static_load_kn * dynamic_amplification * skew_factor
+    if not math.isfinite(consequence_factor) or consequence_factor < 1.0:
+        raise ValueError("consequence_factor must be finite and >= 1.0")
+    return static_load_kn * dynamic_amplification * skew_factor * consequence_factor
 
 
 def lug_checks(
@@ -106,9 +129,23 @@ def _check(name: str, demand: float, allowable: float) -> LugCheck:
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("lifting_lug") or {}
-    lug = settings["lug"]
-    load = settings["load"]
+    standard = (settings.get("design") or {}).get("standard", AISC)
+    runs = {AISC: _run_aisc, N001: _run_n001, DNV_273: _run_dnv_273}
+    if standard not in runs:
+        raise ValueError("design.standard must be one of " + ", ".join(runs))
+    payload = {**settings, **runs[standard](settings["lug"], settings["load"])}
+    governing = max(payload["checks"], key=lambda check: check["utilization"])
+    payload["governing_check"] = governing["name"]
+    payload["governing_utilization"] = governing["utilization"]
+    payload["summary_json"] = str(
+        _write_summary(cfg, settings.get("outputs", {}), payload)
+    )
+    cfg["lifting_lug"] = payload
+    cfg["screening_status"] = payload["screening_status"]
+    return cfg
 
+
+def _run_aisc(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
     if "skew_load_factor" not in load:
         raise ValueError("skew_load_factor is required; no implicit skew allowance")
     entered_skl = float(load["skew_load_factor"])
@@ -122,10 +159,23 @@ def router(cfg: dict) -> dict:
     minimum = _SKL_BY_LEG_COUNT.get(legs, 1.0)
     below_minimum = entered_skl < minimum
     governing_skl = max(entered_skl, minimum)
+    if load.get("consequence_factor") is None:
+        raise ValueError(
+            "consequence_factor is required; DNVGL-ST-N001 (2016) Table 16-5 gives "
+            "1.30 for lift points. Enter 1.0 only if static_load_kN already includes it"
+        )
+    consequence = float(load["consequence_factor"])
+    warnings = []
+    if load.get("dynamic_amplification_factor") is None:
+        warnings.append("dynamic_amplification_factor not given: 1.0 used, no dynamic allowance")
+    if consequence == 1.0:
+        warnings.append("consequence_factor is 1.0: no allowance for failure of the lift point")
+    dynamic = float(load.get("dynamic_amplification_factor") or 1.0)
     p_design = design_load_kn(
         static_load_kn=float(load["static_load_kN"]),
-        dynamic_amplification=float(load.get("dynamic_amplification_factor", 1.0)),
+        dynamic_amplification=dynamic,
         skew_factor=governing_skl,
+        consequence_factor=consequence,
     )
     total_thickness = float(lug["plate_thickness_mm"]) + 2.0 * float(
         lug.get("cheek_plate_thickness_mm", 0.0)
@@ -139,10 +189,16 @@ def router(cfg: dict) -> dict:
         yield_strength_mpa=float(lug["yield_strength_mpa"]),
     )
 
-    governing = max(checks, key=lambda c: c.utilization)
-    payload = {
-        **settings,
-        "standard": "AISC ASD / DNV-ST-0378",
+    return {
+        "standard": "AISC ASD allowable stresses; load factors as entered",
+        "load_factors": _factor_rows([
+            LoadFactor("dynamic", dynamic, "input" if
+                       load.get("dynamic_amplification_factor") is not None else "not given"),
+            LoadFactor("skew", governing_skl, "input, or the leg-count minimum if higher"),
+            LoadFactor("consequence", consequence, "input"),
+        ]),
+        "warnings": warnings,
+        "not_checked": list(NOT_CHECKED),
         "design_load_kN": p_design,
         "skew_load_factor_input": entered_skl,
         "skew_load_factor": governing_skl,
@@ -152,16 +208,83 @@ def router(cfg: dict) -> dict:
                                             else "No tabulated leg-count minimum; explicit factor required"),
         "total_thickness_mm": total_thickness,
         "checks": [asdict(c) for c in checks],
-        "governing_check": governing.name,
-        "governing_utilization": governing.utilization,
         "screening_status": "pass" if all(c.passes for c in checks) and not below_minimum else "fail",
     }
-    payload["summary_json"] = str(
-        _write_summary(cfg, settings.get("outputs", {}), payload)
+
+
+def _run_n001(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
+    _refuse(load, N001, {
+        "dynamic_amplification_factor": "the 1.3 load factor goes with the Table 16-1 "
+        "factor; an analysed factor needs the ULS-a and ULS-b cases, which are not run",
+        "consequence_factor": "1.30 is applied from Table 16-5",
+    })
+    factors = n001_load_factors(
+        _need(load, "static_hook_load_t"), _need(load, "location", str),
+        _need(load, "skew_load_factor"),
     )
-    cfg["lifting_lug"] = payload
-    cfg["screening_status"] = payload["screening_status"]
-    return cfg
+    design_load = _need(load, "static_load_kN") * math.prod(f.value for f in factors)
+    checks = n001_checks(_padeye(lug), design_load, _need(lug, "padeye_use", str))
+    return _code_result("DNVGL-ST-N001 (2016-06), LRFD, 16.8 and Appendix P.2",
+                        factors, design_load, checks)
+
+
+def _run_dnv_273(lug: dict[str, Any], load: dict[str, Any]) -> dict[str, Any]:
+    _refuse(load, DNV_273, {
+        "static_load_kN": "the load is worked from gross_mass_t",
+        "dynamic_amplification_factor": "it is inside the Table 3-4 design factor",
+        "consequence_factor": "3.5.4 has its own lift point factor",
+    })
+    mass_t = _need(load, "gross_mass_t")
+    factors = dnv_273_load_factors(
+        mass_t, _need(load, "operational_class", str), load.get("num_slings", 1),
+        load.get("skew_load_factor"), load.get("most_loaded_share"),
+        load.get("sling_angle_deg"),
+    )
+    design_load = mass_t * G_M_S2 * math.prod(f.value for f in factors)
+    return _code_result("DNV 2.7-3 (2011-05), 3.5 and Appendix A", factors, design_load,
+                        dnv_273_checks(_padeye(lug), design_load))
+
+
+def _code_result(standard: str, factors: list[LoadFactor], design_load: float,
+                 checks: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "standard": standard,
+        "load_factors": _factor_rows(factors),
+        "warnings": [],
+        "not_checked": list(NOT_CHECKED),
+        "design_load_kN": design_load,
+        "checks": checks,
+        "screening_status": "pass" if all(check["passes"] for check in checks) else "fail",
+    }
+
+
+def _factor_rows(factors: list[LoadFactor]) -> list[dict[str, Any]]:
+    return [asdict(factor) for factor in factors]
+
+
+def _padeye(lug: dict[str, Any]) -> Padeye:
+    cheek_radius = lug.get("cheek_plate_radius_mm")
+    return Padeye(
+        plate_thickness_mm=_need(lug, "plate_thickness_mm"),
+        pin_diameter_mm=_need(lug, "pin_diameter_mm"),
+        hole_diameter_mm=_need(lug, "hole_diameter_mm"),
+        outer_radius_mm=_need(lug, "outer_radius_mm"),
+        yield_strength_mpa=_need(lug, "yield_strength_mpa"),
+        cheek_thickness_mm=float(lug.get("cheek_plate_thickness_mm", 0.0)),
+        cheek_radius_mm=None if cheek_radius is None else float(cheek_radius),
+    )
+
+
+def _need(source: dict[str, Any], name: str, kind: type = float) -> Any:
+    if source.get(name) is None or isinstance(source[name], bool):
+        raise ValueError(f"{name} is required")
+    return kind(source[name])
+
+
+def _refuse(load: dict[str, Any], standard: str, reasons: dict[str, str]) -> None:
+    for name, reason in reasons.items():
+        if load.get(name) is not None:
+            raise ValueError(f"{name} is not an input to {standard}: {reason}")
 
 
 def _write_summary(cfg: dict, output_cfg: dict, payload: dict[str, Any]) -> Path:

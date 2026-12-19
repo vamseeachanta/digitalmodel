@@ -140,6 +140,7 @@ paths = [
     "tests/legal/test_sanitize_s7_private_map.py",
     "tests/lifting_lug/test_assessment.py",
     "tests/lifting_lug/test_atlas_basis.py",
+    "tests/lifting_lug/test_code_checks.py",
     "tests/lifting_lug/test_mechanics.py",
     "tests/lifting_lug/test_mechanics_boundaries.py",
     "tests/lifting_lug/test_report.py",
