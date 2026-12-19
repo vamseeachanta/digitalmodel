@@ -1354,9 +1354,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         selection = result["selection"]["with_arrestors"]
         assert selection["selected_standard_label"] == "SCH 80"
         assert selection["selected_standard_wall_mm"] == pytest.approx(17.475)
-        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.910)
+        # DNV-OS-F101 (2013) Sec. 5 D401 Eq. 5.10 on t1 = 0.875 t - 3 mm,
+        # f_y = 0.96 SMYS, seamless alpha_fab 1.00, gamma_SC 1.14 ("Other"),
+        # gamma_m 1.15, p_e = 1025 x 9.81 x 1500 m = 15.083 MPa. An independent
+        # solve of Eq. 5.11 gives a minimum wall of 17.1015 mm, published
+        # rounded up as 17.102 mm, and 0.933426 at SCH 80 (#5206).
+        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(17.102)
         assert selection["governing_check"] == "DNV-ST-F101 collapse"
-        assert selection["governing_utilisation"] == pytest.approx(0.629046)
+        assert selection["governing_utilisation"] == pytest.approx(0.933426)
         arrestor = result["buckle_arrestor_sizing"]
         assert arrestor["arrestor_wall_mm"] == pytest.approx(25.5)
     elif workflow["id"] == "api579-pipe-ffs-b314":

@@ -205,6 +205,24 @@ def test_cache_matches_fresh_compute():
 
 
 @pytest.mark.unit
+def test_workflow_cache_copy_matches_example_cache():
+    """The durable workflow reads its own copy of the cache (#5206).
+
+    That copy fell behind the example cache when two wall-thickness changes
+    merged on different bases, and the workflow served stale API RP 1111
+    burst utilisations. The fresh-compute test above guards the example
+    cache; this test keeps the workflow copy identical to it.
+    """
+    workflow_cache = (
+        REPO_ROOT / "examples" / "workflows" / "wall-thickness-quickcheck"
+        / "data" / "quickcheck_cache.json"
+    )
+    assert json.loads(workflow_cache.read_text(encoding="utf-8")) == json.loads(
+        CACHE.read_text(encoding="utf-8")
+    )
+
+
+@pytest.mark.unit
 def test_from_cache_is_deterministic():
     """Two cache loads yield identical numbers."""
     module = _load_module()
