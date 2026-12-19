@@ -1,0 +1,2 @@
+- VIV screening: the stability parameter is now Ks = 2 mₑ δ/(ρD²) with δ = 2πζ (DNV-RP-C205, October 2010, Sec. 9.1.8). It was 4.935 times lower (#5193).
+- VIV screening: the default cross-flow lock-in band is reduced velocity 3 to 16 (DNV-RP-C205, October 2010, Sec. 9.1.7, low mass ratios such as risers and pipelines); it was 4 to 8. The amplitude curve still covers 4 to 8 only, so lock-in outside that interval reports no amplitude and cannot pass (#5193).

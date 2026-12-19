@@ -468,7 +468,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         rate = summary["screening_damage_rate_per_year"]
         assert rate > 0
         # Unrounded A/D in the damage path (#3283 V03).
-        assert rate == pytest.approx(0.09284600890335798)
+        assert rate == pytest.approx(0.08348797780543514)
         assert summary["screening_life_years"] == pytest.approx(1 / rate)
         assert set(results.columns) == {
             "mode", "f_n_Hz", "Vr_lo", "Vr_hi", "governing_Vr", "reynolds",
@@ -1114,7 +1114,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["allowable_span_m"] == pytest.approx(11.469134, rel=1e-6)
         assert result["span_utilization"] == pytest.approx(34.0 / 11.469134, rel=1e-6)
         assert "Sec. 2.3.3" in result["allowable_span_criterion"]
-        assert result["cf_stress_mpa"] == pytest.approx(97.942915033638)
+        # gamma_on_CF = 1.2, DNV-RP-F105 (2006) Table 2-2 (#5193); it was 1.3.
+        assert result["cf_stress_mpa"] == pytest.approx(99.00500614173939)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
         assert result["lateral_buckling_check"] == "Pass"
@@ -2064,7 +2065,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert res["standard"].startswith("DNV-RP-C205")
         assert res["lock_in"] is True and res["screening_pass"] is False
         assert res["critical_mode"] == 2
-        assert res["a_d_ratio"] == pytest.approx(0.9789, abs=1e-3)
+        assert res["a_d_ratio"] == pytest.approx(0.9617, abs=1e-3)
         assert res["fatigue_proxy"] > 0.0
     elif workflow["id"] == "ffs-campaign-demo":
         result = cfg["ffs_campaign"]

@@ -34,7 +34,7 @@ from typing import Any
 import pandas as pd
 
 from digitalmodel.orcaflex.viv_screening import (
-    CF_RESPONSE_VR_RANGE,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
     DECLARED_BEAM_INPUTS,
     DECLARED_SCREENING_INPUTS,
     BeamProperties,
@@ -53,6 +53,7 @@ M_EXP = 3.0
 # The public standards cited by the pure calc; surfaced as a provenance-liftable
 # `citations` sidecar and retained verbatim in results.json (redistribution-free).
 CITATIONS = [
+    {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2010-10", "section": "9.1.7-9.1.8"},
     {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2019", "section": "9"},
     {"code_id": "DNV-RP-F105", "publisher": "DNV", "revision": "2017", "section": "4-5"},
 ]
@@ -62,9 +63,12 @@ def screening_response(res) -> tuple[float | None, float | None]:
     """Largest A/D over the checked modes and its fatigue proxy.
 
     Shared with the publication replay, so both use the same unrounded Vr.
-    A stability failure has no established vibration response or proxy.
+    A stability failure has no established vibration response or proxy. Nor has a case
+    with a mode in the lock-in band but outside the range of the response curve.
     """
     if res.disposition == "unstable":
+        return None, None
+    if any(check["a_d_ratio"] is None for check in res.details):
         return None, None
     a_d = max(check["a_d_ratio"] for check in res.details)
     frequency = res.details[0]["vortex_shedding_freq_Hz"]
@@ -78,9 +82,10 @@ class VIVParametricScreeningWorkflow:
         params = cfg.get("viv_parametric_screening", {}) or {}
         _require_declared(params)
         vin = VIVScreeningInput(**params["input"])
-        if vin.lock_in_vr_range != CF_RESPONSE_VR_RANGE:
+        if vin.lock_in_vr_range != CF_LOCK_IN_VR_LOW_MASS_RATIO:
             raise ValueError(
-                f"lock_in_vr_range must be {CF_RESPONSE_VR_RANGE} for the cross-flow response model"
+                f"lock_in_vr_range must be {CF_LOCK_IN_VR_LOW_MASS_RATIO}, the DNV-RP-C205 "
+                "(2010) Sec. 9.1.7 band for risers and pipelines"
             )
         beam = BeamProperties(**params["beam"])
         n_modes = params.get("n_modes", 10)

@@ -108,10 +108,10 @@ def test_reduced_velocity_interval_hand_values(interval, expected_lock_in):
     assert result["cross_flow_lock_in"] is expected_lock_in
 
 
-def test_default_lock_in_band_is_preserved():
-    """Keep the existing default band; its endpoints include the hand value."""
+def test_default_lock_in_band_is_the_c205_band_for_risers():
+    """DNV-RP-C205 (October 2010) Sec. 9.1.7, low mass ratio."""
     viv_input = VIVScreeningInput(outer_diameter=2.0, current_speed=12.0)
-    assert viv_input.lock_in_vr_range == (4.0, 8.0)
+    assert viv_input.lock_in_vr_range == (3.0, 16.0)
     result = viv_input.check_reduced_velocity(natural_freq=1.0)
     assert result["reduced_velocity"] == 6.0
     assert result["cross_flow_lock_in"] is True

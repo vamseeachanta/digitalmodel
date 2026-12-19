@@ -58,9 +58,30 @@ class TestVIVScreeningInput:
         assert f_vs == pytest.approx(viv.st * 1.0 / 0.5)
 
     def test_stability_parameter(self):
-        """Ks = 2 * m* * zeta."""
-        viv = VIVScreeningInput(mass_ratio=2.0, damping_ratio=0.02)
-        assert viv.stability_parameter == pytest.approx(0.08)
+        """Ks = 2 m_e delta / (rho D^2), delta = 2 pi zeta: DNV-RP-C205 (2010) 9.1.8."""
+        viv = VIVScreeningInput(mass_ratio=3.166, damping_ratio=0.015)
+        rho, diameter = 1025.0, 0.5
+        mass = 3.166 * rho * math.pi * diameter**2 / 4
+        expected = 2 * mass * (2 * math.pi * 0.015) / (rho * diameter**2)
+        assert viv.stability_parameter == pytest.approx(expected)
+        assert viv.stability_parameter == pytest.approx(0.469, abs=5e-4)  # #5193 reference case
+
+    @pytest.mark.parametrize("vr, locked", [
+        (2.99, False), (3.01, True), (3.9, True), (6.0, True), (12.0, True), (15.99, True), (16.1, False)])
+    def test_cross_flow_band_for_risers_and_pipelines(self, vr, locked):
+        """DNV-RP-C205 (2010) 9.1.7: 3 < V_R < 16 for low mass ratios."""
+        viv = VIVScreeningInput(current_speed=vr, outer_diameter=1.0)
+        assert viv.check_reduced_velocity(1.0)["cross_flow_lock_in"] is locked
+
+    def test_lock_in_outside_the_response_curve_has_no_amplitude(self):
+        """The curve covers 4 to 8. Elsewhere in the band A/D is not established, not zero."""
+        beam = BeamProperties()
+        speed = 12.0 * beam.natural_frequency(1) * 0.273
+        result = viv_screening(VIVScreeningInput(current_speed=speed), beam, n_modes=1)
+        assert result.screening_pass is False
+        assert result.critical_mode == 1
+        assert result.details[0]["cross_flow_lock_in"] is True
+        assert result.details[0]["a_d_ratio"] is None
 
     def test_check_reduced_velocity(self):
         """Reduced velocity check should return correct fields."""

@@ -295,12 +295,12 @@ def test_in_line_coverage_uses_the_factored_onset(tmp_path):
 
 
 @pytest.mark.parametrize("vr", [3.6, 3.99])
-def test_mode_between_the_two_bands_does_not_pass(tmp_path, vr):
-    # Mode 2 is at a quarter of V_R, below 1, so no mode is flagged in either band.
+def test_lock_in_below_the_response_curve_does_not_pass(tmp_path, vr):
+    # DNV-RP-C205 (2010) 9.1.7 locks in from 3; the amplitude curve starts at 4 (#5193).
     result = run(tmp_path, case(speed_for_vr(vr), n_modes=2))
-    assert result["lock_in_modes"] == []
+    assert result["lock_in_modes"] == [1]
     assert result["screening_status"] == "escalate"
-    assert "T8" in result["escalation"]["reason"]
+    assert "T7" in result["escalation"]["reason"]
     beam = BeamProperties(length=LENGTH, outer_diameter=OD, inner_diameter=ID, youngs_modulus=E,
                           mass_per_length=MASS, effective_tension=0.0)
     core = viv_screening(VIVScreeningInput(outer_diameter=OD, current_speed=speed_for_vr(vr)), beam, 2)

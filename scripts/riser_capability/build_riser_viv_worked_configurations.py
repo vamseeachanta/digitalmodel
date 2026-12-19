@@ -112,7 +112,7 @@ def reference_modes(settings):
         ratio = ei * wave_number**2 / tension
         beam = math.hypot(string, wave_number**2 * math.sqrt(ei / mass) / (2 * math.pi))
         scale = beam * diameter
-        cf = minimum <= 8 * scale and maximum >= 4 * scale
+        cf = minimum <= 16 * scale and maximum >= 3 * scale
         il = minimum <= 3.5 * scale and maximum >= scale
         yield {"mode": n, "string_Hz": string, "bending_ratio": ratio, "f_n_Hz": beam,
                "Vr_lo": minimum / scale, "Vr_hi": maximum / scale, "cf_lock_in": cf, "il_lock_in": il}
@@ -173,8 +173,8 @@ def change(value, base):
 
 def build_results():
     data = {"tier": "SCREEN", "criteria": {
-        "lock_in": f"Vr envelope intersects CF [4, 8] or IL [1, 3.5] inclusive, {WORKFLOW}:23-24,69-90",
-        "escalation": f"{WORKFLOW}:119-144, per run, shared by all its modes",
+        "lock_in": f"Vr envelope intersects CF [3, 16] or IL [1, 3.5] inclusive, {WORKFLOW}:23-24,101-107,131-144",
+        "escalation": f"{WORKFLOW}:181-216, per run, shared by all its modes",
         "pinned_beam": f"Frequencies and Vr agree within {REL_TOL:g} relative (assumed CSV allowance), flags exact",
         "string": f"Assumed EI(nπ/L)²/T ≤ {BENDING_LIMIT:.2f} and absolute frequency difference ≤ 5% relative to string",
         "sensitivity": "Assumed ±20% top tension (#3952), changes relative to the same profile at base tension",
@@ -322,6 +322,7 @@ With lock-in and no modal stress supplied, escalation is certain. Escalation alo
 | 3 | 2026-12-15 | Quantified the lower-span tension limitation with conditional static estimates and explicit added-mass assumptions. |
 | 4 | 2026-12-15 | Clarified the added-mass assumption and modal-coverage limit; selected vertical estimates by case identity. |
 | 5 | 2026-12-15 | Stated that decreasing tension raises locked-mode counts and required both vertical cases for the static estimates. |
+| 6 | 2026-12-19 | The cross-flow band is 3 to 16, from DNV-RP-C205 (October 2010) Sec. 9.1.7; it was 4 to 8. The stability parameter follows Sec. 9.1.8. More modes lock in (#5193). |
 
 ## Inputs and scope
 
@@ -354,10 +355,10 @@ to {PROFILES['slab'][-1][1]:.2f} m/s at {PROFILES['slab'][1][0]:.0%} of the span
 
 ## Criteria and independent comparisons
 
-The dimensionless reduced-velocity bands come from [`{WORKFLOW}:23-24`](../../../../{WORKFLOW}#L23-L24). A mode locks in when its Vr = U/(fₙD) interval intersects **[4, 8] cross-flow (CF)** or **[1, 3.5] in-line (IL)**, endpoints included ([lines 69–90](../../../../{WORKFLOW}#L69-L90)). A mode flagged in both directions counts once. These are implemented screening criteria. No independent standard limit is asserted.
+The dimensionless reduced-velocity bands come from [`{WORKFLOW}:23-24`](../../../../{WORKFLOW}#L23-L24). A mode locks in when its Vr = U/(fₙD) interval intersects **[3, 16] cross-flow (CF)** or **[1, 3.5] in-line (IL)**, endpoints included ([lines 131–144](../../../../{WORKFLOW}#L131-L144)). A mode flagged in both directions counts once. The cross-flow band is the one DNV-RP-C205 (October 2010) Sec. 9.1.7 gives for low mass ratios such as risers and pipelines. The in-line band is an implemented screening criterion.
 
-The [workflow escalation tests](../../../../{WORKFLOW}#L119-L144) are T1 for lock-in without modal stress, T2 for cross-flow A/D > 0.8, T3 for at least three unique locked modes, T4 for last-mode Vr high ≥ 1 and T5 for Reynolds number outside [300, 10⁷]. The amplitude criterion uses the workflow's rounded A/D. The tests reconstruct it from the parabolic
-[response curve](../../../../src/digitalmodel/orcaflex/viv_screening.py#L352-L369) and check the reasons against
+The [workflow escalation tests](../../../../{WORKFLOW}#L181-L216) are T1 for lock-in without modal stress, T2 for cross-flow A/D > 0.8, T3 for at least three unique locked modes, T4 for last-mode Vr high ≥ 1, T5 for Reynolds number outside [300, 10⁷] and T7 for a cross-flow mode outside reduced velocities of 4 to 8, where the amplitude curve gives no response. The amplitude criterion uses the workflow's rounded A/D. The tests reconstruct it from the parabolic
+[response curve](../../../../src/digitalmodel/orcaflex/viv_screening.py#L483-L532) and check the reasons against
 the modal results. Physical response is not established because spatial forcing and modal stresses are absent.
 
 The builder runs `digitalmodel.viv_screening.workflow.router` using the repository's Python code.

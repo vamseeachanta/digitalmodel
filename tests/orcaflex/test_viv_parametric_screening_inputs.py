@@ -73,9 +73,10 @@ def test_workflow_rejects_band_unsupported_by_response_model(tmp_path, pinned_be
 
 @pytest.mark.parametrize(
     "reduced_velocity,damping_ratio,expected_amplitude",
-    [(6, 0.01, 0.9955), (5, 0.0, 0.75)],
+    # At V_R = 6: exp(-0.15 Ks) with Ks = pi^2 x 1.5 x 0.01 = 0.14804.
+    [(6, 0.01, 0.9780), (5, 0.0, 0.75)],
 )
-def test_workflow_accepts_explicit_response_band_and_integer_mode_count(
+def test_workflow_accepts_explicit_lock_in_band_and_integer_mode_count(
     tmp_path, pinned_beam_case, reduced_velocity, damping_ratio, expected_amplitude
 ):
     beam, frequency = pinned_beam_case
@@ -83,7 +84,7 @@ def test_workflow_accepts_explicit_response_band_and_integer_mode_count(
     result = run_screen(
         tmp_path,
         input={"current_speed": speed, "outer_diameter": 0.273,
-               "lock_in_vr_range": [4, 8], "damping_ratio": damping_ratio},
+               "lock_in_vr_range": [3, 16], "damping_ratio": damping_ratio},
         beam=beam, n_modes=1,
     )
     payload = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
