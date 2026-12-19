@@ -45,6 +45,72 @@ Table 1. Layers in the package and the existing modules they reuse.
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.
 
+## Cost bases
+
+The case file holds named cost bases. `reference` is the case as published
+(Table 2) and is the default; `quantities` builds more of the capital cost
+from quantities. Select one with `--cost-basis NAME` or
+`run(cfg, cost_basis=NAME)`; the stored result of the second is
+`examples/wind_energy/fixed_bottom_quantities_results.json`.
+
+```bash
+python -m digitalmodel.wind_energy --cost-basis quantities --out quantities.json
+```
+
+The `quantities` basis changes two items and keeps every other input:
+
+- Offshore substation: the NREL 2024 allowance (243 USD/kW) is replaced by
+  NREL ORBIT `OffshoreSubstationDesign` (orbit-nrel 1.3.1). For 600 MW it
+  gives one substation with three 230 MW transformers, a 2,941.5 t topside,
+  a 1,176.6 t substructure and a 411.8 t pile. Transformers, shunt reactors,
+  switchgear, topside structure and substructure are priced from these
+  quantities; the topside design lump sum (193.14 million USD per HVAC
+  substation in ORBIT's `common_costs.yaml`), the ancillary systems and the
+  land assembly factor remain allowances.
+- Installation port: the monthly port rate (2,498,449 USD per month) times
+  the months of the monopile and turbine campaigns (6.19 months), as ORBIT
+  `InstallPhase.port_costs` charges it.
+
+ORBIT rates are 2024 USD and take the same CPI factor (0.97135) to 2023 USD
+as the other ORBIT rates in the case.
+
+| Quantity | reference | quantities |
+|---|---|---|
+| Share of capital cost built from quantities | 28.9% | 30.5% |
+| Offshore substation | 243.0 USD/kW (allowance) | 468.0 USD/kW (138.8 from quantities) |
+| Installation port | not priced | 25.0 USD/kW |
+| Capital cost | 4,447 USD/kW | 4,754 USD/kW |
+| LCOE (fixed charge rate) | 107.3 USD/MWh | 112.4 USD/MWh |
+| LCOE (discounted cross-check) | 103.4 USD/MWh | 108.3 USD/MWh |
+
+Table 3. Reference and quantities cost bases, 2023 USD. Energy, foundation
+and installation quantities are the same in both.
+
+The rise in capital cost comes mainly from ORBIT's HVAC topside design lump
+sum, which alone (187.6 million USD in 2023 USD, 312.7 USD/kW) exceeds the
+whole NREL 2024 substation allowance (145.8 million USD). The quantities
+basis therefore does not reproduce the NREL substation figure; the
+difference is between two public NREL sources, not a result of the sizing.
+
+Items that keep an allowance, and the evidence a build-up still lacks:
+
+- Turbine (1,770 USD/kW): no public cost per unit of a turbine quantity in
+  the sources used; NREL and ORBIT give USD/kW only.
+- Scour protection (25 USD/kW): ORBIT computes the rock mass from the pile
+  diameter, but has no default rock rate; its example configurations use
+  40 USD/t with no price year.
+- Substation pile steel: ORBIT's `oss_pile_cost_rate` is 0 USD/t, so the
+  411.8 t of pile carry no cost in either basis.
+- Development and lease (290 USD/kW): ORBIT gives lump sums per project,
+  not quantities.
+- Onshore substation and grid works: not priced in either basis. ORBIT's
+  `ElectricalDesign` prices them per export cable, but needs its reactive
+  compensation calculation, which this package does not have.
+- Offshore substation installation and scour placement vessel days, crews
+  and marshalling: not simulated.
+- Soft costs (contingency, financing, insurance, commissioning,
+  decommissioning): fractions of hard cost in both bases.
+
 ## Validation
 
 - Horns Rev 1, 270 deg +/- 2.5 deg at 8 m/s (UpWind WP8, Riso-R-1765, Table 11):
@@ -70,7 +136,8 @@ Table 2. Reference case results against the NREL Cost of Wind Energy Review: 202
 Fatigue, soil capacity and pile driving, buckling, dynamic amplification,
 nonlinear (stream function) wave kinematics, tower and rotor dynamics (an
 aero-servo-elastic solver such as OpenFAST), substation design (an allowance
-is used), port and marshalling costs, long-term correction against a
+in the reference basis; ORBIT sizing in the quantities basis), marshalling
+costs, long-term correction against a
 reanalysis, atmospheric stability in the shear profile, and blockage.
 
 Notes: the Gaussian wake model uses root-sum-square superposition, as the

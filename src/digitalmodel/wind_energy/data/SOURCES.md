@@ -5,6 +5,18 @@
 | `ndbc_44008_2023_hourly.csv.gz` | NOAA National Data Buoy Center, station 44008 (Nantucket, 3 m discus buoy, 40.50 N 69.25 W, 73 m water depth), standard meteorological data 2023: https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz | United States Government work, public domain (https://www.weather.gov/disclaimer) | 17 Dec 2026 |
 | `iea15mw_power_ct.csv` | IEA Wind TCP Task 37, IEA-15-240-RWT, `Documentation/IEA-15-240-RWT_tabular.xlsx`, sheet "Rotor Performance", repository IEAWindTask37/IEA-15-240-RWT at commit 28ae083 | Apache-2.0 | 17 Dec 2026 |
 
+## Cost rates of the `quantities` cost basis
+
+NREL ORBIT, PyPI package orbit-nrel 1.3.1 (https://pypi.org/project/orbit-nrel/1.3.1/,
+wheel uploaded 21 Oct 2026, sha256
+721d4654e6d728ba99f472f1835e4339ccaf708755b173250c8ac7bbc4b08ce4, Apache-2.0),
+read 19 Dec 2026: `ORBIT/phases/design/oss_design.py` (substation sizing),
+`ORBIT/phases/install/install_phase.py` (port months),
+`ORBIT/core/defaults/common_costs.yaml` (rates, 2024 USD; CHANGELOG 1.2 states
+procurement year 2024). The rates sit in the case file under
+`cost_bases.quantities`. The package's monopile, transition piece, cable and
+vessel rates equal those the reference case cites from ORBIT commit ed8f76cb.
+
 ## Processing of the NDBC file
 
 - Missing value codes (99, 999, 9999) removed; missing fields stay empty.
