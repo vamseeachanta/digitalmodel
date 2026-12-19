@@ -31,6 +31,7 @@ standard tables work without it.
 | `stepped_hub` | sections [(diameter, length), ...], bore | base on z = 0 |
 | `padeye` | base_width, hole_height, thickness, hole_d, cheek_d, cheek_t | base on y = 0, plate centred on z = 0 |
 | `clamp_segment` | inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_d, n_bolts_per_lug | split on y = 0, body on y >= 0 |
+| `pipe_run` | od, points, bore, bend_radii | centreline through `points`; a bend radius per corner, 0 = mitre; ends cut square |
 
 Bolt holes on a circle straddle the +X axis: the first hole is at 180/n degrees.
 
