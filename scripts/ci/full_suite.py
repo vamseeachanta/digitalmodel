@@ -126,8 +126,17 @@ def command_run(args: argparse.Namespace) -> int:
 def node(case: ET.Element) -> tuple[str, str]:
     """File and node ID, without parameters, of a JUnit (xunit1) case."""
     name = case.get("file") or ""
+    classname = case.get("classname") or ""
     module = name.removesuffix(".py").replace("/", ".")
-    inner = (case.get("classname") or "").removeprefix(module).strip(".")
+    if not classname.startswith(module):
+        # The test function is defined outside its test file (a hypothesis state
+        # machine's runTest is in hypothesis/stateful.py): the class name holds the file.
+        parts = classname.split(".")
+        for end in range(len(parts), 0, -1):
+            if (ROOT / ("/".join(parts[:end]) + ".py")).is_file():
+                name, module = "/".join(parts[:end]) + ".py", ".".join(parts[:end])
+                break
+    inner = classname.removeprefix(module).strip(".")
     parts = [name, *[part for part in inner.split(".") if part], (case.get("name") or "").split("[", 1)[0]]
     return name, "::".join(parts)
 

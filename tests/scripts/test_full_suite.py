@@ -82,3 +82,11 @@ def test_refresh_lists_slow_functions_then_files_with_a_costly_fixture(tmp_path,
     full_suite.command_refresh(argparse.Namespace(junit=[second], limit=0.5, add=True))
     assert full_suite.read_list(full_suite.NIGHTLY_ONLY) == ["tests/test_a.py", "tests/test_b.py::test_p"]
     assert json.loads(full_suite.SECONDS.read_text(encoding="utf-8")) == {"tests/test_c.py": 0.4}
+
+
+def test_a_test_defined_outside_its_file_is_named_by_its_class():
+    """A hypothesis state machine's runTest is defined in hypothesis/stateful.py."""
+    from xml.etree import ElementTree as ET
+    case = ET.fromstring('<testcase file=".venv/lib/python3.12/site-packages/hypothesis/stateful.py" '
+                         'classname="tests.test_engine.TestEngineStatefulCase" name="runTest" time="4.2"/>')
+    assert full_suite.node(case) == ("tests/test_engine.py", "tests/test_engine.py::TestEngineStatefulCase::runTest")
