@@ -1,9 +1,16 @@
-"""Durable workflow for metallic mooring-line fatigue screening."""
+"""Durable workflow for metallic mooring-line fatigue screening.
+
+Chain and wire rope use the component curves in :mod:`.curves`
+(DNVGL-OS-E301 or API RP 2SK). A DNV-RP-C203 welded-detail class overstates
+chain life about 16 times, so it is refused unless the input states why it
+applies (``welded_detail_override``); the result then repeats that statement.
+"""
 
 from __future__ import annotations
 
 import csv
 import math
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +20,13 @@ import pandas as pd
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.rainflow import rainflow_count, stress_histogram
 from digitalmodel.fatigue.sn_curves import get_sn_curve
+from digitalmodel.mooring_fatigue.curves import (
+    CHAIN,
+    MOORING_CURVES,
+    STRESS_RANGE,
+    TENSION_RATIO,
+    orq_breaking_strength_kN,
+)
 from digitalmodel.riser_fatigue.validation import finite_number
 
 
@@ -24,20 +38,30 @@ LOAD_ROUTES = (
     "stress_history_MPa",
     "tension_history_kN",
 )
+STRESS_ROUTES = ("stress_range_bins", "stress_history_MPa")
 SYNTHETIC_MATERIALS = {"SYNTHETIC", "SYNTHETIC-ROPE", "POLYESTER", "NYLON", "HMPE"}
+
+
+@dataclass(frozen=True)
+class _LineCurve:
+    """One line's curve, the basis to report, and how kN becomes its variable."""
+
+    sn_curve: Any
+    basis: dict[str, Any]
+    load_variable: str = STRESS_RANGE
+    reference_strength_kN: float | None = None
 
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("mooring_fatigue") or {}
     design_life_years = _positive_float(settings, "design_life_years")
     dff = _positive_float(settings, "dff")
-    curve_name, environment = _curve_settings(settings)
-    sn_curve = get_sn_curve(curve_name, environment)
 
     rows: list[dict[str, Any]] = []
     summaries = []
     for line in _lines(settings):
-        line_rows, summary = _evaluate_line(line, sn_curve, design_life_years, dff)
+        curve = _line_curve(line, settings)
+        line_rows, summary = _evaluate_line(line, curve, design_life_years, dff)
         rows.extend(line_rows)
         summaries.append(summary)
 
@@ -50,7 +74,9 @@ def router(cfg: dict) -> dict:
     cfg["mooring_fatigue"] = {
         "design_life_years": design_life_years,
         "dff": dff,
-        "sn_curve": {"curve": curve_name, "environment": environment},
+        # Curve of the governing line; each line summary carries its own.
+        "sn_curve": {key: governing[key] for key in CURVE_KEYS},
+        "warnings": _warnings(summaries),
         "governing_line": governing["line_id"],
         "governing_damage": governing["total_damage"],
         "governing_fatigue_life_years": governing["fatigue_life_years"],
@@ -67,19 +93,19 @@ def router(cfg: dict) -> dict:
 
 def _evaluate_line(
     line: dict[str, Any],
-    sn_curve: Any,
+    curve: _LineCurve,
     design_life_years: float,
     dff: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     line_id = str(line.get("id", line.get("name", "line")))
     material = _material(line)
-    bins = _stress_bins(line)
-    damage_df = miner_damage(pd.DataFrame(bins), sn_curve)
+    bins = _load_bins(line, curve)
+    damage_df = miner_damage(pd.DataFrame(bins), curve.sn_curve)
     total_damage = float(damage_df.attrs["total_damage"])
     fatigue_life = _fatigue_life_years(design_life_years, total_damage)
     required_life = design_life_years * dff
     dff_margin = _safe_divide(fatigue_life, required_life)
-    rows = _damage_rows(line_id, material, bins, damage_df)
+    rows = _damage_rows(line_id, material, bins, damage_df, curve)
     summary = {
         "line_id": line_id,
         "material": material,
@@ -88,46 +114,57 @@ def _evaluate_line(
         "required_life_years": required_life,
         "dff_margin": dff_margin,
         "passes_dff": dff_margin >= 1.0,
+        **curve.basis,
     }
     return rows, summary
 
 
-def _stress_bins(line: dict[str, Any]) -> list[dict[str, float]]:
+def _load_bins(line: dict[str, Any], curve: _LineCurve) -> list[dict[str, float]]:
+    """Cycle bins in the curve's own load variable.
+
+    ``miner_damage`` reads that variable from a column it names
+    ``stress_range``; for an API RP 2SK curve the column holds a tension ratio.
+    """
     supplied = [route for route in LOAD_ROUTES if line.get(route) is not None]
     if len(supplied) > 1:
         raise ValueError(
             "mooring_fatigue line must use one load input, got " + ", ".join(supplied)
         )
-    if line.get("stress_range_bins") is not None:
-        bins = [_stress_bin_from_stress(item) for item in line["stress_range_bins"]]
-        return _require_bins(bins)
-    if line.get("tension_range_bins") is not None:
-        area_mm2 = _line_area_mm2(line)
-        bins = [
-            _stress_bin_from_tension(item, area_mm2)
-            for item in line["tension_range_bins"]
-        ]
-        return _require_bins(bins)
-    if line.get("stress_history_MPa") is not None:
-        return _require_bins(_history_bins(line["stress_history_MPa"], line))
-    if line.get("tension_history_kN") is not None:
-        area_mm2 = _line_area_mm2(line)
-        stress = [
-            float(value) * 1000.0 / area_mm2
-            for value in line["tension_history_kN"]
-        ]
-        return _require_bins(_history_bins(stress, line))
-    raise ValueError("mooring_fatigue line requires stress/tension bins or history")
+    if not supplied:
+        raise ValueError("mooring_fatigue line requires stress/tension bins or history")
+    route = supplied[0]
+    if route in STRESS_ROUTES and curve.load_variable != STRESS_RANGE:
+        raise ValueError(
+            f"mooring_fatigue {curve.basis['curve']} is a tension-ratio curve; "
+            "give tension_range_bins or tension_history_kN"
+        )
+    if route == "stress_range_bins":
+        bins = [_stress_bin_from_stress(item) for item in line[route]]
+    elif route == "stress_history_MPa":
+        bins = _history_bins(line[route], line)
+    else:
+        per_kN = _load_per_kN(line, curve)
+        if route == "tension_range_bins":
+            bins = [_load_bin_from_tension(item, per_kN) for item in line[route]]
+        else:
+            bins = _history_bins([float(value) * per_kN for value in line[route]], line)
+    return _require_bins(bins)
 
 
-def _stress_bin_from_tension(item: dict[str, Any], area_mm2: float) -> dict[str, float]:
+def _load_per_kN(line: dict[str, Any], curve: _LineCurve) -> float:
+    if curve.load_variable == TENSION_RATIO:
+        return 1.0 / curve.reference_strength_kN
+    return 1000.0 / _line_area_mm2(line)
+
+
+def _load_bin_from_tension(item: dict[str, Any], per_kN: float) -> dict[str, float]:
     tension_range_kN = _first_float(
         item,
         ("tension_range_kN", "range_kN", "range", "tension_range"),
         "tension_range_kN",
     )
     return {
-        "stress_range": tension_range_kN * 1000.0 / area_mm2,
+        "stress_range": tension_range_kN * per_kN,
         "cycles": _cycles(item),
         "tension_range_kN": tension_range_kN,
     }
@@ -170,16 +207,19 @@ def _damage_rows(
     material: str,
     bins: list[dict[str, float]],
     damage_df: pd.DataFrame,
+    curve: _LineCurve,
 ) -> list[dict[str, Any]]:
     rows = []
     for index, row in damage_df.iterrows():
+        load = float(row["stress_range"])
         rows.append(
             {
                 "line_id": line_id,
                 "material": material,
                 "bin_index": int(index),
                 "tension_range_kN": bins[index]["tension_range_kN"],
-                "stress_range_MPa": float(row["stress_range"]),
+                STRESS_RANGE: load if curve.load_variable == STRESS_RANGE else math.nan,
+                TENSION_RATIO: load if curve.load_variable == TENSION_RATIO else math.nan,
                 "cycles": float(row["cycles"]),
                 "allowable_cycles": float(row["allowable_cycles"]),
                 "damage": float(row["damage"]),
@@ -197,11 +237,107 @@ def _material(line: dict[str, Any]) -> str:
     return "STEEL-WIRE" if material == "STEEL_WIRE" else material
 
 
-def _curve_settings(settings: dict[str, Any]) -> tuple[str, str]:
-    curve = settings.get("sn_curve")
-    if not isinstance(curve, dict):
+CURVE_KEYS = (
+    "curve", "environment", "standard", "edition", "clause",
+    "reference_strength_kN", "mean_load_ratio", "welded_detail_override",
+)
+
+
+def _line_curve(line: dict[str, Any], settings: dict[str, Any]) -> _LineCurve:
+    """Resolve a line's curve; a line's own ``sn_curve`` replaces the shared one."""
+    given = line.get("sn_curve")
+    given = settings.get("sn_curve") if given is None else given
+    if not isinstance(given, dict):
         raise ValueError("mooring_fatigue sn_curve requires curve and environment")
-    return _required_text(curve, "curve"), _required_text(curve, "environment")
+    name = _required_text(given, "curve")
+    material = _material(line)
+    if name in MOORING_CURVES:
+        return _mooring_line_curve(line, given, name, material)
+    environment = _required_text(given, "environment")
+    sn_curve = get_sn_curve(name, environment)
+    if given.get("welded_detail_override") is None:
+        raise ValueError(
+            f"mooring_fatigue curve {name} is a DNV-RP-C203 welded-detail class, "
+            f"which is not valid for {material}: class D overstates studless chain "
+            f"life about 16 times. Use one of {_curves_for(material)}, or state in "
+            "sn_curve.welded_detail_override why the class applies"
+        )
+    return _LineCurve(sn_curve, _basis(
+        curve=name, environment=environment, standard="DNV-RP-C203", edition="2011-10",
+        clause="Table 2-3" if environment == "free_corrosion" else
+        "Table 2-2" if environment == "seawater_cp" else "Table 2-1",
+        welded_detail_override=_required_text(given, "welded_detail_override"),
+    ))
+
+
+def _mooring_line_curve(
+    line: dict[str, Any], given: dict[str, Any], name: str, material: str
+) -> _LineCurve:
+    curve = MOORING_CURVES[name]
+    if curve.material != material:
+        raise ValueError(
+            f"mooring_fatigue curve {name} is for {curve.material}, not {material}; "
+            f"use one of {_curves_for(material)}"
+        )
+    if given.get("environment") not in (None, curve.environment):
+        raise ValueError(
+            f"mooring_fatigue curve {name} applies to environment {curve.environment}"
+        )
+    strength = mean_load = None
+    if curve.load_variable == TENSION_RATIO:
+        strength = _reference_strength_kN(line, material)
+    if curve.log_k_mean_load is not None:
+        mean_load = _first_float(line, ("mean_load_ratio",), "mean_load_ratio")
+        if mean_load >= 1.0:
+            raise ValueError("mooring_fatigue mean_load_ratio must be below 1")
+        curve = curve.at_mean_load(mean_load)
+    return _LineCurve(
+        curve,
+        _basis(
+            curve=name, environment=curve.environment, standard=curve.standard,
+            edition=curve.edition, clause=curve.clause,
+            reference_strength_kN=strength, mean_load_ratio=mean_load,
+        ),
+        curve.load_variable,
+        strength,
+    )
+
+
+def _reference_strength_kN(line: dict[str, Any], material: str) -> float:
+    """Strength that API RP 2SK normalises by: ORQ for chain, the rope's for wire.
+
+    A chain's own breaking strength is refused: for R4 it makes life 2.2 times
+    too long.
+    """
+    if material != CHAIN:
+        return _first_float(line, ("breaking_strength_kN",), "breaking_strength_kN")
+    supplied = [key for key in ("orq_breaking_strength_kN", "diameter_mm")
+                if line.get(key) is not None]
+    if len(supplied) != 1:
+        raise ValueError(
+            "mooring_fatigue API-RP-2SK chain curves need exactly one of "
+            "orq_breaking_strength_kN or diameter_mm"
+        )
+    value = _first_float(line, (supplied[0],), supplied[0])
+    return orq_breaking_strength_kN(value) if supplied[0] == "diameter_mm" else value
+
+
+def _basis(**given: Any) -> dict[str, Any]:
+    return {key: given.get(key) for key in CURVE_KEYS}
+
+
+def _curves_for(material: str) -> str:
+    return ", ".join(c.curve_id for c in MOORING_CURVES.values() if c.material == material)
+
+
+def _warnings(summaries: list[dict[str, Any]]) -> list[str]:
+    return [
+        f"{item['line_id']}: {item['material']} checked on DNV-RP-C203 welded-detail "
+        f"class {item['curve']}, not a mooring curve. Stated reason: "
+        f"{item['welded_detail_override']}"
+        for item in summaries
+        if item["welded_detail_override"] is not None
+    ]
 
 
 def _required_text(source: dict[str, Any], name: str) -> str:

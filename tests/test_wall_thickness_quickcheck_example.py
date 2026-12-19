@@ -63,9 +63,9 @@ def test_headline_rule_selects_smallest_passing_standard_wall():
 
     # With the corrected DNV collapse solver (see
     # tests/test_wall_thickness_collapse_solver.py) and per-check load
-    # premises, the collapse-governed minimum is 14.91 mm; SCH 60 (14.27)
-    # just misses and SCH 80 (17.475 mm / 0.688 in) is the first passing
-    # standard wall. DNV collapse governs (U≈0.63).
+    # premises, the collapse-governed minimum is 17.10 mm on the minimum wall
+    # t1 (#5141), and SCH 80 (17.475 mm / 0.688 in) is the first passing
+    # standard wall. DNV collapse governs (U = 0.93).
     with_arrestors = payload["selection"]["with_arrestors"]
     selected_wall = with_arrestors["selected_standard_wall_mm"]
     assert selected_wall == pytest.approx(17.475, abs=0.01)
@@ -133,6 +133,41 @@ def test_buckle_arrestor_sizing_uses_selected_pipe_and_crossover_pressure():
     assert sizing["arrestor_length_m"] > 0.6
     assert sizing["governing_code"] == "DNV-ST-F101"
     assert sizing["crossover_pressure_mpa"] >= payload["external_pressure_mpa"]
+
+
+@pytest.mark.unit
+def test_buckle_arrestor_wall_passes_the_engine_propagation_check():
+    """The arrestor wall is the smallest 0.1 mm step the engine accepts.
+
+    Sec. 5 D501: t2 = D (p_e gamma_SC gamma_m / (35 alpha_U SMYS))^0.4
+    = 323.9 x (15.083 x 1.14 x 1.15 / (35 x 0.96 x 448))^0.4 = 22.79 mm, plus
+    3 mm corrosion allowance = 25.79 mm. The former 25.5 mm has U = 1.033.
+    """
+    module = _load_module()
+    sizing = module.run_from_cache()["buckle_arrestor_sizing"]
+    wall = sizing["arrestor_wall_mm"]
+    assert wall == pytest.approx(25.8)
+
+    def propagation(wall_mm):
+        codes = module.run_engine_point(wall_mm, digits=None)["codes"]
+        return max(
+            code["checks"][name]
+            for code in codes
+            for name in module.PROPAGATION_CHECKS[code["code_label"]]
+        )
+
+    assert propagation(wall) <= 1.0 < propagation(wall - 0.1)
+
+
+@pytest.mark.unit
+def test_workflow_cache_is_the_example_cache():
+    """The workflow bundles a copy of the example cache; both are rebuilt together."""
+    workflow_cache = (
+        REPO_ROOT / "examples/workflows/wall-thickness-quickcheck/data/quickcheck_cache.json"
+    )
+    assert json.loads(workflow_cache.read_text(encoding="utf-8")) == json.loads(
+        CACHE.read_text(encoding="utf-8")
+    )
 
 
 # ---------------------------------------------------------------------------

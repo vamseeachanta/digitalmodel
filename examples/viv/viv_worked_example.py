@@ -35,7 +35,7 @@ def main(out_dir: str = ".") -> None:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rows = sweep([0.05 * k for k in range(1, 31)])
-    with open(out / "viv_worked_example.csv", "w", newline="") as fh:
+    with open(out / "viv_worked_example.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["U_m_s", "Vr_CF", "A_CF_over_D", "A_IL_over_D", "CF_stress_MPa", "damage_per_year"])
         w.writerows(rows)

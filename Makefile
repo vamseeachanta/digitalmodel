@@ -1,6 +1,6 @@
 # MANDATORY: All operations use parallel processing where applicable
 
-.PHONY: all install install-test test lint format clean parallel-check
+.PHONY: all install install-test test fast-check lint format clean parallel-check
 
 TEST_ARGS ?= tests/ -x --tb=short -q
 
@@ -27,6 +27,16 @@ install-test:
 test:
 	@echo "Running tests..."
 	@uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest $(TEST_ARGS)
+
+
+# The pull request gate as .github/workflows/pr-fast.yml runs it: tests of the
+# modules touched since origin/main plus the smoke set in scripts/ci/smoke_tests.txt.
+FAST_GATE_AU ?= assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1
+
+fast-check:
+	@mkdir -p .fast-gate
+	@uv run --no-project --with pyyaml python scripts/ci/fast_gate.py select --pr --base origin/main --head HEAD --out .fast-gate/sel.json
+	@uv run --python 3.12 --no-sources --extra test --with '$(FAST_GATE_AU)' python scripts/ci/fast_gate.py run --enforce --selection .fast-gate/sel.json --junit .fast-gate/junit.xml --out .fast-gate/result.json
 
 lint:
 	@echo "Running linters..."
@@ -67,6 +77,13 @@ fast-check:
 	@mkdir -p reports/fast-gate
 	@uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr --base $(FAST_BASE) --head HEAD --out reports/fast-gate/selection.json
 	@uv run --python 3.12 --no-sources $$(python3 -c "import json; print(' '.join('--extra ' + e for e in json.load(open('reports/fast-gate/selection.json'))['extras']))") --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/fast_gate.py run --enforce --workers auto --selection reports/fast-gate/selection.json --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+
+# The whole suite in about two minutes on four cores (the nightly run adds the
+# tests listed in scripts/ci/nightly_only_tests.txt; FULL_ARGS=--all runs them too).
+.PHONY: full-check
+FULL_ARGS ?=
+full-check:
+	@uv run --python 3.12 --no-sources --extra test --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/full_suite.py run $(FULL_ARGS)
 
 check-register:
 	@python scripts/enforcement/check-engineering-register.py docs/ src/

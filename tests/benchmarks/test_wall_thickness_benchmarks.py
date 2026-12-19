@@ -51,7 +51,7 @@ def test_bench_wall_thickness_dnv(benchmark):
     u_burst, u_collapse = benchmark(_run_checks)
     assert u_burst == pytest.approx(_hand_burst_utilisation(), rel=1e-9)
     assert u_collapse == pytest.approx(_hand_collapse_utilisation(), rel=1e-6)
-    assert u_collapse == pytest.approx(0.34981, abs=5e-6)
+    assert u_collapse == pytest.approx(0.46240, abs=5e-6)  # 0.34981 before t1, alpha_U and Table 5-3 (#5141)
 
 
 _GAMMA = 1.138 * 1.15  # medium safety class gamma_SC x gamma_m, gamma_inc = 1
@@ -66,11 +66,14 @@ def _hand_burst_utilisation():
 
 
 def _hand_collapse_utilisation():
-    """Smallest positive root of (p - p_el)(p^2 - p_p^2) = p p_el p_p f0 D/t."""
-    D, t = 0.3239, 0.0159
+    """Smallest positive root of (p - p_el)(p^2 - p_p^2) = p p_el p_p f0 D/t1.
+
+    t1 = 0.875 t, f_y = 0.96 x 450 MPa and gamma_SC = 1.14 (DNV-OS-F101, 2013).
+    """
+    D, t = 0.3239, 0.0159 * 0.875
     p_el = 2 * 207e9 * (t / D) ** 3 / (1 - 0.3**2)
-    p_p = 2 * 450e6 * t / D
+    p_p = 2 * 0.96 * 450e6 * t / D
     coeff = p_el * p_p * 0.005 * D / t
     roots = np.roots([1.0, -p_el, -(p_p**2 + coeff), p_el * p_p**2])
     p_c = min(r.real for r in roots if abs(r.imag) < 1e-6 and r.real > 0)
-    return 10e6 / (p_c / _GAMMA)
+    return 10e6 / (p_c / (1.14 * 1.15))

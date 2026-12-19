@@ -49,8 +49,8 @@ Input: 273.100 mm OD, 12.700 mm wall, pinned-pinned span L = 45.000 m, seabed ga
 
 Table 3. Worked example, verified by `tests/subsea/viv_study/test_viv_worked_examples.py`.
 
-The computed fatigue life is 0.368 years at constant 0.5 m/s, and the span length 45.000 m is 4.48 times the allowable length of 10.036 m
-from the onset screening. Fatigue acceptance is not established, because a design
+The computed fatigue life is 0.368 years at constant 0.5 m/s, and the span length 45.000 m is 3.00 times the allowable length of 14.977 m
+from the in-line VIV screen (DNV-RP-F105, February 2006, Sec. 2.3.3). Fatigue acceptance is not established, because a design
 life requires a current-occurrence distribution rather than one constant speed.
 
 `examples/viv/viv_worked_example.py` sweeps current from 0.05 to 1.50 m/s and writes
@@ -62,7 +62,7 @@ response occurs only for 0.1-0.25 m/s.
 
 ## Validation status
 
-- Amplitude and stress formulae: pinned by hand calculation (11 tests).
+- Amplitude and stress formulae: pinned by hand calculation (12 tests).
 - S-N and damage: regression-pinned only; independent check against DNV-RP-C203
   tables is not established here.
 - Beyond V_r = 16 the implementation holds the A_CF plateau at 0.3 R_k; whether

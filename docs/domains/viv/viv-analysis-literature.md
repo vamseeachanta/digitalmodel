@@ -42,7 +42,7 @@ repository transcription does not record one for every clause.
 | Stability parameter | K_s = 4 pi m_e zeta_T / (rho D^2) | ref 1 | zeta_T is the total modal damping ratio |
 | Cross-flow lock-in | about 4 < V_r < 8 | refs 2, 5, 15 | Low mass-damping; the range widens with low m* |
 | Cross-flow amplitude (F105) | A_CF/D = f(V_r, K_s, alpha, KC) piecewise linear, peak 0.9 R_k at current-dominated flow | ref 1 Sec. 4.4 | Free spans, single mode, onset reduced by seabed proximity |
-| In-line amplitude (F105) | A_IL/D piecewise in V_r, peak 0.18 (1 - K_s/1.2) | ref 1 Sec. 4.3 | Free spans, K_s < 1.2 for response |
+| In-line amplitude (F105) | A_IL/D piecewise in V_r, peak A_1 = max(0.18 (1 - K_s/1.2), A_2), lower plateau A_2 = max(0.13 (1 - K_s/1.8), 0) | ref 1 Sec. 4.3 | Free spans; response is zero only for K_s >= 1.8 |
 | Miner damage | D = sum n_i / N_i | ref 3 | N_i from the S-N curve at the stress range S_i |
 | Stress range from amplitude | S = 2 E (D/2) (A) (n pi / L)^2 for pinned-pinned mode n | ref 5 | Single mode, constant curvature amplitude, screening level |
 

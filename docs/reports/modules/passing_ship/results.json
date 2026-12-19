@@ -1,0 +1,103 @@
+{
+  "areas_m2": {
+    "moored": 128.0,
+    "passing": 72.0
+  },
+  "inputs": {
+    "current_m_s": 0,
+    "density_kg_m3": 1025,
+    "doubled_speed_m_s": 8,
+    "finite_depth_m": 12,
+    "moored": {
+      "beam_m": 20,
+      "block_coefficient": 0.8,
+      "draft_m": 8,
+      "length_m": 160
+    },
+    "passing": {
+      "beam_m": 15,
+      "block_coefficient": 0.8,
+      "draft_m": 6,
+      "length_m": 120
+    },
+    "separation_m": 48,
+    "separation_sweep_m": [
+      48,
+      96,
+      192,
+      1600
+    ],
+    "speed_m_s": 4,
+    "stagger_m": [
+      0,
+      40
+    ]
+  },
+  "separation_sweep": [
+    {
+      "separation_m": 48,
+      "sway_n": 53739.52
+    },
+    {
+      "separation_m": 96,
+      "sway_n": 11190.61895
+    },
+    {
+      "separation_m": 192,
+      "sway_n": 1345.609201
+    },
+    {
+      "separation_m": 1600,
+      "sway_n": 0.391307
+    }
+  ],
+  "speed_doubling_sway_ratio": 4.0,
+  "stations": [
+    {
+      "calculator_deep": {
+        "surge_n": 0.0,
+        "sway_n": 53739.52,
+        "yaw_nm": 0.0
+      },
+      "calculator_finite": {
+        "surge_n": 0.0,
+        "sway_n": 53739.55211,
+        "yaw_nm": 0.0
+      },
+      "stagger_m": 0,
+      "wang_deep": {
+        "surge_n": 0.0,
+        "sway_n": 25658.73074,
+        "yaw_nm": 0.0
+      },
+      "wang_finite": {
+        "surge_n": 0.0,
+        "sway_n": 95198.67014,
+        "yaw_nm": 0.0
+      }
+    },
+    {
+      "calculator_deep": {
+        "surge_n": 30895.88441,
+        "sway_n": 26436.36719,
+        "yaw_nm": 393514.8771
+      },
+      "calculator_finite": {
+        "surge_n": 30895.90287,
+        "sway_n": 26436.38299,
+        "yaw_nm": 393515.1122
+      },
+      "stagger_m": 40,
+      "wang_deep": {
+        "surge_n": 7375.849086,
+        "sway_n": 12622.43554,
+        "yaw_nm": 1030472.171
+      },
+      "wang_finite": {
+        "surge_n": 35653.73252,
+        "sway_n": 50743.49908,
+        "yaw_nm": 3427532.957
+      }
+    }
+  ]
+}

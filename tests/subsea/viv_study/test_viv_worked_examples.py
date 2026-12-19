@@ -89,6 +89,13 @@ def test_fatigue_life_is_reciprocal_of_damage(case):
     assert r.damage_per_year == pytest.approx(2.7207, rel=1e-3)
 
 
+def test_allowable_length_quoted_in_the_method_document(case):
+    # In-line screen, F105 (2006) Sec. 2.3.3; 45 / 14.977 = 3.00
+    _, r = case
+    assert r.allowable_span_m == pytest.approx(14.977, abs=5e-4)
+    assert "Sec. 2.3.3" in r.allowable_span_criterion
+
+
 def test_no_response_below_onset():
     # U = 0.05 m/s gives Vr_CF = 0.75, below onset 2.31 and below IL onset 0.91
     _, r = _assess(0.05)

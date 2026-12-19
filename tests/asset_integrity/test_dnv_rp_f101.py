@@ -36,8 +36,9 @@ def test_hand_calc_golden():
     assert res.Q == pytest.approx(Q, rel=1e-12)
     assert res.d_over_t == pytest.approx(0.4, rel=1e-12)
     assert res.capacity_pressure_psi == pytest.approx(1334.1940092246919, rel=1e-12)
+    # Default Part B F = F1 x F2 = 0.9 x 0.72 (#5154).
     assert res.allowable_pressure_psi == pytest.approx(
-        0.72 * 1334.1940092246919, rel=1e-12
+        0.9 * 0.72 * 1334.1940092246919, rel=1e-12
     )
     assert res.method == "DNV-F101-AS"
 
@@ -155,8 +156,9 @@ def test_gamma_m_table_values():
     assert gamma_m_factor("medium", "absolute") == pytest.approx(0.88)
     assert gamma_m_factor("high", "absolute") == pytest.approx(0.82)
     assert gamma_m_factor("very high", "absolute") == pytest.approx(0.77)
-    # 'normal' is an alias for 'medium'
-    assert gamma_m_factor("normal", "absolute") == pytest.approx(0.88)
+    # 'normal' (the October 2010 class name) is refused (#5154)
+    with pytest.raises(ValueError, match="October 2010"):
+        gamma_m_factor("normal", "absolute")
     # legacy scalar default == Very-High class / absolute sizing
     assert gamma_m_factor() == pytest.approx(0.77)
 
@@ -351,7 +353,7 @@ def test_interacting_default_has_no_deprecation_warning():
         result = dnv_f101_interacting(
             D, T, [(0.0, 4.0, 0.20), (5.0, 4.0, 0.10)], SMTS
         )
-    assert result.details["usage_factor"] == 0.72
+    assert result.details["usage_factor"] == pytest.approx(0.648)
 
 
 @pytest.mark.parametrize("usage_factor", [0.72, 0.60])
@@ -370,17 +372,20 @@ def test_interacting_explicit_usage_factor_warns(usage_factor):
     )
 
 
-def test_interacting_default_equals_explicit_legacy_usage_factor():
+def test_interacting_default_applies_f1_times_f2():
+    """The colony default is Part B F1 x F2 = 0.9 x 0.72 (#5154)."""
     defects = [(0.0, 4.0, 0.20), (5.0, 4.0, 0.10)]
     default = dnv_f101_interacting(D, T, defects, SMTS, maop_psi=900.0)
     with pytest.warns(DeprecationWarning, match="usage_factor is a deprecated"):
         explicit = dnv_f101_interacting(
-            D, T, defects, SMTS, maop_psi=900.0, usage_factor=0.72
+            D, T, defects, SMTS, maop_psi=900.0, usage_factor=0.648
         )
-    assert default == explicit
-    assert default.details["usage_factor"] == 0.72
     assert default.allowable_pressure_psi == pytest.approx(
-        0.72 * 1356.4947867240112, rel=1e-10
+        explicit.allowable_pressure_psi, rel=1e-12
+    )
+    assert default.details["usage_factor"] == pytest.approx(0.648)
+    assert default.allowable_pressure_psi == pytest.approx(
+        0.648 * 1356.4947867240112, rel=1e-10
     )
 
 
@@ -467,4 +472,58 @@ def test_omitted_legacy_alias_does_not_warn():
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
         result = dnv_f101_single_defect(D, T, DEPTH, LEN, SMTS)
-    assert result.allowable_pressure_psi == pytest.approx(960.6196866417781, rel=1e-12)
+    # 0.9 x 0.72 x capacity (#5154); 960.62 psi with the former F = 0.72
+    assert result.allowable_pressure_psi == pytest.approx(
+        0.648 * 1334.1940092246919, rel=1e-12
+    )
+
+
+# ---------------------------------------------------------------------------
+# #5154: Part B default applies F1 = 0.9; edition named; 'normal' refused
+# ---------------------------------------------------------------------------
+def test_part_b_example6_october_2010():
+    """DNV-RP-F101 (October 2010) Appendix B, B.1.1 Example 6 (mm, N/mm2).
+
+    Inputs: D = 812.8 mm, t = 19.10 mm, SMTS = 530.9 N/mm2 (X65),
+    L = 203.2 mm, d = 13.4 mm.  Published: Q = 1.350, failure pressure
+    15.87 N/mm2, safe working pressure (0.9)(0.72)(15.87) = 10.28 N/mm2.
+    """
+    res = dnv_f101_single_defect(812.8, 19.10, 13.4, 203.2, 530.9)
+    assert res.Q == pytest.approx(1.350, abs=0.001)
+    assert res.capacity_pressure_psi == pytest.approx(15.87, abs=0.005)
+    assert res.allowable_pressure_psi == pytest.approx(10.28, abs=0.005)
+    assert res.details["total_usage_factor"] == pytest.approx(0.648)
+    assert res.details["modelling_factor"] == 0.9
+    assert res.details["operational_usage_factor"] == 0.72
+    assert res.details["operational_usage_factor_basis"].startswith("default")
+    assert "October 2010" in res.details["part_b_basis"]
+
+
+def test_part_b_default_equals_explicit_f1_f2_issue_case():
+    """Issue #5154 case: 508 x 22.2 mm, SMTS 531 MPa, d 8.88 mm, L 200 mm.
+
+    Part B with F2 = 0.72 gives 26.06 MPa; the former default gave 28.96 MPa.
+    """
+    default = dnv_f101_single_defect(508.0, 22.2, 8.88, 200.0, 531.0)
+    explicit = dnv_f101_single_defect(
+        508.0, 22.2, 8.88, 200.0, 531.0,
+        modelling_factor=0.9, operational_usage_factor=0.72,
+    )
+    assert default.allowable_pressure_psi == pytest.approx(26.06, abs=0.005)
+    assert default.allowable_pressure_psi == pytest.approx(
+        explicit.allowable_pressure_psi, rel=1e-12
+    )
+    assert explicit.details["operational_usage_factor_basis"] == "given"
+    assert default.capacity_pressure_psi * 0.72 == pytest.approx(28.96, abs=0.005)
+
+
+def test_psf_result_names_table_edition():
+    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="medium")
+    assert "January 2015" in res.details["psf_table_edition"]
+
+
+def test_psf_refuses_normal_safety_class():
+    with pytest.raises(ValueError, match="normal"):
+        dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="normal")
+    with pytest.raises(ValueError, match="normal"):
+        gamma_d_factor(0.08, "Normal")

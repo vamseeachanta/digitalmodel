@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -53,6 +54,22 @@ def _load():
     sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
+
+
+@pytest.fixture(autouse=True)
+def restore_root_logging():
+    """``main()`` puts its redacting filter on the root handlers. Under pytest
+    those include the ``caplog`` handler, which lives for the whole run, so
+    every later test lost its tracebacks."""
+    root = logging.getLogger()
+    handlers = list(root.handlers)
+    filters = [(handler, list(handler.filters)) for handler in handlers]
+    level = root.level
+    yield
+    root.handlers[:] = handlers
+    for handler, saved in filters:
+        handler.filters[:] = saved
+    root.setLevel(level)
 
 
 @pytest.fixture
