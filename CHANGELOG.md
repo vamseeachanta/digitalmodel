@@ -20,12 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
   overlapping hulls.
 
-- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
-  longer cites API RP 1111, which has no such equation. Its pressure term is
-  now limited to 0.90 of burst pressure (it passed at 1.00). It and
-  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
-  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
-  4.3.2.2 Eq. (13).
+- viv_screening (#4983): an in-line lock-in gets a fatigue verdict when the
+  input declares `in_line.safety_class` and `in_line.span_type`. The response
+  amplitude, stress range and safety factors follow DNV-RP-F105 (February 2006)
+  Sec. 4.3 and Tables 2-2 and 2-3. A case in which a mode has a design reduced
+  velocity between 2 and 16 can fail but cannot pass (T9), because the F105
+  cross-flow response is not modelled. Without the block an in-line lock-in
+  still escalates (T6).
+- viv_screening and orcaflex.viv_screening (#4983): a mode with a reduced
+  velocity between 3.5 and 4.0 was outside both bands and passed. It now
+  escalates (T8), and `screening_pass` is False.
 
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
@@ -45,6 +49,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
   clamp outside their tables.
 
+- tug.towline (#5121): `towline_load` uses cited class rules instead of flat
+  factors. `DNV` follows DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020
+  (K 2.5 to 2.0); `DNV-2010` follows Table D1 of the 2010 ship rules (3.0 to
+  2.2); `ABS` stays at 2.0 with its clause. `LR` now raises ValueError, and the
+  default society is `DNV`, not `LR`. A 30 t pull needs a 73.2 t line by `DNV`
+  (was 60 t). Results carry the rule in `rule`; `CLASS_TOWLINE_SAFETY_FACTOR`
+  is removed. Nonfinite input raises.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
@@ -58,6 +70,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `field_joint_length_m` without a joint count was ignored.
   `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
   Appendix A3 case is pinned for the 2010 and 2019 editions.
+
+- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
+  longer cites API RP 1111, which has no such equation. Its pressure term is
+  now limited to 0.90 of burst pressure (it passed at 1.00). It and
+  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
+  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
+  4.3.2.2 Eq. (13).
 
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured

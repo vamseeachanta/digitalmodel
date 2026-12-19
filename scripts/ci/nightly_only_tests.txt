@@ -1,7 +1,6 @@
 # Tests that only the nightly run executes; scripts/ci/full_suite.py leaves them out.
 # An entry names a file, a class or a test function (all its parameters).
 # Rewrite with: python scripts/ci/full_suite.py refresh JUNIT...
-.venv/lib/python3.12/site-packages/hypothesis/stateful.py
 tests/ansys/test_analysis_evidence_boundaries.py::test_committed_example_manifest_and_csv_remain_bound
 tests/ansys/test_analysis_observed.py::test_baseline_physical_artifact_mapping
 tests/ansys/test_analysis_observed.py::test_completed_native_execution_with_incomplete_assessment_preserves_nulls
@@ -2850,6 +2849,7 @@ tests/test_engine.py::TestEnginePerformance::test_engine_performance_with_large_
 tests/test_engine.py::TestEnginePropertyBased::test_engine_batch_processing_property
 tests/test_engine.py::TestEnginePropertyBased::test_engine_handles_various_basename_strings
 tests/test_engine.py::TestEnginePropertyBased::test_engine_handles_various_config_structures
+tests/test_engine.py::TestEngineStatefulCase
 tests/test_engine.py::TestErrorHandling::test_config_application_manager_integration
 tests/test_engine_embed_root.py::test_default_path_unchanged_golden
 tests/test_engine_mock_isolation.py::test_collection_preserves_cached_modules

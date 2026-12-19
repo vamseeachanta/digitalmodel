@@ -32,12 +32,13 @@ def test_remaining_wall_matches_pipeline_module_definition():
 
     mat = pp.PipeMaterial(name="X65", SMYS=450.0, SMTS=530.0)
     p_b = pp.dnv_burst_resistance(D=0.5, t_nom=0.020, mat=mat, t_fab_neg=12.5, t_corr=0.004)
-    # Form of #5088: f_cb = min(0.96 x 450, 0.96 x 530 / 1.15) = 432 MPa, and
-    # p_b = 2 x 0.0135 / (0.5 - 0.0135) x 432 x 2/sqrt(3) = 27.6843 MPa
+    # DNV-ST-F101 Section 5 form (#5088): p_b = 2 t1/(D - t1) x f_cb x 2/sqrt(3),
+    # f_cb = min(0.96 x 450, 0.96 x 530 / 1.15) = min(432, 442.4) = 432 MPa, so
+    # p_b = 0.027 / 0.4865 x 432 x 1.154701 = 27.6843 MPa with t1 = 13.5 mm
     assert p_b == pytest.approx(27.6843, abs=1e-4)
     g = PipeGeometry(0.5, 0.020, corrosion_allowance=0.004, fabrication_tolerance=0.125)
-    assert g.t1 == pytest.approx(0.0135, rel=1e-12)
-    assert 2 * g.t1 / (0.5 - g.t1) * 432.0 * 2 / math.sqrt(3) == pytest.approx(p_b, rel=1e-12)
+    assert 2 * g.t1 / (0.5 - g.t1) * 432.0 * 2 / math.sqrt(3) == pytest.approx(
+        p_b, rel=1e-12)
 
 
 def test_tolerance_alone_can_exhaust_the_wall():
