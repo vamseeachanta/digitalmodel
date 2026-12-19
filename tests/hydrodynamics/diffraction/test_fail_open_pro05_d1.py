@@ -330,13 +330,106 @@ def test_d1_08_blocking_geometry_defects_fail_overall_status():
     assert _report(nodes, mixed).overall_status == "FAIL"
 
     # One interior panel removed from the x = 1 face: a hole, not a waterline.
+    # Off-plane openings are reported but do not block (reference meshes are
+    # legitimately open off those planes); the mesh still cannot PASS.
     hole_nodes, hole_panels = _box(drop={(0, 1, 1, 1)})
-    assert _report(hole_nodes, hole_panels).overall_status == "FAIL"
+    hole = _report(hole_nodes, hole_panels)
+    assert hole.overall_status == "WARNING"
+    assert not hole.is_watertight
+    assert any("possible hole" in i for i in hole.watertight_issues)
+    # Through a hole the enclosed volume is undefined: orientation is
+    # recorded as not established instead of being passed.
+    assert any("not established" in i for i in hole.normal_issues)
 
     bad = nodes.copy()
     bad[0] = np.nan
     with pytest.raises(ValueError, match="non-finite"):
         _report(bad, panels)
+
+
+def _box_with_hanging_nodes():
+    """Unit cube of single quads whose x = 1 face is split 2 x 2.
+
+    The split face meets its four neighbours along T-junctions: each seam is
+    one long edge on one side and two half edges on the other, so all of them
+    are open edges of a surface that is geometrically closed.
+    """
+    nodes, panels = _box(n=1)
+    face = [k for k, q in enumerate(panels) if np.all(nodes[q][:, 0] == 1.0)]
+    assert len(face) == 1
+    pts = [tuple(p) for p in nodes]
+
+    def nid(p):
+        p = tuple(float(c) for c in p)
+        if p not in pts:
+            pts.append(p)
+        return pts.index(p)
+
+    keep = [q.tolist() for k, q in enumerate(panels) if k != face[0]]
+    for y0 in (0.0, 0.5):
+        for z0 in (0.0, 0.5):
+            quad = [nid((1.0, y, z)) for y, z in (
+                (y0, z0), (y0 + 0.5, z0), (y0 + 0.5, z0 + 0.5), (y0, z0 + 0.5)
+            )]
+            keep.append(quad)  # (+y, +z) order: outward +x normal
+    return np.array(pts), np.array(keep)
+
+
+def test_d1_08_hanging_node_seams_are_not_holes():
+    nodes, panels = _box_with_hanging_nodes()
+    report = _report(nodes, panels)
+    assert report.overall_status == "WARNING"  # open edges, no block
+    assert not any("hole" in i for i in report.watertight_issues)
+    ok, issues = GeometryQualityChecker().check_normals(nodes, panels)
+    assert ok is True
+    assert not any("not established" in i for i in issues)
+    # Orientation is evaluated through the seams, so inversion still blocks.
+    ok, issues = GeometryQualityChecker().check_normals(nodes, panels[:, ::-1])
+    assert ok is False
+    assert any("inward" in i for i in issues)
+    assert _report(nodes, panels[:, ::-1]).overall_status == "FAIL"
+
+
+REPO_ROOT = Path(__file__).parents[3]
+
+# Reference meshes that are WARNING on main and were turned into FAIL by the
+# first off-plane open-edge rule: curved seams with different chords on each
+# side (2.7, 2.9), a bottom-mounted cylinder open on the seabed (3.1), a hull
+# open at a deck above the waterline (L01), a sectional pontoon open at its
+# cut planes (L04, L05).
+MUST_NOT_BLOCK_MESHES = [
+    "docs/domains/orcawave/L00_validation_wamit/2.7/OrcaWave v11.0 files/PyramidZC08.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.7/Wamit v7.3 files/PyramidZC08.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.7/benchmark/spec_orcawave/pyramid_zc08.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.9/OrcaWave v11.0 files/OWBody.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.9/Wamit v7.3 files/no damping lid/test02.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.9/Wamit v7.3 files/with damping lid/test02a.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/2.9/benchmark/spec_orcawave/val_moonpool_body.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/3.1/OrcaWave v11.0 files/BMC.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/3.1/Wamit v6.4S files/bmc.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/3.1/benchmark/BMC.gdf",
+    "docs/domains/orcawave/L00_validation_wamit/3.1/benchmark/spec_orcawave/val_bmc.gdf",
+    "docs/domains/orcawave/examples/L01_default_vessel/L01 Vessel mesh.gdf",
+    "docs/domains/orcawave/examples/L04 Sectional bodies/L04 Pontoon.gdf",
+    "docs/domains/orcawave/examples/L05 Panel pressures/L05 Pontoon.gdf",
+]
+
+
+@pytest.mark.parametrize(
+    "rel", MUST_NOT_BLOCK_MESHES, ids=[Path(r).name for r in MUST_NOT_BLOCK_MESHES]
+)
+def test_d1_08_reference_meshes_open_off_plane_are_not_blocked(rel):
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import (
+        run_mesh_quality_gate,
+    )
+
+    mesh = REPO_ROOT / rel
+    if not mesh.is_file():
+        pytest.skip(f"reference mesh not present: {rel}")
+    result = run_mesh_quality_gate(mesh, curvature=False)
+    assert result.status != "FAIL", result.blocking
+    assert result.report.overall_status != "FAIL"
+    assert not result.report.is_watertight  # openings are still reported
 
 
 # ---------------------------------------------------------------------------

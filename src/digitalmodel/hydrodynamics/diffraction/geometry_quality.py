@@ -126,6 +126,69 @@ def _boundary_planes(
     return z0, off_plane
 
 
+def _non_conforming_edges(
+    nodes: np.ndarray, edges: List[Tuple[int, int]]
+) -> set:
+    """Open edges explained by non-matching neighbour panels, not by a hole.
+
+    At a T-junction (hanging node) or between coincident duplicate nodes the
+    two sides of a seam use different edges, so every edge along the seam is
+    used by one panel only. Such an edge is closed geometrically: it is
+    collinear with, and its full length is covered by, other open edges.
+    Returns the subset of *edges* covered in that way.
+    """
+    if len(edges) < 2:
+        return set()
+    extent = float(np.ptp(nodes, axis=0).max()) if len(nodes) else 0.0
+    tol = 1e-6 * max(extent, 1.0)
+    ends = np.array([[nodes[a], nodes[b]] for a, b in edges])
+    p0, p1 = ends[:, 0], ends[:, 1]
+    lo = np.minimum(p0, p1) - tol
+    hi = np.maximum(p0, p1) + tol
+    covered = set()
+    for i, edge in enumerate(edges):
+        a, d = p0[i], p1[i] - p0[i]
+        length = float(np.linalg.norm(d))
+        if length <= tol:
+            covered.add(edge)
+            continue
+        # Candidates whose bounding box overlaps this edge's box.
+        cand = np.flatnonzero(
+            np.all(lo <= hi[i], axis=1) & np.all(hi >= lo[i], axis=1)
+        )
+        cand = cand[cand != i]
+        if cand.size == 0:
+            continue
+        u = d / length
+        rel0, rel1 = p0[cand] - a, p1[cand] - a
+        t0, t1 = rel0 @ u, rel1 @ u
+        off0 = np.linalg.norm(rel0 - np.outer(t0, u), axis=1)
+        off1 = np.linalg.norm(rel1 - np.outer(t1, u), axis=1)
+        keep = (off0 <= tol) & (off1 <= tol)
+        if not np.any(keep):
+            continue
+        seg = np.sort(np.column_stack([t0[keep], t1[keep]]), axis=1)
+        seg = seg[np.argsort(seg[:, 0])]
+        reach = 0.0
+        for s, e in seg:
+            if s > reach + tol:
+                break
+            reach = max(reach, e)
+        if reach >= length - tol:
+            covered.add(edge)
+    return covered
+
+
+def _hole_edges(
+    nodes: np.ndarray, boundary_edges: List[Tuple[int, int]]
+) -> List[Tuple[int, int]]:
+    """Boundary edges that remain open once non-conforming seams are removed."""
+    if not boundary_edges:
+        return []
+    seams = _non_conforming_edges(nodes, boundary_edges)
+    return [e for e in boundary_edges if e not in seams]
+
+
 def _axis_volumes(nodes: np.ndarray, panels, z0: float) -> np.ndarray:
     """Axis volumes from fan-triangulated panels (divergence theorem)."""
     vols = np.zeros(3)
@@ -301,7 +364,9 @@ class GeometryQualityChecker:
 
         # Absolute orientation (D1-07): the enclosed volume from the
         # divergence theorem is negative when normals point inward.
-        boundary = [e for e, count in undirected.items() if count == 1]
+        boundary = _hole_edges(
+            nodes, [e for e, count in undirected.items() if count == 1]
+        )
         z0, off_plane = _boundary_planes(nodes, boundary)
         if off_plane:
             issues.append(
@@ -547,19 +612,28 @@ class GeometryQualityChecker:
 
         # D1-08: blocking defects set FAIL whatever the pass count. Openings
         # at the waterline or on x=0/y=0 symmetry planes are expected for a
-        # wetted surface and remain non-blocking; any other open edge is a hole.
+        # wetted surface. Open edges along a seam of non-matching panel edges
+        # (T-junctions, duplicate nodes) are covered by collinear open edges
+        # and are not counted. Any other open edge is reported as a possible
+        # hole without blocking: reference meshes are legitimately open off
+        # those planes (bottom-mounted bodies on the seabed, sectional bodies,
+        # dry hull above the waterline, curved seams whose two sides use
+        # different chords), which edge topology cannot tell from a defect.
+        # The failed watertightness check already keeps such a mesh off PASS.
         undirected, _ = _edge_topology(panels)
         _, holes = _boundary_planes(
-            nodes, [e for e, count in undirected.items() if count == 1]
+            nodes,
+            _hole_edges(
+                nodes, [e for e, count in undirected.items() if count == 1]
+            ),
         )
         blocking = []
         if holes:
-            msg = (
+            report.watertight_issues.append(
                 f"{holes} open edge(s) lie off the waterline plane and the "
-                "x=0/y=0 symmetry planes (hole in surface)"
+                "x=0/y=0 symmetry planes (possible hole in surface; "
+                "confirm the opening is intended)"
             )
-            report.watertight_issues.append(msg)
-            blocking.append(msg)
         if not report.normals_consistent:
             blocking.append("normal orientation check failed")
 
