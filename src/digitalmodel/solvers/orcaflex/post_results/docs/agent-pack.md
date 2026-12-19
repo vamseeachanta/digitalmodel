@@ -222,7 +222,6 @@ The table includes comments and configuration strings, in addition to executable
 | imgkit and renderer executable | HTML-to-image path; executable prerequisite noted by its docstring, not exercised | [src/digitalmodel/solvers/orcaflex/post_results/DataFrame_to_image2_NotWorking.py:L4-L26] [src/digitalmodel/solvers/orcaflex/post_results/DataFrame_to_image2_NotWorking.py:L42-L47] |
 | Legacy `results`, `common`, workbook-reader imports | Fatigue configuration, logging, plotting and summary persistence; import debt #1900 | [src/digitalmodel/solvers/orcaflex/post_results/OrcaFlexAnalysis_Fatigue.py:L12-L17] [src/digitalmodel/solvers/orcaflex/post_results/OrcaFlexAnalysis_Fatigue.py:L114-L116] |
 | Range plotting | Consumes returned frames and configuration labels | [src/digitalmodel/solvers/orcaflex/post_results/postProcessPlotting.py:L28-L43] |
-| Parent legacy script | References `custom.post_results` and calls extraction/plotting; this is an import expectation, not proof that the packaged route resolves | [src/digitalmodel/solvers/orcaflex/OrcaFlexAnalysis.py:L16-L20] [src/digitalmodel/solvers/orcaflex/OrcaFlexAnalysis.py:L71-L74] |
 | Example workbook location | CLI example resolves an external private-data path when no argument is supplied; no dataset revision is given | [src/digitalmodel/solvers/orcaflex/post_results/xlsx_To_DataFrame.py:L51-L66] [src/digitalmodel/solvers/orcaflex/post_results/ASCII_To_DataFrame.py:L51-L66] |
 
 ### Implementation-map audit

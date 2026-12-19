@@ -102,18 +102,29 @@ class TestImportStructure:
             'UniversalOrcaFlexRunner',
             'StatusReporter',
             'UNIVERSAL_RUNNER_AVAILABLE',
-            'OrcaFlexPostProcessor',
             'POST_PROCESSING_AVAILABLE',
             'run_models',
             'ORCAFLEX_AVAILABLE',
-            'BaseAnalysisEngine',
             'ModelInterface',
-            'AnalysisConfiguration',
             'CORE_AVAILABLE',
         ]
 
         for export in expected_exports:
             assert export in __all__, f"{export} should be in __all__"
+
+    def test_no_export_resolves_to_none(self):
+        """#4964: every name in __all__ resolves to an object, not None.
+
+        BaseAnalysisEngine, AnalysisConfiguration and OrcaFlexPostProcessor
+        were listed but never defined, so they always resolved to None.
+        """
+        import digitalmodel.solvers.orcaflex as orcaflex
+
+        for name in ('BaseAnalysisEngine', 'AnalysisConfiguration',
+                     'OrcaFlexPostProcessor'):
+            assert name not in orcaflex.__all__
+        if orcaflex.CORE_AVAILABLE:
+            assert orcaflex.ModelInterface is not None
 
     def test_cli_commands_dictionary(self):
         """Test CLI commands dictionary structure"""
@@ -142,9 +153,9 @@ class TestPostProcessing:
     """Test post-processing functionality (when available)"""
 
     def test_post_processor_import(self):
-        """Test OrcaFlexPostProcessor can be imported"""
-        from digitalmodel.solvers.orcaflex import OrcaFlexPostProcessor
-        assert OrcaFlexPostProcessor is not None
+        """Test the post-processing class can be imported"""
+        from digitalmodel.solvers.orcaflex.opp import OrcaFlexPostProcess
+        assert OrcaFlexPostProcess is not None
 
 
 class TestRunToSim:

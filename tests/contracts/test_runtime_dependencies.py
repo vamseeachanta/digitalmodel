@@ -128,8 +128,8 @@ DYNAMIC_RUNTIME: dict[str, str] = {
 #: fails if an entry stops being an offender, so fixing one forces deleting it.
 KNOWN_UNDECLARED: frozenset[str] = frozenset({
     # (a) bare sibling names -- broken imports, not dependencies
-    "ai-cad-agent", "apistd2rdmethods", "batch-converter", "common", "custom",
-    "data-manager", "datamanager", "dataprovision", "enhanced-downloader",
+    "ai-cad-agent", "apistd2rdmethods", "batch-converter", "common",
+    "data-manager", "datamanager", "dataprovision",
     "excel-reader", "extractdata", "fatigue-plotraodirection", "filelist",
     "logs", "pilot-dashboard", "plotraodirection", "results", "scrapers",
     "services", "xlsx-to-dataframe",
