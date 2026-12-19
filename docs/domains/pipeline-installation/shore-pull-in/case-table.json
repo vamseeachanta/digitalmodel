@@ -1,5 +1,5 @@
 {
-  "revision": "6",
+  "revision": "7",
   "revisions": [
     {
       "revision": "1",
@@ -30,6 +30,11 @@
       "revision": "6",
       "date": "2026-10-18",
       "change": "Place hull symmetry, water-surface and line-end selectors before dependent fields, retain generator browser group order and regenerate model bytes and digests for the serialization changes."
+    },
+    {
+      "revision": "7",
+      "date": "2026-12-19",
+      "change": "Give the winch wire the stated case lateral friction instead of an uncited 0.5 written by the model generator (#4954); pipe friction and calculated pulls are unchanged."
     }
   ],
   "public_dataset": {
@@ -379,7 +384,7 @@
     "The geometry primary texts were not retrieved: the PIANC section and USACE table locators are unconfirmed. The depth/draft ratio and profile coefficients are assumed, based on previous experience. Official publisher metadata confirms only that the 1997 PIANC WG 30 report is superseded by WG 121; it supplies no numerical geometry evidence."
   ],
   "criteria_evidence": {
-    "sha256": "3fcdde8e11fa21a2cba037eb194b62ba50fb9a9538af4196f65bab91750551b2",
+    "sha256": "494e71742d4ba53076f047fd04166cbb93eb577aac96648b78e4900c9eb0146f",
     "recorded_utc": "2026-10-18T02:35:09.158264+00:00",
     "first_generation_utc": "2026-10-18T02:35:09.158275+00:00",
     "qualification": "Recorded declarations; not independent historical ordering evidence."
