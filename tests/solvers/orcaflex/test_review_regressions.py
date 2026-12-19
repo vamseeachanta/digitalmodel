@@ -241,18 +241,24 @@ def test_monte_carlo_pairs_survive_failed_samples(monkeypatch):
     assert find(result, "correlation") == pytest.approx(1.0)
 
 
-@pytest.mark.parametrize(("percent", "effect", "expected"), [
-    (-25.0, -1.2, "significantly_worse"),
-    (25.0, 1.2, "significantly_better"),
-    (-25.0, -0.3, "worse"),
-    (1.0, 0.1, "equivalent"),
+@pytest.mark.parametrize(("percent", "effect", "preference", "expected"), [
+    (-25.0, -1.2, "higher", "significantly_worse"),
+    (25.0, 1.2, "higher", "significantly_better"),
+    (-25.0, -0.3, "higher", "worse"),
+    (1.0, 0.1, "higher", "equivalent"),
+    # #4958: "better" follows the caller's direction; none given, none declared
+    (25.0, 1.2, "lower", "significantly_worse"),
+    (-25.0, -0.3, "lower", "better"),
+    (25.0, 1.2, None, "significantly_higher"),
+    (-25.0, -0.3, None, "lower"),
 ])
-def test_performance_categories(percent, effect, expected):
+def test_performance_categories(percent, effect, preference, expected):
     from digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis import (
         ComparativeAnalysisService,
     )
 
-    assert ComparativeAnalysisService()._assess_performance(percent, effect) == expected
+    assert ComparativeAnalysisService()._assess_performance(
+        percent, effect, preference) == expected
 
 
 def test_confidence_interval_uses_student_t_above_30_points():
