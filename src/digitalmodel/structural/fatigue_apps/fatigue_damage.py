@@ -31,9 +31,24 @@ from datetime import datetime
 import yaml
 import json
 
+from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
 )
+
+
+def _dnv_air_preset(curve_class: str) -> Dict:
+    """DNV-RP-C203 (October 2011) Table 2-1 class in air, both segments."""
+    p = _c203.BILINEAR[curve_class]
+    return {
+        "log_a1": p.log_a1_air,
+        "m1": p.m1,
+        "log_a2": p.log_a2,
+        "m2": p.m2,
+        "threshold_cycles": _c203.N_KNEE_AIR,
+        "endurance_limit": 0.0,
+        "description": f"DNV {curve_class} curve in air, DNV-RP-C203 (October 2011) Table 2-1",
+    }
 
 # Set up logging
 logging.basicConfig(
@@ -78,24 +93,11 @@ class SNCurve:
                 "endurance_limit": 0.0,  # Table 1 continues below the knee with slope 5.
                 "description": "ABS E curve in air"
             },
-            "DNV_C_in_air": {
-                "log_a1": 12.115,
-                "m1": 3.0,
-                "log_a2": 15.606,
-                "m2": 5.0,
-                "threshold_cycles": 1e7,
-                "endurance_limit": 73.1,  # MPa
-                "description": "DNV C curve in air"
-            },
-            "DNV_D_in_air": {
-                "log_a1": 11.764,
-                "m1": 3.0,
-                "log_a2": 15.091,
-                "m2": 5.0,
-                "threshold_cycles": 1e7,
-                "endurance_limit": 59.0,  # MPa
-                "description": "DNV D curve in air"
-            },
+            # DNV-RP-C203 (October 2011) Table 2-1, from the shared table
+            # module; the m2 = 5 branch continues below the 1e7 knee with no
+            # cut-off (2011 section 2.4), as for ABS E above (#4265 item 3).
+            "DNV_C_in_air": _dnv_air_preset("C"),
+            "DNV_D_in_air": _dnv_air_preset("D"),
             "API_WJ_in_air": {
                 "log_a1": 11.950,
                 "m1": 3.0,

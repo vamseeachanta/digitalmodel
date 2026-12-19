@@ -227,7 +227,9 @@ def test_operating_mode_selects_active_limits():
         offsets_pct=[2.0],
         current_speeds_mps=[1.0],
         seastates=[SeaState(3.0, 10.0)],
-        rig_limits=RigEnvelopeLimits(tj_stroke_m=18.0, moonpool_half_min_m=3.5),
+        rig_limits=RigEnvelopeLimits(
+            tj_stroke_m=18.0, moonpool_half_min_m=3.5, ufj_to_hull_bottom_m=20.0
+        ),
     )
     drilling = compute_operating_envelope(
         **_BASE, mode=OperatingMode.DRILLING, **common
@@ -251,7 +253,9 @@ def test_stroke_and_moonpool_populate_with_rig_data():
         [1.0, 5.0],
         [0.5],
         [SeaState(2.0, 9.0)],
-        rig_limits=RigEnvelopeLimits(tj_stroke_m=18.0, moonpool_half_min_m=3.5),
+        rig_limits=RigEnvelopeLimits(
+            tj_stroke_m=18.0, moonpool_half_min_m=3.5, ufj_to_hull_bottom_m=20.0
+        ),
         rao_heave_m_per_m=0.6,
     )
     assert not np.isnan(r.per_limit_utilisation["stroke"]).any()
@@ -259,6 +263,105 @@ def test_stroke_and_moonpool_populate_with_rig_data():
     # moonpool excursion grows with offset
     mp = r.per_limit_utilisation["moonpool"][:, 0, 0]
     assert mp[1] > mp[0]
+
+
+# -- #4862 moonpool clearance from the upper flex-joint angle -------------------
+
+
+def _moonpool_env(offsets, *, drop=20.0, half=3.5, rao_angle=0.0, hs=0.0, **kw):
+    return compute_operating_envelope(
+        offsets_pct=offsets,
+        current_speeds_mps=[0.5],
+        seastates=[SeaState(hs, 9.0)],
+        rig_limits=RigEnvelopeLimits(
+            moonpool_half_min_m=half, ufj_to_hull_bottom_m=drop
+        ),
+        rao_angle_deg_per_m=rao_angle,
+        **{**_BASE, **kw},
+    )
+
+
+def _upper_angle_deg(offset_pct, depth=1500.0, length=1500.0, current=0.5):
+    """The upper flex-joint angle from the same static solver, called directly."""
+    from digitalmodel.drilling_riser.envelope import CurrentProfile
+    from digitalmodel.drilling_riser.operability import watch_circle_radius_m
+    from digitalmodel.drilling_riser.riser_response import solve_static_response
+
+    resp = solve_static_response(
+        length_m=length,
+        top_offset_m=watch_circle_radius_m(offset_pct, depth),
+        tension_n=_BASE["tension_n"],
+        ei_nm2=_SECTION.ei_nm2,
+        current_load_n_per_m=CurrentProfile(current).drag_load_n_per_m(
+            _SECTION.outer_diameter_m
+        ),
+    )
+    return abs(resp.angle_upper_deg)
+
+
+def test_moonpool_inactive_without_ufj_drop():
+    """Half-dimension alone no longer activates the limit (#4862)."""
+    r = _env(
+        [1.0, 5.0],
+        [0.5],
+        [SeaState(2.0, 9.0)],
+        rig_limits=RigEnvelopeLimits(moonpool_half_min_m=12.8),
+    )
+    assert np.isnan(r.per_limit_utilisation["moonpool"]).all()
+
+
+def test_moonpool_utilisation_is_drop_times_tan_upper_angle():
+    """Hand check: UC = drop * tan(theta_upper) / (half - 0.5 m margin)."""
+    import math
+
+    drop, half = 20.0, 3.5
+    r = _moonpool_env([2.0], drop=drop, half=half)
+    theta = _upper_angle_deg(2.0)
+    expected = drop * math.tan(math.radians(theta)) / (half - 0.5)
+    assert r.per_limit_utilisation["moonpool"][0, 0, 0] == pytest.approx(
+        expected, rel=1e-12
+    )
+
+
+def test_moonpool_not_driven_by_vessel_offset_in_deep_water():
+    """1 % of 3000 m is 30 m of vessel offset, far more than a 12.8 m
+    half-width; the old ratio failed every such case (30 / 12.3 = 2.44).
+    The riser displacement at the hull bottom is drop * tan(theta_upper)."""
+    import math
+
+    r = _moonpool_env(
+        [1.0], drop=20.0, half=12.8, water_depth_m=3000.0, length_m=3000.0
+    )
+    uc = r.per_limit_utilisation["moonpool"][0, 0, 0]
+    theta = _upper_angle_deg(1.0, depth=3000.0, length=3000.0)
+    assert uc == pytest.approx(20.0 * math.tan(math.radians(theta)) / 12.3, rel=1e-12)
+    assert uc < 30.0 / 12.3
+
+
+def test_moonpool_grows_with_drop_and_offset():
+    a = _moonpool_env([1.0, 4.0], drop=10.0).per_limit_utilisation["moonpool"]
+    b = _moonpool_env([1.0, 4.0], drop=20.0).per_limit_utilisation["moonpool"]
+    assert a[1, 0, 0] > a[0, 0, 0]
+    assert b[0, 0, 0] == pytest.approx(2.0 * a[0, 0, 0], rel=1e-12)
+
+
+def test_moonpool_includes_rao_angle():
+    """The seastate angle adds to the static upper angle, as for the max-angle check."""
+    import math
+
+    r = _moonpool_env([2.0], rao_angle=0.5, hs=2.0)
+    theta = _upper_angle_deg(2.0) + 1.0
+    assert r.per_limit_utilisation["moonpool"][0, 0, 0] == pytest.approx(
+        20.0 * math.tan(math.radians(theta)) / 3.0, rel=1e-12
+    )
+
+
+def test_moonpool_zero_drop_gives_zero_and_negative_drop_raises():
+    assert _moonpool_env([2.0], drop=0.0).per_limit_utilisation["moonpool"][0, 0, 0] == 0.0
+    with pytest.raises(ValueError, match="ufj_to_hull_bottom_m"):
+        _moonpool_env([2.0], drop=-1.0)
+    with pytest.raises(ValueError, match="ufj_to_hull_bottom_m"):
+        _moonpool_env([2.0], drop=float("nan"))
 
 
 # -- #1346 solver-tier dynamic path (stub library) -----------------------------

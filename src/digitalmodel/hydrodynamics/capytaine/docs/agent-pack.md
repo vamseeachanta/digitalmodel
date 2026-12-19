@@ -259,7 +259,7 @@ UNVERIFIED: a named deputy and producing-maintainer assignment are not recorded 
 
 | Dependency / direction | Inventory correspondence and interface | Evidence |
 | --- | --- | --- |
-| Capytaine / numerical backend | module hydrodynamics/capytaine; code requires major version ≥3; optional `fowt` dependency pins 3.0.0; no native solver executed for this pack | [src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py:L38-L48] [pyproject.toml:L123-L129] |
+| Capytaine / numerical backend | module hydrodynamics/capytaine; code requires major version ≥3 (mean drift ≥3.1); optional `fowt` dependency pins 3.1.0 (#4927); no native solver executed for this pack | [src/digitalmodel/hydrodynamics/capytaine/mesh_adapter.py:L38-L48] [pyproject.toml:L123-L129] |
 | NumPy, xarray / array layer | external-library inventory rows not supplied; extraction orders labelled native arrays before exposing NumPy values | [src/digitalmodel/hydrodynamics/capytaine/solver.py:L219-L278] |
 | SciPy / root solve | external-library inventory row not supplied; `finite_depth_wave_number` uses `brentq` | [src/digitalmodel/hydrodynamics/capytaine/screening.py:L87-L94] |
 | hydrodynamics/hull_library / upstream | `PipelineXlsxReader` reads held reference coefficients and responses; workbook digests and grids are checked locally | [src/digitalmodel/hydrodynamics/capytaine/screening_io.py:L26-L62] |
