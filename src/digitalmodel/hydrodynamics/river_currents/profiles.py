@@ -22,7 +22,7 @@ References
 
 from __future__ import annotations
 
-from typing import Union
+from typing import Optional, Union
 
 import numpy as np
 
@@ -34,6 +34,20 @@ VON_KARMAN = 0.41
 
 def _as_array(x: ArrayLike) -> np.ndarray:
     return np.asarray(x, dtype=float)
+
+
+def _require_positive(**values: float) -> None:
+    """Raise ValueError for a value that is not finite and > 0 (PS-17)."""
+    for name, value in values.items():
+        if not (np.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
+def _require_non_negative(**values: float) -> None:
+    """Raise ValueError for a value that is not finite and >= 0 (PS-17)."""
+    for name, value in values.items():
+        if not (np.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
 
 def power_law_profile(
@@ -69,10 +83,8 @@ def power_law_profile(
         ValueError: If ``total_depth <= 0``, ``exponent_m <= 0``, or a height
             is non-finite or outside ``[0, total_depth]``.
     """
-    if total_depth <= 0:
-        raise ValueError("total_depth must be > 0")
-    if exponent_m <= 0:
-        raise ValueError("exponent_m must be > 0")
+    _require_positive(total_depth=total_depth, exponent_m=exponent_m)
+    _require_non_negative(surface_velocity=surface_velocity)
 
     z = _as_array(height_above_bed)
     # Heights above the surface or below the bed are outside the profile;
@@ -116,10 +128,8 @@ def power_law_depth_averaged(
     Raises:
         ValueError: If ``total_depth <= 0`` or ``exponent_m <= 0``.
     """
-    if total_depth <= 0:
-        raise ValueError("total_depth must be > 0")
-    if exponent_m <= 0:
-        raise ValueError("exponent_m must be > 0")
+    _require_positive(total_depth=total_depth, exponent_m=exponent_m)
+    _require_non_negative(surface_velocity=surface_velocity)
     return surface_velocity * exponent_m / (exponent_m + 1.0)
 
 
@@ -155,14 +165,15 @@ def log_law_profile(
         ValueError: If ``shear_velocity <= 0``, ``roughness_height <= 0``,
             or ``von_karman <= 0``.
     """
-    if shear_velocity <= 0:
-        raise ValueError("shear_velocity must be > 0")
-    if roughness_height <= 0:
-        raise ValueError("roughness_height must be > 0")
-    if von_karman <= 0:
-        raise ValueError("von_karman must be > 0")
+    _require_positive(
+        shear_velocity=shear_velocity,
+        roughness_height=roughness_height,
+        von_karman=von_karman,
+    )
 
     z = _as_array(height_above_bed)
+    if not np.all(np.isfinite(z)) or np.any(z < 0):
+        raise ValueError("height_above_bed must be finite and >= 0")
     # Guard ln of non-positive ratios; clamp sub-roughness heights to z0.
     z_clamped = np.clip(z, roughness_height, None)
     speed = (shear_velocity / von_karman) * np.log(z_clamped / roughness_height)
@@ -205,12 +216,12 @@ def log_law_depth_averaged(
     Raises:
         ValueError: If inputs are non-positive or ``total_depth <= z_0``.
     """
-    if shear_velocity <= 0:
-        raise ValueError("shear_velocity must be > 0")
-    if roughness_height <= 0:
-        raise ValueError("roughness_height must be > 0")
-    if von_karman <= 0:
-        raise ValueError("von_karman must be > 0")
+    _require_positive(
+        shear_velocity=shear_velocity,
+        roughness_height=roughness_height,
+        von_karman=von_karman,
+    )
+    _require_positive(total_depth=total_depth)
     if total_depth <= roughness_height:
         raise ValueError("total_depth must be > roughness_height")
 
@@ -225,10 +236,10 @@ def river_velocity_profile(
     total_depth: float,
     *,
     model: str = "power_law",
-    surface_velocity: float = 1.0,
+    surface_velocity: Optional[float] = None,
     exponent_m: float = 6.0,
-    shear_velocity: float = 0.1,
-    roughness_height: float = 0.01,
+    shear_velocity: Optional[float] = None,
+    roughness_height: Optional[float] = None,
     von_karman: float = VON_KARMAN,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Generate a discrete (height-above-bed, speed) river current profile.
@@ -240,10 +251,10 @@ def river_velocity_profile(
         n_points: Number of vertical sample points (>= 2).
         total_depth: Total flow depth ``H`` (m), > 0.
         model: ``"power_law"`` or ``"log_law"``.
-        surface_velocity: Surface speed (m/s) for the power-law model.
+        surface_velocity: Surface speed (m/s); required for the power-law model.
         exponent_m: Power-law exponent for the power-law model.
-        shear_velocity: Bed shear velocity (m/s) for the log-law model.
-        roughness_height: Bed roughness length (m) for the log-law model.
+        shear_velocity: Bed shear velocity (m/s); required for the log-law model.
+        roughness_height: Bed roughness length (m); required for the log-law model.
         von_karman: von Karman constant for the log-law model.
 
     Returns:
@@ -251,10 +262,23 @@ def river_velocity_profile(
         height above the bed (m, 0 = bed, ``total_depth`` = surface).
 
     Raises:
-        ValueError: If ``n_points < 2`` or ``model`` is unknown.
+        ValueError: If ``n_points < 2``, ``model`` is unknown, an input of the
+            chosen model is missing, or a value is non-finite or out of range.
     """
     if n_points < 2:
         raise ValueError("n_points must be >= 2")
+
+    _require_positive(total_depth=total_depth)
+    required = {
+        "power_law": {"surface_velocity": surface_velocity},
+        "log_law": {
+            "shear_velocity": shear_velocity,
+            "roughness_height": roughness_height,
+        },
+    }.get(model, {})
+    missing = [name for name, value in required.items() if value is None]
+    if missing:
+        raise ValueError(f"model {model!r} requires {', '.join(missing)}")
 
     heights = np.linspace(0.0, total_depth, n_points)
     if model == "power_law":
