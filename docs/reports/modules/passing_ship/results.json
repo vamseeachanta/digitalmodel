@@ -80,12 +80,12 @@
       "calculator_deep": {
         "surge_n": 30895.88441,
         "sway_n": 26436.36719,
-        "yaw_nm": 393514.8771
+        "yaw_nm": 393514.8767
       },
       "calculator_finite": {
         "surge_n": 30895.90287,
         "sway_n": 26436.38299,
-        "yaw_nm": 393515.1122
+        "yaw_nm": 393515.1118
       },
       "stagger_m": 40,
       "wang_deep": {
