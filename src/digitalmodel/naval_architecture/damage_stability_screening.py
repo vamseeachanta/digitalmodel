@@ -12,7 +12,9 @@ Pure functions and dataclasses for:
    static heel, optionally a damaged GZ/KN table). The direct path is the
    practical screening route: a licensed tool (e.g. GHS) supplies the
    damaged hydrostatics per job; this module screens them against cited
-   criteria. **No geometry flooding computation is attempted here.**
+   criteria. Geometric flooding by lost buoyancy (from hull and
+   compartment meshes) lives in :mod:`compartment_flooding`, which feeds
+   :func:`evaluate_damage_case` with method ``"lost_buoyancy"``.
 2. **Post-damage equilibrium (added-weight)** — floodwater enters the
    loading condition as weight items (reusing the slice-1 loading-
    condition builder), so displacement, KG, LCG, trim and the fluid GM
@@ -507,7 +509,7 @@ class DamageCaseResult:
     """One evaluated damage case (report_pack-ready)."""
 
     case_name: str
-    method: str  # "added_weight" or "direct"
+    method: str  # "added_weight", "direct" or "lost_buoyancy"
     displacement_t: float
     gm_fluid_m: float
     heel_deg: float | None
@@ -546,8 +548,10 @@ def evaluate_damage_case(
     *value* is indeterminate (no static equilibrium, non-positive GM)
     fails.
     """
-    if method not in ("added_weight", "direct"):
-        raise ValueError("damage case method must be 'added_weight' or 'direct'")
+    if method not in ("added_weight", "direct", "lost_buoyancy"):
+        raise ValueError(
+            "damage case method must be 'added_weight', 'direct' or 'lost_buoyancy'"
+        )
     if displacement_t <= 0.0:
         raise ValueError("damage case: displacement_t must be > 0")
 

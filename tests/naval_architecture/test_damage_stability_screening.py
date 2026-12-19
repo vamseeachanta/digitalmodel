@@ -481,7 +481,7 @@ def test_evaluate_damage_case_missing_inputs_raise():
         )
     with pytest.raises(ValueError, match="method must be"):
         evaluate_damage_case(
-            "case", "lost_buoyancy", W_DAMAGED, 1.0, _criteria(), heel_deg=1.0,
+            "case", "probabilistic", W_DAMAGED, 1.0, _criteria(), heel_deg=1.0,
             limit_angle_deg=30.0,
             analysis=damage_gz_analysis(_damaged_curve(), W_DAMAGED),
         )
