@@ -18,7 +18,14 @@ from digitalmodel.hydrodynamics.forced_roll_damping import (
     forced_roll_coefficients,
 )
 from digitalmodel.hydrodynamics.interpolator import CoefficientsInterpolator
-from digitalmodel.hydrodynamics.models import MatrixDOF, RAOData, VesselProperties
+from digitalmodel.hydrodynamics.models import (
+    EnvironmentalConditions,
+    MatrixDOF,
+    RAOData,
+    VesselProperties,
+    WaveParameters,
+    WaveSpectrumType,
+)
 from digitalmodel.hydrodynamics.ocimf_loading import OCIMFLoading
 from digitalmodel.hydrodynamics.seakeeping import operability_analysis
 from digitalmodel.hydrodynamics.utube_tank import (
@@ -455,3 +462,106 @@ def test_ps18_amplitude_noise_on_a_zero_motion_carries_no_phase():
     assert np.allclose(out.amplitudes[:, 0, MatrixDOF.HEAVE.value], 1.0)
     _, ph = interp.interpolate_rao_1d(np.array([0.5]), 0.0, MatrixDOF.SWAY, "linear")
     assert ph[0] == pytest.approx(0.0)
+
+
+# ---------------------------------------------------------------- HY-13
+
+
+@pytest.mark.parametrize("shape", ["jonswap", "pierson_moskowitz", "bretschneider", "issc"])
+@pytest.mark.parametrize("hs, tp", [(-4.0, 10.0), (NAN, 10.0), (4.0, NAN), (4.0, 0.0), (4.0, -10.0)])
+def test_hy13_generators_refuse_invalid_hs_and_tp(shape, hs, tp):
+    """Hs enters squared, so -4 m used to return the 4 m spectrum."""
+    with pytest.raises(ValueError):
+        getattr(WaveSpectra(), shape)(hs, tp)
+
+
+@pytest.mark.parametrize("gamma", [-1.0, 0.2, 7.01, NAN])
+def test_hy13_jonswap_gamma_outside_one_to_seven_is_refused(gamma):
+    with pytest.raises(ValueError, match="Gamma"):
+        WaveSpectra().jonswap(4.0, 10.0, gamma=gamma)
+    with pytest.raises(ValueError, match="Gamma"):
+        WaveParameters(WaveSpectrumType.JONSWAP, 4.0, 10.0, gamma=gamma)
+
+
+def test_hy13_valid_limits_still_evaluate():
+    ws = WaveSpectra()
+    for gamma in (1.0, 7.0):
+        omega, density = ws.jonswap(4.0, 10.0, gamma=gamma)
+        assert ws.significant_height_from_spectrum(omega, density) == pytest.approx(4.0)
+    _, calm = ws.jonswap(0.0, 10.0)
+    assert not calm.any()
+
+
+@pytest.mark.parametrize("hs, tp", [(NAN, 10.0), (4.0, NAN), (math.inf, 10.0)])
+def test_hy13_wave_parameters_refuse_non_finite(hs, tp):
+    with pytest.raises(ValueError):
+        WaveParameters(WaveSpectrumType.JONSWAP, hs, tp)
+
+
+@pytest.mark.parametrize("bad", [-1.0, NAN, math.inf])
+def test_hy13_moments_refuse_invalid_density(bad):
+    omega = np.linspace(0.2, 2.0, 10)
+    density = np.ones_like(omega)
+    density[4] = bad
+    ws = WaveSpectra()
+    for call in (ws.spectral_moment, ws.wave_power, ws.significant_height_from_spectrum):
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            call(omega, density)
+
+
+def test_hy13_descending_frequencies_do_not_give_negative_power():
+    omega = np.linspace(0.2, 2.0, 10)
+    with pytest.raises(ValueError, match="ascending"):
+        WaveSpectra().wave_power(omega[::-1], np.ones_like(omega))
+
+
+def test_hy13_bin_masked_in_either_array_is_not_checked():
+    """Both intervals next to the masked bin drop out; 3 to 4 rad/s at density 1 gives 1."""
+    ws = WaveSpectra()
+    mask = [False, True, False, False]
+    by_density = ws.spectral_moment(
+        np.array([1.0, NAN, 3.0, 4.0]), np.ma.array(np.ones(4), mask=mask))
+    by_frequency = ws.spectral_moment(
+        np.ma.array([1.0, 2.0, 3.0, 4.0], mask=mask), np.array([1.0, -1.0, 1.0, 1.0]))
+    assert by_density == pytest.approx(1.0)
+    assert by_frequency == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------- HY-14
+
+
+@pytest.mark.parametrize("index", range(4))
+def test_hy14_vessel_properties_refuse_nan(index):
+    values = [250.0, 45.0, 16.0, 150000.0]
+    values[index] = NAN
+    with pytest.raises(ValueError, match="finite"):
+        VesselProperties("t", *values)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "wind_speed",
+        "current_speed",
+        "water_density",
+        "air_density",
+        "wind_direction",
+        "current_direction",
+        "wave_direction",
+    ],
+)
+def test_hy14_environment_refuses_nan(field):
+    with pytest.raises(ValueError, match="finite"):
+        EnvironmentalConditions(**{field: NAN})
+
+
+def test_hy14_rao_lookup_outside_the_table_is_refused():
+    freq = np.linspace(0.2, 1.0, 9)
+    amplitudes = np.zeros((9, 1, 6))
+    amplitudes[:, 0, 2] = np.linspace(0.99, 0.01, 9)
+    rao = RAOData(freq, np.array([0.0]), amplitudes, np.zeros_like(amplitudes))
+    for outside in (0.01, 0.19, 1.01, 5.0, NAN):
+        with pytest.raises(ValueError, match="outside the tabulated"):
+            rao.get_rao(outside, 0.0, MatrixDOF.HEAVE)
+    assert rao.get_rao(0.2, 0.0, MatrixDOF.HEAVE)[0] == pytest.approx(0.99)
+    assert rao.get_rao(1.0, 0.0, MatrixDOF.HEAVE)[0] == pytest.approx(0.01)

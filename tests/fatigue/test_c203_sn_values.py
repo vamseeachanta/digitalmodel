@@ -330,9 +330,9 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
 @pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
 def test_non_dnv_bilinear_switch(r):
     """Check both APIs immediately below, at and above the governing switch."""
+    # BS 7608:2014 clause 16.4: Nov = 5e7 for B to W1, 1e8 for S1 (#5230).
     knee_cycles = {
-        "BS7608:C:air": 5e7,
-        "BS7608:W1:air": 5e7,
+        **{f"BS7608:{c}:air": 5e7 for c in ("B", "C", "D", "E", "F", "F2", "G", "G2", "W1")},
         "BS7608:S1:air": 1e8,
         "API-RP-2A:WJ:air": 1e7,
     }

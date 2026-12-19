@@ -4,7 +4,6 @@
 """Prevent personal references in tracked text without disclosing the word."""
 
 import codecs
-import functools
 import hashlib
 import os
 import re
@@ -20,14 +19,42 @@ PERSONAL_NAME_DIGEST = (
 RULE = "personal-name-hygiene"
 
 
-@functools.lru_cache(maxsize=1 << 16)
-def word_digest(word):
-    """Hash one case-folded word; common words recur across the tracked tree."""
-    return hashlib.sha256(word.casefold().encode("utf-8")).hexdigest()
+# Folds the case of ASCII letters, turns every ASCII byte that cannot be part of a
+# word into a space, and keeps the bytes of other characters.
+WORD_BYTES = bytes(
+    code if code > 127 or code == ord("_") else ord(chr(code).lower()) if chr(code).isalnum() else ord(" ")
+    for code in range(256)
+)
 
 
-def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST):
-    """Match case-insensitive whole words in ordinary and BOM-marked text."""
+def folded_words(data):
+    """Return the distinct case-folded words of UTF-8 text.
+
+    Equal to a whole-text search for ``\\w+``, which takes several times longer:
+    only tokens with other than ASCII characters need that search.
+    """
+    tokens = set(data.translate(WORD_BYTES).split())
+    other = {token for token in tokens if not token.isascii()}
+    words = tokens - other
+    for token in other:
+        words.update(
+            word.casefold().encode("utf-8")
+            for word in re.findall(r"\w+", token.decode("utf-8", errors="replace"))
+        )
+    return words
+
+
+def word_digest(folded):
+    """Hash one case-folded word."""
+    return hashlib.sha256(folded).hexdigest()
+
+
+def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST, cleared=None):
+    """Match case-insensitive whole words in ordinary and BOM-marked text.
+
+    ``cleared`` collects words that did not match the same digest, so a scan of
+    many files hashes each distinct word once. A matching word never enters it.
+    """
     for marker, encoding in (
         (codecs.BOM_UTF32_LE, "utf-32"),
         (codecs.BOM_UTF32_BE, "utf-32"),
@@ -35,15 +62,19 @@ def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST):
         (codecs.BOM_UTF16_BE, "utf-16"),
     ):
         if data.startswith(marker):
-            text = data.decode(encoding, errors="replace")
+            data = data.decode(encoding, errors="replace").encode("utf-8", errors="replace")
             break
     else:
         if b"\0" in data:
             return False
-        text = data.decode("utf-8", errors="replace")
-    return any(
-        word_digest(word) == forbidden_digest for word in set(re.findall(r"\w+", text))
-    )
+    words = folded_words(data)
+    if cleared is not None:
+        words -= cleared
+    if any(word_digest(word) == forbidden_digest for word in words):
+        return True
+    if cleared is not None:
+        cleared |= words
+    return False
 
 
 def redacted_path(relative, forbidden_digest=PERSONAL_NAME_DIGEST):
@@ -81,6 +112,7 @@ def test_tracked_text_contains_no_personal_name():
     if result.returncode:
         pytest.fail(f".: {RULE}-enumeration", pytrace=False)
     failures = []
+    cleared = set()
     for entry in result.stdout.split(b"\0"):
         if not entry:
             continue
@@ -100,7 +132,7 @@ def test_tracked_text_contains_no_personal_name():
         except OSError:
             failures.append(f"{display}: {RULE}-unreadable")
             continue
-        if contains_personal_name(data):
+        if contains_personal_name(data, cleared=cleared):
             failures.append(f"{display}: {RULE}")
     if failures:
         pytest.fail("\n".join(failures), pytrace=False)
@@ -142,6 +174,32 @@ def test_tracked_text_contains_no_personal_name():
 def test_personal_name_word_matching(data, expected):
     digest = hashlib.sha256(b"redacted").hexdigest()
     assert contains_personal_name(data, digest) is expected
+
+
+def test_cleared_words_never_hide_a_match():
+    """Repeated scans share cleared words, and every file with the word fails."""
+    digest = hashlib.sha256(b"redacted").hexdigest()
+    cleared = set()
+    assert contains_personal_name(b"plain words", digest, cleared) is False
+    assert cleared == {b"plain", b"words"}
+    for _ in range(2):
+        assert contains_personal_name(b"plain Redacted words", digest, cleared) is True
+    assert b"redacted" not in cleared
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        bytes(range(256)) + b" Plain_Word x2\r\nUPPER-case\x1cend",
+        "Stra\u00dfe caf\u00e9\u2014Redacted \u0130stanbul \u0661\u0662 a\u00a0b \u4e2d\u6587".encode(),
+        b"cut \xe2\x82 sequence\xc3\nnext\xff(word)\xfe",
+    ],
+    ids=["every-byte", "unicode", "invalid-utf8"],
+)
+def test_byte_split_matches_the_unicode_expression(data):
+    """The byte table and the plain regular expression find the same words."""
+    found = re.findall(r"\w+", data.decode("utf-8", errors="replace"))
+    assert folded_words(data) == {word.casefold().encode("utf-8") for word in found}
 
 
 def test_symlink_ancestor_does_not_read_external_content(tmp_path, monkeypatch):

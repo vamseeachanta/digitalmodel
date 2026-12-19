@@ -9,12 +9,11 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from datetime import datetime
 from typing import List, Dict, Any
 
-try:
-    import OrcFxAPI  # type: ignore
-    ORCAFLEX_AVAILABLE = True
-except ImportError:
-    OrcFxAPI = None  # type: ignore
-    ORCAFLEX_AVAILABLE = False
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
@@ -22,6 +21,9 @@ from assetutilities.common.utilities import is_file_valid_func
 from assetutilities.common import file_management as fm
 from assetutilities.common.saveData import saveDataYaml
 from assetutilities.common.ymlInput import ymlInput
+
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+ORCAFLEX_AVAILABLE = OrcFxAPI is not None
 
 # TODO Refactor
 class OrcaFlexCustomAnalysis:

@@ -261,12 +261,15 @@ def assess_lifts(
     vessel_info: dict[str, Any],
     items: list[dict[str, Any]],
     radius_m: float,
-    daf: float,
+    daf: float | None = None,
+    lift_location: str | None = None,
 ) -> list[dict[str, Any]]:
     """Crane lift suitability per item via the vessel_suitability engine.
 
     ``vessel_info`` must carry ``"name"`` (the vessel display name used by the
     engine lookup). ``items`` is a list of ``{"item","kind","mass_air_te"}``.
+    Give ``daf`` for every item, or ``lift_location`` to take the factor from
+    DNVGL-ST-N001 (2016) Table 16-1 at the mass of each item.
     Returns one row dict per lift item. Deterministic.
     """
     from digitalmodel.marine_ops.installation import vessel_suitability as vs
@@ -275,7 +278,10 @@ def assess_lifts(
     rows: list[dict[str, Any]] = []
     for it in items:
         te = float(it["mass_air_te"])
-        req = vs.LiftRequirement(weight_te=te, radius_m=float(radius_m), daf=float(daf))
+        req = vs.LiftRequirement(
+            weight_te=te, radius_m=float(radius_m), daf=daf, lift_location=lift_location
+        )
+        hook_load_te = te * req.daf
         res = vs.assess_named(vessel_name, req)
         swl = getattr(res, "swl_at_radius_te", None)
         rows.append(
@@ -283,9 +289,11 @@ def assess_lifts(
                 "item": it["item"],
                 "kind": it.get("kind"),
                 "mass_air_te": te,
-                "hook_load_te": round(te * float(daf), 1),
+                "daf": round(req.daf, 3),
+                "daf_basis": req.daf_basis,
+                "hook_load_te": round(hook_load_te, 1),
                 "swl_at_radius_te": swl,
-                "utilization_pct": round(100 * te * float(daf) / swl, 1) if swl else None,
+                "utilization_pct": round(100 * hook_load_te / swl, 1) if swl else None,
                 "defensible": getattr(res, "defensible", None),
                 "score": getattr(res, "score", None),
                 "limiting": list(getattr(res, "limiting_factors", []) or []),
@@ -809,7 +817,7 @@ def assemble_result(
     vessel_info: dict[str, Any],
     lifts: list[dict[str, Any]],
     radius_m: float,
-    daf: float,
+    daf: float | None,
     rao_basis: str,
     operations: list[str],
     tp_grid_s: list[float],
@@ -819,6 +827,7 @@ def assemble_result(
     rao_artifact_low: str | Path | None = None,
     rao_artifact_high: str | Path | None = None,
     vessel_run_tokens: tuple[str, ...] = ("hlv-a",),
+    lift_location: str | None = None,
 ) -> dict[str, Any]:
     """Compose the full deterministic pamphlet ``result`` payload (pure).
 
@@ -858,7 +867,7 @@ def assemble_result(
     if single_artifact is None and band_active:
         single_artifact = str(rao_artifact_low)
     rao_from_artifact = single_artifact is not None
-    lift_rows = assess_lifts(vessel_info, lifts, radius_m, daf)
+    lift_rows = assess_lifts(vessel_info, lifts, radius_m, daf, lift_location)
     envelopes = compute_envelopes(
         rao_basis, operations, tp_grid_s, rao_artifact=single_artifact
     )
@@ -889,7 +898,8 @@ def assemble_result(
     result: dict[str, Any] = {
         "vessel": vessel_info,
         "lift_radius_m": float(radius_m),
-        "daf": float(daf),
+        "daf": None if daf is None else float(daf),
+        "lift_location": lift_location,
         "lifts": lift_rows,
         "envelopes": envelopes,
         "splashzone": splashzone,

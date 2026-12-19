@@ -258,7 +258,7 @@ def _serialize_resolved_config(config: Any) -> Dict[str, Any]:
     fields = [
         "demo_id", "code_ref",
         "vessels", "depths", "mudmats", "hs",
-        "daf_liftoff", "daf_splash", "wire_mbl_sf", "tilt_limit_deg",
+        "daf_liftoff", "lift_location", "daf_splash", "wire_mbl_sf", "tilt_limit_deg",
         "operating_radius_m", "reference_hs", "tp_coefficient",
         "go_marginal_threshold", "nogo_utilisation",
         "seawater_density_kg_m3", "gravity_m_s2", "steel_density_kg_m3",

@@ -121,6 +121,31 @@ def n001_dynamic_factor(static_hook_load_t: float, location: str) -> float:
     return next(row[location] for limit, row in _N001_DAF if load_t <= limit)
 
 
+def lift_dynamic_factor(
+    static_hook_load_t: float,
+    dynamic_factor: float | None = None,
+    lift_location: str | None = None,
+) -> tuple[float, str]:
+    """Dynamic factor of a lift in air, and its basis. Neither input has a default.
+
+    Give exactly one of ``dynamic_factor`` (the project's own value) and
+    ``lift_location`` ("onshore", "inshore" or "offshore"), which takes the factor
+    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load.
+    """
+    if (dynamic_factor is None) == (lift_location is None):
+        raise ValueError(
+            "give either the lift dynamic factor or the lift location (onshore, inshore, "
+            "offshore) for DNVGL-ST-N001 (2016) Table 16-1; no factor is assumed"
+        )
+    if dynamic_factor is not None:
+        factor = float(dynamic_factor)
+        if not (math.isfinite(factor) and factor >= 1.0):
+            raise ValueError(f"the lift dynamic factor must be at least 1.0, got {dynamic_factor!r}")
+        return factor, "given by the caller"
+    factor = n001_dynamic_factor(static_hook_load_t, lift_location)
+    return factor, f"{N001} (2016) Table 16-1, {lift_location}, lift in air"
+
+
 def n001_load_factors(
     static_hook_load_t: float, location: str, skew_factor: float
 ) -> list[LoadFactor]:

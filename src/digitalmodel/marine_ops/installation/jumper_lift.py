@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 
 # ──────────────────────────────────────────────────────────────────────
 #  UNIT-CONVERSION CONSTANTS
@@ -121,7 +121,9 @@ class JumperConfig:
     crane_sz_swl_te: float = 77.5    # 70+30/4
     crane_dz_radius_m: float = 12.0
     crane_dz_swl_te: float = 100.0
-    ddf: float = 1.3
+    # Lift dynamic factor of the job. No default: 1.3 is below DNVGL-ST-N001 (2016)
+    # Table 16-1 for an offshore lift under 69 t.
+    ddf: Optional[float] = None
 
 
 KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
@@ -145,6 +147,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         kit2_wi_insul_kg=8309.0,
         kit3_wi_insul_kg=6134.0,
         kit4_wi_insul_kg=8730.0,
+        ddf=1.3,  # Crane Configuration!C4
     ),
     "gom_tieback_plet_plem": JumperConfig(
         name="gom_tieback_plet_plem",
@@ -165,6 +168,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         crane_dz_swl_te=100.0,
         crane_sz_radius_m=18.0,
         crane_dz_radius_m=12.0,
+        ddf=1.3,  # Crane Configuration!C4
     ),
 }
 
@@ -385,7 +389,7 @@ class CraneConfig:
     name: str = ""
     radius_m: float = 0.0      # Crane Configuration!C2/D2
     swl_te: float = 0.0        # Crane Configuration!C3/D3
-    ddf: float = 1.3           # Crane Configuration!C4/D4
+    ddf: Optional[float] = None  # Crane Configuration!C4/D4, job value
     hook_height_m: float = 0.0  # Crane Configuration!C9/D9
     tip_height_m: float = 0.0   # Crane Configuration!C10/D10
 
@@ -758,9 +762,15 @@ def compute_crane_dynamic_utilisation(
         Utilisation as a fraction; above 1.0 the dynamic load exceeds the SWL.
 
     Raises:
-        ValueError: SWL, load or dynamic factor not positive.
+        ValueError: no dynamic factor given here or on the crane; SWL, load or
+            dynamic factor not positive.
     """
     factor = crane.ddf if dynamic_factor is None else dynamic_factor
+    if factor is None:
+        raise ValueError(
+            f"crane {crane.name!r}: no dynamic factor: give dynamic_factor or crane.ddf; "
+            "no factor is assumed"
+        )
     if crane.swl_te <= 0:
         raise ValueError(f"crane {crane.name!r}: SWL must be positive, got {crane.swl_te}")
     if lift_weight_te <= 0:

@@ -11,7 +11,7 @@ jumper_installation:
     depths_m: []
     hs_m: []
   constants:
-    daf_liftoff: 1.10
+    # The lift factor has no base value: the input gives lift_location or daf_liftoff.
     daf_splash: 1.30
     rigging_mass_kg: 5000.0
     cs_slamming: 3.141592653589793

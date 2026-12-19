@@ -396,9 +396,16 @@ class TestCraneConfig:
         with pytest.raises(ValueError):
             compute_crane_dynamic_utilisation(self.cranes["SZ"], **kwargs)
 
+    def test_dynamic_utilisation_refuses_a_lift_without_a_factor(self) -> None:
+        """#5200: neither dynamic_factor nor crane.ddf given, so no factor is assumed."""
+        crane = CraneConfig(name="X", swl_te=100.0)
+        with pytest.raises(ValueError, match="no factor is assumed"):
+            compute_crane_dynamic_utilisation(crane, 50.0)
+        assert compute_crane_dynamic_utilisation(crane, 50.0, 1.354) == pytest.approx(0.677)
+
     def test_dynamic_utilisation_refuses_zero_swl(self) -> None:
         with pytest.raises(ValueError, match="SWL"):
-            compute_crane_dynamic_utilisation(CraneConfig(name="X", swl_te=0.0), 10.0)
+            compute_crane_dynamic_utilisation(CraneConfig(name="X", swl_te=0.0, ddf=1.3), 10.0)
 
 
 # ──────────────────────────────────────────────────────────────────────

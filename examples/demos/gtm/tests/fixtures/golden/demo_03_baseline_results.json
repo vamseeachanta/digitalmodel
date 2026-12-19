@@ -31,7 +31,8 @@
       "seawater_density_kg_m3": 1025.0,
       "gravity_m_s2": 9.80665,
       "steel_density_kg_m3": 7850.0,
-      "daf_liftoff": 1.1,
+      "daf_liftoff": null,
+      "lift_location": "offshore",
       "daf_splash": 1.3,
       "soil_su_kpa": 10.0,
       "soil_nc": 5.14,
@@ -346,11 +347,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -412,11 +414,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -482,11 +485,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -548,11 +552,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -618,11 +623,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -684,11 +690,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -754,11 +761,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -820,11 +828,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -890,11 +899,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -956,11 +966,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1026,11 +1037,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -1092,11 +1104,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1162,11 +1175,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -1228,11 +1242,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1298,11 +1313,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -1364,11 +1380,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1434,11 +1451,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -1500,11 +1518,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1570,11 +1589,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -1636,11 +1656,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1706,11 +1727,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -1772,11 +1794,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1842,11 +1865,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -1908,11 +1932,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -1978,11 +2003,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -2044,11 +2070,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2114,11 +2141,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -2180,11 +2208,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2250,11 +2279,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -2316,11 +2346,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2386,11 +2417,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -2452,11 +2484,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2522,11 +2555,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -2588,11 +2622,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2658,11 +2693,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -2724,11 +2760,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2794,11 +2831,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -2860,11 +2898,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -2930,11 +2969,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -2996,11 +3036,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3066,11 +3107,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -3132,11 +3174,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3202,11 +3245,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -3268,11 +3312,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3338,11 +3383,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -3404,11 +3450,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3474,11 +3521,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -3540,11 +3588,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3610,11 +3659,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -3676,11 +3726,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3746,11 +3797,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -3812,11 +3864,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -3882,11 +3935,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -3948,11 +4002,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4018,11 +4073,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -4084,11 +4140,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4154,11 +4211,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -4220,11 +4278,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4290,11 +4349,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -4356,11 +4416,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4426,11 +4487,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -4492,11 +4554,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4562,11 +4625,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -4628,11 +4692,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4698,11 +4763,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -4764,11 +4830,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4834,11 +4901,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -4900,11 +4968,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -4970,11 +5039,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -5036,11 +5106,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5106,11 +5177,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -5172,11 +5244,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5242,11 +5315,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -5308,11 +5382,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5378,11 +5453,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -5444,11 +5520,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5514,11 +5591,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -5580,11 +5658,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5650,11 +5729,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -5716,11 +5796,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5786,11 +5867,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -5852,11 +5934,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -5922,11 +6005,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -5988,11 +6072,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6058,11 +6143,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -6124,11 +6210,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6194,11 +6281,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -6260,11 +6348,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6330,11 +6419,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -6396,11 +6486,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6466,11 +6557,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -6532,11 +6624,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6602,11 +6695,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -6668,11 +6762,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6738,11 +6833,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -6804,11 +6900,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -6874,11 +6971,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -6940,11 +7038,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7010,11 +7109,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -7076,11 +7176,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7146,11 +7247,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -7212,11 +7314,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7282,11 +7385,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -7348,11 +7452,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7418,11 +7523,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -7484,11 +7590,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7554,11 +7661,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -7620,11 +7728,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7690,11 +7799,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -7756,11 +7866,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7826,11 +7937,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -7892,11 +8004,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -7962,11 +8075,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -8028,11 +8142,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8098,11 +8213,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -8164,11 +8280,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8234,11 +8351,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -8300,11 +8418,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8370,11 +8489,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -8436,11 +8556,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8506,11 +8627,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -8572,11 +8694,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8642,11 +8765,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -8708,11 +8832,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8778,11 +8903,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -8844,11 +8970,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -8914,11 +9041,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -8980,11 +9108,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9050,11 +9179,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -9116,11 +9246,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9186,11 +9317,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -9252,11 +9384,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9322,11 +9455,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -9388,11 +9522,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9458,11 +9593,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -9524,11 +9660,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9594,11 +9731,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -9660,11 +9798,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9730,11 +9869,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -9796,11 +9936,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -9866,11 +10007,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -9932,11 +10074,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10002,11 +10145,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -10068,11 +10212,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10138,11 +10283,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -10204,11 +10350,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10274,11 +10421,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -10340,11 +10488,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10410,11 +10559,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -10476,11 +10626,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10546,11 +10697,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -10612,11 +10764,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10682,11 +10835,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -10748,11 +10902,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10818,11 +10973,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -10884,11 +11040,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -10954,11 +11111,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -11020,11 +11178,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11090,11 +11249,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0196,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0242,
           "status": "PASS"
         },
         "In-air": {
@@ -11156,11 +11316,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0196,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0242,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11226,11 +11387,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -11292,11 +11454,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11362,11 +11525,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -11428,11 +11592,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11498,11 +11663,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -11564,11 +11730,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11634,11 +11801,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -11700,11 +11868,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11770,11 +11939,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0393,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0446,
           "status": "PASS"
         },
         "In-air": {
@@ -11836,11 +12006,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0393,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0446,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -11906,11 +12077,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -11972,11 +12144,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12042,11 +12215,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -12108,11 +12282,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12178,11 +12353,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -12244,11 +12420,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12314,11 +12491,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -12380,11 +12558,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12450,11 +12629,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 27458.6,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0786,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0893,
           "status": "PASS"
         },
         "In-air": {
@@ -12516,11 +12696,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 27458.6,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0786,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0893,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12586,11 +12767,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -12652,11 +12834,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12722,11 +12905,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -12788,11 +12972,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12858,11 +13043,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -12924,11 +13110,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -12994,11 +13181,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -13060,11 +13248,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13130,11 +13319,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -13196,11 +13386,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13266,11 +13457,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -13332,11 +13524,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13402,11 +13595,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -13468,11 +13662,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13538,11 +13733,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -13604,11 +13800,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13674,11 +13871,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -13740,11 +13938,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13810,11 +14009,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -13876,11 +14076,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -13946,11 +14147,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -14012,11 +14214,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14082,11 +14285,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -14148,11 +14352,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14218,11 +14423,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -14284,11 +14490,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14354,11 +14561,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -14420,11 +14628,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14490,11 +14699,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -14556,11 +14766,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14626,11 +14837,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -14692,11 +14904,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14762,11 +14975,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -14828,11 +15042,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -14898,11 +15113,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -14964,11 +15180,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15034,11 +15251,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -15100,11 +15318,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15170,11 +15389,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -15236,11 +15456,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15306,11 +15527,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -15372,11 +15594,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15442,11 +15665,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -15508,11 +15732,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15578,11 +15803,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -15644,11 +15870,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15714,11 +15941,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -15780,11 +16008,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15850,11 +16079,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -15916,11 +16146,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -15986,11 +16217,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -16052,11 +16284,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16122,11 +16355,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -16188,11 +16422,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16258,11 +16493,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -16324,11 +16560,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16394,11 +16631,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -16460,11 +16698,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16530,11 +16769,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -16596,11 +16836,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16666,11 +16907,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -16732,11 +16974,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16802,11 +17045,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -16868,11 +17112,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -16938,11 +17183,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -17004,11 +17250,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17074,11 +17321,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -17140,11 +17388,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17210,11 +17459,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -17276,11 +17526,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17346,11 +17597,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -17412,11 +17664,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17482,11 +17735,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -17548,11 +17802,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17618,11 +17873,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -17684,11 +17940,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17754,11 +18011,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -17820,11 +18078,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -17890,11 +18149,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -17956,11 +18216,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18026,11 +18287,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -18092,11 +18354,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18162,11 +18425,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -18228,11 +18492,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18298,11 +18563,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -18364,11 +18630,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18434,11 +18701,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -18500,11 +18768,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18570,11 +18839,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -18636,11 +18906,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18706,11 +18977,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -18772,11 +19044,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18842,11 +19115,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -18908,11 +19182,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -18978,11 +19253,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -19044,11 +19320,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19114,11 +19391,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -19180,11 +19458,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19250,11 +19529,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -19316,11 +19596,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19386,11 +19667,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -19452,11 +19734,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19522,11 +19805,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -19588,11 +19872,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19658,11 +19943,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -19724,11 +20010,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19794,11 +20081,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -19860,11 +20148,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -19930,11 +20219,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -19996,11 +20286,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20066,11 +20357,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -20132,11 +20424,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20202,11 +20495,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -20268,11 +20562,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20338,11 +20633,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -20404,11 +20700,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20474,11 +20771,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -20540,11 +20838,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20610,11 +20909,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -20676,11 +20976,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20746,11 +21047,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -20812,11 +21114,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -20882,11 +21185,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -20948,11 +21252,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21018,11 +21323,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -21084,11 +21390,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21154,11 +21461,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -21220,11 +21528,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21290,11 +21599,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -21356,11 +21666,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21426,11 +21737,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -21492,11 +21804,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21562,11 +21875,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -21628,11 +21942,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21698,11 +22013,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -21764,11 +22080,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21834,11 +22151,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -21900,11 +22218,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -21970,11 +22289,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -22036,11 +22356,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22106,11 +22427,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -22172,11 +22494,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22242,11 +22565,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -22308,11 +22632,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22378,11 +22703,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -22444,11 +22770,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22514,11 +22841,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -22580,11 +22908,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22650,11 +22979,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -22716,11 +23046,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22786,11 +23117,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -22852,11 +23184,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -22922,11 +23255,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -22988,11 +23322,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23058,11 +23393,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -23124,11 +23460,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23194,11 +23531,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -23260,11 +23598,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23330,11 +23669,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 539.4,
+          "hook_load_kn": 663.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.0688,
+          "daf": 1.3536,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.0846,
           "status": "PASS"
         },
         "In-air": {
@@ -23396,11 +23736,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 539.4,
+        "lift-off_hook_load_kn": 663.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.0688,
+        "lift-off_daf": 1.3536,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.0846,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23466,11 +23807,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -23532,11 +23874,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23602,11 +23945,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -23668,11 +24012,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23738,11 +24083,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -23804,11 +24150,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -23874,11 +24221,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -23940,11 +24288,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24010,11 +24359,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 1078.7,
+          "hook_load_kn": 1225.8,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.1375,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.1562,
           "status": "PASS"
         },
         "In-air": {
@@ -24076,11 +24426,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 1078.7,
+        "lift-off_hook_load_kn": 1225.8,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.1375,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.1562,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24146,11 +24497,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -24212,11 +24564,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24282,11 +24635,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -24348,11 +24702,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24418,11 +24773,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -24484,11 +24840,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24554,11 +24911,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -24620,11 +24978,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,
@@ -24690,11 +25049,12 @@
       "phases": {
         "Lift-off": {
           "phase": "Lift-off",
-          "hook_load_kn": 2157.5,
+          "hook_load_kn": 2451.7,
           "crane_swl_kn": 7845.3,
           "operating_radius_m": 40.0,
-          "daf": 1.1,
-          "utilisation": 0.275,
+          "daf": 1.25,
+          "daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+          "utilisation": 0.3125,
           "status": "PASS"
         },
         "In-air": {
@@ -24756,11 +25116,12 @@
       },
       "phases_flat": {
         "lift-off_phase": "Lift-off",
-        "lift-off_hook_load_kn": 2157.5,
+        "lift-off_hook_load_kn": 2451.7,
         "lift-off_crane_swl_kn": 7845.3,
         "lift-off_operating_radius_m": 40.0,
-        "lift-off_daf": 1.1,
-        "lift-off_utilisation": 0.275,
+        "lift-off_daf": 1.25,
+        "lift-off_daf_basis": "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air",
+        "lift-off_utilisation": 0.3125,
         "lift-off_status": "PASS",
         "in-air_phase": "In-air",
         "in-air_tilt_deg": 0.0,

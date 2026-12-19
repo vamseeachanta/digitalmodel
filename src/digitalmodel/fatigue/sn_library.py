@@ -125,7 +125,7 @@ class SNCurveRecord(BaseModel):
         states it. For DNV-RP-C203 this is the tabulated fatigue limit at
         1e7 cycles, which for seawater with CP lies on the second segment,
         below the 1e6-cycle knee. ``None`` for curves with no fatigue limit.
-        DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at :attr:`knee_stress`.
+        DNV-RP-C203 and every BS 7608 class in air switch at :attr:`knee_stress`.
     thickness_ref : float
         Reference thickness for thickness correction (mm).
     thickness_exponent : float
@@ -213,7 +213,7 @@ class SNCurveRecord(BaseModel):
             if S >= S_s:  N = 10^(log_a1) · S^(-m1)
             else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-        DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at the knee stress.
+        DNV-RP-C203 and every BS 7608 class in air switch at the knee stress.
         Other bilinear curves switch at the stated endurance limit. Single-slope
         curves use the first segment throughout.
 
@@ -247,7 +247,8 @@ _KNEE_SWITCH_STANDARDS = frozenset({"DNV-RP-C203"})
 #: Individual curves whose knee is defined in cycles (no stated fatigue limit
 #: on the second segment, or one that is not the switch point).
 _KNEE_SWITCH_CURVES = frozenset(
-    {"BS7608:C:air", "BS7608:W1:air", "BS7608:S1:air", "API-RP-2A:WJ:air"}
+    {f"BS7608:{cls}:air" for cls in ("B", "C", "D", "E", "F", "F2", "G", "G2", "W1", "S1")}
+    | {"API-RP-2A:WJ:air"}
 )
 
 
@@ -263,7 +264,7 @@ def _switch_stress(
 ) -> Optional[float]:
     """Stress at which a bilinear curve changes segment, or ``None``.
 
-    DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at the stress calculated
+    DNV-RP-C203 and every BS 7608 class in air switch at the stress calculated
     from the transition count. Other curves switch at the stated endurance
     limit, and use a single slope when none is stated. For those standards the
     stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
@@ -514,33 +515,46 @@ def _build_api_curves() -> List[SNCurveRecord]:
 def _build_bs7608_curves() -> List[SNCurveRecord]:
     """BS 7608:2014 — 10 classes × 2 environments = 20 curves.
 
-    In-air Class C uses clause 16.2, Table 18 of the amended edition, with the
-    clause 16.4 variable-amplitude knee at 5e7 cycles. W1 and S1 in air use the
-    mean-minus-two-SD design values from BS 7608:2014+A1:2015, clause 16.2,
-    Table 18, as reported by Im and Choung (2021), section 4.3, Eq. (9), Table 9.
-    Other records retain their original table labels.
+    In-air Class C uses clause 16.2, Table 18 of the amended edition. W1 and
+    S1 in air use the mean-minus-two-SD design values from BS 7608:2014+A1:2015,
+    clause 16.2, Table 18, as reported by Im and Choung (2021), section 4.3,
+    Eq. (9), Table 9. Other records retain their original table labels.
+
+    Variable-amplitude slope change (BS 7608:2014, clause 16.4 and Table 18,
+    Sov column; #5230): every class from B to W1 keeps slope m beyond 1e7
+    cycles and changes to m + 2 at Nov = 5e7 cycles; S1 changes at 1e8. The
+    second intercept follows from continuity at Nov. Before #5230, classes B
+    and D to G2 changed to m = 5 at 1e7 cycles, which overstated life below
+    Sov (2.92 times for D to G2).
     Classes: B, C, D, E, F, F2, G, G2, W1, S1.
     """
     ND = 1e7
+    N_OV = 5e7  # clause 16.4: Nov for classes B to W1
     raw = {
-        "B":  {"m1": 4.0, "log_a1": 15.00, "m2": 5.0, "log_a2": 17.01},
-        "C":  {"m1": 3.5, "log_a1": 13.6262, "m2": 5.5, "n_knee": 5e7},  # clause 16.4
-        "D":  {"m1": 3.0, "log_a1": 12.18, "m2": 5.0, "log_a2": 15.63},
-        "E":  {"m1": 3.0, "log_a1": 12.02, "m2": 5.0, "log_a2": 15.37},
-        "F":  {"m1": 3.0, "log_a1": 11.80, "m2": 5.0, "log_a2": 15.00},
-        "F2": {"m1": 3.0, "log_a1": 11.63, "m2": 5.0, "log_a2": 14.72},
-        "G":  {"m1": 3.0, "log_a1": 11.39, "m2": 5.0, "log_a2": 14.32},
-        "G2": {"m1": 3.0, "log_a1": 11.20, "m2": 5.0, "log_a2": 14.00},
-        "W1": {"m1": 3.0, "log_a1": 10.9699, "m2": 5.0, "n_knee": 5e7},
-        "S1": {"m1": 5.0, "log_a1": 16.3010, "m2": 7.0, "n_knee": 1e8, "n_limit": 1e8},
+        "B":  {"m1": 4.0, "log_a1": 15.00},
+        "C":  {"m1": 3.5, "log_a1": 13.6262},
+        "D":  {"m1": 3.0, "log_a1": 12.18},
+        "E":  {"m1": 3.0, "log_a1": 12.02},
+        "F":  {"m1": 3.0, "log_a1": 11.80},
+        "F2": {"m1": 3.0, "log_a1": 11.63},
+        "G":  {"m1": 3.0, "log_a1": 11.39},
+        "G2": {"m1": 3.0, "log_a1": 11.20},
+        "W1": {"m1": 3.0, "log_a1": 10.9699},
+        "S1": {"m1": 5.0, "log_a1": 16.3010, "n_knee": 1e8, "n_limit": 1e8},
     }
     # Free corrosion: BS 7608:2014 clause 16.3.4 and Table 20 divide the
     # Table 18 design life by 3 (log10 3 = 0.4771), single slope (#4265;
     # llm-wiki PR #1066; class D checked: Table 20 gives 5.07e11). W1 is Im
     # and Choung (2021), Table 11, which agrees (10.9699 - 0.4771).
+    # Class B (plain steel) is first downgraded to class C (16.3.4; Table 20
+    # gives C2 = 1.41e13, m = 3.5 for B), so B takes the class C curve (#5230).
     # S1 (shear): the former 11.88, m = 3 was derived from class D, not from
     # the S1 air curve, and Table 11 excludes shear; it refuses to run.
-    corrosion = {"W1": (3.0, 10.4928), "S1": (3.0, 11.88)}
+    corrosion = {
+        "B": (3.5, 13.6262 - _LOG10_3),
+        "W1": (3.0, 10.4928),
+        "S1": (3.0, 11.88),
+    }
     s1_unconfirmed = (
         "BS 7608:2014 Table 20 free-corrosion constants for class S1 are not "
         "held in a cited source; the former values (log a = 11.88, m = 3) were "
@@ -549,13 +563,11 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
     out: List[SNCurveRecord] = []
     for cls, p in raw.items():
         sd = _sd(p["log_a1"], p["m1"], p.get("n_limit", ND))
-        n_knee = p.get("n_knee", ND)
-        if "log_a2" in p:
-            log_a2 = p["log_a2"]
-        else:
-            # Match the variable-amplitude branches at the class-specific knee.
-            log_n = math.log10(n_knee)
-            log_a2 = log_n + (p["m2"] / p["m1"]) * (p["log_a1"] - log_n)
+        n_knee = p.get("n_knee", N_OV)
+        m2 = p["m1"] + 2.0  # clause 16.4: inverse slope m + 2 below Sov
+        # Match the variable-amplitude branches at the class-specific knee.
+        log_n = math.log10(n_knee)
+        log_a2 = log_n + (m2 / p["m1"]) * (p["log_a1"] - log_n)
         out.append(SNCurveRecord(
             source=(
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18 (design curve); clause 16.4"
@@ -563,7 +575,8 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
                 "BS 7608:2014+A1:2015, clause 16.2, Table 18; Im and Choung (2021), Table 9"
                 if cls in {"W1", "S1"} else
                 "BS 7608:2014, clause 16.2, Table 18 (design curve, first segment; "
-                "tests/fatigue/test_bs7608_sn_values.py)"
+                "tests/fatigue/test_bs7608_sn_values.py); clause 16.4 and Table 18 "
+                "Sov column (slope m + 2 below 5e7 cycles)"
             ),
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
@@ -571,7 +584,7 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             curve_class=cls,
             environment="air",
             m1=p["m1"], log_a1=p["log_a1"],
-            m2=p["m2"], log_a2=log_a2,
+            m2=m2, log_a2=log_a2,
             n_transition=n_knee,
             endurance_limit=round(sd, 2),
             note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C; "
@@ -594,11 +607,17 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             n_transition=ND,
             endurance_limit=None,
             note=("Im and Choung (2021), Table 11, Class W1, free corrosion"
-                  if cls == "W1" else f"BS 7608 Class {cls}, free corrosion (single slope)"),
+                  if cls == "W1" else
+                  "BS 7608 Class B, free corrosion: plain steel downgraded to class C "
+                  "(single slope)"
+                  if cls == "B" else f"BS 7608 Class {cls}, free corrosion (single slope)"),
             source=(
                 "BS 7608:2014, clause 16.3.4 and Table 20 (free corrosion: Table 18 "
                 "design life divided by 3); Im and Choung (2021), Table 11, class W1"
                 if cls == "W1" else
+                "BS 7608:2014, clause 16.3.4 and Table 20 (free corrosion: class B "
+                "downgraded to class C, Table 18 design life divided by 3)"
+                if cls == "B" else
                 "BS 7608:2014, clause 16.3.4 and Table 20 (free corrosion: Table 18 "
                 "design life divided by 3)"
             ),

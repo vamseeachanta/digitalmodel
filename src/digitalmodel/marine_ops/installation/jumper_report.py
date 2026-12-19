@@ -1,5 +1,5 @@
 """Adapt Python installation calculations to the existing reporting dispatch."""
-from dataclasses import asdict, is_dataclass
+from dataclasses import asdict, is_dataclass, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -35,10 +35,13 @@ def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisRepor
     weight = payload["weight_check"]
     lift_te = weight["grand_total_kg"] / 1000.0
     for name, crane in results["cranes"].items():
-        # Dynamic factor on the load, not on the crane SWL (#5226).
-        payload["cranes"][name]["lift_te"] = lift_te
-        payload["cranes"][name]["dynamic_utilisation"] = compute_crane_dynamic_utilisation(
-            crane, lift_te)
+        # Dynamic factor on the load, not on the crane SWL (#5226). It is the factor of the
+        # job, as in the Go/No-Go evaluation: the crane table holds the workbook's 1.3.
+        crane = replace(crane, ddf=results["config"].ddf)
+        payload["cranes"][name].update(
+            ddf=crane.ddf, lift_te=lift_te,
+            dynamic_utilisation=compute_crane_dynamic_utilisation(crane, lift_te),
+        )
     payload["weight_items"] = {
         **weight["kit_weights_kg"], "Buoyancy modules": weight["total_buoy_kg"],
         "Strakes": weight["total_strake_kg"], "Clamps": weight["total_clamp_kg"],

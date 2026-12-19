@@ -242,7 +242,7 @@ def calculate_endurance(
     """Calculate allowable cycles N for a given stress range.
 
     Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air, otherwise the
+    for DNV-RP-C203 and every BS 7608 class in air, otherwise the
     endurance limit (#2165)::
 
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)

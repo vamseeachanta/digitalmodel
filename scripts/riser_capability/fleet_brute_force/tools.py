@@ -303,18 +303,16 @@ def drift_off(p):
                                   current_direction=0.0, wind_speed=p["wind_m_s"], wind_direction=0.0)
     r = drift_off_screen(DPState(), sea, section=_section(b), water_depth_m=p["water_depth_m"],
                          length_m=p["water_depth_m"], tension_n=b["mean_kn"] * 1000, criteria=_criteria(), config=config)
-    wave = 0.5 * 1025 * 9.81 * p["hs_m"] ** 2 * size["beam_m"]
+    # Full reflection of a long-crested irregular sea: rho g Hs^2 / 16 per metre of beam.
+    wave = 1025 * 9.81 * p["hs_m"] ** 2 / 16 * size["beam_m"]
     force = (wave + 0.5 * 1025 * size["loa_m"] * size["draft_m"] * b["speed"] ** 2
              + 0.5 * 1.225 * 4000 * p["wind_m_s"] ** 2)
     hand = math.sqrt(2 * r.r_watch_m * config["m_eff_low_kg"] / force)
-    # Full reflection of a long-crested irregular sea: rho g Hs^2 / 16 per metre of beam.
-    bound = wave / 8
     status = {"escalate": "fail", "drift_off": "pass", "station_held": "pass"}[r.status]
     return result(status, "time to the angle-limited circle against the 60 s disconnect sequence",
                   config["t_eds_s"] / r.time_to_limit_s if r.time_to_limit_s else None,
                   relative(r.time_to_limit_s, hand) if hand else None, watch_circle_m=r.r_watch_m,
-                  time_to_limit_s=r.time_to_limit_s, environmental_force_kn=r.f_env_n / 1000,
-                  time_with_reflection_bound_s=math.sqrt(2 * r.r_watch_m * config["m_eff_low_kg"] / (force - wave + bound)))
+                  time_to_limit_s=r.time_to_limit_s, environmental_force_kn=r.f_env_n / 1000)
 
 
 def modal_periods(p):
@@ -351,6 +349,7 @@ def run_viv(beam, speed, minimum_speed, mass_ratio):
             "environment": {"kinematic_viscosity_m2_s": v["kinematic_viscosity_m2_s"]["value"], "mass_ratio": mass_ratio,
                             "damping_ratio": v["damping_ratio"]["value"], "current": {"profile": speeds},
                             "exposure_fraction": v["exposure_fraction"]["value"]},
+            "sn_curve": {k: v["sn_curve"][k] for k in ("curve", "environment")},
             "output_dir": folder}})["viv_screening"]
     # Independent count: cross-flow 4 to 8 and in-line 1 to 3.5 reduced-velocity bands.
     reduced = [(minimum_speed / frequency(n) / diameter, speed / frequency(n) / diameter)

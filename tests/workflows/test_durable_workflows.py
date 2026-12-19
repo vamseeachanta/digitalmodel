@@ -384,16 +384,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         assert summary["screening_status"] in {"pass", "fail"}
         assert summary["screening_status"] == "pass"
-        assert summary["governing_phase"] == "splash_zone"
+        # The offshore lift factor (N001 Table 16-1) puts lift-off above the 1.30 splash zone.
+        assert summary["governing_phase"] == "lift_off"
         assert summary["max_utilisation"] == pytest.approx(
             cases["max_utilisation"].max()
         )
         assert len(cases) == 3
         assert cases["hs_m"].tolist() == [1.0, 2.0, 3.0]
         assert cases["max_utilisation"].is_monotonic_increasing
-        assert set(cases["governing_phase"]) == {"splash_zone"}
+        assert set(cases["governing_phase"]) == {"lift_off"}
         assert summary_json["summary"]["screening_status"] == "pass"
-        assert summary_json["summary"]["governing_phase"] == "splash_zone"
+        assert summary_json["summary"]["governing_phase"] == "lift_off"
     elif workflow["id"] == "mooring-fatigue":
         summary = cfg["mooring_fatigue"]
         results_path = Path(summary["results_csv"])
@@ -1066,10 +1067,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["submerged_weight_N_m"] == pytest.approx(2134.225619)
         assert result["horizontal_load_N_m"] == pytest.approx(715.325862)
         assert result["lift_load_N_m"] == pytest.approx(502.197469)
-        # Both demands are factored: 1.1*(horizontal/0.5 + lift).
-        assert result["required_submerged_weight_N_m"] == pytest.approx(2126.134112)
-        assert result["lateral_utilization"] == pytest.approx(0.996209)
-        assert result["is_laterally_stable"] is True
+        # Both demands are factored: 1.41*(horizontal/0.5 + lift); F109 Table 3-6.
+        assert result["required_submerged_weight_N_m"] == pytest.approx(2725.317362)
+        assert result["lateral_utilization"] == pytest.approx(1.276958)
+        assert result["is_laterally_stable"] is False
+        assert result["is_vertically_stable"] is True
     elif workflow["id"] == "on-bottom-stability-e305":
         result = cfg["on_bottom_stability_e305_result"]
         # Independent annulus weights and phase-zero Morison demands from the
