@@ -172,8 +172,8 @@ def test_lookup_filter_combo(baseline_store, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "8 case(s) matched." in out
-    # pi^2 and coated displacement replace the defect-derived 17.4 m limit.
-    assert "PL-0170" in out and "PASS" in out and "29.2" in out
+    # DNV-RP-F105 (2006) Sec. 2.3.3 governs: 15.0 m, where cross-flow onset gave 29.2 m.
+    assert "PL-0170" in out and "PASS" in out and "15.0" in out and "29.2" not in out
 
 
 def test_lookup_gap_inf_matches_jumper_midwater(baseline_store, capsys):

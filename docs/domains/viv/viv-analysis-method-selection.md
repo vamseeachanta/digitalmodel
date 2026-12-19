@@ -34,28 +34,28 @@ SHEAR7 result is held.
 
 Input: 273.100 mm OD, 12.700 mm wall, pinned-pinned span L = 45.000 m, seabed gap
 0.300 m, current 0.500 m/s, submerged weight 850.000 N/m, other inputs per
-`PipeSpanInput` defaults (E = 207 GPa, gamma_on_CF = 1.3, gamma_on_IL = 1.1).
+`PipeSpanInput` defaults (E = 207 GPa, gamma_on_CF = 1.2, gamma_on_IL = 1.1).
 
 | Quantity | Hand calculation | Computed |
 |----------|------------------|----------|
 | f_n (CF, IL) | repository beam-with-added-mass model | 0.244 Hz |
 | V_r,CF = U/(f_n D) | 0.5 / (0.2438 x 0.2731) | 7.509 |
-| CF onset V_r | 3.0 x 1.0 / 1.3 | 2.308 |
+| CF onset V_r | 3.0 x 1.0 / 1.2 | 2.500 |
 | K_s | repository stability parameter | 0.397 |
 | R_k = 1 - 0.15 K_s | 0.9405 | 0.9405 |
-| A_CF/D | 0.8465 + (0.2822 - 0.8465)(7.509 - 4.808)/(16 - 4.808) | 0.710 |
-| Delta sigma = A D^2 E (pi/L)^2 | 0.7103 x 0.2731^2 x 207e9 x (pi/45)^2 | 53.444 MPa |
+| A_CF/D | 0.8465 + (0.2822 - 0.8465)(7.509 - 5.000)/(16 - 5.000) | 0.718 |
+| Delta sigma = A D^2 E (pi/L)^2 | 0.7177 x 0.2731^2 x 207e9 x (pi/45)^2 | 54.008 MPa |
 | A_IL/D | V_r,IL = 7.509 exceeds V_r,end = 4.183 | 0.000 |
 
 Table 3. Worked example, verified by `tests/subsea/viv_study/test_viv_worked_examples.py`.
 
-The computed fatigue life is 0.368 years at constant 0.5 m/s, and the span length 45.000 m is 3.00 times the allowable length of 14.977 m
+The computed fatigue life is 0.349 years at constant 0.5 m/s, and the span length 45.000 m is 3.00 times the allowable length of 14.977 m
 from the in-line VIV screen (DNV-RP-F105, February 2006, Sec. 2.3.3). Fatigue acceptance is not established, because a design
 life requires a current-occurrence distribution rather than one constant speed.
 
 `examples/viv/viv_worked_example.py` sweeps current from 0.05 to 1.50 m/s and writes
 `viv_response_fatigue.png` and `viv_worked_example.csv`. Cross-flow A/D peaks at
-0.823 near 0.35 m/s (V_r = 5.26) and decays towards 0.282 beyond V_r = 16; in-line
+0.833 near 0.35 m/s (V_r = 5.26) and decays towards 0.282 beyond V_r = 16; in-line
 response occurs only for 0.1-0.25 m/s.
 
 ![Amplitude and damage versus current](viv_response_fatigue.png)

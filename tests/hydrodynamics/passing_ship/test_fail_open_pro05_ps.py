@@ -181,7 +181,8 @@ def test_ps04_correction_function_rejects_grounded_depth():
 
 def test_ps04_finite_depth_result_is_flagged_as_placeholder(tmp_path):
     calc = PassingShipCalculator(
-        _moored(), _passing(), EnvironmentalConfig(water_depth=30.0)
+        _moored(), _passing(), EnvironmentalConfig(water_depth=30.0),
+        CalculationConfig(accept_placeholder_depth_factor=True),
     )
     calc.calculate_forces(separation=60, stagger=-50, velocity=3.0, use_cache=False)
     assert calc.last_result.finite_depth_correction == "placeholder_unqualified"
@@ -193,6 +194,7 @@ def test_ps04_finite_depth_result_is_flagged_as_placeholder(tmp_path):
             lateral_separation=60.0,
             stagger_distance=-50.0,
             passing_velocity=3.0,
+            accept_placeholder_depth_factor=True,
         )
     )
     summary = cfg["passing_ship"]

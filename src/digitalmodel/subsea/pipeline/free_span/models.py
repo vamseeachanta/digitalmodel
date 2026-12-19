@@ -71,11 +71,11 @@ class PipeSpanInput:
                      repository C203 transcription. The exponent depends on
                      the detail, so set it for details whose k differs.
 
-    Partial safety factors (F105 Sec 3.4)
-    ----------------------------------------
+    Partial safety factors (F105, February 2006, Table 2-2)
+    -------------------------------------------------------
     gamma_on_IL   IL onset safety factor (default 1.1)
-    gamma_on_CF   CF onset safety factor (default 1.3)
-    gamma_k       stability parameter safety factor (default 1.15)
+    gamma_on_CF   CF onset safety factor (default 1.2)
+    gamma_k       stability parameter safety factor (default 1.15, safety class normal)
 
     Screening factors (F105, February 2006, Table 2-1)
     --------------------------------------------------
@@ -120,7 +120,7 @@ class PipeSpanInput:
 
     # --- partial safety factors ---
     gamma_on_IL: float = 1.1
-    gamma_on_CF: float = 1.3
+    gamma_on_CF: float = 1.2
     gamma_k: float = 1.15
 
     # Optional sea state, appended to preserve existing positional arguments.

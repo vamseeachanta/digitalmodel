@@ -69,7 +69,7 @@ inputs:
   - name: "Gamma on CF"
     symbol: "gamma_on_CF"
     unit: "-"
-    test_value: 1.3
+    test_value: 1.2
   - name: "Gamma k"
     symbol: "gamma_k"
     unit: "-"
@@ -140,9 +140,9 @@ worked_examples:
     use_as_test: true
   - description: "CF onset velocity at large seabed gap (e/D > 0.8)"
     inputs:
-      gamma_on_CF: 1.3
+      gamma_on_CF: 1.2
     outputs:
-      Vr_onset_CF: 2.308
+      Vr_onset_CF: 2.5
     use_as_test: true
   - description: "IL onset velocity at low Ks (< 0.4)"
     inputs:

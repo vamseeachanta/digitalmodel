@@ -23,6 +23,10 @@ than the AISC column factor).  It is therefore a required input here and the
 Sec. 3.3.4 interaction is reported NOT_EVALUATED without it.
 
 Unit system: US customary (inches, ksi), as in ``member_checks``.
+
+``api_rp_2a_lrfd_1993_hoop_buckling_uc`` gives the hoop buckling check of
+API RP 2A-LRFD, 1st edition (July 1993), Sec. D.2.5, in mm and MPa, for
+comparison with the WSD check on the same member.
 """
 
 from __future__ import annotations
@@ -180,6 +184,83 @@ def hoop_buckling_uc(
     fh = hoop_stress(pressure, D, t)
     uc = fh * sf_h / stresses["Fhc"]
     return {**stresses, "fh": fh, "SFh": sf_h, "unity_check": uc}
+
+
+LRFD_1993_EDITION = "API RP 2A-LRFD, 1st edition (July 1993)"
+
+#: Resistance factor for hoop buckling, API RP 2A-LRFD (1993) D.2.5.2.
+LRFD_1993_HOOP_RESISTANCE_FACTOR = 0.80
+
+
+def lrfd_1993_hoop_buckling_coefficient(M: float, dt: float) -> float:
+    """Ch, API RP 2A-LRFD (1993) D.2.5.2, four ranges of M.
+
+    The short-spacing range is 0.737/(M - 0.579) for 1.6 <= M < 0.825 D/t and
+    0.80 below M = 1.6; the held scan gives the 1.6 break in both lines.
+    """
+    if M >= 1.6 * dt:
+        return 0.44 / dt
+    if M >= 0.825 * dt:
+        return 0.44 / dt + 0.21 * dt ** 3 / M ** 4
+    if M >= 1.6:
+        return 0.737 / (M - 0.579)
+    return 0.80
+
+
+def api_rp_2a_lrfd_1993_hoop_buckling_uc(
+    *,
+    outer_diameter_mm: float,
+    wall_thickness_mm: float,
+    unstiffened_length_mm: float,
+    yield_strength_mpa: float,
+    elastic_modulus_mpa: float,
+    hydrostatic_pressure_mpa: float,
+    pressure_load_factor: float,
+) -> Dict[str, float]:
+    """
+    Hoop buckling utilisation fh / (phi_h Fhc), API RP 2A-LRFD (1993) D.2.5.
+
+    - D.2.5-1: factored pressure p = gamma_D x hydrostatic pressure. Give the
+      unfactored pressure of the design head and ``pressure_load_factor``, the
+      dead load 1 factor of the load combination (Sections C.2 to C.5).
+    - D.2.5-2, -3: fh = pD/2t <= phi_h Fhc, phi_h = 0.80.
+    - D.2.5-4a, -4b: Fhc = Fhe for Fhe <= 0.55 Fy, else 0.7 Fy (Fhe/Fy)^0.4 <= Fy.
+    - D.2.5-5: Fhe = 2 Ch E t/D, M = (L/D)(2D/t)^0.5.
+
+    The formulas hold for members within the API Spec 2B out-of-roundness
+    tolerances. Units: mm and MPa.
+    """
+    values = {
+        "outer_diameter_mm": outer_diameter_mm,
+        "wall_thickness_mm": wall_thickness_mm,
+        "unstiffened_length_mm": unstiffened_length_mm,
+        "yield_strength_mpa": yield_strength_mpa,
+        "elastic_modulus_mpa": elastic_modulus_mpa,
+        "pressure_load_factor": pressure_load_factor,
+    }
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0")
+    p = hydrostatic_pressure_mpa
+    if isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p) or p < 0.0:
+        raise ValueError("hydrostatic_pressure_mpa must be finite and >= 0")
+    D, t, Fy = outer_diameter_mm, wall_thickness_mm, yield_strength_mpa
+    dt = D / t
+    M = geometric_parameter_m(D, t, unstiffened_length_mm)
+    Ch = lrfd_1993_hoop_buckling_coefficient(M, dt)
+    Fhe = 2.0 * Ch * elastic_modulus_mpa * t / D
+    Fhc = Fhe if Fhe <= 0.55 * Fy else min(0.7 * Fy * (Fhe / Fy) ** 0.4, Fy)
+    factored_pressure = pressure_load_factor * p
+    fh = hoop_stress(factored_pressure, D, t)
+    phi = LRFD_1993_HOOP_RESISTANCE_FACTOR
+    return {
+        "dt": dt, "M": M, "Ch": Ch, "Fhe_mpa": Fhe, "Fhc_mpa": Fhc,
+        "factored_pressure_mpa": factored_pressure, "fh_mpa": fh, "phi_h": phi,
+        "unity_check": fh / (phi * Fhc),
+        "edition": LRFD_1993_EDITION,
+        "clause": "D.2.5.1, D.2.5.2 (Eq. D.2.5-1 to D.2.5-5)",
+    }
 
 
 def tension_pressure_uc(
