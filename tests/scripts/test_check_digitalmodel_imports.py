@@ -159,6 +159,18 @@ def test_new_dead_import_and_stale_baseline_both_fail(repo, capsys):
     assert "stale baseline entry" in capsys.readouterr().out
 
 
+def test_scoped_run_does_not_judge_rows_outside_its_folders(repo, capsys):
+    module = checker()
+    baseline = repo / "baseline.txt"
+    findings(repo, "import digitalmodel.missing\n")
+    module.main(["--root", str(repo), "--baseline", str(baseline), "--write-baseline", "scripts"])
+    write(repo, "examples/clean.py", "x = 1\n")
+    git(repo, "add", "-A")
+    capsys.readouterr()
+    assert module.main(["--root", str(repo), "--baseline", str(baseline), "examples"]) == 0
+    assert "stale baseline entry" not in capsys.readouterr().out
+
+
 def test_duplicate_baseline_row_is_rejected(tmp_path):
     path = tmp_path / "b.txt"
     row = json.dumps(["a.py", "digitalmodel.x", ""])

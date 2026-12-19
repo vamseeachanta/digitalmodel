@@ -442,6 +442,9 @@ def main(argv=None) -> int:
         print(f"{relpath}: not parsed ({error}); its imports are not checked")
     current = {entry(f) for f in findings}
     known = read_baseline(baseline) if baseline.exists() else set()
+    # Only rows for files that were scanned can be judged stale.
+    scanned = set(tracked_python(root, args.folders))
+    known = {row for row in known if row[0] in scanned}
     new = [f for f in findings if entry(f) not in known]
     for finding in new:
         print(f"new dead import: {describe(finding)}")
