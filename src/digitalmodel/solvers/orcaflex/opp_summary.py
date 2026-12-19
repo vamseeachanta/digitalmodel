@@ -284,26 +284,39 @@ class OPPSummary:
         return cfg
 
     def get_additional_data(self, cfg, RangeDF, VariableName, output, Statistic_Type):
-        # Initialize output_value to None to avoid UnboundLocalError
-        output_value = None
+        """Max, Min or Mean of a range graph or time history.
+
+        #4966: pandas skipped NaN in a range graph, so a NaN node was left out
+        of the extreme without notice, and an unknown statistic gave None. A
+        non-finite or empty result and an unknown statistic now raise.
+        """
+        if Statistic_Type not in self.STATISTICS:
+            raise ValueError(
+                f"unknown Statistic_Type {Statistic_Type!r}; "
+                f"supported: {', '.join(self.STATISTICS)}"
+            )
 
         if cfg["Command"] == "Range Graph":
-            RangeDF[VariableName] = getattr(output, Statistic_Type)
+            values = [float(x) for x in getattr(output, Statistic_Type)]
             if VariableName == "API STD 2RD Method 1":
-                RangeDF[VariableName] = [math.sqrt(x) for x in RangeDF[VariableName]]
-            if Statistic_Type == "Max":
-                output_value = RangeDF[VariableName].max()
-            elif Statistic_Type == "Min":
-                output_value = RangeDF[VariableName].min()
-            elif Statistic_Type == "Mean":
-                output_value = RangeDF[VariableName].mean()
+                if Statistic_Type == "Mean":
+                    raise ValueError(
+                        "'Mean' of 'API STD 2RD Method 1' is not established; "
+                        "only Max and Min are supported"
+                    )
+                self._check_finite(values, VariableName)
+                values = [math.sqrt(x) for x in values]
+            RangeDF[VariableName] = values
         else:
-            if Statistic_Type == "Max":
-                output_value = output.max()
-            elif Statistic_Type == "Min":
-                output_value = output.min()
-            elif Statistic_Type == "Mean":
-                output_value = output.mean()
+            values = [float(x) for x in output]
+        self._check_finite(values, VariableName)
+
+        if Statistic_Type == "Max":
+            output_value = max(values)
+        elif Statistic_Type == "Min":
+            output_value = min(values)
+        else:
+            output_value = math.fsum(values) / len(values)
 
         if cfg.__contains__("transform"):
             # A copy: the configuration is shared by all files.
@@ -313,6 +326,17 @@ class OPPSummary:
             output_value = transformed_cfg["data"]
 
         return output_value
+
+    @staticmethod
+    def _check_finite(values, VariableName):
+        if len(values) == 0:
+            raise ValueError(f"{VariableName!r} returned no values")
+        bad = [i for i, x in enumerate(values) if not math.isfinite(x)]
+        if bad:
+            raise ValueError(
+                f"{VariableName!r} has {len(bad)} non-finite value(s), first at "
+                f"index {bad[0]}; the statistic is not established"
+            )
 
     def get_StaticResult(
         self, model_dict, OrcFXAPIObject, VariableName, objectExtra=None
