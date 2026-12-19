@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Data center pod: mesh, solve on NP ranks (default 6), write manifest.
+# usage: Allrun <run_dir> <rack_kw> <liquid_fraction> [iterations]   (env SUPPLY_RATIO, default 1.1)
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN="${1:?run dir}"; KW="${2:?rack kW}"; LIQ="${3:-0}"; ITERS="${4:-3000}"; NP="${NP:-6}"
+# shellcheck disable=SC1091
+. "$HERE/../common/openfoam_env.sh" || exit 1
+set -euo pipefail
+mkdir -p "$RUN"
+python3 "$HERE/make_case.py" "$RUN" --rack-kw "$KW" --liquid "$LIQ" --iters "$ITERS" --supply-ratio "${SUPPLY_RATIO:-1.1}"
+cd "$RUN"
+blockMesh > log.blockMesh 2>&1
+topoSet -dict system/topoSetDict.cells > log.topoSet.cells 2>&1
+subsetMesh fluid -patch rackWalls -overwrite > log.subsetMesh 2>&1
+topoSet -dict system/topoSetDict.faces > log.topoSet.faces 2>&1
+createPatch -overwrite > log.createPatch 2>&1
+rm -rf 0 && cp -r 0.orig 0
+sed -i "s/numberOfSubdomains .*/numberOfSubdomains $NP;/" system/decomposeParDict
+checkMesh > log.checkMesh 2>&1
+decomposePar -force > log.decomposePar 2>&1
+mpirun -np "$NP" buoyantSimpleFoam -parallel > log.buoyantSimpleFoam 2>&1
+reconstructPar -latestTime > log.reconstructPar 2>&1
+postProcess -func writeCellCentres -latestTime > log.cellCentres 2>&1
+python3 "$HERE/../common/run_manifest.py" . run_manifest.json --solver-log log.buoyantSimpleFoam \
+    --checkmesh-log log.checkMesh --cores "$NP" --note "data center pod, ${KW} kW/rack, liquid fraction ${LIQ}, supply ratio ${SUPPLY_RATIO:-1.1}"

@@ -1,0 +1,83 @@
+{
+  "openfoam_time_dir": "300",
+  "current_m_s": 0.5,
+  "q_hull_w": 240000.0,
+  "q_flux_w_m2": 2185.337438898012,
+  "hull_rise_mean_K": {
+    "cfd": 2.032583250000016,
+    "hand": 2.7845611771754486,
+    "diff_pct": -27.005257896262492
+  },
+  "h_mean_w_m2k": {
+    "cfd": 1075.1527342843126,
+    "hand": 784.8049656121162,
+    "diff_pct": 36.996168652645665
+  },
+  "hull_rise_max_K": 9.685087762500018,
+  "hull_rise_change_between_window_halves_K": 3.6649999969995406e-05,
+  "averaging_window_s": [
+    150.076,
+    299.643
+  ],
+  "outlet_mixed_rise_K": 0.00014848750004148314,
+  "wake_peak_rise_K_by_distance_m": {
+    "1.0": 0.11693000000002485,
+    "5.0": 0.04443000000003394,
+    "10.0": 0.033110000000021955,
+    "20.0": 0.023250000000018645,
+    "35.0": 0.015270000000043638
+  },
+  "y_plus_hull": {
+    "min": 0.998386747,
+    "max": 59.7962765,
+    "avg": 21.834526
+  },
+  "scaling_note": "linear in hull flux; multiply rises by (actual hull heat / q_hull_w)",
+  "network": {
+    "inputs": {
+      "q_it_w": 240000.0,
+      "t_sw_c": 10.0,
+      "server_rise_k": 12.0,
+      "hx_effectiveness": 0.8,
+      "sw_rise_k_design": 1.0,
+      "h_internal": 3.0,
+      "current_m_s": 0.5,
+      "vessel": {
+        "length": 12.2,
+        "diameter": 2.8,
+        "cap_length": 1.0,
+        "wall_t": 0.025,
+        "area_m2": 109.82285652005463
+      }
+    },
+    "gas_flow_kg_s": 19.23076923076923,
+    "seawater_flow_kg_s": 60.150375939849624,
+    "seawater_flow_m3_min": 3.51414075597953,
+    "h_external": 784.8049656121162,
+    "ua_hull_w_k": 327.66990020441847,
+    "t_cold_aisle_c": 12.81938457110755,
+    "t_hot_aisle_c": 24.81938457110755,
+    "q_hx_w": 237110.1531377208,
+    "q_hull_w": 2889.8468622791984,
+    "hull_share": 0.012041028592829994,
+    "t_discharge_c": 10.98795897140717,
+    "discharge_rise_k": 0.9879589714071706,
+    "hull_flux_w_m2": 26.31371058675283,
+    "hull_outer_rise_k": 0.033528980752853925,
+    "bounding_all_heat_through_hull": {
+      "hull_flux_w_m2": 2185.337438898012,
+      "hull_outer_rise_k_mean": 2.7845611771754486
+    }
+  },
+  "realistic_hull_share": 0.012041028592829994,
+  "realistic_scaled": {
+    "hull_rise_mean_K": 0.02447439303055751,
+    "wake_peak_rise_K_by_distance_m": {
+      "1.0": 0.0014079574733599103,
+      "5.0": 0.0005349829003798454,
+      "10.0": 0.00039867845670886546,
+      "20.0": 0.0002799539147835219,
+      "35.0": 0.00018386650661303945
+    }
+  }
+}

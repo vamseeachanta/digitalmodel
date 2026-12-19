@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Natick-class vessel, axisymmetric wedge: mesh, solve on NP ranks (default 4), write manifest.
+# usage: Allrun <run_dir> [current_m_s] [hull_heat_W] [end_time_s]
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN="${1:?run dir}"; CUR="${2:-0.5}"; QW="${3:-240000}"; ITERS="${4:-400}"; NP="${NP:-4}"
+# shellcheck disable=SC1091
+. "$HERE/../common/openfoam_env.sh" || exit 1
+set -euo pipefail
+mkdir -p "$RUN"
+python3 "$HERE/make_case.py" "$RUN" --current "$CUR" --q-w "$QW" --iters "$ITERS"
+cd "$RUN"
+blockMesh > log.blockMesh 2>&1
+rm -rf 0 && cp -r 0.orig 0
+checkMesh > log.checkMesh 2>&1
+sed -i "s/numberOfSubdomains .*/numberOfSubdomains $NP;/" system/decomposeParDict
+decomposePar -force > log.decomposePar 2>&1
+mpirun -np "$NP" buoyantPimpleFoam -parallel > log.buoyantPimpleFoam 2>&1
+reconstructPar -latestTime > log.reconstructPar 2>&1
+postProcess -func writeCellCentres -latestTime > log.cellCentres 2>&1
+python3 "$HERE/../common/run_manifest.py" . run_manifest.json --solver-log log.buoyantPimpleFoam \
+    --checkmesh-log log.checkMesh --cores "$NP" --note "Natick vessel wedge, ${CUR} m/s, ${QW} W hull"
