@@ -294,7 +294,7 @@
         "revision": "#5227"
       },
       {
-        "change": "Refresh the pipeline manifest observation after two calculation-source digests changed (applicability and DNV-RP-F101, #5301); the report HTML is byte-identical, and evidence status and qualification are unchanged.",
+        "change": "Refresh the pipeline manifest observation after two calculation-source digests changed (#5301: temperature and grade limits of DNV-RP-F101); the report HTML is byte-identical, and evidence status and qualification are unchanged.",
         "date": "2026-12-19",
         "revision": "#5301"
       }
