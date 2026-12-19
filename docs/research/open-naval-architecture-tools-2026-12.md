@@ -132,7 +132,7 @@ Value is the share of the listed job types a gap blocks. Effort is a rough size:
 | 2 | IMO IS 2008 Part A 2.3 severe wind and rolling (weather) criterion | Intact stability reviews of ships under the IS Code | High | S | In-house; criteria text only | #4926 |
 | 3 | Native WAMIT-format reader (.1, .3, .4, .hst, .8, .9) and Capytaine 3.1 upgrade | Hydrodynamic comparisons against supplied third-party results without an OrcaFlex licence | High | S | Capytaine 3.1 [N2]; HydroDyn reads the same format [N12] | #4927 |
 | 4 | Weight-control register: SWBS/SFI groups, margins, VCG/LCG/TCG roll-up, status, export to a loading condition | Weight and CG control jobs | High | S | None open; in-house | #4928 |
-| 5 | Geometric compartment flooding (lost buoyancy) and tank capacity tables from geometry | Damage stability reviews; tank tables | High | M–L (needs rank 1) | In-house on the same clipper | #4929 |
+| 5 | Geometric compartment flooding (lost buoyancy) and tank capacity tables from geometry | Damage stability reviews; tank tables | High | M–L (needs rank 1) | In-house on the same clipper; `compartment_flooding.py` and `tank_capacity.py` (#4929) | #4929 |
 | 6 | Moored-body system statics and line dynamics without OrcaFlex (MoorPy system, MoorDyn wrapper) | Independent mooring checks | Medium–high | M | MoorPy [N19], MoorDyn [N17] | #174 |
 | 7 | STEP/IGES reading in `cad/` via OCP | Client geometry intake | Medium | S–M | OCP [N43] | #2903 |
 | 8 | Frame analysis chain plus AISC 360 member checks | Small structural jobs | Medium | M | Pynite [N25], sectionproperties [N27] | #4180 |

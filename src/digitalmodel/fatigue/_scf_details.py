@@ -32,29 +32,30 @@ def scf_butt_weld_misalignment(
 ) -> float:
     """SCF for butt weld with thickness transition and/or misalignment.
 
-    DNV-RP-C203 (2021), Appendix D, Eq. (D.1):
+    DNV-RP-C203 (October 2011), Section 3.1.2, Eq. (3.1.2)::
 
-        SCF = 1 + 3 * (e / t) * exp(-t / L)
+        SCF = 1 + 6 * (e + e_t) / (t * (1 + (T / t)^1.5))
 
-    Simplified form for axial misalignment where L → ∞ for long plates.
+    with ``t`` the thinner plate, ``T`` the thicker plate and
+    ``e_t = (T - t) / 2`` the eccentricity from the change in thickness. For
+    equal plates it reduces to ``1 + 3 * e / t`` (Eq. 3.1.1). The standard's
+    allowance ``0.1 * t`` for misalignment already in the butt-weld S-N data
+    is not deducted, which is conservative.
 
     Parameters
     ----------
-    t1, t2 : float  — Plate thicknesses on either side (mm).
+    t1, t2 : float  — Plate thicknesses on either side (mm), in any order.
     e : float        — Linear misalignment (mm).
 
     Returns
     -------
     float : SCF (≥ 1.0)
     """
-    t = min(t1, t2)
+    t, thick = min(t1, t2), max(t1, t2)
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
-    # Thickness transition
-    scf_thickness = 1.0 + 2.5 * (abs(t2 - t1) / t) * (1.0 / (1.0 + (t2 / t1) ** 1.5))
-    # Misalignment
-    scf_misalign = 1.0 + 3.0 * abs(e) / t
-    return round(max(scf_thickness, scf_misalign, 1.0), 4)
+    eccentricity = abs(e) + (thick - t) / 2.0
+    return round(1.0 + 6.0 * eccentricity / (t * (1.0 + (thick / t) ** 1.5)), 4)
 
 
 def scf_cruciform_joint(

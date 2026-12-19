@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- fatigue: corrections that change results. Efthymiou in-plane bending,
+  out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
+  2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and
+  no longer depends on plate order. `apply_environment_to_sn` uses the tabulated
+  cathodic-protection shift (-0.4 for C to W3). `classify_weld_detail` returns
+  class D with low confidence for text it does not recognise, not B1, and
+  matches T-joint, CHS and backing-strip wording. Through-thickness
+  linearisation is exact for linear stress and needs points over the full
+  thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
+  empty fatigue report is `NOT_EVALUATED`.
+
+- orcaflex: failures are no longer reported as success. The universal runner
+  exits non-zero on failed or zero models, a parallel batch with failed files
+  raises, and modular input validation fails empty documents and Level 3
+  failures. Reports contain the geometry, materials, boundary, mesh and load
+  sections again. Monte Carlo sensitivity pairs each response with its own
+  sample. Post-processing keeps every file's time series and stop time.
+
 - ffs (#4944): the API 579-1 router returns a `routing_basis` and sends a single
   pit or an isolated pair to Part 5 citing Para. 6.2.5.1(f). Pitting Level 2
   reports `pit_couples` (spacing, diameters, depths, ligament) beside the

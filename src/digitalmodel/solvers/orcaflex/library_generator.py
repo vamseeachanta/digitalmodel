@@ -154,7 +154,7 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
         "Connection": "Free",
         "DampingRelativeTo": "Earth",
         "Mass": mass,
-        "MomentsOfInertia": [round(ixx), round(iyy), round(izz)],
+        "MomentsOfInertia": [round(ixx, 4), round(iyy, 4), round(izz, 4)],
         "CentreOfMass": [0, 0, 0],
         "StackBaseCentre": [0, 0, -height/2],
         "BulkModulus": "Infinity",

@@ -171,7 +171,7 @@ class TestApplyToSN:
         assert out["legacy_life_factor_estimate"] == 0.33
         assert "life_factor" not in out
 
-    @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.63)])
+    @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.3981)])
     @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93), (300.0, 0.86)])
     def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
                                                 temperature, stress_factor):
@@ -193,6 +193,24 @@ class TestApplyToSN:
         inp = EnvironmentInput(environment="seawater_cp")
         result = apply_environment_to_sn(12.164, 3.0, 52.63, inp)
         assert result["log_a"] < 12.164
+
+    @pytest.mark.parametrize("detail", c203.CLASSES)
+    def test_seawater_cp_matches_table_2_2(self, detail):
+        """Air to CP conversion lands on the tabulated curve in both segments."""
+        curve = c203.BILINEAR[detail]
+        inp = EnvironmentInput(environment="seawater_cp")
+        first = apply_environment_to_sn(curve.log_a1_air, curve.m1, None, inp)
+        second = apply_environment_to_sn(curve.log_a2, curve.m2, None, inp)
+        assert first["log_a"] == pytest.approx(curve.log_a1_cp, abs=1e-9)
+        assert first["life_factor"] == pytest.approx(
+            10 ** (curve.log_a1_cp - curve.log_a1_air), abs=1e-4
+        )
+        assert second["log_a"] == pytest.approx(curve.log_a2, abs=1e-9)
+        assert second["life_factor"] == 1.0
+
+    def test_seawater_cp_untabulated_slope_keeps_the_estimate(self):
+        result = apply_environment_to_sn(12.0, 3.5, None, EnvironmentInput(environment="seawater_cp"))
+        assert (result["log_a"], result["life_factor"]) == (11.8, 0.63)
 
 
 class TestTemperatureCitation:

@@ -301,6 +301,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         elif summary['warnings'] > 0:
             print("⚠️ VALIDATION PASSED WITH WARNINGS")
             return 0
+        elif summary['passed'] == 0:
+            print("❌ NOTHING WAS VALIDATED")
+            return 1
         else:
             print("✅ VALIDATION PASSED")
             return 0

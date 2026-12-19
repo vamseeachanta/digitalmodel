@@ -141,18 +141,6 @@ class OPPSummary:
             if statistics_flag:
                 df = ou.add_basic_statistics_to_df(df)
 
-            statistics_cfg = cfg["orcaflex"]["postprocess"]["summary"]["statistics"]
-            statistics_flag = None
-            if (
-                statistics_cfg["Minimum"]
-                or statistics_cfg["Maximum"]
-                or statistics_cfg["Mean"]
-                or statistics_cfg["StdDev"]
-            ):
-                statistics_flag = True
-            if statistics_flag:
-                df = ou.add_basic_statistics_to_df(df)
-
             df.round(csv_decimal).to_csv(file_name, index=False)
 
             summary_array.append({"data": file_name, "label": key})

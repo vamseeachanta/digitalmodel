@@ -436,7 +436,7 @@ class OrcaFlexModelGenerator:
         if len(csv_files) == 0:
             # Create new custom.csv file
             csv_path = category_path / "custom.csv"
-            df = pd.DataFrame([properties])
+            df = pd.DataFrame([{"ComponentID": component_id, **properties}])
         else:
             # Add to existing file
             csv_path = csv_files[0]
@@ -448,7 +448,8 @@ class OrcaFlexModelGenerator:
                 raise ValueError(f"Component '{component_id}' already exists")
 
             # Append new component
-            df = pd.concat([df, pd.DataFrame([properties])], ignore_index=True)
+            row = {**properties, id_col: component_id}
+            df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
 
         # Save updated CSV
         df.to_csv(csv_path, index=False)
