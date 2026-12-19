@@ -10,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-
 from digitalmodel.common import fast_yaml
 from ..yaml_utils import orcaflex_dump, orcaflex_load
 from .protocols import ConversionReport

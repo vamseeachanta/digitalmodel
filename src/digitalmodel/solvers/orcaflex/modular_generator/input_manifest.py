@@ -17,8 +17,6 @@ from pathlib import Path, PureWindowsPath
 from typing import Iterable
 
 import yaml
-
-from digitalmodel.common import fast_yaml
 from yaml.nodes import MappingNode, ScalarNode, SequenceNode
 
 MANIFEST_NAME = "input-manifest.json"
@@ -77,7 +75,7 @@ def _input_path(root: Path, parent: Path, reference: str) -> Path:
 def _references(content: bytes, name: str) -> tuple[list[str], list[dict[str, str]]]:
     """Use representation nodes so repeated include keys cannot be discarded."""
     try:
-        documents = fast_yaml.compose_all(content)
+        documents = list(yaml.compose_all(content, Loader=yaml.SafeLoader))
     except (yaml.YAMLError, UnicodeError) as exc:
         raise InputManifestError(f"Cannot parse YAML input: {name}") from exc
     references = []

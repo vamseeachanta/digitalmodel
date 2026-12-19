@@ -42,13 +42,3 @@ def safe_load(stream: str | bytes | IO) -> Any:
     if text is not stream:
         stream.seek(start)  # keeps the file name in the error message
     return yaml.safe_load(stream)
-
-
-def compose_all(text: str | bytes) -> list[yaml.Node | None]:
-    """Return the nodes of ``yaml.compose_all(text, Loader=yaml.SafeLoader)``."""
-    if _uses_libyaml(text):
-        try:
-            return list(yaml.compose_all(text, Loader=_C_LOADER))
-        except yaml.YAMLError:
-            pass
-    return list(yaml.compose_all(text, Loader=yaml.SafeLoader))

@@ -42,28 +42,6 @@ def test_same_data_or_same_error(text, tmp_path):
         assert outcome(fast_yaml.safe_load, ours) == outcome(yaml.safe_load, theirs)
 
 
-def flat(node):
-    if node is None:
-        return None
-    value = node.value
-    if isinstance(node, yaml.MappingNode):
-        value = [(flat(key), flat(child)) for key, child in value]
-    elif isinstance(node, yaml.SequenceNode):
-        value = [flat(child) for child in value]
-    return node.tag, node.start_mark.line, value
-
-
-@pytest.mark.parametrize("text", TEXTS.values(), ids=TEXTS.keys())
-def test_compose_all_gives_the_same_nodes_and_lines(text):
-    def ours(source):
-        return [flat(node) for node in fast_yaml.compose_all(source)]
-
-    def python(source):
-        return [flat(node) for node in yaml.compose_all(source, Loader=yaml.SafeLoader)]
-
-    assert outcome(ours, text) == outcome(python, text)
-
-
 def test_libyaml_is_used_when_available(monkeypatch):
     if not yaml.__with_libyaml__:
         pytest.skip("PyYAML built without libyaml")
