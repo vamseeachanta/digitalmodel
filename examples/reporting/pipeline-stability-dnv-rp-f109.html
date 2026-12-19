@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -121,9 +122,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Compare factored drag on the gas-filled pipeline with friction remaining after lift.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Submerged weight of the coated pipe and a steady drag and lift calculation</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Wave inertia, passive resistance and vertical stability</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>No acceleration is specified. This example factors drag alone and uses unfactored lift. It does not establish absolute stability under DNV-RP-F109.</li>
+  </ul>
+</div>
 
-
-
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-F109, Table 3-5 for the load factor</li>
+    <li>Example equations eq4 and eq5 for the steady friction check</li>
+  </ul>
+  <p><strong>Safety Class:</strong> Normal, with γ = 1.32</p>
+  <p><strong>Environment:</strong> North Sea winter storms, sand seabed, aligned wave and current velocities</p>
+</div>
 
 <div class="card">
   <h2>Inputs</h2>
@@ -236,7 +260,7 @@ details[open] summary{margin-bottom:8px;}
 
 <div class="card">
   <h2>Methodology</h2>
-  <p>Simplified absolute stability check for a subsea pipeline on a sandy seabed. Morison equation for hydrodynamic drag, inertia, and lift loads on a near-seabed pipe. Lateral stability requires pipe submerged weight to resist horizontal hydrodynamic forces via soil friction, with an appropriate safety factor.</p>
+  <p>Steady drag and lift on a subsea pipeline on sand. This example compares factored drag with friction after subtracting lift from submerged weight.</p>
   <p><strong>Standard:</strong> DNV-RP-F109 (2011) On-Bottom Stability Design of Submarine Pipelines</p>
   <div class="equation-block">
     <div class="equation-name">Equation eq1: Submerged weight</div>
@@ -262,7 +286,7 @@ details[open] summary{margin-bottom:8px;}
   <div class="equation-block">
     <div class="equation-name">Equation eq4: Lateral stability</div>
     <div class="katex-display">$$\gamma \cdot F_H \leq \mu \cdot (W_s - F_L)$$</div>
-    <div class="equation-desc">Stability criterion: factored horizontal load ≤ friction resistance (§3.4)</div>
+    <div class="equation-desc">Example criterion with factored drag and unfactored lift</div>
     <span class="eq-number">(eq4)</span>
     
   </div>
@@ -275,7 +299,36 @@ details[open] summary{margin-bottom:8px;}
   </div>
 </div>
 
-
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Find the flow area and coated diameter</h3>
+    <div class="calc-detail">Bore = 0.3239 − 2 × 0.0127 = 0.2985 m, giving π × 0.2985² / 4 ≈ 0.06998 m².
+Coated diameter = 0.3239 + 2 × 0.050 = 0.4239 m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Calculate the submerged weight per metre</h3>
+    <div class="calc-detail">Multiply each cross-sectional area by density and g = 9.81 m/s².
+Steel + concrete + gas − displaced water = 956.16 + 1751.53 + 137.30 − 1419.09
+= 1425.90 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Apply the combined velocity</h3>
+    <div class="calc-detail">U = 0.50 + 0.80 = 1.30 m/s.
+Drag = 0.5 × 1025 × 0.7 × 0.4239 × 1.30² ≈ 257.0 N/m.
+Lift = 0.5 × 1025 × 0.9 × 0.4239 × 1.30² ≈ 330.4 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Compare drag with friction</h3>
+    <div class="calc-detail">Factored drag = 1.32 × 257.0 = 339.24 N/m.
+Available friction = 0.6 × (1425.9 − 330.4) = 657.3 N/m.
+Utilization = 339.24 / 657.3 ≈ 0.52, below the example limit of 1.0.
+</div>
+  </div>
+</div>
 
 <div class="card">
   <h2>Outputs</h2>
@@ -327,7 +380,7 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$U_lat$</td>
         <td>0.52</td>
         <td>-</td>
-        <td>—</td>
+        <td><span class="badge badge-pass">PASS</span></td>
         <td>≤ 1.0</td>
       </tr>
     </tbody>
@@ -350,7 +403,7 @@ details[open] summary{margin-bottom:8px;}
   <details open>
     <summary>Assumptions</summary>
     <ol>
-    <li>Simplified absolute stability method (not generalized stability)</li>
+    <li>Steady drag and lift only, with no acceleration term</li>
     <li>Sandy seabed (friction coefficient μ = 0.6)</li>
     <li>Conservative velocity superposition (U = U_c + U_s)</li>
     <li>Steady-state Morison forces (no time-domain wave-by-wave analysis)</li>
