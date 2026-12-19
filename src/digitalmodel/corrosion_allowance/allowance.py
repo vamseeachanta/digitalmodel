@@ -131,12 +131,13 @@ def allowance_table(zone: str, service: str, design_life_yr: float,
 class SpreadRow:
     row: AllowanceRow
     wall_after_mm: float | None  # nominal wall less the allowance
+    nominal_wall_mm: float
 
     @property
     def wall_fraction(self) -> float | None:
         if self.wall_after_mm is None:
             return None
-        return self.wall_after_mm / REFERENCE_CASE["wall_mm"]
+        return self.wall_after_mm / self.nominal_wall_mm
 
 
 def reference_spread(design_life_yr: float | None = None, wall_mm: float | None = None) -> list[SpreadRow]:
@@ -147,7 +148,7 @@ def reference_spread(design_life_yr: float | None = None, wall_mm: float | None 
     for zone in ZONES:
         for row in allowance_table(zone, "riser", life):
             after = None if row.allowance_mm is None else wall - row.allowance_mm
-            out.append(SpreadRow(row, after))
+            out.append(SpreadRow(row, after, wall))
     return out
 
 

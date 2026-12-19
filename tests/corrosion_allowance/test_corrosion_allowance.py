@@ -86,6 +86,14 @@ def test_reference_case_allowances_and_wall_left():
         assert s.row.governs == "not prescribed"
 
 
+def test_wall_fraction_uses_supplied_wall():
+    # 20 mm wall, splash F101 7.5 mm: (20 - 7.5) / 20 = 0.625; CP row: 1.0
+    rows = reference_spread(wall_mm=20.0)
+    assert _by(rows, "splash", "DNV-ST-F101").wall_fraction == pytest.approx(0.625)
+    assert _by(rows, "submerged_cp", "DNV-RP-B401").wall_fraction == pytest.approx(1.0)
+    assert _by(reference_spread(), "splash", "DNV-ST-F101").wall_fraction == pytest.approx(5.2 / 12.7)
+
+
 def test_reference_spread_ratios():
     summ = spread_summary(reference_spread())
     assert summ["splash_code_ratio"] == pytest.approx(4.0 / 3.0)
