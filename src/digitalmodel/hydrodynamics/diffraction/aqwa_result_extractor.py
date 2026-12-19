@@ -121,13 +121,16 @@ class AQWAResultExtractor:
             return lis_file, None
 
         candidates = sorted(
-            {p for pattern in LIS_FILE_PATTERNS for p in output_dir.glob(pattern)}
+            p
+            for p in (output_dir.iterdir() if output_dir.is_dir() else ())
+            if p.is_file() and p.suffix.casefold() == ".lis"
         )
         if not candidates:
             return None, f"No .LIS file found in {output_dir}"
         if run_result.input_file is not None:
             stem = Path(run_result.input_file).stem
-            named = [p for p in candidates if p.stem == stem]
+            # Case-insensitive: AQWA may upper-case the deck name.
+            named = [p for p in candidates if p.stem.casefold() == stem.casefold()]
             if not named:
                 return None, (
                     f"No .LIS file named after input deck '{stem}' in {output_dir}"

@@ -779,10 +779,17 @@ class AQWARunner:
         accepted. With *not_before* (``time.time()`` value), a file whose
         modification time precedes it is treated as stale and ignored.
         """
+        # Listing names are compared case-insensitively: AQWA may write
+        # VESSEL.LIS for a deck named vessel.dat, and Linux file systems are
+        # case-sensitive.
+        listings = sorted(
+            p
+            for p in (output_dir.iterdir() if output_dir.is_dir() else ())
+            if p.is_file() and p.suffix.casefold() == ".lis"
+        )
         if expected_stem is not None:
-            for suffix in (".LIS", ".lis"):
-                candidate = output_dir / f"{expected_stem}{suffix}"
-                if not candidate.is_file():
+            for candidate in listings:
+                if candidate.stem.casefold() != expected_stem.casefold():
                     continue
                 if (
                     not_before is not None
@@ -791,12 +798,7 @@ class AQWARunner:
                     continue
                 return candidate
             return None
-        lis_patterns = ["*.LIS", "*.lis"]
-        for pattern in lis_patterns:
-            files = sorted(output_dir.glob(pattern))
-            if files:
-                return files[-1]
-        return None
+        return listings[-1] if listings else None
 
     def _capture_ah1_file(self, output_dir: Path) -> Path | None:
         """Search for .AH1 output file in the output directory."""
