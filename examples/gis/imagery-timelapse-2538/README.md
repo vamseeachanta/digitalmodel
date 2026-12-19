@@ -29,3 +29,22 @@ imagery-timelapse prepare-aoi --manifest addresses.yaml
 imagery-timelapse probe       --manifest addresses.yaml
 imagery-timelapse render      --manifest addresses.yaml
 ```
+
+## Check that each frame contains the site
+
+The renderer searches for NAIP (aerial survey) images that intersect the
+neighbourhood box and keeps the first image of each year. An image can cross the
+box and still miss the site, so a frame may show the wrong ground.
+
+Before using a frame:
+
+1. Compare the site longitude and latitude with the image's `bbox`. Reject the
+   frame if the point is outside.
+2. To search by point instead, send the STAC request with
+   `"intersects": {"type": "Point", "coordinates": [lon, lat]}` in place of
+   `bbox`.
+3. Preview images are for neighbourhood scale. For single buildings use map
+   tiles at about zoom level 18.
+
+The code does not yet make this check: see `stac_naip_items` and
+`choose_representative_by_year` in `digitalmodel.gis.imagery.renderer`.
