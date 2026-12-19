@@ -64,7 +64,7 @@ class RegionSet:
     regions: Tuple["PreparedRegion", ...]
     waterline_z: float
     splits: Mapping[str, AreaSplit]
-    volumes: Mapping[str, float]
+    volumes: Mapping[str, float | None]  # None: not watertight, not evaluated
     sections: Mapping[str, object]
     merged_nonmanifold_edges: int
     subdivision_depth: int
@@ -143,7 +143,7 @@ def region_set(
         if region.watertight
     }
     splits: Dict[str, AreaSplit] = {}
-    volumes: Dict[str, float] = {}
+    volumes: Dict[str, float | None] = {}
     sections: Dict[str, object] = {}
     for region in regions:
         others = [
@@ -155,7 +155,7 @@ def region_set(
         volumes[region.name] = (
             enclosed_volume(region.triangles, waterline_z)
             if region.watertight
-            else 0.0
+            else None
         )
         sections[region.name] = plane_section(
             region.triangles, centreplane_y, axis=1
@@ -216,6 +216,13 @@ def _notes(
                 f"region {name!r} is NOT cut cleanly by the centreplane: the "
                 "half the domain keeps is not a closed solid, so "
                 "snappyHexMesh cannot tell its inside from its outside there"
+            )
+    for region in regions:
+        if not region.watertight:
+            notes.append(
+                f"region {region.name!r} is not watertight: its displaced volume "
+                "is not evaluated, and the area it hides on other regions is "
+                "counted as external"
             )
     if merged:
         notes.append(

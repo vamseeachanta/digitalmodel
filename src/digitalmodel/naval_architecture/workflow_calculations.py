@@ -60,6 +60,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["kg_m"],
         vessel["kb_m"],
         vessel["waterplane_area_m2"],
+        waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
     )
     gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
     wind = compute_wind_heel(

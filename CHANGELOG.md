@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
-  infinite and out-of-range values with a message that names the field.
-  Previously a NaN fluid temperature selected the > 120 °C column, and
-  `field_joint_length_m` without a joint count was ignored.
-  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
-  Appendix A3 case is pinned for the 2010 and 2019 editions.
+- naval_architecture (#4979): stability, weight and flotation helpers refuse
+  nonfinite or out-of-range input instead of returning a favourable number.
+  Results that change: `flooded_gm` divides the lost inertia by volume, not by
+  tonnes; platform `compute_gm` needs `waterplane_inertia_m4`, because its
+  former area term had no unit of length; `compute_gz_curve` interpolates KN.
+  `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
+  `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
+  clamp outside their tables.
 
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
@@ -22,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   NaN Hs returned NaN density). The JONSWAP worked case (Hs 4.0 m, Tp 10.0 s,
   gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
   pinned in `tests/orcawave/test_wave_spectrum.py`.
+
+- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
+  infinite and out-of-range values with a message that names the field.
+  Previously a NaN fluid temperature selected the > 120 °C column, and
+  `field_joint_length_m` without a joint count was ignored.
+  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
+  Appendix A3 case is pinned for the 2010 and 2019 editions.
 
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
