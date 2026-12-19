@@ -6,8 +6,9 @@ Pure functions and dataclasses for:
 
 1. **Hydrostatic-table interface**: a draft-indexed table (displacement, KM,
    LCB, LCF, MTC, TPC) supplied by the user (from GHS, a curves-of-form
-   sheet, or a published example) — geometry-based hydrostatics is a later
-   slice.
+   sheet, or a published example), or computed from a closed hull mesh by
+   :mod:`digitalmodel.naval_architecture.heeled_hydrostatics`, which also
+   produces the KN cross curves at free trim (#4925).
 2. **Loading-condition builder**: lightship + tank/cargo weight items ->
    displacement, KG and LCG, with a free-surface correction from per-tank
    free-surface moments (FSM) or rectangular tank dimensions
