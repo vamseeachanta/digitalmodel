@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- wall thickness (#5152): the API RP 1111 and ASME B31.8 burst routes use the
+  wall less the corrosion allowance (`PipeGeometry.t2`), as the other burst
+  routes do. They used the nominal wall, so a 3 mm allowance on a 508 x 22.2 mm
+  X65 pipe allowed 29.05 MPa (RP 1111) and 28.32 MPa (B31.8) where the limits
+  are 24.97 and 24.49 MPa. `WallThicknessAnalyzer` and `ApiRp1111Strategy`
+  take `zone="pipeline"` (default, 0.90 x 0.80 = 0.72 of burst) or
+  `zone="riser"` (riser and platform piping, 0.75 x 0.80 = 0.60, API RP 1111
+  Sec. 4.3.1). The burst details state the zone, wall and factors used.
+  ASME B31.8 refuses `zone="riser"`: its riser factor is not established
+  because the B31.8 offshore chapter text is not held. Other codes refuse a
+  zone other than `"pipeline"`. `check_api_burst` delegates to the strategy.
+
 - hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
   wraps the direction, so 270 degrees gives the same surge size as 90 degrees
   (it took the head-current branch, 3.3 times larger), and a component is zero
