@@ -102,7 +102,7 @@ def test_bs7608_air_life(curve_class, stress_mpa, expected_cycles):
     "curve_class,log_a1,cycles_at_50_mpa",
     [
         ("W1", 10.4928, 248_823),  # Im and Choung (2021), Table 11
-        ("S1", 11.88, 6_068_621),  # Pre-PR behavior; Table 11 excludes shear.
+        # S1 free corrosion refuses to run (#4265): test_sn_constants_4265.py.
     ],
 )
 def test_bs7608_free_corrosion(curve_class, log_a1, cycles_at_50_mpa):
