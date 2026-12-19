@@ -867,9 +867,8 @@ class OrcaFlexAnalysis():
                                   input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -880,7 +879,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.sim'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -894,9 +893,8 @@ class OrcaFlexAnalysis():
                                input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -907,7 +905,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.yml'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -916,7 +914,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.dat'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.dat')
+            input_files_with_extension.append(filename_without_extension + '.dat')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
