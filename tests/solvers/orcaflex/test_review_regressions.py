@@ -607,3 +607,69 @@ def test_orcaflex_yaml_round_trip(tmp_path):
     orcaflex_dump(data, path)
     assert orcaflex_load(path)[0] == data
     assert yaml.safe_load(path.read_text(encoding="utf-8")) == data
+
+
+# -- Campaign generation ---------------------------------------------------------
+
+
+def _campaign(tmp_path, matrix, naming):
+    from digitalmodel.solvers.orcaflex.modular_generator.schema._overrides import dump_authored
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import (
+        CampaignGenerator, CampaignSpec,
+    )
+
+    base = CampaignSpec.from_legacy_config(
+        {"structure": {"delta_elevations": [-10], "reference_depth": 100}}
+    ).base
+    path = tmp_path / "campaign.yml"
+    path.write_text(yaml.dump({
+        "base": dump_authored(base, mode="json"), "campaign": matrix, "output_naming": naming,
+    }), encoding="utf-8")
+    return CampaignGenerator(path)
+
+
+def test_campaign_continues_after_an_impossible_combination(tmp_path):
+    campaign = _campaign(tmp_path, {"route_lengths": [5000, 0, 6000]}, "rl{route_length:.0f}")
+    result = campaign.generate(tmp_path / "out", spec_only=True)
+    assert [path.name for path in result.run_dirs] == ["rl5000", "rl6000"]
+    assert len(result.errors) == 1 and "combination 2" in result.errors[0]
+
+
+def test_campaign_reports_combinations_that_share_a_name(tmp_path):
+    campaign = _campaign(tmp_path, {"water_depths": [100.2, 100.4]}, "wd{water_depth:.0f}")
+    result = campaign.generate(tmp_path / "out", spec_only=True)
+    assert (result.run_count, result.skipped_count) == (1, 0)
+    assert len(result.errors) == 1 and "already used" in result.errors[0]
+
+
+def test_campaign_rejects_a_current_profile_below_the_seabed(tmp_path):
+    current = {"speed": 1.0, "direction": 0, "profile": [[0, 1.0], [100, 0.2]]}
+    environment = {"name": "deep", "waves": {}, "wind": {}, "current": current}
+    campaign = _campaign(
+        tmp_path, {"water_depths": [50, 150], "environments": [environment]},
+        "wd{water_depth:.0f}_{environment}",
+    )
+    result = campaign.generate(tmp_path / "out", spec_only=True)
+    assert [path.name for path in result.run_dirs] == ["wd150_deep"]
+    assert len(result.errors) == 1 and "wd50_deep" in result.errors[0]
+    assert not (tmp_path / "out" / "wd50_deep").exists()
+
+
+def test_campaign_accepts_list_valued_sweeps(tmp_path):
+    stages = [[8, 16], [8, 20]]
+    sweep = {"parameter": "simulation.stages", "values": stages, "alias": "stg"}
+    campaign = _campaign(tmp_path, {"water_depths": [100], "sweeps": [sweep]}, "{water_depth}_{stg}")
+    result = campaign.generate(tmp_path / "out", spec_only=True)
+    assert result.run_count == 2
+    assert result.matrix_summary["simulation.stages"] == stages
+
+
+def test_campaign_resume_regenerates_an_incomplete_run(tmp_path):
+    campaign = _campaign(tmp_path, {"water_depths": [100, 200]}, "wd{water_depth:.0f}")
+    unfinished = tmp_path / "out" / "wd100"
+    unfinished.mkdir(parents=True)
+    result = campaign.generate(tmp_path / "out", spec_only=True, resume=True)
+    assert (result.run_count, result.skipped_count) == (2, 0)
+    assert (unfinished / "spec.yml").exists()
+    again = campaign.generate(tmp_path / "out", spec_only=True, resume=True)
+    assert (again.run_count, again.skipped_count) == (0, 2)
