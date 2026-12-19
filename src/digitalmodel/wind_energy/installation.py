@@ -113,7 +113,10 @@ def simulate_operation(hs, op: Operation, start_hour: int = 0, wind=None) -> dic
         "port_transit_hours": op.units * port,
         "waiting_hours": int(waiting),
         "elapsed_days": elapsed / 24.0,
+        # hours in weather windows at least the longest step / record hours
         "workability_pct": float(stats["workability_pct"]),
+        # all hours within the Hs and wind limits / record hours
+        "calm_hours_pct": float(stats["calm_hours_pct"]),
         "viable_windows_per_year": int(stats["num_viable_windows"]),
         "longest_step_hours": longest,
         "hs_limit_m": op.hs_limit_m,

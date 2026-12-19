@@ -56,11 +56,12 @@ Units are US customary throughout (inches, psi) unless noted.
 from __future__ import annotations
 
 import math
+import numbers
 
 from dataclasses import dataclass, field
 from typing import Optional
 
-from digitalmodel.asset_integrity.applicability import Applicability, flagged
+from digitalmodel.asset_integrity.applicability import Applicability, flagged, merge
 
 from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
 from digitalmodel.codes import API_579, DNV_RP_F101
@@ -91,6 +92,14 @@ _PART5_LAMBDA_COEFF = 1.285
 _PART5_LAMBDA_MAX = 20.0
 # Default allowable Remaining Strength Factor (API 579-1 Part 2, RSF_a).
 _DEFAULT_RSF_A = 0.90
+
+
+def _is_finite_number(value) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, numbers.Real)
+        and math.isfinite(value)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -190,12 +199,32 @@ def api579_part5_longitudinal_rsf(
         Results with ``10 < lambda <= 20`` are unqualified;
         ``within_lambda_limit`` records only the implementation cutoff.
     """
+    for name, value in (("D", D), ("Tc", Tc), ("s", s), ("tmm", tmm), ("FCA", FCA)):
+        if not _is_finite_number(value):
+            raise ValueError(f"{name}={value!r} must be a finite number.")
     if Tc <= 0 or D <= 0:
         raise ValueError(f"Invalid geometry: D={D}, Tc={Tc} (need both > 0).")
     if tmm < 0:
         raise ValueError(f"measured thickness tmm={tmm} must be >= 0.")
     if FCA < 0:
         raise ValueError(f"FCA={FCA} must be >= 0.")
+    # #3279 A46: fail closed on unsupported geometry and acceptance inputs.
+    if tmm > Tc:
+        raise ValueError(
+            f"measured LTA thickness tmm={tmm} exceeds the reference wall Tc={Tc}.")
+    if tmm - FCA <= 0:
+        raise ValueError(
+            f"effective remaining ligament tmm - FCA = {tmm - FCA} must be > 0; "
+            "a consumed ligament is a through-wall / repair condition.")
+    if tmm - FCA < Tc and s <= 0:
+        raise ValueError(
+            f"axial flaw length s={s} must be > 0 for a real metal-loss flaw "
+            f"(tmm - FCA = {tmm - FCA} < Tc = {Tc}).")
+    if not _is_finite_number(rsf_allowable) or not 0 < rsf_allowable <= 1:
+        raise ValueError(
+            f"rsf_allowable={rsf_allowable!r} must be finite and in (0, 1].")
+    if MAWP_psi is not None and (not _is_finite_number(MAWP_psi) or MAWP_psi <= 0):
+        raise ValueError(f"MAWP_psi={MAWP_psi!r} must be finite and > 0 when given.")
 
     lam = part5_shell_parameter(D, Tc, s)
     Mt = part5_folias_mt(lam)
@@ -265,14 +294,29 @@ def api579_part5_circumferential_netsection(
         E_L, E_C: longitudinal / circumferential weld joint efficiencies
             (default 1.0 for seamless).
     """
+    for name, value in (
+        ("Dm", Dm), ("t", t), ("d", d), ("c", c), ("sigma_flow_psi", sigma_flow_psi),
+        ("E_L", E_L), ("E_C", E_C),
+    ):
+        if not _is_finite_number(value):
+            raise ValueError(f"{name}={value!r} must be a finite number.")
     if Dm <= 0 or t <= 0:
         raise ValueError(f"Invalid geometry: Dm={Dm}, t={t} (need both > 0).")
     if not (0.0 <= d <= t):
         raise ValueError(f"flaw depth d={d} must be in [0, t={t}].")
     if c < 0:
         raise ValueError(f"circumferential width c={c} must be >= 0.")
-    if E_C <= 0:
-        raise ValueError(f"E_C={E_C} must be > 0.")
+    # #3279 A47: a real (nonzero-depth) flaw needs a measured positive extent.
+    if d > 0 and c <= 0:
+        raise ValueError(
+            f"circumferential width c={c} must be > 0 for a nonzero-depth flaw "
+            f"(d={d}); an unmeasured extent is not a no-defect condition.")
+    if sigma_flow_psi <= 0:
+        raise ValueError(f"sigma_flow_psi={sigma_flow_psi} must be > 0.")
+    if not 0 < E_L <= 1:
+        raise ValueError(f"E_L={E_L} must be in (0, 1].")
+    if not 0 < E_C <= 1:
+        raise ValueError(f"E_C={E_C} must be in (0, 1].")
     circ = math.pi * Dm
     if c > circ:
         raise ValueError(
@@ -285,10 +329,27 @@ def api579_part5_circumferential_netsection(
     screen_ok: Optional[bool] = None
     screen_limit = None
     if s is not None:
-        if s < 0:
-            raise ValueError(f"axial flaw length s={s} must be >= 0.")
+        if not _is_finite_number(s) or s < 0:
+            raise ValueError(f"axial flaw length s={s} must be finite and >= 0.")
         screen_limit = 2.0 * s * (E_L / E_C)
         screen_ok = c <= screen_limit
+
+    # #3279 A47: a missing axial extent leaves the Level-1 extent screen
+    # unevaluated; record it and withhold eligibility via the applicability flag.
+    applicability = (
+        flagged("CIRCUMFERENTIAL_THROUGH_WALL",
+                "Through-wall loss requires leak/repair assessment")
+        if d >= t else Applicability()
+    )
+    if s is None and d > 0:
+        applicability = merge(
+            applicability,
+            flagged(
+                "CIRCUMFERENTIAL_LEVEL1_SCREEN_NOT_EVALUATED",
+                "Axial flaw length s not supplied; the Level-1 circumferential "
+                "extent screen was not evaluated",
+            ),
+        )
 
     return NetSectionCircumferentialResult(
         method="API579-Part5-circumferential-net-section",
@@ -298,11 +359,7 @@ def api579_part5_circumferential_netsection(
         level1_screen_ok=(None if screen_ok is None else bool(screen_ok)),
         # A failed Level-1 extent screen triggers this net-section check;
         # it does not invalidate the net-section calculation already performed.
-        applicability=(
-            flagged("CIRCUMFERENTIAL_THROUGH_WALL",
-                    "Through-wall loss requires leak/repair assessment")
-            if d >= t else Applicability()
-        ),
+        applicability=applicability,
         details={
             "Dm_in": Dm,
             "t_in": t,
@@ -312,6 +369,9 @@ def api579_part5_circumferential_netsection(
             "circumference_in": circ,
             "theta_fraction": c / circ,
             "screen_limit_in": screen_limit,
+            "level1_screen_status": (
+                "evaluated" if screen_ok is not None else "not_evaluated"
+            ),
             "E_L": E_L,
             "E_C": E_C,
             "solution_type": "net-section membrane (not circumferential Folias)",
@@ -362,6 +422,7 @@ def dnv_f101_combined_loading(
         NotImplementedError: always — the H1 factor is not available.
     """
     # Pure-pressure base is real and verifiable; H1 is what is missing.
+    # Only the unfactored capacity is used; the usage factor does not enter.
     base = dnv_f101_single_defect(D, t, d, L, smts_psi)
     raise NotImplementedError(
         "DNV-RP-F101 Sec. 3.7.4 combined-loading factor H1 is not implemented: "

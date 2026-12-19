@@ -9,6 +9,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | Revision | Date | What changed and why |
 |---|---|---|
 | 1 | 2026-11-05 | Enumerate direct definitions, classify relations and check neutral documentation references to expose discovery gaps. |
+| 2 | 2026-12-19 | Add `arps.py` (shared scalar Arps decline equations, #4814), which the inventory omitted, so the file and definition counts match the source AST. |
 
 ## Evidence and search scope
 
@@ -60,6 +61,7 @@ source comparison. Formal registration of missing families remains open.
 | File | Definition count |
 |---|---|
 | `__init__.py` | 0 |
+| `arps.py` | 3 |
 | `batch_envelope.py` | 3 |
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
@@ -71,7 +73,7 @@ source comparison. Formal registration of missing families remains open.
 | `response_benchmark.py` | 3 |
 | `self_elevating_monitoring.py` | 3 |
 
-Total: 11 direct files and 72 explicit definitions.
+Total: 12 direct files and 75 explicit definitions.
 
 ## Direct definitions
 
@@ -80,6 +82,9 @@ is checked against the source AST, including nested local functions and classes.
 
 | File | Symbol | Line | Method family / role | Structural relation | Historical map disposition |
 |---|---|---|---|---|---|
+| `arps.py` | `_log_decline` | 15 | Arps decline equations | helper | not mapped |
+| `arps.py` | `arps_rate` | 22 | Arps decline equations | independent | not mapped |
+| `arps.py` | `arps_cumulative` | 27 | Arps decline equations | independent | not mapped |
 | `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
 | `batch_envelope.py` | `_criterion_component` | 141 | batch spectral envelope | helper | not mapped |
 | `batch_envelope.py` | `_cell` | 182 | batch spectral envelope | helper | not mapped |

@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   card-links:
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    # GitHub-hosted: it fetches the public page; nothing local is needed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

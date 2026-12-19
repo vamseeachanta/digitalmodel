@@ -29,6 +29,12 @@ for a translational mode (mode index i taken modulo 6 for multi-body runs):
 None of rho, g and L is stored in the numeric files, so the reader and the
 writer take them as required keyword arguments: nothing is defaulted silently.
 
+Mode order. In ``.1`` and ``.hst`` lines, I is the force (influenced) mode
+and J the motion (radiating) mode, F_i = -A_ij xi_j'' - B_ij xi_j'. At zero
+forward speed both matrices are symmetric. Capytaine 3.1.0's own exporter
+writes .1 with I and J swapped, which shows only as the solver's numerical
+asymmetry.
+
 Periods. The first column is the wave period in seconds (WAMIT default
 IPEROUT=1). In the .1 file PER = -1 marks the zero-frequency (infinite
 period) limit and PER = 0 the infinite-frequency (zero period) limit; only
@@ -285,6 +291,7 @@ def _read_1(path: Path, rho: float, g: float, length: float, dimensional: bool) 
 
     a_bar = np.zeros((len(periods), n_dof, n_dof))
     b_bar = np.zeros((len(periods), n_dof, n_dof))
+    present = np.zeros((len(periods), n_dof, n_dof), dtype=bool)
     limits = {p: None for p in special}
     for row in rows:
         per, i, j = row[0], _mode_index(path, row[1]), _mode_index(path, row[2])
@@ -297,6 +304,25 @@ def _read_1(path: Path, rho: float, g: float, length: float, dimensional: bool) 
             raise ValueError(f"{path.name}: period {per} line lacks the damping column")
         a_bar[p_index[per], i, j] = row[3]
         b_bar[p_index[per], i, j] = row[4]
+        present[p_index[per], i, j] = True
+
+    # D2-14: WAMIT omits entries that are zero by symmetry, so an (i, j)
+    # entry absent at every period stays zero. An entry written at some
+    # periods but absent at others is truncated data, not a zero
+    # coefficient, and is refused.
+    if len(periods):
+        partial = present.any(axis=0) & ~present.all(axis=0)
+        if partial.any():
+            missing = [
+                (float(periods[k]), int(i) + 1, int(j) + 1)
+                for i, j in zip(*np.nonzero(partial))
+                for k in np.nonzero(~present[:, i, j])[0]
+            ]
+            raise ValueError(
+                f"{path.name}: {len(missing)} added-mass/damping entries "
+                f"(period, i, j) are missing at some periods but present at "
+                f"others, e.g. {missing[:6]}"
+            )
 
     scale = _scale("added_mass", n_dof, rho, g, length) if dimensional else 1.0
     omega_factor = (2.0 * np.pi / periods)[:, None, None] if dimensional else 1.0
@@ -626,9 +652,9 @@ def to_diffraction_results(
 
     Frequencies are sorted ascending. RAO phases stay a lead in degrees
     (phase_convention ``iso_lead``); headings are the first heading axis.
-    DOFs or quantities absent from ``data`` are zero-filled with matrix
+    Matrix quantities absent from ``data`` are zero-filled with matrix
     source ``placeholder`` so the comparator refuses them rather than
-    claiming agreement.
+    claiming agreement. Absent RAO DOFs and missing RAO cells are NaN.
     """
     from digitalmodel.hydrodynamics.diffraction.wamit_reference_loader import (
         WamitReferenceLoader,
@@ -652,7 +678,7 @@ def to_diffraction_results(
             values = rao[:, :, k]
             if np.all(np.isnan(values)):
                 continue
-            values = np.nan_to_num(values, nan=0.0)
+            # D2-14: missing cells stay NaN (missing data), never zero.
             rao_data[name] = {
                 "magnitude": np.abs(values),
                 "phase": np.degrees(np.angle(values)),
@@ -707,14 +733,18 @@ def from_capytaine(
     *,
     length: float,
     rao=None,
+    mean_drift=None,
 ) -> WamitData:
-    """Convert a Capytaine BEMResult (and optional RAOResult) to WamitData.
+    """Convert a Capytaine BEMResult (optional RAOResult, mean drift) to WamitData.
 
     Capytaine complex amplitudes use exp(-i omega t) and are conjugated to
     the WAMIT exp(+i omega t) convention. Capytaine headings (rad) become
     degrees. DOFs are mapped by name (Surge ... Yaw); absent DOFs are zero
     in matrices and NaN in vectors. Rotational quantities refer to the
     Capytaine rotation centre, which should be the intended WAMIT body origin.
+    ``mean_drift`` is a :class:`~digitalmodel.hydrodynamics.capytaine.mean_drift.MeanDriftResult`
+    on the same frequencies and headings: far field fills .8, near field .9.
+    Unidirectional mean drift is real, so no conjugation applies.
     """
     names = [str(n).lower() for n in (bem_result.dof_names or [])]
     if not names:
@@ -760,4 +790,77 @@ def from_capytaine(
         values = np.full((len(omegas), len(data.headings_deg), 6), np.nan + 0j)
         values[:, :, rao_index] = np.conj(np.asarray(rao.rao, dtype=complex))
         data.rao = values
+    if mean_drift is not None:
+        if not (
+            np.allclose(mean_drift.omegas, omegas, rtol=1e-12, atol=0.0)
+            and np.allclose(mean_drift.headings, bem_result.headings, rtol=1e-12, atol=1e-15)
+        ):
+            raise ValueError("mean drift frequencies or headings differ from the BEMResult")
+        if mean_drift.far_field is not None:
+            data.mean_drift_momentum = np.asarray(mean_drift.far_field, dtype=complex).copy()
+        if mean_drift.near_field is not None:
+            data.mean_drift_pressure = np.asarray(mean_drift.near_field, dtype=complex).copy()
     return data
+
+
+def motion_rao(
+    data: WamitData,
+    mass_matrix: np.ndarray,
+    *,
+    external_stiffness: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """Rigid-body motion RAOs from .1, .3 and .hst data (WAMIT .4 content).
+
+    Solves [C + C_ext - omega^2 (M + A) + i omega B] xi = X per frequency
+    and heading in the WAMIT exp(+i omega t) convention, so two data sets
+    post-processed with the same mass matrix differ only through their
+    hydrodynamic coefficients.
+
+    Args:
+        data: Dimensional WamitData with added_mass, damping, excitation and
+            hydrostatic_stiffness.
+        mass_matrix: (n_dof, n_dof) body mass matrix about the body origin.
+        external_stiffness: Optional (n_dof, n_dof) mooring stiffness.
+
+    Returns:
+        (n_period, n_heading, n_dof) complex RAOs, m/m and rad/m.
+    """
+    _require(data, "added_mass", "damping", "excitation", "hydrostatic_stiffness")
+    if not data.dimensional:
+        raise ValueError("motion_rao needs dimensional WamitData")
+    n = data.n_dof
+    mass = np.asarray(mass_matrix, dtype=float)
+    if mass.shape != (n, n):
+        raise ValueError(f"mass_matrix must be {n} x {n}")
+    stiffness = data.hydrostatic_stiffness + (
+        0.0 if external_stiffness is None else np.asarray(external_stiffness, dtype=float)
+    )
+    excitation = np.nan_to_num(data.excitation, nan=0.0)
+    rao = np.empty_like(excitation)
+    for p, omega in enumerate(data.omegas):
+        impedance = (
+            stiffness - omega**2 * (mass + data.added_mass[p]) + 1j * omega * data.damping[p]
+        )
+        rao[p] = np.linalg.solve(impedance, excitation[p].T).T
+    return rao
+
+
+def select_frequencies(
+    data: WamitData, omega_min: float = 0.0, omega_max: float = float("inf"),
+) -> WamitData:
+    """Copy of ``data`` keeping periods with omega_min <= omega <= omega_max.
+
+    The zero- and infinite-frequency added mass and the hydrostatics are kept.
+    """
+    if data.periods is None:
+        raise ValueError("WamitData has no periods")
+    keep = (data.omegas >= omega_min) & (data.omegas <= omega_max)
+    if not keep.any():
+        raise ValueError(f"no periods with omega in [{omega_min}, {omega_max}]")
+    out = replace(data, periods=data.periods[keep].copy())
+    for name in ("added_mass", "damping", "excitation", "rao",
+                 "mean_drift_momentum", "mean_drift_pressure"):
+        value = getattr(data, name)
+        if value is not None:
+            setattr(out, name, value[keep].copy())
+    return out

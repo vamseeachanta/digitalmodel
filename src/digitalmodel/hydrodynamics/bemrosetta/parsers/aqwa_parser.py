@@ -112,6 +112,10 @@ class AQWAParser(BaseParser):
                 file_path=str(file_path),
             )
 
+        # AQ-04: the frequency, added-mass, damping and RAO grids parsed
+        # from separate tables must agree; a mismatch means rows were lost.
+        self._check_grid_consistency(frequencies, added_mass, damping, raos, file_path)
+
         # Validate we got some data
         if not frequencies and not added_mass and not raos:
             raise ParserError(
@@ -140,6 +144,49 @@ class AQWAParser(BaseParser):
         logger.info(f"  - {len(raos)} RAO data points")
 
         return result
+
+    @staticmethod
+    def _check_grid_consistency(frequencies, added_mass, damping, raos, file_path) -> None:
+        """Raise ParserError when the parsed frequency grids disagree."""
+        grids = {}
+        if frequencies:
+            grids["frequency"] = sorted(frequencies)
+        if added_mass:
+            grids["added mass"] = sorted(added_mass)
+        if damping:
+            grids["damping"] = sorted(damping)
+        reference_name, reference = next(iter(grids.items()), (None, []))
+        for name, grid in grids.items():
+            if len(grid) != len(reference) or not np.allclose(grid, reference, rtol=1e-6):
+                raise ParserError(
+                    f"Frequency grid mismatch: {reference_name} table has "
+                    f"{len(reference)} frequencies, {name} table has {len(grid)}",
+                    file_path=str(file_path),
+                )
+
+        if raos:
+            per_heading: Dict[float, set] = {}
+            for freq, heading in raos:
+                per_heading.setdefault(heading, set()).add(freq)
+            counts = {h: len(fs) for h, fs in per_heading.items()}
+            if len(set(counts.values())) > 1:
+                raise ParserError(
+                    f"RAO table incomplete: frequency count per heading differs {counts}",
+                    file_path=str(file_path),
+                )
+            if reference:
+                ref = np.asarray(reference)
+                unknown = [
+                    f
+                    for f in sorted({f for f, _ in raos})
+                    if not np.any(np.isclose(ref, f, rtol=1e-6, atol=0.0))
+                ]
+                if unknown:
+                    raise ParserError(
+                        f"RAO frequencies {unknown} are not in the "
+                        f"{reference_name} table grid",
+                        file_path=str(file_path),
+                    )
 
     def _parse_metadata(
         self, content: str, file_path: Path
@@ -187,6 +234,31 @@ class AQWAParser(BaseParser):
             body_names=body_names,
         )
 
+    _DATA_ROW_START = re.compile(r"^\s*[\d.]+\s+[\d.]+\s+\S")
+
+    def _coefficient_table_text(self, content: str, marker: str) -> Optional[str]:
+        """Return the full text of a coefficient table, up to its last data row.
+
+        The table starts at ``marker``; header lines before the first data row
+        are skipped, blank lines between rows are allowed, and the table ends
+        at the first non-blank line that is not a data row. This replaces a
+        fixed-size character window that silently truncated long tables
+        (AQ-04).
+        """
+        pos = content.find(marker)
+        if pos == -1:
+            return None
+
+        rows: List[str] = []
+        for line in content[pos:].splitlines()[1:]:
+            if self._DATA_ROW_START.match(line):
+                rows.append(line)
+            elif not line.strip() or not rows:
+                continue
+            else:
+                break
+        return "\n".join(rows)
+
     def _extract_frequencies_and_periods(
         self, content: str
     ) -> Tuple[List[float], List[float]]:
@@ -199,18 +271,17 @@ class AQWAParser(BaseParser):
             Tuple of (frequencies in rad/s, periods in seconds).
         """
         # Find added mass table section
-        section_marker = "ADDED MASS-VARIATION WITH WAVE PERIOD/FREQUENCY"
-        pos = content.find(section_marker)
-
-        if pos == -1:
+        table_text = self._coefficient_table_text(
+            content, "ADDED MASS-VARIATION WITH WAVE PERIOD/FREQUENCY"
+        )
+        if table_text is None:
             # Try alternate section markers
-            pos = content.find("DAMPING-VARIATION WITH WAVE PERIOD/FREQUENCY")
+            table_text = self._coefficient_table_text(
+                content, "DAMPING-VARIATION WITH WAVE PERIOD/FREQUENCY"
+            )
 
-        if pos == -1:
+        if table_text is None:
             return [], []
-
-        # Extract table text
-        table_text = content[pos : pos + 5000]
 
         # Pattern for data rows: period, freq, then scientific notation values
         pattern = r"^\s*([\d.]+)\s+([\d.]+)\s+([+-]?[\d.]+[Ee][+-]?\d+)"
@@ -222,11 +293,15 @@ class AQWAParser(BaseParser):
             period = float(match.group(1))
             freq = float(match.group(2))
 
-            # Sanity check: reasonable values
-            if 0.01 < freq < 100 and 0.1 < period < 1000:
-                if freq not in frequencies:
-                    periods.append(period)
-                    frequencies.append(freq)
+            # Sanity check: reasonable values. A row outside the range is
+            # a parse failure, not a row to drop silently (AQ-04).
+            if not (0.01 < freq < 100 and 0.1 < period < 1000):
+                raise ValueError(
+                    f"Frequency row out of range: period={period}, freq={freq}"
+                )
+            if freq not in frequencies:
+                periods.append(period)
+                frequencies.append(freq)
 
         if frequencies:
             logger.info(
@@ -274,13 +349,12 @@ class AQWAParser(BaseParser):
         Returns:
             Dictionary mapping frequency (rad/s) to 6x6 added mass matrix.
         """
-        section_marker = "ADDED MASS-VARIATION WITH WAVE PERIOD/FREQUENCY"
-        pos = content.find(section_marker)
+        table_text = self._coefficient_table_text(
+            content, "ADDED MASS-VARIATION WITH WAVE PERIOD/FREQUENCY"
+        )
 
-        if pos == -1:
+        if table_text is None:
             return {}
-
-        table_text = content[pos : pos + 5000]
 
         # Pattern for full data row with 12 scientific notation values
         pattern = (
@@ -295,6 +369,7 @@ class AQWAParser(BaseParser):
 
         added_mass_dict = {}
 
+        self._require_all_rows_match(table_text, pattern, "added mass")
         for match in re.finditer(pattern, table_text, re.MULTILINE):
             freq = float(match.group(2))
 
@@ -321,13 +396,12 @@ class AQWAParser(BaseParser):
         Returns:
             Dictionary mapping frequency (rad/s) to 6x6 damping matrix.
         """
-        section_marker = "DAMPING-VARIATION WITH WAVE PERIOD/FREQUENCY"
-        pos = content.find(section_marker)
+        table_text = self._coefficient_table_text(
+            content, "DAMPING-VARIATION WITH WAVE PERIOD/FREQUENCY"
+        )
 
-        if pos == -1:
+        if table_text is None:
             return {}
-
-        table_text = content[pos : pos + 5000]
 
         # Same pattern as added mass
         pattern = (
@@ -342,6 +416,7 @@ class AQWAParser(BaseParser):
 
         damping_dict = {}
 
+        self._require_all_rows_match(table_text, pattern, "damping")
         for match in re.finditer(pattern, table_text, re.MULTILINE):
             freq = float(match.group(2))
 
@@ -353,6 +428,14 @@ class AQWAParser(BaseParser):
             logger.info(f"Parsed damping matrices for {len(damping_dict)} frequencies")
 
         return damping_dict
+
+    @staticmethod
+    def _require_all_rows_match(table_text: str, pattern: str, label: str) -> None:
+        """Raise ValueError if any data row of a table fails the row pattern."""
+        row_re = re.compile(pattern)
+        for line in table_text.splitlines():
+            if not row_re.match(line):
+                raise ValueError(f"Unparsed {label} table row: {line.strip()!r}")
 
     def _build_symmetric_matrix(self, coeffs: List[float]) -> np.ndarray:
         """Build 6x6 symmetric matrix from AQWA coefficient list.
@@ -428,7 +511,14 @@ class AQWAParser(BaseParser):
             if next_marker != -1:
                 end_pos = next_marker
             else:
-                end_pos = pos + 50000
+                # AQ-04: read to the next AQWA "VARIATION WITH" table header or
+                # the end of the file, not a fixed character window.
+                nxt = re.search(
+                    r"VARIATION WITH", content[pos + len(section_marker) :]
+                )
+                end_pos = (
+                    pos + len(section_marker) + nxt.start() if nxt else len(content)
+                )
 
             section_text = content[pos:end_pos]
             all_table_text.append(section_text)

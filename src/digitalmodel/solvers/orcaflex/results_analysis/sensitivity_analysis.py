@@ -13,10 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from scipy.optimize import minimize_scalar
-from sklearn.preprocessing import StandardScaler
-from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import r2_score
 from typing import Dict, List, Tuple, Optional, Any, Union, Callable
 import logging
 from dataclasses import dataclass
@@ -26,6 +23,22 @@ import itertools
 from concurrent.futures import ThreadPoolExecutor
 
 logger = logging.getLogger(__name__)
+
+SOBOL_NOT_EVALUATED = (
+    "Sobol indices need a Saltelli-type sampling design; not computed"
+)
+RF_P_VALUE_NOT_EVALUATED = (
+    "random forest importance has no sampling distribution here; p-value not computed"
+)
+RF_INTERVAL_NOT_EVALUATED = (
+    "no bootstrap of the importance was run; confidence interval not computed"
+)
+OAT_P_VALUE_NOT_EVALUATED = (
+    "a range ratio has no test statistic; p-value not computed"
+)
+OAT_INTERVAL_NOT_EVALUATED = (
+    "a range ratio has no sampling distribution here; confidence interval not computed"
+)
 
 
 class SensitivityMethod(Enum):
@@ -209,63 +222,10 @@ class SensitivityAnalysisService:
                 
                 parameter_effects = {}
                 
-                for param, variations in environmental_variations.items():
-                    param_effects = []
-                    
-                    for variation in variations:
-                        # Calculate percentage change from base case
-                        if param in base_case_data:
-                            base_value = base_case_data[param]
-                            percent_change = (
-                                ((variation - base_value) / base_value) * 100
-                                if base_value != 0 else None
-                            )
-                            
-                            # Estimate response change (simplified linear relationship)
-                            # In practice, this would use actual simulation results
-                            response_change = self._estimate_response_change(
-                                param, percent_change, metric, base_response
-                            ) if percent_change is not None else None
-                            
-                            param_effects.append({
-                                'parameter_value': variation,
-                                'parameter_change_percent': percent_change,
-                                'response_value': (base_response + response_change
-                                                   if response_change is not None else None),
-                                'response_change': response_change,
-                                'response_change_percent': (
-                                    (response_change / base_response) * 100
-                                    if base_response != 0 and response_change is not None else None
-                                )
-                            })
-                    
-                    # Calculate sensitivity coefficient (dResponse/dParameter)
-                    if len(param_effects) > 1:
-                        param_values = [effect['parameter_value'] for effect in param_effects]
-                        response_values = [effect['response_value'] for effect in param_effects]
-                        
-                        reason = ('zero_base_parameter' if base_case_data[param] == 0
-                                  else self._undefined_statistic_reason(param_values, response_values))
-                        if reason is None and base_response == 0:
-                            reason = 'zero_base_response'
-                        if reason is None:
-                            slope, intercept, r_value, p_value, std_err = stats.linregress(
-                                param_values, response_values
-                            )
-                            sensitivity_coef = slope * (base_case_data[param] / base_response)
-                        else:
-                            sensitivity_coef = r_value = p_value = std_err = None
-                        
-                        parameter_effects[param] = {
-                            'effects': param_effects,
-                            'sensitivity_coefficient': sensitivity_coef,
-                            'correlation': r_value,
-                            'p_value': p_value,
-                            'std_error': std_err,
-                            'status': 'undefined' if reason else 'ok',
-                            'undefined_reason': reason,
-                            'base_value': base_case_data.get(param, 0)
-                        }
+                for param in environmental_variations:
+                    parameter_effects[param] = self._load_case_parameter_effect(
+                        param, metric, response_data, base_case_data, base_response
+                    )
                 
                 load_case_results[metric] = {
                     'parameter_effects': parameter_effects,
@@ -285,6 +245,79 @@ class SensitivityAnalysisService:
             self.logger.error(f"Error in environmental load case analysis: {str(e)}")
             raise
     
+    def _load_case_parameter_effect(
+        self,
+        param: str,
+        metric: str,
+        response_data: pd.DataFrame,
+        base_case_data: Dict[str, float],
+        base_response: float,
+    ) -> Dict[str, Any]:
+        """Relate one parameter to one response using the case rows only.
+
+        Each row of ``response_data`` is one load case. The parameter value of
+        each case must be a column of ``response_data``; without it the
+        responses cannot be related to parameter values and the sensitivity
+        is not evaluated. No response is estimated.
+        """
+        base_value = base_case_data.get(param)
+        result = {
+            'effects': [],
+            'sensitivity_coefficient': None,
+            'correlation': None,
+            'p_value': None,
+            'std_error': None,
+            'status': 'not_evaluated',
+            'undefined_reason': None,
+            'base_value': base_value,
+        }
+        if param not in response_data.columns:
+            result['undefined_reason'] = (
+                f"response_data has no column for {param}; responses cannot be "
+                "related to parameter values"
+            )
+            return result
+        if base_value is None:
+            result['undefined_reason'] = f"base_case_data has no value for {param}"
+            return result
+
+        rows = response_data[[param, metric]].dropna()
+        param_values = rows[param].astype(float).tolist()
+        response_values = rows[metric].astype(float).tolist()
+        for value, response in zip(param_values, response_values):
+            change = response - base_response
+            result['effects'].append({
+                'parameter_value': value,
+                'parameter_change_percent': (
+                    (value - base_value) / base_value * 100 if base_value != 0 else None
+                ),
+                'response_value': response,
+                'response_change': change,
+                'response_change_percent': (
+                    change / base_response * 100 if base_response != 0 else None
+                ),
+            })
+
+        reason = self._undefined_statistic_reason(param_values, response_values)
+        if reason is None and base_value == 0:
+            reason = 'zero_base_parameter'
+        if reason is None and base_response == 0:
+            reason = 'zero_base_response'
+        if reason is not None:
+            result['status'] = 'undefined'
+            result['undefined_reason'] = reason
+            return result
+
+        fit = stats.linregress(param_values, response_values)
+        result.update({
+            'sensitivity_coefficient': fit.slope * (base_value / base_response),
+            'correlation': fit.rvalue,
+            'p_value': fit.pvalue,
+            'std_error': fit.stderr,
+            'status': 'ok',
+        })
+        return result
+
     def generate_response_surface(
         self,
         parameter1: str,
@@ -469,16 +502,13 @@ class SensitivityAnalysisService:
                         spearman_coef, spearman_p = stats.spearmanr(
                             parameter_df[param], response_df[metric]
                         )
-                        sobol_index = self._calculate_sobol_index(
-                            parameter_df[param], response_df[metric]
-                        )
                         effect_size = self._classify_effect_size(abs(corr_coef))
                         conf_int = self._calculate_correlation_confidence_interval(
                             corr_coef, len(response_samples), confidence_level
                         )
                     else:
                         corr_coef = p_value = spearman_coef = spearman_p = None
-                        sobol_index = conf_int = None
+                        conf_int = None
                         effect_size = 'undefined'
                     
                     metric_sensitivities[param] = {
@@ -488,7 +518,9 @@ class SensitivityAnalysisService:
                         'p_value': p_value,
                         'spearman_correlation': spearman_coef,
                         'spearman_p_value': spearman_p,
-                        'sobol_index': sobol_index,
+                        'sobol_index': None,
+                        'sobol_index_status': 'not_evaluated',
+                        'sobol_index_reason': SOBOL_NOT_EVALUATED,
                         'effect_size': effect_size,
                         'confidence_interval': conf_int,
                         'parameter_range': {
@@ -694,8 +726,23 @@ class SensitivityAnalysisService:
         env_params: List[str],
         response_metric: str
     ) -> List[SensitivityResult]:
-        """Perform regression-based sensitivity analysis"""
-        # Prepare data
+        """Multiple least-squares regression on standardised inputs.
+
+        All inputs are fitted together, so each coefficient, standard error
+        and p-value accounts for correlation between inputs (for example Hs
+        with Tp). With design matrix ``X`` (intercept plus standardised
+        inputs), ``n`` rows and ``p`` inputs::
+
+            b = (X'X)^-1 X'y,  s^2 = SSE/(n-p-1),  SE(b) = sqrt(s^2 diag((X'X)^-1))
+            t = b/SE(b),       p_value = 2*Student_sf(|t|, n-p-1)
+
+        Each input's variance inflation factor ``1/(1-R_j^2)`` is reported.
+        A rank-deficient design (an input constant or an exact linear
+        combination of others) has no unique coefficients: every result is
+        then returned with ``status='undefined'`` and reason
+        ``rank_deficient_design``. A zero residual variance leaves the
+        p-value and interval undefined (``zero_residual_variance``).
+        """
         X_cols = [param for param in env_params if param in data.columns]
         
         clean_data = data[X_cols + [response_metric]].dropna()
@@ -703,64 +750,80 @@ class SensitivityAnalysisService:
         if len(clean_data) < len(X_cols) + 2:
             return []
         
-        X = clean_data[X_cols].values
-        y = clean_data[response_metric].values
-        
-        # Standardize features for fair comparison
-        scaler = StandardScaler()
-        X_scaled = scaler.fit_transform(X)
-        
-        # Fit regression model
-        model = LinearRegression()
-        model.fit(X_scaled, y)
-        
-        # Calculate R-squared
-        y_pred = model.predict(X_scaled)
-        r_squared = r2_score(y, y_pred)
-        
+        X = clean_data[X_cols].to_numpy(dtype=float)
+        y = clean_data[response_metric].to_numpy(dtype=float)
+        n, p = X.shape
+        dof = n - p - 1
+
+        std = X.std(axis=0)  # population standard deviation, as StandardScaler
+        design_rank = np.linalg.matrix_rank(np.column_stack([np.ones(n), X - X.mean(axis=0)]))
+        if np.any(std == 0) or design_rank < p + 1:
+            return [
+                SensitivityResult(
+                    parameter=param, response=response_metric,
+                    sensitivity_index=None, confidence_interval=None, p_value=None,
+                    effect_size='undefined', ranking=None, method='regression',
+                    additional_metrics={'coefficient': None, 'r_squared': None,
+                                        'sample_size': n,
+                                        'variance_inflation_factor': None},
+                    status='undefined', undefined_reason='rank_deficient_design',
+                )
+                for param in X_cols
+            ]
+
+        Z = (X - X.mean(axis=0)) / std
+        design = np.column_stack([np.ones(n), Z])
+        xtx_inv = np.linalg.inv(design.T @ design)
+        beta = xtx_inv @ design.T @ y
+        residuals = y - design @ beta
+        sse = float(residuals @ residuals)
+        sst = float(((y - y.mean()) ** 2).sum())
+        r_squared = 1.0 - sse / sst if sst > 0 else None
+        s2 = sse / dof
+        coef_se = np.sqrt(s2 * np.diag(xtx_inv))[1:]
+        coefs = beta[1:]
+
+        if p > 1:
+            vif = np.diag(np.linalg.inv(np.corrcoef(X, rowvar=False)))
+        else:
+            vif = np.ones(1)
+        t_critical = stats.t.ppf(0.975, dof)
+
         results = []
-        
-        # Calculate standardized coefficients (sensitivity indices)
         for i, param in enumerate(X_cols):
-            coef = model.coef_[i]
-            
-            # Calculate p-value (simplified)
-            n = len(clean_data)
-            p = len(X_cols)
-            mse = np.mean((y - y_pred) ** 2)
-            var_coef = mse / np.var(X_scaled[:, i]) if np.var(X_scaled[:, i]) > 0 else 0
-            
-            if var_coef > 0:
-                t_stat = coef / np.sqrt(var_coef / n)
-                p_value = 2 * (1 - stats.t.cdf(abs(t_stat), n - p - 1))
+            coef = float(coefs[i])
+            metrics = {
+                'coefficient': coef,
+                'r_squared': r_squared,
+                'sample_size': n,
+                'residual_degrees_of_freedom': dof,
+                'variance_inflation_factor': float(vif[i]),
+            }
+            if sse > 0:
+                se = float(coef_se[i])
+                p_value = float(2 * stats.t.sf(abs(coef / se), dof))
+                conf_int = (coef - t_critical * se, coef + t_critical * se)
+                metrics['standard_error'] = se
             else:
-                p_value = 1.0
-            
-            # Confidence interval (approximation)
-            se = np.sqrt(var_coef / n) if var_coef > 0 else 0
-            t_critical = stats.t.ppf(0.975, n - p - 1)
-            conf_int = (coef - t_critical * se, coef + t_critical * se)
-            
-            effect_size = self._classify_effect_size(abs(coef))
-            
-            result = SensitivityResult(
+                p_value = None
+                conf_int = None
+                metrics['standard_error'] = None
+                metrics['not_evaluated'] = {
+                    'p_value': 'zero_residual_variance',
+                    'confidence_interval': 'zero_residual_variance',
+                }
+            results.append(SensitivityResult(
                 parameter=param,
                 response=response_metric,
                 sensitivity_index=abs(coef),
                 confidence_interval=conf_int,
                 p_value=p_value,
-                effect_size=effect_size,
-                ranking=i + 1,
+                effect_size=self._classify_effect_size(abs(coef)),
+                ranking=None,
                 method='regression',
-                additional_metrics={
-                    'coefficient': coef,
-                    'r_squared': r_squared,
-                    'sample_size': n
-                }
-            )
-            results.append(result)
+                additional_metrics=metrics,
+            ))
         
-        # Sort and update rankings
         results.sort(key=lambda x: x.sensitivity_index, reverse=True)
         for i, result in enumerate(results):
             result.ranking = i + 1
@@ -797,25 +860,25 @@ class SensitivityAnalysisService:
         for i, param in enumerate(X_cols):
             importance = importances[i]
             
-            # Estimate confidence interval using bootstrap (simplified)
-            # In practice, would use proper bootstrap resampling
-            conf_int = (importance * 0.8, importance * 1.2)
-            
             effect_size = self._classify_effect_size(importance)
             
             result = SensitivityResult(
                 parameter=param,
                 response=response_metric,
                 sensitivity_index=importance,
-                confidence_interval=conf_int,
-                p_value=0.0,  # RF doesn't provide p-values directly
+                confidence_interval=None,
+                p_value=None,
                 effect_size=effect_size,
                 ranking=i + 1,
                 method='random_forest',
                 additional_metrics={
                     'feature_importance': importance,
                     'oob_score': rf.oob_score_ if hasattr(rf, 'oob_score_') else None,
-                    'n_estimators': rf.n_estimators
+                    'n_estimators': rf.n_estimators,
+                    'not_evaluated': {
+                        'p_value': RF_P_VALUE_NOT_EVALUATED,
+                        'confidence_interval': RF_INTERVAL_NOT_EVALUATED,
+                    },
                 }
             )
             results.append(result)
@@ -870,24 +933,25 @@ class SensitivityAnalysisService:
                 
                 sensitivity_index = response_range_norm / param_range_norm if param_range_norm != 0 else 0
                 
-                # Estimate confidence interval
-                conf_int = (sensitivity_index * 0.8, sensitivity_index * 1.2)
-                
                 effect_size = self._classify_effect_size(abs(sensitivity_index))
                 
                 result = SensitivityResult(
                     parameter=param,
                     response=response_metric,
                     sensitivity_index=abs(sensitivity_index),
-                    confidence_interval=conf_int,
-                    p_value=0.05,  # Placeholder
+                    confidence_interval=None,
+                    p_value=None,
                     effect_size=effect_size,
                     ranking=0,
                     method='one_at_a_time',
                     additional_metrics={
                         'parameter_range': param_max - param_min,
                         'response_range': response_max - response_min,
-                        'baseline_response': baseline_response
+                        'baseline_response': baseline_response,
+                        'not_evaluated': {
+                            'p_value': OAT_P_VALUE_NOT_EVALUATED,
+                            'confidence_interval': OAT_INTERVAL_NOT_EVALUATED,
+                        },
                     }
                 )
                 results.append(result)
@@ -947,46 +1011,6 @@ class SensitivityAnalysisService:
             self.logger.warning(f"Error evaluating sample {sample_index}: {str(e)}")
             return None
     
-    def _calculate_sobol_index(
-        self,
-        parameter_values: np.ndarray,
-        response_values: np.ndarray
-    ) -> float:
-        """Calculate approximate Sobol sensitivity index"""
-        try:
-            # Simplified Sobol index calculation
-            # This is an approximation - proper Sobol analysis requires special sampling
-            
-            # Split data into high and low parameter groups
-            median_param = np.median(parameter_values)
-            
-            high_mask = parameter_values >= median_param
-            low_mask = parameter_values < median_param
-            
-            if np.sum(high_mask) == 0 or np.sum(low_mask) == 0:
-                return 0.0
-            
-            high_responses = response_values[high_mask]
-            low_responses = response_values[low_mask]
-            
-            # Variance-based sensitivity index approximation
-            total_var = np.var(response_values)
-            
-            if total_var == 0:
-                return 0.0
-            
-            # First-order effect approximation
-            mean_high = np.mean(high_responses)
-            mean_low = np.mean(low_responses)
-            
-            first_order_effect = (mean_high - mean_low) ** 2 / 4
-            sobol_index = first_order_effect / total_var
-            
-            return min(sobol_index, 1.0)  # Cap at 1.0
-            
-        except Exception:
-            return 0.0
-    
     def _calculate_correlation_confidence_interval(
         self,
         correlation: float,
@@ -1029,31 +1053,6 @@ class SensitivityAnalysisService:
             return 'medium'
         else:
             return 'large'
-    
-    def _estimate_response_change(
-        self,
-        parameter: str,
-        percent_change: float,
-        metric: str,
-        base_response: float
-    ) -> float:
-        """Estimate response change based on parameter change (placeholder)"""
-        # This is a placeholder - in practice, would use actual simulation results
-        # or surrogate models
-        
-        # Simple linear sensitivity coefficients (examples)
-        sensitivity_coeffs = {
-            ('wave_height', 'tension'): 0.5,
-            ('wave_height', 'vessel_offset'): 0.3,
-            ('wind_speed', 'vessel_offset'): 0.2,
-            ('current_speed', 'tension'): 0.1,
-            ('wave_period', 'tension'): -0.2
-        }
-        
-        key = (parameter, metric)
-        coeff = sensitivity_coeffs.get(key, 0.1)  # Default sensitivity
-        
-        return base_response * coeff * (percent_change / 100)
     
     def _find_most_sensitive_parameter(self, parameter_effects: Dict[str, Any]) -> Optional[str]:
         """Find parameter with highest sensitivity"""

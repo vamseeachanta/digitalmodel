@@ -1,5 +1,5 @@
 {
-  "revision": "5",
+  "revision": "7",
   "history": [
     {
       "revision": "0",
@@ -30,8 +30,18 @@
       "revision": "5",
       "date": "2026-12-04",
       "change": "API STD 2RD Method 1 reports unbounded utilisation when pressure alone exceeds the interaction limit."
+    },
+    {
+      "revision": "6",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: September 2015 issue labelled 5th edition and direct calls reject a section with no remaining wall (#4277 items 9, 18); comparison values unchanged."
+    },
+    {
+      "revision": "7",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: burst uses the wall less the corrosion allowance (Sec. 4.3.1) and takes a pipeline or riser zone, 0.72 or 0.60 of burst (#5152). RP 1111 burst utilisations rise when a corrosion allowance is given."
     }
   ],
-  "criteria_sha256": "10a5cb9d54f740b56126a5daee02c655486d555b6d65ca91b30d9ac4a1fb002e",
-  "criteria_recorded_at": "2026-12-05T16:47:55Z"
+  "criteria_sha256": "c1c41eceba8bf4c2992d1c99b94d4a0e18f9574052368253ebe2f9637b0a3875",
+  "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

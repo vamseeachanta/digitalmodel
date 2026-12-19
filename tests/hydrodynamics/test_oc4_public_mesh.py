@@ -41,6 +41,7 @@ def checker():
 
 @pytest.fixture(scope="module")
 def mesh_file(tmp_path_factory):
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     output = tmp_path_factory.mktemp("oc4") / "public.gdf"
     load_script("generate_mesh").generate_mesh(output, gravity=9.80665)
     return output

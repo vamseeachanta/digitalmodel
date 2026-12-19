@@ -153,3 +153,40 @@ def test_lookup_records_carry_code_reference():
     grid = pd.DataFrame([[0.47] * 5 for _ in range(5)])
     rec3 = record_from_assessment(assess_component(_component(), grid))
     assert rec3["code_reference"] == codes.API_579.label
+
+
+# --- plated-buckling family: one C201 edition (issue #4639) ------------------
+def test_plated_buckling_family_shares_the_c201_constant():
+    from digitalmodel.structural.structural_analysis import (
+        corrugated_bulkhead,
+        girder_web_frame,
+        grillage_buckling,
+        plate_metal_loss_ffs,
+    )
+
+    plate = PlateBucklingAnalyzer(STEEL_S355).check_plate_buckling(
+        PlateGeometry(800.0, 800.0, 12.0), sigma_x=100.0)
+    panel = StiffenedPanelBucklingAnalyzer(STEEL_AH36).check_panel(
+        StiffenedPanelGeometry(
+            plate_length=2400.0, plate_thickness=12.0,
+            stiffener=StiffenerGeometry(
+                web_height=250.0, web_thickness=10.0, flange_width=90.0,
+                flange_thickness=12.0, spacing=800.0, section_type="tee")),
+        sigma_x=120.0)
+    references = {
+        "buckling": plate.code_reference,
+        "panel_buckling": panel.code_reference,
+        "girder_web_frame": girder_web_frame.CODE_REFERENCE,
+        "grillage_buckling": grillage_buckling.GRILLAGE_CODE_REFERENCE,
+        "corrugated_bulkhead": corrugated_bulkhead.CODE_REFERENCE,
+        "plate_metal_loss_ffs": plate_metal_loss_ffs._METAL_LOSS_FFS_CODE,
+    }
+    missing = [k for k, v in references.items() if codes.DNV_RP_C201.label not in v]
+    assert not missing, f"no shared C201 edition in: {missing}"
+
+
+def test_cn_30_1_edition_is_marked_unconfirmed():
+    from digitalmodel.structural.structural_analysis import girder_web_frame
+
+    assert girder_web_frame.DNV_CN_30_1.label == "DNV CN 30.1 (edition to confirm)"
+    assert girder_web_frame.DNV_CN_30_1.label in girder_web_frame.CODE_REFERENCE

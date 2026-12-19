@@ -12,6 +12,13 @@ def _build_static_results_html(report: OrcaFlexAnalysisReport, include_plotlyjs:
         return ""
 
     res = report.static_results
+    # Units come with the results; None keeps the kN and m the field names state.
+    force_u = _escape(res.force_units or "kN")
+    length_u = _escape(res.length_units or "m")
+    if res.force_units == "unknown" or res.length_units == "unknown":
+        moment_u = "unknown"
+    else:
+        moment_u = f"{force_u}·{length_u}"
     
     # Tension Profile
     chart_te_html = ""
@@ -22,8 +29,8 @@ def _build_static_results_html(report: OrcaFlexAnalysisReport, include_plotlyjs:
             fig_te = go.Figure(go.Scatter(x=s, y=te, mode='lines', line=dict(color='#e67e22', width=3)))
             fig_te.update_layout(
                 title="Static Effective Tension Profile",
-                xaxis_title="Arc Length [m]",
-                yaxis_title="Effective Tension [kN]",
+                xaxis_title=f"Arc Length [{length_u}]",
+                yaxis_title=f"Effective Tension [{force_u}]",
                 height=400,
                 template="plotly_white"
             )
@@ -38,8 +45,8 @@ def _build_static_results_html(report: OrcaFlexAnalysisReport, include_plotlyjs:
             fig_bm = go.Figure(go.Scatter(x=s, y=bm, mode='lines', line=dict(color='#9b59b6', width=3)))
             fig_bm.update_layout(
                 title="Static Bending Moment Profile",
-                xaxis_title="Arc Length [m]",
-                yaxis_title="Bending Moment [kN·m]",
+                xaxis_title=f"Arc Length [{length_u}]",
+                yaxis_title=f"Bending Moment [{moment_u}]",
                 height=400,
                 template="plotly_white"
             )
@@ -48,9 +55,9 @@ def _build_static_results_html(report: OrcaFlexAnalysisReport, include_plotlyjs:
     # Summary Table
     summary_rows = []
     for k, v in res.end_tensions_kn.items():
-        summary_rows.append([f"End Tension: {_escape(k)}", f"{v:.1f} kN"])
+        summary_rows.append([f"End Tension: {_escape(k)}", f"{v:.1f} {force_u}"])
     if res.tdp_position_m is not None:
-        summary_rows.append(["Static TDP Position", f"{res.tdp_position_m:.1f} m"])
+        summary_rows.append(["Static TDP Position", f"{res.tdp_position_m:.1f} m"])  # field is in m
     if res.minimum_clearance_m is not None:
         summary_rows.append(["Minimum Clearance", f"{res.minimum_clearance_m:.2f} m"])
     

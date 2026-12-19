@@ -321,6 +321,14 @@ def solve_catenary(
         arg = 1.0
     x_h = a * math.acosh(arg)
     s_suspended = a * math.sinh(x_h / a)
+    if s_suspended > line_length * (1.0 + 1e-12):
+        # The grounded closed form needs s + L_b = L with L_b >= 0. A longer
+        # suspended arc means the line lifts off the anchor; this model has no
+        # fully suspended branch (#4278 item 5).
+        raise ValueError(
+            f"Suspended length {s_suspended:.3f} m exceeds line length "
+            f"{line_length:.3f} m: the line lifts off the seabed at this tension"
+        )
     grounded = max(0.0, line_length - s_suspended)
 
     V_top = w_kn * s_suspended

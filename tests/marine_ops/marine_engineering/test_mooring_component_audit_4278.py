@@ -216,7 +216,10 @@ def test_baseline_span_achieves_pretension(target):
         return result["horizontal_tension_N"]
 
     if target is None:
-        target = horizontal_tension(0.8 * 0.98 * math.sqrt(length**2 - depth**2))
+        # Scan point 0.9 of the taut span (432 m); the 0.8 point (384 m) lies
+        # below the 400 m minimum reach L - d of a line resting on the bed and
+        # has no catenary solution (#4278 item 3).
+        target = horizontal_tension(0.9 * 0.98 * math.sqrt(length**2 - depth**2))
     span = workflow._baseline_span(chain, depth, length, target)
     assert horizontal_tension(span) == pytest.approx(target, rel=0, abs=0.01)
 
@@ -277,5 +280,8 @@ def test_baseline_bounds_missing_target_and_geometry_limits():
         baseline_bounds(*args, 100, 500, "", 480)
     with pytest.raises(ValueError, match="line_length"):
         baseline_bounds(*args, 500, 500, 212_065.85, 1)
-    low, high = baseline_bounds(*args, 0, 500, 212_065.85, 480)
-    assert 0 < low < high <= 480
+    # Zero depth puts the fairlead on the seabed beside the anchor: a slack
+    # line lying on a frictionless bed carries no catenary pretension, and the
+    # former free-hanging answer sagged below the bed (#4278 item 3).
+    with pytest.raises(ValueError):
+        baseline_bounds(*args, 0, 500, 212_065.85, 480)
