@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- orcaflex.installation_analysis (#5166): `SlingConfig.safety_factor` defaults to
+  4.0, the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor on static sling load,
+  not 3.0. A value from 3 to 4 needs `safety_factor_justification`; below 3 is
+  refused. The result names the basis of the factor, reports the factor on the
+  static load alone, and marks `tilt_factor` as a project assumption. Slings that
+  passed between 3 and 4 now fail.
+
 - hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
   wraps the direction, so 270 degrees gives the same surge size as 90 degrees
   (it took the head-current branch, 3.3 times larger), and a component is zero
