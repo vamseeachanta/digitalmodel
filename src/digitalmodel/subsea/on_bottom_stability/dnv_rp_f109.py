@@ -63,7 +63,6 @@ C_M_SMOOTH: float = 3.29
 C_D_ROUGH: float = 1.2
 C_L_ROUGH: float = 1.0
 C_M_ROUGH: float = 3.29
-GAMMA_SC_NORMAL: float = 1.1  # Legacy export; never selected by a check.
 
 
 def _finite(name: str, value: float, *, minimum: float | None = None,

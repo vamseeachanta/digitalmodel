@@ -64,8 +64,9 @@ inputs:
     source: "Sand seabed"
   - name: "Safety factor"
     symbol: "\\gamma"
-    value: 1.1
+    value: 1.32
     unit: "-"
+    source: "DNV-RP-F109 (October 2010) Table 3-5, normal safety class, North Sea winter storms, sand"
 methodology:
   description: "On-bottom stability of a concrete-coated subsea pipeline using the simplified method per DNV-RP-F109."
   standard: "DNV-RP-F109"
@@ -88,8 +89,8 @@ methodology:
       description: "Hydrodynamic lift force per unit length"
     - id: eq5
       name: "Lateral stability utilization"
-      latex: "\\eta = \\frac{\\gamma (F_D + F_I)}{\\mu (W_s - F_L)}"
-      description: "Stable when eta <= 1.0"
+      latex: "\\eta = \\frac{\\gamma (F_D + F_I + \\mu F_L)}{\\mu W_s}"
+      description: "Clause 3.6.2 Eq. (3.38) without passive resistance; stable when eta <= 1.0"
 outputs:
   - name: "Submerged weight"
     symbol: "W_s"
@@ -114,15 +115,15 @@ outputs:
     unit: "N/m"
   - name: "Utilization"
     symbol: "\\eta"
-    value: 0.4354
+    value: 0.6073
     unit: "-"
     notes: "< 1.0 therefore pipeline is stable"
   - name: "Required submerged weight"
     symbol: "W_{s,req}"
-    value: 910.59
+    value: 1116.15
     unit: "N/m"
 assumptions:
-  - "Simplified static method (DNV-RP-F109 Sec 3.2)"
+  - "Absolute lateral static stability method (DNV-RP-F109 Sec 3.6)"
   - "Combined wave + current velocity applied as single design velocity"
   - "Pipe resting on flat seabed, no embedment"
   - "No end effects or axial forces considered"
