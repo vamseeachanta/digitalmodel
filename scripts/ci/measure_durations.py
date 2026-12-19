@@ -5,7 +5,7 @@ The pull request gate (scripts/ci/fast_gate.py select --pr) leaves unchanged
 test files slower than a few seconds to the nightly full run. It reads their
 times from this file. Refresh it from a nightly run's JUnit artifact:
 
-    python scripts/ci/test_durations.py path/to/junit-dir-or-files...
+    python scripts/ci/measure_durations.py path/to/junit-dir-or-files...
 """
 
 from __future__ import annotations

@@ -1,0 +1,17 @@
+# Repository-wide contract tests for the pull request gate
+# (scripts/ci/fast_gate.py select --pr). Every pull request runs these.
+# Each one reads the whole tree (file names, routing tables, workflows, test
+# selection), so any change can break it while no import links the two. Without
+# them such a break showed up only after the merge, on main (issue #4793).
+# Keep the list quick: a few seconds in total on four workers.
+tests/contracts/test_collection_visibility.py
+tests/contracts/test_finance_credentials.py
+tests/contracts/test_force_units_boundary_contract.py
+tests/contracts/test_invalid_escapes_src_4349.py
+tests/contracts/test_o04_ecosystem_config.py
+tests/contracts/test_solver_marker_coverage.py
+tests/contracts/test_test_environment_docs.py
+tests/docs/test_digitalmodel_routing_contract.py
+tests/scripts/test_cfd_python_install.py
+tests/scripts/test_orphan_tests.py
+tests/scripts/test_src_domain_routes.py

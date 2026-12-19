@@ -86,7 +86,8 @@ def test_bending_stiffness_is_not_reported_as_youngs_modulus():
         _build_line_type_data,
     )
 
-    data = _build_line_type_data("Pipe", SimpleNamespace(OD=0.3, ID=0.26, EIx=12345.0, EA=7e5))
+    data = _build_line_type_data("Pipe", SimpleNamespace(OD=0.3, ID=0.26, EIx=12345.0, EA=7e5),
+                                 {"force": "kN", "length": "m", "mass": "te"})
     assert data.youngs_modulus_mpa is None
     assert data.ei_knm2 == 12345.0
 
