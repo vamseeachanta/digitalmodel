@@ -9,12 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- drilling_riser: `operations_envelope` and `operations_events` give screening
-  envelopes by operation (drilling, connected, survival, hang-off, drift-off and
-  drive-off) with tension varying along the riser, drag on the foam diameter and a
-  current profile. `operations_generic.yml` holds generic Gulf of Mexico inputs.
-  `envelope.py` and the operability atlas are unchanged.
-
 - structural.analysis wall thickness (#5141): external-pressure checks follow the
   code text, and allowable pressures fall by up to 28 %. API RP 1111 collapse
   uses 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe (2009
