@@ -414,3 +414,23 @@ def test_hy02_vessel_workflow_reports_undetermined_operability(tmp_path):
     full = router(cfg(60.0, states[:1]))["vessel_seakeeping"]
     assert full["screening_status"] == "pass"
     assert full["dofs"][0]["not_evaluated_pct"] == 0.0
+
+
+def test_ps18_amplitude_noise_on_a_zero_motion_carries_no_phase():
+    # Second review of #5002, finding 2: sway noise of 1e-12 with phases of
+    # 0/180 deg is zero relative to heave (same kind) and must not make
+    # interpolate_all_dofs refuse all six motions.
+    def amp(f, d):
+        return np.array([0.0, 1e-12, 1.0, 1e-14, 0.5, 0.0])
+
+    def phase(i, j):
+        flip = 0.0 if i % 2 == 0 else 180.0
+        return np.array([0.0, flip, 10.0, flip, 20.0, 0.0])
+
+    interp = _rao([0.4, 0.6, 0.8], [0.0, 90.0], amp, phase)
+    out = interp.interpolate_all_dofs(np.array([0.5, 0.7]), np.array([0.0]))
+    assert np.allclose(out.phases[:, 0, MatrixDOF.SWAY.value], 0.0)
+    assert np.allclose(out.phases[:, 0, MatrixDOF.ROLL.value], 0.0)
+    assert np.allclose(out.amplitudes[:, 0, MatrixDOF.HEAVE.value], 1.0)
+    _, ph = interp.interpolate_rao_1d(np.array([0.5]), 0.0, MatrixDOF.SWAY, "linear")
+    assert ph[0] == pytest.approx(0.0)

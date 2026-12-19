@@ -65,6 +65,19 @@ class CoefficientsInterpolator:
                 f"range [{f_min}, {f_max}] rad/s; extrapolation is not supported"
             )
 
+    def _same_kind_peak(self, dof: MatrixDOF) -> float:
+        """Largest tabulated amplitude of the motions of the same kind as *dof*.
+
+        Translations (surge, sway, heave) and rotations (roll, pitch, yaw)
+        carry different units, so each is compared only with its own kind.
+        """
+        amplitudes = np.abs(np.asarray(self.rao_data.amplitudes, dtype=float))
+        if amplitudes.ndim != 3 or amplitudes.shape[-1] < 6:
+            return 0.0
+        kind = slice(0, 3) if dof.value < 3 else slice(3, 6)
+        values = amplitudes[..., kind]
+        return float(np.nanmax(values)) if values.size else 0.0
+
     @staticmethod
     def _wrap_phase_like_source(
         phase_deg: np.ndarray, source_phases: np.ndarray
@@ -78,15 +91,22 @@ class CoefficientsInterpolator:
         return phase
 
     @staticmethod
-    def _phase_weights(amplitudes: np.ndarray) -> np.ndarray:
+    def _phase_weights(
+        amplitudes: np.ndarray, reference_peak: float = 0.0
+    ) -> np.ndarray:
         """1.0 where a sample carries a phase, 0.0 where its amplitude is zero.
 
         A zero-amplitude motion (for example sway in head seas) has no defined
         phase, so its tabulated phase, often 0 or 180 deg, must not take part
-        in phase interpolation (review finding 4 on PS-18).
+        in phase interpolation (review finding 4 on PS-18). An amplitude counts
+        as zero relative to the larger of this motion's own peak and
+        ``reference_peak``, the largest amplitude of motions of the same kind
+        (translation or rotation), so numerical noise of 1e-12 on an otherwise
+        zero motion is not treated as a response.
         """
         amp = np.abs(np.asarray(amplitudes, dtype=float))
-        peak = float(np.max(amp)) if amp.size else 0.0
+        own_peak = float(np.max(amp)) if amp.size else 0.0
+        peak = max(own_peak, float(reference_peak))
         if peak == 0.0:
             return np.zeros_like(amp)
         return (amp > _ZERO_AMPLITUDE_RTOL * peak).astype(float)
@@ -131,6 +151,7 @@ class CoefficientsInterpolator:
         target_freqs: np.ndarray,
         method: str,
         source_amplitudes: Optional[np.ndarray] = None,
+        reference_peak: float = 0.0,
     ) -> np.ndarray:
         """Interpolate a phase series (deg) across frequency via its phasor.
 
@@ -141,7 +162,7 @@ class CoefficientsInterpolator:
         if source_amplitudes is None:
             weights = np.ones_like(radians)
         else:
-            weights = cls._phase_weights(source_amplitudes)
+            weights = cls._phase_weights(source_amplitudes, reference_peak)
         cos_part = cls._interpolate_values(
             source_freqs, weights * np.cos(radians), target_freqs, method
         )
@@ -233,6 +254,7 @@ class CoefficientsInterpolator:
             target_frequencies,
             method,
             source_amplitudes=rao_amp,
+            reference_peak=self._same_kind_peak(dof),
         )
 
         return amp_interp, phase_interp
@@ -273,7 +295,7 @@ class CoefficientsInterpolator:
         rao_amp = rao_amp[freq_order][:, column_index]
         rao_phase = rao_phase[freq_order][:, column_index]
         rao_phase_rad = np.deg2rad(rao_phase)
-        phase_weights = self._phase_weights(rao_amp)
+        phase_weights = self._phase_weights(rao_amp, self._same_kind_peak(dof))
         grid = (source_freqs[freq_order], directions)
 
         def _grid_interpolator(values: np.ndarray) -> RegularGridInterpolator:
