@@ -78,7 +78,7 @@ def start(label: str, files: list[str], nightly_only: list[str], extra: list[str
     for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(name, "1")  # one process per core already
     command = [sys.executable, "-m", "pytest", "tests", "-p", "shard_plugin", "-p", "no:randomly", "-p", "no:sugar",
-               "-p", "no:xdist", "--no-header", "-q", "-rfE", "--tb=short",
+               "--no-header", "-q", "-rfE", "--tb=short", "--continue-on-collection-errors",
                f"--junitxml={REPORTS / label}.xml", "-o", "junit_family=xunit1", *extra]
     if nightly_only:
         command += ["-m", "not slow"]
