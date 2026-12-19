@@ -124,6 +124,30 @@ def pytest_runtest_setup(item):
         pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
 
 
+def plain_property_value(value):
+    """Return ``value`` with numpy scalars replaced by the Python number they hold.
+
+    pytest-xdist sends each report to the controller through execnet, which
+    serialises only built-in types. A numpy scalar passed to ``record_property``
+    raised ``DumpError: can't serialize <class 'numpy.float64'>`` and stopped the
+    whole ``-n`` run (#5108). The value and its JUnit text are unchanged.
+    """
+    item = getattr(value, "item", None)
+    if callable(item) and type(value).__module__ == "numpy" and getattr(value, "ndim", 1) == 0:
+        return item()
+    return value
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Keep recorded properties serialisable for pytest-xdist."""
+    outcome = yield
+    report = outcome.get_result()
+    report.user_properties = [
+        (name, plain_property_value(value)) for name, value in report.user_properties
+    ]
+
+
 def pytest_collection_modifyitems(config, items):
     """Deselect ``solver``-marked tests unless ``-m`` names ``solver``.
 
