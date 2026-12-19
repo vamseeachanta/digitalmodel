@@ -109,7 +109,7 @@ class OrcaFlexParallelAnalysis:
             
             # Get output file names
             file_stem = Path(file_path).stem
-            output_dir = Path(config.get('output_dir', Path(file_path).parent))
+            output_dir = Path(config.get('output_dir') or Path(file_path).parent)
             output_dir.mkdir(parents=True, exist_ok=True)
             
             # Run static analysis

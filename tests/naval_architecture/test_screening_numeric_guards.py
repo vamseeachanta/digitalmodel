@@ -157,8 +157,15 @@ def _hull(tmp_path, **changes):
     return hull_girder({"hull_girder_screening": {
         "length_m": 100.0,
         "weights": {"lightship": [
-            {"name": "hull", "weight_t": 1000.0, "x_start_m": 0.0, "x_end_m": 100.0}]},
+            {"name": "hull", "weight_t": 1000.0, "x_start_m": 0.0, "x_end_m": 100.0}],
+            "tanks": [], "point_weights": []},
         "buoyancy": {"method": "box"},
+        "allowables": {
+            "shear_force": {"x_m": [0.0, 100.0], "positive_t": [500.0, 500.0],
+                            "negative_t": [500.0, 500.0]},
+            "bending_moment": {"x_m": [0.0, 100.0], "hogging_t_m": [9000.0, 9000.0],
+                               "sagging_t_m": [9000.0, 9000.0]},
+        },
         "output_dir": str(tmp_path / "results"), **changes,
     }, "_config_dir_path": str(tmp_path)})
 

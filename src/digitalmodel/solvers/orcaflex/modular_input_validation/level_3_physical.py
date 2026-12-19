@@ -456,16 +456,18 @@ class Level3PhysicalValidator:
         # docs/domains/orcaflex/library/line_types/, e.g. chain_84mm_r3.yml:
         # MBL appears only as a comment), so these paths only match
         # synthetic project files that embed them explicitly.
+        # Each parameter names the range it is checked against; the loader
+        # keys ranges as <component>_capacity and <component>_safety_factor.
         mooring_params = {
-            'chain_mbl': ['Line.MBL'],
-            'chain_safety_factor': ['Line.SafetyFactor'],
-            'connector_capacity': ['Connector.Capacity'],
+            'chain_mbl': ('chain_capacity', ['Line.MBL']),
+            'chain_safety_factor': ('chain_safety_factor', ['Line.SafetyFactor']),
+            'connector_capacity': ('connector_capacity', ['Connector.Capacity']),
         }
+        ranges_by_key = {key.lower(): value for key, value in ranges.items()}
 
-        for param_name, yaml_paths in mooring_params.items():
-            matching_ranges = [k for k in ranges.keys() if any(word in k.lower() for word in param_name.split('_'))]
-
-            if not matching_ranges:
+        for param_name, (range_key, yaml_paths) in mooring_params.items():
+            param_range = ranges_by_key.get(range_key)
+            if param_range is None:
                 continue
 
             actual_value = _extract_first(content, yaml_paths)
@@ -477,8 +479,6 @@ class Level3PhysicalValidator:
                 actual_value = float(actual_value)
             except (ValueError, TypeError):
                 continue
-
-            param_range = ranges[matching_ranges[0]]
 
             within_range = is_within_range(
                 actual_value,

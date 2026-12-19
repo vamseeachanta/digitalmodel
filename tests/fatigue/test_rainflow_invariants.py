@@ -8,22 +8,17 @@ callable independently of pytest. This module applies it to every registered pat
 and, in tests 8 to 10, tests the contract itself: without those the contract is
 unfalsifiable.
 
-Test map (the plan's 14 rows):
+Test map:
 
 ===  ======================================================================
   1  exact distribution over a conforming path against the hand-derived table
-  2  contract over ``pylife_4pt``, four signals
-  3  contract over ``pypi_rainflow``, four signals
-  4  contract over ``fapps_counter``, four signals
-  5  contract over ``sigproc_astm``, broadband
-  6  contract over ``calm_buoy``, narrow-band sine — xfail(strict)
-  7  contract over ``fapps_counting`` and ``struct_fatigue``, broadband — xfail(strict)
+2-7  contract over every path and every signal, with held and equal peaks
   8  a counter returning one full-span half cycle plus fabricated counts
   9  a counter returning the correct count total but wrong ranges
  10  a declared discard-residual counter omitting the span
  11  a constant signal
  12  a two-point signal
- 13  each failing path invoked for damage calculation
+ 13  held damage entry points refuse; repaired ones give hand-checked damage
  14  registry completeness over the known fatigue and signal-processing packages
 ===  ======================================================================
 """
@@ -108,115 +103,33 @@ def test_1b_hand_derived_table_is_self_consistent():
 
 
 # ---------------------------------------------------------------------------
-# 2 through 5 — the conforming paths
+# 2 through 7 — every path, every signal
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("key", sorted(COUNTING_PATHS))
 @pytest.mark.parametrize("signal_key", SIGNAL_KEYS)
-def test_2_contract_pylife_4pt(signal_key):
-    assert_path_contract("pylife_4pt", signal_key)
+def test_2_contract_every_path(key, signal_key):
+    path = COUNTING_PATHS[key]
+    assert path.contract_status == "conforming"
+    assert_path_contract(key, signal_key)
 
 
-@pytest.mark.parametrize("signal_key", SIGNAL_KEYS)
-def test_3_contract_pypi_rainflow(signal_key):
-    assert_path_contract("pypi_rainflow", signal_key)
+@pytest.mark.parametrize("key", sorted(COUNTING_PATHS))
+def test_6_held_peak_is_counted(key):
+    """[0, 10, 10, 0] rises and falls once: two half cycles of range 10."""
+    result = run_path(key, np.array([0.0, 10.0, 10.0, 0.0]))
+    damaging = result.ranges > 0
+    assert set(result.ranges[damaging]) == {10.0}
+    assert float(result.counts[damaging].sum()) == 1.0
 
 
-@pytest.mark.parametrize("signal_key", SIGNAL_KEYS)
-def test_4_contract_fapps_counter(signal_key):
-    assert_path_contract("fapps_counter", signal_key)
-
-
-def test_5_contract_sigproc_astm_broadband():
-    assert_path_contract("sigproc_astm", "broadband_random")
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "calm_buoy_fatigue.py:267 discards the second point of the counted pair "
-        "where ASTM rule 2 discards the first, and :268 breaks instead of "
-        "re-checking the shortened stack; on a pure sine it reports 50.0 of a "
-        f"100.0 span — {ISSUE}"
-    ),
-)
-def test_6_contract_calm_buoy_narrow_band():
-    assert_path_contract("calm_buoy", "narrow_band_sine")
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=f"fapps_counting understates the maximum range on broadband input — {ISSUE}",
-)
-def test_7a_contract_fapps_counting_broadband():
-    assert_path_contract("fapps_counting", "broadband_random")
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=f"struct_fatigue understates the maximum range on broadband input — {ISSUE}",
-)
-def test_7b_contract_struct_fatigue_broadband():
-    assert_path_contract("struct_fatigue", "broadband_random")
-
-
-# Recorded verdict per (path, signal), measured 2026-09-11 and updated for
-# the sigproc_astm kernel repair. `True` means the path
-# satisfies every clause on that signal. Any change — a repair, a regression, or
-# a change to the contract itself — moves a cell and fails here, so the record
-# cannot go stale silently. See
-# docs/domains/fatigue/rainflow-path-exposure-2026-09-11.md.
-RECORDED_VERDICTS = {
-    ("pylife_4pt", "astm_example"): True,
-    ("pylife_4pt", "narrow_band_sine"): True,
-    ("pylife_4pt", "broadband_random"): True,
-    ("pylife_4pt", "residual_dominated"): True,
-    ("pypi_rainflow", "astm_example"): True,
-    ("pypi_rainflow", "narrow_band_sine"): True,
-    ("pypi_rainflow", "broadband_random"): True,
-    ("pypi_rainflow", "residual_dominated"): True,
-    ("fapps_counter", "astm_example"): True,
-    ("fapps_counter", "narrow_band_sine"): True,
-    ("fapps_counter", "broadband_random"): True,
-    ("fapps_counter", "residual_dominated"): True,
-    ("sigproc_astm", "astm_example"): True,
-    ("sigproc_astm", "narrow_band_sine"): True,
-    ("sigproc_astm", "broadband_random"): True,
-    ("sigproc_astm", "residual_dominated"): True,
-    # clause 1 on all four; clause 3 as well on the ASTM fixture (3.5 of 4.0).
-    ("calm_buoy", "astm_example"): False,
-    ("calm_buoy", "narrow_band_sine"): False,
-    ("calm_buoy", "broadband_random"): False,
-    ("calm_buoy", "residual_dominated"): False,
-    # conforming on the two signals the existing suite covered; clause 1 fails
-    # on broadband and on the residual-dominated ramp.
-    ("fapps_counting", "astm_example"): True,
-    ("fapps_counting", "narrow_band_sine"): True,
-    ("fapps_counting", "broadband_random"): False,
-    ("fapps_counting", "residual_dominated"): False,
-    ("struct_fatigue", "astm_example"): True,
-    ("struct_fatigue", "narrow_band_sine"): True,
-    ("struct_fatigue", "broadband_random"): False,
-    ("struct_fatigue", "residual_dominated"): False,
-}
-
-
-@pytest.mark.parametrize(
-    ("path_key", "signal_key"),
-    sorted(RECORDED_VERDICTS),
-    ids=[f"{p}-{s}" for p, s in sorted(RECORDED_VERDICTS)],
-)
-def test_7c_recorded_verdict_matrix(path_key, signal_key):
-    path = COUNTING_PATHS[path_key]
-    signal = CONTRACT_SIGNALS[signal_key]
-    violations = check_counting_contract(path.count(signal), signal, path.residual_policy)
-    conforms = not violations
-    expected = RECORDED_VERDICTS[(path_key, signal_key)]
-    assert conforms is expected, (
-        f"{path_key} on {signal_key}: recorded {expected}, measured {conforms}.\n"
-        + "\n".join(violations)
-        + f"\nUpdate RECORDED_VERDICTS and the exposure record together — {ISSUE}"
-    )
+@pytest.mark.parametrize("key", sorted(COUNTING_PATHS))
+def test_7_constant_amplitude_is_counted(key):
+    """[10, 0, 10, 0, 10]: four half cycles, all of range 10."""
+    result = run_path(key, np.array([10.0, 0.0, 10.0, 0.0, 10.0]))
+    assert set(result.ranges) == {10.0}
+    assert float(result.counts.sum()) == 2.0
 
 
 # ---------------------------------------------------------------------------
@@ -318,13 +231,12 @@ def test_10b_discard_residual_may_not_manufacture_cycles():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("key", ["pylife_4pt", "pypi_rainflow", "fapps_counter"])
+@pytest.mark.parametrize("key", sorted(COUNTING_PATHS))
 def test_11_constant_signal(key):
     """Zero span is handled without division and without a damaging cycle.
 
-    The three conforming paths disagree here, and both conventions are
-    admitted: pyLife and the PyPI package emit one zero-range half cycle,
-    ``fapps_counter`` emits nothing. A zero range contributes exactly zero
+    The paths disagree here, and both conventions are admitted: pyLife and the
+    PyPI package emit one zero-range half cycle, the shared kernel nothing. A zero range contributes exactly zero
     damage, so neither is wrong; what the contract must reject is a zero-range
     row emitted for a signal that moves, which test_11b covers.
     """
@@ -349,7 +261,7 @@ def test_11b_zero_range_row_is_rejected_when_the_signal_moves():
     assert any("zero-range" in v for v in violations), violations
 
 
-@pytest.mark.parametrize("key", ["pylife_4pt", "fapps_counter"])
+@pytest.mark.parametrize("key", sorted(set(COUNTING_PATHS) - {"pypi_rainflow"}))
 def test_12_two_point_signal(key):
     """A single ramp is one half cycle at the full span."""
     signal = np.array([0.0, 10.0])
@@ -387,7 +299,7 @@ def _dummy_self(cls):
 
 
 def _damage_calls():
-    """(path_key, label, thunk) for every damage entry point bound to a failing path."""
+    """(path_key, label, thunk) for every damage entry point on hold."""
     calls = []
 
     def sigproc_perform():
@@ -434,38 +346,6 @@ def _damage_calls():
         ("calm_buoy", "ScatterDiagramFatigue.compute", calm_scatter),
     ]
 
-    def fapps_batch():
-        from digitalmodel.structural.fatigue_apps.rainflow_counting import (
-            RainflowCounter,
-        )
-
-        RainflowCounter.process_batch(_dummy_self(RainflowCounter), ".")
-
-    calls += [("fapps_counting", "rainflow_counting.RainflowCounter.process_batch", fapps_batch)]
-
-    def struct_engine():
-        from digitalmodel.structural.fatigue.analysis import FatigueAnalysisEngine
-
-        FatigueAnalysisEngine.analyze_time_series(
-            _dummy_self(FatigueAnalysisEngine), None
-        )
-
-    def struct_quick_tds():
-        from digitalmodel.structural.fatigue.analysis import quick_time_domain_analysis
-
-        quick_time_domain_analysis(None)
-
-    def struct_quick():
-        from digitalmodel.structural.fatigue import quick_fatigue_analysis
-
-        quick_fatigue_analysis(None)
-
-    calls += [
-        ("struct_fatigue", "FatigueAnalysisEngine.analyze_time_series", struct_engine),
-        ("struct_fatigue", "analysis.quick_time_domain_analysis", struct_quick_tds),
-        ("struct_fatigue", "structural.fatigue.quick_fatigue_analysis", struct_quick),
-    ]
-
     return calls
 
 
@@ -474,7 +354,7 @@ def _damage_calls():
     _damage_calls(),
     ids=[f"{k}::{label}" for k, label, _ in _damage_calls()],
 )
-def test_13_failing_path_refuses_damage_calculation(path_key, label, thunk):
+def test_13_held_route_refuses_damage_calculation(path_key, label, thunk):
     with pytest.raises(NonConservativeCountingError) as excinfo:
         thunk()
     message = str(excinfo.value)
@@ -482,23 +362,100 @@ def test_13_failing_path_refuses_damage_calculation(path_key, label, thunk):
     assert path_key in message, message
 
 
-def test_13b_every_failing_path_has_at_least_one_refusing_entry_point():
-    failing = {
-        key for key, path in COUNTING_PATHS.items() if path.contract_status == "non-conservative"
-    }
-    covered = {key for key, _, _ in _damage_calls()}
-    # The OrcaFlex routes retain a separate design-life duration-scaling hold.
-    assert COUNTING_PATHS["sigproc_astm"].contract_status == "conforming"
-    assert covered == failing | {"sigproc_astm"}
+def test_13b_holds_and_refusals_match():
+    """A path has a stated hold exactly when one of its routes refuses."""
+    held = {key for key, path in COUNTING_PATHS.items() if path.damage_hold}
+    assert held == {key for key, _, _ in _damage_calls()} == {"sigproc_astm", "calm_buoy"}
+    for key, path in COUNTING_PATHS.items():
+        assert bool(path.damage_entry_points) == (key in held)
 
 
-def test_13c_reference_paths_remain_available_for_damage():
-    for key in ("pylife_4pt", "pypi_rainflow", "fapps_counter"):
-        assert COUNTING_PATHS[key].damage_entry_points == ()
+# [0, 100] repeated 50 times: 99 half cycles of range 100 = 49.5 cycles.
+# DNV D in air: N = 10^12.164 / 100^3 = 1,458,814 cycles, so D = 49.5 / N.
+SQUARE_WAVE = np.tile([0.0, 100.0], 50)
+SQUARE_DAMAGE = 49.5 / (10**12.164 / 100.0**3)
+
+
+def _engine_damage(stress, **config):
+    from digitalmodel.structural.fatigue.analysis import quick_time_domain_analysis
+
+    return quick_time_domain_analysis(stress, **config)["damage_results"]["total_damage"]
+
+
+def test_13c_structural_routes_give_hand_calculated_damage():
+    from digitalmodel.structural.fatigue import quick_fatigue_analysis
+
+    assert _engine_damage(SQUARE_WAVE) == pytest.approx(SQUARE_DAMAGE, rel=1e-4)
+    quick = quick_fatigue_analysis(SQUARE_WAVE)
+    assert quick["total_damage"] == pytest.approx(SQUARE_DAMAGE, rel=1e-4)
+    assert quick["max_stress_range"] == 100.0
+
+
+@pytest.mark.parametrize("signal_key", ["broadband_random", "clipped_sine", "quantised_random"])
+def test_13e_structural_damage_matches_pylife_count(signal_key):
+    """Merging similar ranges may only raise damage, and by little."""
+    from digitalmodel.structural.fatigue.sn_curves import get_dnv_curve
+
+    signal = CONTRACT_SIGNALS[signal_key]
+    reference = run_path("pylife_4pt", signal)
+    expected = float(np.sum(reference.counts / get_dnv_curve("D").get_allowable_cycles(reference.ranges)))
+    damage = _engine_damage(signal, rainflow_gate_value=0.0)
+    assert expected * (1 - 1e-9) <= damage <= expected * 1.02
+
+
+def test_13f_mean_stress_correction_uses_the_counted_means():
+    """Goodman, UTS 400: every cycle has mean 50, so range = 100 / (1 - 50/400)."""
+    corrected = 49.5 / (10**12.164 / (100.0 / 0.875) ** 3)
+    assert _engine_damage(SQUARE_WAVE, mean_stress_correction="goodman") == pytest.approx(
+        corrected, rel=1e-4
+    )
+
+
+def test_13g_mean_stress_series_is_part_of_the_stress():
+    from digitalmodel.structural.fatigue.analysis import (
+        FatigueAnalysisConfig,
+        FatigueAnalysisEngine,
+    )
+
+    engine = FatigueAnalysisEngine(FatigueAnalysisConfig(mean_stress_correction="goodman"))
+    split = engine.analyze_time_series(SQUARE_WAVE - 50.0, mean_stress=np.full(100, 50.0))
+    whole = engine.analyze_time_series(SQUARE_WAVE)
+    assert split["damage_results"]["total_damage"] == whole["damage_results"]["total_damage"]
+
+
+@pytest.mark.parametrize(
+    ("stress", "config", "message"),
+    [
+        (SQUARE_WAVE + 400.0, {"mean_stress_correction": "goodman"}, "material strength"),
+        (SQUARE_WAVE, {"mean_stress_correction": "unknown"}, "Unknown mean stress"),
+        (SQUARE_WAVE, {"mean_stress_correction": "goodman", "damage_method": "nonlinear"}, "linear"),
+    ],
+)
+def test_13h_uncorrectable_mean_stress_is_refused(stress, config, message):
+    """Each of these once returned damage without the requested correction."""
+    with pytest.raises(ValueError, match=message):
+        _engine_damage(stress, **config)
+
+
+def test_13i_batch_hand_off_writes_the_full_span(tmp_path):
+    import pandas as pd
+
+    from digitalmodel.structural.fatigue_apps.rainflow_counting import RainflowCounter
+
+    signal = CONTRACT_SIGNALS["broadband_random"]
+    pd.DataFrame({"time": range(len(signal)), "load": signal}).to_csv(
+        tmp_path / "case.csv", index=False
+    )
+    counter = RainflowCounter(output_dir=str(tmp_path / "out"))
+    summary = counter.process_batch(tmp_path, pattern="*.csv")
+    assert summary["max_range"].tolist() == pytest.approx([peak_to_valley_span(signal)])
+    table = pd.read_csv(tmp_path / "out" / "case_cycles.csv", comment="#")
+    assert table["range"].max() == pytest.approx(peak_to_valley_span(signal))
+    assert table["cycles"].sum() == pytest.approx(1370.0)
 
 
 def test_13d_cycle_counting_itself_remains_callable():
-    """Refusal targets damage, not the diagnostic use of the counters."""
+    """A hold targets damage, not the diagnostic use of the counters."""
     for key in COUNTING_PATHS:
         result = COUNTING_PATHS[key].count(CONTRACT_SIGNALS["astm_example"])
         assert len(result.ranges) > 0

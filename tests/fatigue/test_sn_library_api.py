@@ -211,3 +211,14 @@ class TestCompareCurves:
                 ["DNV-RP-C203:D:air", "NONEXISTENT:X:air"],
                 np.array([100.0]),
             )
+
+
+def test_norsok_air_curves_match_the_dnv_coefficients_they_mirror():
+    from digitalmodel.fatigue import c203_sn_tables as c203
+    from digitalmodel.fatigue.sn_library import get_library_curve
+
+    for detail, curve in c203.BILINEAR.items():
+        record = get_library_curve(f"NORSOK-N-004:{detail}:air")
+        assert (record.m1, record.log_a1, record.m2, record.log_a2) == (
+            curve.m1, curve.log_a1_air, curve.m2, curve.log_a2
+        ), detail
