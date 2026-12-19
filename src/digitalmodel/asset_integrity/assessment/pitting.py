@@ -369,6 +369,7 @@ def assess_pitting_level2_equivalent_lta(
     t_min_in: float,
     rsf_a: float = 0.9,
     fca_in: float = 0.0,
+    rt_min: float = DEFAULT_RT_MIN,
 ) -> dict:
     """Level 2 pitting assessment by bounding the pit field as an LTA.
 
@@ -377,6 +378,13 @@ def assess_pitting_level2_equivalent_lta(
     the pitted region's axial extent, and assessed with the existing validated
     Part 5 Level 2 engine (Folias factor / RSF). Strength requires a
     positive remaining ligament at the deepest pit after FCA.
+
+    The mean-wall representation is not established when the deepest net
+    ligament ratio is below ``rt_min`` (``pitting.deep_ligament``) or the pit
+    depths are nonuniform (``pitting.nonuniform_depth``).  Either flag is
+    raised and a favourable equivalent-LTA verdict is withheld as
+    ``NOT_EVALUATED`` (the numeric RSF is kept for reference only); a failing
+    verdict is retained (#3279 A19).
 
     Returns:
         The Level 2 result dict (same keys as
@@ -433,6 +441,25 @@ def assess_pitting_level2_equivalent_lta(
             "Axial pitch is assumed; supply row_spacing_in or physical index spacing.",
         ))
 
+    representation = []
+    if net_min / c.nominal_wt_in < rt_min:
+        representation.append(flagged(
+            "pitting.deep_ligament",
+            "Remaining deepest ligament after FCA is below rt_min; the mean-wall "
+            "equivalent LTA does not represent the deepest pit.",
+        ))
+    if c.t_min_pit_in < c.t_avg_pit_in and not math.isclose(
+            c.t_min_pit_in, c.t_avg_pit_in, rel_tol=1e-9):
+        representation.append(flagged(
+            "pitting.nonuniform_depth",
+            "Nonuniform pit depths: mean-depth equivalent-LTA conservatism is not established.",
+        ))
+    if representation:
+        result["applicability"] = merge(result.get("applicability"), *representation)
+        result["equivalent_lta_verdict"] = result["verdict"]
+        if result["verdict"] == "ACCEPT":
+            result["verdict"] = "NOT_EVALUATED"
+
     result["assessment_type"] = "PITTING"
     result["assessment_basis"] = _ASSESSMENT_BASIS
     result["equivalent_lta"] = {
@@ -479,6 +506,7 @@ def assess_pitting(
         t_min_in=t_min_in,
         rsf_a=rsf_a,
         fca_in=fca_in,
+        rt_min=rt_min,
     )
     return {"characterization": char, "level1": l1, "level2": l2}
 
