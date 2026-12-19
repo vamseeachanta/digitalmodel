@@ -25,7 +25,8 @@ OPAQUE_STEPS = {
     "full-matrix-sweep": "d1154645af1ff8a56a3d",
     "gmsh-meshing-tests": "bbae518a24f8da211663",
     "pages": "50d2a08a6b213216900a",
-    "parametric-atlas-drift": "ebc497e82720eb056812",
+    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
+    "parametric-atlas-drift": "fb1945393c207a590bb7",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     "pr-fast": "727ef682889d155bf4de",
     "publish": "9f7edf6e4675003a16d6",

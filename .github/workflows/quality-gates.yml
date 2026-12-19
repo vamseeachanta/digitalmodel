@@ -28,6 +28,7 @@ jobs:
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # A pull request checks out its merge commit: HEAD^1 is the base tip, so a
       # depth of 2 is enough to diff against it. A push needs history back to

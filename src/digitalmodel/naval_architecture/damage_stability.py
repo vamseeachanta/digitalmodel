@@ -14,23 +14,25 @@ References:
 """
 
 import math
+from bisect import bisect_left
+from collections.abc import Sequence
+from typing import NamedTuple
 
 from digitalmodel.naval_architecture._checks import finite, non_negative, positive
-
-RHO_SEAWATER_T_M3 = 1.025  # t/m³
-
-# IMO IS Code 2008 intact stability thresholds
-IMO_AREA_30_MIN = 0.055  # m·rad — area under GZ to 30°
-IMO_AREA_40_MIN = 0.09  # m·rad — area under GZ to 40°
-IMO_AREA_30_40_MIN = 0.03  # m·rad — area between 30° and 40°
-IMO_GZ_30_MIN = 0.20  # m — minimum GZ at 30°
-IMO_MAX_GZ_ANGLE_MIN = 25.0  # deg — angle of max GZ must exceed
-IMO_GM_MIN = 0.15  # m — minimum initial GM
+from digitalmodel.naval_architecture.reference_constants import (
+    IMO_AREA_30_MIN,
+    IMO_AREA_30_40_MIN,
+    IMO_AREA_40_MIN,
+    IMO_GM_MIN,
+    IMO_GZ_30_MIN,
+    IMO_MAX_GZ_ANGLE_MIN,
+    RHO_SEAWATER_T_M3,
+)
 
 
 def interpolate_gz(
-    angles_deg: list[float],
-    gz_values: list[float],
+    angles_deg: Sequence[float],
+    gz_values: Sequence[float],
     target_deg: float,
 ) -> float:
     """Linearly interpolate GZ at a target angle from tabulated data.
@@ -43,14 +45,12 @@ def interpolate_gz(
             f"({angles_deg[0]} to {angles_deg[-1]} deg)"
         )
 
-    for i in range(len(angles_deg) - 1):
-        if angles_deg[i] <= target_deg <= angles_deg[i + 1]:
-            frac = (target_deg - angles_deg[i]) / (
-                angles_deg[i + 1] - angles_deg[i]
-            )
-            return gz_values[i] + frac * (gz_values[i + 1] - gz_values[i])
-
-    return gz_values[-1]
+    right = bisect_left(angles_deg, target_deg)
+    if angles_deg[right] == target_deg:
+        return gz_values[right]
+    left = right - 1
+    frac = (target_deg - angles_deg[left]) / (angles_deg[right] - angles_deg[left])
+    return gz_values[left] + frac * (gz_values[right] - gz_values[left])
 
 
 def gz_area_under_curve(
@@ -92,12 +92,108 @@ def angle_of_max_gz(
     return angles_deg[max_idx]
 
 
+class ImoCurveProperties(NamedTuple):
+    """IS Code Part A §2.2 measurements. None denotes insufficient coverage."""
+
+    limit_deg: float
+    area_30: float | None
+    area_limit: float | None
+    area_30_limit: float | None
+    gz_angle_deg: float
+    gz_m: float | None
+    angle_max_deg: float
+
+
+def imo_curve_properties(
+    angles_deg: Sequence[float],
+    gz_values: Sequence[float],
+    required_gz_m: float,
+    downflooding_angle_deg: float | None,
+) -> ImoCurveProperties:
+    """Measure a piecewise-linear GZ curve for both intact screens.
+
+    Cap the §2.2.1 areas at 40° or earlier downflooding. For §§2.2.2-3
+    consider the full available curve up to downflooding, including the
+    interpolated endpoint. Never extrapolate a truncated table.
+    """
+    if len(angles_deg) != len(gz_values) or len(angles_deg) < 2:
+        raise ValueError("angles_deg and gz_values need equal lengths of at least 2")
+    for angle, gz in zip(angles_deg, gz_values):
+        finite(angles_deg=angle, gz_values=gz)
+    if angles_deg[0] != 0 or any(b <= a for a, b in zip(angles_deg, angles_deg[1:])):
+        raise ValueError("angles_deg must start at 0 and increase")
+    positive(required_gz_m=required_gz_m)
+
+    angles, arms = list(angles_deg), list(gz_values)
+    limit = 40.0
+    if downflooding_angle_deg is not None:
+        positive(downflooding_angle_deg=downflooding_angle_deg)
+        limit = min(limit, downflooding_angle_deg)
+        if downflooding_angle_deg < angles[-1]:
+            end = bisect_left(angles, downflooding_angle_deg)
+            last_arm = interpolate_gz(angles, arms, downflooding_angle_deg)
+            angles = angles[:end] + [downflooding_angle_deg]
+            arms = arms[:end] + [last_arm]
+
+    area_30 = area_limit = area_30_limit = None
+    gz_angle, gz_arm = 30.0, None
+    if angles[-1] >= 30.0:
+        area_30 = gz_area_under_curve(angles, arms, 30.0)
+        gz_arm = interpolate_gz(angles, arms, 30.0)
+        # Retain the familiar 30° result if it qualifies. Otherwise report
+        # the largest available lever from 30° onwards (§2.2.2).
+        if gz_arm < required_gz_m:
+            for heel, arm in zip(angles, arms):
+                if heel > 30.0 and arm > gz_arm:
+                    gz_angle, gz_arm = heel, arm
+    if angles[-1] >= limit:
+        area_limit = gz_area_under_curve(angles, arms, limit)
+        area_30_limit = area_limit - area_30 if area_30 is not None else 0.0
+
+    return ImoCurveProperties(
+        limit_deg=limit,
+        area_30=area_30,
+        area_limit=area_limit,
+        area_30_limit=area_30_limit,
+        gz_angle_deg=gz_angle,
+        gz_m=gz_arm,
+        angle_max_deg=angle_of_max_gz(angles, arms),
+    )
+
+
+def _minimum(
+    name: str,
+    value: float | None,
+    required: float,
+    unit: str,
+    digits: int | None = None,
+) -> dict:
+    """Compare before rounding and keep unavailable measurements distinct."""
+    passed = value is not None and bool(value >= required)
+    status = "pass" if passed else "fail"
+    if value is not None and digits is not None:
+        value = round(value, digits)
+    return {
+        "name": name,
+        "value": value,
+        "required": required,
+        "unit": unit,
+        "pass": passed,
+        "status": "not_evaluated" if value is None else status,
+    }
+
+
 def check_imo_intact_stability(
     angles_deg: list[float],
     gz_values: list[float],
     gm_m: float,
+    *,
+    downflooding_angle_deg: float | None = None,
 ) -> dict:
-    """Check all 6 IMO IS Code 2008 intact stability criteria.
+    """Screen the six IMO IS Code 2008 Part A §2.2 criteria.
+
+    Supply corrected GZ and GM in metres. Omit downflooding_angle_deg
+    only when downflooding does not limit the supplied curve.
 
     Returns dict with overall_pass and per-criterion results. A criterion
     whose angle lies beyond the end of the curve has ``value`` None,
@@ -106,78 +202,29 @@ def check_imo_intact_stability(
     Raises ValueError unless the curve is finite, starts at 0 degrees and has
     increasing angles, one GZ value for each.
     """
-    if len(angles_deg) != len(gz_values) or len(angles_deg) < 2:
-        raise ValueError("angles_deg and gz_values need equal lengths of at least 2")
-    for angle, gz in zip(angles_deg, gz_values):
-        finite(angles_deg=angle, gz_values=gz)
-    if angles_deg[0] != 0 or any(b <= a for a, b in zip(angles_deg, angles_deg[1:])):
-        raise ValueError("angles_deg must start at 0 and increase")
     finite(gm_m=gm_m)
 
-    area_30 = gz_area_under_curve(angles_deg, gz_values, 30.0)
-    area_40 = gz_area_under_curve(angles_deg, gz_values, 40.0)
-    reaches_30 = angles_deg[-1] >= 30.0
-    reaches_40 = angles_deg[-1] >= 40.0
-    gz_at_30 = interpolate_gz(angles_deg, gz_values, 30.0) if reaches_30 else 0.0
-    max_gz_angle = angle_of_max_gz(angles_deg, gz_values)
-
+    curve = imo_curve_properties(
+        angles_deg, gz_values, IMO_GZ_30_MIN, downflooding_angle_deg
+    )
+    end = f"{curve.limit_deg:g}°"
+    if curve.limit_deg < 40.0:
+        end += " (downflooding)"
+    interval = (
+        f"Area 30° to {end}"
+        if curve.limit_deg > 30
+        else "Area above 30° before downflooding"
+    )
     criteria = [
-        {
-            "name": "Area under GZ to 30°",
-            "value": round(area_30, 4),
-            "required": IMO_AREA_30_MIN,
-            "unit": "m·rad",
-            "pass": area_30 >= IMO_AREA_30_MIN,
-        },
-        {
-            "name": "Area under GZ to 40°",
-            "value": round(area_40, 4),
-            "required": IMO_AREA_40_MIN,
-            "unit": "m·rad",
-            "pass": area_40 >= IMO_AREA_40_MIN,
-        },
-        {
-            "name": "Area 30° to 40°",
-            "value": round(area_40 - area_30, 4),
-            "required": IMO_AREA_30_40_MIN,
-            "unit": "m·rad",
-            "pass": (area_40 - area_30) >= IMO_AREA_30_40_MIN,
-        },
-        {
-            "name": "GZ at 30°",
-            "value": round(gz_at_30, 3),
-            "required": IMO_GZ_30_MIN,
-            "unit": "m",
-            "pass": gz_at_30 >= IMO_GZ_30_MIN,
-        },
-        {
-            "name": "Angle of max GZ",
-            "value": max_gz_angle,
-            "required": IMO_MAX_GZ_ANGLE_MIN,
-            "unit": "deg",
-            "pass": max_gz_angle >= IMO_MAX_GZ_ANGLE_MIN,
-        },
-        {
-            "name": "Initial GM",
-            "value": gm_m,
-            "required": IMO_GM_MIN,
-            "unit": "m",
-            "pass": gm_m >= IMO_GM_MIN,
-        },
+        _minimum("Area under GZ to 30°", curve.area_30, IMO_AREA_30_MIN, "m·rad", 4),
+        _minimum(
+            f"Area under GZ to {end}", curve.area_limit, IMO_AREA_40_MIN, "m·rad", 4
+        ),
+        _minimum(interval, curve.area_30_limit, IMO_AREA_30_40_MIN, "m·rad", 4),
+        _minimum(f"GZ at {curve.gz_angle_deg:g}°", curve.gz_m, IMO_GZ_30_MIN, "m", 3),
+        _minimum("Angle of max GZ", curve.angle_max_deg, IMO_MAX_GZ_ANGLE_MIN, "deg"),
+        _minimum("Initial GM", gm_m, IMO_GM_MIN, "m"),
     ]
-
-    reached = {
-        "Area under GZ to 30°": reaches_30,
-        "Area under GZ to 40°": reaches_40,
-        "Area 30° to 40°": reaches_40,
-        "GZ at 30°": reaches_30,
-    }
-    for criterion in criteria:
-        if reached.get(criterion["name"], True):
-            criterion["status"] = "pass" if criterion["pass"] else "fail"
-        else:
-            criterion.update(value=None, status="not_evaluated")
-            criterion["pass"] = False
 
     return {
         "overall_pass": all(c["pass"] for c in criteria),

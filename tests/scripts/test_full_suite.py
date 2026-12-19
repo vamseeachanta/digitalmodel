@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -53,6 +54,14 @@ def test_every_entry_names_an_existing_file():
     missing = sorted({entry.split("::", 1)[0] for entry in entries
                       if not (ROOT / entry.split("::", 1)[0]).is_file()})
     assert entries and missing == []
+
+
+def test_state_machine_is_listed_under_its_test_file():
+    """JUnit gives the path of the installed Hypothesis for these tests."""
+    case = ET.Element("testcase", file=".venv/lib/python3.12/site-packages/hypothesis/stateful.py",
+                      classname="tests.test_engine.TestEngineStatefulCase", name="runTest")
+    assert full_suite.node(case) == (
+        "tests/test_engine.py", "tests/test_engine.py::TestEngineStatefulCase::runTest")
 
 
 def test_no_gate_or_workflow_reads_the_list():
