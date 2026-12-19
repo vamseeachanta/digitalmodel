@@ -28,8 +28,8 @@ Method, per group of tests:
 
 Mooring chain: the FATLAS ``HCY-mooring`` rows are compared with the studless
 chain T-N curve used by :mod:`digitalmodel.mooring_resilience.screening`
-(``a_D = 6.0e10, m = 3``) and with the chain curve of
-:mod:`digitalmodel.structural.fatigue.worked_examples`. FATLAS records the
+(``a_D = 6.0e10, m = 3``), which :mod:`digitalmodel.structural.fatigue.worked_examples`
+also uses since #4922. FATLAS records the
 stress range as given in the source spreadsheet and does not state the area
 basis; the comparison assumes the same nominal-area basis as the code curve.
 If the data were on a one-bar area basis instead, every chain margin would be
@@ -52,6 +52,11 @@ import pandas as pd
 from scipy import optimize, stats
 
 from . import c203_sn_tables as _c203
+from .weld_classification import (
+    WeldDetail,
+    c203_class_for_gusset_length,  # noqa: F401  (re-exported)
+    classify_weld_detail,
+)
 
 # ── Source pin ────────────────────────────────────────────────────────────
 FATLAS_REPO: Final[str] = "halidcan/fatlas"
@@ -112,8 +117,6 @@ R_MAX_IMPROVED: Final[float] = 0.15
 
 #: Studless chain T-N used by mooring_resilience.screening (DNV-OS-E301).
 CHAIN_STUDLESS_LOG_AD: Final[float] = math.log10(6.0e10)
-#: Chain curve in structural.fatigue.worked_examples (A = 1.55e15, m = 3).
-CHAIN_WORKED_EXAMPLE_LOG_A: Final[float] = math.log10(1.55e15)
 
 
 # ── Data access ───────────────────────────────────────────────────────────
@@ -125,28 +128,40 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fetch_sn_table(
-    cache_dir: Path | str | None = None, *, download: bool = True
+def fetch_table(
+    name: str,
+    sha256: str,
+    cache_dir: Path | str | None = None,
+    *,
+    download: bool = True,
 ) -> Path:
-    """Return the path of the pinned FATLAS ``sn.csv``, downloading it if needed.
+    """Return the path of ``data/processed/<name>`` at the pinned commit.
 
-    The file is cached under ``cache_dir/<commit>/sn.csv`` (outside the repo by
-    default) and its SHA-256 must equal :data:`SN_SHA256`.
+    The file is cached under ``cache_dir/<commit>/<name>`` (outside the repo by
+    default), downloaded if missing, and its SHA-256 must equal ``sha256``.
     """
     root = Path(cache_dir) if cache_dir is not None else DEFAULT_CACHE_DIR
-    path = root / FATLAS_COMMIT / "sn.csv"
+    path = root / FATLAS_COMMIT / name
     if not path.exists():
         if not download:
             raise FileNotFoundError(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".part")
-        with urllib.request.urlopen(SN_URL, timeout=120) as response:  # noqa: S310
+        url = SN_URL.rsplit("/", 1)[0] + "/" + name
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
             tmp.write_bytes(response.read())
         tmp.replace(path)
     actual = _sha256(path)
-    if actual != SN_SHA256:
-        raise ValueError(f"FATLAS sn.csv hash mismatch: {actual} != {SN_SHA256}")
+    if actual != sha256:
+        raise ValueError(f"FATLAS {name} hash mismatch: {actual} != {sha256}")
     return path
+
+
+def fetch_sn_table(
+    cache_dir: Path | str | None = None, *, download: bool = True
+) -> Path:
+    """Return the path of the pinned FATLAS ``sn.csv``, downloading it if needed."""
+    return fetch_table("sn.csv", SN_SHA256, cache_dir, download=download)
 
 
 def load_sn_table(path: Path | str) -> pd.DataFrame:
@@ -257,21 +272,6 @@ def condition_family(condition: str) -> str | None:
     if _HFMI.match(text):
         return None if text.endswith(" qs") else "HFMI"
     return None
-
-
-def c203_class_for_gusset_length(length_mm: float) -> str:
-    """C203 Appendix A class of a longitudinal fillet-welded attachment.
-
-    Class by attachment length L (mm): E (L <= 50), F (50 < L <= 120),
-    F1 (120 < L <= 300), G (L > 300).
-    """
-    if length_mm <= 50.0:
-        return "E"
-    if length_mm <= 120.0:
-        return "F"
-    if length_mm <= 300.0:
-        return "F1"
-    return "G"
 
 
 @dataclass(frozen=True)
@@ -491,15 +491,11 @@ def chain_group_result(key: str, rows: pd.DataFrame) -> dict:
         "life_factor_mean_vs_studless": _round(
             10.0 ** (fixed.log_a - CHAIN_STUDLESS_LOG_AD), 3
         ),
-        "worked_example_log_a": _round(CHAIN_WORKED_EXAMPLE_LOG_A),
-        "life_factor_mean_vs_worked_example": _round(
-            10.0 ** (fixed.log_a - CHAIN_WORKED_EXAMPLE_LOG_A), 6
-        ),
-        "fraction_failures_below_worked_example": _round(
+        "fraction_failures_below_studless": _round(
             float(
                 np.mean(
                     np.log10(n[~runout])
-                    < CHAIN_WORKED_EXAMPLE_LOG_A - 3.0 * np.log10(s[~runout])
+                    < CHAIN_STUDLESS_LOG_AD - 3.0 * np.log10(s[~runout])
                 )
             ),
             4,
@@ -508,30 +504,39 @@ def chain_group_result(key: str, rows: pd.DataFrame) -> dict:
 
 
 # ── Weld classifier check ─────────────────────────────────────────────────
+#: A length inside each gusset band, given to the classifier.
+GUSSET_CHECK_LENGTH_MM: Final[dict[str, float]] = {
+    "gusset_L50_AW": 50.0,
+    "gusset_L120_AW": 120.0,
+    "gusset_L300_AW": 300.0,
+    "gusset_Lgt300_AW": 400.0,
+}
+
+
 def classifier_check(welded: list[dict]) -> list[dict]:
     """Class our weld classifier gives each FATLAS gusset band, and its margin.
 
-    :func:`digitalmodel.fatigue.weld_classification.classify_weld_detail` has no
-    attachment-length input, so every longitudinal gusset gets one class. The
-    test mean is compared with that class (life factor < 1: the class predicts
+    The classifier is given an attachment length inside each band. The test mean
+    is compared with the class it returns (life factor < 1: the class predicts
     longer lives than the tests' mean).
     """
-    from .weld_classification import WeldDetail, classify_weld_detail
-
-    detail = WeldDetail(
-        description="longitudinal attachment, fillet welded gusset",
-        joint_type="attachment",
-        transverse_load=False,
-    )
-    assigned = classify_weld_detail(detail).dnv_class
-    log_a1 = _c203.BILINEAR[assigned].log_a1_air
     rows = []
     for res in welded:
         if not res["key"].startswith("gusset_"):
             continue
+        length = GUSSET_CHECK_LENGTH_MM[res["key"]]
+        detail = WeldDetail(
+            description="longitudinal attachment, fillet welded gusset",
+            joint_type="attachment",
+            transverse_load=False,
+            attachment_length_mm=length,
+        )
+        assigned = classify_weld_detail(detail).dnv_class
+        log_a1 = _c203.BILINEAR[assigned].log_a1_air
         rows.append(
             {
                 "key": res["key"],
+                "attachment_length_mm": length,
                 "c203_class_by_length": res["c203_class"],
                 "classifier_class": assigned,
                 "life_factor_mean_vs_classifier": _round(
@@ -678,12 +683,6 @@ def write_plots(table: pd.DataFrame, results: dict, out_dir: Path) -> list[Path]
         10.0 ** ((CHAIN_STUDLESS_LOG_AD - np.log10(cycles)) / 3.0),
         "k-",
         label="studless a_D = 6.0e10, m = 3 (mooring_resilience)",
-    )
-    ax.plot(
-        cycles,
-        10.0 ** ((CHAIN_WORKED_EXAMPLE_LOG_A - np.log10(cycles)) / 3.0),
-        "k:",
-        label="worked_examples chain A = 1.55e15, m = 3",
     )
     allc = next(r for r in results["mooring_chain"] if r["key"] == "chain_all")
     ax.plot(

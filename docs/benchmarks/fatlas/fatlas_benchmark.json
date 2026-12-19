@@ -410,6 +410,7 @@
   "weld_classifier_check": [
     {
       "key": "gusset_L50_AW",
+      "attachment_length_mm": 50.0,
       "c203_class_by_length": "E",
       "classifier_class": "E",
       "life_factor_mean_vs_classifier": 2.264,
@@ -417,24 +418,27 @@
     },
     {
       "key": "gusset_L120_AW",
+      "attachment_length_mm": 120.0,
       "c203_class_by_length": "F",
-      "classifier_class": "E",
-      "life_factor_mean_vs_classifier": 1.842,
-      "life_factor_char_vs_classifier": 0.687
+      "classifier_class": "F",
+      "life_factor_mean_vs_classifier": 2.633,
+      "life_factor_char_vs_classifier": 0.982
     },
     {
       "key": "gusset_L300_AW",
+      "attachment_length_mm": 300.0,
       "c203_class_by_length": "F1",
-      "classifier_class": "E",
-      "life_factor_mean_vs_classifier": 1.236,
-      "life_factor_char_vs_classifier": 0.39
+      "classifier_class": "F1",
+      "life_factor_mean_vs_classifier": 2.53,
+      "life_factor_char_vs_classifier": 0.797
     },
     {
       "key": "gusset_Lgt300_AW",
+      "attachment_length_mm": 400.0,
       "c203_class_by_length": "G",
-      "classifier_class": "E",
-      "life_factor_mean_vs_classifier": 0.451,
-      "life_factor_char_vs_classifier": 0.15
+      "classifier_class": "G",
+      "life_factor_mean_vs_classifier": 1.845,
+      "life_factor_char_vs_classifier": 0.615
     }
   ],
   "mooring_chain": [
@@ -454,9 +458,7 @@
       "studless_log_aD": 10.7782,
       "life_factor_char_vs_studless": 0.474,
       "life_factor_mean_vs_studless": 3.234,
-      "worked_example_log_a": 15.1903,
-      "life_factor_mean_vs_worked_example": 0.000125,
-      "fraction_failures_below_worked_example": 1.0
+      "fraction_failures_below_studless": 0.108
     },
     {
       "key": "chain_new",
@@ -474,9 +476,7 @@
       "studless_log_aD": 10.7782,
       "life_factor_char_vs_studless": 1.029,
       "life_factor_mean_vs_studless": 5.194,
-      "worked_example_log_a": 15.1903,
-      "life_factor_mean_vs_worked_example": 0.000201,
-      "fraction_failures_below_worked_example": 1.0
+      "fraction_failures_below_studless": 0.0
     },
     {
       "key": "chain_corroded",
@@ -494,9 +494,7 @@
       "studless_log_aD": 10.7782,
       "life_factor_char_vs_studless": 0.408,
       "life_factor_mean_vs_studless": 1.551,
-      "worked_example_log_a": 15.1903,
-      "life_factor_mean_vs_worked_example": 6e-05,
-      "fraction_failures_below_worked_example": 1.0
+      "fraction_failures_below_studless": 0.2754
     }
   ]
 }
