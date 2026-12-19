@@ -65,6 +65,23 @@ IMO_INITIAL_TURNING_LIMIT_L = 2.5
 IMO_STOPPING_TRACK_REACH_LIMIT_L = 15.0
 
 
+def _require_finite(**values: float) -> None:
+    """Raise ValueError naming each input that is not a finite number."""
+    bad = [name for name, value in values.items() if not math.isfinite(value)]
+    if bad:
+        raise ValueError(f"{', '.join(bad)} must be finite")
+
+
+def _require_positive_finite(**values: float) -> None:
+    """Raise ValueError naming each input that is not finite and > 0."""
+    bad = [
+        name for name, value in values.items()
+        if not (math.isfinite(value) and value > 0)
+    ]
+    if bad:
+        raise ValueError(f"{', '.join(bad)} must be finite and > 0")
+
+
 # ---------------------------------------------------------------------------
 # Loading condition
 # ---------------------------------------------------------------------------
@@ -210,8 +227,11 @@ def imo_turning_compliance(
     depth_warning = turning_depth_warning(water_depth_m, draft_m)
     if depth_warning:
         warnings.warn(depth_warning, UserWarning, stacklevel=2)
-    if lbp_m <= 0:
-        raise ValueError("lbp_m must be > 0")
+    # NB-02: zero, negative or non-finite inputs make the ratios fall below the
+    # limits; the screen is not evaluated on them.
+    _require_positive_finite(
+        advance_m=advance_m, tactical_diameter_m=tactical_diameter_m, lbp_m=lbp_m
+    )
     a_ratio = advance_m / lbp_m
     td_ratio = tactical_diameter_m / lbp_m
     a_pass = a_ratio <= IMO_ADVANCE_LIMIT_L
@@ -272,6 +292,8 @@ def current_yaw_moment_ocimf(
     *, CXYc: float, current_speed_m_s: float, lbp_m: float, draft_m: float
 ) -> float:
     """Hull current yaw moment [N·m] (OCIMF): N = CXYc * 0.5*rho*V_c^2 * Lbp^2 * T."""
+    _require_finite(CXYc=CXYc, current_speed_m_s=current_speed_m_s)
+    _require_positive_finite(lbp_m=lbp_m, draft_m=draft_m)
     q = 0.5 * RHO_SEAWATER * current_speed_m_s**2
     return CXYc * q * lbp_m**2 * draft_m
 
@@ -314,16 +336,30 @@ def rudder_angle_to_hold_heading(
 
     If |N_current| exceeds the authority at ``max_rudder_angle_deg`` the
     heading cannot be held by rudder alone (tug/thruster assist required).
+
+    Non-finite inputs or a non-finite rudder authority raise ValueError
+    (NB-03); a utilisation that is not <= 1 reports ``can_hold_heading=False``.
     """
+    _require_finite(
+        current_yaw_moment_Nm=current_yaw_moment_Nm,
+        ship_speed_m_s=ship_speed_m_s,
+        shaft_speed_rev_s=shaft_speed_rev_s,
+    )
+    if not (math.isfinite(max_rudder_angle_deg) and 0.0 < max_rudder_angle_deg <= 90.0):
+        raise ValueError("max_rudder_angle_deg must be finite and in (0, 90]")
     forces: RudderForces = soding_forces(
         ship_speed_m_s, shaft_speed_rev_s, max_rudder_angle_deg, vessel, rudder
     )
     authority = abs(forces.F_yaw)  # rudder yaw moment magnitude at the helm limit
     need = abs(current_yaw_moment_Nm)
+    if not math.isfinite(authority):
+        raise ValueError(
+            "rudder yaw authority is not finite; heading-hold is not evaluated"
+        )
     if authority <= 0:
         return HeadingHoldResult(current_yaw_moment_Nm, 0.0, None, False, math.inf)
     utilisation = need / authority
-    if utilisation > 1.0:
+    if not utilisation <= 1.0:
         return HeadingHoldResult(current_yaw_moment_Nm, authority, None, False, utilisation)
     sin_max = math.sin(math.radians(max_rudder_angle_deg))
     required = math.degrees(math.asin(min(1.0, utilisation * sin_max)))
@@ -345,12 +381,27 @@ def critical_current_speed_for_heading(
 
     Since N_current ∝ V_c^2 and the rudder authority is fixed by thrust,
     V_c,crit = sqrt( N_authority / (|CXYc| * 0.5*rho * Lbp^2 * T) ).
+
+    Non-positive or non-finite Lbp/draft and a zero or non-finite CXYc raise
+    ValueError (NB-04): with no current yaw moment at this heading the
+    critical current is not evaluated, rather than reported as unlimited.
     """
+    _require_positive_finite(lbp_m=lbp_m, draft_m=draft_m)
+    _require_finite(
+        CXYc=CXYc, ship_speed_m_s=ship_speed_m_s, shaft_speed_rev_s=shaft_speed_rev_s
+    )
+    if CXYc == 0.0:
+        raise ValueError(
+            "CXYc == 0: no current yaw moment at this heading; the critical "
+            "current speed is not evaluated"
+        )
     forces = soding_forces(ship_speed_m_s, shaft_speed_rev_s, max_rudder_angle_deg, vessel, rudder)
     authority = abs(forces.F_yaw)
+    if not math.isfinite(authority):
+        raise ValueError(
+            "rudder yaw authority is not finite; critical current is not evaluated"
+        )
     denom = abs(CXYc) * 0.5 * RHO_SEAWATER * lbp_m**2 * draft_m
-    if denom <= 0:
-        return math.inf
     return math.sqrt(authority / denom)
 
 

@@ -9,6 +9,27 @@ from typing import Dict, Tuple, Optional
 from .models import VesselProperties, EnvironmentalConditions
 
 
+_ESTIMATED_AREA_BASIS = (
+    "estimated: freeboard = 0.3 x beam (no freeboard or wind area supplied)"
+)
+
+
+def _freeboard_and_basis(vessel: VesselProperties) -> Tuple[float, str]:
+    """Freeboard used for wind-area estimates, with its basis (HY-06).
+
+    A missing freeboard (None) falls back to 0.3 x beam and the result is
+    flagged as estimated; an explicit freeboard must be finite and positive.
+    """
+    if vessel.freeboard is None:
+        return vessel.beam * 0.3, _ESTIMATED_AREA_BASIS
+    freeboard = vessel.freeboard
+    if isinstance(freeboard, bool) or not np.isfinite(freeboard) or freeboard <= 0:
+        raise ValueError(
+            f"vessel freeboard must be a finite positive number, got {freeboard!r}"
+        )
+    return float(freeboard), "freeboard"
+
+
 class OCIMFLoading:
     """
     Calculate wind and current loads per OCIMF guidelines
@@ -57,17 +78,19 @@ class OCIMFLoading:
         # Convert direction to radians
         theta = np.deg2rad(wind_direction)
 
-        # Estimate wind areas if not provided
+        # Estimate wind areas if not provided; the basis is reported (HY-06)
+        area_basis = "declared wind areas"
+        if vessel.frontal_wind_area is None or vessel.lateral_wind_area is None:
+            freeboard, area_basis = _freeboard_and_basis(vessel)
+
         if vessel.frontal_wind_area is None:
-            # Frontal area ≈ beam × freeboard (or estimated from vessel size)
-            freeboard = vessel.freeboard if vessel.freeboard else vessel.beam * 0.3
+            # Frontal area ≈ beam × freeboard
             frontal_area = vessel.beam * freeboard
         else:
             frontal_area = vessel.frontal_wind_area
 
         if vessel.lateral_wind_area is None:
             # Lateral area ≈ length × freeboard
-            freeboard = vessel.freeboard if vessel.freeboard else vessel.beam * 0.3
             lateral_area = vessel.length_overall * freeboard
         else:
             lateral_area = vessel.lateral_wind_area
@@ -104,6 +127,8 @@ class OCIMFLoading:
             'Mz_yaw_Nm': float(Mz),
             'wind_speed_m_s': wind_speed,
             'wind_direction_deg': wind_direction,
+            'area_basis': area_basis,
+            'area_estimated': area_basis == _ESTIMATED_AREA_BASIS,
         }
 
     def current_load(
@@ -253,8 +278,8 @@ class OCIMFLoading:
         Returns:
             Estimated wind area (m²)
         """
-        # Estimate freeboard
-        freeboard = vessel.freeboard if vessel.freeboard else vessel.beam * 0.3
+        # Estimate freeboard (0.3 x beam only when the freeboard is missing)
+        freeboard, _ = _freeboard_and_basis(vessel)
 
         if area_type == 'frontal':
             # Frontal wind area
@@ -270,30 +295,40 @@ class OCIMFLoading:
         vessel: VesselProperties,
         wave_height: float,
         wave_period: float,
-        wave_direction: float = 0.0
+        wave_direction: float = 0.0,
+        *,
+        accept_period_independent: bool = False,
     ) -> Dict[str, float]:
         """
-        Estimate mean drift force due to waves (Newman's approximation)
+        Estimate mean drift force due to waves (period-independent placeholder)
 
         F_drift ≈ 0.5 · ρ · g · B · H² · C_d
 
         Args:
             vessel: VesselProperties object
             wave_height: Significant wave height (m)
-            wave_period: Peak wave period (s)
+            wave_period: Peak wave period (s); NOT used by the coefficients
             wave_direction: Wave direction from bow (degrees)
+            accept_period_independent: must be True to obtain the estimate.
+                The fixed coefficients do not depend on the wavelength-to-body
+                ratio, so the drift force is the same for every period (HY-05).
 
         Returns:
-            Dictionary with drift forces
+            Dictionary with drift forces, flagged ``period_dependent=False``.
 
-        Note: This is a simplified estimation. For accurate results,
-        use QTF from diffraction analysis.
+        Raises:
+            NotImplementedError: unless ``accept_period_independent`` is True.
+                Period-dependent mean drift requires QTF data from diffraction
+                analysis.
         """
+        if accept_period_independent is not True:
+            raise NotImplementedError(
+                "newman_drift_force does not model the wave-period dependence of "
+                "mean drift; use QTF data from diffraction analysis, or pass "
+                "accept_period_independent=True for the period-independent "
+                "placeholder estimate"
+            )
         theta = np.deg2rad(wave_direction)
-
-        # Wave parameters
-        wave_length = 1.56 * wave_period**2  # Deep water approximation
-        k = 2 * np.pi / wave_length  # Wave number
 
         # Drift force coefficient (empirical)
         # Beam seas typically have highest drift forces
@@ -310,4 +345,9 @@ class OCIMFLoading:
             'wave_height_m': wave_height,
             'wave_period_s': wave_period,
             'wave_direction_deg': wave_direction,
+            'period_dependent': False,
+            'basis': (
+                "period-independent placeholder coefficients; wave_period is not "
+                "used. Use QTF data from diffraction analysis for design values."
+            ),
         }

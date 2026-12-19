@@ -46,6 +46,13 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 # Numpy integration helper
 # ---------------------------------------------------------------------------
 
+# HL-03 applicability limits for spectral motion/acceleration screening.
+# Fraction of the wave-spectrum zeroth moment allowed outside the RAO
+# frequency range, and angular distance allowed to the nearest RAO heading.
+DEFAULT_MAX_UNCOVERED_M0_FRACTION = 0.05
+DEFAULT_HEADING_TOLERANCE_DEG = 22.5
+
+
 def _trapz(y: np.ndarray, x: np.ndarray) -> float:
     """Integrate using trapezoidal rule, compatible with old and new numpy."""
     return float(_trapezoid(y, x))
@@ -264,6 +271,9 @@ class HullCatalog:
         hull_id: str,
         sea_state: SeaStateDefinition,
         rao_data: RAOData,
+        *,
+        max_uncovered_m0_fraction: float = DEFAULT_MAX_UNCOVERED_M0_FRACTION,
+        heading_tolerance_deg: float = DEFAULT_HEADING_TOLERANCE_DEG,
     ) -> MotionResponse:
         """Compute motion response using RAO x wave spectrum.
 
@@ -279,9 +289,18 @@ class HullCatalog:
             hull_id: Registered hull identifier (used for validation).
             sea_state: Environmental sea state definition.
             rao_data: RAO data for the vessel.
+            max_uncovered_m0_fraction: Largest admissible fraction of the
+                wave-spectrum zeroth moment lying outside the RAO frequency
+                range (the RAO is not defined there).
+            heading_tolerance_deg: Largest admissible angular distance
+                between the sea-state heading and the nearest RAO heading.
 
         Returns:
             ``MotionResponse`` with significant values for each DOF.
+
+        Raises:
+            ValueError: If the RAO frequency coverage or heading match is
+                outside the stated limits (HL-03).
         """
         # Validate hull exists
         self.get_hull(hull_id)
@@ -290,7 +309,14 @@ class HullCatalog:
         omega, s_wave = self._generate_spectrum(sea_state)
 
         # 2. Find nearest heading direction index in RAO data
-        dir_idx = int(np.argmin(rao_data.direction_distances(sea_state.heading)))
+        dir_idx = self._check_rao_applicability(
+            rao_data,
+            sea_state,
+            omega,
+            s_wave,
+            max_uncovered_m0_fraction,
+            heading_tolerance_deg,
+        )
 
         significant_values: dict[str, float] = {}
 
@@ -327,6 +353,9 @@ class HullCatalog:
         rao_data: RAOData,
         point: tuple[float, float, float],
         cog: tuple[float, float, float] = (0.0, 0.0, 0.0),
+        *,
+        max_uncovered_m0_fraction: float = DEFAULT_MAX_UNCOVERED_M0_FRACTION,
+        heading_tolerance_deg: float = DEFAULT_HEADING_TOLERANCE_DEG,
     ) -> dict[str, float]:
         """Compute point-specific accelerations via rigid-body transfer.
 
@@ -347,10 +376,16 @@ class HullCatalog:
                 existing rad/m interpretation.
             point: (x, y, z) coordinates of the point of interest.
             cog: (x, y, z) coordinates of the centre of gravity.
+            max_uncovered_m0_fraction: See :meth:`compute_motions`.
+            heading_tolerance_deg: See :meth:`compute_motions`.
 
         Returns:
             Dict with keys ``vertical``, ``lateral``, ``longitudinal``
             and significant acceleration values in m/s^2.
+
+        Raises:
+            ValueError: If the RAO frequency coverage or heading match is
+                outside the stated limits (HL-03).
         """
         self.get_hull(hull_id)
 
@@ -362,8 +397,15 @@ class HullCatalog:
         dy = point[1] - cog[1]
         dz = point[2] - cog[2]
 
-        # 3. Heading index
-        dir_idx = int(np.argmin(rao_data.direction_distances(sea_state.heading)))
+        # 3. Heading index (with coverage and heading-tolerance checks)
+        dir_idx = self._check_rao_applicability(
+            rao_data,
+            sea_state,
+            omega,
+            s_wave,
+            max_uncovered_m0_fraction,
+            heading_tolerance_deg,
+        )
 
         # Interpolate complex transfers so relative phase survives the rigid-body sum.
         phases = np.deg2rad(rao_data.phases[:, dir_idx, :])
@@ -446,6 +488,50 @@ class HullCatalog:
             n_frequencies=LEGACY_N_POINTS,
         )
         return self._wave_spectra.generate_spectrum(params)
+
+    @staticmethod
+    def _check_rao_applicability(
+        rao_data: RAOData,
+        sea_state: SeaStateDefinition,
+        omega: np.ndarray,
+        s_wave: np.ndarray,
+        max_uncovered_m0_fraction: float,
+        heading_tolerance_deg: float,
+    ) -> int:
+        """Return the RAO heading index after HL-03 applicability checks.
+
+        The RAO is treated as zero outside its frequency range by
+        ``_interpolate_rao``; spectral energy there would be dropped from
+        the response.  The check raises when the dropped fraction of the
+        wave m0 exceeds *max_uncovered_m0_fraction*, or when the nearest
+        RAO heading is farther than *heading_tolerance_deg*.
+        """
+        freqs = np.asarray(rao_data.frequencies, dtype=float)
+        if freqs.size == 0 or np.size(rao_data.directions) == 0:
+            raise ValueError("RAO data has no frequencies or no directions")
+
+        distances = rao_data.direction_distances(sea_state.heading)
+        dir_idx = int(np.argmin(distances))
+        if not distances[dir_idx] <= heading_tolerance_deg:
+            raise ValueError(
+                f"Sea-state heading {sea_state.heading} deg is "
+                f"{float(distances[dir_idx]):.1f} deg from the nearest RAO "
+                f"heading; limit is {heading_tolerance_deg} deg"
+            )
+
+        m0_total = _trapz(s_wave, omega)
+        if m0_total > 0:
+            in_band = (omega >= freqs.min()) & (omega <= freqs.max())
+            m0_in = _trapz(np.where(in_band, s_wave, 0.0), omega)
+            uncovered = 1.0 - m0_in / m0_total
+            if not uncovered <= max_uncovered_m0_fraction:
+                raise ValueError(
+                    f"RAO frequency range [{freqs.min():.3g}, "
+                    f"{freqs.max():.3g}] rad/s leaves {uncovered:.1%} of the "
+                    f"wave-spectrum m0 uncovered; limit is "
+                    f"{max_uncovered_m0_fraction:.1%}"
+                )
+        return dir_idx
 
     @staticmethod
     def _interpolate_rao(

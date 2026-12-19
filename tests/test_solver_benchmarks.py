@@ -8,14 +8,6 @@ import logging
 from pathlib import Path
 from typing import List
 
-# stale: this suite targets the pre-reorg base_solvers benchmark API. The
-# package moved to digitalmodel.infrastructure.base_solvers and its API drifted
-# (PerformanceMetrics is no longer exported from benchmarks.__init__; the mock
-# solvers here use the removed `set_input` method, now `set_input_data`). Skip
-# the whole module until it is rewritten against the current API. See #949.
-pytestmark = pytest.mark.skip(
-    reason="stale: pre-reorg base_solvers benchmark API drifted; see #949"
-)
 
 from digitalmodel.base_solvers.base import BaseSolver, AnalysisSolver, SolverStatus
 from digitalmodel.base_solvers.benchmarks import (
@@ -38,7 +30,7 @@ class SimpleSolver(BaseSolver):
         super().__init__(name, version)
         self.input_data = {}
 
-    def set_input(self, data: dict):
+    def set_input_data(self, data: dict):
         self.input_data = data
 
     def validate_inputs(self):
@@ -151,14 +143,14 @@ class TestSolverBenchmarks:
     def simple_solver(self):
         """Create simple solver."""
         solver = SimpleSolver()
-        solver.set_input({"values": list(range(100))})
+        solver.set_input_data({"values": list(range(100))})
         return solver
 
     @pytest.fixture
     def complex_solver(self):
         """Create complex solver."""
         solver = ComplexSolver()
-        solver.set_input({
+        solver.set_input_data({
             "values": list(range(100)),
             "parameters": {"factor": 2.0}
         })
@@ -238,7 +230,7 @@ class TestSolverBenchmarks:
         """Test solver scaling across data sizes."""
         def solver_factory(size):
             solver = SimpleSolver()
-            solver.set_input({"values": list(range(size))})
+            solver.set_input_data({"values": list(range(size))})
             return solver
 
         data_sizes = [100, 500, 1000]
@@ -253,7 +245,7 @@ class TestSolverBenchmarks:
         """Test concurrent solver execution."""
         def solver_factory():
             solver = SimpleSolver()
-            solver.set_input({"values": list(range(100))})
+            solver.set_input_data({"values": list(range(100))})
             return solver
 
         result = benchmarks.benchmark_concurrent_solvers(solver_factory, num_instances=5)
@@ -264,7 +256,7 @@ class TestSolverBenchmarks:
 
     def test_benchmark_result_threshold_validation(self):
         """Test benchmark result threshold validation."""
-        from digitalmodel.base_solvers.benchmarks import PerformanceMetrics
+        from digitalmodel.base_solvers.benchmarks.benchmark_suite import PerformanceMetrics
 
         metrics = PerformanceMetrics(
             execution_time_ms=150.0,
@@ -292,7 +284,7 @@ class TestSolverBenchmarks:
 
     def test_benchmark_baseline_comparison(self):
         """Test baseline comparison functionality."""
-        from digitalmodel.base_solvers.benchmarks import PerformanceMetrics
+        from digitalmodel.base_solvers.benchmarks.benchmark_suite import PerformanceMetrics
 
         baseline = PerformanceMetrics(
             execution_time_ms=100.0,
@@ -325,7 +317,7 @@ class TestSolverBenchmarks:
 
     def test_benchmark_aggregator(self, benchmarks):
         """Test result aggregation."""
-        from digitalmodel.base_solvers.benchmarks import PerformanceMetrics
+        from digitalmodel.base_solvers.benchmarks.benchmark_suite import PerformanceMetrics
 
         # Add some results
         for i in range(5):
@@ -355,7 +347,7 @@ class TestSolverBenchmarks:
 
     def test_benchmark_export_json(self, benchmarks, tmp_path):
         """Test JSON export functionality."""
-        from digitalmodel.base_solvers.benchmarks import PerformanceMetrics
+        from digitalmodel.base_solvers.benchmarks.benchmark_suite import PerformanceMetrics
 
         # Add a result
         metrics = PerformanceMetrics(
@@ -382,7 +374,7 @@ class TestSolverBenchmarks:
 
     def test_benchmark_export_csv(self, benchmarks, tmp_path):
         """Test CSV export functionality."""
-        from digitalmodel.base_solvers.benchmarks import PerformanceMetrics
+        from digitalmodel.base_solvers.benchmarks.benchmark_suite import PerformanceMetrics
 
         # Add results
         for i in range(3):

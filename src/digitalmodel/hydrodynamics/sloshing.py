@@ -80,8 +80,9 @@ class SloshingResult:
         First (longest) sloshing natural period (s).
     convective_period : float or None
         API 650 Annex E convective period (s); None when not applicable.
-    resonance : bool
-        True when a natural period falls within tolerance of an excitation period.
+    resonance : bool or None
+        True when a natural period falls within tolerance of an excitation period;
+        None when no excitation period was supplied (resonance not evaluated).
     resonant_periods : list of float
         The natural periods (s) that triggered the resonance flag.
     """
@@ -90,13 +91,23 @@ class SloshingResult:
     natural_periods: List[float]
     fundamental_period: float
     convective_period: float | None = None
-    resonance: bool = False
+    resonance: bool | None = False
     resonant_periods: List[float] = field(default_factory=list)
+    resonance_status: str = "EVALUATED"
 
 
 # ---------------------------------------------------------------------------
 # Natural periods
 # ---------------------------------------------------------------------------
+
+
+def _require_finite_positive(**values: float) -> None:
+    """Raise ValueError unless every named value is a finite number > 0 (HY-01)."""
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
 def rectangular_tank_periods(
@@ -110,6 +121,7 @@ def rectangular_tank_periods(
     """
     if length <= 0 or fill_depth <= 0:
         raise ValueError("length and fill_depth must be positive")
+    _require_finite_positive(length=length, fill_depth=fill_depth, g=g)
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
@@ -131,6 +143,7 @@ def cylindrical_tank_periods(
     """
     if diameter <= 0 or fill_depth <= 0:
         raise ValueError("diameter and fill_depth must be positive")
+    _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
     if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
         raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
     radius = diameter / 2.0
@@ -225,11 +238,23 @@ def resonance_check(
     """
     Return the natural periods within ``tolerance`` (fractional) of any excitation
     period — e.g. vessel roll / sway / mooring periods.  Empty list => no resonance.
+
+    Every period must be finite and positive and the tolerance finite and
+    non-negative; otherwise ValueError is raised, because a NaN comparison would
+    otherwise read as "no resonance" (HY-01).
     """
+    if isinstance(tolerance, bool) or not isinstance(tolerance, Real):
+        raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    if not (math.isfinite(tolerance) and tolerance >= 0):
+        raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    for tn in natural_periods:
+        _require_finite_positive(natural_period=tn)
+    for te in excitation_periods:
+        _require_finite_positive(excitation_period=te)
     hits: List[float] = []
     for tn in natural_periods:
         for te in excitation_periods:
-            if te > 0 and abs(tn - te) / te <= tolerance:
+            if abs(tn - te) / te <= tolerance:
                 hits.append(tn)
                 break
     return hits
@@ -265,7 +290,19 @@ def screen_tank(
     else:
         raise ValueError("geometry must be 'rectangular' or 'cylindrical'")
 
-    resonant = resonance_check(periods, excitation_periods or [], resonance_tolerance)
+    if not excitation_periods:
+        # No excitation periods: resonance is not evaluated, not "absent" (HY-01).
+        resonance_check([], [], resonance_tolerance)
+        return SloshingResult(
+            geometry=geometry,
+            natural_periods=periods,
+            fundamental_period=periods[0],
+            convective_period=convective,
+            resonance=None,
+            resonant_periods=[],
+            resonance_status="NOT_EVALUATED: no excitation periods supplied",
+        )
+    resonant = resonance_check(periods, excitation_periods, resonance_tolerance)
     return SloshingResult(
         geometry=geometry,
         natural_periods=periods,
@@ -303,6 +340,7 @@ def router(cfg: dict) -> dict:
         "convective_period": result.convective_period,
         "resonance": result.resonance,
         "resonant_periods": result.resonant_periods,
+        "resonance_status": result.resonance_status,
     }
 
 # ---------------------------------------------------------------------------
