@@ -2091,7 +2091,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["verdict"] == "SUBSTANTIAL CORROSION MONITOR"
         assert result["ingestion"]["record_count"] == 5
         assert result["checks"]["global"]["status"] == "ACCEPT"
-        assert result["checks"]["buckling"]["governing_mode"] == "plate_induced"
+        assert result["checks"]["buckling"]["governing_mode"] == "column"  # DNV-RP-C201 Sec. 7.7.1 (#5173)
         assert result["checks"]["pitting"]["fields"]["bottom"]["intensity_percent"] == 10
         outputs = [output_root / output for output in workflow["outputs"]]
         numeric, report = outputs

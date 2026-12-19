@@ -15,9 +15,13 @@ reported:
 1. ``plate_induced`` -- buckling of the unstiffened plate field that spans
    *between* longitudinal stiffeners (width = stiffener spacing), delegated to
    :class:`PlateBucklingAnalyzer`.
-2. ``column`` -- overall (Euler/flexural) buckling of the plate-stiffener
-   combination acting as a column of length equal to the span between
-   transverse frames, delegated to :class:`ColumnBucklingAnalyzer`.
+2. ``column`` -- the continuous stiffener with its effective plate flange as
+   a beam-column, DNV-RP-C201 (October 2010) Sec. 7.7.1, Eq. 7.50 to 7.57:
+   Sec. 7.3 effective width, Sec. 7.5 column strength, Sec. 7.7.3
+   resistances, lateral pressure on the plate or stiffener side and the
+   Sec. 7.6 shear term (:meth:`StiffenedPanelBucklingAnalyzer.stiffener_interaction`).
+   Until #5173 this mode was a Eurocode 3 curve "c" column on the full
+   spacing with no lateral pressure.
 3. ``torsional`` -- lateral-torsional (tripping) buckling of the stiffener,
    per DNV-RP-C201 Sec. 7.5.2.
 
@@ -43,12 +47,17 @@ Torsional resistance fT       215.6        215.61      0.0%
 term mixes the neutral-axis reference (a 6 mm error); the hand calculation
 1.255e9 is correct and is what this solver returns.
 
-Remaining modelling limitations (documented, not blocking)
-----------------------------------------------------------
-- Effective plate width is taken as the full stiffener spacing (no
-  effective-width reduction for very slender plate fields).
-- Lateral pressure / continuous-beam bending of the stiffener is not included
-  (pure in-plane stress screening).
+Remaining modelling limitations
+-------------------------------
+- A transverse stress sigma_y enters Sec. 7.7 through Cys (Eq. 7.16) and p0
+  (Eq. 7.9 to 7.12), which are not implemented: ``check_panel`` refuses a
+  nonzero sigma_y unless the caller states that the stiffener is checked
+  neglecting it (Sec. 7.1, method 2 of Sec. 8.4).
+- Continuous stiffeners with equal spans and equal pressure only
+  (M1 = q l^2/12, M2 = q l^2/24); sniped stiffeners (Sec. 7.7.2) and
+  tension field action (Eq. 7.2) are not covered.
+- zp is taken to the plate mid-thickness and zt to the stiffener outer fibre;
+  Fig. 7-3 is not legible in the held text.
 - A single longitudinal stiffener with its associated plate flange is modelled;
   girder-level (cross-stiffener) interaction is out of scope.
 
@@ -138,6 +147,16 @@ class PanelBucklingResult:
     code_reference: str = ""   # governing code, e.g. "DNV-RP-C201 (2010)"
 
 
+@dataclass
+class StiffenerInteractionResult:
+    """DNV-RP-C201 Sec. 7.7.1 result (stiffener with effective plate)."""
+
+    utilization: float
+    critical_stress: float   # min(fk plate side, fk stiffener side) / gamma_M
+    passes: bool
+    details: Dict = field(default_factory=dict)
+
+
 class StiffenedPanelBucklingAnalyzer:
     """Stiffened-panel buckling analyzer per DNV-RP-C201.
 
@@ -178,10 +197,14 @@ class StiffenedPanelBucklingAnalyzer:
     # ------------------------------------------------------------------
     # Effective combined section (plate + stiffener)
     # ------------------------------------------------------------------
-    def effective_section(self, panel: StiffenedPanelGeometry) -> Dict:
+    def effective_section(
+        self, panel: StiffenedPanelGeometry, plate_width: Optional[float] = None
+    ) -> Dict:
         """Combined plate + stiffener section properties.
 
-        Effective plate width is taken as the *full* stiffener spacing.
+        The plate flange is ``plate_width`` (default: the full stiffener
+        spacing, as DNV-RP-C201 Sec. 7.2 uses for Is). The Sec. 7.7 check
+        passes the Sec. 7.3 effective width se.
 
         Reference axis: plate mid-thickness, with positive ``y`` pointing from
         the plate toward the stiffener. Returns a dict with component areas,
@@ -191,7 +214,7 @@ class StiffenedPanelBucklingAnalyzer:
         """
         st = panel.stiffener
         t_p = panel.plate_thickness
-        s = st.spacing
+        s = st.spacing if plate_width is None else plate_width
 
         # --- Component areas (mm^2) ---
         a_plate = s * t_p
@@ -234,7 +257,12 @@ class StiffenedPanelBucklingAnalyzer:
             "neutral_axis_outer": y_na + t_p / 2.0,  # mm from plate outer face
             "I": i_na,                            # mm^4 about NA
             "r": r,                               # mm
-            "effective_plate_width": s,           # full spacing (assumption)
+            "effective_plate_width": s,
+            # Distance from the neutral axis to the stiffener outer fibre
+            # (flange outer face; web tip for a flat bar).
+            "z_stiffener_outer": (
+                t_p / 2.0 + st.web_height + st.flange_thickness - y_na
+            ),
         }
 
     # ------------------------------------------------------------------
@@ -299,8 +327,15 @@ class StiffenedPanelBucklingAnalyzer:
         sigma_y: float = 0.0,
         tau: float = 0.0,
         gamma_m: float = 1.15,
+        torsional_length: Optional[float] = None,
+        beta: Optional[float] = None,
     ) -> Dict:
         """Lateral-torsional (tripping) buckling of the stiffener.
+
+        ``torsional_length`` overrides l_T (default: the panel's tripping
+        bracket spacing). ``beta`` overrides the Eq. 7.35 restraint
+        coefficient; Sec. 7.5.2 gives beta = 1.0, with Eq. 7.35 as an
+        alternative for stocky plates.
 
         Implements the DNV-RP-C201 Sec. 7.5.2 closed form, including the
         plate rotational-restraint coefficient ``beta`` derived from the
@@ -323,7 +358,11 @@ class StiffenedPanelBucklingAnalyzer:
         b_f, t_f = st.flange_width, st.flange_thickness
         A_w = h_w * t_w
         A_f = b_f * t_f
-        L_t = panel.torsional_restraint_spacing
+        L_t = (
+            panel.torsional_restraint_spacing
+            if torsional_length is None
+            else torsional_length
+        )
 
         # Flange moment of inertia about the web line (DNV warping term, I_z).
         I_z = t_f * b_f ** 3 / 12.0
@@ -331,7 +370,9 @@ class StiffenedPanelBucklingAnalyzer:
         # --- Plate rotational-restraint coefficient beta (DNV-RP-C201) ---
         ref = self.plate_elastic_reference(panel)
         sigma_j = self._von_mises(sigma_x, sigma_y, tau)
-        if sigma_j <= 0:
+        if beta is not None:
+            pass
+        elif sigma_j <= 0:
             beta = 1.0  # no in-plane stress -> no plate restraint reduction
         else:
             c = 2.0 - s / panel.plate_length
@@ -382,6 +423,185 @@ class StiffenedPanelBucklingAnalyzer:
         }
 
     # ------------------------------------------------------------------
+    # Continuous stiffener with plate -- DNV-RP-C201 (October 2010) Sec. 7
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _column_strength(fr: float, fE: float, z: float, i_e: float) -> Dict:
+        """Characteristic buckling strength fk, Eq. 7.21 to 7.26."""
+        lam = math.sqrt(fr / fE)
+        mu = (0.34 + 0.08 * z / i_e) * (lam - 0.2)
+        if lam <= 0.2:
+            fk = fr
+        else:
+            a = 1.0 + mu + lam ** 2
+            fk = fr * (a - math.sqrt(a ** 2 - 4.0 * lam ** 2)) / (2.0 * lam ** 2)
+        return {"lambda": lam, "mu": mu, "fr": fr, "fk": fk}
+
+    def stiffener_interaction(
+        self,
+        panel: StiffenedPanelGeometry,
+        sigma_x: float,
+        lateral_pressure: float = 0.0,
+        pressure_side: str = "plate",
+        tau: float = 0.0,
+        gamma_m: float = 1.15,
+        z_star: float = 0.0,
+    ) -> "StiffenerInteractionResult":
+        """Continuous stiffener beam-column check, DNV-RP-C201 (October 2010).
+
+        - Eq. 7.1: NSd = sigma_x (As + s t), no tension field (Eq. 7.3).
+        - Eq. 7.8: q = pSd s (p0 = 0: sigma_y is not part of this check).
+        - Eq. 7.13 to 7.15: se = Cxs s (Cys = 1 with sigma_y = 0).
+        - Eq. 7.21 to 7.26: fk, plate side (zp) and stiffener side (zt).
+        - Eq. 7.27 to 7.32: fT with beta = 1.0 (Sec. 7.5.2).
+        - Eq. 7.45 to 7.49, 7.58: u = (tau/tauRd)^2.
+        - Eq. 7.50 to 7.57 with M1 = q l^2/12, M2 = q l^2/24 (equal spans).
+        - Eq. 7.65 to 7.75: resistances, NE, lk.
+
+        Stresses and pressure in MPa (pressure in N/mm^2), lengths in mm.
+        ``sigma_x`` and ``lateral_pressure`` are design values. zp is taken
+        from the neutral axis to the plate mid-thickness and zt to the
+        stiffener outer fibre; Fig. 7-3 is not legible in the held text.
+        """
+        if pressure_side not in ("plate", "stiffener"):
+            raise ValueError("pressure_side must be 'plate' or 'stiffener'")
+        for name, value in (("sigma_x", sigma_x), ("lateral_pressure", lateral_pressure)):
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and >= 0 (design value)")
+        st = panel.stiffener
+        E = self.material.youngs_modulus
+        fy = self.material.yield_strength
+        t = panel.plate_thickness
+        s = st.spacing
+        l = panel.plate_length
+        if s > l:
+            raise ValueError("DNV-RP-C201 Sec. 7 stiffened plate rules need s <= l")
+
+        # Eq. 7.13 to 7.15 -- effective width (sigma_y = 0, so Cys = 1)
+        lam_p = 0.525 * (s / t) * math.sqrt(fy / E)
+        c_xs = (lam_p - 0.22) / lam_p ** 2 if lam_p > 0.673 else 1.0
+        s_e = c_xs * s
+        full = self.effective_section(panel)
+        eff = self.effective_section(panel, plate_width=s_e)
+        A_s = full["area_web"] + full["area_flange"]
+        A_e = eff["area_total"]
+        I_e = eff["I"]
+        i_e = math.sqrt(I_e / A_e)
+        z_p = eff["neutral_axis"]            # NA to plate mid-thickness
+        z_t = eff["z_stiffener_outer"]       # NA to stiffener outer fibre
+        W_ep = I_e / z_p
+        W_es = I_e / z_t
+
+        # Eq. 7.1 and 7.8
+        N_sd = sigma_x * (A_s + s * t)
+        q_sd = lateral_pressure * s
+
+        # Eq. 7.74, 7.75 -- buckling length of a continuous stiffener
+        W = min(W_ep, W_es)
+        p_f = 12.0 * W * fy / (gamma_m * s * l ** 2)
+        l_k = l * (1.0 - 0.5 * lateral_pressure / p_f)
+        if l_k <= 0.0:
+            raise ValueError(
+                f"pSd = {lateral_pressure:.4f} MPa >= 2 pf = {2 * p_f:.4f} MPa: "
+                "Eq. 7.74 gives no positive buckling length"
+            )
+
+        # Eq. 7.24, 7.72
+        f_E = math.pi ** 2 * E * (i_e / l_k) ** 2
+        N_E = math.pi ** 2 * E * A_e / (l_k / i_e) ** 2
+
+        # Torsional buckling stress fT, beta = 1.0 (Sec. 7.5.2)
+        def f_r_stiffener(l_t: float) -> Dict:
+            tors = self.torsional_buckling(
+                panel, sigma_x, gamma_m=gamma_m, torsional_length=l_t, beta=1.0
+            )
+            fr = tors["fT"] if tors["lambda_T"] > 0.6 else fy
+            return {"fr": fr, "lambda_T": tors["lambda_T"], "l_T": l_t}
+
+        l_bracket = panel.torsional_restraint_spacing
+        fr_ks = f_r_stiffener(l_bracket)
+        fr_s1 = f_r_stiffener(min(0.4 * l, l_bracket))
+        fr_s2 = f_r_stiffener(min(0.8 * l, l_bracket))
+
+        ks = self._column_strength(fr_ks["fr"], f_E, z_t, i_e)   # Eq. 7.26
+        kp = self._column_strength(fy, f_E, z_p, i_e)            # Eq. 7.25
+
+        # Eq. 7.65 to 7.71
+        N_Rd = A_e * fy / gamma_m
+        N_ks = A_e * ks["fk"] / gamma_m
+        N_kp = A_e * kp["fk"] / gamma_m
+        M_s1 = W_es * fr_s1["fr"] / gamma_m
+        M_s2 = W_es * fr_s2["fr"] / gamma_m
+        M_st = W_es * fy / gamma_m
+        M_p = W_ep * fy / gamma_m
+
+        # Eq. 7.45 to 7.49, 7.6, 7.7 and 7.58 (no tension field action)
+        k_l = 5.34 + 4.0 * (s / l) ** 2
+        tau_crl = k_l * 0.904 * E * (t / s) ** 2
+        I_p = t ** 3 * s / 10.9
+        I_s = full["I"]
+        tau_crs = 36.0 * E / (s * t * l ** 2) * (I_p * I_s ** 3) ** 0.25
+        tau_rd = min(fy / math.sqrt(3.0), tau_crl, tau_crs) / gamma_m
+        u = (tau / tau_rd) ** 2
+
+        if N_sd >= N_E:
+            # The 1/(1 - NSd/NE) amplification of Eq. 7.50 to 7.57 is not
+            # defined at or above the Euler load: report a failed check.
+            return StiffenerInteractionResult(
+                utilization=float("inf"),
+                critical_stress=min(N_E / A_e, fy) / gamma_m,
+                passes=False,
+                details={
+                    "standard": "DNV-RP-C201, October 2010, Sec. 7.7.1",
+                    "reason": "NSd >= NE (Eq. 7.72): beyond elastic buckling",
+                    "N_Sd": N_sd, "N_E": N_E, "l_k": l_k, "s_e": s_e,
+                },
+            )
+        amp = 1.0 - N_sd / N_E
+        M1 = q_sd * l ** 2 / 12.0
+        M2 = q_sd * l ** 2 / 24.0
+        Nz = N_sd * z_star
+        two_n = 2.0 * N_sd / N_Rd
+        if pressure_side == "plate":
+            eqs = {
+                "7.50": N_sd / N_ks + (M1 - Nz) / (M_s1 * amp) + u,
+                "7.51": N_sd / N_kp - two_n + (M1 - Nz) / (M_p * amp) + u,
+                "7.52": N_sd / N_ks - two_n + (M2 + Nz) / (M_st * amp) + u,
+                "7.53": N_sd / N_kp + (M2 + Nz) / (M_p * amp) + u,
+            }
+        else:
+            eqs = {
+                "7.54": N_sd / N_ks - two_n + (M1 + Nz) / (M_st * amp) + u,
+                "7.55": N_sd / N_kp + (M1 + Nz) / (M_p * amp) + u,
+                "7.56": N_sd / N_ks + (M2 - Nz) / (M_s2 * amp) + u,
+                "7.57": N_sd / N_kp - two_n + (M2 - Nz) / (M_p * amp) + u,
+            }
+        governing_eq = max(eqs, key=eqs.get)
+        utilization = max(0.0, eqs[governing_eq])
+        critical = min(ks["fk"], kp["fk"]) / gamma_m
+        details = {
+            "standard": "DNV-RP-C201, October 2010, Sec. 7.7.1",
+            "equations": eqs,
+            "governing_equation": governing_eq,
+            "lambda_p": lam_p, "C_xs": c_xs, "s_e": s_e,
+            "A_e": A_e, "I_e": I_e, "i_e": i_e, "z_p": z_p, "z_t": z_t,
+            "W_ep": W_ep, "W_es": W_es, "N_Sd": N_sd, "q_Sd": q_sd,
+            "p_f": p_f, "l_k": l_k, "f_E": f_E, "N_E": N_E,
+            "stiffener_side": ks, "plate_side": kp,
+            "fr_Ms1": fr_s1, "fr_Ms2": fr_s2, "fr_Nks": fr_ks,
+            "N_Rd": N_Rd, "N_ks_Rd": N_ks, "N_kp_Rd": N_kp,
+            "M_s1_Rd": M_s1, "M_s2_Rd": M_s2, "M_st_Rd": M_st, "M_p_Rd": M_p,
+            "M1_Sd": M1, "M2_Sd": M2, "tau_Rd": tau_rd, "u": u,
+            "z_star": z_star, "pressure_side": pressure_side,
+        }
+        return StiffenerInteractionResult(
+            utilization=utilization,
+            critical_stress=critical,
+            passes=utilization <= 1.0,
+            details=details,
+        )
+
+    # ------------------------------------------------------------------
     # Top-level panel check
     # ------------------------------------------------------------------
     def check_panel(
@@ -391,14 +611,44 @@ class StiffenedPanelBucklingAnalyzer:
         sigma_y: float = 0.0,
         tau: float = 0.0,
         gamma_m: float = 1.15,
+        lateral_pressure: float = 0.0,
+        pressure_side: str = "plate",
+        z_star: float = 0.0,
+        sigma_y_carried_by_girder: bool = False,
     ) -> PanelBucklingResult:
-        """Run plate-field, overall-column and stiffener-torsional buckling
-        checks and report the governing (most-utilised) mode.
+        """Run plate-field, stiffener beam-column and stiffener-torsional
+        buckling checks and report the governing (most-utilised) mode.
+
+        The ``column`` mode is the DNV-RP-C201 (October 2010) Sec. 7.7.1
+        continuous-stiffener check (:meth:`stiffener_interaction`): Sec. 7.3
+        effective width, Sec. 7.5 column strength and the lateral pressure
+        ``lateral_pressure`` (design value, MPa) on ``pressure_side``.
+
+        A transverse stress sigma_y enters Sec. 7.7 through Cys (Eq. 7.16)
+        and p0 (Eq. 7.9 to 7.12), which are not implemented. A nonzero
+        ``sigma_y`` is therefore refused unless ``sigma_y_carried_by_girder``
+        states that the stiffener is checked neglecting sigma_y (Sec. 7.1,
+        method 2 of Sec. 8.4). Sniped stiffeners (Sec. 7.7.2) are not covered.
         """
+        if sigma_y != 0.0 and not sigma_y_carried_by_girder:
+            raise ValueError(
+                "sigma_y != 0: DNV-RP-C201 Sec. 7.3 Cys (Eq. 7.16) and p0 "
+                "(Eq. 7.9 to 7.12) are not implemented. Pass "
+                "sigma_y_carried_by_girder=True to check the stiffener "
+                "neglecting sigma_y (Sec. 7.1, method 2 of Sec. 8.4)."
+            )
         plate_res = self.plate_induced(
             panel, sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=gamma_m
         )
-        col_res = self.column_buckling(panel, sigma_x, gamma_m=gamma_m)
+        col_res = self.stiffener_interaction(
+            panel,
+            max(0.0, sigma_x),
+            lateral_pressure=lateral_pressure,
+            pressure_side=pressure_side,
+            tau=tau,
+            gamma_m=gamma_m,
+            z_star=z_star,
+        )
         tors = self.torsional_buckling(
             panel, sigma_x, sigma_y=sigma_y, tau=tau, gamma_m=gamma_m
         )
@@ -422,6 +672,8 @@ class StiffenedPanelBucklingAnalyzer:
             "section": self.effective_section(panel),
             "preliminary": PRELIMINARY,
             "stiffener_tripping_modelled": True,
+            "lateral_pressure": lateral_pressure,
+            "pressure_side": pressure_side,
             "standard": "DNV-RP-C201",
         }
 
