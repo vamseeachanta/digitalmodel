@@ -146,6 +146,49 @@ def lift_dynamic_factor(
     return factor, f"{N001} (2016) Table 16-1, {lift_location}, lift in air"
 
 
+# API RP 2A-WSD 2.4.2.c minimum load factors on the calculated static lift loads,
+# by lift location, for (lift point, other member). The lift point covers padeyes
+# and the internal members, with both end connections, framing into the padeye
+# joint and transmitting the lift forces. The factor includes the dynamic effect.
+_API_2A_WSD_LIFT_FACTOR = {
+    "offshore": (2.0, 1.35),  # lift at an offshore location
+    "sheltered": (1.5, 1.15),  # other marine lifts, such as a loadout at a sheltered site
+    "land": (1.0, 1.0),  # crane and lifted structure both on land: no dynamic factor
+}
+# Held texts of the 21st edition with the same 2.4.2 and 3.2.1.
+_API_2A_WSD_LIFT_EDITIONS = ("21st edition, Supplement 2 (2005)",
+                             "21st edition, Supplement 3 (2007)")
+_API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD = 0.6  # 3.2.1, Ft = 0.6 Fy
+
+
+def api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str) -> dict:
+    """Minimum lift load factor of API RP 2A-WSD 2.4.2.c, and the yield it implies.
+
+    ``lift_location`` is "offshore", "sheltered" or "land"; ``member`` is
+    "lift_point" or "other". The factor is a minimum on the static load from
+    2.4.2.a and 2.4.2.b; for a sheltered site the code asks for a value that meets
+    the local conditions, not less than this one. Under 2.4.2.d the lift is
+    checked at basic allowable stress with no one-third increase, so a member in
+    axial tension needs a yield strength of factor / 0.6 times the static stress
+    (3.2.1). The factor holds only within the 2.4.2.e tolerances.
+    """
+    if edition not in _API_2A_WSD_LIFT_EDITIONS:
+        raise ValueError("edition must be one of: " + "; ".join(_API_2A_WSD_LIFT_EDITIONS)
+                         + " (API RP 2A-WSD); no edition is assumed")
+    if lift_location not in _API_2A_WSD_LIFT_FACTOR:
+        raise ValueError("lift_location must be offshore, sheltered or land")
+    if member not in ("lift_point", "other"):
+        raise ValueError("member must be lift_point or other")
+    factor = _API_2A_WSD_LIFT_FACTOR[lift_location][0 if member == "lift_point" else 1]
+    return {
+        "load_factor": factor,
+        "tension_allowable_over_yield": _API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD,
+        "required_yield_over_static_tension_stress":
+            factor / _API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD,
+        "clause": f"API RP 2A-WSD, {edition}, 2.4.2.c (factor), 2.4.2.d and 3.2.1 (allowable)",
+    }
+
+
 def n001_load_factors(
     static_hook_load_t: float, location: str, skew_factor: float
 ) -> list[LoadFactor]:
