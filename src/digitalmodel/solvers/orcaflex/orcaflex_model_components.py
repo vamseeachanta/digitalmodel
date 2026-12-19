@@ -931,6 +931,19 @@ class OrcaflexModelComponents:
             tensioner_stroke_range = (
                 Q_(self.riser_model.project_tensioners["stroke_range"].iloc[0], 'ft').to('m').magnitude
             )
+            # #4966: a down-stroke fraction outside 0..1 put the initial
+            # position outside the stroke, so the extended length fell below
+            # the initial one and the spring table lost its order.
+            down_stroke = self.riser_model.initial_down_stroke
+            if not (math.isfinite(down_stroke) and 0 <= down_stroke <= 1):
+                raise ValueError(
+                    "initial_down_stroke is a fraction of the stroke range, "
+                    f"0 to 1; got {down_stroke!r}"
+                )
+            if not (math.isfinite(tensioner_stroke_range) and tensioner_stroke_range > 0):
+                raise ValueError(
+                    f"stroke_range must be finite and positive, got {tensioner_stroke_range!r}"
+                )
             tensioner_initial_stroke_from_collapsed_length = (
                 tensioner_stroke_range * self.riser_model.initial_down_stroke
             )
@@ -1047,6 +1060,8 @@ class OrcaflexModelComponents:
                     ]
                 )
 
+            self._check_spring_table(self.tensioner_spring_properties)
+
         elif type == "support_spring":
             self.tensioner_spring_properties.append(
                 [0, self.riser_model.total_support_tension]
@@ -1054,6 +1069,31 @@ class OrcaflexModelComponents:
             self.tensioner_spring_properties.append(
                 [50, self.riser_model.total_support_tension]
             )
+
+    @staticmethod
+    def _check_spring_table(table):
+        """Refuse a tensioner spring table that is not finite and in order.
+
+        A spring/damper link table gives tension against length; tension
+        rises with extension, so lengths must increase strictly and the
+        tension must not fall (#4966). Before this check, a NaN tension or
+        stiffness, or a stiffness times stroke above the initial tension (a
+        negative fully collapsed force, falling tension in the stroke-in
+        limit rows), was written to the model without notice.
+        """
+        for length, tension in table:
+            if not (math.isfinite(length) and math.isfinite(tension)):
+                raise ValueError(f"tensioner spring table has a non-finite point {[length, tension]}")
+        for (l0, t0), (l1, t1) in zip(table, table[1:]):
+            if not l1 > l0:
+                raise ValueError(
+                    f"tensioner spring lengths must increase: {l0} then {l1}"
+                )
+            if t1 < t0:
+                raise ValueError(
+                    f"tensioner spring tension falls from {t0} to {t1} as the "
+                    f"length grows from {l0} to {l1}"
+                )
 
     def get_connection_definitions(self):
         connection_definitions = []
