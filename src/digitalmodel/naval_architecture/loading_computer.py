@@ -251,6 +251,24 @@ class LongitudinalStrength:
 IMO_MAX_CRITERION_ANGLE_DEG = 40.0
 
 
+def _require_items_within_hull(hull: BoxHull, items: list[WeightItem]) -> None:
+    """Refuse a weight item whose centre or extent lies outside the hull (NA-03).
+
+    The load curve runs from x = 0 to L only. Weight outside it was dropped or
+    compressed onto the hull while its full moment still entered the trim, which
+    understated the bending moment.
+    """
+    tol = 1e-9 * hull.length_m
+    for it in items:
+        half = 0.0 if it.length_m is None else it.length_m / 2.0
+        x0, x1 = it.lcg_m - half, it.lcg_m + half
+        if x0 < -tol or x1 > hull.length_m + tol:
+            raise ValueError(
+                f"weight item {it.name!r}: extent [{x0:g}, {x1:g}] m lies outside "
+                f"the hull length [0, {hull.length_m:g}] m"
+            )
+
+
 def total_weight_and_centroids(items: list[WeightItem]) -> tuple[float, float, float]:
     """Total weight, longitudinal CG and vertical CG (KG) of the condition."""
     w = sum(it.weight_t for it in items)
@@ -274,6 +292,7 @@ def solve_equilibrium(
     """
     if not _is_finite_number(rho_t_m3) or rho_t_m3 <= 0.0:
         raise ValueError("rho_t_m3 must be finite and positive")
+    _require_items_within_hull(hull, items)
     w, lcg, kg = total_weight_and_centroids(items)
     volume = w / rho_t_m3
     draft = volume / (hull.length_m * hull.beam_m)
@@ -536,6 +555,7 @@ def longitudinal_strength(
     """
     if n_stations < 3:
         raise ValueError("n_stations must be >= 3")
+    _require_items_within_hull(hull, items)
 
     L = hull.length_m
     x = [i * L / (n_stations - 1) for i in range(n_stations)]

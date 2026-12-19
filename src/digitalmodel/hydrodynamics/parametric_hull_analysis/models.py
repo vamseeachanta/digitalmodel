@@ -95,6 +95,14 @@ class PassingShipSweepConfig(BaseModel):
         50, ge=10, description="Points along track for time history"
     )
     parallel: bool = True
+    accept_placeholder_depth_factor: bool = Field(
+        False,
+        strict=True,
+        description=(
+            "Accept the uncited finite-depth factor of the passing-ship "
+            "calculator (#4979 PS-04); a finite depth is refused otherwise"
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------

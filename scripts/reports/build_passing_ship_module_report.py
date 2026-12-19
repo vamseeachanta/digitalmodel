@@ -31,6 +31,10 @@ CHANGES = [{
     "revision": "B", "date": "2026-12-19",
     "change": "Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 "
               "are closed and F3 and F8 partly closed; no computed load changed.",
+}, {
+    "revision": "C", "date": "2026-12-19",
+    "change": "Finding F3: a finite depth is refused unless the placeholder factor is "
+              "accepted; no computed load changed.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -66,6 +70,7 @@ FUNCTIONS = {
     ("formulations.py", "calculate_surge_force_infinite"): ("U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb).", "Surge force [N] = (2/3) rho U^2 A1 A2 times the double integral of g_kernel. Evaluated."),
     ("formulations.py", "calculate_sway_force_infinite"): ("As surge.", "Sway force [N], same prefactor with f_kernel. Evaluated against a closed form."),
     ("formulations.py", "calculate_yaw_moment_infinite"): ("As surge.", "Yaw moment [N m], integrand eta times f_kernel. Evaluated against quadrature; differs from Wang (F2)."),
+    ("formulations.py", "require_placeholder_accepted"): ("Acceptance flag, name of the setting.", "None; raises NotImplementedError unless the flag is True (F3). NOT_EVALUATED."),
     ("formulations.py", "finite_depth_correction"): ("Depth h, draft T, length L, separation y [m], mode.", "Multiplicative factor [-]. Uncited placeholder (F3). NOT_EVALUATED."),
     ("formulations.py", "calculate_forces_with_depth"): ("Legacy L, B, T, Cb dict; U, y, x dict; depth [m]; rho.", "(surge N, sway N, yaw N m) with the placeholder factor. NOT_EVALUATED."),
     ("calculator.py", "from_config_file"): ("YAML path.", "Calculator from a validated PassingShipConfig. NOT_EVALUATED here; covered by existing tests."),
@@ -80,12 +85,12 @@ FUNCTIONS = {
     ("analysis.py", "wind_force"): ("PassingShipSpec with wind areas [m^2], coefficients, speed [m/s], direction [deg].", "[Fx N, Fy N, Mz N m] from quadratic drag. NOT_EVALUATED here."),
     ("analysis.py", "run_analysis_cases"): ("PassingShipSpec, time grid [s], start stagger [m].", "AnalysisResult per named case. NOT_EVALUATED here."),
     ("benchmark_report.py", "generate_benchmark_report"): ("Optional output path, response results.", "Timestamped HTML benchmark page. Its reference value comes from a non-public document. NOT_EVALUATED."),
-    ("workflow.py", "router"): ("Engine config dict with passing_ship section.", "Single-scenario forces and a CSV. NOT_EVALUATED here; a finite depth applies the placeholder, and the returned label says so (F3)."),
+    ("workflow.py", "router"): ("Engine config dict with passing_ship section.", "Single-scenario forces and a CSV. NOT_EVALUATED here; a finite depth is refused unless the placeholder is accepted, and the returned label then says so (F3)."),
 }
 FINDINGS = [
     ("F1", "Force prefactor differs from Wang (1975) as given by Varyani et al. (2003). The calculator uses (2/3) rho U^2 where the reference uses rho U^2/(2 pi) for surge and rho U^2/pi for sway. Calculator/reference = 4 pi/3 (surge) and 2 pi/3 (sway); see section 7.", "Open. Changes every output; needs an owner decision. Tracked by the strict xfail of #4672."),
     ("F2", "The yaw integrand is x S1'(x) where the reference uses x S1'(x) + S1(x). No constant ratio applies.", "Open, with F1."),
-    ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises; a qualified formulation is not established."),
+    ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises. A finite depth is now refused unless the caller sets accept_placeholder_depth_factor; a qualified formulation inside this package is not established."),
     ("F4", "calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).", "Fixed by #5002: the configured speed is used, and a missing speed raises."),
     ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input."),
     ("F6", "The result-cache key omitted beam, draft, Cb, density and current; mutated configs returned stale forces (PS-09).", "Fixed here; tests/hydrodynamics/passing_ship/test_review_fixes_3326.py."),
@@ -123,7 +128,7 @@ def number(value):
 def calculate(scratch):
     """Call normal public APIs with the generic cross-check inputs [H]."""
     from digitalmodel.hydrodynamics.passing_ship import (
-        EnvironmentalConfig, PassingShipCalculator, VesselConfig,
+        CalculationConfig, EnvironmentalConfig, PassingShipCalculator, VesselConfig,
     )
     from digitalmodel.hydrodynamics.wang_passing_ship import WangVessel, wang_forces_scalar
 
@@ -142,7 +147,8 @@ def calculate(scratch):
         water_density=rho, current_velocity=INPUTS["current_m_s"]))
     shallow = PassingShipCalculator(moored, passing, EnvironmentalConfig(
         water_depth=INPUTS["finite_depth_m"], water_density=rho,
-        current_velocity=INPUTS["current_m_s"]))
+        current_velocity=INPUTS["current_m_s"]),
+        calculation_config=CalculationConfig(accept_placeholder_depth_factor=True))
 
     def forces(calc, separation, stagger, velocity):
         row = calc.calculate_forces(separation, stagger, velocity, use_cache=False)
