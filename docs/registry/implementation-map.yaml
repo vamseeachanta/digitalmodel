@@ -26848,67 +26848,67 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 188
+    line: 189
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 3b20a16ee83829ed4498831bed672e2c0744361aad09f0c3dcefcccc24994a4b
+    file_sha256: 8bceff2c2980a1f6adc479f25085a0716a024a88a27a1f423eebe80fe384d99c
     body_sha256: 6ce51920d1458294ddd819bc261821259639ab6f35faaa178c69e1d8b7d87541
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 229
+    line: 230
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 3b20a16ee83829ed4498831bed672e2c0744361aad09f0c3dcefcccc24994a4b
+    file_sha256: 8bceff2c2980a1f6adc479f25085a0716a024a88a27a1f423eebe80fe384d99c
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 252
+    line: 253
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 3b20a16ee83829ed4498831bed672e2c0744361aad09f0c3dcefcccc24994a4b
+    file_sha256: 8bceff2c2980a1f6adc479f25085a0716a024a88a27a1f423eebe80fe384d99c
     body_sha256: 53bd595f47190582458765d681c5595342aba7deea908e39d534cc75eb9c6b91
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 272
+    line: 273
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 3b20a16ee83829ed4498831bed672e2c0744361aad09f0c3dcefcccc24994a4b
+    file_sha256: 8bceff2c2980a1f6adc479f25085a0716a024a88a27a1f423eebe80fe384d99c
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 308
+    line: 360
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 3b20a16ee83829ed4498831bed672e2c0744361aad09f0c3dcefcccc24994a4b
-    body_sha256: 54270607eaa35183f5c3a854324a53b81d4c77fd2a54a6463d5a5b8219609800
+    file_sha256: 8bceff2c2980a1f6adc479f25085a0716a024a88a27a1f423eebe80fe384d99c
+    body_sha256: 3d4175a6df47c9597542a736f385cbadb18a94f4b902a107b52cc5552fd87b1b
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
-    line: 36
+    line: 38
     kind: function
     what: Routes a single-layer clay pile calculation to shared pile kernels.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9f0c33689ce6d032947440b7b7ce26d54af344970432ab578ecac6e578c03882
-    body_sha256: cc81fc41ceed59a474dab383515c099806ec1bafb898a6af31b7d64b19b368b4
+    file_sha256: 069365dcecbe5a05114cd5b146c42141e439f53d2ca0d13f1e5f249ada35567f
+    body_sha256: 4d36127dbed2a24fe8ec4b552200fa4ffcdb20a5fa711e0f26ca3835fd6827eb
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity_multilayer
-    line: 84
+    line: 95
     kind: function
     what: Accumulates layer shaft contributions and tip bearing.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: 9f0c33689ce6d032947440b7b7ce26d54af344970432ab578ecac6e578c03882
-    body_sha256: 8259d5c4c84e7e2873c1908990bae8e5d39f3e156efc382e9006313e92dd57a2
+    file_sha256: 069365dcecbe5a05114cd5b146c42141e439f53d2ca0d13f1e5f249ada35567f
+    body_sha256: 86e83a80f1e1e616a438fa3447781cf54c4745ccd2e1dcc1e1e9f37ec4065402
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
     line: 168
@@ -26997,7 +26997,7 @@ families:
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: a7f7210cf704194107838d72709ebad973412cc1299d833be0dc7e9a54527bf5
+    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
     body_sha256: fd547dfdd35ea83dc0cd63c31fd2cf30597f013560b12df870f90125b04a7491
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: PileCapacityWorkflow.router
@@ -27006,25 +27006,25 @@ families:
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: a7f7210cf704194107838d72709ebad973412cc1299d833be0dc7e9a54527bf5
-    body_sha256: 9ea41476ef44087442622c7825e7ca4ce0a9c3f9b7f2868289ccc6629f69524c
+    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
+    body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: MudmatBearingCapacityWorkflow.router
-    line: 216
+    line: 219
     kind: function
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: a7f7210cf704194107838d72709ebad973412cc1299d833be0dc7e9a54527bf5
+    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
     body_sha256: 52ad16d9b119d4e5828cab15e65e649ce7539e04ec3528090cf8d38286f1a0e8
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: LiquefactionWorkflow.router
-    line: 311
+    line: 314
     kind: function
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: a7f7210cf704194107838d72709ebad973412cc1299d833be0dc7e9a54527bf5
+    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
     body_sha256: 60079031f10d394116eebaa26f5953b8312483132bab33b6cca6e6fd64ea43b8
   - path: src/digitalmodel/geotechnical/workflow.py
     symbol: GeotechnicalWorkflow.router
@@ -27033,7 +27033,7 @@ families:
     what: Dispatches the general geotechnical configuration route.
     relation: delegate
     module: geotechnical/workflow.py
-    file_sha256: ee838d04622365f90e15f7c29a5f1b8f1dc7c0487e619e5bab6c73e8b2ddf614
+    file_sha256: 20a7bc6edd4e4a1da1bff576138ef8dd20c973fb2f555ddcf73a03ff58259b67
     body_sha256: 4fc2bf956b6dc6df23d612e6e14a16b634c82809356cf70ae4d4a5d15449b8dd
   - path: src/digitalmodel/geotechnical/slope_stability.py
     symbol: analyze_profile
@@ -27129,12 +27129,12 @@ families:
     body_sha256: 2fdd2faace4d0846a10a42bbc7f8a8f42b8d50c6557d387bbdf530fb570d5fc4
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
-    line: 180
+    line: 183
     kind: function
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: a7f7210cf704194107838d72709ebad973412cc1299d833be0dc7e9a54527bf5
+    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
   identical_groups: []
   search_audit:

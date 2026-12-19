@@ -388,7 +388,7 @@ class ComponentClassifier:
         
         Args:
             column_name: Name of the column
-            data_sample: Optional data sample for analysis
+            data_sample: Not used; the type is read from the name (#4958)
             
         Returns:
             Tuple of (component_type, parameter_type, confidence_score)
@@ -437,7 +437,12 @@ class ComponentClassifier:
     
     def _classify_parameter(self, column_name: str, 
                            data_sample: Optional[pd.Series] = None) -> Tuple[ParameterType, float]:
-        """Classify parameter type from column name and data"""
+        """Classify parameter type from the column name and its unit.
+
+        ``data_sample`` is accepted for compatibility and not used: the size
+        of the values does not say whether a column is a force, a rotation or
+        a displacement, nor its axis (#4958). An unrecognised name is OTHER.
+        """
         best_match = ParameterType.OTHER
         best_confidence = 0.0
         
@@ -448,13 +453,6 @@ class ComponentClassifier:
             best_match = ParameterType(name)
             info = classify_quantity(column_name)
             best_confidence = 0.9 if info.unit is not None else 0.7
-        
-        # Data-based classification (if sample provided)
-        if data_sample is not None and len(data_sample) > 0:
-            data_confidence = self._classify_by_data_pattern(data_sample)
-            if data_confidence[1] > best_confidence * 0.8:  # Slight preference for pattern matching
-                best_match = data_confidence[0]
-                best_confidence = max(best_confidence, data_confidence[1] * 0.9)
         
         return best_match, best_confidence
     
@@ -469,35 +467,6 @@ class ComponentClassifier:
         if name is None or info.unit is None:
             return ParameterType.OTHER, 0.0
         return ParameterType(name), 0.8
-    
-    def _classify_by_data_pattern(self, data_sample: pd.Series) -> Tuple[ParameterType, float]:
-        """Classify parameter type based on data patterns"""
-        try:
-            numeric_data = pd.to_numeric(data_sample, errors='coerce').dropna()
-            if len(numeric_data) == 0:
-                return ParameterType.OTHER, 0.0
-            
-            data_range = numeric_data.max() - numeric_data.min()
-            data_mean = numeric_data.mean()
-            data_std = numeric_data.std()
-            
-            # Heuristics based on typical offshore engineering values
-            if 0 <= abs(data_mean) <= 360 and data_range <= 360:
-                # Likely rotation/heading in degrees
-                return ParameterType.ROTATION_Z, 0.6
-            
-            elif data_range > 1000 and abs(data_mean) > 100:
-                # Large values likely forces
-                return ParameterType.FORCE_Z, 0.5
-            
-            elif abs(data_mean) < 10 and data_std < 5:
-                # Small values likely displacements
-                return ParameterType.DISPLACEMENT_Z, 0.5
-            
-        except Exception as e:
-            self.logger.debug(f"Data pattern analysis failed: {e}")
-        
-        return ParameterType.OTHER, 0.0
     
     def classify_file(self, parse_result: Dict) -> List[ComponentInfo]:
         """

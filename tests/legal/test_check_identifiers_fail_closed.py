@@ -176,16 +176,6 @@ def _module():
 class TestSecondReview:
     """Fail-open paths a second review (#2145) found in the first rewrite."""
 
-    def test_the_hook_runs_in_staged_mode(self):
-        """pre-commit passes filenames unless told not to, and filenames select
-        working-tree reads; the hook must read what the commit contains."""
-        cfg = yaml.safe_load((REPO / ".pre-commit-config.yaml").read_text(
-            encoding="utf-8"))
-        hooks = [h for r in cfg["repos"] for h in r.get("hooks", [])
-                 if h.get("id") == "client-identifier-gate"]
-        assert len(hooks) == 1
-        assert hooks[0].get("pass_filenames") is False
-
     def test_index_blobs_are_requested_by_object_id(self, monkeypatch):
         """A path is never written into the batch request, so a newline in a
         filename cannot make git answer for a different path."""

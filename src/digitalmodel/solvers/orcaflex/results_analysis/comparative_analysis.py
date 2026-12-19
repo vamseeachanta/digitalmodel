@@ -38,6 +38,7 @@ class TestType(Enum):
 
 PREFERENCES = ("higher", "lower")
 NO_DIRECTION = "not evaluated: direction of preference not given"
+NO_PERCENTAGE = "percentage not evaluated: the reference mean is zero"
 MIN_CORRELATION_PAIRS = 3
 
 
@@ -59,7 +60,7 @@ class ComparisonResult:
     is_significant: bool
     confidence_level: float
     mean_difference: float
-    percent_difference: float
+    percent_difference: Optional[float]  # None when the reference mean is zero
     recommendation: str
     p_value_adjusted: Optional[float] = None
 
@@ -82,6 +83,15 @@ def cohens_d(sample_1: np.ndarray, sample_2: np.ndarray) -> Optional[float]:
     if pooled == 0:
         return None
     return float((a.mean() - b.mean()) / pooled)
+
+
+def percent_difference(mean_difference: float, reference_mean: float) -> Optional[float]:
+    """Difference as a percentage of ``|reference_mean|``, so its sign is the
+    sign of the difference. None when the reference mean is zero (#4958).
+    """
+    if reference_mean == 0:
+        return None
+    return float(mean_difference / abs(reference_mean) * 100)
 
 
 def holm_adjust(p_values: List[float]) -> List[float]:
@@ -115,7 +125,7 @@ class GroupComparisonResult:
     p_value: float
     is_significant: bool
     post_hoc_results: List[ComparisonResult]
-    effect_size: float
+    effect_size: Optional[float]  # eta squared; None when nothing varies
     confidence_level: float
 
 
@@ -399,7 +409,7 @@ class ComparativeAnalysisService:
                 
                 # Calculate differences
                 mean_diff = current_stats['mean'] - benchmark_stats['mean']
-                percent_diff = (mean_diff / benchmark_stats['mean']) * 100 if benchmark_stats['mean'] != 0 else 0
+                percent_diff = percent_difference(mean_diff, benchmark_stats['mean'])
                 
                 # Statistical significance test
                 stat, p_value = self._two_sample_t_test(current_values, benchmark_values, metric)
@@ -484,7 +494,7 @@ class ComparativeAnalysisService:
             
             # Calculate differences
             mean_diff = mean1 - mean2
-            percent_diff = (mean_diff / mean2) * 100 if mean2 != 0 else 0
+            percent_diff = percent_difference(mean_diff, mean2)
             
             results.append(ComparisonResult(
                 case_1=case1,
@@ -545,10 +555,11 @@ class ComparativeAnalysisService:
 
         is_significant = p_value < (1 - confidence_level)
         
-        # Calculate effect size (eta-squared approximation)
-        total_var = np.var(np.concatenate(values))
-        within_group_var = np.mean([np.var(group_data) for group_data in values])
-        effect_size = 1 - (within_group_var / total_var) if total_var != 0 else 0
+        # Eta squared, 1 - SS_within / SS_total; undefined when nothing varies
+        pooled = np.concatenate(values)
+        ss_total = np.sum((pooled - np.mean(pooled)) ** 2)
+        ss_within = sum(np.sum((g - np.mean(g)) ** 2) for g in values)
+        effect_size = float(1 - ss_within / ss_total) if ss_total > 0 else None
         
         # Post-hoc analysis if significant
         post_hoc_results = []
@@ -702,7 +713,7 @@ class ComparativeAnalysisService:
             return "very_weak"
     
     def _assess_performance(
-        self, percent_diff: float, effect_size: Optional[float],
+        self, percent_diff: Optional[float], effect_size: Optional[float],
         preference: Optional[str] = None,
     ) -> str:
         """Assess performance category based on differences.
@@ -710,8 +721,11 @@ class ComparativeAnalysisService:
         ``preference`` ('higher' or 'lower') says which direction is better.
         Without it the category names the direction only ('higher', 'lower',
         'significantly_higher', 'significantly_lower'). An undefined effect
-        size counts as no effect.
+        size counts as no effect. Without a percentage (zero reference mean)
+        the category is 'not_evaluated'.
         """
+        if percent_diff is None:
+            return "not_evaluated"
         es = abs(effect_size) if effect_size is not None else 0.0
         if preference is None:
             up, down = "higher", "lower"
@@ -751,7 +765,8 @@ class ComparativeAnalysisService:
         else:
             magnitude = "large" if abs(effect_size) > 0.8 else "moderate" if abs(effect_size) > 0.5 else "small"
         
-        return f"{case1} shows {magnitude} {direction} values than {case2} ({percent_diff:.1f}% difference)"
+        size = NO_PERCENTAGE if percent_diff is None else f"{percent_diff:.1f}% difference"
+        return f"{case1} shows {magnitude} {direction} values than {case2} ({size})"
     
     def _generate_comparison_recommendations(
         self,
@@ -891,6 +906,9 @@ class ComparativeAnalysisService:
         if not is_significant:
             return "Performance is statistically equivalent to benchmark"
         
+        if percent_diff is None:
+            return f"Statistically different from benchmark; {NO_PERCENTAGE}"
+        
         if abs(percent_diff) < 5:
             return "Minor difference from benchmark (within 5%)"
         
@@ -919,13 +937,16 @@ class ComparativeAnalysisService:
         significant_improvements = []
         significant_degradations = []
         no_direction = []
+        no_percentage = []
         
         for metric, results in benchmark_results.items():
             percent_diff = results['percent_difference']
             is_significant = results['statistical_test']['is_significant']
             preference = results.get('preference')
             
-            if is_significant and abs(percent_diff) > 5:
+            if is_significant and percent_diff is None:
+                no_percentage.append(metric)
+            elif is_significant and abs(percent_diff) > 5:
                 if preference is None:
                     no_direction.append(metric)
                 elif (percent_diff > 0) == (preference == "higher"):
@@ -939,7 +960,7 @@ class ComparativeAnalysisService:
         
         # Overall assessment: a metric that differs without a stated direction
         # cannot be counted as better or worse.
-        if no_direction:
+        if no_direction or no_percentage:
             overall = "not evaluated"
         elif better_count > worse_count:
             overall = "improved"
@@ -956,5 +977,6 @@ class ComparativeAnalysisService:
             'equivalent_metrics': equivalent_count,
             'significant_improvements': significant_improvements,
             'significant_degradations': significant_degradations,
-            'differing_metrics_without_direction': no_direction
+            'differing_metrics_without_direction': no_direction,
+            'differing_metrics_without_percentage': no_percentage
         }

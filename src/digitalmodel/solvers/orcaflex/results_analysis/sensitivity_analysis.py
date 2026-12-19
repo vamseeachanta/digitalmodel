@@ -39,6 +39,10 @@ OAT_P_VALUE_NOT_EVALUATED = (
 OAT_INTERVAL_NOT_EVALUATED = (
     "a range ratio has no sampling distribution here; confidence interval not computed"
 )
+OAT_CONFOUNDED = (
+    "no three cases change this parameter while the other parameters stay "
+    "constant; its effect cannot be separated from theirs"
+)
 
 
 class SensitivityMethod(Enum):
@@ -897,70 +901,80 @@ class SensitivityAnalysisService:
         response_metric: str,
         parameter_ranges: Dict[str, ParameterRange]
     ) -> List[SensitivityResult]:
-        """Perform one-at-a-time sensitivity analysis"""
+        """One-at-a-time sensitivity from cases where only one input changes.
+
+        For each parameter the cases are grouped by the values of the other
+        analysed parameters, and the largest group with at least three cases
+        in which this parameter varies is used. The index is the response
+        range over ``|median response|``, divided by the parameter range over
+        ``|nominal value|``. Without such a group the response range cannot
+        be attributed to one parameter, so the result is ``not_evaluated``.
+        A zero nominal value or median response leaves the index undefined
+        (``zero_base_parameter``, ``zero_base_response``).
+        """
         results = []
-        
-        # Use median as baseline
-        baseline_response = data[response_metric].median()
-        
-        for param in env_params:
-            if param not in data.columns or param not in parameter_ranges:
+        analysed = [p for p in env_params
+                    if p in data.columns and p in parameter_ranges]
+
+        for param in analysed:
+            rows = data[analysed + [response_metric]].dropna()
+            if len(rows) < 3 or rows[param].nunique() < 2:
                 continue
-            
-            param_range = parameter_ranges[param]
-            param_data = data[param].dropna()
-            
-            if len(param_data) < 3:
+
+            others = [p for p in analysed if p != param]
+            groups = [g for _, g in rows.groupby(others)] if others else [rows]
+            groups = [g for g in groups if len(g) >= 3 and g[param].nunique() > 1]
+
+            result = SensitivityResult(
+                parameter=param,
+                response=response_metric,
+                sensitivity_index=None,
+                confidence_interval=None,
+                p_value=None,
+                effect_size='undefined',
+                ranking=None,
+                method='one_at_a_time',
+                additional_metrics={
+                    'not_evaluated': {
+                        'p_value': OAT_P_VALUE_NOT_EVALUATED,
+                        'confidence_interval': OAT_INTERVAL_NOT_EVALUATED,
+                    },
+                },
+            )
+            results.append(result)
+            if not groups:
+                result.status = 'not_evaluated'
+                result.undefined_reason = OAT_CONFOUNDED
                 continue
-            
-            # Calculate sensitivity as response change per unit parameter change
-            param_min = param_data.min()
-            param_max = param_data.max()
-            
-            if param_max == param_min:
+
+            group = max(groups, key=len)
+            nominal = parameter_ranges[param].nominal_value
+            param_range = float(group[param].max() - group[param].min())
+            response_range = float(group[response_metric].max() - group[response_metric].min())
+            baseline_response = float(group[response_metric].median())
+            result.additional_metrics.update({
+                'parameter_range': param_range,
+                'response_range': response_range,
+                'baseline_response': baseline_response,
+                'sample_size': len(group),
+                'held_constant': {p: group[p].iloc[0] for p in others},
+            })
+            if nominal == 0 or baseline_response == 0:
+                result.status = 'undefined'
+                result.undefined_reason = (
+                    'zero_base_parameter' if nominal == 0 else 'zero_base_response')
                 continue
-            
-            # Estimate response at extremes (simplified linear relationship)
-            response_data = data.loc[~data[param].isna(), response_metric].dropna()
-            
-            if len(response_data) > 0:
-                response_min = response_data.min()
-                response_max = response_data.max()
-                
-                # Sensitivity index as normalized response range
-                param_range_norm = (param_max - param_min) / param_range.nominal_value
-                response_range_norm = (response_max - response_min) / baseline_response
-                
-                sensitivity_index = response_range_norm / param_range_norm if param_range_norm != 0 else 0
-                
-                effect_size = self._classify_effect_size(abs(sensitivity_index))
-                
-                result = SensitivityResult(
-                    parameter=param,
-                    response=response_metric,
-                    sensitivity_index=abs(sensitivity_index),
-                    confidence_interval=None,
-                    p_value=None,
-                    effect_size=effect_size,
-                    ranking=0,
-                    method='one_at_a_time',
-                    additional_metrics={
-                        'parameter_range': param_max - param_min,
-                        'response_range': response_max - response_min,
-                        'baseline_response': baseline_response,
-                        'not_evaluated': {
-                            'p_value': OAT_P_VALUE_NOT_EVALUATED,
-                            'confidence_interval': OAT_INTERVAL_NOT_EVALUATED,
-                        },
-                    }
-                )
-                results.append(result)
-        
-        # Sort and update rankings
-        results.sort(key=lambda x: x.sensitivity_index, reverse=True)
+
+            result.sensitivity_index = (
+                (response_range / abs(baseline_response)) / (param_range / abs(nominal)))
+            result.effect_size = self._classify_effect_size(result.sensitivity_index)
+
+        # Ranked results first; the others keep no rank
+        results.sort(key=lambda r: (r.sensitivity_index is None, -(r.sensitivity_index or 0.0)))
         for i, result in enumerate(results):
-            result.ranking = i + 1
-        
+            if result.sensitivity_index is not None:
+                result.ranking = i + 1
+
         return results
     
     def _generate_parameter_samples(
