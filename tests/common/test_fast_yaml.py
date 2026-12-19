@@ -21,6 +21,8 @@ TEXTS = {
     "unknown tag": "a: !unknown 1\n",
     "bare tag": "a: !\n",
     "question mark in a flow sequence": "a: [a?b]\n",
+    "question mark in an open flow sequence": "a: [1, 2\n  ? 3, 4]\n",
+    "question mark after a quoted bracket": "a: [']'\n  ? 3]\n",
     "comment against a block header": "a: |#\n  x\n",
     "comment against a folded header": "a: >-#\n  x\n",
     "comment against a directive": "%YAML 1.1# note\n---\na: 1\n",
@@ -53,3 +55,4 @@ def test_libyaml_is_used_when_available(monkeypatch):
         pytest.skip("PyYAML built without libyaml")
     monkeypatch.setattr(yaml, "safe_load", lambda stream: pytest.fail("Python parser used"))
     assert fast_yaml.safe_load("a: 1") == {"a": 1}
+    assert fast_yaml.safe_load("a:\n  ? Connection, x\n  : - [1, 2]\n") == {"a": {"Connection, x": [[1, 2]]}}

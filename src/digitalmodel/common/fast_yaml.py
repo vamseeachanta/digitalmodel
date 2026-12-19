@@ -22,16 +22,26 @@ _C_LOADER = getattr(yaml, "CSafeLoader", None)
 
 # Text with a match goes to the Python parser, whatever the context. The
 # form "! 'text'" is common in OrcaFlex files and safe.
-_FORMS = r"""[\t\x00?]|!(?! ['"])|[|>][-+0-9]*#|%TAG|%YAML[^\n]*#"""
+_FORMS = r"""[\t\x00]|!(?! ['"])|[|>][-+0-9]*#|%TAG|%YAML[^\n]*#"""
 _PARSERS_MAY_DIFFER = re.compile(_FORMS + "|\ufeff")
 _PARSERS_MAY_DIFFER_BYTES = re.compile(_FORMS.encode() + b"|\xef\xbb\xbf")
+
+# OrcaFlex writes long keys as "? key" at the start of a line. That is safe unless
+# a flow collection is still open there, so every line with a bracket must then be
+# one closed, flat, unquoted list. Any other "?" is a match.
+_QUESTION = r"""[^ \n] *\?|\?(?! )|^(?![^][{}"'#\n]*\[[^][{}"'#\n]*\] *$)[^][{}\n]*[][{}]"""
+_QUESTION_MAY_DIFFER = re.compile(_QUESTION, re.MULTILINE)
+_QUESTION_MAY_DIFFER_BYTES = re.compile(_QUESTION.encode(), re.MULTILINE)
 
 
 def _uses_libyaml(text: str | bytes) -> bool:
     if _C_LOADER is None:
         return False
-    pattern = _PARSERS_MAY_DIFFER_BYTES if isinstance(text, bytes) else _PARSERS_MAY_DIFFER
-    return pattern.search(text) is None
+    if isinstance(text, bytes):
+        forms, question, has_question = _PARSERS_MAY_DIFFER_BYTES, _QUESTION_MAY_DIFFER_BYTES, b"?" in text
+    else:
+        forms, question, has_question = _PARSERS_MAY_DIFFER, _QUESTION_MAY_DIFFER, "?" in text
+    return forms.search(text) is None and not (has_question and question.search(text))
 
 
 def safe_load(stream: str | bytes | IO) -> Any:
