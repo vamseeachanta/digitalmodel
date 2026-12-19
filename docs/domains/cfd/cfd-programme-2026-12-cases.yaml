@@ -124,7 +124,7 @@ cases:
     benchmark: Betts and Bokhari 2000, Ra 0.86e6; ERCOFTAC case 79; shipped as the buoyantCavity tutorial
     pass_criterion: Mid-height temperature profile within 5 % of the plate temperature difference and peak velocity
       within 10 % of the measured value; heat balance within 0.5 %; three-grid uncertainty stated
-    status: not run
+    status: 'run on M4, 18 Dec 2026, 0.32 h: temperature passes, peak velocity fails (21 to 24 % high), runs/ht-01-tall-cavity'
     first_ten_order: 1
   - id: HT-02
     case_class: conjugate_heat_transfer
@@ -163,7 +163,7 @@ cases:
     benchmark: 'Qu and Mudawar 2002: 21 slots 231 x 713 micrometres in copper, 100 and 200 W/cm2, Re 139 to 1 672'
     pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
-    status: not run
+    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +22 to +29 %; grid uncertainty 0.5 %; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04
@@ -244,7 +244,7 @@ cases:
     benchmark: IEA Annex 20 two-dimensional test case, laser velocity data, cfd-benchmarks.com
     pass_criterion: Velocity at the two measured sections within 10 % of the supply velocity at 80 % of the points;
       the turbulence model for rooms is chosen here
-    status: not run
+    status: 'run on M4, 18 Dec 2026, 2.8 h: standard k-epsilon passes with 90 % of points, the other three models fail, runs/ht-07-annex20-room'
     first_ten_order: 7
   - id: HT-08
     case_class: data_center
