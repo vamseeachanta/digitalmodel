@@ -16,7 +16,7 @@ basename: passing_ship
 passing_ship:
   moored_vessel: {length: 180.0, beam: 32.0, draft: 12.0, block_coefficient: 0.85}
   passing_vessel: {length: 200.0, beam: 35.0, draft: 14.0, block_coefficient: 0.80}
-  environment: {water_depth: 50.0}
+  environment: {water_density: 1025.0}   # infinite depth
   calculation: {stagger_distance: 0.0, lateral_separation: 50.0, passing_velocity: 5.0}
   output_dir: results
 ```
@@ -37,7 +37,7 @@ from digitalmodel.hydrodynamics.passing_ship import (
 
 moored = VesselConfig(length=180.0, beam=32.0, draft=12.0, block_coefficient=0.85)
 passing = VesselConfig(length=200.0, beam=35.0, draft=14.0, block_coefficient=0.80)
-calc = PassingShipCalculator(moored, passing, EnvironmentalConfig(water_depth=50.0))
+calc = PassingShipCalculator(moored, passing, EnvironmentalConfig())
 
 fth = generate_time_history(calc, speed_ms=5.0, separation_m=50.0, dt=10.0)
 print(fth.peak_sway)                 # N
