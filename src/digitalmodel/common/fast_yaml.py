@@ -44,6 +44,20 @@ def _uses_libyaml(text: str | bytes) -> bool:
     return forms.search(text) is None and not (has_question and question.search(text))
 
 
+def compose_all(text: str | bytes) -> list[yaml.Node | None]:
+    """Return the nodes of ``list(yaml.compose_all(text, yaml.SafeLoader))``.
+
+    Tags and values are the same. The node positions may not be: libyaml gives no
+    source buffer, so do not use this to quote a line.
+    """
+    if _uses_libyaml(text):
+        try:
+            return list(yaml.compose_all(text, Loader=_C_LOADER))
+        except yaml.YAMLError:
+            pass  # the Python parser decides, with its own message
+    return list(yaml.compose_all(text, Loader=yaml.SafeLoader))
+
+
 def safe_load(stream: str | bytes | IO) -> Any:
     """Return what ``yaml.safe_load(stream)`` returns, or raise what it raises."""
     if isinstance(stream, (str, bytes)):

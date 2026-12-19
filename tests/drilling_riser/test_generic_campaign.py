@@ -2,12 +2,14 @@
 # # Licensed under the MIT License. See LICENSE file for details.
 
 """Licence-free tests; temporary output uses the standard-library default."""
+import copy
+import functools
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import yaml
 
@@ -171,8 +173,11 @@ class GenericCampaignTests(unittest.TestCase):
         table = campaign.case_table(ROOT)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            for build in ('first', 'second'):
-                campaign.build_models(ROOT, root / build, table)
+            # The specification does not change between the 48 builds: parse it once.
+            specification = functools.lru_cache(campaign.read_spec)
+            with patch.object(campaign, 'read_spec', lambda folder: copy.deepcopy(specification(folder))):
+                for build in ('first', 'second'):
+                    campaign.build_models(ROOT, root / build, table)
             def hashes(folder):
                 return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                         for p in folder.rglob('*.yml')}

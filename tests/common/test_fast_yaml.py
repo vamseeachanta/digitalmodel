@@ -56,3 +56,23 @@ def test_libyaml_is_used_when_available(monkeypatch):
     monkeypatch.setattr(yaml, "safe_load", lambda stream: pytest.fail("Python parser used"))
     assert fast_yaml.safe_load("a: 1") == {"a": 1}
     assert fast_yaml.safe_load("a:\n  ? Connection, x\n  : - [1, 2]\n") == {"a": {"Connection, x": [[1, 2]]}}
+
+
+def shape(node):
+    if isinstance(node, yaml.MappingNode):
+        return node.tag, [(shape(key), shape(value)) for key, value in node.value]
+    if isinstance(node, yaml.SequenceNode):
+        return node.tag, [shape(item) for item in node.value]
+    return None if node is None else (node.tag, node.value)
+
+
+@pytest.mark.parametrize("text", TEXTS.values(), ids=TEXTS.keys())
+def test_same_nodes_or_same_error(text):
+    def ours(stream):
+        return [shape(node) for node in fast_yaml.compose_all(stream)]
+
+    def reference(stream):
+        return [shape(node) for node in yaml.compose_all(stream, Loader=yaml.SafeLoader)]
+
+    assert outcome(ours, text) == outcome(reference, text)
+    assert outcome(ours, text.encode()) == outcome(reference, text.encode())
