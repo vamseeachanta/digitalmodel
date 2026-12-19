@@ -124,6 +124,9 @@ class JumperConfig:
     # Lift dynamic factor of the job. No default: 1.3 is below DNVGL-ST-N001 (2016)
     # Table 16-1 for an offshore lift under 69 t.
     ddf: Optional[float] = None
+    # "onshore", "inshore" or "offshore": the Go/No-Go evaluation checks ddf against
+    # Table 16-1 at this location.
+    lift_location: Optional[str] = None
 
 
 KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
@@ -148,6 +151,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         kit3_wi_insul_kg=6134.0,
         kit4_wi_insul_kg=8730.0,
         ddf=1.3,  # Crane Configuration!C4
+        lift_location="offshore",  # subsea jumper set from a crane vessel
     ),
     "gom_tieback_plet_plem": JumperConfig(
         name="gom_tieback_plet_plem",
@@ -169,6 +173,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         crane_sz_radius_m=18.0,
         crane_dz_radius_m=12.0,
         ddf=1.3,  # Crane Configuration!C4
+        lift_location="offshore",  # subsea jumper set from a crane vessel
     ),
 }
 
