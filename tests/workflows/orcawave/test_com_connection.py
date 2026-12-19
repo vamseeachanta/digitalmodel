@@ -9,13 +9,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
+import pytest
+
 # Import from parent module
 from digitalmodel.workflows.mcp_server.orcawave.api.orcawave_com import OrcaWaveAPI, AnalysisType, VesselType, MeshStatistics
 
-# Patch target lives under the package; the old top-level 'api.' name stopped
-# existing when the tree moved (#1923). The MCP server tests are in
-# test_mcp_server_init.py, which stays in collect_ignore.
+# Patch targets live under the package; the old top-level 'api.' / 'core.'
+# names stopped existing when the tree moved (#1923).
 ORCAWAVE_COM = 'digitalmodel.workflows.mcp_server.orcawave.api.orcawave_com'
+MCP_SERVER = 'digitalmodel.workflows.mcp_server.orcawave.core.mcp_server'
 
 
 class TestOrcaWaveConnection(unittest.TestCase):
@@ -168,6 +170,46 @@ class TestOrcaWaveConnection(unittest.TestCase):
         self.assertEqual(VesselType.SEMI_SUBMERSIBLE.value, "SemiSubmersible")
 
 
+class TestMCPServer(unittest.TestCase):
+    """Test MCP server functionality"""
+    
+    @pytest.mark.xfail(
+        strict=True, raises=(TypeError, AttributeError),
+        reason="#4980: OrcaWaveMCPServer uses description= and on_startup, absent in fastmcp 2.x",
+    )
+    @patch(f'{MCP_SERVER}.OrcaWaveAPI')
+    def test_server_initialization(self, mock_api_class):
+        """Test MCP server initialization"""
+        from digitalmodel.workflows.mcp_server.orcawave.core.mcp_server import OrcaWaveMCPServer
+        
+        # Create server
+        server = OrcaWaveMCPServer()
+        
+        # Verify configuration loaded
+        self.assertEqual(server.config.server.name, "orcawave-mcp-server")
+        self.assertEqual(server.config.server.port, 3100)
+        
+        # Verify API initialized
+        mock_api_class.assert_called_once()
+    
+    @pytest.mark.xfail(
+        strict=True, raises=(TypeError, AttributeError),
+        reason="#4980: OrcaWaveMCPServer uses description= and on_startup, absent in fastmcp 2.x",
+    )
+    @patch(f'{MCP_SERVER}.OrcaWaveAPI')
+    def test_server_tools_registered(self, mock_api_class):
+        """Test that MCP tools are registered"""
+        from digitalmodel.workflows.mcp_server.orcawave.core.mcp_server import OrcaWaveMCPServer
+        
+        server = OrcaWaveMCPServer()
+        
+        # Check tools are registered
+        # Note: FastMCP stores tools internally
+        # This is a simplified check
+        self.assertIsNotNone(server.mcp)
+        self.assertEqual(server.config.server.name, "orcawave-mcp-server")
+
+
 def run_tests():
     """Run all tests"""
     # Create test suite
@@ -176,6 +218,7 @@ def run_tests():
     
     # Add tests
     suite.addTests(loader.loadTestsFromTestCase(TestOrcaWaveConnection))
+    suite.addTests(loader.loadTestsFromTestCase(TestMCPServer))
     
     # Run tests
     runner = unittest.TextTestRunner(verbosity=2)

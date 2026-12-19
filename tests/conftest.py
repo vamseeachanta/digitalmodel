@@ -162,12 +162,9 @@ collect_ignore = [
     str(_tests_dir / "subsea/pipeline/test_on_bottom_stability.py"),
     # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
     # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
-    # collection time. test_com_connection.py is collected; its server tests
-    # were split into test_mcp_server_init.py, below.
+    # collection time. test_com_connection.py is collected again; its two
+    # server-construction tests are strict xfails citing #4980.
     #
-    # Both tests fail constructing OrcaWaveMCPServer: core/mcp_server.py passes
-    # description= and uses on_startup, neither of which fastmcp 2.x has.
-    str(_tests_dir / "workflows/orcawave/test_mcp_server_init.py"),
     # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
     # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.
     str(_tests_dir / "workflows/orcawave/test_end_to_end.py"),
