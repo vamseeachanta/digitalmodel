@@ -28,7 +28,7 @@ from .formulations import (
     calculate_sway_force_infinite as sway_force_infinite, 
     calculate_yaw_moment_infinite as yaw_moment_infinite,
     finite_depth_correction, calculate_forces_with_depth,
-    FINITE_DEPTH_CORRECTION_STATUS,
+    FINITE_DEPTH_CORRECTION_STATUS, require_placeholder_accepted,
 )
 
 logger = logging.getLogger(__name__)
@@ -409,11 +409,11 @@ class PassingShipCalculator:
         stagger: float,
         velocity: float
     ) -> Dict[str, float]:
-        """Calculate forces with finite water depth corrections."""
-        # Get infinite depth forces first
-        forces_inf = self._calculate_infinite_depth(separation, stagger, velocity)
-        
-        # Apply finite depth corrections
+        """Calculate forces with the placeholder finite-depth factor.
+
+        Raises NotImplementedError unless the calculation settings accept the
+        placeholder (PS-04).
+        """
         h = self.environment.water_depth
         max_draft = max(self.moored_vessel.draft, self.passing_vessel.draft)
         if h <= max_draft:
@@ -421,27 +421,32 @@ class PassingShipCalculator:
                 f"water depth {h} m does not exceed the deepest draft "
                 f"{max_draft} m; a grounded hull is outside the force model"
             )
+        require_placeholder_accepted(
+            self.calculation_config.accept_placeholder_depth_factor,
+            "CalculationConfig.accept_placeholder_depth_factor",
+        )
         logger.warning(
             "Finite-depth factor is an uncited placeholder (status %s); "
             "forces at h=%s m are not a qualified finite-depth prediction",
             FINITE_DEPTH_CORRECTION_STATUS, h,
         )
+        forces_inf = self._calculate_infinite_depth(separation, stagger, velocity)
         T_avg = (self.moored_vessel.draft + self.passing_vessel.draft) / 2
         
         # Calculate correction factors for each force component
         surge_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='surge'
+            y=separation, mode='surge', accept_placeholder=True
         )
         
         sway_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='sway'
+            y=separation, mode='sway', accept_placeholder=True
         )
         
         yaw_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='yaw'
+            y=separation, mode='yaw', accept_placeholder=True
         )
         
         # Apply corrections

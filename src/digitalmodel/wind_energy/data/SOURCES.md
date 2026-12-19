@@ -61,6 +61,73 @@ Installation in the same basis (all read 19 Dec 2026):
 The raw NDBC download is collected with the NDBC client in the worldenergydata
 repository (`worldenergydata.metocean.ndbc`) or directly from the URL above.
 
+## Multi-year wind record of buoy 44008 (`isd_992790_44008_hourly.csv.gz`)
+
+- Source: NOAA Integrated Surface Database (ISD), station 992790-99999,
+  "NANTUCKET 54NM SOUTHEAST OF NANTUCKET" (the WMO number of NDBC 44008;
+  `isd-history.csv` position 40.500 N 69.430 W), yearly files
+  `https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz`
+  (NOAA Open Data Dissemination on AWS). Read 19 Dec 2026. United States
+  Government work, public domain (https://www.weather.gov/disclaimer).
+- Processing: `scripts/data/wind_isd_44008_hourly.py` (position within 0.1
+  degree of 40.50 N 69.43 W; ISD quality codes 1 and 9 kept, the only codes
+  present for wind; calm records kept as 0 m/s without a direction; the valid
+  record nearest each top of hour within 30 minutes; calendar years with at
+  least 70% of hours recorded). The output is byte-reproducible (gzip time
+  stamp 0).
+- Addresses tried first and not readable from the session that built the
+  file: `www.ndbc.noaa.gov` (historical stdmet files and the station history),
+  `dods.ndbc.noaa.gov`, the NOAA ERDDAP `cwwcNDBCMet` dataset on
+  `coastwatch.pfeg.noaa.gov`, `polarwatch.noaa.gov`, `upwell.pfeg.noaa.gov` and
+  `erddap.riddc.brown.edu`, `www.ncei.noaa.gov`; the S3 bucket `noaa-ndbc-pds`
+  does not exist.
+- Resolution: the ISD buoy record carries speed in whole m/s and direction in
+  10 degree steps. Rounding the 2023 NDBC year the same way changes the
+  reference net capacity factor from 46.36% to 46.52% and the Gaussian wake
+  loss from 5.58% to 5.69% (`examples/wind_energy/fixed_bottom_multiyear_checks.json`).
+- Not established: the anemometer height and hull of 1984 to 2008 (the NDBC
+  station history was not readable); the basis uses the 3.8 m of the 2023
+  case and reports 5.0 m as a sensitivity. The averaging period of the ISD
+  buoy wind is not stated in the record.
+- Consistency: the record mean at the anemometer, 6.583 m/s, is 1.6% above the
+  NDBC climatic summary 1982 to 2008 mean of 6.48 m/s that sets the long-term
+  factor of the reference case.
+- No waves: the wave columns are empty. Foundation and installation keep the
+  2023 NDBC year.
+
+| Year | Hours with wind | Share of year | Calm hours | Used |
+|---|---|---|---|---|
+| 1982 | 495 | 5.7% | 2 | no |
+| 1983 | 5,573 | 63.6% | 141 | no |
+| 1984 | 8,055 | 91.7% | 200 | yes |
+| 1985 | 7,279 | 83.1% | 173 | yes |
+| 1986 | 6,380 | 72.8% | 268 | yes |
+| 1987 | 6,765 | 77.2% | 249 | yes |
+| 1988 | 7,961 | 90.6% | 175 | yes |
+| 1989 | 8,281 | 94.5% | 174 | yes |
+| 1990 | 8,464 | 96.6% | 220 | yes |
+| 1991 | 8,324 | 95.0% | 203 | yes |
+| 1992 | 8,041 | 91.5% | 146 | yes |
+| 1993 | 5,965 | 68.1% | 96 | no |
+| 1994 | 6,237 | 71.2% | 134 | yes |
+| 1995 | 7,170 | 81.8% | 186 | yes |
+| 1996 | 4,611 | 52.5% | 154 | no |
+| 1997 | 4,335 | 49.5% | 154 | no |
+| 1998 | 6,786 | 77.5% | 149 | yes |
+| 1999 | 8,228 | 93.9% | 85 | yes |
+| 2000 | 7,057 | 80.3% | 150 | yes |
+| 2001 | 1,177 | 13.4% | 45 | no |
+| 2002 | 8,543 | 97.5% | 42 | yes |
+| 2003 | 7,392 | 84.4% | 196 | yes |
+| 2004 | 8,388 | 95.5% | 79 | yes |
+| 2005 to 2007 | no ISD file | - | - | no |
+| 2008 | 7,355 | 83.7% | 113 | yes |
+| 2009 to 2017 | no ISD file | - | - | no |
+| 2018 | 0 (wind field empty) | 0.0% | 0 | no |
+
+Table: completeness of the ISD wind record of station 992790 by calendar year;
+18 years used, 136,706 hours.
+
 ## Lillgrund measured row power (wake check, #5199)
 
 - Farm: Lillgrund, 48 Siemens SWT-2.3-93 turbines (92.6 m rotor, 65 m hub),
