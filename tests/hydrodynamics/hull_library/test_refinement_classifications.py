@@ -208,7 +208,9 @@ def test_classified_family_allows_clamped_identity(
     (member,) = generate_mesh_family(source, factors=[factor])
     for field in ("vertices", "panels", "normals", "panel_areas", "panel_centers"):
         np.testing.assert_array_equal(getattr(member.mesh, field), getattr(source, field))
-    assert member.mesh.metadata == {**before, "density_factor": factor}
+    # HL-19: the metadata holds the ratio as built, and no panel was removed.
+    assert member.mesh.metadata == {**before, "density_factor": 1.0}
+    assert member.panel_ratio == 1.0
     assert member.mesh.format_origin == source.format_origin
     assert member.mesh.symmetry_plane == source.symmetry_plane
     assert member.mesh.reference_point == source.reference_point

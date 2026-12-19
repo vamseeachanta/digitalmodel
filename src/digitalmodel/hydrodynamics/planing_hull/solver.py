@@ -25,7 +25,7 @@ RAO extraction: FFT over steady-state window (after 3 wave periods).
 
 import math
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 import numpy as np
 
@@ -62,6 +62,8 @@ class PlaningRAO:
         Pitch phase relative to wave crest [rad].
     second_harmonic_heave : float
         2nd-harmonic heave amplitude / wave_amplitude [-].
+    assumptions : tuple of str
+        Values that the solver estimated or fixed, because no input gave them.
     """
 
     heave_rao: float
@@ -69,6 +71,7 @@ class PlaningRAO:
     heave_phase: float
     pitch_phase: float
     second_harmonic_heave: float
+    assumptions: Tuple[str, ...] = ()
 
 
 # ---------------------------------------------------------------------------
@@ -94,6 +97,12 @@ class PlaningMotionSolver:
         Water density [kg/m^3]. Default 1025.
     damping_fraction : float
         Fraction of critical damping added as radiation damping. Default 0.1.
+    mass_kg, iyy_kg_m2 : float, optional
+        Displacement mass and pitch inertia about the LCG. An omitted value is
+        estimated from the hull dimensions and named in ``assumptions`` (PS-15).
+
+    The restoring terms are hydrostatic: planing lift and its change with speed
+    are not modelled.
     """
 
     def __init__(
@@ -103,7 +112,12 @@ class PlaningMotionSolver:
         n_strips: int = 20,
         rho: float = RHO_WATER,
         damping_fraction: float = 0.10,
+        mass_kg: Optional[float] = None,
+        iyy_kg_m2: Optional[float] = None,
     ) -> None:
+        for name, value in (("mass_kg", mass_kg), ("iyy_kg_m2", iyy_kg_m2)):
+            if value is not None and not (math.isfinite(value) and value > 0):
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
         self.geometry = geometry
         self.dt = dt
         self.rho = rho
@@ -111,8 +125,19 @@ class PlaningMotionSolver:
         self.strip_model = PlaningStripModel(geometry, n_strips=n_strips, rho=rho)
 
         # Hull inertia parameters (Fridsma-style: uniform mass distribution)
-        self._mass = self._estimate_mass()
-        self._iyy = self._estimate_iyy()
+        self._mass = self._estimate_mass() if mass_kg is None else mass_kg
+        self._iyy = self._estimate_iyy() if iyy_kg_m2 is None else iyy_kg_m2
+
+        notes = [
+            "waterplane area coefficient 0.75",
+            f"damping {damping_fraction:g} of critical in heave and pitch",
+            "hydrostatic restoring; no speed-dependent planing lift",
+        ]
+        if mass_kg is None:
+            notes.append(f"mass {self._mass:.6g} kg from a 0.6-filled wedge")
+        if iyy_kg_m2 is None:
+            notes.append(f"pitch inertia {self._iyy:.6g} kg m2 from k_yy = 0.25 L")
+        self.assumptions: Tuple[str, ...] = tuple(notes)
 
     # ------------------------------------------------------------------
     # Mass / inertia estimates
@@ -164,7 +189,7 @@ class PlaningMotionSolver:
 
         return a33, a55
 
-    def _restoring_coefficients(self, speed: float) -> Tuple[float, float, float, float]:
+    def _restoring_coefficients(self) -> Tuple[float, float, float, float]:
         """
         Linearised heave restoring (C33) and pitch restoring (C55).
 
@@ -172,7 +197,7 @@ class PlaningMotionSolver:
             C33 = rho * g * Awp
             Awp ≈ L * B * Cwp  (waterplane area coefficient ~0.75 for planing)
 
-        Pitch restoring: planing lift curve slope + buoyancy metacentric
+        Pitch restoring: buoyancy metacentric
             C55 = rho * g * V * GM_L  where GM_L ≈ (L^2/12) for uniform
             Simplified: C55 = rho*g*Awp * (L^2/12)
 
@@ -332,7 +357,7 @@ class PlaningMotionSolver:
         wave_amp = wave_steepness / k if k > 0.0 else 0.0
 
         a33, a55 = self._total_added_mass()
-        c33, c55, b33, b55 = self._restoring_coefficients(speed)
+        c33, c55, b33, b55 = self._restoring_coefficients()
         m_eff3 = self._mass + a33
         m_eff5 = self._iyy + a55
 
@@ -372,6 +397,33 @@ class PlaningMotionSolver:
 # High-level entry point
 # ---------------------------------------------------------------------------
 
+def _whole_periods(n_samples: int, dt: float, omega_e: float) -> float:
+    """Length [s] of the whole encounter periods that n_samples steps cover."""
+    period = 2.0 * math.pi / omega_e
+    return math.floor(n_samples * dt / period) * period
+
+
+def _harmonics(
+    t: np.ndarray, y: np.ndarray, omega_e: float
+) -> Tuple[Tuple[float, float], Tuple[float, float]]:
+    """Amplitude and phase of y at omega_e and 2 omega_e.
+
+    Least-squares fit of y = c + sum_n (a_n cos(n w t) + b_n sin(n w t)), n = 1, 2.
+    With A_n = sqrt(a_n^2 + b_n^2) and phi_n = atan2(-b_n, a_n) each term is
+    A_n cos(n w t + phi_n). The fit is made at the encounter frequency itself, so
+    it has no leakage between FFT bins (PS-15). The wave crest is at x = 0 at
+    t = 0, so the phase is relative to the crest.
+    """
+    columns = [np.ones_like(t)]
+    for n in (1, 2):
+        columns += [np.cos(n * omega_e * t), np.sin(n * omega_e * t)]
+    _, a1, b1, a2, b2 = np.linalg.lstsq(np.column_stack(columns), y, rcond=None)[0]
+    return (
+        (math.hypot(a1, b1), math.atan2(-b1, a1)),
+        (math.hypot(a2, b2), math.atan2(-b2, a2)),
+    )
+
+
 def compute_rao(
     geometry: PlaningHullGeometry,
     speed: float,
@@ -380,13 +432,16 @@ def compute_rao(
     n_strips: int = 20,
     dt: float = 0.005,
     n_periods: int = 10,
+    mass_kg: Optional[float] = None,
+    iyy_kg_m2: Optional[float] = None,
 ) -> PlaningRAO:
     """
     Compute heave and pitch RAOs for a planing hull in regular head seas.
 
     Runs the RK4 solver for n_periods wave periods. The first 3 periods are
-    discarded as transient; amplitudes and phases are extracted via FFT
-    over the remaining window.
+    discarded as transient. Amplitudes and phases come from a least-squares
+    harmonic fit at the encounter frequency over whole encounter periods of the
+    remaining window; see ``_harmonics``.
 
     Parameters
     ----------
@@ -404,14 +459,21 @@ def compute_rao(
         RK4 time step [s]. Default 0.005.
     n_periods : int
         Number of wave periods to integrate. Default 10.
+    mass_kg, iyy_kg_m2 : float, optional
+        Displacement mass and pitch inertia; estimated when omitted.
 
     Returns
     -------
     PlaningRAO
-        RAO amplitudes and phase angles.
+        RAO amplitudes and phase angles. ``assumptions`` names each value that
+        was estimated or fixed.
     """
     _validate_rao_inputs(
         speed, wave_freq, wave_steepness, n_strips, dt, n_periods
+    )
+
+    solver = PlaningMotionSolver(
+        geometry, dt=dt, n_strips=n_strips, mass_kg=mass_kg, iyy_kg_m2=iyy_kg_m2
     )
 
     # Handle zero steepness: trivial zero-response solution
@@ -422,6 +484,7 @@ def compute_rao(
             heave_phase=0.0,
             pitch_phase=0.0,
             second_harmonic_heave=0.0,
+            assumptions=solver.assumptions,
         )
 
     k = wave_freq * wave_freq / G
@@ -430,7 +493,6 @@ def compute_rao(
 
     t_total = n_periods * wave_period
 
-    solver = PlaningMotionSolver(geometry, dt=dt, n_strips=n_strips)
     t_arr, heave_arr, pitch_arr = solver.integrate(
         speed=speed,
         wave_freq=wave_freq,
@@ -443,31 +505,22 @@ def compute_rao(
     heave_ss = heave_arr[n_skip:]
     pitch_ss = pitch_arr[n_skip:]
 
-    if len(heave_ss) < 4:
+    omega_e = wave_freq + k * speed  # encounter frequency [rad/s]
+    samples = int(round(_whole_periods(len(heave_ss), dt, omega_e) / dt))
+    if samples < 5:
         # A zero RAO here would be indistinguishable from a computed
         # response (PS-13); the window is reported as not evaluated.
         raise ValueError(
-            f"steady-state window has {len(heave_ss)} samples (< 4) after "
-            f"discarding 3 transient periods; increase n_periods or reduce dt"
+            f"steady-state window has {len(heave_ss)} samples, {samples} of them in "
+            "whole encounter periods (< 5), after discarding 3 transient periods; "
+            "increase n_periods or reduce dt"
         )
 
-    # FFT-based amplitude and phase extraction
-    n = len(heave_ss)
-    freqs = np.fft.rfftfreq(n, d=dt)
-    omega_e = wave_freq + k * speed  # encounter frequency [rad/s]
-
-    heave_fft = np.fft.rfft(heave_ss)
-    pitch_fft = np.fft.rfft(pitch_ss)
-
-    idx1 = _nearest_freq_index(freqs, omega_e / (2.0 * math.pi))
-    idx2 = _nearest_freq_index(freqs, 2.0 * omega_e / (2.0 * math.pi))
-
-    heave_amp1 = 2.0 * abs(heave_fft[idx1]) / n
-    pitch_amp1 = 2.0 * abs(pitch_fft[idx1]) / n
-    heave_amp2 = 2.0 * abs(heave_fft[idx2]) / n
-
-    heave_phase = float(np.angle(heave_fft[idx1]))
-    pitch_phase = float(np.angle(pitch_fft[idx1]))
+    t_ss = t_arr[n_skip:][:samples]
+    (heave_amp1, heave_phase), (heave_amp2, _) = _harmonics(
+        t_ss, heave_ss[:samples], omega_e
+    )
+    (pitch_amp1, pitch_phase), _ = _harmonics(t_ss, pitch_ss[:samples], omega_e)
 
     # Non-dimensionalise
     heave_rao = heave_amp1 / wave_amp
@@ -523,11 +576,3 @@ def _validate_rao_inputs(
         raise ValueError(
             f"n_periods must exceed the 3 discarded transient periods, got {n_periods}"
         )
-
-
-def _nearest_freq_index(freqs: np.ndarray, target_hz: float) -> int:
-    """Return index of frequency array entry closest to target_hz."""
-    if len(freqs) == 0:
-        return 0
-    idx = int(np.argmin(np.abs(freqs - target_hz)))
-    return max(0, min(idx, len(freqs) - 1))

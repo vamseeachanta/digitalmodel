@@ -1,0 +1,1 @@
+- The 12 first-generation calculation reports now show their scope, design basis and worked steps in YAML and HTML (#5276). The examples correct the high-cycle allowable stress and deterministic oil recovery and flag the withdrawn scour depths.

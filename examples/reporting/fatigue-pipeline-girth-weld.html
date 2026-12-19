@@ -74,6 +74,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -125,9 +126,33 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Check whether the pipeline girth weld can sustain 20 years of wave loading with a design fatigue factor of 3.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Local stress ranges and Miner damage for all ten histogram bins</li>
+    <li>Factored damage and minimum fatigue life</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Weld repair, crack growth and loss of cathodic protection</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The supplied histogram represents the full design life. The Weibull parameters do not define a second load case.</li>
+  </ul>
+</div>
 
-
-
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-C203 (October 2011), Table 2-2, class D</li>
+    <li>DNV-OS-F101, design fatigue factor of 3 for this example</li>
+  </ul>
+  <p><strong>Design Life:</strong> 20 years</p>
+  <p><strong>Environment:</strong> Seawater with cathodic protection</p>
+</div>
 
 <div class="card">
   <h2>Inputs</h2>
@@ -231,7 +256,35 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
   </div>
 </div>
 
-
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Convert nominal ranges to local weld stresses</h3>
+    <div class="calc-detail">The ten bins contain 95238000 cycles. Multiplying each range by SCF = 1.5
+takes the 50 MPa and 60 MPa bins to 75 MPa and 90 MPa respectively.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Evaluate endurance on each side of the class D knee</h3>
+    <div class="calc-detail">Below the 83.43 MPa knee, N(75) = 10^15.606 / 75^5 = 1700958 cycles.
+Above the knee, N(90) = 10^11.764 / 90^3 = 796659 cycles.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 (October 2011), Table 2-2</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Sum the cycle ratios</h3>
+    <div class="calc-detail">The two bins contribute 2000000 / 1700958 ≈ 1.176 and 800000 / 796659 ≈ 1.004.
+Summing n/N over all ten bins with unrounded endurance gives D = 4.920824 ≈ 4.921.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Check the damage and life limits</h3>
+    <div class="calc-detail">Factored damage = 3 × 4.920824 ≈ 14.76, above the limit of 1.0.
+Life = 20 / 4.920824 ≈ 4.06 years, below the required 20 × 3 = 60 years.
+The weld fails both forms of the fatigue check.
+</div>
+  </div>
+</div>
 
 <div class="card">
   <h2>Outputs</h2>
@@ -260,7 +313,7 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
         <td>4.06</td>
         <td>years</td>
         <td><span class="badge badge-fail">FAIL</span></td>
-        <td>—</td>
+        <td>≥ 60.0</td>
       </tr>
       <tr>
         <td><strong>Minimum Required Life</strong></td>
