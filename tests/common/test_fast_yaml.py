@@ -50,11 +50,22 @@ def test_same_data_or_same_error(text, tmp_path):
         assert outcome(fast_yaml.safe_load, ours) == outcome(yaml.safe_load, theirs)
 
 
+@pytest.mark.parametrize("text", TEXTS.values(), ids=TEXTS.keys())
+def test_same_documents_or_same_error(text):
+    def reference(stream):
+        return list(yaml.safe_load_all(stream))
+
+    assert outcome(fast_yaml.safe_load_all, text) == outcome(reference, text)
+    assert outcome(fast_yaml.safe_load_all, text.encode()) == outcome(reference, text.encode())
+
+
 def test_libyaml_is_used_when_available(monkeypatch):
     if not yaml.__with_libyaml__:
         pytest.skip("PyYAML built without libyaml")
     monkeypatch.setattr(yaml, "safe_load", lambda stream: pytest.fail("Python parser used"))
+    monkeypatch.setattr(yaml, "safe_load_all", lambda stream: pytest.fail("Python parser used"))
     assert fast_yaml.safe_load("a: 1") == {"a": 1}
+    assert fast_yaml.safe_load_all("a: 1\n---\nb: 2\n") == [{"a": 1}, {"b": 2}]
     assert fast_yaml.safe_load("a:\n  ? Connection, x\n  : - [1, 2]\n") == {"a": {"Connection, x": [[1, 2]]}}
 
 

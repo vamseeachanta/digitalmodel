@@ -1,11 +1,13 @@
 """Group comparison module for mooring analysis."""
 
 from pathlib import Path
-from typing import Dict, List
+from typing import Callable, Dict, List, Optional
 import re
 import logging
 
-from .models import GroupComparison, GroupStatistics, AnalysisResults
+import numpy as np
+
+from .models import AnalysisResults
 
 logger = logging.getLogger(__name__)
 
@@ -62,56 +64,83 @@ class GroupComparator:
     
     def compare_metrics(self, group_results: Dict[str, List[AnalysisResults]]) -> Dict:
         """Compare metrics across groups.
-        
+
         Args:
             group_results: Results organized by group
-            
+
         Returns:
-            Comparison metrics
+            Per group, over the runs that carry each analysis:
+
+            - ``num_runs``: number of runs
+            - ``avg_convergence``: mean of ``PretensionMetrics.mean_convergence`` (-)
+            - ``max_stiffness``: largest diagonal translational stiffness (kN/m)
+            - ``max_fender_utilization``: largest utilisation of a rated fender (%)
+            - ``unrated_fenders``: fenders without a design capacity, over all runs
+
+            A metric that no run supplies, or that is not finite, is ``None``.
         """
-        # Placeholder implementation
         comparison = {}
-        
         for group_name, results in group_results.items():
-            # Extract metrics from results
+            fenders = [r.fender_metrics for r in results if r.fender_metrics is not None]
+            utilizations = [u for f in fenders for u in f.utilization_rates.values()]
             comparison[group_name] = {
                 'num_runs': len(results),
-                'avg_convergence': 0.0,  # To be calculated
-                'max_stiffness': 0.0,  # To be calculated
+                'avg_convergence': _finite_or_none(np.mean, [
+                    r.pretension_metrics.mean_convergence
+                    for r in results if r.pretension_metrics is not None
+                ]),
+                'max_stiffness': _finite_or_none(np.max, [
+                    k for r in results if r.stiffness_metrics is not None
+                    for k in np.diag(r.stiffness_metrics.stiffness_matrix.translational)
+                ]),
+                'max_fender_utilization': _finite_or_none(
+                    np.max, [u for u in utilizations if not np.isnan(u)]
+                ),
+                'unrated_fenders': sum(1 for u in utilizations if np.isnan(u)),
             }
-        
         return comparison
-    
+
     def rank_configurations(self, comparison: Dict) -> Dict[str, List[str]]:
-        """Rank configurations by performance.
-        
+        """Order groups by each metric of :meth:`compare_metrics`.
+
+        The order is arithmetic, not an engineering acceptance: convergence and
+        stiffness run from high to low, fender utilisation from low to high. A
+        group without the metric is left out, and so is a group with an unrated
+        fender from the fender order, because its largest utilisation is unknown.
+
         Args:
             comparison: Comparison metrics
-            
+
         Returns:
-            Rankings by metric
+            Group names in order, by metric
         """
-        # Placeholder implementation
-        rankings = {
-            'convergence': [],
-            'stiffness': [],
-            'fender_utilization': []
+        def order(metric: str, descending: bool, groups: Dict) -> List[str]:
+            known = [g for g, m in groups.items() if m[metric] is not None]
+            return sorted(known, key=lambda g: groups[g][metric], reverse=descending)
+
+        rated = {g: m for g, m in comparison.items() if not m['unrated_fenders']}
+        return {
+            'convergence': order('avg_convergence', True, comparison),
+            'stiffness': order('max_stiffness', True, comparison),
+            'fender_utilization': order('max_fender_utilization', False, rated),
         }
-        
-        return rankings
-    
+
     def identify_trends(self, comparison: Dict) -> List[str]:
-        """Identify trends across groups.
-        
-        Args:
-            comparison: Comparison metrics
-            
-        Returns:
-            List of identified trends
+        """Identify trends across groups (not implemented).
+
+        Raises:
+            NotImplementedError: Always. No trend is calculated, so any returned
+                text would be invented (#1630).
         """
-        trends = []
-        
-        # Placeholder trend identification
-        trends.append("Placeholder trend analysis")
-        
-        return trends
+        raise NotImplementedError(
+            "GroupComparator.identify_trends is not implemented: no trend is "
+            "calculated from the comparison. See issue #1630."
+        )
+
+
+def _finite_or_none(reduce: Callable, values: List[float]) -> Optional[float]:
+    """``reduce(values)``, or None when there is no value or it is not finite."""
+    if not values:
+        return None
+    result = float(reduce(values))
+    return result if np.isfinite(result) else None
