@@ -1,0 +1,436 @@
+"""Regular-wave kinematics: linear (Airy) and stream function, Doppler shift, selection chart.
+
+Coordinates: ``z`` is measured upward from still water level (seabed at
+``z = -d``). ``theta = k x - omega t`` is the phase; the crest is at
+``theta = 0`` and the wave travels in +x. All kinematics are horizontal
+particle velocity ``u`` and local acceleration ``du/dt`` at a fixed point,
+in the frame of the current (the current is added in :mod:`.loads`).
+
+* Airy: closed form, with Wheeler stretching above still water level.
+* Stream function: Fourier approximation of the steady nonlinear wave
+  (Fenton 1988), order ``N``, solved by Newton iteration with height
+  stepping. It is used for both the Stokes 5th and stream-function regions of
+  the selection chart: it converges to the exact steady wave that the Stokes
+  5th-order expansion approximates. A separate Stokes 5th expansion is not
+  implemented.
+* Doppler shift: the period seen in the frame moving with the in-line
+  current (API RP 2A-WSD apparent period ``T_app``).
+
+The dispersion solver is the repository's shared one
+(:func:`digitalmodel.subsea.pipeline.free_span.wave_velocity.solve_dispersion`).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Callable
+
+import numpy as np
+
+from digitalmodel.subsea.pipeline.free_span.wave_velocity import _G as G
+from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
+
+__all__ = [
+    "G", "AiryWave", "StreamFunctionWave", "TheoryChoice", "apparent_period",
+    "breaking_height", "effective_inline_current", "select_theory", "wave_number",
+    "make_wave",
+]
+
+
+def _positive(value: float, name: str) -> float:
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be finite and > 0")
+    return value
+
+
+def wave_number(period: float, depth: float) -> float:
+    """Linear-dispersion wave number k (1/m) for ``omega^2 = g k tanh(k d)``."""
+    omega = 2.0 * math.pi / _positive(period, "period")
+    k = float(solve_dispersion(np.array([omega]), _positive(depth, "depth"), tol=1e-13, max_iter=100)[0])
+    return k
+
+
+# --------------------------------------------------------------------- Doppler
+def effective_inline_current(current: Callable[[float], float], k: float, depth: float, n: int = 96) -> float:
+    """API RP 2A-WSD effective in-line current for the Doppler shift.
+
+    ``V_I = 2k / sinh(2kd) * integral_{-d}^{0} U(z) cosh(2k(z + d)) dz``.
+    ``current(s)`` is the speed at depth ``s`` below still water (``s = -z``).
+    Equals ``U`` for a uniform current.
+    """
+    depth = _positive(depth, "depth")
+    x, w = np.polynomial.legendre.leggauss(n)
+    h = 0.5 * depth * (x + 1.0)  # height above seabed
+    u = np.array([current(depth - hh) for hh in h])
+    kd2 = 2.0 * k * depth
+    # cosh(2kh)/sinh(2kd) written to avoid overflow in deep water
+    weight = (np.exp(2.0 * k * (h - depth)) + np.exp(-2.0 * k * (h + depth))) / (1.0 - math.exp(-2.0 * kd2))
+    return float(2.0 * k * 0.5 * depth * np.sum(w * u * weight))
+
+
+def apparent_period(period: float, depth: float, current: float | Callable[[float], float] = 0.0,
+                    tol: float = 1e-12) -> tuple[float, float, float]:
+    """Doppler shift of a wave of absolute period ``period`` on an in-line current.
+
+    Solves ``(omega - k V_I)^2 = g k tanh(k d)`` with ``omega = 2 pi / period``
+    (the period at a fixed point). ``current`` is a speed (uniform) or a
+    function of depth below still water; for a profile ``V_I`` depends on
+    ``k`` and is iterated. Returns ``(T_app, k, V_I)``; ``T_app = 2 pi / sigma``
+    is the period in the frame moving with the current. A following current
+    (V_I > 0) lengthens the wave and gives ``T_app > T``.
+    """
+    period, depth = _positive(period, "period"), _positive(depth, "depth")
+    omega = 2.0 * math.pi / period
+    prof = current if callable(current) else (lambda s, c=float(current): c)
+    k = wave_number(period, depth)
+    vi = 0.0
+    for _ in range(200):
+        vi = effective_inline_current(prof, k, depth) if callable(current) else float(current)
+
+        def f(kk: float) -> float:
+            return (omega - kk * vi) ** 2 - G * kk * math.tanh(kk * depth)
+
+        # smallest root with sigma = omega - k V_I > 0: f(0+) = omega^2 > 0; scan for the first sign change
+        k_max = omega / vi * (1 - 1e-12) if vi > 0 else 50.0 * omega**2 / G + 50.0 / depth
+        grid = np.geomspace(1e-9 / depth, k_max, 2000)
+        vals = (omega - grid * vi) ** 2 - G * grid * np.tanh(grid * depth)
+        neg = np.nonzero(vals <= 0)[0]
+        if neg.size == 0:
+            raise ValueError("current opposes the wave strongly enough to block it")
+        i = int(neg[0])
+        k_new = _brent(f, grid[i - 1], grid[i])
+        done = abs(k_new - k) <= tol * k
+        k = k_new
+        if done or not callable(current):
+            break
+    sigma = omega - k * vi
+    if sigma <= 0:
+        raise ValueError("current opposes the wave strongly enough to block it")
+    return 2.0 * math.pi / sigma, k, vi
+
+
+def _brent(f: Callable[[float], float], a: float, b: float) -> float:
+    from scipy.optimize import brentq
+
+    return float(brentq(f, a, b, xtol=1e-15, rtol=4 * np.finfo(float).eps, maxiter=500))
+
+
+# ------------------------------------------------------------------ selection
+def breaking_height(period: float, depth: float, miche: float = 0.142, depth_ratio: float = 0.78) -> float:
+    """Breaking height: the lower of Miche ``0.142 L tanh(kd)`` and ``0.78 d`` (linear L)."""
+    k = wave_number(period, depth)
+    L = 2.0 * math.pi / k
+    return min(miche * L * math.tanh(k * depth), depth_ratio * depth)
+
+
+@dataclass(frozen=True)
+class TheoryChoice:
+    region: str  # linear / stokes_5th / stream_function / breaking
+    steepness: float  # H / (g T^2)
+    relative_depth: float  # d / (g T^2)
+    ursell: float  # H L^2 / d^3, linear L
+    relative_height: float  # H / H_b
+    breaking_height: float
+
+    @property
+    def method(self) -> str:
+        """Numerical method this module uses for the region."""
+        return {"linear": "airy", "stokes_5th": "stream_function", "stream_function": "stream_function"}.get(
+            self.region, "none")
+
+
+def select_theory(height: float, period: float, depth: float) -> TheoryChoice:
+    """Selection-chart rule (DNV-RP-C205 Fig. 3-3 / API RP 2A-WSD Fig. 2.3.1-3).
+
+    Enter with the apparent period when a current acts. The chart boundaries
+    are approximated by register entries ``module.chart.*`` and
+    ``dnv.theory.ursell_limit`` (all ``to verify``):
+
+    1. ``H >= H_b`` -> breaking (no regular-wave theory applies);
+    2. Ursell number ``> 30`` or ``H/H_b > 0.5`` -> stream function, whatever
+       the steepness (long waves in shallow water are nonlinear at low H/(g T^2));
+    3. ``H/(g T^2) < 0.001`` -> linear (Airy);
+    4. otherwise -> Stokes 5th.
+    """
+    from digitalmodel.wave_loads.sources import load_register
+
+    reg = load_register()
+    height, period, depth = _positive(height, "height"), _positive(period, "period"), _positive(depth, "depth")
+    k = wave_number(period, depth)
+    L = 2.0 * math.pi / k
+    hb = breaking_height(period, depth, float(reg["module.chart.breaking_miche"].require()),
+                         float(reg["module.chart.breaking_depth_ratio"].require()))
+    gt2 = G * period**2
+    ur = height * L**2 / depth**3
+    rel = height / hb
+    if rel >= 1.0:
+        region = "breaking"
+    elif ur > float(reg["dnv.theory.ursell_limit"].require()) or rel > float(
+            reg["module.chart.stokes5_relative_height"].require()):
+        region = "stream_function"  # nonlinear limits take precedence over low steepness
+    elif height / gt2 < float(reg["module.chart.linear_steepness"].require()):
+        region = "linear"
+    else:
+        region = "stokes_5th"
+    return TheoryChoice(region, height / gt2, depth / gt2, ur, rel, hb)
+
+
+# ------------------------------------------------------------------------ Airy
+@dataclass(frozen=True)
+class AiryWave:
+    """Linear wave of height ``height``, period ``period`` (in the current frame), depth ``depth``.
+
+    ``stretching``: ``"wheeler"`` evaluates the kinematics at
+    ``z' = d (z - eta)/(d + eta)`` up to the instantaneous surface; ``"none"``
+    evaluates at ``z`` and the loads stop at still water level.
+    """
+
+    height: float
+    period: float
+    depth: float
+    stretching: str = "wheeler"
+    k: float = field(init=False)
+    omega: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        _positive(self.height, "height")
+        if self.stretching not in ("wheeler", "none"):
+            raise ValueError("stretching must be 'wheeler' or 'none'")
+        object.__setattr__(self, "k", wave_number(self.period, self.depth))
+        object.__setattr__(self, "omega", 2.0 * math.pi / self.period)
+
+    theory = "airy"
+
+    @property
+    def wavelength(self) -> float:
+        return 2.0 * math.pi / self.k
+
+    @property
+    def celerity(self) -> float:
+        return self.omega / self.k
+
+    def surface(self, theta: np.ndarray | float) -> np.ndarray:
+        return 0.5 * self.height * np.cos(theta)
+
+    def top(self, theta: float) -> float:
+        """Upper limit of the load integral at phase ``theta``."""
+        return float(self.surface(theta)) if self.stretching == "wheeler" else 0.0
+
+    def kinematics(self, theta: float, z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(u, du/dt) at elevations ``z`` (<= top) and phase ``theta``."""
+        z = np.asarray(z, dtype=float)
+        d, k = self.depth, self.k
+        if self.stretching == "wheeler":
+            eta = float(self.surface(theta))
+            z = d * (z - eta) / (d + eta)
+        # cosh(k(z+d))/sinh(kd), overflow-safe
+        shape = (np.exp(k * z) + np.exp(-k * (z + 2 * d))) / (1.0 - math.exp(-2 * k * d))
+        a = 0.5 * self.height
+        u = self.omega * a * shape * math.cos(theta)
+        dudt = self.omega**2 * a * shape * math.sin(theta)
+        return u, dudt
+
+
+# ------------------------------------------------------------ stream function
+@dataclass(frozen=True)
+class StreamFunctionWave:
+    """Steady nonlinear wave by Fourier stream function (Fenton 1988), order ``order``.
+
+    Solved in units of depth and sqrt(g d). Stream function in the frame
+    moving with the wave, height ``Y`` above the seabed::
+
+        psi = -u_bar Y + sum_j B_j sinh(j k Y)/cosh(j k d) cos(j k X)
+
+    Unknowns: k, eta at N+1 points over half a wavelength, B_1..B_N, u_bar, Q,
+    R. Conditions: psi = -Q and Bernoulli = R on the surface, mean depth d,
+    crest-to-trough height H, and Eulerian mean current ``c - u_bar = c_e``
+    (``c_e = 0``: no current; the current is added in the loads).
+    """
+
+    height: float
+    period: float
+    depth: float
+    order: int = 18
+    current_e: float = 0.0
+    steps: int | None = None
+    k: float = field(init=False)
+    celerity: float = field(init=False)
+    _B: np.ndarray = field(init=False, repr=False)
+    _E: np.ndarray = field(init=False, repr=False)
+    _eta_nodes: np.ndarray = field(init=False, repr=False)
+    ubar: float = field(init=False)
+    Q: float = field(init=False)
+    R: float = field(init=False)
+    residual: float = field(init=False)
+
+    theory = "stream_function"
+
+    def __post_init__(self) -> None:
+        h, T, d = (_positive(self.height, "height"), _positive(self.period, "period"),
+                   _positive(self.depth, "depth"))
+        N = int(self.order)
+        if N < 2:
+            raise ValueError("order must be >= 2")
+        Hn, Tn, cen = h / d, T * math.sqrt(G / d), self.current_e / math.sqrt(G * d)
+        kn0 = wave_number(T, d) * d
+        hb = breaking_height(T, d) / d
+        steps = self.steps or max(1, int(math.ceil(4 * Hn / hb)))
+        x = self._linear_guess(Hn / steps, Tn, kn0, cen, N)
+        prev = None
+        for s in range(1, steps + 1):
+            Hs = Hn * s / steps
+            if prev is not None and s > 1:
+                guess = 2 * x - prev  # linear extrapolation in height
+            else:
+                guess = x
+            sol = self._solve(guess, Hs, Tn, cen, N)
+            prev, x = x, sol
+        res = float(np.max(np.abs(self._residuals(x, Hn, Tn, cen, N))))
+        if not np.all(np.isfinite(x)) or res > 1e-8:
+            raise RuntimeError(f"stream function did not converge (H={h}, T={T}, d={d}, residual {res:.2e})")
+        kn = x[0]
+        eta = x[1:N + 2]
+        B = x[N + 2:2 * N + 2]
+        ubar, Q, R = x[2 * N + 2:2 * N + 5]
+        # cosine series of the surface: eta(X) = sum_j E_j cos(j k X)
+        m = np.arange(N + 1)
+        wts = np.ones(N + 1)
+        wts[0] = wts[-1] = 0.5
+        E = np.array([2.0 / N * np.sum(wts * eta * np.cos(j * m * np.pi / N)) for j in range(N + 1)])
+        E[0] *= 0.5
+        E[-1] *= 0.5
+        sg = math.sqrt(G * d)
+        object.__setattr__(self, "k", kn / d)
+        object.__setattr__(self, "celerity", 2.0 * math.pi / (kn * Tn) * sg)
+        object.__setattr__(self, "_B", B * sg * d)  # dimensional psi coefficients, m2/s
+        object.__setattr__(self, "_E", E * d)
+        object.__setattr__(self, "_eta_nodes", eta * d)
+        object.__setattr__(self, "ubar", float(ubar) * sg)
+        object.__setattr__(self, "Q", float(Q) * sg * d)
+        object.__setattr__(self, "R", float(R) * G * d)
+        object.__setattr__(self, "residual", res)
+
+    # ---------------------------------------------------------------- solver
+    @staticmethod
+    def _ratio(jk: np.ndarray, Y: np.ndarray, kind: str) -> np.ndarray:
+        """sinh(jkY)/cosh(jk) or cosh(jkY)/cosh(jk) for unit depth, overflow-safe."""
+        den = 1.0 + np.exp(-2.0 * jk)
+        a, b = np.exp(jk * (Y - 1.0)), np.exp(-jk * (Y + 1.0))
+        return (a - b) / den if kind == "s" else (a + b) / den
+
+    @staticmethod
+    def _linear_guess(Hn: float, Tn: float, kn: float, cen: float, N: int) -> np.ndarray:
+        m = np.arange(N + 1)
+        c = 2.0 * math.pi / (kn * Tn)
+        ubar = c - cen
+        eta = 1.0 + 0.5 * Hn * np.cos(m * np.pi / N)
+        B = np.zeros(N)
+        B[0] = ubar * 0.5 * Hn / math.tanh(kn)
+        return np.concatenate([[kn], eta, B, [ubar, ubar, 0.5 * ubar**2 + 1.0]])
+
+    def _residuals(self, x: np.ndarray, Hn: float, Tn: float, cen: float, N: int) -> np.ndarray:
+        k = x[0]
+        eta = x[1:N + 2]
+        B = x[N + 2:2 * N + 2]
+        ubar, Q, R = x[2 * N + 2:2 * N + 5]
+        j = np.arange(1, N + 1)[None, :]
+        m = np.arange(N + 1)[:, None]
+        jk = j * k
+        cosx = np.cos(j * m * np.pi / N)
+        sinx = np.sin(j * m * np.pi / N)
+        Y = eta[:, None]
+        S = self._ratio(jk, Y, "s")
+        C = self._ratio(jk, Y, "c")
+        psi = -ubar * eta + np.sum(B * S * cosx, axis=1)
+        U = -ubar + np.sum(jk * B * C * cosx, axis=1)
+        W = np.sum(jk * B * S * sinx, axis=1)
+        kin = psi + Q
+        dyn = 0.5 * (U**2 + W**2) + eta - R
+        w = np.ones(N + 1)
+        w[0] = w[-1] = 0.5
+        mean = np.sum(w * eta) / N - 1.0
+        hgt = eta[0] - eta[-1] - Hn
+        c = 2.0 * math.pi / (k * Tn)
+        cur = c - ubar - cen
+        return np.concatenate([kin, dyn, [mean, hgt, cur]])
+
+    def _solve(self, guess: np.ndarray, Hn: float, Tn: float, cen: float, N: int) -> np.ndarray:
+        x = guess.copy()
+        n = x.size
+        for _ in range(60):
+            r = self._residuals(x, Hn, Tn, cen, N)
+            if np.max(np.abs(r)) < 1e-12:
+                break
+            J = np.empty((n, n))
+            for i in range(n):
+                dx = 1e-7 * max(1.0, abs(x[i]))
+                xp = x.copy()
+                xp[i] += dx
+                J[:, i] = (self._residuals(xp, Hn, Tn, cen, N) - r) / dx
+            step = np.linalg.solve(J, -r)
+            # damp large steps
+            scale = min(1.0, 0.5 / max(1e-30, float(np.max(np.abs(step[1:N + 2])))))
+            x = x + scale * step
+        return x
+
+    # ------------------------------------------------------------ kinematics
+    @property
+    def wavelength(self) -> float:
+        return 2.0 * math.pi / self.k
+
+    @property
+    def omega(self) -> float:
+        return 2.0 * math.pi / self.period
+
+    def surface(self, theta: np.ndarray | float) -> np.ndarray:
+        j = np.arange(self._E.size)
+        th = np.asarray(theta, dtype=float)
+        return np.sum(self._E * np.cos(np.multiply.outer(th, j)), axis=-1) - self.depth
+
+    def top(self, theta: float) -> float:
+        return float(self.surface(theta))
+
+    def _terms(self, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        d, k = self.depth, self.k
+        j = np.arange(1, self._B.size + 1)
+        jk = j * k
+        a = np.exp(np.multiply.outer(Y - d, jk))
+        b = np.exp(-np.multiply.outer(Y + d, jk))
+        den = 1.0 + np.exp(-2.0 * jk * d)
+        return jk, (a - b) / den, (a + b) / den
+
+    def kinematics(self, theta: float, z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(u, du/dt) in the fixed frame at elevations ``z`` and phase ``theta = k X``."""
+        Y = np.asarray(z, dtype=float) + self.depth
+        jk, S, C = self._terms(Y)
+        j = np.arange(1, self._B.size + 1)
+        cos_, sin_ = np.cos(j * theta), np.sin(j * theta)
+        U = -self.ubar + np.sum(jk * self._B * C * cos_, axis=-1)
+        dU_dX = -np.sum(jk**2 * self._B * C * sin_, axis=-1)
+        u = self.celerity + U
+        dudt = -self.celerity * dU_dX  # local acceleration of a steady progressive wave
+        return u, dudt
+
+    def kinematics_full(self, theta: float, z: np.ndarray) -> dict[str, np.ndarray]:
+        """u, w, local and total horizontal acceleration."""
+        Y = np.asarray(z, dtype=float) + self.depth
+        jk, S, C = self._terms(Y)
+        j = np.arange(1, self._B.size + 1)
+        cos_, sin_ = np.cos(j * theta), np.sin(j * theta)
+        U = -self.ubar + np.sum(jk * self._B * C * cos_, axis=-1)
+        W = np.sum(jk * self._B * S * sin_, axis=-1)
+        dU_dX = -np.sum(jk**2 * self._B * C * sin_, axis=-1)
+        dU_dY = np.sum(jk**2 * self._B * S * cos_, axis=-1)
+        return {"u": self.celerity + U, "w": W, "dudt": -self.celerity * dU_dX,
+                "Dudt": U * dU_dX + W * dU_dY}
+
+
+def make_wave(method: str, height: float, period: float, depth: float, order: int = 18,
+              stretching: str = "wheeler") -> AiryWave | StreamFunctionWave:
+    if method == "airy":
+        return AiryWave(height, period, depth, stretching)
+    if method == "stream_function":
+        return StreamFunctionWave(height, period, depth, order)
+    raise ValueError(f"no wave method for {method!r}")
