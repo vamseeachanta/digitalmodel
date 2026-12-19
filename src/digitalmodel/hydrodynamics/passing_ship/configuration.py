@@ -5,6 +5,7 @@ Provides YAML-based configuration with Pydantic validation, unit conversion,
 expression evaluation, and configuration merging capabilities.
 """
 
+import math
 import yaml
 import re
 import ast
@@ -78,7 +79,9 @@ class CalculationConfig(BaseModel):
     @field_validator('lateral_separation')
     @classmethod
     def validate_separation(cls, v):
-        """Ensure lateral separation is reasonable."""
+        """Ensure lateral separation is finite and not below 10 m."""
+        if v is not None and not math.isfinite(v):
+            raise ValueError("Lateral separation must be finite")
         if v is not None and v < 10.0:
             raise ValueError("Lateral separation too small for safety")
         return v

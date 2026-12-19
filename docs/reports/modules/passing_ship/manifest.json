@@ -1,31 +1,31 @@
 {
   "artifacts": {
     "README.md": "cb015a6e2a755af16e71cd3e16add2bebada4ad684681f66f5952c6cc8f4f7d9",
-    "changes.json": "eb4e6b85930ec058ae6949432dbeb2e5deff21930d071b66b873028a1a42e501",
-    "index.html": "ffeec15ac28e80734ba3f7595da16d55e540711c6ea62bf4db961a94f3440d72",
+    "changes.json": "1c82cde2b7b0324d251cc3de286130ec5ff42dd0c049f85d4904edd4ecadd047",
+    "index.html": "4148210436acc84834b71b3e327f432ce6e622ef88eeaba6b935bf7f12670703",
     "results.json": "1ac0c8f5282b0ac18fdf9452f01e5fe80da053c68193208da5eef30cf9f3dcf7"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
-  "reviewed_source_revision": "bb41176db30a370ebfc59edf892e3fd067f7672f",
+  "reviewed_source_revision": "ae8ad2054fa38b4211fb9f009ca659abe693117a",
   "schema_version": 1,
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/passing_ship/wang_benchmark/REPORT.md": "28910cc18154cbaab4cad367de3af7cec92ee5ebf4a6cfce8cd2de527db6d751",
     "docs/reports/modules/passing_ship/build_worked_example.py": "ca79efdf01120b0cfb783856b97ee139a54a85e404ec842a10be1ee2dd1c58ba",
-    "scripts/reports/build_passing_ship_module_report.py": "a62192710d94c385fee5d2a270063ca6db906f089ebafe971528ae5232c5c406",
+    "scripts/reports/build_passing_ship_module_report.py": "1fb603317136c11db667c7c30e387a5f9016ab17b75d87af77709aa0609cbd9f",
     "src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md": "0a775d7d8db08c52fb1bd475e691a40d4ee33bd514af44f328c0d77ae0c7c45e",
     "src/digitalmodel/hydrodynamics/passing_ship/__init__.py": "646c1a8471e719e1434a62e24180044f42ef02a5128cd6d42422ee6c9d3d8fe3",
     "src/digitalmodel/hydrodynamics/passing_ship/analysis.py": "7326e46d97665d7c1cf93cbcc3209e00b563036325a8b8f8716a2884b6f31a28",
     "src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py": "bd6e0b3ea3e68e1e31e4973bdd11e7b5990e77fa432f00962316004bfc9f76cb",
-    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "934924e084e9f76bfc96e9db481f17c62c995dd1a2724896447a9d3cbaace8db",
-    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "c3a5c60aa6b077e7d98b0c2250c958eeb2e4728ddad50d5f4233e7f3b9824ddb",
+    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "b61c3a16d62f63e31ce51b470c0be8d3ddbf2f3957b3d71dd1eabd92354c4d65",
+    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "8b501f6b038e97371b644e291271fac14d91fb94df5ea77aa5b21a46e05d8545",
     "src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py": "055281a8096ee3fa5026b2a9ccb9a3a9840e70e5c98270b2e26fac0a24e94543",
-    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "0f251cdd95df37a28b38255c56f8b133a3424f898403a88c0ce17ccfca1e8c71",
+    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "32e4976eff6b218559841a3741fc092f6ac3d21341e26dff61bec95c2e12190d",
     "src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py": "fc005fe4e921650b1e691639b3a3bc5800c6276bc604eaa4a88c11c4726d6623",
-    "src/digitalmodel/hydrodynamics/passing_ship/workflow.py": "0c16d1c4341347f7b890fcb6d13d82ff74e9ba58701eb850ed746c102d0cfa7a",
-    "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "5ae03f5ade01e4e8b768405d6e023689ac513f5c864772d1c0807458ce981a6d",
+    "src/digitalmodel/hydrodynamics/passing_ship/workflow.py": "5d823ac471ae08be3a057e1bee35493fab460335ce8fba9aa690797a56d477e7",
+    "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "9ed042010fe7362ea941f2dc4e83a15be10ea0761107f443c22891ea1d468767",
     "tests/hydrodynamics/passing_ship/test_review_fixes_3326.py": "56094bf594e0b75e2108d502e02a2dfa1d58124994de4e950abc9779d48ea655",
-    "tests/reporting/test_passing_ship_module_report.py": "d0d4415a935a1b3acc3153204d2b3b2a55275906b1a3bfc6b550c1173235aff6"
+    "tests/reporting/test_passing_ship_module_report.py": "4d2664be060a8367c34e7649007f391a00812d743f2ce1c989f264012d352bbc"
   }
 }

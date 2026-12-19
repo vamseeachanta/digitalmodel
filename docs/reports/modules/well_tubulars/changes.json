@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report added to expose the input, method and answer chain of the casing ratings and production-casing design checks, with two open findings (triaxial load case and isotropic VME envelope root selection) recorded and reproduced; no source change.",
+    "date": "2026-12-19",
+    "revision": "A"
+  }
+]

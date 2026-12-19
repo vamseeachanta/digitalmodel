@@ -18,35 +18,17 @@ permissions:
   pull-requests: write
 
 jobs:
-  quality-gates-aggregate:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Run Quality Gates' || 'Run Quality Gates' }}"
-    permissions: {}
-    needs: quality-gates
-    # Draft pull requests wait: the gates start when the pull request is marked ready.
-    # A title or description edit ("edited" without a base change) runs no job. The job then
-    # takes another name, so its skipped check does not stand in for an earlier result.
-    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
-    # Light job on a hosted runner: one shell test of the matrix result.
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify matrix result
-        env:
-          QUALITY_GATES_RESULT: ${{ needs.quality-gates.result }}
-        run: test "$QUALITY_GATES_RESULT" = success
-
+  # The required check itself. It had a separate summary job, which queued for a second runner
+  # only to repeat this job's result.
   quality-gates:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Quality Gates' || format('Quality Gates (Python {0})', matrix.python-version) }}"
+    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Run Quality Gates' || 'Run Quality Gates' }}"
+    # Draft pull requests wait: the gates start when the pull request is marked ready.
     # A title or description edit ("edited" without a base change) runs no job. The job then
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Python 3.12 only (owner decision, 17 Dec 2026).
-        python-version: ["3.12"]
-
+    timeout-minutes: 15
     steps:
       # A pull request checks out its merge commit: HEAD^1 is the base tip, so a
       # depth of 2 is enough to diff against it. A push needs history back to
@@ -60,7 +42,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"  # Python 3.12 only (owner decision, 17 Dec 2026)
 
       - name: Install uv (with cache)
         uses: astral-sh/setup-uv@v5
@@ -95,7 +77,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quality-gate-results-${{ matrix.python-version }}
+          name: quality-gate-results
           path: |
             reports/quality_gates_results.json
             reports/bandit_report.json
@@ -107,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-reports-${{ matrix.python-version }}
+          name: coverage-reports
           path: |
             htmlcov/
             coverage.xml

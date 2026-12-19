@@ -89,25 +89,44 @@ def check_ffs_level1(
         weld_efficiency: Weld joint efficiency (1.0 for seamless).
 
     Returns:
-        dict with acceptable, rsf, mawp_psi, mawp_reduced, remaining_pressure_fraction.
+        dict with acceptable, rsf, mawp_psi, mawp_reduced,
+        remaining_pressure_fraction. ``acceptable`` requires the RSF
+        criterion, ``t_measured >= t_required`` and ``mawp_psi >=
+        design_pressure_psi``; a pressure-capacity shortfall is never
+        acceptable (issue #3279, A53).
 
     Raises:
-        ValueError: Design pressure is non-positive or non-finite.
+        ValueError: Design pressure, SMYS or diameter is non-positive or
+            non-finite, a thickness is non-finite, or weld efficiency is
+            outside (0, 1].
     """
     # API domain requirement, not a standard acceptance limit: issue 2598.
     # https://github.com/vamseeachanta/digitalmodel/issues/2598
-    if not math.isfinite(design_pressure_psi) or design_pressure_psi <= 0.0:
+    if not _is_finite(design_pressure_psi) or design_pressure_psi <= 0.0:
         raise ValueError("design_pressure_psi must be positive and finite")
+    for name, value in (("t_measured", t_measured), ("t_required", t_required),
+                        ("t_nominal", t_nominal)):
+        if not _is_finite(value):
+            raise ValueError(f"{name} must be a finite number")
+    if not _is_finite(smys_psi) or smys_psi <= 0.0:
+        raise ValueError("smys_psi must be positive and finite")
+    if not _is_finite(weld_efficiency) or not 0.0 < weld_efficiency <= 1.0:
+        raise ValueError("weld_efficiency must be finite and in (0, 1]")
 
     rsf_result = calculate_rsf(t_measured, t_required, t_nominal)
 
-    if outer_diameter_in <= 0:
-        raise ValueError("outer_diameter_in must be positive")
+    if not _is_finite(outer_diameter_in) or outer_diameter_in <= 0:
+        raise ValueError("outer_diameter_in must be positive and finite")
 
     # Barlow MAWP with measured thickness
     mawp_psi = (2.0 * smys_psi * weld_efficiency * t_measured) / outer_diameter_in
 
-    acceptable = rsf_result["rsf"] >= RSF_ALLOWABLE and t_measured >= t_required
+    pressure_capacity_ok = mawp_psi >= design_pressure_psi
+    acceptable = (
+        rsf_result["rsf"] >= RSF_ALLOWABLE
+        and t_measured >= t_required
+        and pressure_capacity_ok
+    )
     remaining_pressure_fraction = mawp_psi / design_pressure_psi
 
     return {
@@ -118,6 +137,15 @@ def check_ffs_level1(
         "remaining_pressure_fraction": remaining_pressure_fraction,
         "metal_loss_fraction": rsf_result["metal_loss_fraction"],
     }
+
+
+def _is_finite(value: object) -> bool:
+    if isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except (TypeError, OverflowError):
+        return False
 
 
 def _as_decimal(value: float) -> Decimal:
@@ -251,32 +279,66 @@ def process_ut_grid(
     Returns:
         dict with t_min, t_avg, t_max, metal_loss_pct, critical_points,
         grid_shape, below_required.
+
+    Raises:
+        ValueError: The reference walls are not positive and finite, or the
+            grid is empty, ragged, or contains blank, non-numeric or
+            non-finite readings (issue #3279, A55); a partial grid is not
+            summarised.
     """
+    for name, value in (("t_nominal", t_nominal), ("t_required", t_required)):
+        if not _is_finite(value) or value <= 0:
+            raise ValueError(f"{name} must be positive and finite")
     path = Path(csv_path)
     if not path.exists():
         raise FileNotFoundError(f"UT grid CSV not found: {path}")
 
     measurements: list[list[float]] = []
+    missing: list[tuple[int, int]] = []
+    invalid: list[tuple[int, int]] = []
     with open(path, newline="") as f:
         reader = csv.reader(f)
-        for row in reader:
+        for row_no, row in enumerate(reader, start=1):
+            if not row:
+                continue  # blank line between/after grid rows
             parsed = []
-            for cell in row:
+            for col_no, cell in enumerate(row, start=1):
                 cell = cell.strip()
-                if cell:
-                    parsed.append(float(cell))
-            if parsed:
-                measurements.append(parsed)
+                if not cell:
+                    missing.append((row_no, col_no))
+                    continue
+                try:
+                    value = float(cell)
+                except ValueError:
+                    invalid.append((row_no, col_no))
+                    continue
+                if not math.isfinite(value):
+                    invalid.append((row_no, col_no))
+                    continue
+                parsed.append(value)
+            measurements.append(parsed)
 
+    if missing or invalid:
+        raise ValueError(
+            "UT grid not evaluated: "
+            f"{len(missing)} blank and {len(invalid)} non-numeric/non-finite "
+            f"reading(s) (row, column): missing={missing[:10]}, "
+            f"invalid={invalid[:10]}"
+        )
     if not measurements:
         raise ValueError("UT grid CSV contains no valid data")
+    widths = {len(row) for row in measurements}
+    if len(widths) != 1:
+        raise ValueError(
+            f"UT grid not evaluated: ragged rows with widths {sorted(widths)}"
+        )
 
     flat = [v for row in measurements for v in row]
     t_min = min(flat)
     t_max = max(flat)
     t_avg = sum(flat) / len(flat)
     critical_points = sum(1 for v in flat if v < t_required)
-    metal_loss_pct = (t_nominal - t_avg) / t_nominal * 100 if t_nominal > 0 else 0.0
+    metal_loss_pct = (t_nominal - t_avg) / t_nominal * 100
 
     return {
         "t_min": t_min,

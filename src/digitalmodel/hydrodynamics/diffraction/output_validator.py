@@ -76,6 +76,10 @@ class OutputValidator:
         # Resonance checks (WRK-030)
         resonance_issues = self._validate_resonance()
 
+        # Data-integrity checks (D2-01, D2-02): non-finite values, placeholder
+        # coefficients and all-zero responses are blocking errors.
+        integrity_errors, provenance = self._validate_data_integrity()
+
         equilibrium_issues, not_evaluated = self._validate_equilibrium()
         equilibrium_failed = any(equilibrium_issues.values())
         equilibrium_status = (
@@ -98,6 +102,8 @@ class OutputValidator:
             'equilibrium_checks': equilibrium_issues,
             'equilibrium_status': equilibrium_status,
             'equilibrium_not_evaluated': not_evaluated,
+            'data_integrity': {'errors': integrity_errors},
+            'coefficient_provenance': provenance,
             'overall_status': self._determine_overall_status(
                 schema_issues, physical_issues, range_issues,
                 freq_issues, heading_issues, symmetry_issues,
@@ -105,7 +111,7 @@ class OutputValidator:
             )
         }
 
-        if equilibrium_failed:
+        if equilibrium_failed or integrity_errors:
             self.validation_report['overall_status'] = 'FAIL'
 
         self._print_validation_summary()
@@ -141,6 +147,71 @@ class OutputValidator:
             except (TypeError, ValueError, OverflowError) as error:
                 issues[name] = [f"Invalid evidence: {error}"]
         return issues, not_evaluated
+
+    def _validate_data_integrity(self) -> Tuple[List[str], str]:
+        """Return blocking errors and the coefficient provenance statement.
+
+        Errors (overall FAIL):
+        - any non-finite RAO magnitude/phase or coefficient value (D2-01);
+        - coefficient matrices marked ``source="placeholder"`` (D2-02);
+        - all-zero diagonal added mass or damping over every frequency (D2-02);
+        - all six RAO components identically zero (D2-02).
+
+        The provenance statement is ``"solver"`` when every matrix is marked
+        solver output, otherwise ``"NOT_ESTABLISHED: ..."`` naming the
+        sources; it is reported without changing the overall status.
+        """
+        errors: List[str] = []
+        not_established: List[str] = []
+
+        all_zero_dofs = []
+        for dof in DOF:
+            comp = self.results.raos.get_component(dof)
+            mag = np.asarray(comp.magnitude, dtype=float)
+            phase = np.asarray(comp.phase, dtype=float)
+            if mag.size == 0:
+                errors.append(f"{dof.name}: RAO magnitude array is empty")
+                continue
+            n_bad = int(np.count_nonzero(~np.isfinite(mag)))
+            if n_bad:
+                errors.append(
+                    f"{dof.name}: {n_bad} non-finite RAO magnitude values")
+            n_bad = int(np.count_nonzero(~np.isfinite(phase)))
+            if n_bad:
+                errors.append(f"{dof.name}: {n_bad} non-finite RAO phase values")
+            if np.all(mag == 0.0):
+                all_zero_dofs.append(dof.name)
+        if len(all_zero_dofs) == len(DOF):
+            errors.append(
+                "All RAO components are identically zero; the RAO set carries "
+                "no response data")
+
+        for label, mset in (("added_mass", self.results.added_mass),
+                            ("damping", self.results.damping)):
+            matrices = list(mset.matrices)
+            if not matrices:
+                errors.append(f"{label}: no coefficient matrices")
+                continue
+            sources = sorted({str(m.source) for m in matrices})
+            if "placeholder" in sources:
+                errors.append(
+                    f"{label}: placeholder coefficient matrices "
+                    f"(source={sources}); not solver output")
+            if any(src != "solver" for src in sources):
+                not_established.append(f"{label} source={sources}")
+            stack = np.array([np.asarray(m.matrix, dtype=float)
+                              for m in matrices])
+            n_bad = int(np.count_nonzero(~np.isfinite(stack)))
+            if n_bad:
+                errors.append(f"{label}: {n_bad} non-finite coefficient values")
+            diag = np.diagonal(stack, axis1=-2, axis2=-1)
+            if diag.size and np.all(diag == 0.0):
+                errors.append(
+                    f"{label}: every diagonal coefficient is zero at every "
+                    "frequency")
+        provenance = ("NOT_ESTABLISHED: " + "; ".join(not_established)
+                      if not_established else "solver")
+        return errors, provenance
 
     def _validate_physical_validity(self) -> Dict[str, List[str]]:
         """

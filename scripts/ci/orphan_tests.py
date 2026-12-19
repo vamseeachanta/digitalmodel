@@ -18,19 +18,26 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
+    # Compares the published capabilities page with the census file; runs no test.
+    "capabilities-surface-monitor": "018517ba252fe4da5c2f",
     "capability-card-links": "aba52666a5a1423219cd",
-    "docs": "22ca61497dc0caf90ef7",
-    "full-matrix-sweep": "2e5509dae547293fe827",
-    "gmsh-meshing-tests": "da204575908f50e169f7",
+    "docs": "353d11fe0834ad4c8bc1",
+    "full-matrix-sweep": "d1154645af1ff8a56a3d",
+    "gmsh-meshing-tests": "bbae518a24f8da211663",
     "pages": "50d2a08a6b213216900a",
-    "parametric-atlas-drift": "dedd79cbd17f2dd5519a",
+    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
+    "parametric-atlas-drift": "fb1945393c207a590bb7",
+    # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
+    "pr-fast": "727ef682889d155bf4de",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "3d92e2edc5bf0f784536",
-    "quality-gates": "6c54e8199a63b844a968",
-    "repo-structure": "3b681ebd99f2e79b5ac7",
+    "quality-gates-by-domain": "25963e411c4acba16fd0",
+    "quality-gates": "ecf404742c534eea439b",
+    # Builds and caches the PR test environment on main; runs no test.
+    "uv-cache-warm": "3472d974851a79990577",
+    "repo-structure": "8ba88f4f16552c04f33f",
     "store-data-tests": "8c18f9916cd01e22f8ef",
     "text-encoding": "2a4e3a6534e6a70424d5",
-    "workflow-automation-tests": "aaab07a811401ff74ee9",
+    "workflow-automation-tests": "7dfbb48efe7e6b454a4c",
 }
 
 

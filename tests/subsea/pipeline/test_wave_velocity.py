@@ -70,6 +70,71 @@ def test_dispersion_vector_convergence_tolerance():
     assert omega**2 - G * k * np.tanh(10.0 * k) == pytest.approx(np.zeros(3), abs=1e-10)
 
 
+def test_mcp_worked_case_5056():
+    """Worked case of issue #5056 for the aceengineer.com MCP port.
+
+    T 10 s, so omega = 2*pi/10 = 0.628319 rad/s; depth h 50 m.
+    Comparator class: archived-run (values of digitalmodel main cec5c1d9,
+    quoted in the issue: k 0.041541 1/m, L 151.25 m). The residual check
+    below is independent of that archive. The deep-water wavelength
+    L0 = g*T**2/(2*pi) = 9.80665*100/(2*pi) = 156.078 m with the NIST g used
+    here; the issue's 156.13 m corresponds to g = 9.81 m/s2.
+    Tolerances: 5e-5 relative on k and L (rounding of the quoted values).
+    """
+    period = 10.0
+    omega = 2.0 * math.pi / period
+    k = solve_dispersion(np.array([omega]), 50.0)[0]
+    assert k == pytest.approx(0.041541, rel=5e-5)
+    assert 2.0 * math.pi / k == pytest.approx(151.25, rel=5e-5)
+    assert omega / k == pytest.approx(15.1253, rel=5e-5)  # phase speed c [m/s]
+    assert omega**2 - G * k * math.tanh(50.0 * k) == pytest.approx(0.0, abs=1e-10)
+    deep_water_length = G * period**2 / (2.0 * math.pi)
+    assert deep_water_length == pytest.approx(156.078, rel=5e-6)
+    assert 2.0 * math.pi / k < deep_water_length  # finite depth shortens L
+
+
+@pytest.mark.parametrize(
+    "omega,depth,kwargs,name",
+    [
+        (np.array([]), 50.0, {}, "omega"),
+        (np.array([0.0]), 50.0, {}, "omega"),
+        (np.array([-0.5]), 50.0, {}, "omega"),
+        (np.array([0.5, np.nan]), 50.0, {}, "omega"),
+        (np.array([np.inf]), 50.0, {}, "omega"),
+        (np.array(["a"]), 50.0, {}, "omega"),
+        (np.array([0.5]), 0.0, {}, "depth"),
+        (np.array([0.5]), -10.0, {}, "depth"),
+        (np.array([0.5]), math.nan, {}, "depth"),
+        (np.array([0.5]), math.inf, {}, "depth"),
+        (np.array([0.5]), True, {}, "depth"),
+        (np.array([0.5]), "50", {}, "depth"),
+        (np.array([0.5]), 50.0, {"tol": 0.0}, "tol"),
+        (np.array([0.5]), 50.0, {"tol": math.nan}, "tol"),
+        (np.array([0.5]), 50.0, {"max_iter": -1}, "max_iter"),
+        (np.array([0.5]), 50.0, {"max_iter": 2.5}, "max_iter"),
+        (np.array([0.5]), 50.0, {"max_iter": True}, "max_iter"),
+    ],
+)
+def test_dispersion_rejects_out_of_range_input(omega, depth, kwargs, name):
+    """Out-of-range input raises ValueError naming the input (#5056).
+
+    k and L are undefined at omega = 0 or h <= 0; these are domain checks,
+    not limits from a standard.
+    """
+    with pytest.raises(ValueError, match=rf"^{name} "):
+        solve_dispersion(omega, depth, **kwargs)
+
+
+def test_dispersion_accepts_scalar_list_and_integer_depth():
+    """The stable signature still accepts array-likes and integer depth."""
+    omega = 2.0 * math.pi / 10.0
+    expected = solve_dispersion(np.array([omega]), 50.0)
+    assert solve_dispersion([omega], 50)[0] == pytest.approx(expected[0], rel=1e-14)
+    assert float(solve_dispersion(omega, np.int64(50))) == pytest.approx(
+        expected[0], rel=1e-14
+    )
+
+
 @pytest.mark.parametrize("iterations", [0, 1])
 @pytest.mark.xfail(
     strict=True,
@@ -265,8 +330,106 @@ def test_jonswap_gamma_scale_invariance_and_monotonicity():
     )
 
 
-@pytest.mark.parametrize("height,period", [(0.0, 8.0), (4.0, 0.0)])
-def test_zero_sea_state_has_zero_velocity_and_moments(height, period):
+def test_zero_sea_state_has_zero_velocity_and_moments():
     """Zero excitation has exact zero velocity; no fatigue/design qualification."""
-    result = compute_wave_velocity(height, period, 10.0, 0.0)
+    result = compute_wave_velocity(0.0, 8.0, 10.0, 0.0)
     assert (result.Uw_ms, result.Tu_s, result.M0, result.M2) == (0.0, 0.0, 0.0, 0.0)
+
+
+# --- MCP worked case and input range (#5049) ------------------------------
+
+def test_mcp_worked_case_5049():
+    """Worked case of issue #5049 for the aceengineer.com MCP port.
+
+    Hs 4.0 m, Tp 10.0 s, depth 50 m, seabed gap 0.5 m, OD 0.5 m, gamma
+    omitted. Tp/sqrt(Hs) = 10/2 = 5.0, so the auto-selected gamma is 1.0.
+    The velocity is evaluated at the pipe centre, 0.5 + 0.5/2 = 0.75 m.
+    Comparator class: archived-run (values of digitalmodel main cec5c1d9,
+    quoted in the issue); the independent check is
+    ``test_mcp_worked_case_matches_independent_quadrature`` below.
+    Tolerances are 5e-5 relative, the rounding of the quoted values.
+    """
+    result = compute_wave_velocity(
+        Hs=4.0, Tp=10.0, water_depth_m=50.0, pipe_elevation_m=0.5, pipe_od_m=0.5
+    )
+    assert result.gamma == 1.0
+    assert result.Uw_ms == pytest.approx(0.26835, rel=5e-5)
+    assert result.Tu_s == pytest.approx(10.749, rel=5e-5)
+    assert result.Uw_ms == pytest.approx(2.0 * math.sqrt(result.M0), rel=1e-12)
+    assert result.Tu_s == pytest.approx(
+        2.0 * math.pi * math.sqrt(result.M0 / result.M2), rel=1e-12
+    )
+    # pipe_elevation_m is the gap: OD 0.5 m at gap 0.5 m equals a point at 0.75 m.
+    point = compute_wave_velocity(4.0, 10.0, 50.0, 0.75)
+    assert point.Uw_ms == pytest.approx(result.Uw_ms, rel=1e-12)
+
+
+def test_mcp_worked_case_matches_independent_quadrature():
+    """Same sea state re-derived in this test with scipy, sharing no code.
+
+    gamma = 1 reduces JONSWAP to Pierson-Moskowitz:
+    S = (5/16) Hs^2 wp^4 w^-5 exp(-1.25 (wp/w)^4), whose integral is
+    Hs^2/16 (see ``test_jonswap_integral_preserves_specified_wave_height``).
+    Dispersion w^2 = g k tanh(kh) is solved by brentq and the bed-origin
+    transfer w cosh(kz)/sinh(kh) (Coastal Dynamics 2021, Appendix A,
+    Table A.2) is integrated by adaptive quad over (0.01 wp, 20 wp).
+    Relative 1e-3, fixed before the run, covers the 1024-bin trapezoid
+    and the 5 wp grid limit of the function under test.
+    """
+    from scipy.integrate import quad
+    from scipy.optimize import brentq
+
+    hs, tp, h, z = 4.0, 10.0, 50.0, 0.75
+    wp = 2.0 * math.pi / tp
+
+    def velocity_density(w, n):
+        k = brentq(lambda kk: w**2 - G * kk * math.tanh(kk * h), 1e-9, 10 * w**2 / G + 10)
+        spectrum = (5.0 / 16.0) * hs**2 * wp**4 * w**-5 * math.exp(-1.25 * (wp / w) ** 4)
+        # cosh(kz)/sinh(kh) multiplied through by 2exp(-kh): no overflow at kh > 710.
+        transfer = w * math.exp(k * (z - h)) * (1 + math.exp(-2 * k * z)) / (1 - math.exp(-2 * k * h))
+        return w**n * spectrum * transfer**2
+
+    m0 = quad(velocity_density, 0.01 * wp, 20 * wp, args=(0,), limit=200)[0]
+    m2 = quad(velocity_density, 0.01 * wp, 20 * wp, args=(2,), limit=200)[0]
+    result = compute_wave_velocity(4.0, 10.0, 50.0, 0.5, 0.5)
+    assert result.Uw_ms == pytest.approx(2.0 * math.sqrt(m0), rel=1e-3)
+    assert result.Tu_s == pytest.approx(2.0 * math.pi * math.sqrt(m0 / m2), rel=1e-3)
+
+
+_VALID = dict(Hs=4.0, Tp=10.0, water_depth_m=50.0, pipe_elevation_m=0.5, pipe_od_m=0.5)
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("Hs", -1.0),
+        ("Hs", math.nan),
+        ("Tp", 0.0),
+        ("Tp", -10.0),
+        ("Tp", math.inf),
+        ("water_depth_m", 0.0),
+        ("water_depth_m", -50.0),
+        ("pipe_elevation_m", -0.1),
+        ("pipe_od_m", -0.5),
+        ("gamma", 0.0),
+        ("gamma", math.nan),
+        ("n_freq", 1),
+        ("n_freq", 10.5),
+        ("omega_max_factor", 0.01),
+    ],
+)
+def test_out_of_range_input_names_the_input(name, value):
+    with pytest.raises(ValueError, match=name):
+        compute_wave_velocity(**{**_VALID, name: value})
+
+
+def test_pipe_above_still_water_level_is_rejected():
+    with pytest.raises(ValueError, match="water_depth_m"):
+        compute_wave_velocity(**{**_VALID, "water_depth_m": 0.6})
+    # Elevation equal to the depth is the surface itself and stays valid.
+    compute_wave_velocity(4.0, 10.0, 50.0, 50.0)
+
+
+def test_zero_period_is_rejected_even_in_calm_sea():
+    with pytest.raises(ValueError, match="Tp"):
+        compute_wave_velocity(0.0, 0.0, 10.0, 0.0)

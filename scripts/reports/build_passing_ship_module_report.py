@@ -18,7 +18,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/hydrodynamics/passing_ship"
-REVIEWED_REVISION = "bb41176db30a370ebfc59edf892e3fd067f7672f"
+REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
 CROSS_CHECK = "docs/domains/passing_ship/wang_benchmark/REPORT.md"
 WANG_PORT = "src/digitalmodel/hydrodynamics/wang_passing_ship.py"
 SLICE = "docs/reports/modules/passing_ship/build_worked_example.py"
@@ -27,6 +27,10 @@ CHANGES = [{
     "change": "Initial module report added to expose the input, method and answer chain, "
               "the closed-form abeam sway check, the Wang scaling finding and the review "
               "fixes to the result-cache key and moment unit mapping.",
+}, {
+    "revision": "B", "date": "2026-12-19",
+    "change": "Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 "
+              "are closed and F3 and F8 partly closed; no computed load changed.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -76,17 +80,17 @@ FUNCTIONS = {
     ("analysis.py", "wind_force"): ("PassingShipSpec with wind areas [m^2], coefficients, speed [m/s], direction [deg].", "[Fx N, Fy N, Mz N m] from quadratic drag. NOT_EVALUATED here."),
     ("analysis.py", "run_analysis_cases"): ("PassingShipSpec, time grid [s], start stagger [m].", "AnalysisResult per named case. NOT_EVALUATED here."),
     ("benchmark_report.py", "generate_benchmark_report"): ("Optional output path, response results.", "Timestamped HTML benchmark page. Its reference value comes from a non-public document. NOT_EVALUATED."),
-    ("workflow.py", "router"): ("Engine config dict with passing_ship section.", "Single-scenario forces and a CSV. NOT_EVALUATED here; label 'wang_finite_depth' applies the placeholder (F3)."),
+    ("workflow.py", "router"): ("Engine config dict with passing_ship section.", "Single-scenario forces and a CSV. NOT_EVALUATED here; a finite depth applies the placeholder, and the returned label says so (F3)."),
 }
 FINDINGS = [
     ("F1", "Force prefactor differs from Wang (1975) as given by Varyani et al. (2003). The calculator uses (2/3) rho U^2 where the reference uses rho U^2/(2 pi) for surge and rho U^2/pi for sway. Calculator/reference = 4 pi/3 (surge) and 2 pi/3 (sway); see section 7.", "Open. Changes every output; needs an owner decision. Tracked by the strict xfail of #4672."),
     ("F2", "The yaw integrand is x S1'(x) where the reference uses x S1'(x) + S1(x). No constant ratio applies.", "Open, with F1."),
-    ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Flagging and depth checks are in draft PR #5002; a qualified formulation is not established."),
-    ("F4", "calculate_forces(velocity=None) substitutes 5.0 m/s and ignores CalculationConfig.passing_velocity (PS-01).", "Fix in draft PR #5002."),
-    ("F5", "The force integrals catch every exception and return 0.0 (PS-02); no domain validation of separation or speed (PS-03).", "Fix in draft PR #5002."),
+    ("F3", "finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.", "Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises; a qualified formulation is not established."),
+    ("F4", "calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).", "Fixed by #5002: the configured speed is used, and a missing speed raises."),
+    ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input."),
     ("F6", "The result-cache key omitted beam, draft, Cb, density and current; mutated configs returned stale forces (PS-09).", "Fixed here; tests/hydrodynamics/passing_ship/test_review_fixes_3326.py."),
     ("F7", "UnitConverter mapped 'moment' to 'lbf.ft', which was not in its table, so SI moments were returned unchanged under an Imperial label (PS-11).", "Fixed here (lbf.ft = 4.44822 N x 0.3048 m). Unknown units still pass through unchanged: open."),
-    ("F8", "Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI defaults and exit status (PS-06, PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).", "Open in #4979 (PS-06 in draft PR #5002)."),
+    ("F8", "Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI exit status (PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).", "Open in #4979. The CLI scenario defaults (PS-06) were removed by #5002."),
 ]
 
 
@@ -355,7 +359,7 @@ I0 = 4 J / (a² b²)</pre>
 <li>[R] Repository reference port <code>{WANG_PORT}</code> and its cross-check <a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, which cites <a href="https://doi.org/10.1061/AWHCAR.0000283">Wang (1975)</a> as given by <a href="https://www.zaidan.info/seikabutsu/2003/00574/contents/0479.htm">Varyani, Krishnankutty and Vantorre (2003), Eqs. (2.4)–(2.9) and (2.13)–(2.14)</a>. The port is checked there against a direct double integral; it is not experimental validation.</li>
 <li>[S] Public package source at revision <code>{REVIEWED_REVISION}</code>, with the two review fixes; exact hashes follow. Docstrings describe code, not standards conformance.</li>
 <li>[T] <code>tests/reporting/test_passing_ship_module_report.py</code> (oracle, negative controls, replay, rebuild, manifest and link checks) and <code>tests/hydrodynamics/passing_ship/test_review_fixes_3326.py</code> (F6, F7). Executing the builder alone does not assert a passing test run.</li>
-<li>Findings: audit issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4979">#4979</a>, cross-check issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4672">#4672</a>, draft fix <a href="https://github.com/vamseeachanta/digitalmodel/pull/5002">#5002</a>.</li></ul>
+<li>Findings: audit issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4979">#4979</a>, cross-check issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4672">#4672</a>, merged input checks <a href="https://github.com/vamseeachanta/digitalmodel/pull/5002">#5002</a>.</li></ul>
 <p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest. Digests are SHA-256 over exact UTF-8 bytes with LF line endings. No runtime timestamps, absolute paths or environment identities enter the evidence.</p>
 <details><summary>Source file digests</summary><ul>{provenance}</ul></details>
 </main><script id="calculation" type="application/json">{embedded_json(data)}</script>

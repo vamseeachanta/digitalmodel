@@ -304,8 +304,8 @@ class TestCorrectRaoForSpeed:
                 if original is not None:
                     cap_mod.RAOResult = original
 
-    def test_none_data_returns_unchanged(self):
-        """RAO with None data returns the same object."""
+    def test_none_data_raises(self):
+        """RAO with None data raises (HL-02: no silent zero-speed pass-through)."""
         mock = SimpleNamespace(
             omegas=None,
             headings=None,
@@ -313,5 +313,5 @@ class TestCorrectRaoForSpeed:
             rao_phase=None,
             dof_names=None,
         )
-        result = correct_rao_for_speed(mock, forward_speed=5.0)
-        assert result is mock
+        with pytest.raises(ValueError, match="no omegas or rao_amplitude"):
+            correct_rao_for_speed(mock, forward_speed=5.0)
