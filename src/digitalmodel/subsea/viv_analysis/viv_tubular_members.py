@@ -15,6 +15,33 @@ viz_templates = VisualizationTemplates()
 g_inch_per_second_squared = 386.4
 
 
+def free_free_elastic_root(mode_number: int) -> float:
+    """Elastic root beta_n of cosh(beta) cos(beta) = 1 for a free-free beam.
+
+    Euler-Bernoulli free-free bending modes (#4274 item 18); the rigid-body
+    roots are excluded. Root n lies within 0.5 of (n + 1/2) pi, where
+    cos changes sign once; it is found by bisection.
+    """
+    if isinstance(mode_number, bool) or not isinstance(mode_number, int) or mode_number < 1:
+        raise ValueError("mode_number must be a positive integer")
+    centre = (mode_number + 0.5) * math.pi
+    lo, hi = centre - 0.5, centre + 0.5
+
+    def f(beta):
+        return math.cosh(beta) * math.cos(beta) - 1.0
+
+    f_hi_positive = f(hi) > 0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if mid in (lo, hi):
+            break
+        if (f(mid) > 0) == f_hi_positive:
+            hi = mid
+        else:
+            lo = mid
+    return 0.5 * (lo + hi)
+
+
 class VIVTubularMembers:
     def __init__(self):
         pass
@@ -167,7 +194,7 @@ class VIVTubularMembers:
         for mode_number in list(range(1, 4)):
             frequency = (
                 (1 / (2 * math.pi))
-                * (22.373 / span_length**2)
+                * (free_free_elastic_root(mode_number) ** 2 / span_length**2)
                 * ((E * I) / (mass_without_internal_fluid / g_inch_per_second_squared))
                 ** 0.5
             )
@@ -185,7 +212,7 @@ class VIVTubularMembers:
         for mode_number in list(range(1, 4)):
             frequency = (
                 (1 / (2 * math.pi))
-                * (22.373 / span_length**2)
+                * (free_free_elastic_root(mode_number) ** 2 / span_length**2)
                 * ((E * I) / (mass_with_internal_fluid / g_inch_per_second_squared))
                 ** 0.5
             )

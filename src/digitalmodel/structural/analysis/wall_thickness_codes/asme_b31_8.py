@@ -31,6 +31,19 @@ class AsmeB318Strategy:
     code_name = "ASME-B31.8"
     check_names = ["burst", "collapse", "propagation"]
 
+    def __init__(self, zone: str = "pipeline"):
+        # Only the 0.72 pipeline factor is implemented. The riser and
+        # platform-piping factor is not established here: the ASME B31.8
+        # offshore chapter text is not held (#5152).
+        if zone != "pipeline":
+            raise ValueError(
+                f"Zone {zone!r} is not available for ASME B31.8: the riser and "
+                "platform-piping design factor is not established (the B31.8 "
+                "offshore chapter text is not held). Use zone='pipeline', or "
+                "API RP 1111 with zone='riser'."
+            )
+        self.zone = zone
+
     def run_checks(
         self,
         geometry: PipeGeometry,
@@ -72,7 +85,7 @@ class AsmeB318Strategy:
         Utilisation = p_net / p_d
         """
         D = geometry.outer_diameter
-        t = geometry.wall_thickness
+        t = geometry.t2
         S = material.smys
 
         # Design factor F per ASME B31.8 Table 841.114B (Class 1, Div 2)
@@ -92,6 +105,9 @@ class AsmeB318Strategy:
             utilisation = p_net / p_d
 
         details = {
+            "zone": self.zone,
+            "t_nominal": geometry.wall_thickness,
+            "corrosion_allowance": geometry.corrosion_allowance,
             "S": S,
             "t": t,
             "F": F,

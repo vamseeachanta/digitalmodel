@@ -14,6 +14,7 @@ from .models import (
     StiffnessMetrics
 )
 from .exceptions import DataParsingError, StiffnessCalculationError
+from ..natural_periods import KN_TO_N, TONNE_TO_KG, natural_period
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +22,15 @@ logger = logging.getLogger(__name__)
 class StiffnessAnalyzer:
     """Analyzes stiffness characteristics of mooring systems."""
     
-    def __init__(self, include_rotational: bool = True):
+    def __init__(self, include_rotational: bool = False):
         """Initialize stiffness analyzer.
         
         Args:
-            include_rotational: Include rotational DOF in analysis
+            include_rotational: Assemble the 6x6 matrix. ``mooring.py``
+                ``calculate_mooring_stiffness_3d`` writes the translational
+                terms only (k_x, k_y, k_z, k_xy, k_xz, k_yz in kN/m), so the
+                default is the 3x3 translation block (#4952). Six-DOF assembly
+                needs the rotational columns from another source.
         """
         self.include_rotational = include_rotational
     
@@ -114,7 +119,11 @@ class StiffnessAnalyzer:
             for j, name in enumerate(row[:size - i], start=i):
                 if name not in df:
                     if self.include_rotational:
-                        raise StiffnessCalculationError(f"Six-DOF stiffness requires {name} for every line")
+                        raise StiffnessCalculationError(
+                            f"Six-DOF stiffness requires {name} for every line; "
+                            "mooring.py writes translational terms only, so use "
+                            "include_rotational=False for its output"
+                        )
                     continue
                 values = df[name].to_numpy(dtype=float)
                 if self.include_rotational and (not values.size or not np.isfinite(values).all()):
@@ -184,35 +193,37 @@ class StiffnessAnalyzer:
             }
         )
     
-    def estimate_natural_periods(self, matrix: np.ndarray, mass: float) -> Dict[str, float]:
-        """Estimate natural periods of the system.
-        
+    def estimate_natural_periods(
+        self, matrix: np.ndarray, mass: float, added_mass: Tuple[float, float, float]
+    ) -> Dict[str, float]:
+        """Uncoupled translational natural periods, T = 2 pi sqrt((m + ma) / k).
+
+        Uses ``natural_periods.natural_period``, the definition shared with
+        ``mooring.py`` and ``NaturalPeriodAnalyzer``.
+
+        Rotational periods are not returned: they are not established without
+        the vessel moments of inertia and rotational added inertia. (The
+        previous 0.0 placeholders read as periods.)
+
         Args:
-            matrix: Stiffness matrix
-            mass: Vessel mass in tonnes
+            matrix: Stiffness matrix, translation block in kN/m
+            mass: Vessel structural mass, tonnes
+            added_mass: Surge, sway and heave added mass, tonnes
             
         Returns:
-            Natural periods in seconds for each DOF
+            Surge, sway and heave natural periods, s
         """
+        added = tuple(float(a) for a in added_mass)
+        if len(added) != 3:
+            raise ValueError(f"added_mass needs surge, sway and heave terms, got {added_mass}")
         periods = {}
-        
-        # Convert mass to kg
-        mass_kg = mass * 1000
-        
-        # Calculate periods for translational DOF
-        # T = 2π√(m/k)
         for i, dof in enumerate(['surge', 'sway', 'heave']):
-            k = matrix[i, i]
-            if k > 0:
-                periods[dof] = 2 * np.pi * np.sqrt(mass_kg / (k * 1000))  # Convert kN/m to N/m
-            else:
-                periods[dof] = np.inf
-        
-        # Add rotational periods if available
+            periods[dof] = natural_period(
+                mass * TONNE_TO_KG, added[i] * TONNE_TO_KG, float(matrix[i, i]) * KN_TO_N
+            )
         if matrix.shape[0] > 3:
-            # Would need moments of inertia for proper calculation
-            periods['roll'] = 0.0  # Placeholder
-            periods['pitch'] = 0.0  # Placeholder
-            periods['yaw'] = 0.0  # Placeholder
-        
+            logger.warning(
+                "Rotational natural periods not established: moments of inertia "
+                "and rotational added inertia are not supplied"
+            )
         return periods

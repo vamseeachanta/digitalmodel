@@ -107,9 +107,11 @@ class TestWaveParameters:
         assert simple_wave_params.peak_frequency == pytest.approx(expected_wp)
 
     def test_zero_crossing_period_computed(self, simple_wave_params):
-        # Tz ≈ 0.711 * Tp
-        expected = 0.711 * 12.0
-        assert simple_wave_params.zero_crossing_period == pytest.approx(expected)
+        # #4275 item 26: 0.711*Tp is the Pierson-Moskowitz ratio. The full
+        # gamma = 3.3 JONSWAP shape gives Tz/Tp = 0.77740 (audit integration,
+        # Tp = 10 s -> 7.7740 s; ratio printed to five decimals).
+        expected = 0.77740 * 12.0
+        assert simple_wave_params.zero_crossing_period == pytest.approx(expected, abs=12.0 * 5e-6)
 
     def test_frequency_array_length(self, simple_wave_params):
         arr = simple_wave_params.frequency_array()

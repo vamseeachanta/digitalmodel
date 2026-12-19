@@ -9,6 +9,8 @@ Tests core functionality including:
 - OrcaFlex model generation
 """
 
+import math
+
 import pytest
 import numpy as np
 from dataclasses import replace
@@ -215,21 +217,39 @@ class TestCatenaryAnalyzer:
 
         stiffness = analyzer.calculate_stiffness(chain_segment, result)
 
-        assert stiffness.horizontal_stiffness > 0
+        # #4278 item 54: hand values, not positivity. w = 145 kg/m x 9.81 =
+        # 1.42245 kN/m, z = 100 m, H = 1000 kN: a = H/w, s = sqrt(z^2 + 2az).
+        # Grounded reach x = L - s + a acosh(1 + z/a) at fixed z and L gives
+        # dH/dX = w / [acosh(1 + z/a) - 2z/s] (item 6 audit derivation).
+        w = 145.0 * 9.81 / 1000.0
+        a = 1000.0 / w
+        s = math.sqrt(100.0**2 + 2.0 * a * 100.0)
+        k_geom = w / (math.acosh(1.0 + 100.0 / a) - 2.0 * 100.0 / s)
+        k_elastic = 850000.0 / s
+        assert stiffness.geometric_stiffness == pytest.approx(k_geom, rel=1e-9)
+        assert stiffness.elastic_stiffness == pytest.approx(k_elastic, rel=1e-9)
+        assert stiffness.horizontal_stiffness == pytest.approx(
+            1.0 / (1.0 / k_geom + 1.0 / k_elastic), rel=1e-9
+        )
         assert stiffness.vertical_stiffness > 0
-        assert stiffness.geometric_stiffness > 0
-        assert stiffness.elastic_stiffness > 0
 
     def test_touchdown_check(self, analyzer, chain_segment):
-        """Test touchdown point checking"""
-        check = analyzer.check_touchdown(
-            chain_segment,
-            horizontal_distance=300.0
-        )
+        """Lift-off boundary, #4278 items 4 and 54.
 
-        assert 'has_touchdown' in check
-        assert 'min_horizontal_tension' in check
-        assert check['min_horizontal_tension'] > 0
+        L = 500 m, z = 100 m: a = (L^2 - z^2)/(2z) = 1200 m, lift-off tension
+        a w = 1706.94 kN, reach a acosh(1 + z/a) = 486.558 m.
+        """
+        w = 145.0 * 9.81 / 1000.0
+        a = (500.0**2 - 100.0**2) / (2.0 * 100.0)
+        reach = a * math.acosh(1.0 + 100.0 / a)
+        assert reach == pytest.approx(486.558, abs=5e-4)
+
+        check = analyzer.check_touchdown(chain_segment, horizontal_distance=300.0)
+        assert check['has_touchdown'] is True
+        assert check['min_horizontal_tension'] == pytest.approx(a * w, rel=1e-12)
+        assert check['max_horizontal_reach'] == pytest.approx(reach, rel=1e-12)
+        beyond = analyzer.check_touchdown(chain_segment, horizontal_distance=490.0)
+        assert beyond['has_touchdown'] is False
 
 
 class TestEnvironmentalLoads:

@@ -110,13 +110,30 @@ class VesselRAO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class DAFInput(BaseModel):
-    """Input for Dynamic Amplification Factor calculation.
+    """Input for the crane-tip-driven dynamic amplification factor (DAF).
 
-    Reference: DNV-RP-H103 Section 5.2 (simplified method).
+    Model: the lifted load, mass ``M' = lifted_mass_kg * (1 + added_mass_factor)``,
+    hangs on a linear sling of stiffness ``K``; the crane tip moves harmonically
+    with amplitude ``z`` at frequency ``omega``. The load follows the tip
+    (DNV-RP-H103, April 2011, Sec. 5.3, dynamic forces on cable and lifted
+    object; issue #5144 cites Sec. 5.3.7.1 for the statement that the object's
+    motion is governed by the motion of the cable top). The force expression in
+    :meth:`calculate_daf` is derived from the undamped single-degree-of-freedom
+    equation of motion; it is not quoted from the standard.
+
+    ``static_weight_kN`` and ``lifted_mass_kg`` are independent inputs: the
+    static hook load may be a submerged weight while the mass is the in-air
+    mass. The caller is responsible for their consistency.
+
+    ``crane_tip_velocity_mps`` is not used by :meth:`calculate_daf`; the tip
+    velocity follows from ``crane_tip_heave_m`` and the wave period. The field
+    is kept so existing callers do not break.
     """
     static_weight_kN: float = Field(100.0, gt=0.0, description="Static hook load (kN)")
     crane_tip_heave_m: float = Field(1.0, ge=0.0, description="Crane tip heave SA (m)")
-    crane_tip_velocity_mps: float = Field(0.5, ge=0.0, description="Crane tip velocity SA (m/s)")
+    crane_tip_velocity_mps: float = Field(
+        0.5, ge=0.0, description="Crane tip velocity SA (m/s); not used by calculate_daf"
+    )
     sling_stiffness_kN_per_m: float = Field(5000.0, gt=0.0, description="Total sling stiffness (kN/m)")
     lifted_mass_kg: float = Field(50000.0, gt=0.0, description="Lifted mass in air (kg)")
     added_mass_factor: float = Field(1.0, ge=0.0, description="Added mass as fraction of dry mass (for subsea)")
@@ -129,52 +146,98 @@ class DAFInput(BaseModel):
         omega = math.sqrt(k / total_mass)
         return 2.0 * math.pi / omega if omega > 0 else float("inf")
 
-    def calculate_daf(self, wave_period: float = 10.0) -> Dict[str, float]:
-        """Calculate DAF using the simplified single-degree-of-freedom method.
+    def calculate_daf(
+        self,
+        wave_period: float = 10.0,
+        amplification_flag_limit: float = 2.0,
+    ) -> Dict[str, object]:
+        """Calculate the DAF from harmonic crane tip motion.
 
-        DAF = 1 + (a_ct / g) where a_ct = (2*pi/T_wave)^2 * z_ct
-        for T_wave >> T_natural (quasi-static).
+        With ``beta = omega / omega_n`` the load moves ``z / |1 - beta^2|`` and
+        the sling force amplitude is
 
-        More precise: DAF = max(1, 1 + delta_dyn / delta_static)
+            F = M' omega^2 z / |1 - beta^2| = K z beta^2 / |1 - beta^2|
 
-        Reference: DNV-RP-H103 Section 5.2.
+        and ``DAF = 1 + F / W`` with ``W = static_weight_kN``. For
+        ``beta << 1`` this reduces to the quasi-static ``F = M' a_ct``
+        (``DAF = 1 + a_ct / g`` when ``W = M' g``).
+
+        The result is not capped. The model has no damping, so near resonance
+        the force grows without bound; ``near_resonance`` is set when the
+        undamped amplification ``1 / |1 - beta^2|`` exceeds
+        ``amplification_flag_limit``. The default of 2.0 is a screening choice
+        made in this module, not a code value: above it the answer depends
+        mainly on damping that the model omits, and a damped analysis is
+        needed. At ``beta = 1`` the undamped force is unbounded and a
+        ``ValueError`` is raised.
+
+        ``slack_sling`` is set when ``F`` exceeds ``W``: the sling would go
+        slack and the linear model no longer applies (snap loads are not
+        covered).
 
         Args:
-            wave_period: Wave period for dynamic response (s).
+            wave_period: Period of the crane tip motion (s).
+            amplification_flag_limit: Undamped amplification above which
+                ``near_resonance`` is set.
 
         Returns:
-            Dict with DAF results.
+            Dict with the natural period, frequency ratio, undamped
+            amplification, dynamic force, DAF, dynamic hook load and flags.
+
+        Raises:
+            ValueError: for a non-positive wave period or flag limit, or at
+                resonance (``beta = 1``).
         """
-        g = 9.80665
+        if wave_period <= 0.0:
+            raise ValueError(f"wave_period must be > 0 s, got {wave_period}")
+        if amplification_flag_limit <= 0.0:
+            raise ValueError(
+                f"amplification_flag_limit must be > 0, got {amplification_flag_limit}"
+            )
+
         T_n = self.natural_period
-
-        # Dynamic force from crane tip motion
         omega_wave = 2.0 * math.pi / wave_period
-        omega_n = 2.0 * math.pi / T_n if T_n > 0 else float("inf")
+        omega_n = 2.0 * math.pi / T_n
+        beta = omega_wave / omega_n
 
-        # Frequency ratio
-        beta = omega_wave / omega_n if omega_n > 0 else 0.0
+        denom = abs(1.0 - beta**2)
+        if denom < 1e-9:
+            raise ValueError(
+                f"wave period {wave_period} s equals the natural period "
+                f"{T_n:.3f} s: the undamped response is unbounded; a damped "
+                "analysis is required"
+            )
+        amplification = 1.0 / denom
 
-        # DAF for single DOF without damping
-        if abs(1.0 - beta**2) > 1e-6:
-            daf_resonance = 1.0 / abs(1.0 - beta**2)
-        else:
-            daf_resonance = 10.0  # near resonance, capped
+        # Sling force amplitude: K * (relative stretch) = K * z * beta^2 / |1 - beta^2|
+        dyn_force = self.sling_stiffness_kN_per_m * self.crane_tip_heave_m * beta**2 * amplification
+        daf = 1.0 + dyn_force / self.static_weight_kN
 
-        # Dynamic amplitude: crane tip motion amplified by DAF
-        dyn_disp = self.crane_tip_heave_m * min(daf_resonance, 5.0)
-        dyn_force = self.sling_stiffness_kN_per_m * dyn_disp
-
-        # Total DAF
-        daf = 1.0 + dyn_force / self.static_weight_kN if self.static_weight_kN > 0 else 1.0
-        daf = max(1.0, min(daf, 5.0))  # clamp to reasonable range
+        near_resonance = amplification > amplification_flag_limit
+        slack_sling = dyn_force > self.static_weight_kN
+        warnings: List[str] = []
+        if near_resonance:
+            warnings.append(
+                f"near resonance: undamped amplification {amplification:.2f} exceeds "
+                f"{amplification_flag_limit:.2f} (beta = {beta:.3f}); the result depends "
+                "on damping the model omits"
+            )
+        if slack_sling:
+            warnings.append(
+                "dynamic force exceeds the static hook load: the sling goes slack and "
+                "the linear model does not apply (snap loads not covered)"
+            )
 
         return {
             "natural_period_s": round(T_n, 3),
             "frequency_ratio": round(beta, 4),
+            "amplification": round(amplification, 4),
             "dynamic_force_kN": round(dyn_force, 1),
             "daf": round(daf, 3),
             "dynamic_hook_load_kN": round(self.static_weight_kN * daf, 1),
+            "near_resonance": near_resonance,
+            "slack_sling": slack_sling,
+            "warnings": warnings,
         }
 
 

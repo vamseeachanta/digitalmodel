@@ -21,6 +21,16 @@ class UtilizationData(BaseModel):
         return self
 
     @property
+    def shown_pass(self) -> bool:
+        """Status shown in the report.
+
+        A check passes only when the supplied verdict and the utilisation
+        agree: a utilisation above 1.0 is never shown as passed, and a
+        supplied FAIL is kept.
+        """
+        return bool(self.pass_fail) and bool(self.derived_pass_fail)
+
+    @property
     def has_conflict(self) -> bool:
         """Determines if the provided pass_fail contradicts the derived value."""
         if self.derived_pass_fail is None:
@@ -36,7 +46,17 @@ class DesignCheckData(BaseModel):
     
     @property
     def overall_pass(self) -> Optional[bool]:
-        """Determines if all checks pass. Returns None if no checks are present."""
+        """True only if every check passes on both its verdict and its utilisation.
+
+        No overall pass while any check has a conflict between its supplied
+        verdict and its utilisation (#4960). Returns None if no checks are
+        present.
+        """
         if not self.checks:
             return None
-        return all(check.pass_fail for check in self.checks)
+        return all(check.shown_pass for check in self.checks)
+
+    @property
+    def conflict_count(self) -> int:
+        """Number of checks whose supplied verdict contradicts the utilisation."""
+        return sum(1 for check in self.checks if check.has_conflict)

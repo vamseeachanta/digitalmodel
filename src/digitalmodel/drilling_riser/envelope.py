@@ -10,7 +10,14 @@ Responses (all move with the sweep — the anti-degeneracy requirement):
   * von Mises utilisation — API STD 2RD combined tension+bending check fed the
     beam-column bending moment M(z) (so it responds to offset/current);
   * tensioner / TJ stroke — geometric setdown(offset) + RAO heave(Hs);
-  * moonpool clearance — vessel excursion vs the moonpool half-dimension.
+  * moonpool clearance — lateral riser displacement at the hull bottom vs the
+    moonpool half-dimension. The riser top hangs from the upper flex joint and
+    moves with the vessel, so the vessel offset from the well is not the
+    riser's displacement inside the moonpool (#4862). The displacement is
+    ``drop * tan(upper flex-joint angle)``, where ``drop`` is the vertical
+    distance from the upper flex joint down to the hull bottom
+    (:attr:`RigEnvelopeLimits.ufj_to_hull_bottom_m`). Without that drop the
+    limit is inactive (NaN).
 
 Criteria: flex-joint angle limits (API RP 16Q) and the von Mises design factor
 (API STD 2RD) resolve fail-closed through cited getters
@@ -146,6 +153,11 @@ class RigEnvelopeLimits:
     tj_stroke_m: Optional[float] = None
     tensioner_stroke_m: Optional[float] = None
     moonpool_half_min_m: Optional[float] = None
+    #: Vertical drop from the upper flex joint down to the hull bottom (keel at
+    #: the moonpool) [m] (#4862). Rig-specific geometry, a caller input with no
+    #: default. ``None`` -> the moonpool clearance limit is inactive (NaN), even
+    #: when ``moonpool_half_min_m`` is given.
+    ufj_to_hull_bottom_m: Optional[float] = None
     #: Rated wellhead/conductor bending-moment capacity [kN.m] and flex-joint
     #: hardware angular rating [deg] (#1345). None -> that limit is inactive
     #: (the public data columns ship empty; the paired wed issue populates them).
@@ -275,6 +287,22 @@ def _von_mises_utilisation(
     return max(r.utilisation for r in results)
 
 
+def _moonpool_displacement_m(drop_m: float, upper_angle_deg: float) -> float:
+    """Lateral riser displacement at the hull bottom [m] (#4862).
+
+    The riser below the upper flex joint is taken as straight over the short
+    ``drop_m`` to the hull bottom, inclined at ``upper_angle_deg`` from the
+    vertical: displacement = ``drop_m * tan(angle)``. The riser radius is not
+    added; the uncited ``DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M`` is the only
+    allowance between the riser centreline and the moonpool wall.
+    """
+    if not math.isfinite(drop_m) or drop_m < 0.0:
+        raise ValueError(f"ufj_to_hull_bottom_m must be finite and >= 0, got {drop_m!r}")
+    if upper_angle_deg >= 90.0:
+        return math.inf
+    return drop_m * math.tan(math.radians(upper_angle_deg))
+
+
 def compute_operating_envelope(
     *,
     section: RiserSection,
@@ -393,13 +421,20 @@ def compute_operating_envelope(
                 stroke_avail = rig_limits.tj_stroke_m or rig_limits.tensioner_stroke_m
                 if stroke_avail:
                     util["stroke"][i, j, k] = (setdown + heave) / stroke_avail
-                if rig_limits.moonpool_half_min_m:
+                if (
+                    rig_limits.moonpool_half_min_m
+                    and rig_limits.ufj_to_hull_bottom_m is not None
+                ):
                     allow = (
                         rig_limits.moonpool_half_min_m
                         - DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M
                     )
+                    displacement = _moonpool_displacement_m(
+                        rig_limits.ufj_to_hull_bottom_m,
+                        abs(resp.angle_upper_deg) + dyn_angle,
+                    )
                     util["moonpool"][i, j, k] = (
-                        x_offset / allow if allow > 0 else np.inf
+                        displacement / allow if allow > 0 else np.inf
                     )
 
     # Apply the mode's active-limit set: limits not gating this mode -> NaN

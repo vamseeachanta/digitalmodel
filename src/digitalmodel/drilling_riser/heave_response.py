@@ -268,3 +268,49 @@ def buoyancy_stretch(data: BuoyancyStretchInput) -> BuoyancyStretchResult:
         force, total, stretch, _check(stretch * factor, "dynamic_stretch_m"),
         _check(force * factor / count, "dynamic_load_per_riser_n"),
     )
+
+
+@dataclass(frozen=True)
+class StrokeAmplificationInput:
+    """Entire supplied stroke magnitude m and explicit dimensionless factor.
+
+    A complete directional budget can include static terms. Choosing to amplify
+    those terms is a caller-supplied assumption, not the wave-only method.
+    """
+
+    stroke_m: float
+    amplification_ratio: float
+
+
+def amplified_stroke(data: StrokeAmplificationInput) -> float:
+    """Return stroke times the supplied whole-budget amplification factor.
+
+    No factor or peak probability is inferred from this multiplication.
+    """
+    stroke = _check(data.stroke_m, "stroke_m")
+    factor = _check(data.amplification_ratio, "amplification_ratio", positive=True)
+    return _check(stroke * factor, "amplified_stroke_m")
+
+
+@dataclass(frozen=True)
+class WavelengthInput:
+    """Period in s and caller-qualified coefficient in m/s2 for lambda = c*T**2."""
+
+    period_s: float
+    coefficient_m_s2: float
+
+
+def period_squared_wavelength_m(data: WavelengthInput) -> float:
+    """Evaluate the supplied period-squared approximation; no depth correction.
+
+    For deep water c = g/(2*pi). When depth is known, use the dispersion
+    function in ``digitalmodel.solvers.openfoam.validation.wave_tank``.
+    The coefficient requires caller qualification; no value is supplied here.
+    """
+    period = _check(data.period_s, "period_s", positive=True)
+    coefficient = _check(data.coefficient_m_s2, "coefficient_m_s2", positive=True)
+    try:
+        result = coefficient * period ** 2
+    except OverflowError as exc:
+        raise ValueError("Wavelength exceeds the numeric range") from exc
+    return _check(result, "wavelength_m", positive=True)

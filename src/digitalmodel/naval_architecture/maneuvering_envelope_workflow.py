@@ -136,7 +136,20 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     env = payload["environment"]
     if not isinstance(env, dict):
         raise ValueError("environment must be a YAML mapping")
-    imo = payload.get("imo", {})
+    # NB-01: the IMO advance criterion is evaluated only against a supplied
+    # advance; no default advance is substituted.
+    imo = payload.get("imo")
+    if not isinstance(imo, dict) or imo.get("advance_m") is None:
+        raise ValueError(
+            "imo.advance_m is required: the IMO advance criterion is not "
+            "evaluated against a default advance"
+        )
+    cxyc = _finite("environment.CXYc", env["CXYc"])
+    if cxyc == 0.0:
+        raise ValueError(
+            "environment.CXYc must be non-zero: a zero current yaw coefficient "
+            "gives no heading-hold or critical-current evaluation"
+        )
     outputs = payload["outputs"]
 
     kt_coeffs = tuple(_finite("propulsion.kt_coeffs", c) for c in prop["kt_coeffs"])
@@ -205,9 +218,9 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         shaft_speed_rev_s=_positive("propulsion.shaft_speed_rev_s", prop["shaft_speed_rev_s"]),
         wind_speed_m_s=_nonnegative("environment.wind_speed_m_s", env["wind_speed_m_s"]),
         wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff", 0.8)),
-        CXYc=_finite("environment.CXYc", env["CXYc"]),
+        CXYc=cxyc,
         imo_rudder_angle_deg=_positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0)),
-        imo_advance_m=_positive("imo.advance_m", imo.get("advance_m", 720.0)),
+        imo_advance_m=_positive("imo.advance_m", imo["advance_m"]),
         loadings=loadings,
         current_speeds_kn=current_speeds_kn,
         output_directory=str(outputs.get("directory", "results/maneuvering_envelope")),

@@ -17,12 +17,14 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_solver_extra_declares_the_executed_versions():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    # Pins are the retained calculation environment, not the test interpreter.
-    # Source: pyproject.toml fowt extra and the committed report manifest.
+    # "versions" is the retained calculation environment recorded in the committed
+    # report manifest (Capytaine 3.0.0). "declared" is the fowt extra, which pins
+    # Capytaine 3.1.0 (#4927); the two differ until the report is regenerated.
     versions = {"capytaine": "3.0.0", "moorpy": "1.3.0",
                 "shapely": "2.1.2", "matplotlib": "3.10.9"}
+    declared = {**versions, "capytaine": "3.1.0"}
     assert set(project["project"]["optional-dependencies"]["fowt"]) == {
-        f"{name}=={release}" for name, release in versions.items()}
+        f"{name}=={release}" for name, release in declared.items()}
     manifest_path, = (ROOT / "docs/reports").glob("fowt-*-mooring-analysis.manifest.json")
     retained = json.loads(manifest_path.read_text())["results"]
     assert {name.lower(): value for name, value in retained["versions"].items()} == {

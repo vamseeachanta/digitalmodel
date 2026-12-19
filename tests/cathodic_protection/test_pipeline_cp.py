@@ -103,6 +103,34 @@ def test_anode_spacing_clamp_to_minimum():
     assert result.anode_spacing_m >= 50.0
 
 
+def test_anode_spacing_minimum_pitch_cannot_drop_below_demand():
+    """#4276 item 32: 1,000 m, 100 A, 1 A per anode needs 100 anodes; a 100 m
+    minimum pitch allows at most 1,000/100 = 10, i.e. 10 A < 100 A."""
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(
+            pipeline_length_m=1000.0,
+            current_demand_A=100.0,
+            anode_current_output_A=1.0,
+            min_spacing_m=100.0,
+        )
+
+
+def test_anode_spacing_clamp_that_stays_feasible_keeps_demand():
+    """Raw pitch 10,000/250 = 40 m is strictly below the 50 m minimum.
+    250 anodes are needed (100/0.4); 50 m pitch allows 200 -> infeasible;
+    with 0.5 A per anode 200 anodes at exactly 50 m supply 100 A."""
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(10000.0, 100.0, 0.4, min_spacing_m=50.0)
+    result = anode_spacing(10000.0, 100.0, 0.5, min_spacing_m=50.0)
+    assert result.number_of_anodes == 200
+    assert result.number_of_anodes * 0.5 >= 100.0
+
+
+def test_anode_spacing_rejects_nonpositive_output():
+    with pytest.raises(ValueError, match="anode_current_output_A"):
+        anode_spacing(1000.0, 10.0, 0.0)
+
+
 def test_holiday_detection_voltage_fbe_order_of_magnitude():
     """0.4 mm FBE per NACE SP0490: V = 525 * sqrt(15.75 mil) = 2083 V (~2 kV).
 

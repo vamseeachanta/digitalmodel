@@ -123,16 +123,25 @@ class TestCsvRowToLineType:
         assert "Ca" not in result
         assert "SeabedLateralFrictionCoefficient" not in result
 
-    def test_default_values(self):
-        """Test default values when columns are missing."""
-        row = {}
-        result = csv_row_to_line_type(row)
+    def test_missing_required_columns_raise(self):
+        """OD, mass and EA are not invented when absent (#4962).
 
-        assert result["OD"] == 0.1  # Default
-        assert result["ID"] == 0  # Default
-        assert result["MassPerUnitLength"] == 0.1  # Default
-        assert result["EA"] == 100000  # Default
-        assert result["PoissonRatio"] == 0.5  # Default
+        This test used to pin the invented defaults OD 0.1 m, 0.1 te/m and
+        EA 100000 kN; each missing quantity now raises naming its columns.
+        """
+        with pytest.raises(ValueError, match="outside diameter"):
+            csv_row_to_line_type({"Mass": "80", "EA": "1e9"})
+        with pytest.raises(ValueError, match="mass per unit length"):
+            csv_row_to_line_type({"OD": "0.27", "EA": "1e9"})
+        with pytest.raises(ValueError, match="EA"):
+            csv_row_to_line_type({"OD": "0.27", "Mass": "80"})
+
+    def test_optional_defaults_when_required_columns_present(self):
+        """ID 0 (solid), EI 0, GJ 0 and the OrcaFlex default Poisson ratio
+        0.5 are still applied when those optional columns are absent."""
+        result = csv_row_to_line_type({"OD": "0.27", "Mass": "80", "EA": "1e9"})
+        assert result["ID"] == 0
+        assert result["PoissonRatio"] == 0.5
         assert result["GJ"] == 0
 
 
@@ -151,6 +160,10 @@ class TestCsvRowToBuoyType:
             "Diameter_m": "12.0",
             "Height_m": "4.5",
             "Mass_te": "95",
+            "Cd_Normal": "0.8",
+            "Cd_Axial": "1.13",
+            "Ca_Normal": "1.0",
+            "Ca_Axial": "0.92",
         }
         result = csv_row_to_buoy_type(row)
 
@@ -166,7 +179,8 @@ class TestCsvRowToBuoyType:
 
     def test_small_buoy_keeps_its_inertia(self):
         """A 0.5 te marker buoy has inertias below 1 te.m^2, not zero."""
-        row = {"BuoyID": "Marker", "Diameter_m": "1.0", "Height_m": "1.0", "Mass_te": "0.5"}
+        row = {"BuoyID": "Marker", "Diameter_m": "1.0", "Height_m": "1.0", "Mass_te": "0.5",
+               "Cd_Normal": "0.8", "Cd_Axial": "1.13", "Ca_Normal": "1.0", "Ca_Axial": "0.92"}
         ixx, iyy, izz = csv_row_to_buoy_type(row)["MomentsOfInertia"]
         assert ixx == iyy == pytest.approx(0.5 * 1.75 / 12, abs=1e-4)
         assert izz == pytest.approx(0.0625, abs=1e-4)
@@ -198,11 +212,32 @@ class TestCsvRowToBuoyType:
             "Diameter_m": "12.0",
             "Height_m": "6.0",
             "Mass_te": "100",
+            "Cd_Normal": "0.8",
+            "Cd_Axial": "1.13",
+            "Ca_Normal": "1.0",
+            "Ca_Axial": "0.92",
         }
         result = csv_row_to_buoy_type(row)
 
         # Stack base should be at -height/2
         assert result["StackBaseCentre"] == [0, 0, -3.0]
+
+
+    @pytest.mark.parametrize("missing, match", [
+        ("Mass_te", "mass"),
+        ("Diameter_m", "diameter"),
+        ("Height_m", "height"),
+        ("Cd_Axial", "axial drag"),
+        ("Ca_Normal", "normal added-mass"),
+    ])
+    def test_missing_buoy_data_raises(self, missing, match):
+        """No invented 95 te / 12 m / 4.5 m or coefficients (#4962)."""
+        row = {"BuoyID": "CALM_12m", "Diameter_m": "12.0", "Height_m": "4.5",
+               "Mass_te": "95", "Cd_Normal": "0.8", "Cd_Axial": "1.13",
+               "Ca_Normal": "1.0", "Ca_Axial": "0.92"}
+        del row[missing]
+        with pytest.raises(ValueError, match=match):
+            csv_row_to_buoy_type(row)
 
 
 class TestCsvRowToVesselType:
@@ -219,6 +254,11 @@ class TestCsvRowToVesselType:
         assert result["Length"] == 300
         assert result["RAOResponseUnits"] == "degrees"
         assert result["Symmetry"] == "xz plane"
+
+    def test_missing_length_raises(self):
+        """No invented 250 m vessel length (#4962)."""
+        with pytest.raises(ValueError, match="length"):
+            csv_row_to_vessel_type({"VesselID": "FPSO_01"})
 
 
 class TestLibraryGenerator:

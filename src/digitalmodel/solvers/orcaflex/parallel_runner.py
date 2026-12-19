@@ -106,6 +106,18 @@ class BatchGuard:
                 self.stop_reason = self.stop_reason or f"more than 5 % of the batch failed ({self.failed} cases)"
 
 
+def resolve_workers(max_workers: int | None, n_cases: int) -> int:
+    """Worker count for a batch of ``n_cases``.
+
+    ``None`` means the default: ``DEFAULT_MAX_WORKERS`` capped at the cores of
+    this host, so the default never raises on a smaller machine (#4957). An
+    explicit ``max_workers`` above the cores still raises in ``check_workers``.
+    """
+    if max_workers is None:
+        max_workers = min(DEFAULT_MAX_WORKERS, os.cpu_count() or 1)
+    return check_workers(min(max_workers, max(1, n_cases)))
+
+
 def check_workers(n: int) -> int:
     ceiling = os.cpu_count() or 1
     if not 1 <= int(n) <= ceiling:
@@ -427,7 +439,7 @@ def write_stop_record(path: Path | None, reason: str | None, records: Iterable[d
     Path(path).write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
 
 
-def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_workers: int = DEFAULT_MAX_WORKERS,
+def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_workers: int | None = None,
               max_attempts: int = 3, keep_sim: bool = False, pin: str = "11.6", expected_dll: str = "11.6c",
               threads: int = 1, on_record=None, stop_record_path: Path | None = None,
               qa: AdmissionContext | None = None) -> dict:
@@ -439,7 +451,7 @@ def run_cases(cases: Iterable[dict], *, adapter: str, out_dir: Path | str, max_w
     are recorded as ``infra_fault`` attempts (retried within ``max_attempts``), nothing more is submitted to it,
     and a new pool is started once they are drained; after ``MAX_POOL_RESTARTS`` restarts the batch stops."""
     cases, bindings = check_cases(cases, qa=qa, expected_dll=expected_dll)
-    workers = check_workers(min(max_workers, max(1, len(cases))))
+    workers = resolve_workers(max_workers, len(cases))
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     ledger = out / "ledger.jsonl"

@@ -161,14 +161,57 @@ def _rig_rows():
 
 
 def test_check_rig_capability_pass_and_exceeds():
-    dat, _ = _rig_rows()
-    # 16 x 3600 kips direct-acting: far above a modest demand -> PASS
+    from digitalmodel.riser_database import RiserDatabase
+
+    dat = RiserDatabase.load().rig("semisub-6x833k-dat")
+    assert dat.tensioner_capacity_basis == "per_unit"
+    # 6 x 833.3 kips per unit, one failed: 5 x 833.3 kips surviving -> PASS
     ok = check_rig_capability(10_000.0, dat, n_fail=1)
     assert isinstance(ok, RigCapabilityCheck)
     assert ok.verdict == "PASS"
+    assert ok.capacity_kn == pytest.approx(5 * 833.3 * KIPS_TO_KN)
     assert ok.utilization is not None and 0 < ok.utilization < 1
     # absurd demand -> EXCEEDS
     assert check_rig_capability(1e9, dat, n_fail=1).verdict == "EXCEEDS"
+
+
+def test_unconfirmed_capacity_basis_gets_no_verdict():
+    """#4866: 16 units and 3,600 kips read per unit give 54,000 kips with one
+    failed; read as a system rating they give 3,375 kips. The row's basis is
+    unconfirmed, so no verdict is returned for any demand."""
+    dat, _ = _rig_rows()
+    assert dat.tensioner_capacity_basis == "unconfirmed"
+    for demand in (10_000.0, 1e9):
+        out = check_rig_capability(demand, dat, n_fail=1)
+        assert out.verdict == "INSUFFICIENT_DATA"
+        assert out.capacity_kn is None and out.utilization is None
+        assert "unconfirmed" in out.reason
+
+
+def _synthetic_rig(basis):
+    from types import SimpleNamespace
+
+    # Synthetic row: 8 units, 1,000 kips, a stated or missing basis.
+    return SimpleNamespace(rig_ref="synthetic", tensioner_type="direct-acting",
+                           n_tensioners=8, n_tension_wires=None,
+                           tensioner_capacity_kips=1000.0,
+                           tensioner_capacity_basis=basis)
+
+
+def test_capacity_basis_selects_the_arithmetic():
+    # Hand check: per unit, 7 surviving x 1,000 kips = 7,000 kips;
+    # system, 1,000 kips x 7/8 = 875 kips.
+    per_unit = check_rig_capability(1.0, _synthetic_rig("per_unit"), n_fail=1)
+    system = check_rig_capability(1.0, _synthetic_rig("system"), n_fail=1)
+    assert per_unit.capacity_kn == pytest.approx(7000.0 * KIPS_TO_KN)
+    assert system.capacity_kn == pytest.approx(875.0 * KIPS_TO_KN)
+    assert per_unit.capacity_kn / system.capacity_kn == pytest.approx(8.0)
+
+
+@pytest.mark.parametrize("basis", ["unconfirmed", "", None, "total"])
+def test_missing_or_unknown_basis_fails_closed(basis):
+    out = check_rig_capability(1.0, _synthetic_rig(basis), n_fail=1)
+    assert out.verdict == "INSUFFICIENT_DATA" and out.capacity_kn is None
 
 
 def test_check_rig_capability_insufficient_data():

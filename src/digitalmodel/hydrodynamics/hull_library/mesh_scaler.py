@@ -30,12 +30,11 @@ class ScaleDimensions:
     draft_m: float
 
     def __post_init__(self) -> None:
-        if self.length_m <= 0:
-            raise ValueError(f"length_m must be positive, got {self.length_m}")
-        if self.beam_m <= 0:
-            raise ValueError(f"beam_m must be positive, got {self.beam_m}")
-        if self.draft_m <= 0:
-            raise ValueError(f"draft_m must be positive, got {self.draft_m}")
+        # HL-07: NaN fails every comparison, so finiteness is checked first.
+        for label in ("length_m", "beam_m", "draft_m"):
+            value = getattr(self, label)
+            if not np.isfinite(value) or value <= 0:
+                raise ValueError(f"{label} must be finite and positive, got {value}")
 
 
 @dataclass(frozen=True)
@@ -65,8 +64,10 @@ def scale_mesh_uniform(mesh: PanelMesh, factor: float) -> PanelMesh:
     Raises:
         ValueError: If *factor* is not positive.
     """
-    if factor <= 0:
-        raise ValueError(f"Uniform scale factor must be positive, got {factor}")
+    if not np.isfinite(factor) or factor <= 0:
+        raise ValueError(
+            f"Uniform scale factor must be finite and positive, got {factor}"
+        )
 
     scaled_vertices = mesh.vertices * factor
     ref = [r * factor for r in mesh.reference_point]
@@ -104,8 +105,10 @@ def scale_mesh_parametric(
         ValueError: If any scale factor is not positive.
     """
     for label, val in [("sx", sx), ("sy", sy), ("sz", sz)]:
-        if val <= 0:
-            raise ValueError(f"Scale factor {label} must be positive, got {val}")
+        if not np.isfinite(val) or val <= 0:
+            raise ValueError(
+                f"Scale factor {label} must be finite and positive, got {val}"
+            )
 
     scale_array = np.array([sx, sy, sz], dtype=np.float64)
     scaled_vertices = mesh.vertices * scale_array
@@ -205,26 +208,23 @@ def validate_scaled_mesh(mesh: PanelMesh, target_dims: ScaleDimensions) -> dict:
         actual_beam = float(bb_max[1] - bb_min[1])
 
     tol = 0.01
-    length_ok = (
-        abs(actual_length - target_dims.length_m) / target_dims.length_m < tol
-        if target_dims.length_m > 0
-        else True
-    )
-    beam_ok = (
-        abs(actual_beam - target_dims.beam_m) / target_dims.beam_m < tol
-        if target_dims.beam_m > 0
-        else True
-    )
-    draft_ok = (
-        abs(actual_draft - target_dims.draft_m) / target_dims.draft_m < tol
-        if target_dims.draft_m > 0
-        else True
-    )
 
-    # Degenerate panels
+    def _dim_ok(actual: float, target: float) -> bool:
+        # HL-07: a non-finite or non-positive target, or a non-finite
+        # actual dimension, is not evaluated and therefore not a pass.
+        if not (np.isfinite(target) and target > 0 and np.isfinite(actual)):
+            return False
+        return abs(actual - target) / target < tol
+
+    length_ok = _dim_ok(actual_length, target_dims.length_m)
+    beam_ok = _dim_ok(actual_beam, target_dims.beam_m)
+    draft_ok = _dim_ok(actual_draft, target_dims.draft_m)
+
+    # Degenerate panels (an empty mesh has no valid panels: not a pass)
     min_area = 1e-4
     areas = mesh.panel_areas
-    no_degenerate = bool(np.all(areas > min_area))
+    has_panels = mesh.n_panels > 0
+    no_degenerate = has_panels and bool(np.all(areas > min_area))
     degenerate_count = int(np.sum(areas <= min_area))
 
     # Panel aspect ratios
@@ -236,7 +236,7 @@ def validate_scaled_mesh(mesh: PanelMesh, target_dims: ScaleDimensions) -> dict:
     centroid = np.mean(mesh.panel_centers, axis=0)
     radial = mesh.panel_centers - centroid
     dots = np.sum(mesh.normals * radial, axis=1)
-    normals_ok = bool(np.all(dots > -1e-6))
+    normals_ok = has_panels and bool(np.all(dots > -1e-6))
 
     return {
         "bounding_box_ok": length_ok and beam_ok and draft_ok,

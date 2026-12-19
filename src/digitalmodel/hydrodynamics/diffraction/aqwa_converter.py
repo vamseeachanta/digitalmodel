@@ -23,16 +23,39 @@ from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import parse_aqwa_li
 class AQWAConverter:
     """Convert AQWA results to unified schema"""
 
-    def __init__(self, analysis_folder: Path, vessel_name: str):
+    def __init__(
+        self,
+        analysis_folder: Path,
+        vessel_name: str,
+        dat_file: Optional[Path] = None,
+        structure: int = 1,
+        lis_file: Optional[Path] = None,
+    ):
         """
         Initialize AQWA converter
 
         Args:
             analysis_folder: Path to AQWA analysis folder
             vessel_name: Name of vessel/structure
+            dat_file: Optional .DAT input deck of the same run. When given,
+                every listing parse must match its Deck 6 frequencies and
+                directions for ``structure``.
+            structure: Deck 6 ``FDRn`` structure number.
+            lis_file: Explicit .LIS file to parse. When given, no folder
+                search is performed and the file must exist.
         """
         self.analysis_folder = Path(analysis_folder)
         self.vessel_name = vessel_name
+        self.dat_file = Path(dat_file) if dat_file is not None else None
+        self.structure = structure
+
+        if lis_file is not None:
+            lis_file = Path(lis_file)
+            if not lis_file.is_file():
+                raise FileNotFoundError(f"AQWA .LIS file not found: {lis_file}")
+            self.lis_file = lis_file
+            logger.info(f"Using AQWA .LIS file: {self.lis_file}")
+            return
 
         # AQWA output file patterns - try multiple possible filenames
         possible_files = [
@@ -50,7 +73,15 @@ class AQWAConverter:
 
         # If no exact match, find any .LIS file in the folder
         if self.lis_file is None:
-            lis_files = list(self.analysis_folder.glob("*.LIS"))
+            lis_files = sorted(self.analysis_folder.glob("*.LIS"))
+            if len(lis_files) > 1:
+                # D1-04: glob order is arbitrary; a stale listing could be
+                # parsed in place of the current one.
+                raise ValueError(
+                    f"Ambiguous AQWA output in {self.analysis_folder}: "
+                    f"{len(lis_files)} .LIS files and none named after "
+                    f"vessel '{vessel_name}': {[f.name for f in lis_files]}"
+                )
             if lis_files:
                 self.lis_file = lis_files[0]
                 logger.warning(f"Using first .LIS file found: {self.lis_file.name}")
@@ -129,7 +160,8 @@ class AQWAConverter:
         logger.info(f"Extracting RAO data from: {self.lis_file}")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(self.lis_file)
+        parsed_data = parse_aqwa_lis_file(
+            self.lis_file, dat_file=self.dat_file, structure=self.structure)
 
         frequencies = np.array(parsed_data['frequencies'])
         headings = np.array(parsed_data['headings'])
@@ -189,7 +221,8 @@ class AQWAConverter:
         logger.info(f"Extracting added mass data from AQWA .LIS file")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(self.lis_file)
+        parsed_data = parse_aqwa_lis_file(
+            self.lis_file, dat_file=self.dat_file, structure=self.structure)
 
         frequencies = np.array(parsed_data['frequencies'])
         added_mass_matrices = parsed_data['added_mass']
@@ -222,7 +255,8 @@ class AQWAConverter:
         logger.info(f"Extracting damping data from AQWA .LIS file")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(self.lis_file)
+        parsed_data = parse_aqwa_lis_file(
+            self.lis_file, dat_file=self.dat_file, structure=self.structure)
 
         frequencies = np.array(parsed_data['frequencies'])
         damping_matrices = parsed_data['damping']

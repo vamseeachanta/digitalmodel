@@ -12,15 +12,26 @@ from typing import Any
 from digitalmodel.hydrodynamics.diffraction.orcawave_runner import RunResult, RunStatus
 from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
 
-try:
-    from digitalmodel.hydrodynamics.diffraction.solver import (
-        OrcaWaveConverter,
-    )
+# The converter imports OrcFxAPI, so it is resolved on first use rather
+# than at module import (issue #2526). Tests may bind it to a fake.
+_UNRESOLVED = object()
+OrcaWaveConverter: Any = _UNRESOLVED
 
-    CONVERTER_AVAILABLE = True
-except ImportError:  # pragma: no cover
-    OrcaWaveConverter = None  # type: ignore[assignment,misc]
-    CONVERTER_AVAILABLE = False
+
+def _converter_class() -> Any:
+    """Return the OrcaWave converter class, or ``None`` without OrcFxAPI."""
+    global OrcaWaveConverter
+    if OrcaWaveConverter is _UNRESOLVED:
+        from digitalmodel.hydrodynamics.diffraction import solver
+
+        OrcaWaveConverter = solver.OrcaWaveConverter
+    return OrcaWaveConverter
+
+
+def __getattr__(name: str) -> Any:
+    if name == "CONVERTER_AVAILABLE":
+        return _converter_class() is not None
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 MODEL_FILE_PATTERNS = ["*.sim", "*.dat"]
 
@@ -73,8 +84,19 @@ class ResultExtractor:
 
         water_depth = self._extract_water_depth(run_result)
 
+        converter_class = _converter_class()
+        if converter_class is None:
+            return ExtractionResult(
+                success=False,
+                model_file=model_file,
+                error_message=(
+                    "OrcaWaveConverter requires OrcFxAPI, which is not "
+                    "installed on this host"
+                ),
+            )
+
         try:
-            converter = OrcaWaveConverter(
+            converter = converter_class(
                 model_file=model_file,
                 vessel_name=self._vessel_name,
             )

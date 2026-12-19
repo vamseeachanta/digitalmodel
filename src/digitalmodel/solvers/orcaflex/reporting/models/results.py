@@ -10,6 +10,7 @@ class TimeSeriesData(BaseModel):
     values: List[float] = Field(..., description="Variable values")
     units: str
     arc_length_m: Optional[float] = None
+    length_units: Optional[str] = Field(None, description="Arc length units; None means metres")
 
 
 class EnvelopeData(BaseModel):
@@ -20,6 +21,7 @@ class EnvelopeData(BaseModel):
     max_values: List[float]
     min_values: List[float]
     units: str
+    length_units: Optional[str] = Field(None, description="Arc length units; None means metres")
 
 
 class StaticResultsData(BaseModel):
@@ -30,6 +32,10 @@ class StaticResultsData(BaseModel):
     tension_profile: Optional[dict] = None  # arc_length and tension arrays
     bm_profile: Optional[dict] = None  # arc_length and BM arrays
     per_line_tensions: Optional[dict] = None  # For mooring
+    force_units: Optional[str] = Field(
+        None, description="Units of the tensions; None keeps the kN that the field names state")
+    length_units: Optional[str] = Field(
+        None, description="Units of arc length; None keeps the metres that the field names state")
 
 
 class DynamicResultsData(BaseModel):

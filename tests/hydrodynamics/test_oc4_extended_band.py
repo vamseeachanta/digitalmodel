@@ -196,6 +196,7 @@ def test_df0_rejects_input_and_hash_changes(tmp_path, damage):
 
 @pytest.fixture(scope="module")
 def generated_packet(tmp_path_factory):
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     import os
     directory = Path(os.environ["OC4_PACKET_DIR"]) if "OC4_PACKET_DIR" in os.environ else tmp_path_factory.mktemp("extended-packet")
     generator = load("generate_mesh")
@@ -226,6 +227,7 @@ def test_generated_pair_has_checked_hulls_lids_and_resumable_manifests(generated
 
 
 def test_pair_rejects_tampered_retained_case(tmp_path):
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     import json
     (tmp_path/"coarse-manifest-v2.json").write_text(json.dumps({"inputs": {}}))
     with pytest.raises(ValueError, match="inputs differ"):
