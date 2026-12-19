@@ -63,17 +63,25 @@ class CapytaineSolver:
         """Validate input parameters before solving."""
         errors = []
 
+        # AQ-16: NaN compares False, so each check requires the value to be
+        # finite (depth may be +inf for deep water) as well as positive.
         wc = self.wave_conditions
-        if len(wc.omega_array) == 0:
+        omegas = np.asarray(wc.omega_array, dtype=float)
+        if len(omegas) == 0:
             errors.append("No wave frequencies specified")
-        if np.any(wc.omega_array <= 0):
-            errors.append("All frequencies must be positive")
-        if wc.water_depth <= 0:
+        if not np.all(np.isfinite(omegas)) or np.any(omegas <= 0):
+            errors.append("All frequencies must be finite and positive")
+        depth = float(wc.water_depth)
+        if np.isnan(depth) or depth <= 0:
             errors.append("Water depth must be positive (use np.inf for deep water)")
-        if wc.rho <= 0:
-            errors.append("Water density must be positive")
+        if not np.isfinite(wc.rho) or wc.rho <= 0:
+            errors.append("Water density must be finite and positive")
+        if not np.isfinite(wc.g) or wc.g <= 0:
+            errors.append("Gravitational acceleration must be finite and positive")
         if len(wc.headings) == 0:
             errors.append("At least one wave heading required")
+        elif not np.all(np.isfinite(np.asarray(wc.headings, dtype=float))):
+            errors.append("Wave headings must be finite")
 
         bc = self.body_config
         if bc.mesh.path is None and bc.mesh.predefined_shape is None:

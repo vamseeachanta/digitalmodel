@@ -642,32 +642,67 @@ class AqwaDATFiles:
 
         return DATDragMatrix(matrix=matrix, row_labels=row_labels, column_labels=dof_labels)
 
+    # AQ-12: deck 3/4 records are parsed by their fixed card layout. Comment
+    # lines and bare card headers are skipped; any other line is rejected
+    # instead of contributing its last number(s) to the mass or inertia.
+    _NUM = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[EeDd][-+]?\d+)?"
+    _DECK3_RECORD = re.compile(
+        rf"^\s*(\d+)?\s*(PMAS)?\s+(\d+)\s+({_NUM})\s*$", re.IGNORECASE
+    )
+    _DECK4_PMAS = re.compile(
+        r"^\s*(\d+)?\s*PMAS\s+(\d+)" + rf"\s+({_NUM})" * 6 + r"\s*$",
+        re.IGNORECASE,
+    )
+    _CARD_HEADER = re.compile(r"^\s*\d*\s*[A-Z]{3,4}(?:\s+\d+)?\s*$", re.IGNORECASE)
+    _CARD_RECORD = re.compile(r"^\s*\d*\s*[A-Z]{4}\b", re.IGNORECASE)
+
+    @staticmethod
+    def _to_float(token: str) -> float:
+        return float(token.replace("D", "E").replace("d", "e"))
+
     def _parse_deck3(self, deck_lines: Iterable[str]) -> float:
+        lines = list(deck_lines)
         total_mass = 0.0
-        for line in deck_lines:
-            floats = FLOAT_PATTERN.findall(line)
-            if not floats:
+        found = False
+        for line in lines:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("*"):
                 continue
-            try:
-                mass_val = float(floats[-1])
-            except ValueError:
+            record = self._DECK3_RECORD.match(line)
+            if record:
+                mass_val = self._to_float(record.group(4))
+                if not math.isfinite(mass_val) or mass_val <= 0:
+                    raise ValueError(f"Deck 3 mass must be finite and positive: {line!r}")
+                total_mass += mass_val
+                found = True
                 continue
-            total_mass += mass_val
+            if self._CARD_HEADER.match(line):
+                continue
+            raise ValueError(f"Unrecognised deck 3 line: {line!r}")
+        if any(line.strip() and not line.strip().startswith("*") for line in lines):
+            if not found:
+                raise ValueError("Deck 3 contains no mass record")
         return total_mass
 
     def _parse_deck4(self, deck_lines: Iterable[str]) -> Dict[str, float]:
         inertia_map = {}
         for line in deck_lines:
-            floats = FLOAT_PATTERN.findall(line)
-            if len(floats) < 6:
+            stripped = line.strip()
+            if not stripped or stripped.startswith("*"):
                 continue
-            try:
-                Ixx, _, _, Iyy, _, Izz = [float(val) for val in floats[-6:]]
-            except ValueError:
+            record = self._DECK4_PMAS.match(line)
+            if record:
+                Ixx, _, _, Iyy, _, Izz = [self._to_float(v) for v in record.groups()[2:]]
+                inertia_map["I44"] = inertia_map.get("I44", 0.0) + Ixx
+                inertia_map["I55"] = inertia_map.get("I55", 0.0) + Iyy
+                inertia_map["I66"] = inertia_map.get("I66", 0.0) + Izz
                 continue
-            inertia_map["I44"] = inertia_map.get("I44", 0.0) + Ixx
-            inertia_map["I55"] = inertia_map.get("I55", 0.0) + Iyy
-            inertia_map["I66"] = inertia_map.get("I66", 0.0) + Izz
+            if re.match(r"^\s*\d*\s*PMAS\b", line, re.IGNORECASE):
+                raise ValueError(f"Malformed deck 4 PMAS record: {line!r}")
+            if self._CARD_HEADER.match(line) or self._CARD_RECORD.match(line):
+                # Other geometry cards (e.g. TUBE, DISC) do not carry inertia.
+                continue
+            raise ValueError(f"Unrecognised deck 4 line: {line!r}")
         return inertia_map
 
     def _parse_deck5(self, deck_lines: Iterable[str]) -> Dict[str, float]:

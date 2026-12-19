@@ -274,7 +274,7 @@ class TestCoefficientValidator:
         assert any("nan" in e.lower() or "inf" in e.lower() for e in report.errors)
 
     def test_validate_detects_negative_rao_magnitude(self, valid_diffraction_results):
-        """Test that negative RAO magnitude is flagged as warning."""
+        """Test that negative RAO magnitude is flagged as error."""
         from digitalmodel.hydrodynamics.bemrosetta.validators import CoefficientValidator
 
         # Set negative magnitude
@@ -283,7 +283,9 @@ class TestCoefficientValidator:
         validator = CoefficientValidator()
         report = validator.validate(valid_diffraction_results)
 
-        assert any("negative" in w.lower() for w in report.warnings)
+        # AQ-02: a negative RAO amplitude is an error.
+        assert report.is_valid is False
+        assert any("negative" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_added_mass(self, valid_diffraction_results):
         """Test validation handles missing added mass gracefully."""
@@ -295,7 +297,9 @@ class TestCoefficientValidator:
         report = validator.validate(valid_diffraction_results)
 
         # Should have warning but not fail
-        assert any("added mass" in w.lower() for w in report.warnings)
+        # AQ-02: missing added mass is reported as not evaluated (error).
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_damping(self, valid_diffraction_results):
         """Test validation handles missing damping gracefully."""
@@ -307,7 +311,9 @@ class TestCoefficientValidator:
         report = validator.validate(valid_diffraction_results)
 
         # Should have warning but not fail
-        assert any("damping" in w.lower() for w in report.warnings)
+        # AQ-02: missing damping is reported as not evaluated (error).
+        assert report.is_valid is False
+        assert any("damping" in e.lower() for e in report.errors)
 
 
 class TestCoefficientValidatorConvenienceFunction:
@@ -638,8 +644,9 @@ class TestCausalityChecker:
         checker = CausalityChecker()
         report = checker.validate(causal_diffraction_results)
 
-        # Should have warning but not crash
-        assert any("added mass" in w.lower() or "damping" in w.lower() for w in report.warnings)
+        # AQ-01: a causality check that cannot run is reported as an error.
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() or "damping" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_damping(self, causal_diffraction_results):
         """Test validation handles missing damping gracefully."""
@@ -650,8 +657,9 @@ class TestCausalityChecker:
         checker = CausalityChecker()
         report = checker.validate(causal_diffraction_results)
 
-        # Should have warning but not crash
-        assert any("added mass" in w.lower() or "damping" in w.lower() for w in report.warnings)
+        # AQ-01: a causality check that cannot run is reported as an error.
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() or "damping" in e.lower() for e in report.errors)
 
     def test_validate_provides_kk_error_metrics(self, causal_diffraction_results):
         """Test validation provides Kramers-Kronig error metrics."""

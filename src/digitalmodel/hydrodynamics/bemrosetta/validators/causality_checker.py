@@ -58,9 +58,32 @@ class CausalityChecker(ValidatorInterface):
         """
         report = ValidationReport()
 
+        # AQ-01: a causality check that cannot be evaluated is not a pass.
         if results.added_mass is None or results.damping is None:
-            report.add_warning(
-                "Both added mass and damping required for causality check"
+            report.add_error(
+                "Causality not evaluated: both added mass and damping are "
+                "required for the Kramers-Kronig check"
+            )
+            return report
+
+        am_matrices = list(getattr(results.added_mass, "matrices", None) or [])
+        dp_matrices = list(getattr(results.damping, "matrices", None) or [])
+        if len(am_matrices) < 3 or len(dp_matrices) < 3:
+            report.add_error(
+                "Causality not evaluated: at least 3 frequencies of added mass "
+                f"and damping are required (got {len(am_matrices)} added-mass, "
+                f"{len(dp_matrices)} damping)"
+            )
+            return report
+
+        am_freqs = np.array([m.frequency for m in am_matrices], dtype=float)
+        dp_freqs = np.array([m.frequency for m in dp_matrices], dtype=float)
+        if am_freqs.shape != dp_freqs.shape or not np.allclose(
+            am_freqs, dp_freqs, rtol=1e-6, atol=0.0
+        ):
+            report.add_error(
+                "Causality not evaluated: added-mass and damping frequency "
+                "grids do not match"
             )
             return report
 
@@ -69,6 +92,7 @@ class CausalityChecker(ValidatorInterface):
 
         for i in range(6):
             for j in range(6):
+                dof_pair = f"{dof_names[i]}-{dof_names[j]}"
                 kk_error = self._check_kramers_kronig(
                     results.added_mass,
                     results.damping,
@@ -76,15 +100,25 @@ class CausalityChecker(ValidatorInterface):
                     j,
                 )
 
-                if kk_error is not None:
-                    dof_pair = f"{dof_names[i]}-{dof_names[j]}"
-                    report.set_metric(f"kk_error_{dof_pair}", kk_error)
+                if kk_error is None:
+                    report.add_error(
+                        f"Kramers-Kronig check not evaluated for {dof_pair}"
+                    )
+                    continue
 
-                    if kk_error > self.tolerance:
-                        report.add_warning(
-                            f"Kramers-Kronig violation for {dof_pair}: "
-                            f"error={kk_error:.2%}"
-                        )
+                report.set_metric(f"kk_error_{dof_pair}", kk_error)
+
+                if not np.isfinite(kk_error):
+                    report.add_error(
+                        f"Kramers-Kronig error for {dof_pair} is non-finite "
+                        f"({kk_error}); coefficients contain NaN/Inf"
+                    )
+                elif kk_error > self.tolerance:
+                    report.add_error(
+                        f"Kramers-Kronig violation for {dof_pair}: "
+                        f"error={kk_error:.2%} exceeds tolerance "
+                        f"{self.tolerance:.2%}"
+                    )
 
         return report
 
@@ -132,6 +166,11 @@ class CausalityChecker(ValidatorInterface):
 
         a_values = np.array([m.matrix[i, j] for m in added_mass.matrices])
         b_values = np.array([m.matrix[i, j] for m in damping.matrices])
+
+        if not (np.all(np.isfinite(a_values)) and np.all(np.isfinite(b_values))):
+            # Non-finite coefficients make the relation unevaluable; NaN is
+            # reported so that validate() records an error.
+            return float("nan")
 
         # Estimate A(infinity) from high frequency behavior
         # As w -> inf, added mass approaches a constant (infinite freq added mass)
