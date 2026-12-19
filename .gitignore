@@ -734,3 +734,6 @@ docs/reports/abstracted-hulls/*
 /queue/runs/
 /queue/logs/
 /queue/inbox/.stage-*/
+
+# make fast-check output
+.fast-gate/
