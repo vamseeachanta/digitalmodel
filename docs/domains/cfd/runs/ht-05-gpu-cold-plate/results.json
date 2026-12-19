@@ -1,0 +1,97 @@
+{
+  "case": "HT-05",
+  "theory": {
+    "velocity_m_s": 0.347222,
+    "reynolds": 460.648,
+    "dh_m": 0.001,
+    "f_re": 19.0715,
+    "k_inf": 0.992455,
+    "dp_developed_pa": 496.655,
+    "dp_with_entrance_pa": 556.182
+  },
+  "grids": {
+    "coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "chtMultiRegionSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 240180,
+        "iterations": 4000,
+        "solver_wall_s": 211.5,
+        "us_per_cell_iteration": 0.2202
+      },
+      "mesh": {
+        "water": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 1.38778e-13,
+          "max_aspect_ratio": 3.33333,
+          "mesh_ok": true
+        },
+        "die": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 9.25186e-14,
+          "max_aspect_ratio": 3.33333,
+          "mesh_ok": true
+        },
+        "tim": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 8.32667e-14,
+          "max_aspect_ratio": 10.0,
+          "mesh_ok": true
+        },
+        "copper": {
+          "max_non_orthogonality_deg": 0.0,
+          "max_skewness": 1.38778e-13,
+          "max_aspect_ratio": 3.33333,
+          "mesh_ok": true
+        }
+      },
+      "pressure_drop_pa": 462.393,
+      "pressure_drop_error_pct": -16.8631,
+      "wall_friction_pa": 445.205,
+      "junction_mean_c": 80.0037,
+      "junction_max_c": 85.5962,
+      "case_mean_c": 74.9932,
+      "water_out_c": 36.7354,
+      "r_junction_to_inlet_k_w": 0.0714339,
+      "r_junction_max_to_inlet_k_w": 0.0794231,
+      "r_error_against_network_pct": -1.67395,
+      "resistance_parts_k_w": {
+        "die": 0.00715785,
+        "interface_layer": 0.0248139,
+        "copper_base_and_fins": 0.0189855,
+        "wetted_wall_to_inlet": 0.0204766
+      },
+      "heat_carried_by_water_w_half": 349.998,
+      "heat_balance_pct": 0.000482205,
+      "heat_flow_w_half": {
+        "water": {
+          "water_to_copper": 350.0
+        },
+        "die": {
+          "bottom": 350.0,
+          "die_to_tim": -350.0
+        },
+        "tim": {
+          "tim_to_die": 350.0,
+          "tim_to_copper": -350.0
+        },
+        "copper": {
+          "copper_to_water": -350.0,
+          "copper_to_tim": 350.0
+        }
+      },
+      "largest_drift_pct": 0.0
+    }
+  }
+}
