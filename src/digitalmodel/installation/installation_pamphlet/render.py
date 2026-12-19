@@ -183,6 +183,11 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
     show_owner = owner and str(owner).strip().lower() != "withheld"
     owner_suffix = f" &middot; {owner}" if show_owner else ""
     owner_row = f"<tr><td>Owner / operator</td><td>{owner}</td></tr>" if show_owner else ""
+    # A deck area that is only a generic assumption is not a number in the vessel database.
+    deck_area = (
+        f"{v['deck_area_m2']:,.0f} m&sup2;" if v.get("deck_area_m2") is not None
+        else "— (no cited value)"
+    )
 
     def prov_badge(status):
         lab, cls = PROV.get(status, ("?", "pv-prox"))
@@ -649,7 +654,7 @@ confirm against vessel RAO, MWS approval and the bridge/DP &amp; mooring teams b
 <tr><td>Vessel type</td><td>{v['type']}</td></tr>
 {owner_row}
 <tr><td>Max hook load</td><td>{v['max_hook_te']:,.0f} te</td></tr>
-<tr><td>Free deck area</td><td>{v['deck_area_m2']:,.0f} m&sup2;</td></tr>
+<tr><td>Free deck area</td><td>{deck_area}</td></tr>
 <tr><td>Deck strength</td><td>{v['deck_strength_t_per_m2'] or '— (TBC)'}</td></tr>
 <tr><td>Station-keeping</td><td>{DPCLASS}</td></tr>
 </table></div>
