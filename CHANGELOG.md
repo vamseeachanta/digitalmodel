@@ -9,11 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- asset_integrity.dent_assessment (#5058): the combined dent strain follows
-  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
-  expression had a minus sign and no factor and understated the strain (2.70 %
-  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
-  6 % strain limit before this change need to be screened again.
+- naval_architecture (#4979): stability, weight and flotation helpers refuse
+  nonfinite or out-of-range input instead of returning a favourable number.
+  Results that change: `flooded_gm` divides the lost inertia by volume, not by
+  tonnes; platform `compute_gm` needs `waterplane_inertia_m4`, because its
+  former area term had no unit of length; `compute_gz_curve` interpolates KN.
+  `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
+  `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
+  clamp outside their tables.
 
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
@@ -28,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
   spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
   carry clause references marked `to verify`.
+
+- asset_integrity.dent_assessment (#5058): the combined dent strain follows
+  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
+  expression had a minus sign and no factor and understated the strain (2.70 %
+  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
+  6 % strain limit before this change need to be screened again.
 
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October

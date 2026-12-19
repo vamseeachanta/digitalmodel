@@ -299,6 +299,12 @@ class IncliningResult:
     fsc_m: float
     fit: IncliningFit
 
+    @property
+    def status(self) -> str:
+        """"pass" when the fit screen passes and lightship KG > 0, else "not_evaluated"."""
+        usable = self.fit.passed and self.lightship.vcg_m > 0.0
+        return "pass" if usable else "not_evaluated"
+
 
 def _table_condition(
     drafts: DraftSurvey, table: HydrostaticTable, table_density_t_m3: float
@@ -377,7 +383,7 @@ def reduce_inclining(
     slack tank moments on deducted or relocated WeightItems and include
     only other as-tested slack tanks in retained_fsm_t_m. Added items were
     absent during the test. Supply max_heel_deg explicitly as for
-    fit_inclining, and review result.fit.passed before use.
+    fit_inclining, and use the lightship only when result.status is "pass".
     """
     _positive(lbp_m=drafts.lbp_m, water_density_t_m3=drafts.water_density_t_m3)
     if not math.isfinite(retained_fsm_t_m) or retained_fsm_t_m < 0:

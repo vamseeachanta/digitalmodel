@@ -1650,17 +1650,23 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["gz_at_30_m"] == pytest.approx(0.945)
         assert result["angle_of_max_gz_deg"] == pytest.approx(50.0)
         assert result["sinkage_m"] == pytest.approx(0.2125)
-        assert result["flooded_gm_m"] == pytest.approx(1.0)
+        assert result["flooded_gm_m"] == pytest.approx(0.9875)  # 1.5 - 5000 * 1.025 / 10000
     elif workflow["id"] == "platform-stability":
         result = cfg["naval_arch"]["platform_stability"]["result"]
         assert cfg["naval_arch"]["calculation"] == "platform_stability"
         assert result["platform_type"] == "fpso"
         assert result["intact"] is True
-        assert result["gm_m"] == pytest.approx(2.784602183)
-        assert result["gz_at_30deg"] == pytest.approx(1.392301092)
-        assert result["area_0_to_30"] == pytest.approx(0.372829168)
-        assert result["area_0_to_40"] == pytest.approx(0.651059664)
-        assert result["wind_heel_angle_deg"] == pytest.approx(0.655465685)
+        # GM = KB + I_wp rho / displacement - KG = 10 + 3125000 * 1.025 / 200000 - 8
+        gm = 18.015625
+        assert result["gm_m"] == pytest.approx(gm)
+        assert result["gz_at_30deg"] == pytest.approx(gm * 0.5)
+        # GZ = GM sin(heel): the trapezoidal areas per metre of GM at 5 deg steps
+        assert result["area_0_to_30"] == pytest.approx(gm * 0.133889563, rel=1e-6)
+        assert result["area_0_to_40"] == pytest.approx(gm * 0.233807065, rel=1e-6)
+        # sin(heel) = 0.5 kPa * 5000 m2 * 25 m / (200000 t * 9.81 * GM)
+        assert result["wind_heel_angle_deg"] == pytest.approx(
+            math.degrees(math.asin(62500.0 / (200000.0 * 9.81 * gm)))
+        )
         assert result["wind_criterion_ok"] is True
     elif workflow["id"] == "hull-resistance":
         result = cfg["naval_arch"]["hull_resistance"]["result"]
