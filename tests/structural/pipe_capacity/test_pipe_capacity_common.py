@@ -1097,18 +1097,21 @@ class TestAPITR5C3:
     def test_collapse_pressure_formula(self):
         cfg = make_api_tr_5c3_cfg()
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        Pe = api.get_collapse_pressure()
-        d_over_t = 10.75 / 0.5
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert abs(Pe - expected) < 0.01
+        # D/t 21.5 at 65 ksi is plastic collapse (#4634), not elastic.
+        smys, d_over_t = 65000.0, 10.75 / 0.5
+        a = 2.8762 + 0.10679e-5 * smys + 0.21301e-10 * smys**2 - 0.53132e-16 * smys**3
+        b = 0.026233 + 0.50609e-6 * smys
+        c = -465.93 + 0.030867 * smys - 0.10483e-7 * smys**2 + 0.36989e-13 * smys**3
+        assert api.get_collapse_regime() == "plastic"
+        assert api.get_collapse_pressure() == pytest.approx(smys * (a / d_over_t - b) - c)
 
     def test_collapse_pressure_with_custom_thickness(self):
         cfg = make_api_tr_5c3_cfg()
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        Pe = api.get_collapse_pressure(t=0.75)
-        d_over_t = 10.75 / 0.75
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert abs(Pe - expected) < 0.01
+        # D/t 21.5/2 = 10.75 is yield collapse: 2*SMYS*(x - 1)/x^2 (#4634).
+        assert api.get_collapse_regime(t=1.0) == "yield"
+        expected = 2 * 65000 * (10.75 - 1) / 10.75**2
+        assert api.get_collapse_pressure(t=1.0) == pytest.approx(expected)
 
     def test_collapse_pressure_increases_with_thickness(self):
         cfg = make_api_tr_5c3_cfg()
@@ -1585,11 +1588,12 @@ class TestEngineeringConsistency:
         assert abs(ratio - expected_ratio) < 0.01
 
     def test_api_tr_5c3_collapse_pressure_formula_check(self):
-        """Verify API TR 5C3 uses elastic collapse formula: 46.95e6 / (D/t * (D/t-1)^2)."""
-        cfg = make_api_tr_5c3_cfg(nominal_od=9.625, design_wt=0.545)
+        """Above the elastic limit the formula is 46.95e6 / (D/t * (D/t-1)^2)."""
+        cfg = make_api_tr_5c3_cfg(nominal_od=20.0, design_wt=0.5)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         Pe = api.get_collapse_pressure()
-        d_over_t = 9.625 / 0.545
+        d_over_t = 20.0 / 0.5
+        assert api.get_collapse_regime() == "elastic"
         expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
         assert abs(Pe - expected) < 0.01
 

@@ -88,7 +88,7 @@ Best mode : using .DAT AQWA file in Command mode
 
 - ANSYS AQWA Reference Manual, 2024R1, Section 30.3. External Server for User-Defined Force Calculation
 - ANSYS AQWA Reference Manual, 2024R1, Chapter 30: External Force Calculation
-- [external Force Notes](docs\ansys\aqwa\external_force\external_force.md)
+- [external Force Notes](external_force.md)
 - ANSYS AQWA Utils folder:
 <code>
 

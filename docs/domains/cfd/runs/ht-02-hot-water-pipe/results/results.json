@@ -1,0 +1,594 @@
+{
+ "case": "HT-02",
+ "runs": [
+  {
+   "run": "free_coarse",
+   "mode": "free",
+   "grid": "coarse",
+   "refinement": 2,
+   "convection": "second-order linear-upwind",
+   "cells": 13568,
+   "cells_around": 128,
+   "steps": 4500,
+   "dt": 0.01,
+   "end": 45,
+   "averaged_from": 30,
+   "wall_s": 364.7,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 8.08534027922634,
+   "Nu_mean_wall_k": 7.938449864241579,
+   "Nu_reference": 7.878,
+   "Nu_front": 9.997715938582973,
+   "Nu_back": 2.0218063425027903,
+   "Nu_min": 2.0218063425027903,
+   "theta_min": 178.59374999997854,
+   "left_right_max_difference": 0.14819398049567134,
+   "T_wall_K": 314.9819548585937,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 0.8304065587033378,
+     "first_half_W": 0.8283725158454933,
+     "second_half_W": 0.8324378931152996,
+     "swing_W": 0.009606162249999994
+    },
+    "water:waterToCopper": {
+     "mean_W": -0.8289746452932177,
+     "first_half_W": -0.8274112027013601,
+     "second_half_W": -0.8305360060707058,
+     "swing_W": 0.00486409832000001
+    },
+    "copper:copperToWater": {
+     "mean_W": 0.8289788036610394,
+     "first_half_W": 0.8274139701998132,
+     "second_half_W": 0.8305415534558721,
+     "swing_W": 0.00486242678000004
+    },
+    "copper:copperToAir": {
+     "mean_W": -0.8304064639421785,
+     "first_half_W": -0.8283724516734268,
+     "second_half_W": -0.8324377678057788,
+     "swing_W": 0.009605737740000064
+    }
+   },
+   "mismatch_air_copper_pct": 1.141141748696493e-05,
+   "mismatch_copper_water_pct": 0.0005007628827175411,
+   "through_pipe_wall_pct": 0.17192304976112255,
+   "drift_pct": 0.4907667977922747,
+   "rms_difference": 0.23683341084682583,
+   "Nu_error_pct": 2.6318898099306987,
+   "Ra_film": 102720.30469623313
+  },
+  {
+   "run": "free_fine",
+   "mode": "free",
+   "grid": "fine",
+   "refinement": 4.5,
+   "convection": "second-order linear-upwind",
+   "cells": 68688,
+   "cells_around": 288,
+   "steps": 10125,
+   "dt": 0.0044444444444444444,
+   "end": 45,
+   "averaged_from": 30,
+   "wall_s": 4286.5,
+   "partition_md5": "9588126d9f436f9cd4b64929fee3dbfc",
+   "ranks": 2,
+   "Nu_mean": 8.078834115193793,
+   "Nu_mean_wall_k": 7.932003224560021,
+   "Nu_reference": 7.878,
+   "Nu_front": 9.97709538059688,
+   "Nu_back": 2.0154370286266388,
+   "Nu_min": 2.0154370286266388,
+   "theta_min": 179.37500000010428,
+   "left_right_max_difference": 0.30999711501628013,
+   "T_wall_K": 314.9882853795139,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 0.8301661794936138,
+     "first_half_W": 0.8333056509635604,
+     "second_half_W": 0.8270267080236672,
+     "swing_W": 0.009513330780000051
+    },
+    "water:waterToCopper": {
+     "mean_W": -0.8303917709034655,
+     "first_half_W": -0.8314216185571267,
+     "second_half_W": -0.8293619232498044,
+     "swing_W": 0.0056700103799999235
+    },
+    "copper:copperToWater": {
+     "mean_W": 0.8303911991667831,
+     "first_half_W": 0.8314269456396327,
+     "second_half_W": 0.8293554526939336,
+     "swing_W": 0.005674271120000074
+    },
+    "copper:copperToAir": {
+     "mean_W": -0.830166196293205,
+     "first_half_W": -0.8333055280031576,
+     "second_half_W": -0.8270268645832524,
+     "swing_W": 0.00951300434000002
+    }
+   },
+   "mismatch_air_copper_pct": 2.023641962007905e-06,
+   "mismatch_copper_water_pct": 6.887014872019788e-05,
+   "through_pipe_wall_pct": 0.027103353417182154,
+   "drift_pct": 0.7534981831255783,
+   "rms_difference": 0.21707677471206419,
+   "Nu_error_pct": 2.549303315483531,
+   "Ra_film": 102758.91859281634
+  },
+  {
+   "run": "free_medium",
+   "mode": "free",
+   "grid": "medium",
+   "refinement": 3,
+   "convection": "second-order linear-upwind",
+   "cells": 30528,
+   "cells_around": 192,
+   "steps": 6750,
+   "dt": 0.006666666666666667,
+   "end": 45,
+   "averaged_from": 30,
+   "wall_s": 2128.8,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 8.128013948466686,
+   "Nu_mean_wall_k": 7.980312635017174,
+   "Nu_reference": 7.878,
+   "Nu_front": 10.079005764350226,
+   "Nu_back": 2.0115060347766565,
+   "Nu_min": 2.0115060347766565,
+   "theta_min": 179.0625000001408,
+   "left_right_max_difference": 0.12861164056741625,
+   "T_wall_K": 314.98577506197915,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 0.8350542006979832,
+     "first_half_W": 0.8336060855162045,
+     "second_half_W": 0.8365010298094404,
+     "swing_W": 0.009978747719999959
+    },
+    "water:waterToCopper": {
+     "mean_W": -0.8330139430141804,
+     "first_half_W": -0.831074404392809,
+     "second_half_W": -0.8349517591323357,
+     "swing_W": 0.007530484529999937
+    },
+    "copper:copperToWater": {
+     "mean_W": 0.833019676748774,
+     "first_half_W": 0.8310814483694223,
+     "second_half_W": 0.8349561837885346,
+     "swing_W": 0.007533005969999951
+    },
+    "copper:copperToAir": {
+     "mean_W": -0.8350540638309684,
+     "first_half_W": -0.8336059137322134,
+     "second_half_W": -0.8365009278283926,
+     "swing_W": 0.009978496150000016
+    }
+   },
+   "mismatch_air_copper_pct": 1.6390195357179246e-05,
+   "mismatch_copper_water_pct": 0.0006866302317583517,
+   "through_pipe_wall_pct": 0.24362335768072763,
+   "drift_pct": 0.34727964964929026,
+   "rms_difference": 0.2866790780098162,
+   "Nu_error_pct": 3.173571318439783,
+   "Ra_film": 102743.60701137772
+  },
+  {
+   "run": "free_published",
+   "mode": "free",
+   "grid": "published",
+   "refinement": null,
+   "convection": "first-order upwind",
+   "cells": 34165,
+   "cells_around": 139,
+   "steps": 6750,
+   "dt": 0.006666666666666667,
+   "end": 45,
+   "averaged_from": 30,
+   "wall_s": 1951.3,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 8.122173106792378,
+   "Nu_mean_wall_k": 7.9744779518565725,
+   "Nu_reference": 7.878,
+   "Nu_front": 10.010733959240374,
+   "Nu_back": 2.4725530065316286,
+   "Nu_min": 2.4725530065316286,
+   "theta_min": 178.7050359710287,
+   "left_right_max_difference": 0.2727795606391634,
+   "T_wall_K": 314.99650474892087,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 0.8350430166994713,
+     "first_half_W": 0.8357636132869777,
+     "second_half_W": 0.8343230600734103,
+     "swing_W": 0.01186070651000004
+    },
+    "water:waterToCopper": {
+     "mean_W": -0.8359753982887472,
+     "first_half_W": -0.8377731615038133,
+     "second_half_W": -0.8341792316662344,
+     "swing_W": 0.013852845710000006
+    },
+    "copper:copperToWater": {
+     "mean_W": 0.8359646665724212,
+     "first_half_W": 0.8377500656054934,
+     "second_half_W": 0.8341808531512789,
+     "swing_W": 0.01382986216000004
+    },
+    "copper:copperToAir": {
+     "mean_W": -0.8350431360000444,
+     "first_half_W": -0.8357638707961067,
+     "second_half_W": -0.8343230412881705,
+     "swing_W": 0.011860969940000077
+    }
+   },
+   "mismatch_air_copper_pct": 1.4286757771905595e-05,
+   "mismatch_copper_water_pct": 0.0012851692800758298,
+   "through_pipe_wall_pct": 0.11035725752418525,
+   "drift_pct": 0.1723637151301527,
+   "rms_difference": 0.28537992528918454,
+   "Nu_error_pct": 3.099430144610027,
+   "Ra_film": 102809.04816067764
+  },
+  {
+   "run": "forced_coarse",
+   "mode": "forced",
+   "grid": "coarse",
+   "refinement": 2,
+   "convection": "second-order linear-upwind",
+   "cells": 13568,
+   "cells_around": 128,
+   "steps": 7333,
+   "dt": 0.015,
+   "end": 110,
+   "averaged_from": 60,
+   "wall_s": 1491.1,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 5.798704765513827,
+   "Nu_mean_wall_k": 5.598746855180967,
+   "Nu_reference": 5.548627032222222,
+   "Nu_front": 10.527768981773377,
+   "Nu_back": 3.364944181494275,
+   "Nu_min": 1.8518583599816845,
+   "theta_min": 136.40624999293092,
+   "left_right_max_difference": 0.012009035826196168,
+   "T_wall_K": 329.9727473421875,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 1.2134257755830833,
+     "first_half_W": 1.2134377777166765,
+     "second_half_W": 1.21341377344949,
+     "swing_W": 0.002019641800000027
+    },
+    "water:waterToCopper": {
+     "mean_W": -1.213411020314907,
+     "first_half_W": -1.213380852669706,
+     "second_half_W": -1.213441187960108,
+     "swing_W": 0.0003601227999998624
+    },
+    "copper:copperToWater": {
+     "mean_W": 1.2134110811416918,
+     "first_half_W": 1.213381075294901,
+     "second_half_W": 1.2134410869884824,
+     "swing_W": 0.0003603815000001731
+    },
+    "copper:copperToAir": {
+     "mean_W": -1.2134257740431313,
+     "first_half_W": -1.2134377709030595,
+     "second_half_W": -1.2134137771832034,
+     "swing_W": 0.002019415999999996
+    }
+   },
+   "mismatch_air_copper_pct": 1.2690944718072392e-07,
+   "mismatch_copper_water_pct": 5.0128146232069826e-06,
+   "through_pipe_wall_pct": 0.001210861161446536,
+   "drift_pct": 0.0019782033844006897,
+   "rms_difference": 0.29301355182550404,
+   "Nu_error_pct": 4.507020058103439,
+   "Re_film": 124.4229318906973,
+   "Re_inlet": 135.5963122404705,
+   "periods_in_average": 8,
+   "shedding_Hz": 0.1922176370123816,
+   "Strouhal": 0.17374273120546557,
+   "Cd": 1.3389417566981094,
+   "Cl_amplitude": 0.44761573887385453
+  },
+  {
+   "run": "forced_fine",
+   "mode": "forced",
+   "grid": "fine",
+   "refinement": 4.5,
+   "convection": "second-order linear-upwind",
+   "cells": 68688,
+   "cells_around": 288,
+   "steps": 12750,
+   "dt": 0.006666666666666666,
+   "end": 85.0,
+   "averaged_from": 45.0,
+   "wall_s": 4828.1,
+   "partition_md5": "0e55aebe6d508c8b01d09bc6c4bde264",
+   "ranks": 3,
+   "Nu_mean": 5.808636715326227,
+   "Nu_mean_wall_k": 5.608282176429515,
+   "Nu_reference": 5.548627032222222,
+   "Nu_front": 10.501309136267057,
+   "Nu_back": 3.3246435487398323,
+   "Nu_min": 1.8590882920905765,
+   "theta_min": 135.62500001055548,
+   "left_right_max_difference": 0.004533821508290181,
+   "T_wall_K": 329.9817767989583,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 1.2160002894858024,
+     "first_half_W": 1.2159356805955335,
+     "second_half_W": 1.216064876846951,
+     "swing_W": 0.0023815477999999946
+    },
+    "water:waterToCopper": {
+     "mean_W": -1.2159246592382102,
+     "first_half_W": -1.2157842093398668,
+     "second_half_W": -1.2160650623355216,
+     "swing_W": 0.001007669999999905
+    },
+    "copper:copperToWater": {
+     "mean_W": 1.2159249695686385,
+     "first_half_W": 1.2157848345069333,
+     "second_half_W": 1.2160650579342218,
+     "swing_W": 0.001007928800000002
+    },
+    "copper:copperToAir": {
+     "mean_W": -1.2160002814781703,
+     "first_half_W": -1.2159356646385333,
+     "second_half_W": -1.216064876786038,
+     "swing_W": 0.0023813458999999426
+    }
+   },
+   "mismatch_air_copper_pct": 6.585222209392517e-07,
+   "mismatch_copper_water_pct": 2.552058835240198e-05,
+   "through_pipe_wall_pct": 0.0061934121383845995,
+   "drift_pct": 0.010625253743223873,
+   "rms_difference": 0.30101301389158686,
+   "Nu_error_pct": 4.686018389667668,
+   "Re_film": 124.41979429014177,
+   "Re_inlet": 135.5963122404705,
+   "periods_in_average": 7,
+   "shedding_Hz": 0.19752147462453074,
+   "Strouhal": 0.17853679301440203,
+   "Cd": 1.3518572911119053,
+   "Cl_amplitude": 0.4514909332175862
+  },
+  {
+   "run": "forced_medium",
+   "mode": "forced",
+   "grid": "medium",
+   "refinement": 3,
+   "convection": "second-order linear-upwind",
+   "cells": 30528,
+   "cells_around": 192,
+   "steps": 11000,
+   "dt": 0.01,
+   "end": 110,
+   "averaged_from": 60,
+   "wall_s": 4049.5,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 5.806786439862994,
+   "Nu_mean_wall_k": 5.606516681831956,
+   "Nu_reference": 5.548627032222222,
+   "Nu_front": 10.510978926836628,
+   "Nu_back": 3.3408347635272833,
+   "Nu_min": 1.8567807698294891,
+   "theta_min": 135.9374999892236,
+   "left_right_max_difference": 0.013529894354210814,
+   "T_wall_K": 329.97828008385414,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 1.215427837065327,
+     "first_half_W": 1.21541095596784,
+     "second_half_W": 1.2154447114130749,
+     "swing_W": 0.0020270476000001647
+    },
+    "water:waterToCopper": {
+     "mean_W": -1.2154222060232753,
+     "first_half_W": -1.21540696826364,
+     "second_half_W": -1.215437437690244,
+     "swing_W": 0.00028441059999995133
+    },
+    "copper:copperToWater": {
+     "mean_W": 1.21542224245027,
+     "first_half_W": 1.2154069991509602,
+     "second_half_W": 1.215437479654698,
+     "swing_W": 0.00028470629999999275
+    },
+    "copper:copperToAir": {
+     "mean_W": -1.2154278370036593,
+     "first_half_W": -1.21541095625508,
+     "second_half_W": -1.215444711002639,
+     "swing_W": 0.002026805399999887
+    }
+   },
+   "mismatch_air_copper_pct": 5.073750996267468e-09,
+   "mismatch_copper_water_pct": 2.997051214647004e-06,
+   "through_pipe_wall_pct": 0.0004602949857335128,
+   "drift_pct": 0.002777286568722559,
+   "rms_difference": 0.29941549167602716,
+   "Nu_error_pct": 4.652671843711564,
+   "Re_film": 124.4210093307949,
+   "Re_inlet": 135.5963122404705,
+   "periods_in_average": 9,
+   "shedding_Hz": 0.1959591753657624,
+   "Strouhal": 0.17712465339809202,
+   "Cd": 1.3490395592100926,
+   "Cl_amplitude": 0.4526104562110021
+  },
+  {
+   "run": "forced_published",
+   "mode": "forced",
+   "grid": "published",
+   "refinement": null,
+   "convection": "first-order upwind",
+   "cells": 34165,
+   "cells_around": 139,
+   "steps": 11000,
+   "dt": 0.01,
+   "end": 110,
+   "averaged_from": 60,
+   "wall_s": 4143.4,
+   "partition_md5": null,
+   "ranks": 1,
+   "Nu_mean": 5.7336465717728045,
+   "Nu_mean_wall_k": 5.53580407908427,
+   "Nu_reference": 5.548627032222222,
+   "Nu_front": 10.30635520267659,
+   "Nu_back": 3.3647034532767903,
+   "Nu_min": 2.02972343337471,
+   "theta_min": 132.08633094056032,
+   "left_right_max_difference": 0.013793781771628488,
+   "T_wall_K": 329.99437357913666,
+   "heat": {
+    "air:airToCopper": {
+     "mean_W": 1.200806058964627,
+     "first_half_W": 1.198850977642,
+     "second_half_W": 1.202760358567413,
+     "swing_W": 0.007778419299999895
+    },
+    "water:waterToCopper": {
+     "mean_W": -1.200640678384943,
+     "first_half_W": -1.19877174806584,
+     "second_half_W": -1.2025088614308275,
+     "swing_W": 0.007483787299999989
+    },
+    "copper:copperToWater": {
+     "mean_W": 1.2006434832623876,
+     "first_half_W": 1.1987730925919198,
+     "second_half_W": 1.2025131260757298,
+     "swing_W": 0.0074884347999999434
+    },
+    "copper:copperToAir": {
+     "mean_W": -1.2008060259063587,
+     "first_half_W": -1.19885096184656,
+     "second_half_W": -1.2027603082532188,
+     "swing_W": 0.0077783594000000456
+    }
+   },
+   "mismatch_air_copper_pct": 2.753006457470033e-06,
+   "mismatch_copper_water_pct": 0.00023358288572821625,
+   "through_pipe_wall_pct": 0.013536127899890497,
+   "drift_pct": 0.32609398485057284,
+   "rms_difference": 0.30950076485186623,
+   "Nu_error_pct": 3.3345102937380577,
+   "Re_film": 124.41541731381722,
+   "Re_inlet": 135.5963122404705,
+   "periods_in_average": 6,
+   "shedding_Hz": 0.14436011835366228,
+   "Strouhal": 0.13048501495361703,
+   "Cd": 1.159735042340488,
+   "Cl_amplitude": 0.09874869293428641
+  }
+ ],
+ "grid_uncertainty": {
+  "free": {
+   "Nu_mean": {
+    "coarse": 8.08534027922634,
+    "medium": 8.128013948466686,
+    "fine": 8.078834115193793,
+    "ratio": 1.5,
+    "change_fine_pct": 0.6087491409236997,
+    "R": -1.1524631968229306,
+    "state": "divergent",
+    "U_fine_pct": null
+   },
+   "Nu_front": {
+    "coarse": 9.997715938582973,
+    "medium": 10.079005764350226,
+    "fine": 9.97709538059688,
+    "ratio": 1.5,
+    "change_fine_pct": 1.021443414799237,
+    "R": -1.2536671445837784,
+    "state": "divergent",
+    "U_fine_pct": null
+   },
+   "Nu_back": {
+    "coarse": 2.0218063425027903,
+    "medium": 2.0115060347766565,
+    "fine": 2.0154370286266388,
+    "ratio": 1.5,
+    "change_fine_pct": 0.19504424073526933,
+    "R": -0.3816384863928487,
+    "state": "oscillatory",
+    "U_fine_pct": 0.2555353399741973
+   }
+  },
+  "forced": {
+   "Nu_mean": {
+    "coarse": 5.798704765513827,
+    "medium": 5.806786439862994,
+    "fine": 5.808636715326227,
+    "ratio": 1.5,
+    "change_fine_pct": 0.03185386785079538,
+    "R": 0.22894704528939877,
+    "state": "monotonic",
+    "order": 3.6359837528934733,
+    "order_used": 2.0,
+    "extrapolated": 5.810116935696813,
+    "U_fine_pct": 0.03185386785079538
+   },
+   "Nu_front": {
+    "coarse": 10.527768981773377,
+    "medium": 10.510978926836628,
+    "fine": 10.501309136267057,
+    "ratio": 1.5,
+    "change_fine_pct": 0.09208176279827765,
+    "R": 0.5759237004285669,
+    "state": "monotonic",
+    "order": 1.3608571503691231,
+    "order_used": 1.3608571503691231,
+    "extrapolated": 10.488176920265303,
+    "U_fine_pct": 0.156316415307703
+   },
+   "Nu_back": {
+    "coarse": 3.364944181494275,
+    "medium": 3.3408347635272833,
+    "fine": 3.3246435487398323,
+    "ratio": 1.5,
+    "change_fine_pct": 0.4870060368904238,
+    "R": 0.6715721967912441,
+    "state": "monotonic",
+    "order": 0.9819186537599169,
+    "order_used": 0.9819186537599169,
+    "extrapolated": 3.2915356036228474,
+    "U_fine_pct": 1.2447930368931543
+   },
+   "Cd": {
+    "coarse": 1.3389417566981094,
+    "medium": 1.3490395592100926,
+    "fine": 1.3518572911119053,
+    "ratio": 1.5,
+    "change_fine_pct": 0.2084341239521807,
+    "R": 0.27904406909017726,
+    "state": "monotonic",
+    "order": 3.147954115858022,
+    "order_used": 2.0,
+    "extrapolated": 1.3541114766333555,
+    "U_fine_pct": 0.2084341239521807
+   },
+   "Strouhal": {
+    "coarse": 0.17374273120546557,
+    "medium": 0.17712465339809202,
+    "fine": 0.17853679301440203,
+    "ratio": 1.5,
+    "change_fine_pct": 0.7909515974088862,
+    "R": 0.4175553238300023,
+    "state": "monotonic",
+    "order": 2.1539171036871103,
+    "order_used": 2.0,
+    "extrapolated": 0.17966650470745005,
+    "U_fine_pct": 0.7909515974088862
+   }
+  }
+ }
+}

@@ -18,7 +18,7 @@ The enhanced workflow templates system provides reusable patterns for common dev
 ./scripts/workflow-cli.sh list
 
 # Using uv directly
-uv run python src/digitalmodel/cli/workflow_cli.py list
+uv run python src/digitalmodel/specialized/cli/workflow_cli.py list
 ```
 
 ### 2. Execute a Workflow
@@ -178,7 +178,7 @@ data/workflows/checkpoints/auth_feature_20260107/
    - Refactoring planner creates strategy
 
 2. **Baseline Test Coverage**
-   - Baseline tester ensures adequate test coverage
+   - Baseline tester checks test coverage
 
 3. **Refactoring Implementation**
    - Refactoring specialist implements changes incrementally

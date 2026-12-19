@@ -224,3 +224,34 @@ def test_custom_rejects_invalid_polygons(no_analysis, points, holes):
     with pytest.raises(ValueError, match="one simple polygon"):
         sections.compute_section_properties("custom", {"points": points, "holes": holes})
     no_analysis.assert_not_called()
+
+
+def test_pint_quantities_are_converted_to_mm(monkeypatch):
+    """1 in = 25.4 mm and 1 cm^2 = 100 mm^2 by definition."""
+    from digitalmodel.units import Q_
+
+    wrapper = Mock()
+    monkeypatch.setattr(sections, "_analyze_section", wrapper)
+    sections.compute_section_properties(
+        "chs", {"d": Q_(10, "inch"), "t": Q_(1, "cm"), "mesh_size": Q_(1, "cm**2"), "label": "x"}
+    )
+    geometry, *_, mesh_size = wrapper.call_args.args
+    assert geometry.geom.bounds[2] - geometry.geom.bounds[0] == pytest.approx(254)
+    assert mesh_size == pytest.approx(100)
+
+
+def test_pint_polygon_coordinates_are_converted():
+    from digitalmodel.units import Q_
+
+    cm = [[Q_(x, "cm"), Q_(y, "cm")] for x, y in [(0, 0), (1, 0), (1, 1), (0, 1)]]
+    result = sections.compute_section_properties("custom", {"points": cm})
+    assert result.area == pytest.approx(100)
+
+
+@pytest.mark.parametrize("key,unit", [("d", "kg"), ("d", "mm**2"), ("mesh_size", "mm"), ("n", "mm")])
+def test_pint_quantities_with_the_wrong_dimension_are_rejected(no_analysis, key, unit):
+    from digitalmodel.units import Q_
+
+    with pytest.raises(TypeError, match=f"^{key} must be"):
+        sections.compute_section_properties("chs", {"d": 20, "t": 2, key: Q_(20, unit)})
+    no_analysis.assert_not_called()

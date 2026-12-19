@@ -291,13 +291,13 @@ class SimpleCatenaryAnalyzer:
         """
         checks = {}
 
-        if max_top_tension:
+        if max_top_tension is not None:
             checks['top_tension_ok'] = result.top_tension <= max_top_tension
 
-        if min_touchdown_angle:
+        if min_touchdown_angle is not None:
             checks['touchdown_angle_ok'] = result.touchdown_angle >= min_touchdown_angle
 
-        if max_curvature:
+        if max_curvature is not None:
             checks['curvature_ok'] = result.max_curvature <= max_curvature
 
         checks['all_pass'] = all(checks.values())

@@ -1,0 +1,44 @@
+name: Warm the uv cache
+
+# Builds the PR fast-gate test environment on main and saves the uv cache under
+# the key that pr-fast.yml restores. A pull request can restore a cache saved on
+# its base branch, but not one saved by another pull request. The setup-uv
+# inputs match pr-fast.yml except save-cache.
+
+on:
+  push:
+    branches: [main]
+    paths: [uv.lock, pyproject.toml, .github/workflows/uv-cache-warm.yml]
+  schedule:
+    - cron: "17 5 * * *"  # keeps the entry inside the 7-day eviction window
+  workflow_dispatch:
+
+concurrency:
+  group: uv-cache-warm
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm-uv-cache:
+    name: Warm the uv cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: true
+      - name: Build the test environment
+        run: |
+          uv run --no-sources --extra test \
+            --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            python -c "import digitalmodel, pytest; print('environment ready')"

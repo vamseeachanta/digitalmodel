@@ -1,17 +1,9 @@
 # structural_analysis
 
-> Part of `digitalmodel.structural`
+> `digitalmodel.structural.structural_analysis`
 
-## Overview
+Structural Analysis Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.structural.structural_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/structural/structural_analysis](../../../../src/digitalmodel/structural/structural_analysis/)
+- [Package README](../../../../src/digitalmodel/structural/structural_analysis/README.md)
+- Tests: [tests/structural/structural_analysis](../../../../tests/structural/structural_analysis/)

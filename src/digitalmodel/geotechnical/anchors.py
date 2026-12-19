@@ -298,14 +298,19 @@ def suction_anchor_capacity(
         the governing mechanism, and the capacity of both mechanisms.
 
     Raises:
-        ValueError: If any geometric parameter is non-positive.
+        ValueError: If any input is not a finite positive number. Zero is the
+            mathematical bound of each quantity, not a design limit.
     """
-    if diameter_m <= 0:
-        raise ValueError("diameter_m must be positive")
-    if length_m <= 0:
-        raise ValueError("length_m must be positive")
-    if su_kpa <= 0:
-        raise ValueError("su_kpa must be positive")
+    for name, value in (
+        ("diameter_m", diameter_m),
+        ("length_m", length_m),
+        ("su_kpa", su_kpa),
+        ("alpha", alpha),
+        ("nc", nc),
+        ("wall_thickness_m", wall_thickness_m),
+    ):
+        if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
 
     inner_diameter = diameter_m - 2.0 * wall_thickness_m
     if inner_diameter <= 0:

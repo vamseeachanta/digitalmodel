@@ -92,7 +92,9 @@ def check_mode(mode, n, length, od, bore, mass, tension, speeds, peak):
         assert mode["governing_Vr"] == pytest.approx(vr)
     else:
         assert mode["governing_Vr"] is None
-    assert mode["A_over_D"] == (round(peak * (8 - vr) * (vr - 4) / 4, 4) if cf else 0)
+    # Unrounded A/D in the damage path (#3283 V03); the JSON keeps 12 digits.
+    expected = peak * (8 - vr) * (vr - 4) / 4 if cf else 0
+    assert mode["A_over_D"] == pytest.approx(expected, rel=1e-11, abs=1e-12)
 
 
 def test_escalation_and_sensitivity(results):

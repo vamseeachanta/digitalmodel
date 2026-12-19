@@ -1,17 +1,8 @@
 # gis
 
-> Part of `digitalmodel.specialized`
+> `digitalmodel.specialized.gis`
 
-## Overview
+GIS module for cross-application geospatial tools.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.specialized.gis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/specialized/gis](../../../../src/digitalmodel/specialized/gis/)
+- Tests: [tests/specialized/gis](../../../../tests/specialized/gis/)

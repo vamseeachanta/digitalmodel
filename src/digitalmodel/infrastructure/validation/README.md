@@ -142,7 +142,7 @@ physical_limits:
 
 ## Example Usage
 
-See `examples/validation_pipeline_example.py` for comprehensive examples including:
+See `examples/domains/validation/validation_pipeline_example.py` for comprehensive examples including:
 - Mooring line validation
 - RAO polar data validation
 - Time series validation
@@ -204,8 +204,8 @@ class ValidationIssue:
 - `__init__.py` - Package exports
 - `README.md` - This file
 - `config/validation_limits.yml` - Physical limits configuration
-- `tests/validation/test_pipeline.py` - Comprehensive test suite (1127 lines)
-- `examples/validation_pipeline_example.py` - Usage examples
+- `tests/infrastructure/validation/test_pipeline.py` - Comprehensive test suite (1127 lines)
+- `examples/domains/validation/validation_pipeline_example.py` - Usage examples
 
 ## Dependencies
 

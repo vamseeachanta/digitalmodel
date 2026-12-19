@@ -143,7 +143,7 @@ cases:
     benchmark: Saitoh et al. 1993 data with ready OpenFOAM cases, Zenodo 7635861, CC BY 4.0
     pass_criterion: Time-averaged Nusselt number around the pipe within 5 % of the data (the source reports 2.4
       % at 0.55 M cells); solid-side and fluid-side heat flow equal within 1 %
-    status: not run
+    status: 'run; pass: mean Nu +2.5 % free and +4.7 % forced; see runs/ht-02-hot-water-pipe'
     first_ten_order: 2
     note: The published cases use OpenFOAM 8; they need porting to v2606.
   - id: HT-03
@@ -163,7 +163,7 @@ cases:
     benchmark: 'Qu and Mudawar 2002: 21 slots 231 x 713 micrometres in copper, 100 and 200 W/cm2, Re 139 to 1 672'
     pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
-    status: not run
+    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04
@@ -184,7 +184,7 @@ cases:
       1.2 % for the five lower speeds
     pass_criterion: Junction-to-air resistance within 5 % of the measured value at 5.47, 8.59 and 11.23 m/s; grid
       uncertainty at most 3 %
-    status: not run
+    status: 'run; pass: resistance +0.4 to +2.4 % against measurement, grid uncertainty 1.3 to 1.8 %; see runs/ht-04-plate-fin'
     first_ten_order: 4
     note: Read the resistances in the original paper first; the secondary table has two different powers for one
       point.
@@ -244,7 +244,7 @@ cases:
     benchmark: IEA Annex 20 two-dimensional test case, laser velocity data, cfd-benchmarks.com
     pass_criterion: Velocity at the two measured sections within 10 % of the supply velocity at 80 % of the points;
       the turbulence model for rooms is chosen here
-    status: 'run on M4, 18 Dec 2026, 2.8 h: standard k-epsilon passes, the three other models fail, runs/ht-07-annex20-room'
+    status: 'run on M4, 18 Dec 2026, 2.8 h: standard k-epsilon passes with 90 % of points, the other three models fail, runs/ht-07-annex20-room'
     first_ten_order: 7
   - id: HT-08
     case_class: data_center

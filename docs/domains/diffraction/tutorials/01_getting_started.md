@@ -159,7 +159,7 @@ JSON file with validation results:
 ## Validation Status Meanings
 
 - **PASS**: All checks passed ✅
-- **WARNING**: Minor issues detected (often acceptable) ⚠️
+- **WARNING**: Minor issues detected (review before use) ⚠️
 - **FAIL**: Critical issues found (data may be unusable) ❌
 
 ## Common Warnings
@@ -241,4 +241,4 @@ diffraction batch <config.json>
 
 ---
 
-**Next Tutorial**: [Loading Results in OrcaFlex](02_loading_in_orcaflex.md)
+**Next Tutorial**: [AQWA Conversion Example](02_aqwa_conversion_example.md)

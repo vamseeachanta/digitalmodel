@@ -100,7 +100,6 @@ def _build_line_type_data(name: str, lt_obj: object) -> LineTypeData:
         id=id_,
         wt=wt,
         density_kg_m3=density,
-        youngs_modulus_mpa=_safe_float(lt_obj, "EIx"),
         ea_kn=_safe_float(lt_obj, "EA"),
         ei_knm2=_safe_float(lt_obj, "EIx"),
         mass_per_m_kg_m=_safe_float(lt_obj, "MassPerUnitLength"),

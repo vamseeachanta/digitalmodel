@@ -1,0 +1,168 @@
+# Register of code values for digitalmodel.current_loads (issue #5003, current phase).
+#
+# Every entry names its document, edition and clause. clause_status is one of:
+#   confirmed  - value and clause read from the named document and checked;
+#   to verify  - value entered from working knowledge of the document; the
+#                exact clause number (and, where noted, the value) is to be
+#                checked against the edition a project uses before design use.
+#
+# State (19 Dec 2026): the documents could not be retrieved in the session that
+# built this file, so no entry is confirmed. Clause numbers follow the editions
+# listed under "documents"; later editions renumber several clauses.
+#
+# To confirm an entry: read the clause, correct value and clause if needed, set
+# clause_status: confirmed, and add a test that reproduces the clause.
+
+documents:
+  dnv-rp-c205:
+    title: DNV-RP-C205 Environmental conditions and environmental loads
+    edition: "October 2010 (later editions renumber Sections 4 and 6)"
+  api-rp-2a-wsd:
+    title: API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: "21st edition with Errata and Supplements"
+  iso-19901-1:
+    title: ISO 19901-1 Metocean design and operating considerations
+    edition: "edition to be recorded when confirmed"
+  iso-19902:
+    title: ISO 19902 Fixed steel offshore structures
+    edition: "edition to be recorded when confirmed"
+  api-rp-2sk:
+    title: API RP 2SK Design and Analysis of Stationkeeping Systems for Floating Structures
+    edition: "3rd edition (2005)"
+
+values:
+  # ---------------------------------------------------------------- DNV-RP-C205
+  dnv.profile.tidal_exponent:
+    value: 0.142857142857
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4 Current velocity, tidal current profile v(z) = v(0) ((d+z)/d)^alpha"
+    clause_status: to verify
+    meaning: "power-law exponent alpha for tidal current, 1/7"
+  dnv.profile.wind_current_reference_depth:
+    value: 50.0
+    unit: m
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4 Current velocity, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0"
+    clause_status: to verify
+    meaning: "reference depth d0 below which wind-generated current is zero"
+  dnv.profile.wind_current_factor:
+    value: [0.015, 0.03]
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4 Current velocity, v_wind(0) = k U(1 hour, 10 m)"
+    clause_status: to verify
+    meaning: "range of k relating surface wind-generated current to the 1 h mean wind at 10 m"
+  dnv.profile.superposition:
+    value: "v(z) = v_tide(z) + v_wind(z) + other components, vectorial sum"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4 Current velocity"
+    clause_status: to verify
+    meaning: "total current is the sum of its components"
+  dnv.cd.steady_smooth:
+    value: 0.65
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta < 1e-4"
+    clause_status: to verify
+    meaning: "steady-flow drag coefficient, smooth circular cylinder, post-critical Reynolds number"
+  dnv.cd.steady_rough:
+    value: 1.05
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta > 1e-2"
+    clause_status: to verify
+    meaning: "steady-flow drag coefficient, rough circular cylinder, post-critical Reynolds number"
+  dnv.cd.steady_transition:
+    value: "C_DS = (29 + 4 log10(Delta)) / 20 for 1e-4 < Delta < 1e-2, Delta = k/D"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow"
+    clause_status: to verify
+    meaning: "steady-flow drag coefficient between the smooth and rough limits"
+  dnv.roughness.k:
+    value:
+      steel_new_uncoated: 5.0e-5
+      steel_painted: 5.0e-6
+      steel_highly_corroded: 3.0e-3
+      marine_growth_min: 5.0e-3
+      marine_growth_max: 5.0e-2
+    unit: m
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2, surface roughness table (table number to verify)"
+    clause_status: to verify
+    meaning: "surface roughness k for Delta = k/D"
+  # -------------------------------------------------------- API RP 2A-WSD / ISO
+  api2a.cd.smooth:
+    value: 0.65
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) Drag and inertia force coefficients, unshielded circular members, smooth"
+    clause_status: to verify
+    meaning: "drag coefficient for a smooth circular member (design storm, wave plus current)"
+  api2a.cd.rough:
+    value: 1.05
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) Drag and inertia force coefficients, unshielded circular members, rough"
+    clause_status: to verify
+    meaning: "drag coefficient for a rough (fouled) circular member"
+  api2a.profile.rule:
+    value: "site-specific current profile; no default shape; profile stretched to the wave surface"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b Current and Sec. 2.3.1b current stretching (sub-clause to verify); Gulf of Mexico guideline profile Sec. 2.3.4"
+    clause_status: to verify
+    meaning: "profile rule; the module uses slab and 1/7 power law as the two analyst choices"
+  iso19902.cd.smooth:
+    value: 0.65
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
+    clause_status: to verify
+    meaning: "drag coefficient, smooth circular member"
+  iso19902.cd.rough:
+    value: 1.05
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
+    clause_status: to verify
+    meaning: "drag coefficient, rough circular member"
+  iso19901.profile.rule:
+    value: "site-specific profile from measurement or hindcast; tidal component commonly a power law; wind-driven component decaying with depth"
+    unit: "-"
+    document: iso-19901-1
+    clause: "Clause 8 Currents and Annex A (current profiles); clause numbers to verify"
+    clause_status: to verify
+    meaning: "profile rule; ISO 19901-1 holds metocean conditions, coefficients sit in ISO 19902"
+  # ----------------------------------------------------------------- API RP 2SK
+  api2sk.profile.rule:
+    value: "site-specific current speed and profile; current force on the hull and on lines and risers computed from the profile"
+    unit: "-"
+    document: api-rp-2sk
+    clause: "Sec. 4 environmental criteria, current (sub-clause to verify)"
+    clause_status: to verify
+    meaning: "profile rule for stationkeeping analysis"
+  api2sk.cd.circular_member:
+    value: null
+    unit: "-"
+    document: api-rp-2sk
+    clause: "current force on column / member drag coefficient (clause and value not transcribed)"
+    clause_status: to verify
+    meaning: "API RP 2SK drag coefficient for a circular vertical member; not held, so the caller supplies it"
+  # ------------------------------------------------------------- fluid property
+  fluid.seawater_density:
+    value: 1025.0
+    unit: kg/m3
+    document: dnv-rp-c205
+    clause: "Appendix, density of sea water (table to verify); 1025 kg/m3 is the common design value"
+    clause_status: to verify
+    meaning: "sea water density"
+  fluid.seawater_kinematic_viscosity:
+    value: 1.19e-6
+    unit: m2/s
+    document: dnv-rp-c205
+    clause: "Appendix, kinematic viscosity of sea water at about 15 degC (table to verify)"
+    clause_status: to verify
+    meaning: "used only to report the Reynolds number"

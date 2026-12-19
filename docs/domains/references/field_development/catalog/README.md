@@ -46,11 +46,13 @@ Full schema: `catalog_schema.yaml`.
 
 ### Load all entries (Python)
 
+Run this example from the repository root.
+
 ```python
 import yaml
 from pathlib import Path
 
-catalog_dir = Path("digitalmodel/docs/modules/references/field_development/catalog")
+catalog_dir = Path("docs/domains/references/field_development/catalog")
 
 with open(catalog_dir / "catalog_index.yaml") as f:
     index = yaml.safe_load(f)

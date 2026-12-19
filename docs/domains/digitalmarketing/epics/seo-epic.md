@@ -38,7 +38,7 @@ The current health indicator analysis concept is given below:
 Preliminary rank is evaluated using following formula. This will be further improved.
 seo_rank = 0.8 * seolib_rank + 0.2 * seoaudit_rank
 
-<img src="epic_seo_flowchart.svg" width=300, height=auto/>
+<img src="../assets/diagrams/epic_seo_flowchart.svg" width=300, height=auto/>
 
 https://www.singlegrain.com/seo/semrush-alternatives/
 

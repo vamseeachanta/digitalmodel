@@ -566,3 +566,115 @@ def test_explicit_line_type_mass_overrides_computed_mass(mixed_mooring_spec, tmp
     model = _generate_model(spec, tmp_path / "override")
     emitted = model["includes/20_generic_objects.yml"]["LineTypes"]
     assert next(lt for lt in emitted if lt["Name"] == "wire_76mm")["MassPerUnitLength"] == 0.040
+
+
+# ---------------------------------------------------------------------------
+# Line-type overrides are not merged by de-duplication (#4015)
+# ---------------------------------------------------------------------------
+# The comparators are the authored override values (9000 kN and 800000 kN in
+# the issue reproduction) and the unoverridden grade-formula values that
+# test_chain_r3_76mm_mbl_matches_dnv_os_e302 already pins for 76 mm R3.
+
+
+def _leg(name: str, segment: MooringSegment, y: float = 0.0) -> MooringLine:
+    return MooringLine(
+        name=name,
+        segments=[segment],
+        anchor=_anchor(y=y),
+        fairlead=_fairlead(y=y),
+    )
+
+
+def _row_line_type(result: dict, line_name: str) -> dict:
+    """Properties of the line type referenced by a one-section line."""
+    by_name = {lt["name"]: lt["properties"] for lt in result["line_types"]}
+    (line,) = [ln for ln in result["lines"] if ln["name"] == line_name]
+    (row,) = line["properties"]["LineType, Length, NumberOfSegments"]
+    return by_name[row[0]]
+
+
+@pytest.mark.parametrize("order", ["default_first", "override_first"])
+def test_chain_override_on_one_leg_is_kept(order):
+    """Issue reproduction: two 76 mm R3 legs, one with MBL and EA overrides.
+
+    Before #4015 both legs referenced one ``chain_76mm_R3`` line type and the
+    override was lost (later: the route raised). Each leg now references a
+    line type carrying its own data, whichever leg is routed first.
+    """
+    default = _leg("Default", _chain_segment(diameter=0.076, grade=ChainGrade.R3))
+    override = _leg(
+        "Override",
+        MooringSegment(
+            type=MooringSegmentType.CHAIN, diameter=0.076, length=400,
+            grade=ChainGrade.R3, breaking_load=9000, axial_stiffness=800000,
+        ),
+        y=200,
+    )
+    legs = [default, override] if order == "default_first" else [override, default]
+    result = MooringRouter().route(MooringSystem(lines=legs))
+
+    assert len(result["line_types"]) == 2
+    ov = _row_line_type(result, "Override")
+    assert ov["AllowableTension"] == 9000
+    assert ov["EA"] == 800000
+    df = _row_line_type(result, "Default")
+    db = CHAIN_DATABASE["R3"]
+    assert df["AllowableTension"] == pytest.approx(db["mbl_coeff"] * 76**2 * (44 - 0.08 * 76))
+    assert df["EA"] == pytest.approx(db["ea_coeff"] * 76**2 * 100)
+    # Mass, drag and geometry are not overridden and stay identical.
+    for key in ("MassPerUnitLength", "OD", "Cd", "Ca"):
+        assert ov[key] == df[key]
+
+
+@pytest.mark.parametrize(
+    ("override", "suffix"),
+    [
+        ({"breaking_load": 9000}, "_mbl9000.0"),
+        ({"axial_stiffness": 800000}, "_ea800000.0"),
+        ({"breaking_load": 9000, "axial_stiffness": 800000}, "_mbl9000.0_ea800000.0"),
+    ],
+)
+def test_chain_override_name_suffix(override, suffix):
+    seg = MooringSegment(type=MooringSegmentType.CHAIN, diameter=0.076, length=400,
+                         grade=ChainGrade.R3, **override)
+    assert MooringRouter._linetype_name(seg) == "chain_76mm_R3" + suffix
+
+
+def test_nearby_ea_overrides_keep_distinct_line_types():
+    """EA overrides that differ below six significant digits are not merged."""
+    legs = [
+        _leg(name, _wire_segment(diameter=0.076, breaking_load=4950).model_copy(
+            update={"axial_stiffness": ea}), y=100 * i)
+        for i, (name, ea) in enumerate([("A", 450000.1), ("B", 450000.2)])
+    ]
+    result = MooringRouter().route(MooringSystem(lines=legs))
+    assert _row_line_type(result, "A")["EA"] == 450000.1
+    assert _row_line_type(result, "B")["EA"] == 450000.2
+
+
+@pytest.mark.parametrize("builder", [_wire_segment, _polyester_segment])
+def test_rope_ea_override_on_one_leg_is_kept(builder):
+    plain = builder()
+    stiff = plain.model_copy(update={"axial_stiffness": 2.0e6})
+    result = MooringRouter().route(MooringSystem(lines=[
+        _leg("Plain", plain), _leg("Stiff", stiff, y=200),
+    ]))
+    assert _row_line_type(result, "Stiff")["EA"] == 2.0e6
+    assert _row_line_type(result, "Plain")["EA"] != 2.0e6
+    # Rope names without an EA override are unchanged by #4015.
+    assert MooringRouter._linetype_name(plain) in {"wire_89mm", "polyester_140mm"}
+
+
+@pytest.mark.parametrize("builder", [_wire_segment, _polyester_segment])
+def test_rope_breaking_loads_sharing_a_name_are_rejected(builder):
+    """Rope MBL is the primary input and is not in the name; a conflict fails closed."""
+    system = MooringSystem(lines=[
+        _leg("A", builder(breaking_load=5000)),
+        _leg("B", builder(breaking_load=6000), y=200),
+    ])
+    with pytest.raises(ValueError, match=r"shared by segments.*AllowableTension"):
+        MooringRouter().route(system)
+
+
+def test_unoverridden_chain_names_are_unchanged():
+    assert MooringRouter._linetype_name(_chain_segment()) == "chain_84mm_R3"

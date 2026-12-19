@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -22,22 +23,53 @@ from digitalmodel.orcaflex.code_check_engine import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+TENSION_ALIASES = ("effective_tension_kN", "effective_tension", "tensions_kN", "tension_kN")
+MOMENT_ALIASES = ("bending_moment_kNm", "bending_moment", "bending_moments_kNm", "moment_kNm")
+STATION_ALIASES = ("arc_lengths", "arc_length_m")
+API_PRESSURE_ALIASES = ("pressure_diff_MPa", "pressure_diff", "pressures_MPa", "pressure_MPa")
+DNV_EXTERNAL_ALIASES = ("external_pressure_MPa", "external_pressure", "pressure_external_MPa")
+DNV_INTERNAL_ALIASES = ("internal_pressure_MPa", "internal_pressure", "pressure_internal_MPa")
+MOORING_TENSION_ALIASES = ("max_tension_kN", "maximum_tension_kN", "tension_kN")
+
+# Fields that decide the verdict. A missing one would otherwise be replaced by
+# the engine model's demonstration default (#3280 C01).
+API_RP_2RD_REQUIRED = ("outer_diameter", "wall_thickness", "smys", "design_factor")
+DNV_OS_F201_REQUIRED = (
+    "outer_diameter", "wall_thickness", "smys", "smts", "safety_class", "fab_factor",
+)
+API_RP_2SK_REQUIRED = ("mbl_kN",)
+
+# Utilisation is rounded to 4 decimals by the engine before it decides the
+# verdict, so a reported 1.0 can hide a true value up to 1.00005 (#3280 C06).
+_ROUNDING_LIMIT = 1.0
+
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("code_check") or {}
     inputs = _inputs(settings)
     code = _code_standard(settings.get("code"))
-    rows = _run_check(code, inputs)
+    rows, not_evaluated, unused_inputs = _run_check(code, inputs)
+    criterion_pass = all(bool(row["pass"]) for row in rows)
+    not_evaluated = not_evaluated + _fail_rounding_limit_rows(code, rows)
     csv_path = _results_csv_path(cfg, settings)
     _write_results_csv(csv_path, rows)
 
     governing = max(rows, key=lambda row: float(row["utilisation"]))
-    overall_pass = all(bool(row["pass"]) for row in rows)
+    if not criterion_pass:
+        status = "fail"
+    elif not_evaluated:
+        status = "not_evaluated"
+    else:
+        status = "pass"
     cfg["code_check"] = {
         "code": code.value,
         "points": len(rows),
         "governing_utilisation": float(governing["utilisation"]),
-        "pass": overall_pass,
+        # Clearance is issued only when every supplied demand was evaluated.
+        "pass": status == "pass",
+        "status": status,
+        "not_evaluated": not_evaluated,
+        "unused_inputs": unused_inputs,
         "governing_result": _strip_code(governing),
         "results": [_strip_code(row) for row in rows],
         "results_csv": _display_path(csv_path),
@@ -45,7 +77,10 @@ def router(cfg: dict) -> dict:
     return cfg
 
 
-def _run_check(code: CodeStandard, inputs: dict[str, Any]) -> list[dict[str, Any]]:
+CheckOutput = tuple[list[dict[str, Any]], list[str], dict[str, str]]
+
+
+def _run_check(code: CodeStandard, inputs: dict[str, Any]) -> CheckOutput:
     if code == CodeStandard.API_RP_2RD:
         return _run_api_rp_2rd(inputs)
     if code == CodeStandard.DNV_OS_F201:
@@ -55,78 +90,108 @@ def _run_check(code: CodeStandard, inputs: dict[str, Any]) -> list[dict[str, Any
     raise ValueError(f"Unsupported code_check code: {code}")
 
 
-def _run_api_rp_2rd(inputs: dict[str, Any]) -> list[dict[str, Any]]:
+def _run_api_rp_2rd(inputs: dict[str, Any]) -> CheckOutput:
+    _require_known_inputs(
+        CodeStandard.API_RP_2RD, inputs, APIRP2RDInput,
+        STATION_ALIASES + TENSION_ALIASES + MOMENT_ALIASES + API_PRESSURE_ALIASES,
+    )
+    _require_fields(CodeStandard.API_RP_2RD, inputs, API_RP_2RD_REQUIRED)
     pipe = APIRP2RDInput(**_model_input_fields(APIRP2RDInput, inputs))
-    arc_lengths = _required_array(inputs, ("arc_lengths", "arc_length_m"))
+    _require_usable_pipe(pipe)
+    arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
-        inputs,
-        ("effective_tension_kN", "effective_tension", "tensions_kN", "tension_kN"),
-        len(arc_lengths),
-        "effective_tension_kN",
+        inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"
     )
     moments = _required_array_like(
-        inputs,
-        ("bending_moment_kNm", "bending_moment", "bending_moments_kNm", "moment_kNm"),
-        len(arc_lengths),
-        "bending_moment_kNm",
+        inputs, MOMENT_ALIASES, len(arc_lengths), "bending_moment_kNm"
     )
-    pressures = _optional_array_like(
-        inputs,
-        ("pressure_diff_MPa", "pressure_diff", "pressures_MPa", "pressure_MPa"),
-        len(arc_lengths),
-    )
+    pressures = _optional_array_like(inputs, API_PRESSURE_ALIASES, len(arc_lengths))
     results = check_api_rp_2rd(pipe, arc_lengths, tensions, moments, pressures)
-    return _result_rows(CodeStandard.API_RP_2RD, results)
+    rows = _result_rows(CodeStandard.API_RP_2RD, results)
+    if pressures is None:
+        # The engine writes zeros for an omitted pressure; do not report them
+        # as if they were supplied (#3280 C03).
+        for row in rows:
+            row["pressure_diff_MPa"] = None
+    not_evaluated = _unevaluated_pressure(
+        CodeStandard.API_RP_2RD, {"pressure_diff_MPa": pressures}
+    )
+    unused = {}
+    if "smts" in inputs:
+        unused["smts"] = (
+            "recorded only; the API RP 2RD tension-bending check is yield based"
+        )
+    return rows, not_evaluated, unused
 
 
-def _run_dnv_os_f201(inputs: dict[str, Any]) -> list[dict[str, Any]]:
+def _run_dnv_os_f201(inputs: dict[str, Any]) -> CheckOutput:
+    _require_known_inputs(
+        CodeStandard.DNV_OS_F201, inputs, DNVOSF201Input,
+        STATION_ALIASES + TENSION_ALIASES + MOMENT_ALIASES
+        + DNV_EXTERNAL_ALIASES + DNV_INTERNAL_ALIASES,
+    )
+    _require_fields(CodeStandard.DNV_OS_F201, inputs, DNV_OS_F201_REQUIRED)
     pipe = DNVOSF201Input(**_model_input_fields(DNVOSF201Input, inputs))
-    arc_lengths = _required_array(inputs, ("arc_lengths", "arc_length_m"))
+    _require_usable_pipe(pipe)
+    if pipe.condition_factor != 1.0:
+        raise ValueError(
+            "code_check inputs.condition_factor is not applied by the DNV-OS-F201 "
+            "check; only 1.0 is supported"
+        )
+    arc_lengths = _required_array(inputs, STATION_ALIASES)
     tensions = _required_array_like(
-        inputs,
-        ("effective_tension_kN", "effective_tension", "tensions_kN", "tension_kN"),
-        len(arc_lengths),
-        "effective_tension_kN",
+        inputs, TENSION_ALIASES, len(arc_lengths), "effective_tension_kN"
     )
     moments = _required_array_like(
-        inputs,
-        ("bending_moment_kNm", "bending_moment", "bending_moments_kNm", "moment_kNm"),
-        len(arc_lengths),
-        "bending_moment_kNm",
+        inputs, MOMENT_ALIASES, len(arc_lengths), "bending_moment_kNm"
     )
     external_pressure = _optional_array_like(
-        inputs,
-        ("external_pressure_MPa", "external_pressure", "pressure_external_MPa"),
-        len(arc_lengths),
+        inputs, DNV_EXTERNAL_ALIASES, len(arc_lengths)
     )
     internal_pressure = _optional_array_like(
-        inputs,
-        ("internal_pressure_MPa", "internal_pressure", "pressure_internal_MPa"),
-        len(arc_lengths),
+        inputs, DNV_INTERNAL_ALIASES, len(arc_lengths)
     )
     results = check_dnv_os_f201(
         pipe, arc_lengths, tensions, moments, external_pressure, internal_pressure
     )
-    return _result_rows(CodeStandard.DNV_OS_F201, results)
+    rows = _result_rows(CodeStandard.DNV_OS_F201, results)
+    not_evaluated = _unevaluated_pressure(
+        CodeStandard.DNV_OS_F201,
+        {
+            "external_pressure_MPa": external_pressure,
+            "internal_pressure_MPa": internal_pressure,
+        },
+    )
+    return rows, not_evaluated, {}
 
 
-def _run_api_rp_2sk(inputs: dict[str, Any]) -> list[dict[str, Any]]:
-    if inputs.get("mbl_kN") is None:
-        raise ValueError("code_check inputs.mbl_kN is required")
+def _run_api_rp_2sk(inputs: dict[str, Any]) -> CheckOutput:
+    _require_known_inputs(
+        CodeStandard.API_RP_2SK, inputs, APIRP2SKInput,
+        MOORING_TENSION_ALIASES + ("line_name", "unloaded_case_confirmed"),
+    )
+    _require_fields(CodeStandard.API_RP_2SK, inputs, API_RP_2SK_REQUIRED)
     line = APIRP2SKInput(**_model_input_fields(APIRP2SKInput, inputs))
     line_name = str(inputs.get("line_name", "Line-1"))
     max_tension_kN = _required_float(
-        inputs,
-        ("max_tension_kN", "maximum_tension_kN", "tension_kN"),
-        "max_tension_kN",
+        inputs, MOORING_TENSION_ALIASES, "max_tension_kN"
     )
+    if not math.isfinite(max_tension_kN) or max_tension_kN < 0.0:
+        raise ValueError("code_check inputs.max_tension_kN must be finite and nonnegative")
+    if max_tension_kN == 0.0 and inputs.get("unloaded_case_confirmed") is not True:
+        # A zero demand gives an infinite safety factor; accept it only for a
+        # case stated to be unloaded, not for a missing load (#3280 C05).
+        raise ValueError(
+            "code_check inputs.max_tension_kN is zero; set "
+            "unloaded_case_confirmed: true if the line is unloaded in this case"
+        )
     result = check_mooring_api_2sk(
         line_name=line_name,
         max_tension_kN=max_tension_kN,
         mbl_kN=line.mbl_kN,
         condition=line.condition,
     )
-    return _result_rows(CodeStandard.API_RP_2SK, [result])
+    return _result_rows(CodeStandard.API_RP_2SK, [result]), [], {}
 
 
 def _inputs(settings: dict[str, Any]) -> dict[str, Any]:
@@ -163,11 +228,81 @@ def _model_input_fields(model_type: Any, inputs: dict[str, Any]) -> dict[str, An
     return {name: inputs[name] for name in fields if name in inputs}
 
 
+def _require_known_inputs(
+    code: CodeStandard,
+    inputs: dict[str, Any],
+    model_type: Any,
+    extra: tuple[str, ...],
+) -> None:
+    """Reject keys the route does not read, such as a misspelt field (#3280 C01)."""
+    fields = getattr(model_type, "model_fields", getattr(model_type, "__fields__", {}))
+    known = set(fields) | set(extra)
+    unknown = sorted(str(key) for key in inputs if key not in known)
+    if unknown:
+        raise ValueError(
+            f"code_check inputs not used by {code.value}: {', '.join(unknown)}"
+        )
+
+
+def _require_fields(
+    code: CodeStandard, inputs: dict[str, Any], names: tuple[str, ...]
+) -> None:
+    """Require verdict-deciding fields instead of the model's demonstration defaults."""
+    missing = [name for name in names if inputs.get(name) is None]
+    if missing:
+        raise ValueError(
+            f"code_check inputs required by {code.value}: {', '.join(missing)}"
+        )
+
+
+def _unevaluated_pressure(
+    code: CodeStandard, pressures: dict[str, np.ndarray | None]
+) -> list[str]:
+    """Nonzero pressure is supplied but takes no part in the utilisation (#3280 C03)."""
+    return [
+        f"{name}: nonzero pressure is not part of the {code.value} "
+        "tension-bending utilisation; the pressure check is not evaluated"
+        for name, values in pressures.items()
+        if values is not None and np.any(values != 0.0)
+    ]
+
+
+def _fail_rounding_limit_rows(code: CodeStandard, rows: list[dict[str, Any]]) -> list[str]:
+    """Withhold a pass that rests on rounding (#3280 C06).
+
+    The riser engines round utilisation to 4 decimals before comparing it with
+    1.0. A reported 1.0 may therefore be a true value above 1.0, so that row is
+    not passed. A reported value below 1.0 is a true value below 0.99995.
+    """
+    if code == CodeStandard.API_RP_2SK:
+        return []
+    reasons = []
+    for row in rows:
+        if row["pass"] and float(row["utilisation"]) >= _ROUNDING_LIMIT:
+            row["pass"] = False
+            reasons.append(
+                f"arc_length {row['arc_length']}: utilisation equals 1.0 at the "
+                "engine's 4-decimal rounding; the unrounded value is not available"
+            )
+    return reasons
+
+
+def _require_usable_pipe(pipe: APIRP2RDInput | DNVOSF201Input) -> None:
+    """Reject a pipe whose capacity would be infinite or zero and so hide demand."""
+    for name, value in pipe:
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"code_check inputs.{name} must be finite")
+    if pipe.inner_diameter <= 0.0:
+        raise ValueError(
+            "code_check inputs.outer_diameter must exceed twice wall_thickness"
+        )
+
+
 def _required_array(inputs: dict[str, Any], aliases: tuple[str, ...]) -> np.ndarray:
     value = _first_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{aliases[0]} is required")
-    values = _float_array(value)
+    values = _float_array(value, aliases[0])
     if len(values) == 0:
         raise ValueError(f"code_check inputs.{aliases[0]} must not be empty")
     return values
@@ -197,7 +332,7 @@ def _optional_array_like(
 
 
 def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
-    values = _float_array(value)
+    values = _float_array(value, display_name)
     if len(values) == 1 and size != 1:
         values = np.repeat(values[0], size)
     if len(values) != size:
@@ -207,14 +342,19 @@ def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
     return values
 
 
-def _float_array(value: Any) -> np.ndarray:
+def _float_array(value: Any, display_name: str) -> np.ndarray:
     if isinstance(value, np.ndarray):
         values = value
     elif isinstance(value, (list, tuple)):
         values = np.array(value, dtype=float)
     else:
         values = np.array([value], dtype=float)
-    return values.astype(float)
+    values = values.astype(float)
+    if values.ndim != 1:
+        raise ValueError(f"code_check inputs.{display_name} must be one-dimensional")
+    if not np.isfinite(values).all():
+        raise ValueError(f"code_check inputs.{display_name} must be finite")
+    return values
 
 
 def _required_float(

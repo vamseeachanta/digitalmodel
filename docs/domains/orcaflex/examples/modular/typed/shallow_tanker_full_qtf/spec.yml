@@ -1,0 +1,175 @@
+# Typed example: moored tanker in shallow water with full-QTF wave drift.
+#
+# Shows how to choose the drift method, the cutoff period, the included effects and
+# the dividing period. Read docs/domains/orcaflex/slow-drift-method.md first.
+#
+# THE DRIFT QTFs ARE INVENTED. They show the layout of the table, not a ship. For
+# real work take them from an OrcaWave run. First-order wave loads are off because
+# no load RAOs are given, so the model shows slow drift only.
+#
+# Hull: the generic tanker of data/hull_library (250 x 45 x 16 m, 122368 m3).
+#   mass             1.025 x 122368 = 125427 te; KG 12 m, KB 8.5 m
+#   waterplane       0.80 x 250 x 45 = 9000 m2 (assumed coefficient)
+#   heave            1.025 x 9.80665 x 9000 = 90466 kN/m
+#   roll and pitch   second moments 0.65 x L B^3 / 12 and 0.60 x B L^3 / 12 (assumed)
+#                    rho g I + W x (KG moment arm 4.0 m - KB moment arm 7.5 m)
+#   added mass and damping are assumed round values
+#
+# Drift QTFs, head seas (180 deg), surge only:
+#   mean drift = R2 x 0.5 rho g B, where 0.5 rho g B = 226 kN/m2 is the load when
+#   all the wave is reflected; R2 = 0.50, 0.25, 0.10, 0.04 at 8, 10, 12, 14 s.
+#   other pairs = geometric mean x (1 + 3 d), phase 180 + 90 d deg, where d is the
+#   frequency difference over the mean frequency. The growth with d stands in for
+#   the shallow-water effect that Newman's approximation misses.
+#   Only pairs with period 1 >= period 2 are given; OrcaFlex fills in the rest.
+#
+# Periods:
+#   cutoff 20 s      drops the 8 s and 14 s pair (18.7 s). The diffraction run
+#                    needs the same limit: max_frequency = 2 pi / 20 = 0.314 rad/s.
+#   dividing 20 s    above the longest wave (14 s), and the same as the cutoff, so
+#                    all the drift load kept acts on the low-frequency motion.
+#   surge period     about 90 s on this mooring (hand check below), far above 20 s.
+#
+# Mooring: 100 mm chain, 400 m per leg, horizontal tension 500 kN. Submerged weight
+# 1.832 kN/m, rise 23 m, so the anchor is 396.9 m from the fairlead, at 45 degrees.
+# One leg stiffness is 330 kN/m, giving 662 kN/m in surge for four legs.
+#
+# Generate:
+#   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
+#       --input spec.yml --output modular/
+
+metadata:
+  name: "shallow_tanker_full_qtf"
+  description: "Moored tanker in shallow water with full-QTF wave drift"
+  structure: mooring
+  operation: inplace
+  project: "OrcaFlex typed examples"
+
+environment:
+  water:
+    depth: 25                     # m
+    density: 1.025                # te/m3
+  waves:
+    type: jonswap
+    height: 2.5                   # Hs (m)
+    period: 10                    # Tp (s)
+    direction: 180                # head seas (deg)
+  seabed:
+    stiffness:
+      normal: 100                 # kN/m/m2
+      shear: 100                  # kN/m/m2
+
+simulation:
+  time_step: 0.1
+  stages: [100, 3600]             # s
+
+mooring:
+  lines:
+    - name: "Leg1"
+      segments:
+        - {type: chain, diameter: 0.1, length: 400, grade: R4, segment_length: 5}
+      anchor: {type: anchor, position: [400.6, 298.6, -25]}
+      fairlead: {type: fairlead, position: [120, 18, -2], vessel: "Tanker"}
+    - name: "Leg2"
+      segments:
+        - {type: chain, diameter: 0.1, length: 400, grade: R4, segment_length: 5}
+      anchor: {type: anchor, position: [400.6, -298.6, -25]}
+      fairlead: {type: fairlead, position: [120, -18, -2], vessel: "Tanker"}
+    - name: "Leg3"
+      segments:
+        - {type: chain, diameter: 0.1, length: 400, grade: R4, segment_length: 5}
+      anchor: {type: anchor, position: [-400.6, 298.6, -25]}
+      fairlead: {type: fairlead, position: [-120, 18, -2], vessel: "Tanker"}
+    - name: "Leg4"
+      segments:
+        - {type: chain, diameter: 0.1, length: 400, grade: R4, segment_length: 5}
+      anchor: {type: anchor, position: [-400.6, -298.6, -25]}
+      fairlead: {type: fairlead, position: [-120, -18, -2], vessel: "Tanker"}
+
+generic:
+  vessel_types:
+    - name: "Tanker type"
+      length: 250
+      wave_drift:
+        method: full_qtf          # or newman, which needs mean drift QTFs only
+        cutoff_period: 20         # s
+        qtf_origin: [0, 0, 0]
+        full_qtfs:
+          # period 1, period 2, direction 1, direction 2 (s, s, deg, deg), then
+          # amplitude and phase for surge, sway, heave, roll, pitch, yaw
+          - [8, 8, 180, 180, 113, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [10, 8, 180, 180, 133.2, 200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [10, 10, 180, 180, 56.5, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [12, 8, 180, 180, 111.2, 216, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [12, 10, 180, 180, 55.2, 196.4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [12, 12, 180, 180, 22.6, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [14, 8, 180, 180, 84.1, 229.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [14, 10, 180, 180, 45.1, 210, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [14, 12, 180, 180, 20.8, 193.8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          - [14, 14, 180, 180, 9, 180, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      properties:
+        WavesReferredToBy: "period (s)"
+        RAOPhaseUnitsConvention: "degrees"
+        Symmetry: "xz plane"
+        Draughts:
+          - Name: "Loaded"
+            Mass: 125427
+            MomentOfInertiaTensorX, MomentOfInertiaTensorY, MomentOfInertiaTensorZ:
+              - [31110000, 0, 0]       # radii of gyration 15.75, 62.5, 62.5 m
+              - [0, 490000000, 0]
+              - [0, 0, 490000000]
+            CentreOfMass: [0, 0, -4]
+            AMDMethod: "Constant"
+            ReferenceOrigin: [0, 0, 0]
+            ReferenceOriginDatumPosition: [0, 0, 0]
+            HydrostaticStiffnessMethod: "Displacement"
+            DisplacedVolume: 122368
+            CentreOfBuoyancy: [0, 0, -7.5]
+            HydrostaticStiffnessz, HydrostaticStiffnessRx, HydrostaticStiffnessRy:
+              - [90466, 0, 0]
+              - [0, 8099000, 0]
+              - [0, 0, 349080000]
+            AddedMassMatrixX, AddedMassMatrixY, AddedMassMatrixZ, AddedMassMatrixRx, AddedMassMatrixRy, AddedMassMatrixRz:
+              - [10000, 0, 0, 0, 0, 0]
+              - [0, 190000, 0, 0, 0, 0]
+              - [0, 0, 250000, 0, 0, 0]
+              - [0, 0, 0, 8000000, 0, 0]
+              - [0, 0, 0, 0, 500000000, 0]
+              - [0, 0, 0, 0, 0, 500000000]
+            DampingX, DampingY, DampingZ, DampingRx, DampingRy, DampingRz:
+              - [0, 0, 0, 0, 0, 0]
+              - [0, 0, 0, 0, 0, 0]
+              - [0, 0, 30000, 0, 0, 0]
+              - [0, 0, 0, 1000000, 0, 0]
+              - [0, 0, 0, 0, 90000000, 0]
+              - [0, 0, 0, 0, 0, 0]
+            OtherDampingOrigin: [0, 0, 0]
+            OtherDampingFrameOfReference: "Primary low frequency heading"
+            OtherDampingCalculatedFrom: "Total motion"
+            OtherLinearDamping: [300, 2000, 0, 0, 0, 5000000]
+            OtherQuadraticDamping: [0, 0, 0, 0, 0, 0]
+  vessels:
+    - name: "Tanker"
+      vessel_type: "Tanker type"
+      connection: "Free"
+      initial_position: [0, 0, 0]
+      slow_drift:
+        drift_load: true
+        drift_damping: true
+        manoeuvring_load: true
+        calculation_mode: "Filtering"       # or "QTF modification"
+        motion_treated_as: "Both low and wave frequency"
+        dividing_period: 20                 # s
+      properties:
+        Draught: "Loaded"
+        Orientation: [0, 0, 0]
+        IncludedInStatics: "6 DOF"
+        PrimaryMotion: "Calculated (6 DOF)"
+        SuperimposedMotion: "None"
+        IncludeAppliedLoads: No
+        IncludeWaveLoad1stOrder: No         # no load RAOs given
+        IncludeSumFrequencyLoad: No
+        IncludeAddedMassAndDamping: Yes
+        IncludeOtherDamping: Yes
+        IncludeCurrentLoad: No
+        IncludeWindLoad: No

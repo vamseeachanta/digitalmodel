@@ -60,11 +60,11 @@ def test_percentage_family(measured, status):
 
 
 def section_case():
-    """Three horizontal strips at z=0,1,2 m, breadth 1 m.
+    """Horizontal strips at z=0,2 m and a vertical web centred at z=1 m.
 
-    Gross t=.012 m, measured t=.010 m: NA=1 m, A=.030 m2,
-    I=2*.010 + 3*.010**3/12 m4; Zdeck=Zbottom=I/1.
-    Chosen modulus factor .8: measured/gross > .8. NA strip at z=1
+    Every member is 1 m wide. Gross t=.012 m, measured t=.010 m: NA=1 m,
+    A=.030 m2, I=2*.010 + 2*.010**3/12 + .010*1**3/12 m4; Zdeck=Zbottom=I/1.
+    Chosen modulus factor .8: measured/gross > .8. The web
     has t=.010, gross .012 and corrosion .004: reference .010 for
     selected corrosion fraction .5. CSR 2025 Ch13 Sec2 [2.2.2].
     """
@@ -78,7 +78,8 @@ def section_case():
         "complete_section": True, "depth_m": 2., "modulus_fraction": .8,
         "na_corrosion_fraction": .5, "source": "Synthetic selected limits",
         "members": [
-            {"element_id": key, "zone": zone, "orientation": "horizontal",
+            {"element_id": key, "zone": zone,
+             "orientation": "vertical" if zone == "neutral_axis" else "horizontal",
              "span_m": 1., "z_m": z, "gross_offered_mm": 12.}
             for key, zone, z in [("bottom", "bottom", 0.), ("deck", "deck", 2.),
                                  ("middle", "neutral_axis", 1.)]
@@ -88,13 +89,20 @@ def section_case():
 
 
 def test_section_hand_calculation():
-    """Middle strip adds only its own inertia .010**3/12 about NA=1."""
+    """The web adds only its own inertia .010*1**3/12 about NA=1."""
     result = assess(section_case())["checks"]["global"]
     assert result["status"] == "ACCEPT"
     assert result["measured"]["neutral_axis_m"] == pytest.approx(1.)
-    assert result["measured"]["inertia_m4"] == pytest.approx(.02 + 3 * .01**3 / 12)
+    assert result["measured"]["inertia_m4"] == pytest.approx(.02 + 2 * .01**3 / 12 + .01 / 12)
     assert result["na_area_m2"] == pytest.approx(.01)
     assert result["na_required_m2"] == pytest.approx(.01)
+
+
+def test_horizontal_plate_earns_no_neutral_zone_area():
+    data = section_case()
+    data["global"]["members"][2]["orientation"] = "horizontal"
+    with pytest.raises(ValueError, match="neutral_axis zone members must be vertical"):
+        assess(data)
 
 
 def test_neutral_axis_failure_and_modulus_failure():

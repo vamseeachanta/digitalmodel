@@ -1,6 +1,14 @@
 """Process piping calculations. SI inputs; screening limits in function docs."""
 
 from .pressure import PressureDesign, pressure_thickness, hydrotest_pressure
+from .b31_wall_thickness import (
+    B31WallCase,
+    PowerPiping,
+    ProcessPiping,
+    LiquidPipeline,
+    GasPipeline,
+    compare_b31_wall_thickness,
+)
 from .bolting import BoltUp, check_bolt_up, tightening_passes, joint_leak_checks
 from .line_sizing import Flow, evaluate_line, size_line, service_velocity_limit
 
@@ -8,6 +16,12 @@ __all__ = [
     "PressureDesign",
     "pressure_thickness",
     "hydrotest_pressure",
+    "B31WallCase",
+    "PowerPiping",
+    "ProcessPiping",
+    "LiquidPipeline",
+    "GasPipeline",
+    "compare_b31_wall_thickness",
     "BoltUp",
     "check_bolt_up",
     "tightening_passes",

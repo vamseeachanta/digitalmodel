@@ -1,0 +1,65 @@
+# Sum-frequency full QTF run on a truncated vertical cylinder.
+#
+# Radius 1 m, draught 0.5 m, 10 m water depth, axis at the global origin, where
+# the free surface zones are centred. cylinder.gdf is a generic mesh made for this
+# example: 576 panels of about 0.1 m, open at the waterline.
+#
+# free_surface_zone holds the OrcaWave help recipe for a first model, computed by
+# qtf_free_surface.suggested_free_surface_zone with body_radius 1.0 and
+# panel_size 0.1. A test recomputes it from this file. It starts the convergence
+# study in docs/domains/orcawave/qtf-convergence-procedure.md; it is not a
+# converged setting, and no licensed solve has been made.
+version: "1.0"
+analysis_type: full_qtf
+
+vessel:
+  name: "QTFCylinder"
+  type: "cylinder"
+  geometry:
+    mesh_file: "cylinder.gdf"
+    mesh_format: gdf
+    symmetry: none
+    reference_point: [0.0, 0.0, 0.0]
+    waterline_z: 0.0
+    length_units: m
+  inertia:
+    mass: 1607.5                        # 1025 kg/m3 x 1.5683 m3 meshed volume
+    centre_of_gravity: [0.0, 0.0, -0.25]
+    radii_of_gyration: [0.52, 0.52, 0.71]
+
+environment:
+  water_depth: 10.0
+  water_density: 1025.0
+  gravity: 9.80665
+
+frequencies:
+  input_type: frequency
+  values: [1.5, 2.0, 2.5, 3.0]          # rad/s
+
+wave_headings:
+  values: [0.0]
+
+solver_options:
+  solve_type: full_qtf
+  remove_irregular_frequencies: false
+  qtf:
+    enabled: true
+    frequency_types: sum                # springing; use difference for slow drift
+    load_calculation_method: Both       # direct against indirect shows the mesh error
+
+free_surface_zone:
+  type: auto
+  panel_size: 0.1
+  inner_radius: 2.0
+  quadrature:
+    number_of_annuli: 3
+    radius_step: 3.0
+    radial_nodes: 12
+    azimuthal_nodes: 45
+  outer_circle_segments: 243
+  expansion_order: 24
+
+metadata:
+  project: "full_qtf_example"
+  description: "Full QTF free surface zones from the OrcaWave help recipe"
+  tags: [example, full-qtf]

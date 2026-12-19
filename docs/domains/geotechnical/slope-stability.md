@@ -49,15 +49,17 @@ pip install "digitalmodel[slope]"
 pip install "digitalmodel[slope-seepage]"
 ~~~
 
-The repository lock remains unchanged: regeneration is excluded from this
-change, and the checkout declares a sibling source dependency. The extras
-declare package metadata; a synchronized lock is still needed for locked
-repository installation. The existing NumPy constraint remains in force.
+`uv.lock` pins xslope 1.0.3 and gmsh, so a locked installation works:
+`uv sync --frozen --python 3.12 --extra slope-seepage`. The existing NumPy
+constraint remains in force.
 
 Install and import were exercised on Linux x86-64 with Python 3.11 and 3.12.
 Stability execution is also exercised on Linux Arm with Python 3.11; Gmsh
 installation there is unavailable because no compatible wheel exists.
-Windows x64 is not tested. Python 3.13 is not established by this work. Linux gmsh
+Windows x64 was exercised from the lock on 18 December 2026 with Python 3.12,
+xslope 1.0.3, gmsh 4.15.1 and NumPy 1.26.4: install and import succeed, and the
+README Bishop and SEEP-1 reproductions pass. Windows with Python 3.11 is not
+tested. Python 3.13 is not established by this work. Linux gmsh
 requires the system OpenGL libraries noted in the
 [xslope README](https://github.com/njones61/xslope/blob/main/README.md).
 

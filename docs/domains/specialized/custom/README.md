@@ -1,17 +1,6 @@
 # custom
 
-> Part of `digitalmodel.specialized`
+> `digitalmodel.specialized.custom`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.specialized.custom import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/specialized/custom](../../../../src/digitalmodel/specialized/custom/)
+- Tests: [tests/specialized/custom](../../../../tests/specialized/custom/)

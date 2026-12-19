@@ -58,6 +58,15 @@ _KNM_PER_MPA_M3 = 1.0e3
 # ---------------------------------------------------------------------------
 # Wave bending moment — IACS UR S11
 # ---------------------------------------------------------------------------
+#: Rule lengths (m) covered by the implemented UR S11 wave coefficient.
+WAVE_LENGTH_RANGE_M = (90.0, 500.0)
+
+
+def wave_length_applicable(length_m: float) -> bool:
+    """True when ``length_m`` is inside the UR S11 range (90-500 m)."""
+    return WAVE_LENGTH_RANGE_M[0] <= length_m <= WAVE_LENGTH_RANGE_M[1]
+
+
 def wave_coefficient(length_m: float) -> float:
     """IACS UR S11 wave coefficient C for rule length ``length_m`` (m).
 
@@ -129,6 +138,10 @@ def wave_bending_moment(length_m: float, beam_m: float,
     ``Cb >= 0.6`` (rule floor, applied here). Values along the length follow
     from :func:`bending_distribution_factor`.
     """
+    for name, value in (("length_m", length_m), ("beam_m", beam_m),
+                        ("block_coefficient", block_coefficient)):
+        if not isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = c * length_m ** 2 * beam_m
@@ -251,14 +264,17 @@ def combined_bending_moment(
 def material_factor_k(yield_mpa: float) -> float:
     """IACS material factor ``k`` for a specified minimum yield (MPa).
 
-    Exact for the tabulated yields (235/315/355/390/460); otherwise the
-    nearest tabulated grade is used.
+    Exact for the tabulated yields (235/315/355/390/460). Any other yield takes
+    the highest tabulated grade it reaches, never a stronger one. A yield below
+    the lowest grade has no factor and raises.
     """
-    yi = round(yield_mpa)
-    if yi in _MATERIAL_FACTOR_K:
-        return _MATERIAL_FACTOR_K[yi]
-    nearest = min(_MATERIAL_FACTOR_K, key=lambda y: abs(y - yield_mpa))
-    return _MATERIAL_FACTOR_K[nearest]
+    reached = [grade for grade in _MATERIAL_FACTOR_K if grade <= yield_mpa]
+    if not isfinite(yield_mpa) or not reached:
+        raise ValueError(
+            f"yield_mpa must be finite and at least {min(_MATERIAL_FACTOR_K)} MPa; "
+            f"no material factor is tabulated for {yield_mpa:g}"
+        )
+    return _MATERIAL_FACTOR_K[max(reached)]
 
 
 def permissible_stress(yield_mpa: float) -> float:
@@ -282,6 +298,10 @@ class SectionModulusCheck:
 
 def bending_stress_mpa(moment_kn_m: float, section_modulus_m3: float) -> float:
     """Hull-girder bending stress (MPa) for a moment (kN·m) and Z (m^3)."""
+    if not isfinite(moment_kn_m):
+        raise ValueError("moment_kn_m must be finite")
+    if not isfinite(section_modulus_m3) or section_modulus_m3 <= 0.0:
+        raise ValueError("section_modulus_m3 must be finite and positive")
     return abs(moment_kn_m) / (section_modulus_m3 * _KNM_PER_MPA_M3)
 
 

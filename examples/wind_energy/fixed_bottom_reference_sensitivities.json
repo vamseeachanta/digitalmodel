@@ -1,0 +1,50 @@
+[
+ {
+  "case": "Base case",
+  "hub_mean_ms": 9.34,
+  "wake_loss_pct": 5.58,
+  "net_cf": 0.4636,
+  "capex_usd_per_kw": 4447,
+  "lcoe_usd_per_mwh": 107.3
+ },
+ {
+  "case": "Shear exponent 0.14",
+  "hub_mean_ms": 10.82,
+  "wake_loss_pct": 4.61,
+  "net_cf": 0.5213,
+  "capex_usd_per_kw": 4519,
+  "lcoe_usd_per_mwh": 96.5
+ },
+ {
+  "case": "Anemometer height 5.0 m (NDBC metadata)",
+  "hub_mean_ms": 9.088,
+  "wake_loss_pct": 5.81,
+  "net_cf": 0.4505,
+  "capex_usd_per_kw": 4434,
+  "lcoe_usd_per_mwh": 110.2
+ },
+ {
+  "case": "No long-term factor (2023 only)",
+  "hub_mean_ms": 8.729,
+  "wake_loss_pct": 6.14,
+  "net_cf": 0.4306,
+  "capex_usd_per_kw": 4421,
+  "lcoe_usd_per_mwh": 115.0
+ },
+ {
+  "case": "Spacing 10 D",
+  "hub_mean_ms": 9.34,
+  "wake_loss_pct": 3.16,
+  "net_cf": 0.4755,
+  "capex_usd_per_kw": 4503,
+  "lcoe_usd_per_mwh": 105.5
+ },
+ {
+  "case": "Jensen wake model",
+  "hub_mean_ms": 9.34,
+  "wake_loss_pct": 6.8,
+  "net_cf": 0.4576,
+  "capex_usd_per_kw": 4447,
+  "lcoe_usd_per_mwh": 108.7
+ }
+]

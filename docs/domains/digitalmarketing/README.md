@@ -125,4 +125,4 @@ Run SEO analysis based on configuration.
 
 ## Contributing
 
-See the [development guidelines](../../CONTRIBUTING.md) for information on contributing to this module.
+See [AGENTS.md](../../../AGENTS.md) for the repository rules that apply to changes in this module.

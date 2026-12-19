@@ -12,7 +12,7 @@ source .venv/bin/activate  # On Unix/Mac
 .venv\Scripts\activate  # On Windows
 
 # Run any workflow example
-python examples/workflows/01_spread_mooring_8point.py
+python examples/domains/workflows/01_spread_mooring_8point.py
 ```
 
 ## Workflow Catalog
@@ -52,7 +52,7 @@ python examples/workflows/01_spread_mooring_8point.py
   - Tanker offloading scenarios
   - Breakaway force verification
 - **Standards:** OCIMF MEG4, API RP 2SK
-- **Output:** Buoy motion analysis, hawser loads, safe operating envelope
+- **Output:** Buoy motion analysis, hawser loads, operating envelope
 
 ### 4. Subsea Pipeline Installation
 **File:** `04_pipeline_installation.py`
