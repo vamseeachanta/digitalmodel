@@ -21,6 +21,7 @@ criteria and operating envelopes is NOT_EVALUATED.
 | Initial | 2026-10-28 | Record public interfaces, independent speed arithmetic and qualification gaps so callers can distinguish code behavior from design evidence. |
 | QA command | 2026-10-28 | Declare the YAML dependency needed for test collection and distinguish recorded failures from environment-dependent missing imports. |
 | Static tow demand (#4676) | 2026-12-14 | Added the barge cross-check, reflection coefficients and two-leg bridle equilibrium. |
+| Towline class rules (#5121) | 2026-12-19 | Replaced the flat class factors, which understated the DNV minimum, with cited rules; LR is refused. |
 
 ## 1. Purpose and scope
 
@@ -75,20 +76,20 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `assess_girting` | Caller-supplied `gz_curve`, `towline_force_t`, `tow_point_lever_m`, `displacement_t`, `deck_edge_angle_deg`; validation is delegated and branch-dependent | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L186-L244] |
 | `angle_of_vanishing_stability` | Nonempty ordered `gz_curve`; shape, finite values and sign convention unchecked | Degrees from first positive-to-nonpositive crossing; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L247-L258] |
 | `is_self_righting` | `gz_curve` as above; `threshold_deg` default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L261-L266] |
-| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate` | [src/digitalmodel/tug/towline.py:L25-L35] |
-| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L38-L66] |
-| `towline_load` | Positive `bollard_pull_t`, `dynamic_factor` at least unity by comparisons; case-normalized `society` must be a stored key; optional `selected_mbl_t` unchecked | `TowlineLoadResult`; stored class factor multiplies design load; absent selection returns `None` for adequacy; no rule-edition qualification | [src/digitalmodel/tug/towline.py:L69-L115] |
-| `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L118-L149] |
-| `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L153-L159] |
-| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L162-L192] |
+| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L70-L82] |
+| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L85-L113] |
+| `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L116-L186] |
+| `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L189-L220] |
+| `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L223-L230] |
+| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L233-L263] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
-`ASTERN_FRACTION`, `CLASS_TOWLINE_SAFETY_FACTOR`, `DNV_TRANSVERSE_PULL_FRACTION`,
+`ASTERN_FRACTION`, `DNV_TRANSVERSE_PULL_FRACTION`,
 `TRANSVERSE_PULL_FRACTION`, `FUEL_CO2_FACTOR`, `FUEL_LHV_MJ_PER_KG`,
 `GRAVITY_M_S2`, `SEAWATER_DENSITY_T_M3`, `AIR_DENSITY_T_M3` and
 `REFLECTION_COEFFICIENTS`. These data require a case-specific input basis.
-[src/digitalmodel/tug/constants.py:L26-L98]
+[src/digitalmodel/tug/constants.py:L26-L91]
 
 `SFOC_MGO_G_PER_KWH` is a separate empirical default in `emissions.py`.
 [src/digitalmodel/tug/emissions.py:L22-L24]
@@ -107,7 +108,7 @@ The implementation routes are:
 - Pass `tow_force_t` to `bridle_forces` for the equilibrium split. Each leg
   carries half the forward pull. The transverse forces cancel, and the
   vertical components depend on junction elevation.
-  [src/digitalmodel/tug/towline.py:L162-L192]
+  [src/digitalmodel/tug/towline.py:L233-L263]
 - Girting compares sampled GZ against a cosine heeling arm, interpolates the
   first rising equilibrium and bisects a load bound. A strict margin/load
   comparison creates the returned boolean.
@@ -115,9 +116,16 @@ The implementation routes are:
 - Fender height is a grid search over mean vertical overlap; berthing energy
   is a coefficient-weighted kinetic-energy screen.
   [src/digitalmodel/tug/fendering.py:L61-L160]
-- Towline speed amplification is a clipped power law. Required MBL is a stored
-  factor times amplified pull; snapback is a linear-spring energy proxy.
-  [src/digitalmodel/tug/towline.py:L38-L149]
+- Towline speed amplification is a clipped power law. Required MBL is the class
+  factor at the bollard pull times the amplified pull; snapback is a
+  linear-spring energy proxy.
+  [src/digitalmodel/tug/towline.py:L85-L220]
+- `TOWLINE_RULES` holds the class factors. `DNV` is the utility factor K of
+  [DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020](https://diving-rov-specialists.com/index-b-documents_htm_files/vd_48-dnv-rules-class-chap10-vessels-special-ops.pdf#page=110).
+  `DNV-2010` is [DNV Rules for Classification of Ships, January 2010, Pt.5 Ch.7 Sec.2 D104, Table D1](https://rules.dnv.com/docs/pdf/dnvpm/rulesship/2010-01/ts507.pdf).
+  `ABS` is the Reference Load 2BP of [ABS Rules for Steel Vessels Under 90 m, 2014, 5-11-1/9.3](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/conventional_ocean_service/5_under90_2014/U90M_Part_5_e-Sept14.pdf).
+  Later editions were not available to read.
+  [src/digitalmodel/tug/towline.py:L27-L67]
 - Duty-cycle energy is summed by phase, battery demand is the portion above
   baseline, and fuel/emissions estimates use stored fuel factors and an encoded
   RPM-based limit. [src/digitalmodel/tug/emissions.py:L59-L188]
@@ -130,7 +138,7 @@ encoded defaults for an engineering decision.
 Example E1 is synthetic arithmetic, based on the independent hand calculation
 in the executable docstring below. The reference speed, exponent and cap are
 synthetic, not recommendations. The floor and cap operations describe the public
-implementation [src/digitalmodel/tug/towline.py:L62-L66]. No towline class factor,
+implementation [src/digitalmodel/tug/towline.py:L109-L113]. No towline class factor,
 bollard-pull assumption, emission factor or stability criterion is exercised.
 
 ```python
@@ -199,7 +207,7 @@ these negative tests. This is inventory consistency, not equation verification.
 - The speed function does not validate exponent or cap. A cap below the unity
   floor can return below-floor factors; a negative exponent at zero speed can
   raise `ZeroDivisionError`. E1 does not qualify these domains.
-  [src/digitalmodel/tug/towline.py:L62-L66]
+  [src/digitalmodel/tug/towline.py:L109-L113]
 - Supplying a bollard-pull factor does not override astern/transverse fractions.
   A comparison flag does not establish an operating limit or class compliance.
   [src/digitalmodel/tug/bollard_pull.py:L78-L93]
@@ -215,7 +223,7 @@ these negative tests. This is inventory consistency, not equation verification.
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
-  [src/digitalmodel/tug/towline.py:L102-L115]
+  [src/digitalmodel/tug/towline.py:L168-L186]
   [src/digitalmodel/tug/stability_girting.py:L221-L244]
   [src/digitalmodel/tug/fendering.py:L147-L160]
 - Battery sizing omits efficiencies, reserve, degradation and transient response.
@@ -224,7 +232,7 @@ these negative tests. This is inventory consistency, not equation verification.
   [src/digitalmodel/tug/emissions.py:L111-L188]
 - Spring energy does not establish recoil dynamics or a personnel exclusion zone.
   A negative line-load input is squared rather than rejected.
-  [src/digitalmodel/tug/towline.py:L137-L149]
+  [src/digitalmodel/tug/towline.py:L208-L220]
 
 ## 7. Lessons log
 
@@ -247,7 +255,7 @@ require independently sourced criteria and evidence for its intended use.
 The pack imports no package during AST inventory. The E1 runtime imports only
 the towline module and its constants, math and dataclass dependencies.
 [scripts/docs/check_agent_pack_functions.py:L76-L122]
-[src/digitalmodel/tug/towline.py:L19-L21]
+[src/digitalmodel/tug/towline.py:L19-L24]
 
 `stability_girting` imports and re-exports `compute_gz_curve` and
 `compute_area_under_gz` from
@@ -268,6 +276,7 @@ The following is executable test coverage, not measured engineering performance:
 | `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
 | `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, towline factors and recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L59-L315] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |
+| `test_towline_class_rules.py` | DNV 2010, DNV 2020 and ABS 2014 factors at hand-worked pulls; LR and invalid inputs refused | [tests/tug/test_towline_class_rules.py:L16-L94] |
 | `test_girting_similarity.py` | Force/displacement scaling and zero-margin deck-edge behavior on synthetic curves | [tests/tug/test_girting_similarity.py:L48-L93] |
 | `test_fender_geometry_invariants.py` | Contact-band translation and input-permutation invariance on synthetic geometry | [tests/tug/test_fender_geometry_invariants.py:L63-L101] |
 | `test_hybrid_input_validation.py` | Invalid phase/power rejection, phase endpoints and independent energy/peak-shaving arithmetic | [tests/tug/test_hybrid_input_validation.py:L17-L117] |
@@ -307,7 +316,7 @@ These baseline counts predate the additional static tow tests in #4676.
 
 | Discipline | Status | Missing basis and next qualification step |
 |---|---|---|
-| Towline class factors | NOT_EVALUATED | Accessible primary rule edition, applicability and line/equipment basis; source the governing rule before accepting required MBL. |
+| Towline class factors | NOT_EVALUATED | DNV (2010, 2020) and ABS (2014) factors are cited. Open: an LR clause, editions after 2020, and applicability to the vessel; confirm the governing edition before accepting required MBL. |
 | Bollard-pull assumptions | NOT_EVALUATED | Qualified propulsion/power factors, measured pull and escort coefficients; establish a documented input basis and validation envelope. |
 | Emission factors | NOT_EVALUATED | Accessible primary factor/limit source, fuel basis and engine data; qualify operational applicability and separate lifecycle scope. |
 | Stability/girting criteria | NOT_EVALUATED | Qualified GZ curve, loading case, downflooding limit and governing rule; review sampling and equilibrium criteria against that case. |

@@ -231,15 +231,16 @@ class TestTowline:
         assert speed_amplification_factor(50.0) == 5.0  # capped
 
     def test_required_mbl_uses_class_factor(self):
-        r = towline_load(60.0, society="LR", dynamic_factor=3.39)
-        assert r.required_mbl_t == pytest.approx(60.0 * 3.39 * 2.5, rel=1e-6)
+        r = towline_load(60.0, society="ABS", dynamic_factor=3.39)
+        assert r.required_mbl_t == pytest.approx(60.0 * 3.39 * 2.0, rel=1e-6)
         assert r.adequate is None  # no line selected
 
     def test_selected_line_adequacy(self):
+        """60 t: K = 2.625 - 588.4/1600 = 2.2572, so 135.4 t is required."""
         ok = towline_load(60.0, "DNV", 1.0, selected_mbl_t=150.0)
-        assert ok.safety_factor == 2.0
+        assert ok.safety_factor == pytest.approx(2.2572, abs=1e-4)
         assert ok.adequate is True
-        short = towline_load(60.0, "DNV", 1.0, selected_mbl_t=100.0)
+        short = towline_load(60.0, "DNV", 1.0, selected_mbl_t=130.0)
         assert short.adequate is False
 
     def test_unknown_society_rejected(self):

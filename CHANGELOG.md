@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- tug.towline (#5121): `towline_load` uses cited class rules instead of flat
+  factors. `DNV` follows DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020
+  (K 2.5 to 2.0); `DNV-2010` follows Table D1 of the 2010 ship rules (3.0 to
+  2.2); `ABS` stays at 2.0 with its clause. `LR` now raises ValueError, and the
+  default society is `DNV`, not `LR`. A 30 t pull needs a 73.2 t line by `DNV`
+  (was 60 t). Results carry the rule in `rule`; `CLASS_TOWLINE_SAFETY_FACTOR`
+  is removed. Nonfinite input raises.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
