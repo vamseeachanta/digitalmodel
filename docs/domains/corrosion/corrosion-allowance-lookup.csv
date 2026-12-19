@@ -1,0 +1,120 @@
+zone,service,design_life_yr,code,rate_mm_per_yr,allowance_mm,governs,above_norsok_max,register_key,clause_status,basis
+splash,riser,10,DNV-ST-F101,0.300,3.000,rate,false,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,10,DNV-RP-B401,0.400,4.000,rate,false,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,15,DNV-ST-F101,0.300,4.500,rate,false,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,15,DNV-RP-B401,0.400,6.000,rate,false,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,20,DNV-ST-F101,0.300,6.000,rate,false,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,20,DNV-RP-B401,0.400,8.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,25,DNV-ST-F101,0.300,7.500,rate,true,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,25,DNV-RP-B401,0.400,10.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,30,DNV-ST-F101,0.300,9.000,rate,true,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,30,DNV-RP-B401,0.400,12.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,40,DNV-ST-F101,0.300,12.000,rate,true,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,40,DNV-RP-B401,0.400,16.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,riser,50,DNV-ST-F101,0.300,15.000,rate,true,f101.rate.riser_splash,to verify,"riser splash zone, ambient temperature"
+splash,riser,50,DNV-RP-B401,0.400,20.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,10,DNV-RP-B401,0.400,4.000,rate,false,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,15,DNV-RP-B401,0.400,6.000,rate,false,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,20,DNV-RP-B401,0.400,8.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,25,DNV-RP-B401,0.400,10.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,30,DNV-RP-B401,0.400,12.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,40,DNV-RP-B401,0.400,16.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+splash,structure,50,DNV-RP-B401,0.400,20.000,rate,true,b401.rate.splash,to verify,bare steel splash zone; document attribution to verify
+submerged_cp,pipeline,10,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,15,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,20,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,25,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,30,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,40,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,pipeline,50,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,10,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,15,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,20,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,25,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,30,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,40,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,riser,50,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,10,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,15,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,20,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,25,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,30,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,40,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_cp,structure,50,DNV-RP-B401,0.000,0.000,rate,false,b401.rate.submerged_cp,to verify,CP designed for the full life
+submerged_free,pipeline,10,DNV-RP-B401,0.100,1.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,15,DNV-RP-B401,0.100,1.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,20,DNV-RP-B401,0.100,2.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,25,DNV-RP-B401,0.100,2.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,30,DNV-RP-B401,0.100,3.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,40,DNV-RP-B401,0.100,4.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,pipeline,50,DNV-RP-B401,0.100,5.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,10,DNV-RP-B401,0.100,1.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,15,DNV-RP-B401,0.100,1.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,20,DNV-RP-B401,0.100,2.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,25,DNV-RP-B401,0.100,2.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,30,DNV-RP-B401,0.100,3.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,40,DNV-RP-B401,0.100,4.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,riser,50,DNV-RP-B401,0.100,5.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,10,DNV-RP-B401,0.100,1.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,15,DNV-RP-B401,0.100,1.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,20,DNV-RP-B401,0.100,2.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,25,DNV-RP-B401,0.100,2.500,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,30,DNV-RP-B401,0.100,3.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,40,DNV-RP-B401,0.100,4.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+submerged_free,structure,50,DNV-RP-B401,0.100,5.000,rate,false,b401.rate.submerged_free,to verify,no CP (lapsed or not provided)
+internal,pipeline,10,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,10,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,10,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,10,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,15,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,15,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,15,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,15,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,20,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,20,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,20,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,20,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,25,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,25,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,25,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,25,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,30,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,30,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,30,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,30,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,40,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,40,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,40,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,40,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,50,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,pipeline,50,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,50,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,pipeline,50,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,10,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,10,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,10,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,10,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,15,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,15,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,15,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,15,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,20,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,20,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,20,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,20,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,25,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,25,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,25,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,25,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,30,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,30,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,30,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,30,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,40,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,40,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,40,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,40,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,50,DNV-ST-F101,,3.000,code minimum,false,f101.ca.internal_cmn_min,to verify,minimum; design value from a corrosion assessment
+internal,riser,50,API RP 1111,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,50,ASME B31.4,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
+internal,riser,50,ASME B31.8,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula

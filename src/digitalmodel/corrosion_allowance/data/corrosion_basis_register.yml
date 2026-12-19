@@ -1,0 +1,214 @@
+# Register of code values for digitalmodel.corrosion_allowance (issue #5003, corrosion phase).
+#
+# Same form as current_loads/data/current_basis_register.yml. Every entry names
+# its document, edition and clause. clause_status is one of:
+#   confirmed  - value and clause read from the named document and checked;
+#   to verify  - value entered from working knowledge of the document; the
+#                clause number, and where noted the value and even the document
+#                that holds it, are to be checked against the project edition.
+#
+# State (19 Dec 2026): none of the documents could be retrieved in the session
+# that built this file, so no entry is confirmed. A null value means the
+# document prescribes no number (the operator sets it) or the number is not held.
+#
+# Carbon / C-Mn steel only. Rates are uniform wall loss on one surface in mm/yr.
+
+documents:
+  dnv-st-f101:
+    title: DNV-ST-F101 Submarine pipeline systems
+    edition: "2021 (formerly DNV-OS-F101; section numbering differs between editions)"
+  dnv-rp-f101:
+    title: DNV-RP-F101 Corroded pipelines
+    edition: "2019 (later amendments to be recorded when confirmed)"
+  dnv-rp-b401:
+    title: DNV-RP-B401 Cathodic protection design
+    edition: "2021 (attribution of the splash-zone rate to this document is itself to verify; see entries)"
+  norsok-m001:
+    title: NORSOK M-001 Materials selection
+    edition: "Edition 5 (2014) or later; to be recorded when confirmed"
+  api-rp-1111:
+    title: API RP 1111 Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)
+    edition: "5th edition (2015)"
+  asme-b31-4:
+    title: ASME B31.4 Pipeline Transportation Systems for Liquids and Slurries
+    edition: "2019"
+  asme-b31-8:
+    title: ASME B31.8 Gas Transmission and Distribution Piping Systems
+    edition: "2020"
+  api-570:
+    title: API 570 Piping Inspection Code
+    edition: "4th edition (2016)"
+  api-579:
+    title: API 579-1/ASME FFS-1 Fitness-For-Service
+    edition: "2021"
+
+values:
+  # ---------------------------------------------------------------- DNV-ST-F101
+  f101.ca.internal_cmn_min:
+    value: 3.0
+    unit: mm
+    document: dnv-st-f101
+    clause: "Sec. 6 (materials, corrosion allowance): recommended minimum internal corrosion allowance for C-Mn steel"
+    clause_status: to verify
+    meaning: "minimum internal corrosion allowance for C-Mn steel pipelines and risers; the design allowance follows a corrosion assessment"
+  f101.rate.riser_splash:
+    value: 0.3
+    unit: mm/yr
+    document: dnv-st-f101
+    clause: "Sec. 8 (corrosion protection), riser splash zone: corrosion allowance from an external rate for C-Mn steel"
+    clause_status: to verify
+    meaning: "external wall-loss rate for a C-Mn riser in the splash zone, temperate water, ambient riser temperature; hot risers take a higher rate (not held)"
+  f101.rate.riser_splash_hot:
+    value: null
+    unit: mm/yr
+    document: dnv-st-f101
+    clause: "Sec. 8, riser splash zone, rate for a riser above ambient temperature (value not transcribed)"
+    clause_status: to verify
+    meaning: "external rate for a hot riser in the splash zone; not held, caller input"
+  f101.ca.external_submerged_cp:
+    value: 0.0
+    unit: mm
+    document: dnv-st-f101
+    clause: "Sec. 8, external corrosion protection: coating plus CP; no external allowance where CP is designed for the full life"
+    clause_status: to verify
+    meaning: "external corrosion allowance for a submerged pipeline or riser under CP"
+
+  # ---------------------------------------------------------------- DNV-RP-F101
+  rpf101.growth.linear:
+    value: "d(t) = d0 + r (t - t0); r from repeat in-line inspection or two wall readings"
+    unit: "-"
+    document: dnv-rp-f101
+    clause: "Sec. 3 (corrosion growth); future defect depth projected at a constant rate (clause numbering to verify)"
+    clause_status: to verify
+    meaning: "linear growth of metal loss used to project a defect to the next inspection or end of life"
+
+  # ---------------------------------------------------------------- DNV-RP-B401
+  b401.rate.splash:
+    value: 0.4
+    unit: mm/yr
+    document: dnv-rp-b401
+    clause: "splash-zone corrosion rate for carbon steel, temperate water (the value may sit in DNV-OS-C101 Sec. 10 rather than RP-B401; document and clause to verify)"
+    clause_status: to verify
+    meaning: "external wall-loss rate of bare carbon steel in the splash zone, where CP is not effective"
+  b401.rate.submerged_free:
+    value: 0.1
+    unit: mm/yr
+    document: dnv-rp-b401
+    clause: "free-corrosion rate of carbon steel in seawater without CP (value and clause to verify)"
+    clause_status: to verify
+    meaning: "external rate of carbon steel submerged in seawater with no CP (CP lapsed or not provided)"
+  b401.rate.submerged_cp:
+    value: 0.0
+    unit: mm/yr
+    document: dnv-rp-b401
+    clause: "Sec. 1 to 3 (scope and philosophy): CP designed for the design life prevents external corrosion of submerged steel"
+    clause_status: to verify
+    meaning: "external rate of submerged carbon steel under CP designed to the full life"
+
+  # ---------------------------------------------------------------- NORSOK M-001
+  norsok.ca.cs_max:
+    value: 6.0
+    unit: mm
+    document: norsok-m001
+    clause: "Sec. 5 (design limitations), carbon steel: maximum corrosion allowance; above it a corrosion-resistant alloy is selected"
+    clause_status: to verify
+    meaning: "upper limit on the corrosion allowance for carbon steel"
+  norsok.ca.cs_min:
+    value: null
+    unit: mm
+    document: norsok-m001
+    clause: "Sec. 5, carbon steel minimum corrosion allowance (value not transcribed)"
+    clause_status: to verify
+    meaning: "lower limit on the corrosion allowance for carbon steel; not held"
+
+  # ---------------------------------------------------------------- API RP 1111
+  api1111.ca.treatment:
+    value: "burst design on nominal wall t; the RP adds no corrosion-allowance term; the operator sets any allowance"
+    unit: "-"
+    document: api-rp-1111
+    clause: "Sec. 4.3.1 (burst design) and Sec. 4 general (to verify)"
+    clause_status: to verify
+    meaning: "how the allowance enters the design"
+  api1111.ca.value:
+    value: null
+    unit: mm
+    document: api-rp-1111
+    clause: "no prescribed value (to verify)"
+    clause_status: to verify
+    meaning: "operator-specified"
+
+  # ---------------------------------------------------------------- ASME B31.4
+  b314.ca.treatment:
+    value: "t_n = t + A, t = P_i D / (2 S), S = 0.72 E SMYS; A includes the corrosion allowance"
+    unit: "-"
+    document: asme-b31-4
+    clause: "para. 403.2.1 (wall thickness) and 403.2.2 (allowances)"
+    clause_status: to verify
+    meaning: "allowance added to the pressure-design wall"
+  b314.design_factor:
+    value: 0.72
+    unit: "-"
+    document: asme-b31-4
+    clause: "para. 403.3.1 (allowable stress S = 0.72 E SMYS)"
+    clause_status: to verify
+    meaning: "hoop design factor, liquid pipeline"
+  b314.ca.value:
+    value: null
+    unit: mm
+    document: asme-b31-4
+    clause: "no prescribed value; operator-specified (to verify)"
+    clause_status: to verify
+    meaning: "operator-specified"
+
+  # ---------------------------------------------------------------- ASME B31.8
+  b318.ca.treatment:
+    value: "P = 2 S t F E T / D on nominal wall t; no corrosion-allowance term in the design formula; corrosion handled by control measures"
+    unit: "-"
+    document: asme-b31-8
+    clause: "para. 841.1.1 (design formula) and Chapter VI (corrosion control)"
+    clause_status: to verify
+    meaning: "how the allowance enters the design"
+  b318.ca.value:
+    value: null
+    unit: mm
+    document: asme-b31-8
+    clause: "no prescribed value; operator-specified (to verify)"
+    clause_status: to verify
+    meaning: "operator-specified"
+
+  # ---------------------------------------------------------------- API 570 / 579
+  api570.rate.two_readings:
+    value: "rate = (t_previous - t_actual) / years_between; long-term uses t_initial, short-term the last two readings"
+    unit: "-"
+    document: api-570
+    clause: "Sec. 7.1.1 (corrosion rate determination)"
+    clause_status: to verify
+    meaning: "wall-loss rate from two thickness readings"
+  api570.remaining_life:
+    value: "remaining life = (t_actual - t_required) / rate"
+    unit: "-"
+    document: api-570
+    clause: "Sec. 7.1.1 (remaining life)"
+    clause_status: to verify
+    meaning: "remaining life at a constant rate"
+  api570.interval.half_life:
+    value: 0.5
+    unit: "-"
+    document: api-570
+    clause: "Sec. 6.3 and Table 1 (thickness inspection interval: lesser of half the remaining life and the class maximum)"
+    clause_status: to verify
+    meaning: "fraction of remaining life used as the thickness-inspection interval"
+  api570.interval.class2_max:
+    value: 10.0
+    unit: yr
+    document: api-570
+    clause: "Table 1 (maximum thickness interval, Class 2 piping)"
+    clause_status: to verify
+    meaning: "class maximum thickness-inspection interval used by default"
+  api579.fca:
+    value: "FCA = rate x time to the next inspection or end of life"
+    unit: "-"
+    document: api-579
+    clause: "Part 4 (general metal loss), Sec. 4.4 (future corrosion allowance) (to verify)"
+    clause_status: to verify
+    meaning: "future corrosion allowance deducted from the measured wall in a Level 1/2 assessment"
