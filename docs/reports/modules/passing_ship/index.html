@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passing-ship force calculator module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+p.caption { font-size: 0.9em; margin-top: 0.3em; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Passing-ship force calculator module analysis</h1>
+<p>Slender-body interaction loads on a moored hull from a parallel passing hull; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Calculation</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the generic hulls of the repository cross-check at 48 m separation and 4 m/s, the calculator returns an abeam sway force of 53739.52 N. The closed-form hand integral derived in section 5 gives (2/3)ρU²A1A2/1875 m² = 53739.52 N; the two agree within the 1e-6 relative oracle tolerance [H, S]. Surge and yaw are zero at abeam, as antisymmetry requires, and sway scales exactly with U² [H, S].</p>
+<p>The calculator does not reproduce Wang (1975) as given by Varyani et al. (2003) and ported in this repository. Its sway is 2π/3 = 2.094 times the reference and its surge 4π/3 = 4.189 times; the yaw integrand differs and its finite-depth factor is a placeholder (findings F1 to F3) [H, R]. The calculated loads are therefore not a qualified Wang prediction. The review fixed two defects: the result-cache key and the lbf·ft moment mapping (F6, F7).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-18</td><td>Initial module report added to expose the input, method and answer chain, the closed-form abeam sway check, the Wang scaling finding and the review fixes to the result-cache key and moment unit mapping.</td></tr><tr><td>B</td><td>2026-12-19</td><td>Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 are closed and F3 and F8 partly closed; no computed load changed.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history; <a href="changes.json">changes.json</a> holds the same rows.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package computes surge, sway and yaw on a moored hull from a parallel passing hull with parabolic sectional areas, with configuration, batch, time-history, quasi-static mooring response, export and plotting layers. Reviewed source revision: <code>ae8ad2054fa38b4211fb9f009ca659abe693117a</code> [S]. The manifest binds the exact reviewed bytes.</p>
+<p>Scope is the infinite-depth force integrals and their calculator path, checked against hand closed forms, an independent quadrature and the repository's Wang reference port. Mooring response, wind, export, CLI and plotting are inventoried only. The existing <a href="README.md">section-shape worked example</a> (builder <code>build_worked_example.py</code>) is kept and checks <code>s1_function</code> and <code>ds1_dx</code> separately.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>[H] All inputs are the generic hulls and passage of the repository cross-check (<a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, Reproduction). They are arithmetic test values, not a project vessel, berth or site.</p>
+<table><thead><tr><th>Input</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody>
+<tr><td>Moored hull L1, B, T, Cb</td><td>160, 20, 8, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
+<tr><td>Passing hull L2, B, T, Cb</td><td>120, 15, 6, 0.8</td><td>m, m, m, -</td><td>[H]</td></tr>
+<tr><td>Water density ρ</td><td>1025</td><td>kg/m³</td><td>[H] input choice, not a measured property</td></tr>
+<tr><td>Passing speed U; doubled check</td><td>4; 8</td><td>m/s</td><td>[H]</td></tr>
+<tr><td>Centreline separation y</td><td>48; sweep 48, 96, 192, 1600</td><td>m</td><td>[H]</td></tr>
+<tr><td>Stagger x (passing midship ahead of moored midship)</td><td>0, 40</td><td>m</td><td>[H]; sign per CONVENTIONS.md</td></tr>
+<tr><td>Water depth</td><td>infinite; 12</td><td>m</td><td>[H]</td></tr>
+<tr><td>Current</td><td>0</td><td>m/s</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Inputs. Exact values follow as JSON.</p>
+<pre>{
+  &quot;current_m_s&quot;: 0,
+  &quot;density_kg_m3&quot;: 1025,
+  &quot;doubled_speed_m_s&quot;: 8,
+  &quot;finite_depth_m&quot;: 12,
+  &quot;moored&quot;: {
+    &quot;beam_m&quot;: 20,
+    &quot;block_coefficient&quot;: 0.8,
+    &quot;draft_m&quot;: 8,
+    &quot;length_m&quot;: 160
+  },
+  &quot;passing&quot;: {
+    &quot;beam_m&quot;: 15,
+    &quot;block_coefficient&quot;: 0.8,
+    &quot;draft_m&quot;: 6,
+    &quot;length_m&quot;: 120
+  },
+  &quot;separation_m&quot;: 48,
+  &quot;separation_sweep_m&quot;: [
+    48,
+    96,
+    192,
+    1600
+  ],
+  &quot;speed_m_s&quot;: 4,
+  &quot;stagger_m&quot;: [
+    0,
+    40
+  ]
+}
+</pre>
+<h2 id="s4">4. Method and public function inventory</h2>
+<p>With S(x) = A(1 − (2x/L)²) on each hull, the code evaluates, over the moored hull η ∈ [−L1/2, L1/2] and the passing hull ξ ∈ [−L2/2, L2/2], with d = x + ξ − η and r² = d² + y²:</p>
+<pre>F_y = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) y / r³ dη dξ
+F_x = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) d / r³ dη dξ
+M_z = (2/3) ρ U² A1 A2 ∬ η S1'(ξ) S1'(η) y / r³ dη dξ</pre>
+<p>Here S1' = −8x/L² is the slope of the unit shape, so S1'(ξ)S1'(η) = 4ξη/(a²b²) with a = L1/2 and b = L2/2. SciPy <code>dblquad</code> evaluates the integrals with absolute and relative tolerance 1e-4 [S]. The reference port evaluates Wang's form with ρU²/(2π) for surge, ρU²/π for sway and x S' + S in the yaw integrand [R]. Finite depth multiplies the deep loads by <code>finite_depth_correction</code> [S].</p>
+<table><thead><tr><th>Public function / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody><tr><td><code>wind_force</code><br>analysis.py</td><td>PassingShipSpec with wind areas [m^2], coefficients, speed [m/s], direction [deg].</td><td>[Fx N, Fy N, Mz N m] from quadratic drag. NOT_EVALUATED here. [S]</td></tr><tr><td><code>run_analysis_cases</code><br>analysis.py</td><td>PassingShipSpec, time grid [s], start stagger [m].</td><td>AnalysisResult per named case. NOT_EVALUATED here. [S]</td></tr><tr><td><code>generate_benchmark_report</code><br>benchmark_report.py</td><td>Optional output path, response results.</td><td>Timestamped HTML benchmark page. Its reference value comes from a non-public document. NOT_EVALUATED. [S]</td></tr><tr><td><code>from_config_file</code><br>calculator.py</td><td>YAML path.</td><td>Calculator from a validated PassingShipConfig. NOT_EVALUATED here; covered by existing tests. [S]</td></tr><tr><td><code>from_imperial</code><br>calculator.py</td><td>Hull dimensions [ft], depth [ft], density [slug/ft^3].</td><td>Calculator in SI. NOT_EVALUATED here. [S]</td></tr><tr><td><code>calculate_forces</code><br>calculator.py</td><td>Separation, stagger [m], speed [m/s], cache flag.</td><td>Dict surge [N], sway [N], yaw [N m]; relative speed U - current. Evaluated; cache key fixed (PS-09). [S]</td></tr><tr><td><code>calculate_batch</code><br>calculator.py</td><td>List of scenario dicts; thread pool flag.</td><td>List of force dicts in input order. NOT_EVALUATED beyond existing tests. [S]</td></tr><tr><td><code>parametric_study</code><br>calculator.py</td><td>Parameter name, values, base scenario.</td><td>Values and force arrays by component. NOT_EVALUATED here. [S]</td></tr><tr><td><code>clear_cache</code><br>calculator.py</td><td>None.</td><td>Empties the result cache. [S]</td></tr><tr><td><code>get_cache_stats</code><br>calculator.py</td><td>None.</td><td>Cache size, hits, misses, hit rate. Evaluated in the PS-09 test. [S]</td></tr><tr><td><code>generate_time_history</code><br>force_time_history.py</td><td>Calculator, speed [m/s], separation [m], dt [s], start/end factors of moored length.</td><td>ForceTimeHistory of stagger, time [s] and loads. Exercised by the repository cross-check; not re-run here. [S]</td></tr><tr><td><code>s1_function</code><br>formulations.py</td><td>Station x [m], length L [m].</td><td>Parabolic area shape 1-(2x/L)^2 [-]; zero outside the hull. Evaluated (worked-example slice). [S]</td></tr><tr><td><code>s2_function</code><br>formulations.py</td><td>x [m], L [m].</td><td>S1 times 2x/L [-]. Not used by the force path. NOT_EVALUATED. [S]</td></tr><tr><td><code>ds1_dx</code><br>formulations.py</td><td>x [m], L [m].</td><td>Slope -8x/L^2 [1/m]. Evaluated (worked-example slice). [S]</td></tr><tr><td><code>ds2_dx</code><br>formulations.py</td><td>x [m], L [m].</td><td>Product-rule slope of S2 [1/m]. NOT_EVALUATED. [S]</td></tr><tr><td><code>f_kernel</code><br>formulations.py</td><td>Hull stations xi, eta [m], stagger x [m], separation y [m], L1, L2 [m].</td><td>S1&#x27;(xi) S1&#x27;(eta) y / r^3 [1/m^4]; sway and yaw integrand. Evaluated through the force integrals. [S]</td></tr><tr><td><code>g_kernel</code><br>formulations.py</td><td>As f_kernel.</td><td>S1&#x27;(xi) S1&#x27;(eta) (x+xi-eta) / r^3 [1/m^4]; surge integrand. Evaluated through the surge integral. [S]</td></tr><tr><td><code>calculate_surge_force_infinite</code><br>formulations.py</td><td>U [m/s], y, x [m], rho [kg/m^3], L1, L2 [m], A1, A2 [m^2] (or legacy L, B, T, Cb).</td><td>Surge force [N] = (2/3) rho U^2 A1 A2 times the double integral of g_kernel. Evaluated. [S]</td></tr><tr><td><code>calculate_sway_force_infinite</code><br>formulations.py</td><td>As surge.</td><td>Sway force [N], same prefactor with f_kernel. Evaluated against a closed form. [S]</td></tr><tr><td><code>calculate_yaw_moment_infinite</code><br>formulations.py</td><td>As surge.</td><td>Yaw moment [N m], integrand eta times f_kernel. Evaluated against quadrature; differs from Wang (F2). [S]</td></tr><tr><td><code>finite_depth_correction</code><br>formulations.py</td><td>Depth h, draft T, length L, separation y [m], mode.</td><td>Multiplicative factor [-]. Uncited placeholder (F3). NOT_EVALUATED. [S]</td></tr><tr><td><code>calculate_forces_with_depth</code><br>formulations.py</td><td>Legacy L, B, T, Cb dict; U, y, x dict; depth [m]; rho.</td><td>(surge N, sway N, yaw N m) with the placeholder factor. NOT_EVALUATED. [S]</td></tr><tr><td><code>solve_response</code><br>mooring_response.py</td><td>MooredVesselSpec with line stiffness [N/m], ForceTimeHistory, ResponseSettings.</td><td>Quasi-static taut-line motions, tensions [N], fender loads [N]. NOT_EVALUATED here; see the response worked example. [S]</td></tr><tr><td><code>router</code><br>workflow.py</td><td>Engine config dict with passing_ship section.</td><td>Single-scenario forces and a CSV. NOT_EVALUATED here; a finite depth applies the placeholder, and the returned label says so (F3). [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public functions and calculator methods, bound to the source by the builder.</p>
+<p>Public types: ForceResults, ResultCache, PassingShipCalculator; VesselConfig, EnvironmentalConfig, CalculationConfig, PassingShipConfig, YAMLConfigParser, UnitConverter, ConfigurationMerger; ForceTimeHistory; MooringResponse; AnalysisResult; the input_schemas models; ResultExporter; and the visualization classes. CLI, preparation and plotting entry points are outside this report [S].</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H] Midship areas: A1 = 20 × 8 × 0.8 = 128 m² and A2 = 15 × 6 × 0.8 = 72 m².</p>
+<p>[H] Abeam sway integral. Write K(u) = y/(u² + y²)^(3/2) and its antiderivatives M1 = u/(yR), M2 = R/y, M3 = (uR/2 + (y²/2) asinh(u/y))/y and M4 = (R³/6 + (y²/2)(u asinh(u/y) − R))/y, with R = √(u² + y²). Integrating ∬ ξη K(ξ − η) by parts, first in η and then in ξ, the asinh terms cancel at x = 0 and</p>
+<pre>J = ∬ ξ η K(ξ − η) dη dξ = (2/(3y)) [R₊ (a² − ab + b² + y²) − R₋ (a² + ab + b² + y²)],   R± = √((a ± b)² + y²)
+I0 = 4 J / (a² b²)</pre>
+<p>With a = 80 m, b = 60 m and y = 48 m: R₊ = √(140² + 48²) = 148 m and R₋ = √(20² + 48²) = 52 m. Then a² − ab + b² + y² = 7504 m², a² + ab + b² + y² = 17104 m², and J = (2/144)(148 × 7504 − 52 × 17104) = (2/144)(221184) = 3072 m². So I0 = 4 × 3072/(6400 × 3600) = 1/1875 m⁻².</p>
+<p>[H] Abeam sway: F_y = (2/3) × 1025 × 4² × 128 × 72 / 1875 = 53739.52 N. The reference form replaces 2/3 with 1/π: F_y,ref = 1025 × 16 × 9216/(1875π) = 25658.73 N. The ratio is (2/3)π = 2π/3 for any geometry, and for surge (2/3)(2π) = 4π/3. Abeam surge and yaw are zero: at x = 0 both integrands change sign under (ξ, η) → (−ξ, −η).</p>
+<p>[H] At stagger 40 m the same by-parts expression, evaluated at the shifted arguments, keeps asinh terms; the test evaluates it directly. For surge and yaw at stagger the test uses an independent 96 × 96 Gauss–Legendre product rule [N].</p>
+<p>[H] Far field, y ≫ L: expanding K = y⁻²(1 − (3/2)d²/y² + (15/8)d⁴/y⁴ − …), using ∫S1' dx = 0, ∫x S1' dx = −2L/3 and ∫x³ S1' dx = −L³/10 gives I ≈ (4/3) L1 L2 y⁻⁴ [1 − (3/8)(L1² + L2²)/y²]. At y = 1600 m (L/y = 0.1), the neglected terms are of order (L/y)⁴ = 1e-4.</p>
+<figure><svg viewBox="0 0 720 200" role="img" aria-label="Calculated abeam sway force against the reference port">
+<rect x="250" y="35" width="400.0" height="35" fill="var(--brand)"/>
+<rect x="250" y="100" width="191.0" height="35" fill="var(--panel-2)" stroke="currentColor"/>
+<text x="15" y="60">Calculator 53.740 kN</text><text x="15" y="125">Wang port 25.659 kN</text>
+<text x="250" y="175">Ratio = 2.0944 = 2&#960;/3 [H, S, R]</text></svg><figcaption>Generated bar diagram of the abeam sway force; bar lengths are proportional to computed forces, not dimensions [H, S, R].</figcaption></figure>
+<h2 id="s6">6. Checks</h2>
+<p>The dedicated test derives every expected value above without importing the package or the builder: areas, I0 = 1/1875 m⁻², abeam sway and zero surge and yaw, exact U² scaling, the general closed form at 40 m stagger and across the separation sweep, the far-field series at 1600 m within 1e-3 relative, Gauss–Legendre surge and yaw at 40 m, and the calculator/reference ratios 2π/3 and 4π/3. The force tolerance is 1e-6 relative; this bounds quadrature and the 10-significant-digit encoding, not an engineering acceptance limit [T].</p>
+<p>Separate checks compare API replay, two clean external rebuilds and committed bytes, and verify manifest digests by independent readback. Negative controls change a result and coherently regenerate HTML and hashes: internal agreement passes the integrity check but fails the hand oracle [T]. These are regression and freshness checks, not physical validation.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Stagger [m]</th><th>Path</th><th>Surge [kN]</th><th>Sway [kN]</th><th>Yaw [kN m]</th><th>Basis</th></tr></thead><tbody><tr><td>0</td><td>Calculator, deep</td><td>0.000</td><td>53.740</td><td>0.000</td><td>[S]; sway at 0 m also [H]; 40 m [H, N]</td></tr><tr><td>0</td><td>Wang reference port, deep</td><td>0.000</td><td>25.659</td><td>0.000</td><td>[R]</td></tr><tr><td>0</td><td>Calculator, 12 m (placeholder factor)</td><td>0.000</td><td>53.740</td><td>0.000</td><td>[S]</td></tr><tr><td>0</td><td>Wang reference port, 12 m (image sum)</td><td>0.000</td><td>95.199</td><td>0.000</td><td>[R]</td></tr><tr><td>40</td><td>Calculator, deep</td><td>30.896</td><td>26.436</td><td>393.515</td><td>[S]; sway at 0 m also [H]; 40 m [H, N]</td></tr><tr><td>40</td><td>Wang reference port, deep</td><td>7.376</td><td>12.622</td><td>1030.472</td><td>[R]</td></tr><tr><td>40</td><td>Calculator, 12 m (placeholder factor)</td><td>30.896</td><td>26.436</td><td>393.515</td><td>[S]</td></tr><tr><td>40</td><td>Wang reference port, 12 m (image sum)</td><td>35.654</td><td>50.743</td><td>3427.533</td><td>[R]</td></tr></tbody></table>
+<p class="caption">Table 4. Loads at 48 m separation and 4 m/s. Display is rounded; <a href="results.json">results.json</a> holds 10 significant digits, rounded to 1e-6 absolute.</p>
+<table><thead><tr><th>Quantity</th><th>Calculator / reference</th><th>Hand-derived ratio</th><th>Basis</th></tr></thead><tbody><tr><td>Sway, abeam</td><td>2.094395</td><td>2&pi;/3 = 2.094395</td><td>[H, R]</td></tr><tr><td>Sway, stagger 40 m</td><td>2.094395</td><td>2&pi;/3 = 2.094395</td><td>[H, R]</td></tr><tr><td>Surge, stagger 40 m</td><td>4.188790</td><td>4&pi;/3 = 4.188790</td><td>[H, R]</td></tr><tr><td>Yaw, stagger 40 m</td><td>0.381878</td><td>no constant ratio (F2)</td><td>[R]</td></tr></tbody></table>
+<p class="caption">Table 5. Calculator against the Wang reference port, deep water (finding F1 and F2). The values reproduce the peak biases of REPORT.md (+109.440% sway, +318.879% surge).</p>
+<table><thead><tr><th>Separation [m]</th><th>Calculator abeam sway [N]</th><th>Basis</th></tr></thead><tbody><tr><td>48</td><td>53739.5200</td><td>[S, H]</td></tr><tr><td>96</td><td>11190.6190</td><td>[S, H]</td></tr><tr><td>192</td><td>1345.6092</td><td>[S, H]</td></tr><tr><td>1600</td><td>0.3913</td><td>[S, H]</td></tr></tbody></table>
+<p class="caption">Table 6. Abeam sway against separation; each value matches the closed form of section 5, and the 1600 m value the far-field series.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>Midship area A1 = B T Cb</td><td>128</td><td>m²</td><td>[H, S]</td></tr><tr><td>Midship area A2</td><td>72</td><td>m²</td><td>[H, S]</td></tr><tr><td>Abeam sway integral I0</td><td>1/1875</td><td>1/m²</td><td>[H]</td></tr><tr><td>Calculator sway, abeam</td><td>53739.52</td><td>N</td><td>[H, S]</td></tr><tr><td>Calculator surge and yaw, abeam</td><td>0; 0</td><td>N; N m</td><td>[H, S]</td></tr><tr><td>Sway ratio at doubled speed</td><td>4</td><td>-</td><td>[H, S]</td></tr><tr><td>Wang reference sway, abeam</td><td>25658.73</td><td>N</td><td>[H, R]</td></tr><tr><td>Calculator sway, stagger 40 m</td><td>26436.37</td><td>N</td><td>[H, S]</td></tr><tr><td>Calculator surge, stagger 40 m</td><td>30895.88</td><td>N</td><td>[N, S]</td></tr><tr><td>Calculator yaw, stagger 40 m</td><td>393514.9</td><td>N m</td><td>[N, S]</td></tr><tr><td>Placeholder depth factor on sway, abeam, 12 m</td><td>1.0000006</td><td>-</td><td>[S]</td></tr><tr><td>Reference image-sum factor on sway, abeam, 12 m</td><td>3.7102</td><td>-</td><td>[R]</td></tr><tr><td>Finite-depth loads</td><td>NOT_EVALUATED</td><td>-</td><td>F3</td></tr></tbody></table>
+<p class="caption">Table 7. Numbers in this report and their sources (section 10 tags).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<table><thead><tr><th>ID</th><th>Finding</th><th>Status</th></tr></thead><tbody><tr><td>F1</td><td>Force prefactor differs from Wang (1975) as given by Varyani et al. (2003). The calculator uses (2/3) rho U^2 where the reference uses rho U^2/(2 pi) for surge and rho U^2/pi for sway. Calculator/reference = 4 pi/3 (surge) and 2 pi/3 (sway); see section 7.</td><td>Open. Changes every output; needs an owner decision. Tracked by the strict xfail of #4672.</td></tr><tr><td>F2</td><td>The yaw integrand is x S1&#x27;(x) where the reference uses x S1&#x27;(x) + S1(x). No constant ratio applies.</td><td>Open, with F1.</td></tr><tr><td>F3</td><td>finite_depth_correction is a self-declared placeholder with uncited coefficients and a step at h/T = 5 (#4979 PS-04). The reference image sum changes sway at h = 12 m by a factor of about 3.7; the placeholder by less than 1e-5.</td><td>Open. Since #5002 the result reports placeholder_unqualified and a depth at or below the draft raises; a qualified formulation is not established.</td></tr><tr><td>F4</td><td>calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).</td><td>Fixed by #5002: the configured speed is used, and a missing speed raises.</td></tr><tr><td>F5</td><td>The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).</td><td>Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input.</td></tr><tr><td>F6</td><td>The result-cache key omitted beam, draft, Cb, density and current; mutated configs returned stale forces (PS-09).</td><td>Fixed here; tests/hydrodynamics/passing_ship/test_review_fixes_3326.py.</td></tr><tr><td>F7</td><td>UnitConverter mapped &#x27;moment&#x27; to &#x27;lbf.ft&#x27;, which was not in its table, so SI moments were returned unchanged under an Imperial label (PS-11).</td><td>Fixed here (lbf.ft = 4.44822 N x 0.3048 m). Unknown units still pass through unchanged: open.</td></tr><tr><td>F8</td><td>Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI exit status (PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).</td><td>Open in #4979. The CLI scenario defaults (PS-06) were removed by #5002.</td></tr></tbody></table>
+<p class="caption">Table 8. Code-review findings; PS identifiers are those of audit #4979.</p>
+<ul><li>Agreement with Wang (1975) is not established; F1 and F2 give fixed and varying discrepancies against the published form as ported in this repository [R].</li>
+<li>Finite-depth loads are NOT_EVALUATED: the placeholder factor has no cited source (F3).</li>
+<li>Physical validation is NOT_EVALUATED. No measured passing-ship series is compared; the perpendicular-passage experiment named in REPORT.md is not modelled by this calculator.</li>
+<li>Mooring response, wind, current, export, CLI, benchmark page and plotting are NOT_EVALUATED in this report. The non-public reference behind <code>generate_benchmark_report</code> is not cited here.</li>
+<li>Slender-body assumptions apply: parabolic sectional area, parallel tracks, no free surface, no hull-shape data. Mooring or operability acceptance is not assessed.</li></ul>
+<h2 id="s9">9. Way forward</h2>
+<p>Resolve F1 and F2 by owner decision: either adopt Wang's prefactors and yaw integrand, which turns the strict xfail of #4672 into a pass, or document the calculator as a different model. Replace the finite-depth placeholder with the image sum already in the reference port, or remove it (F3). Land the remaining #4979 items. Then rebuild this report; the manifest test fails on any change to the bound sources.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 are closed and F3 and F8 partly closed; no computed load changed.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[H] Hand derivations in section 5: areas, by-parts closed form, antisymmetry, U² scaling and the far-field series. Expected values are recomputed independently in the dedicated test.</li>
+<li>[N] Independent 96 × 96 Gauss–Legendre product quadrature in <code>tests/reporting/test_passing_ship_module_report.py</code>, used where the closed form keeps asinh terms.</li>
+<li>[R] Repository reference port <code>src/digitalmodel/hydrodynamics/wang_passing_ship.py</code> and its cross-check <a href="../../../domains/passing_ship/wang_benchmark/REPORT.md">REPORT.md</a>, which cites <a href="https://doi.org/10.1061/AWHCAR.0000283">Wang (1975)</a> as given by <a href="https://www.zaidan.info/seikabutsu/2003/00574/contents/0479.htm">Varyani, Krishnankutty and Vantorre (2003), Eqs. (2.4)–(2.9) and (2.13)–(2.14)</a>. The port is checked there against a direct double integral; it is not experimental validation.</li>
+<li>[S] Public package source at revision <code>ae8ad2054fa38b4211fb9f009ca659abe693117a</code>, with the two review fixes; exact hashes follow. Docstrings describe code, not standards conformance.</li>
+<li>[T] <code>tests/reporting/test_passing_ship_module_report.py</code> (oracle, negative controls, replay, rebuild, manifest and link checks) and <code>tests/hydrodynamics/passing_ship/test_review_fixes_3326.py</code> (F6, F7). Executing the builder alone does not assert a passing test run.</li>
+<li>Findings: audit issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4979">#4979</a>, cross-check issue <a href="https://github.com/vamseeachanta/digitalmodel/issues/4672">#4672</a>, merged input checks <a href="https://github.com/vamseeachanta/digitalmodel/pull/5002">#5002</a>.</li></ul>
+<p>Delivery files: <a href="results.json">results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest. Digests are SHA-256 over exact UTF-8 bytes with LF line endings. No runtime timestamps, absolute paths or environment identities enter the evidence.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/hydrodynamics/passing_ship/__init__.py</code>; SHA-256: <code>646c1a8471e719e1434a62e24180044f42ef02a5128cd6d42422ee6c9d3d8fe3</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/formulations.py</code>; SHA-256: <code>32e4976eff6b218559841a3741fc092f6ac3d21341e26dff61bec95c2e12190d</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/calculator.py</code>; SHA-256: <code>b61c3a16d62f63e31ce51b470c0be8d3ddbf2f3957b3d71dd1eabd92354c4d65</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/configuration.py</code>; SHA-256: <code>8b501f6b038e97371b644e291271fac14d91fb94df5ea77aa5b21a46e05d8545</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py</code>; SHA-256: <code>055281a8096ee3fa5026b2a9ccb9a3a9840e70e5c98270b2e26fac0a24e94543</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py</code>; SHA-256: <code>fc005fe4e921650b1e691639b3a3bc5800c6276bc604eaa4a88c11c4726d6623</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/analysis.py</code>; SHA-256: <code>7326e46d97665d7c1cf93cbcc3209e00b563036325a8b8f8716a2884b6f31a28</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py</code>; SHA-256: <code>bd6e0b3ea3e68e1e31e4973bdd11e7b5990e77fa432f00962316004bfc9f76cb</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/workflow.py</code>; SHA-256: <code>5d823ac471ae08be3a057e1bee35493fab460335ce8fba9aa690797a56d477e7</code></li><li><code>src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md</code>; SHA-256: <code>0a775d7d8db08c52fb1bd475e691a40d4ee33bd514af44f328c0d77ae0c7c45e</code></li><li><code>src/digitalmodel/hydrodynamics/wang_passing_ship.py</code>; SHA-256: <code>9ed042010fe7362ea941f2dc4e83a15be10ea0761107f443c22891ea1d468767</code></li><li><code>docs/domains/passing_ship/wang_benchmark/REPORT.md</code>; SHA-256: <code>28910cc18154cbaab4cad367de3af7cec92ee5ebf4a6cfce8cd2de527db6d751</code></li><li><code>docs/reports/modules/passing_ship/build_worked_example.py</code>; SHA-256: <code>ca79efdf01120b0cfb783856b97ee139a54a85e404ec842a10be1ee2dd1c58ba</code></li><li><code>scripts/reports/build_passing_ship_module_report.py</code>; SHA-256: <code>1fb603317136c11db667c7c30e387a5f9016ab17b75d87af77709aa0609cbd9f</code></li><li><code>tests/reporting/test_passing_ship_module_report.py</code>; SHA-256: <code>4d2664be060a8367c34e7649007f391a00812d743f2ce1c989f264012d352bbc</code></li><li><code>tests/hydrodynamics/passing_ship/test_review_fixes_3326.py</code>; SHA-256: <code>56094bf594e0b75e2108d502e02a2dfa1d58124994de4e950abc9779d48ea655</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"areas_m2": {"moored": 128.0, "passing": 72.0}, "inputs": {"current_m_s": 0, "density_kg_m3": 1025, "doubled_speed_m_s": 8, "finite_depth_m": 12, "moored": {"beam_m": 20, "block_coefficient": 0.8, "draft_m": 8, "length_m": 160}, "passing": {"beam_m": 15, "block_coefficient": 0.8, "draft_m": 6, "length_m": 120}, "separation_m": 48, "separation_sweep_m": [48, 96, 192, 1600], "speed_m_s": 4, "stagger_m": [0, 40]}, "separation_sweep": [{"separation_m": 48, "sway_n": 53739.52}, {"separation_m": 96, "sway_n": 11190.61895}, {"separation_m": 192, "sway_n": 1345.609201}, {"separation_m": 1600, "sway_n": 0.391307}], "speed_doubling_sway_ratio": 4.0, "stations": [{"calculator_deep": {"surge_n": 0.0, "sway_n": 53739.52, "yaw_nm": 0.0}, "calculator_finite": {"surge_n": 0.0, "sway_n": 53739.55211, "yaw_nm": 0.0}, "stagger_m": 0, "wang_deep": {"surge_n": 0.0, "sway_n": 25658.73074, "yaw_nm": 0.0}, "wang_finite": {"surge_n": 0.0, "sway_n": 95198.67014, "yaw_nm": 0.0}}, {"calculator_deep": {"surge_n": 30895.88441, "sway_n": 26436.36719, "yaw_nm": 393514.8771}, "calculator_finite": {"surge_n": 30895.90287, "sway_n": 26436.38299, "yaw_nm": 393515.1122}, "stagger_m": 40, "wang_deep": {"surge_n": 7375.849086, "sway_n": 12622.43554, "yaw_nm": 1030472.171}, "wang_finite": {"surge_n": 35653.73252, "sway_n": 50743.49908, "yaw_nm": 3427532.957}}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report added to expose the input, method and answer chain, the closed-form abeam sway check, the Wang scaling finding and the review fixes to the result-cache key and moment unit mapping.", "date": "2026-12-18", "revision": "A"}, {"change": "Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 are closed and F3 and F8 partly closed; no computed load changed.", "date": "2026-12-19", "revision": "B"}]</script></body></html>

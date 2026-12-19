@@ -352,8 +352,14 @@ def intact_stability(
     eq: Equilibrium,
     max_heel_deg: float = 60.0,
     step_deg: float = 5.0,
+    downflooding_angle_deg: float | None = None,
+    downflooding_not_limiting: str | None = None,
 ) -> IntactStability:
-    """Build the GZ curve and check IMO IS Code 2008 intact criteria."""
+    """Build the GZ curve and check IMO IS Code 2008 intact criteria.
+
+    Without a downflooding angle, or the reason no opening limits the curve,
+    the verdict is "not_evaluated" or "fail", never "pass" (#2597).
+    """
     n = int(round(max_heel_deg / step_deg))
     angles = [i * step_deg for i in range(n + 1)]
     gz = [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in angles]
@@ -362,14 +368,22 @@ def intact_stability(
     angle_max = angles[gz.index(max_gz)]
     area_30 = gz_area_under_curve(angles, gz, 30.0)
     area_40 = gz_area_under_curve(angles, gz, 40.0)
-    imo = check_imo_intact_stability(angles, gz, eq.gm_t_m)
+    imo = check_imo_intact_stability(
+        angles,
+        gz,
+        eq.gm_t_m,
+        downflooding_angle_deg=downflooding_angle_deg,
+        downflooding_not_limiting=downflooding_not_limiting,
+    )
 
     # NA-02: the Scribanti formula is valid only until the deck edge immerses
     # or the bilge emerges. IMO criteria up to 40 deg evaluated beyond that
     # angle come from an invalid model, so the verdict cannot be "pass".
     limit = wall_sided_validity_limit_deg(eq)
     notes: list[str] = []
-    status = "pass" if imo["overall_pass"] else "fail"
+    status = imo["status"]
+    if imo["reason"]:
+        notes.append(imo["reason"])
     if limit is None:
         notes.append(
             "wall-sided GZ validity limit is not established: Equilibrium does "
@@ -649,6 +663,12 @@ def run_loading_computer(settings: dict) -> dict:
         eq,
         max_heel_deg=float(settings.get("max_heel_deg", 60.0)),
         step_deg=float(settings.get("heel_step_deg", 5.0)),
+        downflooding_angle_deg=(
+            None
+            if settings.get("downflooding_angle_deg") is None
+            else float(settings["downflooding_angle_deg"])
+        ),
+        downflooding_not_limiting=settings.get("downflooding_not_limiting"),
     )
 
     ls_cfg = settings.get("longitudinal_strength", {})

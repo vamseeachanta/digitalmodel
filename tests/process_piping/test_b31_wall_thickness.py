@@ -8,7 +8,7 @@ factors 1). Allowable stresses are the tensile basis values below SMTS/3.5
 values read from a code table.
 """
 
-from dataclasses import replace
+from dataclasses import fields, replace
 import math
 
 import pytest
@@ -62,6 +62,72 @@ def test_reference_case_by_hand(case):
         assert not r[code].mill_tolerance_applied
     assert r["ASME B31.1"].mill_tolerance_applied
     assert r["ASME B31.1"].stress_basis_pa == 118e6
+
+
+def test_mcp_worked_case_5051(case):
+    """The case the website port checks against, in mm as stated in #5051."""
+    r = by_code(compare_b31_wall_thickness(case))
+    expected_mm = {  # pressure design, minimum, nominal
+        "ASME B31.1": (13.275, 16.275, 18.600),
+        "ASME B31.3": (11.405, 14.405, 16.463),
+        "ASME B31.4": (9.333, 12.333, 12.333),
+        "ASME B31.8": (9.333, 12.333, 12.333),
+    }
+    assert set(r) == set(expected_mm)
+    for code, (design, minimum, nominal) in expected_mm.items():
+        assert r[code].pressure_design_thickness_m * 1e3 == pytest.approx(design, abs=5.1e-4)
+        assert r[code].minimum_thickness_m * 1e3 == pytest.approx(minimum, abs=5.1e-4)
+        assert r[code].nominal_thickness_m * 1e3 == pytest.approx(nominal, abs=5.1e-4)
+
+
+def test_input_names_are_stable():
+    """The website port maps these names one to one."""
+    names = {c.__name__: [f.name for f in fields(c)] for c in (
+        B31WallCase, PowerPiping, ProcessPiping, LiquidPipeline, GasPipeline)}
+    assert names == {
+        "B31WallCase": [
+            "pressure_pa", "outside_diameter_m", "corrosion_allowance_m",
+            "mill_tolerance_fraction", "smys_pa", "smts_pa",
+            "b31_1", "b31_3", "b31_4", "b31_8"],
+        "PowerPiping": [
+            "allowable_stress_pa", "joint_efficiency", "weld_strength_factor", "y"],
+        "ProcessPiping": [
+            "allowable_stress_pa", "quality_factor", "weld_strength_factor", "y"],
+        "LiquidPipeline": ["design_factor", "joint_factor"],
+        "GasPipeline": [
+            "design_factor", "joint_factor", "temperature_derating_factor"],
+    }
+
+
+BAD_VALUES = (math.nan, math.inf, -1.0, None, True)
+
+
+@pytest.mark.parametrize("value", BAD_VALUES)
+@pytest.mark.parametrize("name", [
+    "pressure_pa", "outside_diameter_m", "corrosion_allowance_m",
+    "mill_tolerance_fraction", "smys_pa", "smts_pa"])
+def test_bad_pipe_input_is_named(case, name, value):
+    with pytest.raises(ValueError, match=name):
+        compare_b31_wall_thickness(replace(case, **{name: value}))
+
+
+@pytest.mark.parametrize("value", BAD_VALUES)
+@pytest.mark.parametrize("block, name", [
+    (b, f.name) for b, c in (
+        ("b31_1", PowerPiping), ("b31_3", ProcessPiping),
+        ("b31_4", LiquidPipeline), ("b31_8", GasPipeline)) for f in fields(c)])
+def test_bad_code_block_input_is_named_with_its_block(case, block, name, value):
+    bad = replace(getattr(case, block), **{name: value})
+    with pytest.raises(ValueError, match=rf"{block}\.{name}\b"):
+        compare_b31_wall_thickness(replace(case, **{block: bad}))
+
+
+def test_unused_strength_is_still_checked(case):
+    """A bad SMYS used to pass when only B31.1 or B31.3 was requested."""
+    only_piping = replace(case, b31_4=None, b31_8=None)
+    for value in (math.nan, 500e6):
+        with pytest.raises(ValueError, match="smys_pa"):
+            compare_b31_wall_thickness(replace(only_piping, smys_pa=value))
 
 
 def test_governing_and_order(case):

@@ -500,6 +500,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert lo <= result["value"] <= hi
         assert "screening estimate" in result["disclaimer"].lower()
         assert result["provenance"]["atlas_id"]
+        if workflow["id"] == "spectral-fatigue-atlas-query":
+            # JONSWAP Hs 3.5 m, Tp 11 s, gamma 3.3, cut off at 2 rad/s, 20 MPa/m:
+            # m0 = (20 x 3.5 / 4)^2 = 306.25 MPa^2. Dirlik with DNV-RP-C203
+            # curve D in air (m = 3, log10 a = 12.164) gives 0.37491 per year.
+            assert result["value"] == pytest.approx(1.0 / 0.37491, rel=1e-3)
     elif workflow["id"] == "code-check-atlas-query":
         result = cfg["parametric_query"]["result"]
         # boundary class: interpolated utilisation + derived verdict
@@ -591,6 +596,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["screening_status"] in {"pass", "fail"}
         lo, hi = result["confidence"]["band"]
         assert not (lo < 1.0 < hi)
+        if workflow["id"] == "pile-capacity-atlas-query":
+            # API RP 2GEO Sec. 8.1.3: psi = 60/150 = 0.4, alpha = 0.5 psi^-0.5
+            # = 0.7906, f = 47.43 kPa; Q = 47.43 x pi x 30 + 9 x 60 x pi/4
+            # = 4470.6 + 424.1 = 4894.7 kN; 2000 / (4894.7 / 2) = 0.8172.
+            assert result["capacity_kN"] == pytest.approx(4894.68, abs=0.01)
+            assert result["value"] == pytest.approx(0.8172, abs=1e-4)
     elif workflow["id"] == "synthetic-rope-mooring-fatigue":
         summary = cfg["synthetic_rope_mooring_fatigue"]
         results_path = Path(summary["results_csv"])
@@ -1354,11 +1365,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         selection = result["selection"]["with_arrestors"]
         assert selection["selected_standard_label"] == "SCH 80"
         assert selection["selected_standard_wall_mm"] == pytest.approx(17.475)
-        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.910)
+        # DNV collapse on the minimum wall t1 = 0.875 t - 3 mm, with
+        # f_y = 0.96 SMYS and gamma_SC 1.14 (Sec. 5 D401, Eqs. 5.10 to 5.13).
+        # t = 17.102: t1 = 11.964, p_c = 19.776 MPa, / (1.15 x 1.14) = 15.084
+        # MPa against p_e = 15.083 MPa.
+        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(17.102)
         assert selection["governing_check"] == "DNV-ST-F101 collapse"
-        assert selection["governing_utilisation"] == pytest.approx(0.629046)
+        assert selection["governing_utilisation"] == pytest.approx(0.933426)
         arrestor = result["buckle_arrestor_sizing"]
-        assert arrestor["arrestor_wall_mm"] == pytest.approx(25.5)
+        assert arrestor["arrestor_wall_mm"] == pytest.approx(25.8)
     elif workflow["id"] == "api579-pipe-ffs-b314":
         gml = cfg["Result"]["Circumference"][0]
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]

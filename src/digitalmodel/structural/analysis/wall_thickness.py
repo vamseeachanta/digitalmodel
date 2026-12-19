@@ -185,6 +185,15 @@ class PipeMaterial:
         return cls(**fields)
 
     def __post_init__(self):
+        for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
+            if not math.isfinite(getattr(self, field_name)):
+                raise ValueError(f"{field_name} must be finite")
+        # Isotropic elasticity needs positive shear and bulk moduli,
+        # G = E/(2(1+nu)) > 0 and K = E/(3(1-2nu)) > 0, so -1 < nu < 0.5;
+        # the incompressible limit nu = 0.5 is kept. Outside this range the
+        # elastic collapse term 2E(t/D)^3/(1-nu^2) divides by zero or flips sign.
+        if not -1 < self.poissons_ratio <= 0.5:
+            raise ValueError("Poisson's ratio must be in (-1, 0.5]")
         if self.smys <= 0:
             raise ValueError("SMYS must be positive")
         if self.smts <= 0:

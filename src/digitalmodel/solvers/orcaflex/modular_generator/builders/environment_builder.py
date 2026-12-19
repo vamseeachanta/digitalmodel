@@ -32,6 +32,20 @@ _SPECTRAL_WAVE_TYPES = {
     "jonswap", "pierson_moskowitz",
 }
 
+# The spellings above, without regard to case or to "_" against a space.
+_WAVE_TYPES_BY_KEY = {
+    name.casefold().replace("_", " "): WAVE_TYPE_MAP.get(name, name)
+    for name in (
+        *WAVE_TYPE_MAP, *WAVE_TYPE_MAP.values(),
+        *sorted(_DETERMINISTIC_WAVE_TYPES), *sorted(_SPECTRAL_WAVE_TYPES),
+    )
+}
+
+
+def _native_wave_type(name: str) -> str:
+    """OrcaFlex name of a wave type; an unknown name is returned unchanged."""
+    return _WAVE_TYPES_BY_KEY.get(name.strip().casefold().replace("_", " "), name)
+
 
 @BuilderRegistry.register("03_environment.yml", order=30)
 class EnvironmentBuilder(BaseBuilder):
@@ -229,6 +243,11 @@ class EnvironmentBuilder(BaseBuilder):
                         "CurrentSpeedAtSeabed"):
                 if key in raw:
                     environment[key] = raw[key]
+            # current.speed is the surface speed (#4954). Models extracted from
+            # OrcaFlex hold 0 there and the true value in raw_properties, so a
+            # zero does not replace a raw value.
+            if env.current.speed or "CurrentSpeedAtSurface" not in raw:
+                environment["CurrentSpeedAtSurface"] = env.current.speed
             environment["RefCurrentDirection"] = env.current.direction
             # Do NOT emit RefCurrentSpeed, CurrentDepth/Factor/Rotation
             # — they are Interpolated-mode properties and will cause
@@ -281,7 +300,7 @@ class EnvironmentBuilder(BaseBuilder):
         result: list[dict[str, Any]] = []
         for i, train in enumerate(waves.trains):
             # Map wave type to OrcaFlex enum value
-            wave_type = WAVE_TYPE_MAP.get(train.type, train.type)
+            wave_type = _native_wave_type(train.type)
 
             # Use raw train as base layer if available for this index
             raw_train = (
@@ -339,9 +358,16 @@ class EnvironmentBuilder(BaseBuilder):
                         explicitly_set = getattr(train, "model_fields_set", set())
                         if "gamma" in explicitly_set or "WaveGamma" not in wave_train:
                             wave_train["WaveGamma"] = train.gamma
-            # For other wave types (User defined, User specified components,
-            # etc.), omit height/period — OrcaFlex uses type-specific
-            # parameters that pass through via generic properties.
+            elif raw_train is None and {"height", "period"} & train.model_fields_set:
+                # Other wave types (User defined, User specified components,
+                # etc.) take type-specific parameters from the raw train. A
+                # height or period given here would be dropped (#4954).
+                raise ValueError(
+                    f"wave type {train.type!r} does not take a height and a period "
+                    "from the spec. Give its parameters in environment."
+                    "raw_properties['WaveTrains'], or correct the type; height and "
+                    f"period are written for {sorted(_DETERMINISTIC_WAVE_TYPES | _SPECTRAL_WAVE_TYPES)}"
+                )
 
             # Add wave-type specific defaults, preserving any values already
             # present from the raw base layer (e.g. a Dean stream train with
