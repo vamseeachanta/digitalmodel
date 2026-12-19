@@ -46,7 +46,15 @@ def compute_stability(
     BM_T = I_xx / V
     BM_L = I_yy / V
     KB   = z_B (from CoB z-coordinate)
+
+    A non-finite or non-positive volume gives all-None results; a non-finite
+    restoring term gives a None GM (D2-08). Non-finite or non-positive
+    ``rho``/``g`` raise ValueError.
     """
+    for label, value in (("rho", rho), ("g", g)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"compute_stability: {label} must be finite and "
+                             f"positive, got {value!r}")
     C = hydrostatics.restoring_matrix
     V = hydrostatics.volume
 
@@ -58,12 +66,13 @@ def compute_stability(
         "kb": None,
     }
 
-    if V <= 0:
+    if V is None or not math.isfinite(V) or V <= 0:
         return result
 
     rho_g_v = rho * g * V
-    result["gm_transverse"] = C[3][3] / rho_g_v if rho_g_v > 0 else None
-    result["gm_longitudinal"] = C[4][4] / rho_g_v if rho_g_v > 0 else None
+    c44, c55 = float(C[3][3]), float(C[4][4])
+    result["gm_transverse"] = c44 / rho_g_v if math.isfinite(c44) else None
+    result["gm_longitudinal"] = c55 / rho_g_v if math.isfinite(c55) else None
     if hydrostatics.Lxx is not None:
         result["bm_transverse"] = hydrostatics.Lxx / V
     if hydrostatics.Lyy is not None:
@@ -103,12 +112,15 @@ def compute_natural_periods(
 
     T_n = 2*pi * sqrt((M_ii + A_ii(omega_n)) / C_ii)
 
-    Uses iterative nearest-frequency approach: sweep A_ii(omega) and find
-    intersection where omega^2 = C_ii / (M_ii + A_ii(omega)).
+    Solves omega^2 = C_ii / (M_ii + A_ii(omega)) by bracketed root-finding
+    on the linearly interpolated A_ii(omega). When no root is bracketed
+    inside the solved frequency range, or inputs are non-finite, the period
+    is None (D2-07): a resonance outside the grid is not clamped to the grid
+    endpoint.
     """
     C = hydrostatics.restoring_matrix
     I = hydrostatics.inertia_matrix
-    freq = np.array(frequencies_rad_s)
+    freq = np.asarray(frequencies_rad_s, dtype=float)
 
     result: Dict[str, Optional[float]] = {
         "surge": None, "sway": None,
@@ -125,29 +137,62 @@ def compute_natural_periods(
         ("roll", 3, "roll"),
         ("pitch", 4, "pitch"),
     ]:
-        c_ii = C[dof_idx][dof_idx]
-        m_ii = I[dof_idx][dof_idx]
+        c_ii = float(C[dof_idx][dof_idx])
+        m_ii = float(I[dof_idx][dof_idx])
 
+        if not (math.isfinite(c_ii) and math.isfinite(m_ii)):
+            continue
         if c_ii <= 0 or m_ii <= 0:
             continue
 
-        a_ii = np.array(added_mass_diagonal.get(dof_name, []))
-        if len(a_ii) != len(freq):
+        a_ii = np.asarray(added_mass_diagonal.get(dof_name, []), dtype=float)
+        if len(a_ii) != len(freq) or len(freq) == 0:
             continue
 
-        # Sweep: find frequency where omega^2 ~ C_ii / (M_ii + A_ii(omega))
-        omega_n_sq = c_ii / (m_ii + a_ii)
-        omega_n_est = np.sqrt(np.maximum(omega_n_sq, 0))
-
-        # Find intersection: omega_n_est[i] ~ freq[i]
-        diff = np.abs(omega_n_est - freq)
-        best_idx = int(np.argmin(diff))
-
-        if freq[best_idx] > 0:
-            t_n = rad_per_s_to_period_s(freq[best_idx])
-            result[key] = float(t_n)
+        omega_n = _bracketed_natural_frequency(freq, a_ii, c_ii, m_ii)
+        if omega_n is not None:
+            result[key] = float(rad_per_s_to_period_s(omega_n))
 
     return result
+
+
+def _bracketed_natural_frequency(
+    freq: np.ndarray, a_ii: np.ndarray, c_ii: float, m_ii: float,
+) -> Optional[float]:
+    """Return the lowest omega in the grid range with omega^2 (M+A) = C.
+
+    The residual r(omega) = omega^2 - C / (M + A(omega)) is evaluated with
+    A(omega) linearly interpolated; a root is accepted only where r changes
+    sign (or is zero) within the grid. Returns None otherwise.
+    """
+    if not (np.all(np.isfinite(freq)) and np.all(np.isfinite(a_ii))):
+        return None
+    order = np.argsort(freq)
+    w, a = freq[order], a_ii[order]
+    if w[0] <= 0 or np.any(m_ii + a <= 0):
+        return None
+
+    def residual(omega: float) -> float:
+        return omega ** 2 - c_ii / (m_ii + float(np.interp(omega, w, a)))
+
+    r = np.array([residual(float(x)) for x in w])
+    for k in range(len(w)):
+        if r[k] == 0.0:
+            return float(w[k])
+        if k + 1 < len(w) and r[k] * r[k + 1] < 0.0:
+            lo, hi = float(w[k]), float(w[k + 1])
+            r_lo = r[k]
+            for _ in range(100):
+                mid = 0.5 * (lo + hi)
+                r_mid = residual(mid)
+                if r_mid == 0.0 or hi - lo < 1e-12 * hi:
+                    return mid
+                if r_lo * r_mid < 0.0:
+                    hi = mid
+                else:
+                    lo, r_lo = mid, r_mid
+            return 0.5 * (lo + hi)
+    return None
 
 
 def compute_peak_responses(
@@ -254,8 +299,15 @@ def generate_executive_warnings(
     """
     warnings: List[str] = []
 
-    # GM check
-    if report_data.gm_transverse is not None:
+    # GM check. A missing or non-finite GM_T is reported as not evaluated
+    # rather than silently skipping the stability warnings (D2-08).
+    gm_t = report_data.gm_transverse
+    if gm_t is None or not math.isfinite(gm_t):
+        warnings.append(
+            f"NOT_EVALUATED: GM_T is not established (value {gm_t!r}); "
+            "the static roll stability check was not performed."
+        )
+    else:
         if report_data.gm_transverse <= 0:
             warnings.append(
                 f"CRITICAL: Negative GM_T ({report_data.gm_transverse:.3f}m) "
@@ -290,7 +342,13 @@ def generate_executive_warnings(
         and report_data.roll_damping.zeta_at_peak is not None
     ):
         zeta = report_data.roll_damping.zeta_at_peak
-        if zeta < 2.0:
+        if not math.isfinite(zeta):
+            warnings.append(
+                f"NOT_EVALUATED: radiation roll damping at resonance is not "
+                f"established (zeta = {zeta!r}); the low-damping check was "
+                "not performed."
+            )
+        elif zeta < 2.0:
             warnings.append(
                 f"WARNING: Low radiation roll damping "
                 f"({zeta:.2f}% critical at resonance) -- "
