@@ -24,12 +24,9 @@ rename in #1983 reduced that to 0 items, and this exclusion keeps recursive
 runs away from it regardless.  The exclusion is load-bearing for any invocation
 naming a path above ``tests/``.
 
-``.codex`` and ``.gemini`` are added by #1983.  They are
-agent session folders.  Nothing in them is tracked since the ``skills`` links
-to another repository were removed in December 2026, but a local checkout can
-still hold links or session copies whose tests belong elsewhere and declare
-markers that this repository's ``--strict-markers`` does not know.  Plain
-``find`` does not traverse a symlink; use ``find -L`` to see such files.
+``.codex`` and ``.gemini`` were listed here (#1983) while each held a tracked
+``skills`` link to another repository.  Both links were removed in December 2026,
+so the entries went too.
 
 ``examples`` is deliberately NOT excluded: it contains real tests that must
 remain reachable by explicit and recursive collection. Its CI dispatch policy
@@ -49,4 +46,4 @@ everywhere.
 dispatch the full CI matrix exactly as editing ``pytest.ini`` does.
 """
 
-collect_ignore = ["scripts", "docs", ".codex", ".gemini"]
+collect_ignore = ["scripts", "docs"]
