@@ -580,13 +580,6 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.signal_processing.signal_analysis.adapters:"
             "OrcaFlexAdapter.RainflowHalfCycles",
         ),
-        damage_entry_points=(
-            "digitalmodel.solvers.orcaflex.time_trace_processor:"
-            "OrcaFlexTimeTraceProcessor._perform_fatigue_analysis",
-            "digitalmodel.solvers.orcaflex.time_trace_processor:"
-            "OrcaFlexTimeTraceProcessor._analyze_single_trace",
-        ),
-        damage_hold="design-life duration scaling on this route is not verified.",
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
