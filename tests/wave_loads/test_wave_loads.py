@@ -169,6 +169,10 @@ def test_theory_selection_chart_rule():
     assert select_theory(5.0, 16.0, 25.0).breaking_height == pytest.approx(miche, rel=1e-12)
     assert select_theory(5.0, 16.0, 10.0).breaking_height == pytest.approx(0.78 * 10.0, rel=1e-12)
     assert select_theory(10.0, 16.0, 25.0).ursell > 30
+    # low steepness but shallow and nonlinear: Ursell 435, H/H_b 0.64 -> stream function, not linear
+    shallow = select_theory(5.0, 30.0, 10.0)
+    assert shallow.steepness < 0.001 and shallow.ursell > 30
+    assert shallow.region == "stream_function"
 
 
 # ------------------------------------------------------------------ Doppler

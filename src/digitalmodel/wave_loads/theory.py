@@ -149,8 +149,9 @@ def select_theory(height: float, period: float, depth: float) -> TheoryChoice:
     ``dnv.theory.ursell_limit`` (all ``to verify``):
 
     1. ``H >= H_b`` -> breaking (no regular-wave theory applies);
-    2. ``H/(g T^2) < 0.001`` -> linear (Airy);
-    3. Ursell number ``> 30`` or ``H/H_b > 0.5`` -> stream function;
+    2. Ursell number ``> 30`` or ``H/H_b > 0.5`` -> stream function, whatever
+       the steepness (long waves in shallow water are nonlinear at low H/(g T^2));
+    3. ``H/(g T^2) < 0.001`` -> linear (Airy);
     4. otherwise -> Stokes 5th.
     """
     from digitalmodel.wave_loads.sources import load_register
@@ -166,11 +167,11 @@ def select_theory(height: float, period: float, depth: float) -> TheoryChoice:
     rel = height / hb
     if rel >= 1.0:
         region = "breaking"
-    elif height / gt2 < float(reg["module.chart.linear_steepness"].require()):
-        region = "linear"
     elif ur > float(reg["dnv.theory.ursell_limit"].require()) or rel > float(
             reg["module.chart.stokes5_relative_height"].require()):
-        region = "stream_function"
+        region = "stream_function"  # nonlinear limits take precedence over low steepness
+    elif height / gt2 < float(reg["module.chart.linear_steepness"].require()):
+        region = "linear"
     else:
         region = "stokes_5th"
     return TheoryChoice(region, height / gt2, depth / gt2, ur, rel, hb)

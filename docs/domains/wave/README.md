@@ -39,8 +39,10 @@ Selection-chart rule (`select_theory`), entered with the period the
 basis uses (`T_app` when a current acts):
 
 1. `H >= H_b = min(0.142 L tanh kd, 0.78 d)`: breaking. No regular-wave theory applies.
-2. `H/(g T²) < 0.001`: linear.
-3. Ursell number `H L²/d³ > 30` or `H/H_b > 0.5`: stream function.
+2. Ursell number `H L²/d³ > 30` or `H/H_b > 0.5`: stream function. These
+   limits take precedence over steepness, because a long wave in shallow water
+   is nonlinear at a low `H/(g T²)`.
+3. `H/(g T²) < 0.001`: linear.
 4. Otherwise: Stokes 5th.
 
 The numeric boundaries approximate DNV-RP-C205 Fig. 3-3 and API RP 2A-WSD
