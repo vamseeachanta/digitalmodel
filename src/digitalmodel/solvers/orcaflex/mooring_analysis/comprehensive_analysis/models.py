@@ -77,9 +77,9 @@ class ConvergenceStatus:
     overall_converged: bool
     convergence_quality: str  # 'excellent', 'good', 'acceptable', 'poor'
     critical_lines: List[str]
-    adjustment_needed: Dict[str, float]  # line: adjustment in %
-    estimated_iterations: Dict[str, int]
-    confidence_level: float  # 0-100%
+    adjustment_needed: Dict[str, float]  # line: adjustment in %, empty if not calculated
+    estimated_iterations: Dict[str, int]  # empty if not calculated
+    confidence_level: Optional[float]  # 0-100%, None if not calculated
 
 
 # =============================================================================
