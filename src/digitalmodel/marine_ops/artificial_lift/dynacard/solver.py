@@ -238,7 +238,7 @@ class DynacardWorkflow:
             1. Physics: Surface to Downhole card conversion
             2. Physics: Mechanical integrity check (buckling)
             3. Calculations: Fluid load, CPIP, Fillage, Production
-            4. Diagnostics: AI-driven troubleshooting
+            4. Diagnostics: classifier hypotheses (field accuracy NOT_EVALUATED)
         """
         # 1. Physics: Surface to Downhole conversion
         if self.solver_method in ('finite_difference', 'everitt_jennings'):
