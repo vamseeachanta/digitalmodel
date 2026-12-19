@@ -133,7 +133,9 @@ def test_safety_factor_defaults_are_asme_b318_class1():
     }
     # the module default is the class-1 value, by name
     assert cp._DEFAULT_SAFETY_FACTOR == cp.ASME_B318_CLASS1_SAFETY_FACTOR
-    assert dnv._DEFAULT_USAGE_FACTOR == cp.ASME_B318_CLASS1_DESIGN_FACTOR
+    # DNV Part B default F2 is the class-1 design factor; F1 = 0.9 (#5154)
+    assert dnv.PART_B_DEFAULT_OPERATIONAL_FACTOR == cp.ASME_B318_CLASS1_DESIGN_FACTOR
+    assert dnv.PART_B_MODELLING_FACTOR == 0.9
     # location classes 2/3/4 give the 1/F safety factor
     assert cp.safety_factor_for_location_class(1) == pytest.approx(1.39)
     assert cp.safety_factor_for_location_class(2) == pytest.approx(1.0 / 0.60)
@@ -432,8 +434,9 @@ def test_golden_hand_calc_pressures_unchanged():
     assert b.area_ratio == pytest.approx(0.267, rel=2e-3)
     assert d.Q == pytest.approx(1.6623945246407532, rel=1e-12)
     assert d.capacity_pressure_psi == pytest.approx(1334.1940092246919, rel=1e-12)
+    # Part B default F = F1 x F2 = 0.9 x 0.72 since #5154 (was 0.72).
     assert d.allowable_pressure_psi == pytest.approx(
-        0.72 * 1334.1940092246919, rel=1e-12
+        0.9 * 0.72 * 1334.1940092246919, rel=1e-12
     )
     assert b.failure_pressure_psi < m.failure_pressure_psi < d.capacity_pressure_psi
     for r in (b, m, d):

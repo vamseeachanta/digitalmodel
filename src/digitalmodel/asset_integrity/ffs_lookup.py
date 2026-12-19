@@ -41,7 +41,12 @@ from .corroded_pipe import (
     modified_b31g,
     rstreng_effective_area,
 )
-from .dnv_rp_f101 import SMTS_PSI, dnv_f101_single_defect
+from .dnv_rp_f101 import (
+    PART_B_DEFAULT_OPERATIONAL_FACTOR,
+    PART_B_MODELLING_FACTOR,
+    SMTS_PSI,
+    dnv_f101_single_defect,
+)
 from ..structural.structural_analysis.models import MARINE_GRADES, PlateGeometry
 from ..structural.structural_analysis.plate_metal_loss_ffs import (
     assess_plate_uniform_loss,
@@ -144,6 +149,7 @@ def evaluate_pipe_corroded(
     if maop_psi is None:
         maop_psi = barlow_maop_psi(D_in, t_in, smys)
     m = method.lower().replace("-", "_").replace(" ", "_")
+    factor_extra = {}
     if m in ("b31g", "b31g_original"):
         r = b31g_original(D_in, t_in, d_in, L_in, smys,
                           maop_psi=maop_psi, safety_factor=safety_factor)
@@ -157,9 +163,15 @@ def evaluate_pipe_corroded(
                                    maop_psi=maop_psi, safety_factor=safety_factor)
         metric, mname, accept = r.safe_pressure_psi, "safe_pressure_psi", r.acceptable
     elif m in ("dnv_f101", "dnv_rp_f101", "dnv"):
-        r = dnv_f101_single_defect(D_in, t_in, d_in, L_in, SMTS_PSI[grade],
-                                   maop_psi=maop_psi)
+        # Part B F1 x F2 = 0.9 x 0.72, DNV-RP-F101 (Oct 2010) Sec. 8.2 (#5154);
+        # F2 equals the Barlow design factor used for the MAOP datum.
+        r = dnv_f101_single_defect(
+            D_in, t_in, d_in, L_in, SMTS_PSI[grade], maop_psi=maop_psi,
+            modelling_factor=PART_B_MODELLING_FACTOR,
+            operational_usage_factor=PART_B_DEFAULT_OPERATIONAL_FACTOR,
+        )
         metric, mname, accept = r.allowable_pressure_psi, "allowable_pressure_psi", r.acceptable
+        factor_extra = {"total_usage_factor": round(r.details["total_usage_factor"], 4)}
     else:
         raise ValueError(
             f"unknown pipe method '{method}'. "
@@ -171,7 +183,7 @@ def evaluate_pipe_corroded(
          "d_in": d_in, "L_in": L_in, "maop_psi": float(maop_psi),
          "safety_factor": safety_factor},
         metric, mname, accept, governing=m,
-        extra={"maop_psi": round(float(maop_psi), 2)},
+        extra={"maop_psi": round(float(maop_psi), 2), **factor_extra},
         code_reference=r.code_reference,
         applicability=r.applicability,
     )
