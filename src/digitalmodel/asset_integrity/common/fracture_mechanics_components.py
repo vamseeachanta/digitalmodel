@@ -4,7 +4,7 @@ import logging
 
 from .data import AttributeDict, ReadData
 from .fad import FAD
-from .BS7910_critical_flaw_limits import BS7910_2013
+from .BS7910_critical_flaw_limits import BS7910_2013, with_not_assessed_rows
 from ..custom.PipeSizing import PipeSizing
 from .visualizations import Visualization
 from .yml_utilities import WorkingWithYAML
@@ -77,28 +77,43 @@ class FractureMechanicsComponents():
         # Fatigue Assessment Diagram
         self.fad['option_1'].to_csv(file_name)
 
+        # Not-assessed flaw lengths are saved as rows with their reason;
+        # they used to exist only in memory (#3279 A72).
+        critical_not_assessed = getattr(self.bs7910_2013_critical_flaw,
+                                        'not_assessed_flaws', [])
+        growth_not_assessed = getattr(self.bs7910_2013_flaw_growth,
+                                      'not_assessed_flaws', [])
+
         # Unstable Fracture Limits
         for location_item in self.cfg.default['settings']['location_array']:
             file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
                 'Analysis']['file_name'] + '_unstable_fracture_limits.csv'
-            self.bs7910_2013_critical_flaw.result[location_item][
-                'fracture_limit'].to_csv(file_name)
+            with_not_assessed_rows(
+                self.bs7910_2013_critical_flaw.result[location_item]
+                ['fracture_limit'], critical_not_assessed, 'fracture_limit',
+                'flaw_length', location=location_item).to_csv(file_name)
 
         # Approximate minimum flaw solutions for varying starting flaw
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_approximate_min_initial_flaw.csv'
-        self.bs7910_2013_flaw_growth.approximate_flaw_growth_df.to_csv(
-            file_name)
+        with_not_assessed_rows(
+            self.bs7910_2013_flaw_growth.approximate_flaw_growth_df,
+            growth_not_assessed, 'approximate_flaw_growth',
+            'initial_flaw_length').to_csv(file_name)
+
+        flaw_growth_table = with_not_assessed_rows(
+            self.bs7910_2013_flaw_growth.flaw_growth_df, growth_not_assessed,
+            'flaw_growth', 'c')
 
         # Time Marching minimum flaw solution
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_flaw_growth.csv'
-        self.bs7910_2013_flaw_growth.flaw_growth_df.to_csv(file_name)
+        flaw_growth_table.to_csv(file_name)
 
         # Time Marching minimum flaw solution
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_time_marching_min_initial_flaw.csv'
-        self.bs7910_2013_flaw_growth.flaw_growth_df.to_csv(file_name)
+        flaw_growth_table.to_csv(file_name)
 
     def create_visualizations(self):
         self.create_viz_fatigue_assessment_diagrams()
