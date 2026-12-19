@@ -1,0 +1,271 @@
+"""
+Hydrostatic collapse checks for tubular members — API RP 2A-WSD.
+
+Edition: API RP 2A-WSD, 21st edition (December 2000) with Errata and
+Supplement 3 (October 2007).  Clauses implemented:
+
+- Sec. 3.2.5, Eq. 3.2.5-1 and -2: fh = pD/2t <= Fhc / SFh.
+- Sec. 3.2.5.a, Eq. 3.2.5-3: design head Hz and p = gamma Hz,
+  gamma = 64 lb/ft3 (0.01005 MN/m3).
+- Sec. 3.2.5.b, Eq. 3.2.5-4 to -6: Fhe = 2 Ch E t/D, Ch on
+  M = (L/D)(2D/t)^0.5, and the four Fhc ranges.
+- Sec. 3.2.2.b, Eq. 3.2.2-3 and -4: Fxe = 2 C E t/D with C = 0.3, and
+  Fxc = Fy [1.64 - 0.23 (D/t)^(1/4)] <= Fxe (Fxc = Fy for D/t <= 60),
+  which Sec. 3.3.4 uses.
+- Sec. 3.3.3, Eq. 3.3.3-1: axial tension with hydrostatic pressure.
+- Sec. 3.3.4, Eq. 3.3.4-1 to -3: axial compression with hydrostatic pressure.
+- Sec. 3.3.5 table: SFh = 2.0 (basic allowables) or 1.5 (one-third
+  increase); SFx in tension 1.67 or 1.25; SFb = Fy/Fb or Fy/(1.33 Fb).
+
+The Sec. 3.3.5 table gives the axial compression safety factor as a range
+(1.67 to 2.0 basic, 1.25 to 1.5 with the one-third increase, and not less
+than the AISC column factor).  It is therefore a required input here and the
+Sec. 3.3.4 interaction is reported NOT_EVALUATED without it.
+
+Unit system: US customary (inches, ksi), as in ``member_checks``.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Dict, Optional
+
+#: Seawater unit weight, API RP 2A-WSD Sec. 3.2.5.a: 64 lb/ft3.
+SEAWATER_UNIT_WEIGHT_LB_FT3 = 64.0
+
+#: Seawater unit weight, API RP 2A-WSD Sec. 3.2.5.a (SI): 0.01005 MN/m3.
+SEAWATER_UNIT_WEIGHT_MN_M3 = 0.01005
+
+#: Recommended elastic local buckling coefficient C, Sec. 3.2.2.b.
+LOCAL_BUCKLING_C = 0.3
+
+#: Poisson's ratio in Eq. 3.3.3-1.
+POISSON_RATIO = 0.3
+
+#: Sec. 3.3.5 safety factors that the table states as single values.
+SF_HOOP = {"basic": 2.0, "increased": 1.5}
+SF_AXIAL_TENSION = {"basic": 1.67, "increased": 1.25}
+
+#: Sec. 3.3.5 range for axial compression; an input outside it is refused.
+SF_AXIAL_COMPRESSION_RANGE = {"basic": (1.67, 2.0), "increased": (1.25, 1.5)}
+
+EDITION = (
+    "API RP 2A-WSD, 21st edition (2000), Errata and Supplement 3 (October 2007)"
+)
+
+
+def design_head(
+    z: float,
+    wave_height: float = 0.0,
+    wave_length: Optional[float] = None,
+    water_depth: Optional[float] = None,
+) -> float:
+    """
+    Design hydrostatic head Hz, API RP 2A-WSD Eq. 3.2.5-3.
+
+    Hz = z + (Hw/2) cosh[k(d - z)] / cosh(kd),  k = 2 pi / L
+
+    All lengths in one consistent unit.  ``z`` is the depth below the still
+    water surface including tide, positive downward.  With no wave
+    (``wave_height`` = 0) the head is z.
+    """
+    if not math.isfinite(z) or z < 0.0:
+        raise ValueError("z must be a finite depth >= 0 below still water")
+    if wave_height < 0.0 or not math.isfinite(wave_height):
+        raise ValueError("wave_height must be finite and >= 0")
+    if wave_height == 0.0:
+        return z
+    if wave_length is None or water_depth is None:
+        raise ValueError("wave_length and water_depth are required with a wave")
+    if wave_length <= 0.0 or water_depth <= 0.0 or z > water_depth:
+        raise ValueError("need wave_length > 0 and 0 <= z <= water_depth")
+    k = 2.0 * math.pi / wave_length
+    return z + 0.5 * wave_height * math.cosh(k * (water_depth - z)) / math.cosh(
+        k * water_depth
+    )
+
+
+def hydrostatic_pressure_ksi(head_ft: float) -> float:
+    """p = gamma Hz in ksi for a head in feet, gamma = 64 lb/ft3 (Sec. 3.2.5.a)."""
+    if not math.isfinite(head_ft) or head_ft < 0.0:
+        raise ValueError("head must be finite and >= 0")
+    return SEAWATER_UNIT_WEIGHT_LB_FT3 * head_ft / 144.0 / 1000.0
+
+
+def _condition(one_third_increase: bool) -> str:
+    return "increased" if one_third_increase else "basic"
+
+
+def geometric_parameter_m(D: float, t: float, L: float) -> float:
+    """M = (L/D)(2D/t)^0.5, Eq. 3.2.5-5."""
+    return (L / D) * math.sqrt(2.0 * D / t)
+
+
+def hoop_buckling_coefficient(M: float, dt: float) -> float:
+    """Ch, Sec. 3.2.5.b item 1 (five ranges of M)."""
+    if M >= 1.6 * dt:
+        return 0.44 / dt
+    if M >= 0.825 * dt:
+        return 0.44 / dt + 0.21 * dt ** 3 / M ** 4
+    if M >= 3.5:
+        return 0.736 / (M - 0.636)
+    if M >= 1.5:
+        return 0.755 / (M - 0.559)
+    return 0.8
+
+
+def critical_hoop_stress(Fhe: float, Fy: float) -> float:
+    """Fhc, Eq. 3.2.5-6."""
+    if Fhe <= 0.55 * Fy:
+        return Fhe
+    if Fhe <= 1.6 * Fy:
+        return 0.45 * Fy + 0.18 * Fhe
+    if Fhe <= 6.2 * Fy:
+        return 1.31 * Fy / (1.15 + Fy / Fhe)
+    return Fy
+
+
+def hoop_buckling_stresses(
+    D: float, t: float, L: float, Fy: float, E: float
+) -> Dict[str, float]:
+    """Return M, Ch, Fhe (Eq. 3.2.5-4) and Fhc (Eq. 3.2.5-6), ksi."""
+    for name, value in (("D", D), ("t", t), ("L", L), ("Fy", Fy), ("E", E)):
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0")
+    dt = D / t
+    M = geometric_parameter_m(D, t, L)
+    Ch = hoop_buckling_coefficient(M, dt)
+    Fhe = 2.0 * Ch * E * t / D
+    Fhc = critical_hoop_stress(Fhe, Fy)
+    return {"dt": dt, "M": M, "Ch": Ch, "Fhe": Fhe, "Fhc": Fhc}
+
+
+def local_buckling_stresses(D: float, t: float, Fy: float, E: float) -> Dict[str, float]:
+    """Fxe (Eq. 3.2.2-3, C = 0.3) and Fxc (Eq. 3.2.2-4), ksi."""
+    dt = D / t
+    if dt > 300.0:
+        raise ValueError(
+            f"D/t = {dt:.1f} > 300 is outside API RP 2A-WSD Sec. 3.2.2.b"
+        )
+    Fxe = 2.0 * LOCAL_BUCKLING_C * E * t / D
+    if dt <= 60.0:
+        Fxc = Fy
+    else:
+        Fxc = min(Fy * (1.64 - 0.23 * dt ** 0.25), Fxe)
+    return {"Fxe": Fxe, "Fxc": Fxc}
+
+
+def hoop_stress(p: float, D: float, t: float) -> float:
+    """fh = pD/2t, Eq. 3.2.5-2."""
+    return p * D / (2.0 * t)
+
+
+def hoop_buckling_uc(
+    D: float,
+    t: float,
+    Fy: float,
+    E: float,
+    pressure: float,
+    unstiffened_length: float,
+    one_third_increase: bool = False,
+) -> Dict[str, float]:
+    """
+    Eq. 3.2.5-1 utilisation fh / (Fhc / SFh).
+
+    ``pressure`` is the net external pressure (ksi) and ``unstiffened_length``
+    the length L between stiffening rings, diaphragms or end connections (in).
+    """
+    stresses = hoop_buckling_stresses(D, t, unstiffened_length, Fy, E)
+    sf_h = SF_HOOP[_condition(one_third_increase)]
+    fh = hoop_stress(pressure, D, t)
+    uc = fh * sf_h / stresses["Fhc"]
+    return {**stresses, "fh": fh, "SFh": sf_h, "unity_check": uc}
+
+
+def tension_pressure_uc(
+    fa: float,
+    fb: float,
+    fh: float,
+    Fy: float,
+    Fhc: float,
+    one_third_increase: bool = False,
+) -> Dict[str, float]:
+    """
+    Eq. 3.3.3-1: A^2 + B^2 + 2 nu |A| B <= 1.0.
+
+    A = (fa + fb - 0.5 fh)/Fy x SFx, B = fh/Fhc x SFh, nu = 0.3, with
+    ``fa`` signed tension positive (a compressive axial stress is negative),
+    so that A reflects the maximum tensile stress combination.
+    The interaction value A^2 + B^2 + 2 nu |A| B is returned as the
+    unity check (the clause compares it with 1.0).
+    """
+    cond = _condition(one_third_increase)
+    sf_x = SF_AXIAL_TENSION[cond]
+    sf_h = SF_HOOP[cond]
+    A = (fa + fb - 0.5 * fh) / Fy * sf_x
+    B = fh / Fhc * sf_h
+    value = A ** 2 + B ** 2 + 2.0 * POISSON_RATIO * abs(A) * B
+    return {"A": A, "B": B, "SFx": sf_x, "SFh": sf_h, "unity_check": value}
+
+
+def compression_pressure_uc(
+    fa: float,
+    fb: float,
+    fh: float,
+    Fy: float,
+    Fb: float,
+    Fxe: float,
+    Fxc: float,
+    Fhe: float,
+    Fhc: float,
+    sf_axial_compression: float,
+    one_third_increase: bool = False,
+) -> Dict[str, Optional[float]]:
+    """
+    Eq. 3.3.4-1 to -3.
+
+    ``fa`` is signed compression positive (negative for axial tension at the
+    compressive fibre of a bent tension member).
+
+    3.3.4-1: (fa + 0.5 fh)/Fxc x SFx + fb/Fy x SFb <= 1.0, SFb = Fy/Fb
+             (Fy/(1.33 Fb) with the one-third increase)
+    3.3.4-2: fh/Fhc x SFh <= 1.0
+    3.3.4-3 (only when fx > 0.5 Fha):
+             (fx - 0.5 Fha)/(Faa - 0.5 Fha) + (fh/Fha)^2 <= 1.0
+             fx = fa + fb + 0.5 fh, Faa = Fxe/SFx, Fha = Fhe/SFh
+    """
+    cond = _condition(one_third_increase)
+    low, high = SF_AXIAL_COMPRESSION_RANGE[cond]
+    if not (low <= sf_axial_compression <= high):
+        raise ValueError(
+            f"sf_axial_compression = {sf_axial_compression} is outside the "
+            f"API RP 2A-WSD Sec. 3.3.5 range {low} to {high} ({cond} allowables)"
+        )
+    sf_x = sf_axial_compression
+    sf_h = SF_HOOP[cond]
+    sf_b = Fy / (1.33 * Fb) if one_third_increase else Fy / Fb
+    eq1 = (fa + 0.5 * fh) / Fxc * sf_x + fb / Fy * sf_b
+    eq2 = fh / Fhc * sf_h
+    Faa = Fxe / sf_x
+    Fha = Fhe / sf_h
+    fx = fa + fb + 0.5 * fh
+    eq3 = None
+    if fx > 0.5 * Fha:
+        if Faa <= 0.5 * Fha:
+            raise ValueError(
+                "Eq. 3.3.4-3 is undefined: Faa = Fxe/SFx does not exceed 0.5 Fha"
+            )
+        eq3 = (fx - 0.5 * Fha) / (Faa - 0.5 * Fha) + (fh / Fha) ** 2
+    values = [v for v in (eq1, eq2, eq3) if v is not None]
+    return {
+        "uc_eq_3_3_4_1": eq1,
+        "uc_eq_3_3_4_2": eq2,
+        "uc_eq_3_3_4_3": eq3,
+        "fx": fx,
+        "Faa": Faa,
+        "Fha": Fha,
+        "SFx": sf_x,
+        "SFb": sf_b,
+        "SFh": sf_h,
+        "unity_check": max(values),
+    }

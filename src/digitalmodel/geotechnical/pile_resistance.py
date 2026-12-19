@@ -37,7 +37,6 @@ import math
 
 import numpy as np
 
-from digitalmodel.geotechnical.piles import skin_friction_sand
 from digitalmodel.structural.stress.vm_stress import PipeGeometry
 
 
@@ -128,10 +127,8 @@ def capped_sand_friction(effective_stress_kpa: float, interface_angle_deg: float
                          earth_pressure_ratio: float, limit_kpa: float) -> float:
     """Return min(K*sigma'*tan(delta), limit), with explicit caller inputs.
 
-    API RP 2A, clause not stated in source. The existing beta-method API
-    subtracts five degrees internally; adding those five here adapts an explicit
-    interface angle without implementing a second beta method. No soil-angle
-    reduction, coefficient, or stress limit is inferred. The caller qualifies
+    API RP 2A, clause not stated in source. No soil-angle reduction,
+    coefficient, or stress limit is inferred. The caller qualifies
     delta (interface_angle_deg) for the soil and interface conditions.
     """
     for value, name in ((effective_stress_kpa, 'effective_stress_kpa'),
@@ -140,8 +137,7 @@ def capped_sand_friction(effective_stress_kpa: float, interface_angle_deg: float
         _finite(value, name)
     if interface_angle_deg >= 90:
         raise ValueError('interface angle must be below 90 degrees')
-    friction = skin_friction_sand(effective_stress_kpa, interface_angle_deg + 5,
-                                  earth_pressure_ratio).unit_friction_kpa
+    friction = earth_pressure_ratio * math.tan(math.radians(interface_angle_deg)) * effective_stress_kpa
     return min(friction, limit_kpa)
 
 

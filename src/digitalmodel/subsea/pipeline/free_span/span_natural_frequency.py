@@ -85,7 +85,7 @@ def _validate_span_input(inp: PipeSpanInput) -> None:
         raise ValueError("inp must be a PipeSpanInput")
     for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
                  "steel_density_kgm3", "water_density_kgm3", "gamma_k",
-                 "gamma_on_IL", "gamma_on_CF"):
+                 "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF"):
         _validate_finite(name, getattr(inp, name), strictly_positive=True)
     if 2.0 * inp.wt_m >= inp.od_m:
         raise ValueError("wt_m must be less than od_m / 2")

@@ -9,6 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- structural.analysis wall thickness (#5141): external-pressure checks follow the
+  code text, and allowable pressures fall by up to 28 %. API RP 1111 collapse
+  uses 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe (2009
+  edition, Sec. 4.3.2.1), not 0.80. `alpha_fab` is 0.85 for UOE and 0.93 for UO
+  (they were swapped), with ERW and TRB added. DNV F101 collapse uses the minimum
+  wall t1, collapse and propagation use 0.96 SMYS, and both take gamma_SC from the
+  "Other" row of Table 5-3 (DNV-OS-F101, October 2013). The RP 1111 edition
+  factors no longer hold `f_c`; call `collapse_factor(fabrication_type)`.
+
+- wall thickness (#5152): the API RP 1111 and ASME B31.8 burst routes use the
+  wall less the corrosion allowance (`PipeGeometry.t2`), as the other burst
+  routes do. They used the nominal wall, so a 3 mm allowance on a 508 x 22.2 mm
+  X65 pipe allowed 29.05 MPa (RP 1111) and 28.32 MPa (B31.8) where the limits
+  are 24.97 and 24.49 MPa. `WallThicknessAnalyzer` and `ApiRp1111Strategy`
+  take `zone="pipeline"` (default, 0.90 x 0.80 = 0.72 of burst) or
+  `zone="riser"` (riser and platform piping, 0.75 x 0.80 = 0.60, API RP 1111
+  Sec. 4.3.1). The burst details state the zone, wall and factors used.
+  ASME B31.8 refuses `zone="riser"`: its riser factor is not established
+  because the B31.8 offshore chapter text is not held. Other codes refuse a
+  zone other than `"pipeline"`. `check_api_burst` delegates to the strategy.
+
+- orcaflex.installation_analysis (#5166): `SlingConfig.safety_factor` defaults to
+  4.0, the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor on static sling load,
+  not 3.0. A value from 3 to 4 needs `safety_factor_justification`; below 3 is
+  refused. The result names the basis of the factor, reports the factor on the
+  static load alone, and marks `tilt_factor` as a project assumption. Slings that
+  passed between 3 and 4 now fail.
+
 - hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
   wraps the direction, so 270 degrees gives the same surge size as 90 degrees
   (it took the head-current branch, 3.3 times larger), and a component is zero
@@ -70,6 +98,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `field_joint_length_m` without a joint count was ignored.
   `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
   Appendix A3 case is pinned for the 2010 and 2019 editions.
+
+- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
+  longer cites API RP 1111, which has no such equation. Its pressure term is
+  now limited to 0.90 of burst pressure (it passed at 1.00). It and
+  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
+  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
+  4.3.2.2 Eq. (13).
 
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
