@@ -16,12 +16,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 from datetime import datetime
 
-from .calculator import PassingShipCalculator
-from .visualization import (
-    plot_forces,
-    create_parametric_study,
-    create_comparison_plots
-)
+from .calculator import ForceResults, PassingShipCalculator
+from .visualization import plot_case_comparison, plot_forces
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -454,6 +450,56 @@ def export_results(
                 writer.writerows(rows)
 
 
+def plot_results(
+    results: Dict[str, Any],
+    output_dir: Path,
+    plot_format: str = 'png',
+    label: Optional[str] = None,
+    interactive: bool = False
+) -> Path:
+    """
+    Plot CLI results and return the file written.
+    
+    A stagger sweep gives force curves in forces.<format>. A single configuration
+    or a batch gives one bar per configuration in comparison.<format>.
+    
+    Args:
+        results: Output of process_single or process_batch
+        output_dir: Directory for the plot file
+        plot_format: 'png', 'pdf' or 'svg'
+        label: Case name of a single configuration; None for a batch
+        interactive: Show the plot window as well
+    
+    Returns:
+        Path of the plot file
+    """
+    def force(row: Dict[str, Any]) -> ForceResults:
+        return ForceResults(surge=row['surge'], sway=row['sway'], yaw=row['yaw'])
+    
+    if 'multiple' in results:
+        path = output_dir / f"forces.{plot_format}"
+        rows = results['results']
+        fig = plot_forces(
+            [row['stagger_distance'] for row in rows],
+            [force(row) for row in rows],
+            export_path=path,
+            interactive=interactive
+        )
+    else:
+        path = output_dir / f"comparison.{plot_format}"
+        cases = {label: results} if label is not None else results
+        fig = plot_case_comparison(
+            {name: force(row) for name, row in cases.items()},
+            export_path=path
+        )
+    
+    import matplotlib.pyplot as plt
+    if interactive:
+        plt.show()
+    plt.close(fig)
+    return path
+
+
 def main() -> int:
     """
     Main entry point for CLI.
@@ -515,26 +561,15 @@ def main() -> int:
                 if args.verbose:
                     print("Generating plots...")
                 
-                if isinstance(results, dict) and 'multiple' in results:
-                    # Plot stagger range results
-                    stagger_data = results['results']
-                    plot_forces(
-                        stagger_distances=[r['stagger_distance'] for r in stagger_data],
-                        surge_forces=[r['surge_force'] for r in stagger_data],
-                        sway_forces=[r['sway_force'] for r in stagger_data],
-                        yaw_moments=[r['yaw_moment'] for r in stagger_data],
-                        save_path=Path(args.output_directory) / f"forces.{args.plot_format}"
-                        if args.output_directory else None,
-                        show=args.interactive
-                    )
-                elif isinstance(results, dict) and len(results) > 1:
-                    # Multiple configs - create comparison
-                    create_comparison_plots(
-                        results,
-                        save_path=Path(args.output_directory) / f"comparison.{args.plot_format}"
-                        if args.output_directory else None,
-                        show=args.interactive
-                    )
+                plot_path = plot_results(
+                    results,
+                    Path(args.output_directory or '.'),
+                    args.plot_format,
+                    label=None if args.batch else Path(args.config).stem,
+                    interactive=args.interactive
+                )
+                if not args.quiet:
+                    print(f"Plot written to {plot_path}")
         
         return 0
         

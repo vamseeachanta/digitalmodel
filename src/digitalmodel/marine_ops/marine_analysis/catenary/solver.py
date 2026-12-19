@@ -18,6 +18,15 @@ Find horizontal tension H such that the catenary:
 This solver uses the general catenary formulation where both anchor and fairlead
 may be above the catenary's low point.
 
+Seabed contact: when ``water_depth`` is given the anchor lies on a flat,
+frictionless seabed through the anchor elevation (every caller places the
+anchor on the bed and the fairlead at or below the sea surface). A free-hanging
+solution whose anchor end descends (``V_anchor < 0``) would pass below the bed;
+the grounded branch then solves the elastic grounded endpoint equations of
+Jonkman, NREL/TP-500-41958 (2007), Eqs. 2-38a,b with C_B = 0, so the line lies
+on the bed from the anchor to a horizontal touchdown (#4278 item 3). Without
+``water_depth`` no bed is known and the free-hanging solution is returned.
+
 Author: Digital Model Project
 """
 
@@ -35,7 +44,7 @@ class CatenaryInput:
     vertical_span: float       # Vertical distance (+ = fairlead higher) [m]
     weight_per_length: float   # Submerged weight [N/m]
     ea_stiffness: float        # Axial stiffness EA [N]; inf means inextensible
-    water_depth: Optional[float] = None
+    water_depth: Optional[float] = None   # Seabed depth; anchor on the bed
     seabed_friction: float = 0.0   # Must be 0.0; seabed contact is not modelled
 
 
@@ -110,8 +119,22 @@ class CatenarySolver:
                 "only 0.0 is accepted"
             )
 
+        if params.water_depth is not None:
+            depth = params.water_depth
+            if not np.isfinite(depth) or depth <= 0.0:
+                raise ValueError("water_depth must be finite and positive")
+            if not 0.0 < params.vertical_span <= depth * (1.0 + 1e-12):
+                # The anchor is on the bed, so the fairlead rise must lie
+                # above the bed and not above the sea surface.
+                raise ValueError(
+                    f"vertical_span {params.vertical_span} m must lie in "
+                    f"(0, water_depth={depth}] m with the anchor on the seabed"
+                )
+
         straight_dist = np.sqrt(params.horizontal_span**2 + params.vertical_span**2)
-        if params.length < straight_dist:
+        # A finite-EA line stretches, so its chord may exceed the unstretched
+        # length (NREL/TP-500-41958 Eq. 2-35a, #4278 item 2).
+        if np.isinf(params.ea_stiffness) and params.length < straight_dist:
             raise ValueError(f"Length {params.length}m < straight distance {straight_dist:.2f}m")
         if np.isinf(params.ea_stiffness) and params.length == straight_dist:
             raise ValueError(
@@ -123,9 +146,120 @@ class CatenarySolver:
             self._solve_general_catenary(params)
         )
 
+        if params.water_depth is not None and u_anchor < 0.0:
+            # The anchor end descends: the free shape passes below the bed.
+            return self._solve_grounded(params)
+
         # Compute all results
         return self._compute_results(
             params, H_solution, u_anchor, u_fairlead, converged, iterations
+        )
+
+    @staticmethod
+    def _grounded_fairlead_vertical(H: float, params: CatenaryInput) -> float:
+        """Fairlead vertical force on the grounded branch for a given H.
+
+        Eq. 2-38b with C_B = 0: z = a (q - 1) + a c (q^2 - 1), with a = H/w,
+        q = sqrt(1 + (V/H)^2) and c = H / (2 EA). Solved for q in a form that
+        stays accurate for EA = inf (c = 0).
+        """
+        c = 0.5 * H / params.ea_stiffness
+        k = 1.0 + c + params.vertical_span * params.weight_per_length / H
+        q = 2.0 * k / (1.0 + np.sqrt(1.0 + 4.0 * c * k))
+        return H * np.sqrt(max(q * q - 1.0, 0.0))
+
+    def _grounded_span_error(self, H: float, params: CatenaryInput) -> float:
+        """Eq. 2-38a with C_B = 0 minus the target horizontal span."""
+        w = params.weight_per_length
+        V = self._grounded_fairlead_vertical(H, params)
+        grounded = params.length - V / w
+        span = (
+            grounded
+            + H / w * np.arcsinh(V / H)
+            + H * params.length / params.ea_stiffness
+        )
+        return span - params.horizontal_span
+
+    def _solve_grounded(self, params: CatenaryInput) -> CatenaryResults:
+        """Solve the frictionless flat-bed grounded line and build results."""
+        w = params.weight_per_length
+        L = params.length
+        scale = max(L, params.horizontal_span, params.vertical_span, 1.0)
+        H_low = w * scale * 1e-12
+        if self._grounded_span_error(H_low, params) >= 0.0:
+            raise ValueError(
+                "Line too long for the reach: the grounded part would overshoot "
+                "the anchor (horizontal span below length minus suspended length)"
+            )
+        # Grounded length L - V/w must stay nonnegative: bound H where V = wL.
+        H_high = H_low
+        while self._grounded_fairlead_vertical(H_high, params) < w * L:
+            H_high *= 2.0
+            if H_high > 1e300:
+                raise ValueError("Failed to bracket the grounded catenary")
+        H_top = brentq(
+            lambda h: self._grounded_fairlead_vertical(h, params) - w * L,
+            H_high / 2.0 if H_high > H_low else H_low,
+            H_high,
+            xtol=1e-15 * H_high,
+            rtol=4.0 * np.finfo(float).eps,
+        )
+        if self._grounded_span_error(H_top, params) < 0.0:
+            raise ValueError(
+                "Grounded catenary does not close: the line lifts off the bed"
+            )
+        H, result = brentq(
+            lambda h: self._grounded_span_error(h, params),
+            H_low,
+            H_top,
+            xtol=self.tolerance * 1e-6 * max(H_top, 1.0),
+            rtol=4.0 * np.finfo(float).eps,
+            maxiter=max(self.max_iterations, 200),
+            full_output=True,
+        )
+
+        EA = params.ea_stiffness
+        a = H / w
+        V = self._grounded_fairlead_vertical(H, params)
+        suspended = V / w
+        grounded = L - suspended
+        touchdown = grounded * (1.0 + H / EA)
+        T_fairlead = np.hypot(H, V)
+        # Bed part H L_B / EA plus the suspended integral of T / EA.
+        elongation = H * grounded / EA + (
+            V * T_fairlead + H * H * np.arcsinh(V / H)
+        ) / (2.0 * w * EA)
+
+        n_points = 100
+        s_bed = np.linspace(0.0, grounded, n_points // 5, endpoint=False)
+        u_top = a * np.arcsinh(V / H)
+        u = np.linspace(0.0, u_top, n_points - s_bed.size)
+        s = a * np.sinh(u / a)
+        x = np.concatenate([s_bed * (1.0 + H / EA), touchdown + u + H * s / EA])
+        y = np.concatenate(
+            [np.zeros_like(s_bed), a * (np.cosh(u / a) - 1.0) + 0.5 * w * s**2 / EA]
+        )
+        tension = np.concatenate(
+            [np.full_like(s_bed, H), np.hypot(H, H * np.sinh(u / a))]
+        )
+
+        closure = np.hypot(x[-1] - params.horizontal_span,
+                           y[-1] - params.vertical_span)
+        converged = bool(result.converged and np.isfinite(closure)
+                         and closure <= self.tolerance * max(L, 1.0))
+        return CatenaryResults(
+            horizontal_tension=H,
+            vertical_tension_fairlead=V,
+            total_tension_fairlead=T_fairlead,
+            total_tension_anchor=H,
+            elongation=elongation,
+            touchdown_distance=touchdown,
+            catenary_parameter=a,
+            shape_x=x,
+            shape_y=y,
+            tension_distribution=tension,
+            converged=converged,
+            iterations=result.iterations,
         )
 
     def _solve_general_catenary(
@@ -320,31 +454,9 @@ class CatenarySolver:
             + 0.5 * a * (np.sinh(2.0 * u_fairlead / a) - np.sinh(2.0 * u_anchor / a))
         )
 
-        # Touchdown
+        # A fully suspended line has no touchdown: grounded lines take
+        # the grounded branch in solve().
         touchdown = None
-        if params.water_depth is not None:
-            # Elastic height above the anchor with c = cosh(u / a):
-            # a (c - c_A) [1 + H (c + c_A) / (2 EA)]; solve for c.
-            half_strain = 0.5 * H / params.ea_stiffness
-            cosh_anchor = np.cosh(u_anchor / a)
-            constant = (
-                cosh_anchor
-                + half_strain * cosh_anchor**2
-                + params.water_depth / a
-            )
-            target = 2.0 * constant / (
-                1.0 + np.sqrt(1.0 + 4.0 * half_strain * constant)
-            )
-            if target >= 1.0:
-                root = a * np.arccosh(target)
-                candidates = []
-                for u_touchdown in (-root, root):
-                    if u_anchor <= u_touchdown <= u_fairlead:
-                        arc = a * (np.sinh(u_touchdown / a) - np.sinh(u_anchor / a))
-                        candidates.append(
-                            u_touchdown - u_anchor + H * arc / params.ea_stiffness
-                        )
-                touchdown = min(candidates) if candidates else None
 
         # Line shape
         n_points = 100

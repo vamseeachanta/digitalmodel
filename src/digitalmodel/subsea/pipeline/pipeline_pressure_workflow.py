@@ -214,6 +214,10 @@ def _min_wt_for_api_collapse(
 
     Returns:
         Minimum required wall thickness [m], or 0.0 if no external pressure.
+
+    Raises:
+        ValueError: If even the thickest admissible wall fails the check, so
+            no wall in the search bracket meets the demand (#4277 item 5).
     """
     if p_water <= 0.0:
         return 0.0
@@ -225,8 +229,11 @@ def _min_wt_for_api_collapse(
         p_allowable = DF_COLLAPSE * p_c
         return p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
-    if _util(hi) > 1.0:
-        return hi
+    if not _util(hi) <= 1.0:
+        raise ValueError(
+            f"API collapse sizing: no wall below D/2 meets {p_water} MPa; "
+            f"the upper bracket wall {hi:.6f} m fails the forward check"
+        )
 
     for _ in range(max_iter):
         mid = (lo + hi) / 2.0

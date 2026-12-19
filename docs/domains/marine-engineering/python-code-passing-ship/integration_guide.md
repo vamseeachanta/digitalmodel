@@ -62,14 +62,14 @@ is the input to the mooring-response solver.
 `export_batch_results(results, output_dir, formats=['json', 'csv', 'summary'])` writes time-stamped files
 for a `{config_file: result}` dict; formats are `json`, `csv`, `excel`, `summary`, `orcaflex`, `aqwa`.
 
-Key names matter. `PassingShipCalculator.calculate_forces` returns `surge`, `sway`, `yaw`, but
-`to_orcaflex_format`, `to_aqwa_format` and `to_summary_report` read `surge_force`, `sway_force`,
-`yaw_moment` (and the AQWA writer also `heave_force`, `roll_moment`, `pitch_moment`, default 0).
-With calculator output as it is, these three writers write zeros. Rename the keys first:
+`to_orcaflex_format`, `to_aqwa_format` and `to_summary_report` accept the calculator's keys (`surge`,
+`sway`, `yaw`) or the long names (`surge_force`, `sway_force`, `yaw_moment`). A missing or non-finite
+component raises an error and no file is written. The AQWA writer also reads `heave_force`, `roll_moment`
+and `pitch_moment`; the calculator does not compute these, so they are 0 when absent.
 
 ```python
 rows = [
-    {"time": float(t), "surge_force": float(a), "sway_force": float(b), "yaw_moment": float(c)}
+    {"time": float(t), "surge": float(a), "sway": float(b), "yaw": float(c)}
     for t, a, b, c in zip(fth.time, fth.surge, fth.sway, fth.yaw)
 ]
 from digitalmodel.hydrodynamics.passing_ship.exporters import ResultExporter
