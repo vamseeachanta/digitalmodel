@@ -23,8 +23,10 @@ from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -69,12 +71,16 @@ def split(files: list[str], seconds: dict[str, float], workers: int, root: Path 
     return shares
 
 
-def start(label: str, files: list[str], nightly_only: list[str], extra: list[str]) -> subprocess.Popen:
+def start(label: str, files: list[str], nightly_only: list[str], extra: list[str], temp: str) -> subprocess.Popen:
     share = REPORTS / f"{label}.json"
     share.write_text(json.dumps({"files": files, "nightly_only": nightly_only}), encoding="utf-8")
     env = dict(os.environ, FULL_SUITE_SHARD=str(share))
     env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(CI), env.get("PYTHONPATH"))))
     env.setdefault("LLM_WIKI_PATH", str(ROOT))
+    env["PATH"] = os.pathsep.join((str(Path(sys.executable).parent), env.get("PATH", "")))  # ruff and others
+    # Processes that share pytest's temp root delete each other's old folders.
+    env["PYTEST_DEBUG_TEMPROOT"] = str(Path(temp) / label)
+    Path(env["PYTEST_DEBUG_TEMPROOT"]).mkdir()
     for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         env.setdefault(name, "1")  # one process per core already
     command = [sys.executable, "-m", "pytest", "tests", "-p", "shard_plugin", "-p", "no:randomly", "-p", "no:sugar",
@@ -91,7 +97,8 @@ def report(label: str, code: int) -> None:
     for line in lines:
         if line.startswith(("FAILED ", "ERROR ")):
             print(line)
-    print(f"{label}: exit {code}; {lines[-1].strip('= ') if lines else 'no output'}")
+    result = [line for line in lines if re.search(r" in [0-9.]+s\b", line)]
+    print(f"{label}: exit {code}; {result[-1].strip('= ') if result else 'no result line, see the log'}")
 
 
 def command_run(args: argparse.Namespace) -> int:
@@ -104,11 +111,12 @@ def command_run(args: argparse.Namespace) -> int:
     serial = [name for name in read_list(SERIAL) if (ROOT / name).is_file()]
     skipped = {*serial, *nightly_only}  # a file listed whole need not be collected
     shares = split([name for name in test_files() if name not in skipped], seconds, args.workers)
-    runs = {f"process-{i + 1}": start(f"process-{i + 1}", share, nightly_only, args.pytest_args)
-            for i, share in enumerate(shares) if share}
-    codes = {label: process.wait() for label, process in runs.items()}
-    if serial:
-        codes["serial"] = start("serial", serial, nightly_only, args.pytest_args).wait()
+    with tempfile.TemporaryDirectory(prefix="full-suite-", ignore_cleanup_errors=True) as temp:
+        runs = {f"process-{i + 1}": start(f"process-{i + 1}", share, nightly_only, args.pytest_args, temp)
+                for i, share in enumerate(shares) if share}
+        codes = {label: process.wait() for label, process in runs.items()}
+        if serial:
+            codes["serial"] = start("serial", serial, nightly_only, args.pytest_args, temp).wait()
     for label, code in codes.items():
         report(label, code)
     print(f"full suite: {time.monotonic() - began:.0f} s with {args.workers} processes; logs in {REPORTS}")
