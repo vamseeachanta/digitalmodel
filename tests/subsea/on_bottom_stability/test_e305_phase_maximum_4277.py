@@ -45,3 +45,28 @@ def test_four_samples_no_longer_hide_the_625_peak(phase_count):
     assert result.required_weight_n_m == pytest.approx(625.0, rel=1e-8)
     assert result.demand_pass is False
     assert math.sin(result.phase_rad) == pytest.approx(0.5 if math.cos(result.phase_rad) < 0 else -0.5, abs=1e-4)
+
+
+def test_flat_maximum_is_found_without_refinement_explosion(monkeypatch):
+    """PR #5074 review: T = pi^2/4 s gives a maximum flat to fourth order.
+
+    omega = 8/pi, so inertia = -1000 x pi/4 x 0.25 x (8/pi) sin = -500 sin and
+    demand = |250 cos|cos| - 500 sin| / 0.5. At phase
+    3pi/2: |0 + 500| / 0.5 = 1000 N/m. With psi = phase - 3pi/2 > 0 the value
+    is 1000 - O(psi^4), so a first-order bound cannot close the search.
+    """
+    from digitalmodel.subsea.on_bottom_stability import e305_simplified as module
+
+    calls = {"n": 0}
+    original = module._phase_demand
+
+    def counted(*args):
+        calls["n"] += 1
+        return original(*args)
+
+    monkeypatch.setattr(module, "_phase_demand", counted)
+    value = Case(**{**_case(720).__dict__, "period_s": math.pi**2 / 4})
+    result = evaluate_case(value, diameter_m=0.5, rho_water_kg_m3=1000.0,
+                           available_weight_n_m=1000.0)
+    assert result.unfactored_weight_n_m == pytest.approx(1000.0, rel=1e-9)
+    assert calls["n"] < 20_000  # was more than 3,000,000 with the first-order bound

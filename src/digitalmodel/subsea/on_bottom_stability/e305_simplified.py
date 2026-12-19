@@ -205,49 +205,102 @@ def _phase_demand(case: Case, phase: float, diameter: float, rho: float) -> tupl
     return demand, phase, drag, inertia, lift
 
 
-def _demand_lipschitz(case: Case, diameter: float, rho: float) -> float:
-    """Upper bound on |d demand / d phase| from the Morison terms' derivatives.
-
-    With w the reduced wave and c the current amplitude, |v| <= |c| + |w|,
-    |dv/dphase| <= |w| and |da/dphase| <= |w| omega, so the drag, inertia and
-    lift slopes are bounded by 2 kd Vmax |w|, km |w| omega and 2 kl Vmax |w|.
-    """
-    wave = abs(case.wave_velocity_m_s * case.R)
+def _branch_terms(case: Case, diameter: float, rho: float) -> tuple:
+    """Kinematic amplitudes and coefficients shared by the phase-search bounds."""
+    wave = case.wave_velocity_m_s * case.R
     current = case.current_m_s * (2 if case.duplicate_current else 1)
     if case.reduction_application == 'wave_and_current':
         current *= case.R
-    v_max = abs(current) + wave
     omega = 2 * math.pi / case.period_s
-    kd = 0.5 * rho * abs(case.cd) * diameter
-    km = rho * abs(case.cm) * math.pi / 4 * diameter**2
-    kl = 0.5 * rho * abs(case.cl) * diameter
-    slope = 2 * kd * v_max * wave + km * wave * omega + case.mu * 2 * kl * v_max * wave
-    return slope / case.mu * case.Fw
+    kd = 0.5 * rho * case.cd * diameter
+    km = rho * case.cm * math.pi / 4 * diameter**2
+    kl = 0.5 * rho * case.cl * diameter
+    return wave, current, omega, kd, km, kl
+
+
+def _branch_values(terms: tuple, mu: float, phase: float) -> tuple:
+    """Values and phase derivatives of h(+/-) = +/-(drag + inertia) + mu lift.
+
+    Demand is max(h+, h-) / mu x Fw. Each branch is continuously
+    differentiable, because v|v| is, so the kink of |drag + inertia| never lies
+    inside a branch.
+    """
+    wave, current, omega, kd, km, kl = terms
+    v = current + wave * math.cos(phase)
+    dv = -wave * math.sin(phase)
+    horizontal = kd * v * abs(v) - km * wave * omega * math.sin(phase)
+    d_horizontal = 2 * kd * abs(v) * dv - km * wave * omega * math.cos(phase)
+    lift, d_lift = kl * v * v, 2 * kl * v * dv
+    return ((horizontal + mu * lift, d_horizontal + mu * d_lift),
+            (-horizontal + mu * lift, -d_horizontal + mu * d_lift))
+
+
+def _branch_curvature_bound(terms: tuple, mu: float) -> float:
+    """Upper bound on |h''| for both branches (a Lipschitz constant of h').
+
+    With w the reduced wave and c the current, |v| <= |c| + |w|, |v'| <= |w|
+    and |v''| <= |w|; (v|v|)'' = 2 sign(v) v'^2 + 2|v| v'' and (v^2)'' =
+    2 v'^2 + 2 v v'' are bounded by 2(w^2 + |w| Vmax); |a''| <= |w| omega.
+    """
+    wave, current, omega, kd, km, kl = terms
+    w = abs(wave)
+    quad = 2 * (w * w + w * (abs(current) + w))
+    return abs(kd) * quad + abs(km) * w * omega + mu * abs(kl) * quad
+
+
+def _branch_upper_bound(fa: float, da: float, fb: float, db: float,
+                        width: float, curvature: float) -> float:
+    """Bound a C1 branch on [a, b] from end values, slopes and |h''| <= M.
+
+    h(a + s) <= fa + da s + M s^2/2 and h(b - s) <= fb - db s + M s^2/2; each
+    convex majorant peaks at an end of the interval, and both majorants hold.
+    """
+    from_a = max(fa, fa + da * width + curvature * width**2 / 2)
+    from_b = max(fb, fb - db * width + curvature * width**2 / 2)
+    return min(from_a, from_b)
 
 
 def _max_phase_demand(case: Case, diameter: float, rho: float, rel_tol: float = 1e-9) -> tuple:
     """Maximise demand over phase; between samples the maximum is bounded.
 
-    The phase_count samples seed a Lipschitz branch-and-bound: an interval of
-    width w with end values fa, fb cannot exceed (fa + fb)/2 + L w/2, so it is
-    split until no interval can beat the best sample by more than
-    rel_tol x best (#4277 item 45). A sampled maximum alone can miss the peak.
+    The phase_count samples seed a branch-and-bound on the two smooth branches
+    of demand. Each interval is bounded from its end values, slopes and a
+    closed-form curvature bound, so the bound tightens as width squared even
+    at a flat maximum, and intervals are split until none can beat the best
+    value by more than rel_tol x best (#4277 item 45). A sampled maximum alone
+    can miss the peak.
     """
     n = case.phase_count
     width = 2 * math.pi / n
-    rows = [_phase_demand(case, width * i, diameter, rho) for i in range(n)]
+    scale = case.Fw / case.mu
+    terms = _branch_terms(case, diameter, rho)
+    curvature = _branch_curvature_bound(terms, case.mu)
+    phases = [width * i for i in range(n)]
+    rows = [_phase_demand(case, p, diameter, rho) for p in phases]
+    branches = [_branch_values(terms, case.mu, p) for p in phases]
     best = max(rows, key=lambda row: row[0])
-    lipschitz = _demand_lipschitz(case, diameter, rho)
-    stack = [(width * i, width, rows[i][0], rows[(i + 1) % n][0]) for i in range(n)]
+    stack = [(phases[i], width, branches[i], branches[(i + 1) % n], 0) for i in range(n)]
     while stack:
-        start, w, fa, fb = stack.pop()
-        if (fa + fb) / 2 + lipschitz * w / 2 <= best[0] * (1 + rel_tol):
+        start, w, end_a, end_b, depth = stack.pop()
+        bound = scale * max(
+            _branch_upper_bound(end_a[k][0], end_a[k][1], end_b[k][0], end_b[k][1], w, curvature)
+            for k in (0, 1)
+        )
+        limit = best[0] + rel_tol * abs(best[0])
+        if bound <= limit:
             continue
-        row = _phase_demand(case, start + w / 2, diameter, rho)
+        mid = start + w / 2
+        row = _phase_demand(case, mid, diameter, rho)
         if row[0] > best[0]:
             best = row
-        stack.append((start, w / 2, fa, row[0]))
-        stack.append((start + w / 2, w / 2, row[0], fb))
+        if depth >= 60:
+            # Floating-point floor: report the bound, never a lower value.
+            if bound > best[0]:
+                best = (bound,) + tuple(best[1:])
+            continue
+        middle = _branch_values(terms, case.mu, mid)
+        stack.append((start, w / 2, end_a, middle, depth + 1))
+        stack.append((mid, w / 2, middle, end_b, depth + 1))
     return best
 
 
