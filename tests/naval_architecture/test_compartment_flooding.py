@@ -148,8 +148,10 @@ def _prism_equilibrium(lost_rect, kg, lcg_x, guess):
         et = np.array([0.0, -math.cos(phi), math.sin(phi)])
         return [m[0] - L * B * T, (b - g) @ exh, (b - g) @ et]
 
-    sol, info, ier, msg = fsolve(residual, guess, full_output=True, xtol=1e-14)
-    assert ier == 1, msg
+    sol = fsolve(residual, guess, xtol=1e-14)
+    # judge the reference by its residuals, not the solver status (BLAS-dependent at this xtol)
+    res = residual(sol)
+    assert abs(res[0]) <= 1e-8 * L * B * T and max(abs(res[1]), abs(res[2])) <= 1e-11 * L, res
     return sol
 
 
