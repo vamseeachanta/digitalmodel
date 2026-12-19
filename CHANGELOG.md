@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
   overlapping hulls.
 
+- naval_architecture (#2597): the IMO IS Code 2008 Part A 2.2 screen no longer
+  passes without a downflooding angle. `check_imo_intact`,
+  `check_imo_intact_stability` and the loading computer need
+  `downflooding_angle_deg`, or `downflooding_not_limiting` with the reason;
+  otherwise a curve that meets the criteria is "not evaluated". The areas of
+  2.2.1 end at the downflooding angle when it is below 40 degrees.
+
 - viv_screening (#4983): an in-line lock-in gets a fatigue verdict when the
   input declares `in_line.safety_class` and `in_line.span_type`. The response
   amplitude, stress range and safety factors follow DNV-RP-F105 (February 2006)
