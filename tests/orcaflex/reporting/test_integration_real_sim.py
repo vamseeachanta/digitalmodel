@@ -21,7 +21,7 @@ import pytest
 from digitalmodel.orcaflex.reporting import ReportConfig, generate_orcaflex_report
 from digitalmodel.orcaflex.reporting.builder import _load_orcfxapi
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.solver]
 
 SKELETON_PATH = (
     Path(__file__).resolve().parents[1] / "fixtures" / "reporting_real_sim_skeleton.json"
