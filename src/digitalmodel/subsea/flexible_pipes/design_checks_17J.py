@@ -86,7 +86,9 @@ Assumptions / notes
   small-displacement assumption used for screening.
 * MBR (4) is a qualified test value supplied by the manufacturer; this module
   checks the applied radius against it, it does not derive MBR from first
-  principles.
+  principles. ``flexible_pipe_mbr_m`` gives the storage and operating MBR that
+  1996 Sec. 5.2.2.6 and 5.2.2.7, 2008 Sec. 6.3.1.6 and 6.3.1.7 and the sheath
+  strain rows of Table 6 ask for, from a locking radius and a strain lever.
 
 References
 ----------
@@ -257,6 +259,109 @@ def armour_bending_stress(armour: TensileArmour, applied_radius: float) -> float
     if applied_radius <= 0:
         raise ValueError("applied_radius must be positive")
     return armour.youngs_modulus * (armour.wire_thickness / 2.0) / applied_radius
+
+
+#: Maximum allowable bending strain of the internal pressure sheath, API Spec 17J
+#: Table 6, by edition, material and use: (storage, operation). Other polymers:
+#: the manufacturer's documented value.
+SHEATH_STRAIN_LIMITS = {
+    "1996": {  # 3.5 % for PVDF in dynamic use, tied to the 5.2.2.7 MBR factors
+        ("PE", "static"): (0.077, 0.077), ("PE", "dynamic"): (0.077, 0.077),
+        ("PA", "static"): (0.077, 0.077), ("PA", "dynamic"): (0.077, 0.077),
+        ("PVDF", "static"): (0.070, 0.070), ("PVDF", "dynamic"): (0.035, 0.035),
+    },
+    "2008": {  # 7.0 % for PVDF storage in dynamic use, 3.5 % for its operation
+        ("PE", "static"): (0.077, 0.077), ("PE", "dynamic"): (0.077, 0.077),
+        ("PA", "static"): (0.077, 0.077), ("PA", "dynamic"): (0.077, 0.077),
+        ("PVDF", "static"): (0.070, 0.070), ("PVDF", "dynamic"): (0.070, 0.035),
+    },
+}
+
+#: Storage MBR over the MBR that locks the interlocked layers: 1996 5.2.2.6, 2008 6.3.1.6.
+MBR_OVER_LOCKING_RADIUS = 1.1
+
+#: Operating MBR over storage MBR: 1996 5.2.2.7, 2008 6.3.1.7.
+OPERATING_OVER_STORAGE_MBR = {
+    "static": 1.0,
+    "dynamic": 1.5,
+    "dynamic_abnormal_or_accidental": 1.25,  # abnormal operation, or normal with accidental loads
+}
+
+_MBR_CLAUSES = {"1996": ("5.2.2.6", "5.2.2.7"), "2008": ("6.3.1.6", "6.3.1.7")}
+
+
+def flexible_pipe_mbr_m(
+    *,
+    edition: str,
+    application: str,
+    sheath_material: str,
+    locking_radius_m: float,
+    sheath_strain_lever_m: float,
+) -> dict:
+    """Storage and operating MBR [m] to API Spec 17J, from locking and sheath strain.
+
+    Storage MBR = max(1.1 x locking radius, sheath strain radius at the storage
+    strain limit); operating MBR = factor x storage MBR, and in the 2008 edition at
+    least the strain radius at the operation strain limit (3.5 % for PVDF in
+    dynamic use). The strain radius is ``sheath_strain_lever_m`` / limit, the
+    bending strain being lever / R. 17J leaves the strain calculation to the
+    manufacturer's verified method (2008 Sec. 6.2): give the lever that reproduces
+    it, for example the sheath outer radius for plain bending about the pipe axis.
+
+    The 1996 PVDF dynamic limit of 3.5 %, which Table 6 ties to the 5.2.2.7
+    factors, is applied at storage MBR, before the factor. Read at operating MBR
+    instead, the 1996 result equals the 2008 one. The basis states this reading.
+
+    ``application`` is "static", "dynamic" or "dynamic_abnormal_or_accidental";
+    ``sheath_material`` is "PE", "PA" or "PVDF". Every input is required.
+    """
+    if edition not in SHEATH_STRAIN_LIMITS:
+        raise ValueError(
+            f"API Spec 17J edition {edition!r} is not held (held: "
+            f"{sorted(SHEATH_STRAIN_LIMITS)}); no edition is assumed"
+        )
+    if application not in OPERATING_OVER_STORAGE_MBR:
+        raise ValueError("application must be one of " + ", ".join(OPERATING_OVER_STORAGE_MBR))
+    use = "static" if application == "static" else "dynamic"
+    limits = SHEATH_STRAIN_LIMITS[edition].get((sheath_material, use))
+    if limits is None:
+        raise ValueError(
+            "sheath_material must be PE, PA or PVDF; for other polymers API Spec 17J "
+            "Table 6 takes the manufacturer's documented strain limit"
+        )
+    for name, value in (("locking_radius_m", locking_radius_m),
+                        ("sheath_strain_lever_m", sheath_strain_lever_m)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
+    storage_strain, operation_strain = limits
+    locking_bound = MBR_OVER_LOCKING_RADIUS * locking_radius_m
+    storage_strain_radius = sheath_strain_lever_m / storage_strain
+    storage = max(locking_bound, storage_strain_radius)
+    factor = OPERATING_OVER_STORAGE_MBR[application]
+    operating = factor * storage
+    operation_strain_radius = sheath_strain_lever_m / operation_strain
+    if edition == "2008":
+        operating = max(operating, operation_strain_radius)
+    storage_clause, operating_clause = _MBR_CLAUSES[edition]
+    basis = (
+        f"API Spec 17J ({edition}) {storage_clause} and Table 6 (storage, sheath strain "
+        f"{storage_strain:.1%}), {operating_clause} (x{factor} for {application})"
+    )
+    if edition == "2008" and operation_strain != storage_strain:
+        basis += f", operation sheath strain {operation_strain:.1%}"
+    if edition == "1996" and sheath_material == "PVDF" and use == "dynamic":
+        basis += "; 1996 PVDF 3.5 % read as a limit at storage MBR"
+    return {
+        "storage_mbr_m": storage,
+        "operating_mbr_m": operating,
+        "storage_governed_by": "locking" if locking_bound >= storage_strain_radius else "sheath strain",
+        "locking_bound_m": locking_bound,
+        "storage_strain_radius_m": storage_strain_radius,
+        "operation_strain_radius_m": operation_strain_radius,
+        "operating_over_storage": factor,
+        "basis": basis,
+    }
 
 
 def verify_flexible_pipe(
