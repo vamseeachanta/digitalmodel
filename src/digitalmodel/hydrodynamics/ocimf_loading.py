@@ -30,6 +30,11 @@ def _freeboard_and_basis(vessel: VesselProperties) -> Tuple[float, str]:
     return float(freeboard), "freeboard"
 
 
+def _sign_or_zero(component: float) -> float:
+    """Sign of a direction cosine, 0 where it is zero to rounding."""
+    return 0.0 if abs(component) < 1e-12 else float(np.sign(component))
+
+
 class OCIMFLoading:
     """
     Calculate wind and current loads per OCIMF guidelines
@@ -155,13 +160,23 @@ class OCIMFLoading:
             - Fy: Sway force (N)
             - Mz: Yaw moment (N·m)
 
+        Directions that differ by 360 degrees give the same loads, and a load
+        component is zero where the current has no component along it (0, 90,
+        180 and 270 degrees).
+
         Reference: OCIMF MEG4 Section 3.2
         """
         if water_density is None:
             water_density = self.rho_water
+        if not np.isfinite(current_direction):
+            raise ValueError("current_direction must be finite")
 
-        # Convert direction to radians
-        theta = np.deg2rad(current_direction)
+        # Wrap to [-180, 180): 270 degrees used to take the head-current branch (HY-16)
+        theta = np.deg2rad((current_direction + 180.0) % 360.0 - 180.0)
+        # cos(90 deg) and sin(180 deg) are about 1e-16, not 0; np.sign would
+        # turn that rounding into a full load component.
+        cos_sign = _sign_or_zero(np.cos(theta))
+        sin_sign = _sign_or_zero(np.sin(theta))
 
         # Reference area (wetted surface)
         L = vessel.length_overall
@@ -192,13 +207,13 @@ class OCIMFLoading:
         # Surge force
         if abs(theta) < np.pi/4 or abs(theta) > 3*np.pi/4:
             # More head/stern current
-            Fx = q * A_long * Cx * np.sign(np.cos(theta))
+            Fx = q * A_long * Cx * cos_sign
         else:
             # Beam current
-            Fx = q * A_long * Cx * 0.3 * np.sign(np.cos(theta))
+            Fx = q * A_long * Cx * 0.3 * cos_sign
 
         # Sway force
-        Fy = q * A_lat * Cy * np.sign(np.sin(theta))
+        Fy = q * A_lat * Cy * sin_sign
 
         # Yaw moment
         Mz = q * A_lat * L * Cmz

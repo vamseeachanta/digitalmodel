@@ -1084,12 +1084,21 @@ _ROM_CLASS = {"monitored": 1, "favourable": 1, "moderate": 2, "unfavourable": 3}
 
 
 def rom_velocity(displacement_t: float, condition: str, tugs: bool = True) -> float:
-    """ROM 2.0-11 velocity (m/s), linear in log(displacement), constant outside 2,000 to 100,000 t."""
+    """ROM 2.0-11 velocity (m/s), linear in log(displacement), digitized for 2,000 to 100,000 t.
+
+    Below 2,000 t it raises ValueError: the velocity rises as size falls, so the
+    edge value would understate it (HY-12). Above 100,000 t the edge value is
+    held, which does not understate a falling curve; the method result flags it.
+    """
     m = _finite("displacement_t", displacement_t, positive=True)
+    if m < ROM_VELOCITY_TUGS[0][0]:
+        raise ValueError(
+            f"ROM 2.0-11 velocity digitized only from {ROM_VELOCITY_TUGS[0][0]:,} t, "
+            f"got displacement_t = {m:g}")
     tab = ROM_VELOCITY_TUGS if tugs else ROM_VELOCITY_NO_TUGS
     j = _ROM_CLASS[condition]
     xs = [math.log(r[0]) for r in tab]
-    return _interp(min(max(math.log(m), xs[0]), xs[-1]), xs, [r[j] for r in tab])
+    return _interp(min(math.log(m), xs[-1]), xs, [r[j] for r in tab])
 
 
 def rom_accidental_factor(displacement_t: float, tugs: bool, velocity_m_s: float,
@@ -1133,7 +1142,9 @@ def _m_rom(case: Case, position: str, velocity_m_s: float | None = None) -> Meth
     fac = Coefficient("accidental_factor", f, "rom-2.0-11",
                       f"Table 4.6.4.43 product ({'with' if case.tugs else 'without'} tugs, "
                       f"{case.berthings_per_year:g} calls/yr, T_R 500 yr)")
-    return _result("rom", "ROM 2.0-11 (2012)", case, v, cm, ce, cs, cc, fac, geo, extra=(cg,))
+    beyond = v.source != "caller" and s.displacement_t > ROM_VELOCITY_TUGS[-1][0]
+    return _result("rom", "ROM 2.0-11 (2012)", case, v, cm, ce, cs, cc, fac, geo, extra=(cg,),
+                   flags=[f"velocity held at the {ROM_VELOCITY_TUGS[-1][0]:,} t table edge"] if beyond else [])
 
 
 # ---- EAU 2012 ---------------------------------------------------------------
@@ -1429,16 +1440,24 @@ def energy_by_method(
     return _cite(res, citations, citation_root)
 
 
-def compare_methods(ship_or_case, berth=None, methods=None, **kwargs) -> list[MethodResult]:
-    """:func:`energy_by_method` for each method (default all); a method that
-    cannot be evaluated for these inputs is left out (see
-    :func:`compare_methods_skipped`)."""
-    out = []
+def compare_methods(ship_or_case, berth=None, methods=None, *, allow_skip: bool = False,
+                    **kwargs) -> list[MethodResult]:
+    """:func:`energy_by_method` for each method (default all).
+
+    A method that cannot be evaluated for these inputs raises ValueError naming
+    it and the reason, because the list could otherwise lose the governing
+    method without a trace (HY-20). ``allow_skip=True`` leaves such methods out;
+    report them with :func:`compare_methods_skipped`.
+    """
+    out, skipped = [], {}
     for key in methods or METHODS:
         try:
             out.append(energy_by_method(ship_or_case, berth, key, **kwargs))
-        except (ValueError, KeyError):
-            continue
+        except (ValueError, KeyError) as exc:
+            skipped[key] = str(exc)
+    if skipped and not allow_skip:
+        raise ValueError("methods not evaluated (pass allow_skip=True to leave them out): "
+                         + "; ".join(f"{k}: {v}" for k, v in skipped.items()))
     return out
 
 

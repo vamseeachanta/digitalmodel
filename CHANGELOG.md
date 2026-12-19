@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
+  wraps the direction, so 270 degrees gives the same surge size as 90 degrees
+  (it took the head-current branch, 3.3 times larger), and a component is zero
+  at 0, 90, 180 and 270 degrees. These now raise instead of using an edge value
+  or dropping data: ROM 2.0-11 velocity below 2,000 t, `CoefficientDatabase`
+  outside its stored frequencies, oval tank fill outside 0.02 to 0.98, a bad
+  row in `read_moment_dat`, and a roll frequency that does not converge.
+  `compare_methods` raises when a method cannot be evaluated unless
+  `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
+  overlapping hulls.
+
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
   input for boolean, non-finite or non-positive values and for a block
