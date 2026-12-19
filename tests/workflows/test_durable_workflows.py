@@ -1842,7 +1842,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["weather_window"]["result"]
         # 56 steps x 3 h = 168 h record; 41 steps below the 2.0 m limit
         assert result["record_hours"] == pytest.approx(168.0)
-        assert result["workability_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        # calm hours count every below-limit step; workability counts only
+        # hours in windows of at least 48 h, and no window is that long
+        assert result["calm_hours_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        assert result["workability_pct"] == pytest.approx(0.0)
         # four windows: 36, 30, 24, 33 h -> longest 36 h, mean 30.8 h
         assert result["longest_window_hours"] == pytest.approx(36.0)
         assert result["num_windows"] == 4
@@ -1851,8 +1854,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["num_viable_windows"] == 0
         assert result["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
-        # workability (73%) clears the 50% requirement -> the fail is window-fit
-        assert result["workability_pct"] >= result["required_workability_pct"]
+        # calm hours (73%) clear the 50% requirement, but the target is judged
+        # on usable-window workability (0%), which fails it as well
+        assert result["calm_hours_pct"] >= result["required_workability_pct"]
+        assert result["workability_pct"] < result["required_workability_pct"]
     elif workflow["id"] == "esp-pump-hydraulics":
         result = cfg["esp_pump_hydraulics"]["result"]
         # TDH = net lift + friction + discharge head
@@ -2696,8 +2701,10 @@ def test_weather_window_persistence_and_fit_closed_form():
     res = assess_weather_window(
         series, hs_limit=limit, required_duration_hours=9.0, time_step_hours=dt
     )
-    # workability = 5 below-limit steps / 7 total
-    assert res["workability_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    # calm hours = 5 below-limit steps / 7 total; workability counts only the
+    # 9 h window that meets the 9 h requirement = 3 steps / 7 total
+    assert res["calm_hours_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    assert res["workability_pct"] == pytest.approx(100.0 * 3.0 / 7.0)
     assert res["longest_window_hours"] == pytest.approx(9.0)
     assert res["num_viable_windows"] == 1  # only the 9 h window meets 9 h
     assert res["operation_fits_window"] is True
