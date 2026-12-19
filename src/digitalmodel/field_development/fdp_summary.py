@@ -33,7 +33,7 @@ def _metrics_rows(res: FieldDevelopmentResult) -> list[str]:
         f"| OPEX (USD MM/yr) | {_fmt(c.opex_usd_mm_per_yr)} |",
         f"| ABEX (USD MM) | {_fmt(c.abex_usd_mm)} |",
         f"| NPV at {m.discount_rate * 100:.1f}% (USD MM) | {_fmt(m.npv_usd_mm)} |",
-        f"| IRR | {_pct(m.irr)} |",
+        f"| IRR | {_pct(m.irr) if m.irr is not None or not m.irr_error else 'n/a (' + m.irr_error + ')'} |",
         f"| MIRR | {_pct(m.mirr)} |",
         f"| Payback (years) | {_fmt(m.payback_years)} |",
     ]
