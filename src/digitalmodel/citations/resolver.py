@@ -50,9 +50,11 @@ from digitalmodel.citations.schema import CitationResolutionError
 
 
 WIKI_REPO_URL = os.environ.get("DIGITALMODEL_WIKI_URL") or None
-ROUTING_RULE_URL = (
-    "https://github.com/vamseeachanta/workspace-hub/blob/main/"
-    ".claude/rules/codes-standards-data-routing.md"
+# Plain text, not a link: the rule is kept in a private repository and no public
+# copy exists (checked December 2026).
+ROUTING_RULE_REFERENCE = (
+    "codes-standards-data-routing rule (workspace-hub "
+    ".claude/rules/codes-standards-data-routing.md, not public)"
 )
 
 RESOLVER_UNCONFIGURED_PREFIX = "resolver_unconfigured:"
@@ -143,7 +145,7 @@ def resolve_wiki_base(*, override: Optional[Path] = None) -> Path:
             if "deprecation_warned" not in _RESOLUTION_CACHE:
                 warnings.warn(
                     "DIGITALMODEL_REPO_ROOT is deprecated; use LLM_WIKI_PATH instead. "
-                    "See codes-standards-data-routing rule §4.",
+                    "See the codes-standards-data-routing rule.",
                     DeprecationWarning,
                     stacklevel=3,
                 )
@@ -201,7 +203,7 @@ def resolve_wiki_base(*, override: Optional[Path] = None) -> Path:
             '    git clone "$DIGITALMODEL_WIKI_URL" knowledge-base\n'
             "    export LLM_WIKI_PATH=$(pwd)/knowledge-base\n\n"
             "For an existing checkout, set LLM_WIKI_PATH to its directory.\n\n"
-            "See: " + ROUTING_RULE_URL + " §4"
+            "Reference: " + ROUTING_RULE_REFERENCE
         ),
     )
 

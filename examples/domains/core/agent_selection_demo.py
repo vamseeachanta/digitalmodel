@@ -305,7 +305,6 @@ def main():
         print("  1. Configure weights in config/agent-selection-weights.yaml")
         print("  2. Ensure agent registry is up to date")
         print("  3. Use CLI: python -m src.digitalmodel.automation.intelligent_agent_selector")
-        print("  4. Or use bash wrapper: ./scripts/automation/agent_orchestrator.sh")
         print()
 
     finally:

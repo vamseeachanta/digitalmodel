@@ -295,5 +295,5 @@ Demo 2 additionally imports from `digitalmodel` (via `PYTHONPATH=...src`) when r
 
 ## Related Issues
 
-- [#2091](https://github.com/vamseeachanta/workspace-hub/issues/2091) -- This README
-- [#1800](https://github.com/vamseeachanta/workspace-hub/issues/1800) -- GTM demo umbrella issue
+- workspace-hub #2091 -- This README
+- workspace-hub #1800 -- GTM demo umbrella issue

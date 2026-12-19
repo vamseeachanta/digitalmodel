@@ -401,7 +401,7 @@ class TestNormalizeIntegration:
         import sys
         from pathlib import Path
 
-        # digitalmodel/ sits alongside worldenergydata/ under workspace-hub/
+        # digitalmodel/ sits alongside worldenergydata/
         wed_root = Path(__file__).resolve().parents[3] / "worldenergydata"
         if not wed_root.exists():
             pytest.skip("worldenergydata repo not available")

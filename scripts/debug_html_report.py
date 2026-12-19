@@ -4,6 +4,7 @@ import asyncio
 from playwright.async_api import async_playwright
 import json
 import sys
+from pathlib import Path
 
 async def debug_report(html_path):
     """Debug the HTML report and capture console errors."""
@@ -116,5 +117,5 @@ async def debug_report(html_path):
             await browser.close()
 
 if __name__ == "__main__":
-    html_path = "D:/workspace-hub/digitalmodel/docs/reports/rao_qa/vessel_heave_rao_qa_report.html"
+    html_path = str(Path(__file__).resolve().parents[1] / "docs/reports/rao_qa/vessel_heave_rao_qa_report.html")
     asyncio.run(debug_report(html_path))

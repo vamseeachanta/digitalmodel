@@ -33,7 +33,7 @@
 tmpclaude-*-cwd
 
 # AI agent session working directories (Codex, Gemini)
-# Transient per-session dirs; aggregated output lives in workspace-hub/.claude/skills/session-logs/
+# Transient per-session dirs
 .codex/Cu*/
 .gemini/Cu*/
 
@@ -515,7 +515,7 @@ docs/domains/orcaflex/pipeline/installation/floating/24in_pipeline/monolithic/ru
 .swarm/
 
 # Windows-path directory artifacts (cross-platform path bug — WRK-364)
-# Matches dirs like: <drive>:\workspace-hub\... created on Windows and synced to Linux
+# Matches dirs like: <drive>:\folder\... created on Windows and synced to Linux
 [A-Z]:\*
 tests/outputs/
 

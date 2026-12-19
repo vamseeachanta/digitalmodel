@@ -24,15 +24,9 @@ rename in #1983 reduced that to 0 items, and this exclusion keeps recursive
 runs away from it regardless.  The exclusion is load-bearing for any invocation
 naming a path above ``tests/``.
 
-``.codex`` and ``.gemini`` are added by #1983.  Each contains exactly one
-tracked entry -- a ``skills`` *symlink* pointing outside this repository, at
-``workspace-hub/.claude/skills``.  Collecting either pulls in 163 tests that
-belong to another repository and immediately errors, because those tests
-declare markers (``cloud``) that this repository's ``--strict-markers``
-configuration does not know.  Note that plain ``find`` reports zero matching
-files under both, since it does not traverse the symlink; ``find -L`` reports
-seven each.  A survey that does not follow symlinks will conclude, wrongly,
-that there is nothing there.
+``.codex`` and ``.gemini`` were listed here (#1983) while each held a tracked
+``skills`` link to another repository.  Both links were removed in December 2026,
+so the entries went too.
 
 ``examples`` is deliberately NOT excluded: it contains real tests that must
 remain reachable by explicit and recursive collection. Its CI dispatch policy
@@ -52,4 +46,4 @@ everywhere.
 dispatch the full CI matrix exactly as editing ``pytest.ini`` does.
 """
 
-collect_ignore = ["scripts", "docs", ".codex", ".gemini"]
+collect_ignore = ["scripts", "docs"]

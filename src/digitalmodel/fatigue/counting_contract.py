@@ -1,6 +1,6 @@
 """Correctness contract for rainflow cycle counting, and the registry of paths.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3839
+Issue: workspace-hub #3839
 Plan:  workspace-hub ``docs/plans/2026-09-11-issue-3839-rainflow-divergence.md``
 
 Seven cycle-counting entry points exist in this repository. Four of them once
@@ -46,7 +46,7 @@ import numpy as np
 
 __all__ = [
     "ISSUE_NUMBER",
-    "ISSUE_URL",
+    "ISSUE_REFERENCE",
     "ResidualPolicy",
     "ContractViolation",
     "NonConservativeCountingError",
@@ -68,7 +68,7 @@ __all__ = [
 ]
 
 ISSUE_NUMBER = 3839
-ISSUE_URL = "https://github.com/vamseeachanta/workspace-hub/issues/3839"
+ISSUE_REFERENCE = f"workspace-hub #{ISSUE_NUMBER}"
 
 #: Relative tolerance on range comparisons. Loose enough to admit an
 #: implementation that rounds its aggregation key to six decimals
@@ -303,7 +303,7 @@ def assert_counting_contract(
         prefix = f"{label}: " if label else ""
         raise ContractViolation(
             prefix
-            + f"cycle count violates the counting contract ({ISSUE_URL})\n  "
+            + f"cycle count violates the counting contract ({ISSUE_REFERENCE})\n  "
             + "\n  ".join(violations)
         )
 
@@ -380,7 +380,7 @@ def assert_exact_distribution(
         prefix = f"{label}: " if label else ""
         raise ContractViolation(
             prefix
-            + f"cycle distribution differs from the hand-derived table ({ISSUE_URL})\n  "
+            + f"cycle distribution differs from the hand-derived table ({ISSUE_REFERENCE})\n  "
             + "\n  ".join(violations)
         )
 
@@ -400,7 +400,7 @@ def refuse_damage_calculation(path_key: str, entry_point: str) -> NoReturn:
         f"{entry_point} refuses to compute fatigue damage. The '{path_key}' "
         f"counter conforms to the counting contract, but "
         f"{COUNTING_PATHS[path_key].damage_hold} "
-        f"Issue #{ISSUE_NUMBER}: {ISSUE_URL}"
+        f"Issue: {ISSUE_REFERENCE}"
     )
 
 

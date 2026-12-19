@@ -243,9 +243,9 @@ def test_materialize_demo_03_writes_mudmat_file(tmp_path: Path) -> None:
 def test_canonical_coverage_spans_three_vessel_shapes() -> None:
     # Plan acceptance: three canonical vessel files exist at
     # {pipelay-barge, heavy-lift-csv, plsv}.yaml under the canonical library.
-    from prospect_adapter import _canonical_dir
+    from prospect_adapter import _CANONICAL_DIR
 
-    canonical = _canonical_dir()
+    canonical = _CANONICAL_DIR
     expected_stems = {"heavy-lift-csv", "pipelay-barge", "plsv"}
     actual_stems = {p.stem for p in canonical.glob("*.yaml")}
     missing = expected_stems - actual_stems

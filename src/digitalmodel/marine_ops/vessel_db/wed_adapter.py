@@ -11,8 +11,8 @@ diffraction) WITHOUT re-collecting it.
 Path resolution (mirrors the OCIMF/LLM_WIKI_PATH precedence used elsewhere):
   1. WED_VESSEL_FLEET_PATH  — points at the curated dir (or its parent)
   2. WORLDENERGYDATA_ROOT   — repo root; curated dir derived from it
-  3. local clone fallbacks  — a local worldenergydata checkout (analysis root,
-                              ~/workspace-hub, or a sibling of the digitalmodel repo)
+  3. local clone fallbacks  — a worldenergydata checkout beside
+                              the digitalmodel repo
 Under each candidate root the curated dir is probed at the legacy location
 (``data/modules/vessel_fleet/curated/``) first, then at the packaged location
 (``packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/
@@ -44,9 +44,9 @@ _CURATED_RELS = (_CURATED_REL, _CURATED_REL_PACKAGE)
 
 def _local_wed_roots() -> list[Path]:
     """Candidate local worldenergydata checkouts (used when no env var is set)."""
-    roots = [
-        Path.home() / "workspace-hub" / "worldenergydata",
-    ]
+    # No fixed machine path: a checkout elsewhere is named by WORLDENERGYDATA_ROOT
+    # or WED_VESSEL_FLEET_PATH.
+    roots: list[Path] = []
     # Sibling of the digitalmodel repo (…/<parent>/worldenergydata).
     here = Path(__file__).resolve()
     for parent in here.parents:

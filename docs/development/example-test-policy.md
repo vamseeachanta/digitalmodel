@@ -10,6 +10,7 @@ recursive pytest runs. A green domain matrix makes no claim about these tests.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-19 | Record the non-gating policy and repair prerequisites for the example suite. |
+| Intake resources | 2026-12-19 | Keep the intake schema and canonical vessels in this repository. |
 | Validation recipe | 2026-10-25 | Add isolated policy validation with its required dependency and clarify the limits of local results. |
 
 ## Scope and evidence
@@ -37,8 +38,9 @@ PYTHONPATH=examples/demos/gtm:src uv run --no-project \
 
 The remaining failures have these causes:
 
-- Intake and delivery tests require a schema and canonical input library from a
-  sibling repository. They do not supply those resources in an isolated checkout.
+- At the baseline, intake and delivery tests required a schema and canonical input
+  library from a sibling repository. Both are in `examples/demos/gtm/intake/` since
+  December 2026, so this cause is removed.
 - Wall-thickness golden comparisons disagree with current collapse and combined
   loading results. Repair requires checking the engineering basis before changing
   numerical expected values.

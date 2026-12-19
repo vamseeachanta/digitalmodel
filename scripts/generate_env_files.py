@@ -7,7 +7,7 @@ ABOUTME: Creates JONSWAP wave files, current files, and wind files
 from pathlib import Path
 
 # Configuration
-ENV_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex/base_files/env")
+ENV_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex/base_files/env"
 DIRECTIONS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
 
 # Return period metocean data (North Sea)

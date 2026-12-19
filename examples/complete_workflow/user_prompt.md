@@ -73,7 +73,7 @@ Marine engineers need a reliable tool to analyze hull structural integrity under
 - Use numpy/scipy for numerical computations
 - Plotly for interactive visualizations
 - Must generate HTML reports (no static images)
-- Follow workspace-hub development workflow standards
+- Follow the repository development workflow standards
 
 ## Timeline
 

@@ -178,7 +178,7 @@ sys.path.insert(0, str(repo_root / 'src'))
 
 ```bash
 # 1. Preview changes (safe)
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 python tests/analysis/fix_test_imports.py --dry-run
 
 # 2. Review output, then apply

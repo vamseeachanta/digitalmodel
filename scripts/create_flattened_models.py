@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 
 # Configuration
-PROJECT_DIR = Path("D:/workspace-hub/digitalmodel/projects/TEST_OPERABILITY/orcaflex")
+PROJECT_DIR = Path(__file__).resolve().parents[1] / "projects/TEST_OPERABILITY/orcaflex"
 BASE_DIR = PROJECT_DIR / "base_files"
 FLATTENED_DIR = PROJECT_DIR / "flattened_models"
 

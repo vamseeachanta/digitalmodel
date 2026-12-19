@@ -97,7 +97,7 @@ Syncs the **small durable set** — input configs, result manifests, reports/HTM
 
 ## 6. Migrate (if the new box wins)
 - Commit the new box's benchmark manifest via PR (reference #1495).
-- Update the CFD-execution routing: `workspace-hub` `routing-rules.yaml` (`domain:cfd`
+- Update the CFD-execution routing: the fleet `routing-rules.yaml` (`domain:cfd`
   → new host) and the `cfd-execution-box` memory note.
 - Re-calibrate the run-time estimator to the new box.
 - Move heavy sweeps (e.g. the gated 3D L-tank, #1433, once #640 geometry lands) here;
