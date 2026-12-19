@@ -53,7 +53,22 @@ class ApiRp1111Strategy:
     code_name = "API-RP-1111"
     check_names = ["burst", "collapse", "propagation"]
 
-    def __init__(self, edition: Optional[int] = None):
+    # Burst: Sec. 4.3.1 limits the hydrotest pressure to f_d f_e f_t P_b and
+    # the design pressure to 0.80 of the hydrotest pressure, with f_d = 0.90
+    # for pipelines and 0.75 for pipeline risers and platform piping. The
+    # product is the factor on P_b for the design pressure (#5152).
+    BURST_ZONE_FACTORS: Dict[str, Dict[str, float]] = {
+        "pipeline": {"f_d": 0.90, "design_to_test": 0.80},
+        "riser": {"f_d": 0.75, "design_to_test": 0.80},
+    }
+
+    def __init__(self, edition: Optional[int] = None, zone: str = "pipeline"):
+        if zone not in self.BURST_ZONE_FACTORS:
+            raise ValueError(
+                f"Unknown zone {zone!r} for API RP 1111. "
+                f"Available zones: {sorted(self.BURST_ZONE_FACTORS)}"
+            )
+        self.zone = zone
         if edition is None:
             edition = LATEST_EDITION
         if edition not in EDITION_FACTORS:
@@ -102,8 +117,16 @@ class ApiRp1111Strategy:
         return A * material.smys
 
     def _check_burst(self, geometry, material, loads):
+        """API RP 1111 Sec. 4.3.1 burst check on the wall less corrosion allowance.
+
+        Sec. 4.3.1 sets the pressure limit for a wall that does not include
+        the corrosion allowance, so ``t`` is ``t_nominal - corrosion_allowance``
+        (``geometry.t2``) throughout, including the D/t branch (#5152).
+        """
         D = geometry.outer_diameter
-        t = geometry.wall_thickness
+        t_nominal = geometry.wall_thickness
+        corrosion_allowance = geometry.corrosion_allowance
+        t = geometry.t2
         smys = material.smys
         smts = material.smts
 
@@ -114,7 +137,8 @@ class ApiRp1111Strategy:
         else:
             p_b = 0.90 * (smys + smts) * t / (D - t)
 
-        f_d = self._factors["f_d"]
+        zone_factors = self.BURST_ZONE_FACTORS[self.zone]
+        f_d = zone_factors["f_d"] * zone_factors["design_to_test"]
         p_b_design = f_d * p_b
 
         p_net = loads.internal_pressure - loads.external_pressure
@@ -125,15 +149,24 @@ class ApiRp1111Strategy:
             utilisation = p_net / p_b_design
 
         details = {
+            "zone": self.zone,
+            "t_nominal": t_nominal,
+            "corrosion_allowance": corrosion_allowance,
+            "t": t,
             "d_over_t": d_over_t,
             "p_b": p_b,
+            "f_d_hydrotest": zone_factors["f_d"],
+            "design_to_test": zone_factors["design_to_test"],
             "f_d": f_d,
             "p_b_design": p_b_design,
             "p_net": p_net,
             "utilisation": utilisation,
         }
 
-        logger.info("API burst: p_b=%.2f MPa, f_d=%s, util=%.3f", p_b / 1e6, f_d, utilisation)
+        logger.info(
+            "API burst (%s): p_b=%.2f MPa, f_d=%s, util=%.3f",
+            self.zone, p_b / 1e6, f_d, utilisation,
+        )
         return utilisation, details
 
     def _check_collapse(self, geometry, material, loads):
