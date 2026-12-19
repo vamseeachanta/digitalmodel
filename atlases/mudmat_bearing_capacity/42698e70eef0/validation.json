@@ -1,0 +1,106 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.023534573364368566,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 8,
+  "worst_samples": [
+    {
+      "point": {
+        "vertical_load_kN": 2500.0,
+        "undrained_shear_strength_kpa": 14.0
+      },
+      "predicted": 1.3063744414317615,
+      "actual": 1.2763364085862732,
+      "rel_error": 0.023534573364368566,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 2500.0,
+        "undrained_shear_strength_kpa": 18.0
+      },
+      "predicted": 0.9942382739595392,
+      "actual": 0.9808921953411042,
+      "rel_error": 0.013606060565905492,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 2500.0,
+        "undrained_shear_strength_kpa": 22.0
+      },
+      "predicted": 0.803954281188642,
+      "actual": 0.7968681544366022,
+      "rel_error": 0.008892470746368059,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 2500.0,
+        "undrained_shear_strength_kpa": 26.0
+      },
+      "predicted": 0.6753189307571623,
+      "actual": 0.6711084788427818,
+      "rel_error": 0.006273876798041301,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 3250.0,
+        "undrained_shear_strength_kpa": 20.0
+      },
+      "predicted": 1.1431162673246056,
+      "actual": 1.1431162673246054,
+      "rel_error": 1.9424498738410338e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 1750.0,
+        "undrained_shear_strength_kpa": 20.0
+      },
+      "predicted": 0.6155241439440183,
+      "actual": 0.6155241439440183,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 2250.0,
+        "undrained_shear_strength_kpa": 20.0
+      },
+      "predicted": 0.7913881850708807,
+      "actual": 0.7913881850708807,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "vertical_load_kN": 2750.0,
+        "undrained_shear_strength_kpa": 20.0
+      },
+      "predicted": 0.9672522261977431,
+      "actual": 0.9672522261977431,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "vertical_load_kN": [
+        0.0,
+        0.0,
+        0.0,
+        1.9424498738410338e-16
+      ],
+      "undrained_shear_strength_kpa": [
+        0.023534573364368566,
+        0.013606060565905492,
+        0.008892470746368059,
+        0.006273876798041301
+      ]
+    }
+  },
+  "densification_log": []
+}
