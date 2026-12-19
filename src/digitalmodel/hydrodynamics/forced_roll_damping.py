@@ -34,7 +34,8 @@ from typing import Sequence
 
 import numpy as np
 
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz  # NumPy 1.26 has no trapezoid
+# NumPy 1.26 has no trapezoid.
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 __all__ = [
     "DecayFit",

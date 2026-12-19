@@ -1809,18 +1809,19 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             assert resolve_wiki_path(citation["wiki_path"]) == REPO_ROOT / "knowledge" / citation["wiki_path"]
     elif workflow["id"] == "lifting-lug-design":
         block = cfg["lifting_lug"]
-        # P = static * DAF * skew = 420 * 2.0 * 1.1
-        assert block["design_load_kN"] == pytest.approx(924.0)
+        # P = static * DAF * skew * consequence = 420 * 2.0 * 1.1 * 1.3
+        assert block["design_load_kN"] == pytest.approx(1201.2)
         checks = {c["name"]: c for c in block["checks"]}
         assert set(checks) == {"pin_bearing", "net_tension", "shear_tearout"}
         # shear tear-out governs (0.40 Fy allowable) and fails
         assert block["governing_check"] == "shear_tearout"
         assert checks["shear_tearout"]["utilization"] == pytest.approx(
-            1.16197183, rel=1e-6
+            1.51056338, rel=1e-6
         )
-        assert checks["shear_tearout"]["passes"] is False
-        assert bool(checks["pin_bearing"]["passes"]) is True
-        assert bool(checks["net_tension"]["passes"]) is True
+        # 400.4 / 319.5 and 214.5 / 213.0 MPa
+        assert checks["pin_bearing"]["utilization"] == pytest.approx(1.25320814)
+        assert checks["net_tension"]["utilization"] == pytest.approx(1.00704225)
+        assert not any(check["passes"] for check in checks.values())
         # shear demand equals tension demand (same area), lower allowable
         assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(
             checks["net_tension"]["demand_mpa"]

@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import numpy as np
 
-_trapz = getattr(np, "trapezoid", None) or np.trapz  # numpy 1.x and 2.x
+# numpy 1.x has only trapz; 2.x renamed it trapezoid.
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import solve_dispersion
 
@@ -86,8 +87,8 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
         u, a = kinematics(height_m, period_s, depth_m, zk, -p)
         f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-        shear[i] = _trapz(f, z)
-        moment[i] = _trapz(f * (z + depth_m), z)
+        shear[i] = _trapezoid(f, z)
+        moment[i] = _trapezoid(f * (z + depth_m), z)
     i = int(np.argmax(np.abs(moment)))
     inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
     wavelength = 2 * np.pi / k
