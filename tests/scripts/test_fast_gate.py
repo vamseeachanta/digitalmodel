@@ -290,13 +290,17 @@ def test_groups_follow_the_extras_of_the_nightly_shards():
 
 
 def test_group_commands_install_the_extras_and_keep_files_together():
-    group = {"extras": ["cfd", "test"], "serial": False, "tests": ["tests/cfd.py"]}
+    tests = [f"tests/cfd_{i}.py" for i in range(fast_gate.SERIAL_MAX_FILES + 1)]
+    group = {"extras": ["cfd", "test"], "serial": False, "tests": tests}
     command = fast_gate.pytest_command(group, Path("junit.xml"), "logical", "pkg @ git+url")
     assert command[:10] == ["uv", "run", "--no-sources", "--extra", "cfd", "--extra", "test",
                             "--with", "pkg @ git+url", "python"]
     assert command[-4:] == ["-n", "logical", "--dist", "loadfile"]
     alone = fast_gate.pytest_command({**group, "serial": True}, Path("junit.xml"), "logical", "")
     assert alone[0] == sys.executable and "-n" not in alone
+    # A small group runs in one process: worker start-up costs more than it saves.
+    small = {**group, "tests": tests[:fast_gate.SERIAL_MAX_FILES]}
+    assert "-n" not in fast_gate.pytest_command(small, Path("junit.xml"), "logical", "")
 
 
 @pytest.mark.parametrize("codes,verdict", [
