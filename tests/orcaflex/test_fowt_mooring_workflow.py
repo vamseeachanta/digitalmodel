@@ -31,10 +31,10 @@ SUMMARY_JSON = (
 def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
     assert INPUT_YML.exists(), f"missing example input: {INPUT_YML}"
 
-    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
     page.parent.mkdir(parents=True)
     page.write_text(
-        "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+        "---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
@@ -56,7 +56,7 @@ def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
 
     result = cfg["fowt_mooring"]["result"]
     assert len(result["citations"]) == 1
-    assert result["citations"][0]["code_id"] == "DNV-RP-0360"
+    assert result["citations"][0]["code_id"] == "DNV-ST-0359"
     # Healthy feasibility screen: governing bend radius well above the MBR limit.
     assert result["passes"] is True
     assert result["governing_bend_radius_m"] == pytest.approx(136.554, abs=1e-2)

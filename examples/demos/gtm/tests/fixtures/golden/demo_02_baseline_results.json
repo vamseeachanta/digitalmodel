@@ -32,7 +32,7 @@
       "Pipe Size": "6\"",
       "OD (mm)": 168.3,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 8.51,
+      "Min WT (mm)": 8.68,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -56,7 +56,7 @@
       "Pipe Size": "8\"",
       "OD (mm)": 219.1,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 10.79,
+      "Min WT (mm)": 10.96,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -80,7 +80,7 @@
       "Pipe Size": "10\"",
       "OD (mm)": 273.1,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 13.19,
+      "Min WT (mm)": 13.41,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -104,7 +104,7 @@
       "Pipe Size": "12\"",
       "OD (mm)": 323.9,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 15.47,
+      "Min WT (mm)": 15.69,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -128,7 +128,7 @@
       "Pipe Size": "16\"",
       "OD (mm)": 406.4,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 19.14,
+      "Min WT (mm)": 19.48,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -152,7 +152,7 @@
       "Pipe Size": "20\"",
       "OD (mm)": 508.0,
       "Code": "DNV-ST-F101",
-      "Min WT (mm)": 23.65,
+      "Min WT (mm)": 24.04,
       "Governing Check": "Propagation Buckling",
       "Status": "PASS"
     },
@@ -187,12 +187,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.2389,
+      "max_utilisation": 0.2493,
       "checks": {
-        "pressure_containment": 0.0882,
-        "collapse": 0.0098,
-        "propagation_buckling": 0.2389,
-        "combined_loading": 0.0074
+        "pressure_containment": 0.0893,
+        "collapse": 0.1188,
+        "propagation_buckling": 0.2493,
+        "combined_loading": 0.0765
       }
     },
     {
@@ -208,12 +208,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.2389,
+      "max_utilisation": 0.2493,
       "checks": {
-        "pressure_containment": 0.1769,
-        "collapse": 0.0098,
-        "propagation_buckling": 0.2389,
-        "combined_loading": 0.0148
+        "pressure_containment": 0.179,
+        "collapse": 0.1188,
+        "propagation_buckling": 0.2493,
+        "combined_loading": 0.1534
       }
     },
     {
@@ -229,12 +229,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "pressure_containment",
-      "max_utilisation": 0.2656,
+      "max_utilisation": 0.2687,
       "checks": {
-        "pressure_containment": 0.2656,
-        "collapse": 0.0098,
-        "propagation_buckling": 0.2389,
-        "combined_loading": 0.0222
+        "pressure_containment": 0.2687,
+        "collapse": 0.1188,
+        "propagation_buckling": 0.2493,
+        "combined_loading": 0.2303
       }
     },
     {
@@ -250,12 +250,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "pressure_containment",
-      "max_utilisation": 0.3543,
+      "max_utilisation": 0.3584,
       "checks": {
-        "pressure_containment": 0.3543,
-        "collapse": 0.0098,
-        "propagation_buckling": 0.2389,
-        "combined_loading": 0.0297
+        "pressure_containment": 0.3584,
+        "collapse": 0.1188,
+        "propagation_buckling": 0.2493,
+        "combined_loading": 0.3072
       }
     },
     {
@@ -273,8 +273,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.217,
       "checks": {
-        "burst": 0.0842,
-        "collapse": 0.0855,
+        "burst": 0.0912,
+        "collapse": 0.0978,
         "propagation": 0.217
       }
     },
@@ -293,8 +293,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.217,
       "checks": {
-        "burst": 0.1688,
-        "collapse": 0.0855,
+        "burst": 0.1828,
+        "collapse": 0.0978,
         "propagation": 0.217
       }
     },
@@ -311,10 +311,10 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "burst",
-      "max_utilisation": 0.2535,
+      "max_utilisation": 0.2744,
       "checks": {
-        "burst": 0.2535,
-        "collapse": 0.0855,
+        "burst": 0.2744,
+        "collapse": 0.0978,
         "propagation": 0.217
       }
     },
@@ -331,10 +331,10 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "burst",
-      "max_utilisation": 0.3381,
+      "max_utilisation": 0.366,
       "checks": {
-        "burst": 0.3381,
-        "collapse": 0.0855,
+        "burst": 0.366,
+        "collapse": 0.0978,
         "propagation": 0.217
       }
     },
@@ -354,7 +354,7 @@
       "max_utilisation": 0.2582,
       "checks": {
         "hoop_stress": 0.0976,
-        "collapse": 0.0093,
+        "collapse": 0.0928,
         "propagation": 0.2582
       }
     },
@@ -374,7 +374,7 @@
       "max_utilisation": 0.2582,
       "checks": {
         "hoop_stress": 0.1956,
-        "collapse": 0.0093,
+        "collapse": 0.0928,
         "propagation": 0.2582
       }
     },
@@ -394,7 +394,7 @@
       "max_utilisation": 0.2937,
       "checks": {
         "hoop_stress": 0.2937,
-        "collapse": 0.0093,
+        "collapse": 0.0928,
         "propagation": 0.2582
       }
     },
@@ -414,7 +414,7 @@
       "max_utilisation": 0.3918,
       "checks": {
         "hoop_stress": 0.3918,
-        "collapse": 0.0093,
+        "collapse": 0.0928,
         "propagation": 0.2582
       }
     },
@@ -431,12 +431,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.3993,
+      "max_utilisation": 0.4166,
       "checks": {
-        "pressure_containment": 0.1098,
-        "collapse": 0.0181,
-        "propagation_buckling": 0.3993,
-        "combined_loading": 0.0137
+        "pressure_containment": 0.111,
+        "collapse": 0.1518,
+        "propagation_buckling": 0.4166,
+        "combined_loading": 0.0962
       }
     },
     {
@@ -452,12 +452,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.3993,
+      "max_utilisation": 0.4166,
       "checks": {
-        "pressure_containment": 0.2202,
-        "collapse": 0.0181,
-        "propagation_buckling": 0.3993,
-        "combined_loading": 0.0274
+        "pressure_containment": 0.2226,
+        "collapse": 0.1518,
+        "propagation_buckling": 0.4166,
+        "combined_loading": 0.1928
       }
     },
     {
@@ -473,12 +473,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.3993,
+      "max_utilisation": 0.4166,
       "checks": {
-        "pressure_containment": 0.3307,
-        "collapse": 0.0181,
-        "propagation_buckling": 0.3993,
-        "combined_loading": 0.0412
+        "pressure_containment": 0.3342,
+        "collapse": 0.1518,
+        "propagation_buckling": 0.4166,
+        "combined_loading": 0.2895
       }
     },
     {
@@ -494,12 +494,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "pressure_containment",
-      "max_utilisation": 0.4411,
+      "max_utilisation": 0.4458,
       "checks": {
-        "pressure_containment": 0.4411,
-        "collapse": 0.0181,
-        "propagation_buckling": 0.3993,
-        "combined_loading": 0.0549
+        "pressure_containment": 0.4458,
+        "collapse": 0.1518,
+        "propagation_buckling": 0.4166,
+        "combined_loading": 0.3861
       }
     },
     {
@@ -517,8 +517,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.3586,
       "checks": {
-        "burst": 0.1057,
-        "collapse": 0.1101,
+        "burst": 0.114,
+        "collapse": 0.1259,
         "propagation": 0.3586
       }
     },
@@ -537,8 +537,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.3586,
       "checks": {
-        "burst": 0.212,
-        "collapse": 0.1101,
+        "burst": 0.2286,
+        "collapse": 0.1259,
         "propagation": 0.3586
       }
     },
@@ -557,8 +557,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.3586,
       "checks": {
-        "burst": 0.3183,
-        "collapse": 0.1101,
+        "burst": 0.3432,
+        "collapse": 0.1259,
         "propagation": 0.3586
       }
     },
@@ -575,10 +575,10 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "burst",
-      "max_utilisation": 0.4246,
+      "max_utilisation": 0.4578,
       "checks": {
-        "burst": 0.4246,
-        "collapse": 0.1101,
+        "burst": 0.4578,
+        "collapse": 0.1259,
         "propagation": 0.3586
       }
     },
@@ -598,7 +598,7 @@
       "max_utilisation": 0.4227,
       "checks": {
         "hoop_stress": 0.1198,
-        "collapse": 0.0173,
+        "collapse": 0.1168,
         "propagation": 0.4227
       }
     },
@@ -618,7 +618,7 @@
       "max_utilisation": 0.4227,
       "checks": {
         "hoop_stress": 0.2402,
-        "collapse": 0.0173,
+        "collapse": 0.1168,
         "propagation": 0.4227
       }
     },
@@ -638,7 +638,7 @@
       "max_utilisation": 0.4227,
       "checks": {
         "hoop_stress": 0.3607,
-        "collapse": 0.0173,
+        "collapse": 0.1168,
         "propagation": 0.4227
       }
     },
@@ -658,7 +658,7 @@
       "max_utilisation": 0.4811,
       "checks": {
         "hoop_stress": 0.4811,
-        "collapse": 0.0173,
+        "collapse": 0.1168,
         "propagation": 0.4227
       }
     },
@@ -675,12 +675,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.6926,
+      "max_utilisation": 0.7227,
       "checks": {
-        "pressure_containment": 0.1385,
-        "collapse": 0.035,
-        "propagation_buckling": 0.6926,
-        "combined_loading": 0.0265
+        "pressure_containment": 0.14,
+        "collapse": 0.2147,
+        "propagation_buckling": 0.7227,
+        "combined_loading": 0.1273
       }
     },
     {
@@ -696,12 +696,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.6926,
+      "max_utilisation": 0.7227,
       "checks": {
-        "pressure_containment": 0.2778,
-        "collapse": 0.035,
-        "propagation_buckling": 0.6926,
-        "combined_loading": 0.0531
+        "pressure_containment": 0.2807,
+        "collapse": 0.2147,
+        "propagation_buckling": 0.7227,
+        "combined_loading": 0.2554
       }
     },
     {
@@ -717,12 +717,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.6926,
+      "max_utilisation": 0.7227,
       "checks": {
-        "pressure_containment": 0.417,
-        "collapse": 0.035,
-        "propagation_buckling": 0.6926,
-        "combined_loading": 0.0797
+        "pressure_containment": 0.4215,
+        "collapse": 0.2147,
+        "propagation_buckling": 0.7227,
+        "combined_loading": 0.3834
       }
     },
     {
@@ -738,12 +738,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.6926,
+      "max_utilisation": 0.7227,
       "checks": {
-        "pressure_containment": 0.5563,
-        "collapse": 0.035,
-        "propagation_buckling": 0.6926,
-        "combined_loading": 0.1063
+        "pressure_containment": 0.5622,
+        "collapse": 0.2147,
+        "propagation_buckling": 0.7227,
+        "combined_loading": 0.5114
       }
     },
     {
@@ -761,8 +761,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6085,
       "checks": {
-        "burst": 0.134,
-        "collapse": 0.1508,
+        "burst": 0.144,
+        "collapse": 0.1724,
         "propagation": 0.6085
       }
     },
@@ -781,8 +781,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6085,
       "checks": {
-        "burst": 0.2686,
-        "collapse": 0.1508,
+        "burst": 0.2888,
+        "collapse": 0.1724,
         "propagation": 0.6085
       }
     },
@@ -801,8 +801,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6085,
       "checks": {
-        "burst": 0.4033,
-        "collapse": 0.1508,
+        "burst": 0.4336,
+        "collapse": 0.1724,
         "propagation": 0.6085
       }
     },
@@ -821,8 +821,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6085,
       "checks": {
-        "burst": 0.538,
-        "collapse": 0.1508,
+        "burst": 0.5783,
+        "collapse": 0.1724,
         "propagation": 0.6085
       }
     },
@@ -842,7 +842,7 @@
       "max_utilisation": 0.7173,
       "checks": {
         "hoop_stress": 0.1493,
-        "collapse": 0.0334,
+        "collapse": 0.1556,
         "propagation": 0.7173
       }
     },
@@ -862,7 +862,7 @@
       "max_utilisation": 0.7173,
       "checks": {
         "hoop_stress": 0.2995,
-        "collapse": 0.0334,
+        "collapse": 0.1556,
         "propagation": 0.7173
       }
     },
@@ -882,7 +882,7 @@
       "max_utilisation": 0.7173,
       "checks": {
         "hoop_stress": 0.4496,
-        "collapse": 0.0334,
+        "collapse": 0.1556,
         "propagation": 0.7173
       }
     },
@@ -902,7 +902,7 @@
       "max_utilisation": 0.7173,
       "checks": {
         "hoop_stress": 0.5997,
-        "collapse": 0.0334,
+        "collapse": 0.1556,
         "propagation": 0.7173
       }
     },
@@ -919,12 +919,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.7162,
+      "max_utilisation": 0.7473,
       "checks": {
-        "pressure_containment": 0.1405,
-        "collapse": 0.0365,
-        "propagation_buckling": 0.7162,
-        "combined_loading": 0.0276
+        "pressure_containment": 0.1418,
+        "collapse": 0.2198,
+        "propagation_buckling": 0.7473,
+        "combined_loading": 0.1299
       }
     },
     {
@@ -940,12 +940,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.7162,
+      "max_utilisation": 0.7473,
       "checks": {
-        "pressure_containment": 0.2817,
-        "collapse": 0.0365,
-        "propagation_buckling": 0.7162,
-        "combined_loading": 0.0553
+        "pressure_containment": 0.2843,
+        "collapse": 0.2198,
+        "propagation_buckling": 0.7473,
+        "combined_loading": 0.2604
       }
     },
     {
@@ -961,12 +961,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.7162,
+      "max_utilisation": 0.7473,
       "checks": {
-        "pressure_containment": 0.4229,
-        "collapse": 0.0365,
-        "propagation_buckling": 0.7162,
-        "combined_loading": 0.083
+        "pressure_containment": 0.4268,
+        "collapse": 0.2198,
+        "propagation_buckling": 0.7473,
+        "combined_loading": 0.391
       }
     },
     {
@@ -982,12 +982,12 @@
       "water_depth_m": 500.0,
       "is_safe": true,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 0.7162,
+      "max_utilisation": 0.7473,
       "checks": {
-        "pressure_containment": 0.5641,
-        "collapse": 0.0365,
-        "propagation_buckling": 0.7162,
-        "combined_loading": 0.1107
+        "pressure_containment": 0.5693,
+        "collapse": 0.2198,
+        "propagation_buckling": 0.7473,
+        "combined_loading": 0.5216
       }
     },
     {
@@ -1005,8 +1005,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6432,
       "checks": {
-        "burst": 0.1373,
-        "collapse": 0.1565,
+        "burst": 0.1461,
+        "collapse": 0.1789,
         "propagation": 0.6432
       }
     },
@@ -1025,8 +1025,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6432,
       "checks": {
-        "burst": 0.2753,
-        "collapse": 0.1565,
+        "burst": 0.2929,
+        "collapse": 0.1789,
         "propagation": 0.6432
       }
     },
@@ -1045,8 +1045,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6432,
       "checks": {
-        "burst": 0.4133,
-        "collapse": 0.1565,
+        "burst": 0.4397,
+        "collapse": 0.1789,
         "propagation": 0.6432
       }
     },
@@ -1065,8 +1065,8 @@
       "governing_check": "propagation",
       "max_utilisation": 0.6432,
       "checks": {
-        "burst": 0.5513,
-        "collapse": 0.1565,
+        "burst": 0.5866,
+        "collapse": 0.1789,
         "propagation": 0.6432
       }
     },
@@ -1086,7 +1086,7 @@
       "max_utilisation": 0.7407,
       "checks": {
         "hoop_stress": 0.1514,
-        "collapse": 0.0348,
+        "collapse": 0.1588,
         "propagation": 0.7407
       }
     },
@@ -1106,7 +1106,7 @@
       "max_utilisation": 0.7407,
       "checks": {
         "hoop_stress": 0.3035,
-        "collapse": 0.0348,
+        "collapse": 0.1588,
         "propagation": 0.7407
       }
     },
@@ -1126,7 +1126,7 @@
       "max_utilisation": 0.7407,
       "checks": {
         "hoop_stress": 0.4556,
-        "collapse": 0.0348,
+        "collapse": 0.1588,
         "propagation": 0.7407
       }
     },
@@ -1146,7 +1146,7 @@
       "max_utilisation": 0.7407,
       "checks": {
         "hoop_stress": 0.6078,
-        "collapse": 0.0348,
+        "collapse": 0.1588,
         "propagation": 0.7407
       }
     },
@@ -1163,12 +1163,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 1.43,
+      "max_utilisation": 1.4922,
       "checks": {
-        "pressure_containment": 0.1873,
-        "collapse": 0.0633,
-        "propagation_buckling": 1.43,
-        "combined_loading": 0.0479
+        "pressure_containment": 0.1891,
+        "collapse": 0.4328,
+        "propagation_buckling": 1.4922,
+        "combined_loading": 0.2245
       }
     },
     {
@@ -1184,12 +1184,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 1.43,
+      "max_utilisation": 1.4922,
       "checks": {
-        "pressure_containment": 0.3756,
-        "collapse": 0.0633,
-        "propagation_buckling": 1.43,
-        "combined_loading": 0.0961
+        "pressure_containment": 0.3792,
+        "collapse": 0.4328,
+        "propagation_buckling": 1.4922,
+        "combined_loading": 0.4502
       }
     },
     {
@@ -1205,12 +1205,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 1.43,
+      "max_utilisation": 1.4922,
       "checks": {
-        "pressure_containment": 0.564,
-        "collapse": 0.0633,
-        "propagation_buckling": 1.43,
-        "combined_loading": 0.1442
+        "pressure_containment": 0.5693,
+        "collapse": 0.4328,
+        "propagation_buckling": 1.4922,
+        "combined_loading": 0.6759
       }
     },
     {
@@ -1226,12 +1226,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 1.43,
+      "max_utilisation": 1.4922,
       "checks": {
-        "pressure_containment": 0.7523,
-        "collapse": 0.0633,
-        "propagation_buckling": 1.43,
-        "combined_loading": 0.1923
+        "pressure_containment": 0.7594,
+        "collapse": 0.4328,
+        "propagation_buckling": 1.4922,
+        "combined_loading": 0.9016
       }
     },
     {
@@ -1249,8 +1249,8 @@
       "governing_check": "propagation",
       "max_utilisation": 1.2405,
       "checks": {
-        "burst": 0.183,
-        "collapse": 0.2621,
+        "burst": 0.1951,
+        "collapse": 0.2996,
         "propagation": 1.2405
       }
     },
@@ -1269,8 +1269,8 @@
       "governing_check": "propagation",
       "max_utilisation": 1.2405,
       "checks": {
-        "burst": 0.3669,
-        "collapse": 0.2621,
+        "burst": 0.3913,
+        "collapse": 0.2996,
         "propagation": 1.2405
       }
     },
@@ -1289,8 +1289,8 @@
       "governing_check": "propagation",
       "max_utilisation": 1.2405,
       "checks": {
-        "burst": 0.5508,
-        "collapse": 0.2621,
+        "burst": 0.5874,
+        "collapse": 0.2996,
         "propagation": 1.2405
       }
     },
@@ -1309,8 +1309,8 @@
       "governing_check": "propagation",
       "max_utilisation": 1.2405,
       "checks": {
-        "burst": 0.7347,
-        "collapse": 0.2621,
+        "burst": 0.7835,
+        "collapse": 0.2996,
         "propagation": 1.2405
       }
     },
@@ -1330,7 +1330,7 @@
       "max_utilisation": 1.4387,
       "checks": {
         "hoop_stress": 0.1996,
-        "collapse": 0.0605,
+        "collapse": 0.28,
         "propagation": 1.4387
       }
     },
@@ -1350,7 +1350,7 @@
       "max_utilisation": 1.4387,
       "checks": {
         "hoop_stress": 0.4002,
-        "collapse": 0.0605,
+        "collapse": 0.28,
         "propagation": 1.4387
       }
     },
@@ -1370,7 +1370,7 @@
       "max_utilisation": 1.4387,
       "checks": {
         "hoop_stress": 0.6008,
-        "collapse": 0.0605,
+        "collapse": 0.28,
         "propagation": 1.4387
       }
     },
@@ -1390,7 +1390,7 @@
       "max_utilisation": 1.4387,
       "checks": {
         "hoop_stress": 0.8015,
-        "collapse": 0.0605,
+        "collapse": 0.28,
         "propagation": 1.4387
       }
     },
@@ -1407,12 +1407,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 3.2683,
+      "max_utilisation": 3.4104,
       "checks": {
-        "pressure_containment": 0.2633,
-        "collapse": 0.0882,
-        "propagation_buckling": 3.2683,
-        "combined_loading": 0.0667
+        "pressure_containment": 0.2661,
+        "collapse": 1.1146,
+        "propagation_buckling": 3.4104,
+        "combined_loading": 0.555
       }
     },
     {
@@ -1428,12 +1428,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 3.2683,
+      "max_utilisation": 3.4104,
       "checks": {
-        "pressure_containment": 0.528,
-        "collapse": 0.0882,
-        "propagation_buckling": 3.2683,
-        "combined_loading": 0.1337
+        "pressure_containment": 0.5335,
+        "collapse": 1.1146,
+        "propagation_buckling": 3.4104,
+        "combined_loading": 1.1129
       }
     },
     {
@@ -1449,12 +1449,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 3.2683,
+      "max_utilisation": 3.4104,
       "checks": {
-        "pressure_containment": 0.7927,
-        "collapse": 0.0882,
-        "propagation_buckling": 3.2683,
-        "combined_loading": 0.2007
+        "pressure_containment": 0.801,
+        "collapse": 1.1146,
+        "propagation_buckling": 3.4104,
+        "combined_loading": 1.6708
       }
     },
     {
@@ -1470,12 +1470,12 @@
       "water_depth_m": 500.0,
       "is_safe": false,
       "governing_check": "propagation_buckling",
-      "max_utilisation": 3.2683,
+      "max_utilisation": 3.4104,
       "checks": {
-        "pressure_containment": 1.0573,
-        "collapse": 0.0882,
-        "propagation_buckling": 3.2683,
-        "combined_loading": 0.2677
+        "pressure_containment": 1.0684,
+        "collapse": 1.1146,
+        "propagation_buckling": 3.4104,
+        "combined_loading": 2.2287
       }
     },
     {
@@ -1493,8 +1493,8 @@
       "governing_check": "propagation",
       "max_utilisation": 2.6988,
       "checks": {
-        "burst": 0.2559,
-        "collapse": 0.5763,
+        "burst": 0.2746,
+        "collapse": 0.6586,
         "propagation": 2.6988
       }
     },
@@ -1513,8 +1513,8 @@
       "governing_check": "propagation",
       "max_utilisation": 2.6988,
       "checks": {
-        "burst": 0.5132,
-        "collapse": 0.5763,
+        "burst": 0.5507,
+        "collapse": 0.6586,
         "propagation": 2.6988
       }
     },
@@ -1533,8 +1533,8 @@
       "governing_check": "propagation",
       "max_utilisation": 2.6988,
       "checks": {
-        "burst": 0.7705,
-        "collapse": 0.5763,
+        "burst": 0.8268,
+        "collapse": 0.6586,
         "propagation": 2.6988
       }
     },
@@ -1553,8 +1553,8 @@
       "governing_check": "propagation",
       "max_utilisation": 2.6988,
       "checks": {
-        "burst": 1.0278,
-        "collapse": 0.5763,
+        "burst": 1.1029,
+        "collapse": 0.6586,
         "propagation": 2.6988
       }
     },
@@ -1574,7 +1574,7 @@
       "max_utilisation": 3.1811,
       "checks": {
         "hoop_stress": 0.2778,
-        "collapse": 0.0842,
+        "collapse": 0.6982,
         "propagation": 3.1811
       }
     },
@@ -1594,7 +1594,7 @@
       "max_utilisation": 3.1811,
       "checks": {
         "hoop_stress": 0.557,
-        "collapse": 0.0842,
+        "collapse": 0.6982,
         "propagation": 3.1811
       }
     },
@@ -1614,7 +1614,7 @@
       "max_utilisation": 3.1811,
       "checks": {
         "hoop_stress": 0.8363,
-        "collapse": 0.0842,
+        "collapse": 0.6982,
         "propagation": 3.1811
       }
     },
@@ -1634,7 +1634,7 @@
       "max_utilisation": 3.1811,
       "checks": {
         "hoop_stress": 1.1155,
-        "collapse": 0.0842,
+        "collapse": 0.6982,
         "propagation": 3.1811
       }
     }
@@ -1642,17 +1642,17 @@
   "lifecycle_phases": {
     "6\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 0.9145208556552575,
+        "Installation (empty)": 0.9177519198588939,
         "Installation (water-filled)": 0.9144904154797401,
-        "Hydrotest": 0.3542940780610111,
-        "Operation": 0.45784641878961585,
-        "Shutdown": 0.2389405048092193
+        "Hydrotest": 0.35842667763289787,
+        "Operation": 0.5120304143717364,
+        "Shutdown": 0.2493337868725377
       },
       "API RP 1111": {
         "Installation (empty)": 0.21698548892206931,
         "Installation (water-filled)": 0.21698548892206931,
-        "Hydrotest": 0.33809684092123177,
-        "Operation": 0.25346299547857587,
+        "Hydrotest": 0.36603289755937923,
+        "Operation": 0.27440597908667663,
         "Shutdown": 0.21698548892206931
       },
       "PD 8010-2": {
@@ -1665,16 +1665,16 @@
     },
     "8\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 0.49344255734151315,
+        "Installation (empty)": 0.5027261582645804,
         "Installation (water-filled)": 0.49324908146368546,
-        "Hydrotest": 0.441065555677723,
-        "Operation": 0.3992700660567265,
-        "Shutdown": 0.3992700660567265
+        "Hydrotest": 0.44584942362232366,
+        "Operation": 0.4166372613729022,
+        "Shutdown": 0.4166372613729022
       },
       "API RP 1111": {
         "Installation (empty)": 0.35861820731780086,
         "Installation (water-filled)": 0.35861820731780086,
-        "Hydrotest": 0.42458781245185134,
+        "Hydrotest": 0.4577665913675629,
         "Operation": 0.35861820731780086,
         "Shutdown": 0.35861820731780086
       },
@@ -1688,11 +1688,11 @@
     },
     "10\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 0.6925722050913097,
-        "Installation (water-filled)": 0.6925722050913097,
-        "Hydrotest": 0.6925722050913097,
-        "Operation": 0.6925722050913097,
-        "Shutdown": 0.6925722050913097
+        "Installation (empty)": 0.7226972702512567,
+        "Installation (water-filled)": 0.7226972702512567,
+        "Hydrotest": 0.7226972702512567,
+        "Operation": 0.7226972702512567,
+        "Shutdown": 0.7226972702512567
       },
       "API RP 1111": {
         "Installation (empty)": 0.6085029800124838,
@@ -1711,11 +1711,11 @@
     },
     "12\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 0.7161864480339707,
-        "Installation (water-filled)": 0.7161864480339707,
-        "Hydrotest": 0.7161864480339707,
-        "Operation": 0.7161864480339707,
-        "Shutdown": 0.7161864480339707
+        "Installation (empty)": 0.747338670509965,
+        "Installation (water-filled)": 0.747338670509965,
+        "Hydrotest": 0.747338670509965,
+        "Operation": 0.747338670509965,
+        "Shutdown": 0.747338670509965
       },
       "API RP 1111": {
         "Installation (empty)": 0.6431766376465753,
@@ -1734,11 +1734,11 @@
     },
     "16\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 1.4300252521469965,
-        "Installation (water-filled)": 1.4300252521469965,
-        "Hydrotest": 1.4300252521469965,
-        "Operation": 1.4300252521469965,
-        "Shutdown": 1.4300252521469965
+        "Installation (empty)": 1.492227580777292,
+        "Installation (water-filled)": 1.492227580777292,
+        "Hydrotest": 1.492227580777292,
+        "Operation": 1.492227580777292,
+        "Shutdown": 1.492227580777292
       },
       "API RP 1111": {
         "Installation (empty)": 1.2405225125890549,
@@ -1757,11 +1757,11 @@
     },
     "20\"": {
       "DNV-ST-F101": {
-        "Installation (empty)": 3.2682862621245024,
-        "Installation (water-filled)": 3.2682862621245024,
-        "Hydrotest": 3.2682862621245024,
-        "Operation": 3.2682862621245024,
-        "Shutdown": 3.2682862621245024
+        "Installation (empty)": 3.4104480986580366,
+        "Installation (water-filled)": 3.4104480986580366,
+        "Hydrotest": 3.4104480986580366,
+        "Operation": 3.4104480986580366,
+        "Shutdown": 3.4104480986580366
       },
       "API RP 1111": {
         "Installation (empty)": 2.6987554885416425,
@@ -1781,71 +1781,71 @@
   },
   "min_wall_thickness": {
     "6\"": {
-      "DNV-ST-F101": 8.51,
+      "DNV-ST-F101": 8.68,
       "API RP 1111": 7.62,
       "PD 8010-2": 8.57
     },
     "8\"": {
-      "DNV-ST-F101": 10.79,
+      "DNV-ST-F101": 10.96,
       "API RP 1111": 9.9,
       "PD 8010-2": 10.9
     },
     "10\"": {
-      "DNV-ST-F101": 13.19,
+      "DNV-ST-F101": 13.41,
       "API RP 1111": 12.3,
       "PD 8010-2": 13.3
     },
     "12\"": {
-      "DNV-ST-F101": 15.47,
+      "DNV-ST-F101": 15.69,
       "API RP 1111": 14.58,
       "PD 8010-2": 15.58
     },
     "16\"": {
-      "DNV-ST-F101": 19.14,
+      "DNV-ST-F101": 19.48,
       "API RP 1111": 18.31,
       "PD 8010-2": 19.31
     },
     "20\"": {
-      "DNV-ST-F101": 23.65,
+      "DNV-ST-F101": 24.04,
       "API RP 1111": 22.87,
       "PD 8010-2": 23.87
     }
   },
   "weight_penalty": {
     "6\"": {
-      "delta_kg_m": 3.55,
-      "delta_pct": 12.4,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 3.96,
+      "delta_pct": 13.9,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     },
     "8\"": {
-      "delta_kg_m": 4.9,
-      "delta_pct": 10.1,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 5.17,
+      "delta_pct": 10.7,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     },
     "10\"": {
-      "delta_kg_m": 6.12,
-      "delta_pct": 8.1,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 6.79,
+      "delta_pct": 9.1,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     },
     "12\"": {
-      "delta_kg_m": 7.26,
-      "delta_pct": 6.9,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 8.06,
+      "delta_pct": 7.6,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     },
     "16\"": {
-      "delta_kg_m": 9.11,
-      "delta_pct": 5.5,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 10.63,
+      "delta_pct": 6.4,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     },
     "20\"": {
-      "delta_kg_m": 11.4,
-      "delta_pct": 4.4,
-      "most_conservative": "PD 8010-2",
+      "delta_kg_m": 13.29,
+      "delta_pct": 5.1,
+      "most_conservative": "DNV-ST-F101",
       "least_conservative": "API RP 1111"
     }
   }
