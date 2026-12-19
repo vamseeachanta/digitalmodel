@@ -357,7 +357,24 @@ def propagation_pressure(
     -------
     float
         Propagation-buckling pressure [pressure].
+
+    Raises
+    ------
+    ValueError
+        If ``diameter``, ``t``, ``f_y`` or ``alpha_fab`` is not finite and
+        positive, or the wall fills the section (``diameter <= 2 t``). The
+        message starts with the name of the input. These are domain checks on
+        the formula, not limits taken from DNV-OS-F101 or DNV-ST-F101.
+
+    Examples
+    --------
+    Worked case of issue #5057 in metres and MPa (D 0.3239 m, t 15.900 mm,
+    fy 450 MPa, seamless):
+
+    >>> round(propagation_pressure(0.3239, 0.0159, 450.0, 1.0), 3)
+    8.409
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
     return 35.0 * f_y * alpha_fab * (t / diameter) ** 2.5
 
 
