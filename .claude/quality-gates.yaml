@@ -30,6 +30,7 @@ gates:
     test_roots:
       [
         "tests/asset_integrity/",
+        "tests/corrosion_allowance/",
         "tests/engineering_validation/",
         "tests/materials/",
         "tests/process_piping/",
@@ -47,7 +48,7 @@ gates:
         "tests/test_wall_thickness_parametric.py",
         "tests/test_wall_thickness_phases.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/asset_integrity/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/asset_integrity/ tests/corrosion_allowance/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
@@ -435,8 +436,9 @@ gates:
         "tests/test_sections.py",
         "tests/test_spectral_fatigue.py",
         "tests/test_spectral_fatigue_validation.py",
+        "tests/wind/",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py tests/wind/ -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
