@@ -139,11 +139,16 @@ class WaveSpectrumParams(BaseModel):
 
     @property
     def tz(self) -> float:
-        """Zero-crossing period estimate (s). Tz ≈ Tp / 1.2859 for gamma=3.3."""
-        if self.spectrum_type == WaveSpectrumType.PIERSON_MOSKOWITZ:
-            return self.tp / 1.408
-        # JONSWAP approximation
-        return self.tp / (1.0 + 0.0336 * self.gamma - 0.185 / (1.9 + self.gamma))
+        """Zero-crossing period Tz = sqrt(m0/m2) of the selected shape (s), Hz moments.
+
+        PM and ISSC share the shape in ``spectral_density``: Tp*(5*pi/4)**(-1/4).
+        JONSWAP integrates its full shape (digitalmodel._jonswap).
+        """
+        from digitalmodel._jonswap import PM_TZ_TO_TP, zero_crossing_to_peak_period
+
+        if self.spectrum_type in (WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.ISSC):
+            return self.tp * PM_TZ_TO_TP
+        return self.tp * zero_crossing_to_peak_period(self.gamma)
 
     def spectral_density(self, f: np.ndarray) -> np.ndarray:
         """Compute spectral density S(f) (m^2/Hz).
