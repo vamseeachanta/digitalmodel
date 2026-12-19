@@ -464,7 +464,7 @@ class TestSpanFatigueDamage:
 
 
 # ---------------------------------------------------------------------------
-# Allowable Span Length tests (F105 Sec 4.2 Level 1)
+# Allowable Span Length tests (F105 2006 Sec 2.3)
 # ---------------------------------------------------------------------------
 
 class TestSpanAllowableLength:
@@ -477,15 +477,12 @@ class TestSpanAllowableLength:
         calc = SpanAllowableLength(ref_input, submerged_weight_N_m=850.0)
         assert calc.max_span_m() < 50.0
 
-    def test_heavier_pipe_shorter_span(self, below_onset_input):
-        """Heavier submerged weight → shorter allowable span (static criterion).
-
-        Uses low velocity so the static deflection criterion governs over the
-        frequency onset criterion (freq limit is > 30 m at Uc=0.1 m/s).
-        """
+    def test_heavier_pipe_shorter_scour_span(self, below_onset_input):
+        """Submerged weight shortens the expected scour span, not the VIV screens."""
         calc_light = SpanAllowableLength(below_onset_input, submerged_weight_N_m=500.0)
         calc_heavy = SpanAllowableLength(below_onset_input, submerged_weight_N_m=1500.0)
-        assert calc_heavy.max_span_m() < calc_light.max_span_m()
+        assert calc_heavy.expected_scour_span_m() < calc_light.expected_scour_span_m()
+        assert calc_heavy.max_span_m() == calc_light.max_span_m()
 
     def test_stiffer_pipe_longer_span(self, ref_input):
         """Higher E → longer allowable span."""
@@ -525,6 +522,7 @@ class TestFreespanVIVFatigue:
             "Ur_onset_CF", "il_viv_onset", "cf_viv_onset", "il_A_over_D",
             "cf_A_over_D", "il_stress_mpa", "cf_stress_mpa", "damage_per_year",
             "fatigue_life_years", "allowable_span_m", "span_length_m", "span_utilization",
+            "allowable_span_criterion", "wave_fatigue_check_required",
         }
         assert result["fn_IL_hz"] == pytest.approx(0.42, rel=0.15)
 

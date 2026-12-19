@@ -63,9 +63,9 @@ def test_headline_rule_selects_smallest_passing_standard_wall():
 
     # With the corrected DNV collapse solver (see
     # tests/test_wall_thickness_collapse_solver.py) and per-check load
-    # premises, the collapse-governed minimum is 14.91 mm; SCH 60 (14.27)
-    # just misses and SCH 80 (17.475 mm / 0.688 in) is the first passing
-    # standard wall. DNV collapse governs (U≈0.63).
+    # premises, the collapse-governed minimum is 17.10 mm on the minimum wall
+    # t1 (#5141), and SCH 80 (17.475 mm / 0.688 in) is the first passing
+    # standard wall. DNV collapse governs (U = 0.93).
     with_arrestors = payload["selection"]["with_arrestors"]
     selected_wall = with_arrestors["selected_standard_wall_mm"]
     assert selected_wall == pytest.approx(17.475, abs=0.01)

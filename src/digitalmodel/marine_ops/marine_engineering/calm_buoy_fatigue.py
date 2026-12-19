@@ -7,7 +7,7 @@ histories exported from OrcaFlex.
 Implements:
     - OrcaFlex CSV/XLSX tension reader (per mooring line)
     - Rainflow cycle counting per ASTM E1049
-    - S-N curves per API RP 2SK (chain and wire rope in seawater + CP)
+    - Chain and wire rope S-N constants of unestablished source (see below)
     - Miner's rule accumulated damage
     - Scatter diagram weighting (Hs/Tp bins)
     - Fatigue life and inspection interval output
@@ -68,16 +68,19 @@ class SNcurve:
         return self.K / (stress_range ** self.m)
 
 
-# API RP 2SK S-N curves (stud-link chain, seawater with cathodic protection)
+# The source of these two curves is not established (#5101). They were labelled
+# "API RP 2SK", but API RP 2SK (2005) 6.2.1 gives tension-ratio curves and neither
+# pair is in its Table 3. For 84 mm studless chain at 65 MPa the chain curve gives
+# 2.6 times the DNVGL-OS-E301 life. For design use
+# digitalmodel.mooring_fatigue.curves.
 CHAIN_SN_SEAWATER: SNcurve = SNcurve(
-    name="API RP 2SK Chain Seawater+CP",
+    name="Chain, source not established",
     K=1.57e11,
     m=3.0,
 )
 
-# API RP 2SK S-N curve for wire rope (seawater)
 WIRE_ROPE_SN_SEAWATER: SNcurve = SNcurve(
-    name="API RP 2SK Wire Rope Seawater",
+    name="Wire rope, source not established",
     K=1.0e11,
     m=4.0,
 )
@@ -510,8 +513,8 @@ def compute_fatigue_life(
     Args:
         tension_csv: Path or file-like object containing OrcaFlex tension
             export (CSV format).  Pass None when using scatter mode.
-        sn_curve: S-N curve to apply (use CHAIN_SN_SEAWATER or
-            WIRE_ROPE_SN_SEAWATER for API RP 2SK).
+        sn_curve: S-N curve to apply. The source of CHAIN_SN_SEAWATER and
+            WIRE_ROPE_SN_SEAWATER is not established.
         design_life_years: Target design life in years (default 25).
         inspection_interval_safety_factor: Safety factor on fatigue life
             for inspection interval (default 3.0).
