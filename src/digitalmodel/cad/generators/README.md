@@ -23,9 +23,9 @@ standard tables work without it.
 |---|---|---|
 | `weld_neck_flange` | od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bolt_circle, n_bolts, bolt_hole_d, bore, raised_face_d, raised_face_h | face on z = 0, hub to +z |
 | `plate_flange` | od, bore (0 = blind), thickness, bolt_circle, n_bolts, bolt_hole_d | base on z = 0 |
-| `hex_nut` | across_flats, thickness, thread_d, chamfer_d (30 deg, both faces) | base on z = 0 |
-| `hex_bolt` | d, length, head_across_flats, head_height, chamfer_d (30 deg, head top) | head on z in [0, head_height], shank to -z |
-| `stud_bolt` | d, length | base on z = 0 |
+| `hex_nut` | across_flats, thickness, thread_d, chamfer_d and chamfer_angle (corner chamfer, both faces), csk_d and csk_angle (bore countersink, both faces) | base on z = 0 |
+| `hex_bolt` | d, length, head_across_flats, head_height, chamfer_d and chamfer_angle (head top), tip_chamfer (45 deg) | head on z in [0, head_height], shank to -z |
+| `stud_bolt` | d, length, chamfer (45 deg, both ends) | base on z = 0 |
 | `washer` | inner_d, outer_d, thickness | base on z = 0 |
 | `pin` | d, length, chamfer, head_d, head_h | base on z = 0 |
 | `stepped_hub` | sections [(diameter, length), ...], bore | base on z = 0 |
@@ -57,6 +57,9 @@ calculation, and pass them in.
 
 - Threads are not modelled. A nut bore and a bolt shank use the nominal diameter.
 - Weld neck hubs are straight cones, with no weld bevel and no face serration.
+- Corner chamfers have no closed-form volume. `expected_volume` integrates the area of the
+  hexagon and disc intersection over the chamfer height (Simpson's rule, 2,000 intervals).
+- Not modelled: washer faces under bolt heads and nuts, and nuts chamfered on one face only.
 - Padeye proportions follow common practice. They are geometry only and are not a
   strength design.
 

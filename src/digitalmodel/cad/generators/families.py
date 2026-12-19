@@ -118,12 +118,13 @@ def _hexagon(b, across_flats, height):
     return b.extrude(b.RegularPolygon(across_flats / 2, 6, major_radius=False), amount=height)
 
 
-def _chamfer_body(b, across_flats, height, chamfer_d, ends):
-    """Solid of revolution that trims hexagon corners with a 30 deg chamfer cone starting at
-    diameter ``chamfer_d`` on the bottom (ends 'b'), top ('t') or both ('bt') faces."""
+def _chamfer_body(b, across_flats, height, chamfer_d, ends, angle=30.0):
+    """Solid of revolution that trims hexagon corners with a chamfer cone starting at diameter
+    ``chamfer_d`` on the bottom ('b'), top ('t') or both ('bt') faces; ``angle`` is measured
+    from the face (30 deg is usual)."""
     rc = across_flats / math.sqrt(3) * 1.001  # just past the corners
     r0 = chamfer_d / 2
-    zc = (rc - r0) * math.tan(math.radians(30))
+    zc = (rc - r0) * math.tan(math.radians(angle))
     pts = [(0.0, 0.0)]
     pts += [(r0, 0.0), (rc, zc)] if "b" in ends else [(rc, 0.0)]
     pts += [(rc, height - zc), (r0, height)] if "t" in ends else [(rc, height)]
@@ -141,10 +142,11 @@ def _hex_area_in_disk(af, r):
     return math.pi * r * r - 6 * (r * r * math.acos(a / r) - a * math.sqrt(r * r - a * a))
 
 
-def _chamfer_loss(af, chamfer_d, n=2000):
-    """Volume a 30 deg chamfer removes at one end of a hexagon prism (Simpson's rule in z)."""
+def _chamfer_loss(af, chamfer_d, angle=30.0, n=2000):
+    """Volume a corner chamfer removes at one end of a hexagon prism (Simpson's rule in z)."""
     rc, r0 = af / math.sqrt(3), chamfer_d / 2
-    zc = (rc - r0) * math.tan(math.radians(30))
+    t = math.tan(math.radians(angle))
+    zc = (rc - r0) * t
     if zc <= 0:
         return 0.0
     full = math.sqrt(3) / 2 * af * af
@@ -152,24 +154,52 @@ def _chamfer_loss(af, chamfer_d, n=2000):
     tot = 0.0
     for i in range(n + 1):
         z = i * h
-        f = full - _hex_area_in_disk(af, r0 + z / math.tan(math.radians(30)))
+        f = full - _hex_area_in_disk(af, r0 + z / t)
         tot += f * (1 if i in (0, n) else 4 if i % 2 else 2)
     return tot * h / 3
 
 
-def hex_nut(across_flats, thickness, thread_d, chamfer_d=None):
-    """Hex nut without thread: hexagon prism with a bore of the thread diameter. With
-    ``chamfer_d`` both faces get the usual 30 deg corner chamfer starting at that diameter."""
+def _cone_ring_loss(r_big, r_small, semi_angle_deg):
+    """Material removed by a conical countersink (or a 45 deg-type end chamfer) from a solid
+    of radius r_small up to r_big: the ring between a frustum and the inner cylinder."""
+    h = (r_big - r_small) / math.tan(math.radians(semi_angle_deg))
+    return math.pi * h / 3 * (r_big ** 2 + r_big * r_small + r_small ** 2) - math.pi * r_small ** 2 * h
+
+
+def _end_chamfer_loss(r, c):
+    """Material a 45 deg chamfer of size c removes from the end of a cylinder of radius r:
+    cylinder r x c minus the frustum r -> r - c."""
+    return math.pi * r * r * c - math.pi * c / 3 * (r * r + r * (r - c) + (r - c) ** 2)
+
+
+def hex_nut(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
+    """Hex nut without thread: hexagon prism with a bore of the thread diameter.
+
+    ``chamfer_d``: corner chamfer on both faces starting at that diameter, ``chamfer_angle``
+    from the face. ``csk_d``: countersink of the bore on both faces, ``csk_angle`` included angle.
+    """
     b = _b3d()
     part = _hexagon(b, across_flats, thickness)
     if chamfer_d:
-        part = part & _chamfer_body(b, across_flats, thickness, chamfer_d, "bt")
-    return part - b.Cylinder(thread_d / 2, thickness, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+        part = part & _chamfer_body(b, across_flats, thickness, chamfer_d, "bt", chamfer_angle)
+    r = thread_d / 2
+    pts = [(0.0, 0.0)]
+    if csk_d:
+        hc = (csk_d / 2 - r) / math.tan(math.radians(csk_angle / 2))
+        pts += [(csk_d / 2, 0.0), (r, hc), (r, thickness - hc), (csk_d / 2, thickness)]
+    else:
+        pts += [(r, 0.0), (r, thickness)]
+    pts += [(0.0, thickness)]
+    return part - _revolve_profile(b, pts)
 
 
-def hex_nut_volume(across_flats, thickness, thread_d, chamfer_d=None):
+def hex_nut_volume(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
     v = (math.sqrt(3) / 2 * across_flats ** 2 - math.pi / 4 * thread_d ** 2) * thickness
-    return v - (2 * _chamfer_loss(across_flats, chamfer_d) if chamfer_d else 0.0)
+    if chamfer_d:
+        v -= 2 * _chamfer_loss(across_flats, chamfer_d, chamfer_angle)
+    if csk_d:
+        v -= 2 * _cone_ring_loss(csk_d / 2, thread_d / 2, csk_angle / 2)
+    return v
 
 
 def asme_heavy_hex_nut(size, unit="mm", chamfer_d=None):
@@ -181,30 +211,37 @@ def asme_heavy_hex_nut(size, unit="mm", chamfer_d=None):
     return hex_nut(d["across_flats"], d["thickness"], d["thread_d"], chamfer_d)
 
 
-def hex_bolt(d, length, head_across_flats, head_height, chamfer_d=None):
+def hex_bolt(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_angle=30.0, tip_chamfer=0.0):
     """Hex head bolt: head on z in [0, head_height], plain shank of diameter d below to z = -length.
-    ``chamfer_d`` puts a 30 deg corner chamfer on the top of the head."""
+    ``chamfer_d`` puts a corner chamfer (``chamfer_angle`` from the face) on the top of the head;
+    ``tip_chamfer`` is a 45 deg chamfer of that radial size on the shank end."""
     b = _b3d()
     head = _hexagon(b, head_across_flats, head_height)
     if chamfer_d:
-        head = head & _chamfer_body(b, head_across_flats, head_height, chamfer_d, "t")
-    shank = b.Cylinder(d / 2, length, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MAX))
+        head = head & _chamfer_body(b, head_across_flats, head_height, chamfer_d, "t", chamfer_angle)
+    r, c = d / 2, tip_chamfer
+    pts = [(0.0, 0.0), (r, 0.0), (r, -length + c), (r - c, -length), (0.0, -length)]
+    shank = _revolve_profile(b, [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]])
     return head + shank
 
 
-def hex_bolt_volume(d, length, head_across_flats, head_height, chamfer_d=None):
+def hex_bolt_volume(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_angle=30.0, tip_chamfer=0.0):
     v = math.sqrt(3) / 2 * head_across_flats ** 2 * head_height + math.pi / 4 * d ** 2 * length
-    return v - (_chamfer_loss(head_across_flats, chamfer_d) if chamfer_d else 0.0)
+    if chamfer_d:
+        v -= _chamfer_loss(head_across_flats, chamfer_d, chamfer_angle)
+    if tip_chamfer:
+        v -= _end_chamfer_loss(d / 2, tip_chamfer)
+    return v
 
 
-def stud_bolt(d, length):
-    """Fully threaded stud bolt as a plain cylinder of the nominal diameter."""
-    b = _b3d()
-    return b.Cylinder(d / 2, length, align=(b.Align.CENTER, b.Align.CENTER, b.Align.MIN))
+def stud_bolt(d, length, chamfer=0.0):
+    """Fully threaded stud bolt as a plain cylinder of the nominal diameter, optional 45 deg
+    end chamfers."""
+    return pin(d, length, chamfer)
 
 
-def stud_bolt_volume(d, length):
-    return math.pi / 4 * d ** 2 * length
+def stud_bolt_volume(d, length, chamfer=0.0):
+    return pin_volume(d, length, chamfer)
 
 
 def washer(inner_d, outer_d, thickness):

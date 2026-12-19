@@ -142,3 +142,20 @@ def test_chamfered_fastener_volume_matches_integral(family, params):
     solid = generate(family, **params)
     assert solid.is_valid
     assert solid.volume == pytest.approx(v, rel=1e-6)
+
+
+def test_countersink_and_tip_chamfer_hand_values():
+    """Nut 40 AF x 20, bore 24, 90 deg countersink to 30 at both faces: depth h = (15 - 12) / tan 45 = 3,
+    loss per face = pi*3/3*(225 + 180 + 144) - pi*144*3 = 549 pi - 432 pi = 117 pi.
+    Bolt d 20, 2 mm 45 deg tip chamfer: loss = pi*100*2 - pi*2/3*(100 + 80 + 64) = (200 - 488/3) pi."""
+    plain = (math.sqrt(3) / 2 * 1600 - math.pi * 144) * 20
+    nut = dict(across_flats=40, thickness=20, thread_d=24, csk_d=30, csk_angle=90)
+    assert expected_volume("hex_nut", **nut) == pytest.approx(plain - 2 * 117 * math.pi, rel=1e-12)
+    bolt = dict(d=20, length=80, head_across_flats=30, head_height=13, tip_chamfer=2)
+    hand = math.sqrt(3) / 2 * 900 * 13 + math.pi * 100 * 80 - (200 - 488 / 3) * math.pi
+    assert expected_volume("hex_bolt", **bolt) == pytest.approx(hand, rel=1e-12)
+    pytest.importorskip("build123d")
+    from digitalmodel.cad.generators import generate
+
+    assert generate("hex_nut", **nut).volume == pytest.approx(plain - 2 * 117 * math.pi, rel=1e-6)
+    assert generate("hex_bolt", **bolt).volume == pytest.approx(hand, rel=1e-6)
