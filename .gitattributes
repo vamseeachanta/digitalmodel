@@ -175,3 +175,6 @@ tests/data_systems/fixtures/gebco_2025/* text eol=lf
 # Preserve the frozen migration manifest and raw historical evidence bytes.
 atlases/legacy-evidence/manifest.json text eol=lf
 atlases/legacy-evidence/blobs/* binary
+
+# Solver bundles must survive a Linux to Windows checkout byte-for-byte.
+/queue/** -text

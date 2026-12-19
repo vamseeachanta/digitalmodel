@@ -683,3 +683,11 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
 !/docs/reports/
+
+# Runtime state of the solver queue (docs/solver/README.md)
+/queue/.stage-*/
+/queue/.poll.lock
+/queue/quarantine/
+/queue/runs/
+/queue/logs/
+/queue/inbox/.stage-*/

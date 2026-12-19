@@ -3,10 +3,11 @@
 Issue: https://github.com/vamseeachanta/workspace-hub/issues/3839
 Plan:  workspace-hub ``docs/plans/2026-09-11-issue-3839-rainflow-divergence.md``
 
-Seven cycle-counting implementations exist in this repository. Three of them
-extract a maximum stress range **below** the signal's peak-to-valley span.
-Fatigue damage scales as range cubed, so those three understate damage — the
-non-conservative direction.
+Seven cycle-counting entry points exist in this repository. Four of them once
+extracted a maximum stress range **below** the signal's peak-to-valley span, and
+four lost peaks held over several equal samples. Fatigue damage scales as range
+cubed, so both understate damage — the non-conservative direction. The five
+in-house paths now share ``digitalmodel.structural.rainflow_cycles``.
 
 This module supplies three things:
 
@@ -14,12 +15,11 @@ This module supplies three things:
    independently of any test framework (:func:`check_counting_contract`,
    :func:`assert_counting_contract`, :func:`assert_exact_distribution`).
 2. **The registry** — every counting path, its entry point, its declared
-   residual policy, its recorded verdict, and the damage entry points bound to
-   it (:data:`COUNTING_PATHS`).
+   residual policy, its recorded verdict, and the damage entry points still on
+   hold (:data:`COUNTING_PATHS`).
 3. **The refusal** — :func:`refuse_damage_calculation`, called from the damage
-   entry points of the non-conforming paths so that a failing path cannot be
-   used to produce a damage or fatigue-life number while consolidation is
-   deferred to the successor issue.
+   entry points whose use of the cycles is not yet verified, so that they cannot
+   produce a damage or fatigue-life number.
 
 Scope limitation, stated rather than implied: the contract is scoped to this
 project's declared convention, not to a standard. ASTM E1049-85(2023) is
@@ -99,7 +99,7 @@ class ContractViolation(AssertionError):
 
 
 class NonConservativeCountingError(RuntimeError):
-    """Damage calculation refused: the bound counting path understates range."""
+    """Damage calculation refused: the route is not verified as conservative."""
 
 
 @dataclass(frozen=True)
@@ -393,29 +393,14 @@ def assert_exact_distribution(
 def refuse_damage_calculation(path_key: str, entry_point: str) -> NoReturn:
     """Refuse fatigue damage on a route with an outstanding qualification hold.
 
-    Counting remains available for diagnostics. The OrcaFlex design-life routes
-    require a separate duration-scaling check. The other held routes understate
-    stress ranges and therefore fatigue damage.
+    Counting remains available for diagnostics. The reason for each hold is the
+    path's ``damage_hold``.
     """
-    path = COUNTING_PATHS.get(path_key)
-    if path_key == "sigproc_astm":
-        raise NonConservativeCountingError(
-            f"{entry_point} refuses to compute fatigue damage. The {path_key} "
-            f"counter conforms, but design-life duration scaling on this route "
-            f"still requires verification. Issue #{ISSUE_NUMBER}: {ISSUE_URL}"
-        )
-    shortfall = path.note if path is not None else ""
     raise NonConservativeCountingError(
-        f"{entry_point} refuses to compute fatigue damage.\n"
-        f"It is bound to cycle-counting path '{path_key}', which extracts a "
-        f"maximum stress range below the signal's peak-to-valley span. Fatigue "
-        f"damage scales as range cubed, so the resulting damage is understated "
-        f"— the non-conservative direction.\n"
-        f"{shortfall}\n"
-        f"Issue #{ISSUE_NUMBER}: {ISSUE_URL}\n"
-        f"Cycle counting through this path remains available for diagnostic use. "
-        f"For damage, use a path that satisfies digitalmodel.fatigue."
-        f"counting_contract: pylife_4pt, pypi_rainflow or fapps_counter."
+        f"{entry_point} refuses to compute fatigue damage. The '{path_key}' "
+        f"counter conforms to the counting contract, but "
+        f"{COUNTING_PATHS[path_key].damage_hold} "
+        f"Issue #{ISSUE_NUMBER}: {ISSUE_URL}"
     )
 
 
@@ -532,6 +517,8 @@ class CountingPath:
     damage_entry_points
         Callables that turn this path's cycles into a damage or fatigue-life
         number and currently refuse calculation.
+    damage_hold
+        Why those callables refuse; empty when none do.
     """
 
     key: str
@@ -542,6 +529,7 @@ class CountingPath:
     adapter: Callable[[Any], CycleCount]
     implementations: tuple[str, ...] = ()
     damage_entry_points: tuple[str, ...] = ()
+    damage_hold: str = ""
     note: str = ""
 
     def count(self, signal: Any) -> CycleCount:
@@ -598,6 +586,7 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.solvers.orcaflex.time_trace_processor:"
             "OrcaFlexTimeTraceProcessor._analyze_single_trace",
         ),
+        damage_hold="design-life duration scaling on this route is not verified.",
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
@@ -605,7 +594,7 @@ _PATHS: tuple[CountingPath, ...] = (
         module="digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue",
         entry_point="RainflowFatigue.count_cycles",
         residual_policy=ResidualPolicy.RETAIN,
-        contract_status="non-conservative",
+        contract_status="conforming",
         adapter=_adapt_calm_buoy,
         implementations=(
             "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
@@ -619,45 +608,28 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
             "ScatterDiagramFatigue.compute",
         ),
-        note=(
-            "calm_buoy_fatigue.py:262-270 makes the three-point comparison "
-            "correctly, which is why its failure is milder and differently "
-            "shaped. Two lines are wrong: :267 `stack.pop(-2)` discards the "
-            "SECOND point of the counted pair where ASTM rule 2 discards the "
-            "first, and :268 `break` exits the loop instead of re-checking the "
-            "shortened stack. Controlled pair changing only those two: the sine "
-            "goes 50.0 -> 100.0 and the ASTM fixture 7.0/3.5 -> 9.0/4.0. This "
-            "path therefore diverges in COUNT as well as range on the ASTM "
-            "fixture, unlike the other six."
+        damage_hold=(
+            "the damage of one tension history is reported as design-life damage "
+            "without scaling by its duration, and the chain and wire curves do "
+            "not state whether their range is a tension (kN) or a stress (MPa)."
         ),
+        note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
         key="fapps_counting",
         module="digitalmodel.structural.fatigue_apps.rainflow_counting",
         entry_point="RainflowCounter.process_time_series",
         residual_policy=ResidualPolicy.RETAIN,
-        contract_status="non-conservative",
+        contract_status="conforming",
         adapter=_adapt_fapps_counting,
         implementations=(
             "digitalmodel.structural.fatigue_apps.rainflow_counting:"
             "RainflowCounter.rainflow_counting_astm",
         ),
-        damage_entry_points=(
-            "digitalmodel.structural.fatigue_apps.rainflow_counting:"
-            "RainflowCounter.process_batch",
-        ),
         note=(
-            "No in-process damage consumer exists: no module in src/, tests/, "
-            "docs/ or scripts/ imports this class. Its hand-off to damage is by "
-            "file — `process_batch` is the documented Module 2 step whose "
-            "`*_cycles.csv` output feeds the Module 3 damage calculator "
-            "(fatigue_apps/INPUT_FILE_STRUCTURE.md:77,116,275) — so the refusal "
-            "is placed there. Mechanism: rainflow_counting.py:154-163 extracts "
-            "only when the stack holds four or more points and breaks otherwise, "
-            "so ASTM rule 2 never fires, the start point is never shed, and the "
-            "full-cycle rule discards a reversal ASTM retains. Same defect shape "
-            "as struct_fatigue, where a controlled pair confirms it; the two "
-            "report identical maxima. Measured shortfall: 169.556 of 177.1224."
+            "Uses the shared structural rainflow kernel. Its hand-off to damage "
+            "is by file: `process_batch` writes the `*_cycles.csv` tables that "
+            "the Module 3 damage calculator reads."
         ),
     ),
     CountingPath(
@@ -677,6 +649,7 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.structural.fatigue_apps.rainflow_counter:rainflow_count",
         ),
         note=(
+            "Uses the shared structural rainflow kernel. "
             "Aggregates on a range key rounded to six decimals, so the emitted "
             "maximum can differ from the span by up to 5e-7; DEFAULT_RTOL admits "
             "that and nothing larger."
@@ -687,7 +660,7 @@ _PATHS: tuple[CountingPath, ...] = (
         module="digitalmodel.structural.fatigue.rainflow",
         entry_point="RainflowCounter.count_cycles",
         residual_policy=ResidualPolicy.RETAIN,
-        contract_status="non-conservative",
+        contract_status="conforming",
         adapter=_adapt_struct_fatigue,
         implementations=(
             "digitalmodel.structural.fatigue.rainflow:RainflowCounter.count_cycles",
@@ -695,27 +668,14 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.structural.fatigue.rainflow:RainflowCounter._rainflow_with_means",
             "digitalmodel.structural.fatigue.rainflow:RainflowCounter."
             "extract_cycles_with_means",
-            "digitalmodel.structural.fatigue.rainflow:_rainflow_counting_numba",
             "digitalmodel.structural.fatigue.rainflow:rainflow_count",
             "digitalmodel.structural.fatigue.rainflow:rainflow_with_means",
             "digitalmodel.structural.fatigue.analysis:"
             "FatigueAnalysisEngine._setup_rainflow_counter",
         ),
-        damage_entry_points=(
-            "digitalmodel.structural.fatigue.analysis:"
-            "FatigueAnalysisEngine.analyze_time_series",
-            "digitalmodel.structural.fatigue.analysis:quick_time_domain_analysis",
-            "digitalmodel.structural.fatigue:quick_fatigue_analysis",
-        ),
         note=(
-            "`_rainflow_counting_numba` (rainflow.py:183-196) extracts only when "
-            "stack_size >= 4 and breaks otherwise, so ASTM rule 2 never fires, "
-            "the start point is never shed, and rule 3 discards BOTH points of a "
-            "pair where rule 2 was due — throwing away a reversal ASTM retains. "
-            "Controlled pair on broadband, changing only that branch: 169.556 -> "
-            "177.1224, total counts unchanged at 1370.0, and the signal's global "
-            "valley goes from discarded to retained. Measured shortfall: 169.556 "
-            "of a 177.1224 span."
+            "Uses the shared structural rainflow kernel. Cycles of similar range "
+            "are merged by default at the largest range of each group."
         ),
     ),
 )
@@ -743,14 +703,29 @@ def _residual_dominated() -> np.ndarray:
     )
 
 
-#: The four deterministic signals the contract is applied over. The broadband
-#: case is the one nothing in the existing suite tested; every failing
-#: implementation passes the narrow-band case.
+def _clipped_sine() -> np.ndarray:
+    """Flat-topped: every peak and valley is held over several equal samples."""
+    return np.clip(
+        50.0 * np.sin(np.linspace(0.0, 10 * 2 * np.pi, 640, endpoint=False)), -30, 30
+    )
+
+
+def _quantised_random() -> np.ndarray:
+    """Coarse recording resolution: many neighbouring samples are equal."""
+    return np.round(np.random.default_rng(20261218).normal(0.0, 2.0, 4096))
+
+
+#: The deterministic signals the contract is applied over. The broadband case is
+#: the one nothing in the suite tested before #3839. The last two hold peaks
+#: over equal samples, as clipped or coarsely recorded data does; a reversal
+#: search that compares only neighbouring samples loses those peaks completely.
 CONTRACT_SIGNALS: Mapping[str, np.ndarray] = {
     "astm_example": np.array([-2, 1, -3, 5, -1, 3, -4, 4, -2], dtype=float),
     "narrow_band_sine": _narrow_band_sine(),
     "broadband_random": _broadband_random(),
     "residual_dominated": _residual_dominated(),
+    "clipped_sine": _clipped_sine(),
+    "quantised_random": _quantised_random(),
 }
 
 

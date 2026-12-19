@@ -217,13 +217,16 @@ def test_invalid_wall_readings_rejected(wall):
         builder.local_loss_limit_wall(frame, component(), 1.0, 1000.0)
 
 
-def test_missing_readings_do_not_create_false_flaw_rows():
-    """A missing synthetic background reading leaves the two-row hand case."""
+def test_missing_readings_are_not_treated_as_sound_wall():
+    """An unmeasured cell raises ffs.unmeasured_cells in the engine (#3279 A03).
+
+    The projection therefore refuses the grid instead of evaluating a limit
+    wall that silently excludes the missing reading.
+    """
     frame = grid()
     frame.iloc[0, 0] = math.nan
-    actual = builder.local_loss_limit_wall(frame, component(), 1.0, 1000.0)
-    expected = builder.local_loss_limit_wall(grid(), component(), 1.0, 1000.0)
-    assert actual == expected
+    with pytest.raises(ValueError, match="disagrees with the engine"):
+        builder.local_loss_limit_wall(frame, component(), 1.0, 1000.0)
 
 
 @pytest.mark.parametrize("dtype", ["int64", "float32"])

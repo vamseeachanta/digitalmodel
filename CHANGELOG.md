@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current profile. `operations_generic.yml` holds generic Gulf of Mexico inputs.
   `envelope.py` and the operability atlas are unchanged.
 
+- ffs (#4944): the API 579-1 router returns a `routing_basis` and sends a single
+  pit or an isolated pair to Part 5 citing Para. 6.2.5.1(f). Pitting Level 2
+  reports `pit_couples` (spacing, diameters, depths, ligament) beside the
+  unchanged equivalent-LTA result; the pit-couple RSF is not implemented. Every
+  result and report with pits carries a required crack surface examination.
+
 - fatigue (#4922): **results change.** The mooring-chain worked example uses the
   DNVGL-OS-E301 studless curve a_D = 6.0e10 instead of 1.55e15, so its damage is
   25,833 times higher and the example now fails its check.

@@ -50,11 +50,19 @@ from .measurement_sufficiency import MeasurementSufficiency
 from .pitting import (
     assess_pitting_level2_equivalent_lta,
     characterize_pit_field,
+    crack_examination_action,
+    pit_couple_data,
     screen_pitting_level1,
 )
 from .screening_report import finite_number
 
 GridLike = Union[pd.DataFrame, np.ndarray, str, Path]
+
+# Component types whose geometry the Phase-1 chain models: a cylindrical shell
+# (t_min per B31.4/B31.8 or ASME VIII UG-27(c)(1), Part 4/5 cylindrical
+# Folias factor).  Other types are rejected, not given pipe calculations
+# under another label (#3279 A10).
+SUPPORTED_COMPONENT_TYPES = frozenset({"pipe", "cylindrical_shell"})
 
 
 @dataclass
@@ -69,9 +77,11 @@ class FFSComponent:
     smys_psi: Optional[float] = None
     # Omission is absent evidence; supply zero explicitly to assume no corrosion.
     corrosion_rate_in_per_yr: Optional[float] = None
-    fca_in: float = 0.0  # future corrosion allowance
+    fca_in: float = 0.0  # future corrosion allowance, deducted from the grid
     rsf_a: float = 0.90  # allowable remaining strength factor
-    component_type: str = "pipe"
+    component_type: str = "pipe"  # one of SUPPORTED_COMPONENT_TYPES
+    # Required for ASME_VIII_DIV1 (allowable stress at design temperature).
+    allowable_stress_psi: Optional[float] = None
 
 
 @dataclass
@@ -104,11 +114,22 @@ class FFSAssessmentResult:
     # all-clear so existing constructors are unaffected; any raised flag has
     # already turned ``verdict`` into ESCALATE.
     applicability: Applicability = field(default_factory=Applicability)
+    # Actions still open whatever the verdict (e.g. crack examination at pits).
+    required_actions: list = field(default_factory=list)
 
     @property
     def passes(self) -> bool:
-        """True when the component is fit-for-service without re-rating."""
-        return self.verdict in ("ACCEPT", "MONITOR")
+        """True when the component is fit-for-service without re-rating.
+
+        Clearance also requires the measurement-sufficiency evaluation to be
+        ``SUFFICIENT`` and no withheld criterion in
+        ``details["clearance_withheld"]``: an ACCEPT/MONITOR verdict with
+        TAKE_MORE or ESCALATE sufficiency is provisional, not a clearance
+        (#3279 A11).
+        """
+        return (self.verdict in ("ACCEPT", "MONITOR")
+                and self.sufficiency_status == "SUFFICIENT"
+                and not self.details.get("clearance_withheld"))
 
     def to_dict(self) -> dict:
         """JSON-serialisable summary (for lookup tables / query layers)."""
@@ -137,6 +158,13 @@ class FFSAssessmentResult:
             # Added only when raised so the indexed 16-key surface (#1066)
             # is unchanged for every in-range assessment.
             payload["applicability"] = self.applicability.to_dict()
+        basis = self.details.get("router", {}).get("routing_basis", {})
+        if basis.get("reference"):
+            # Like the two keys above: present only when there is a paragraph
+            # basis (single pit or isolated pair) or an open action to report.
+            payload["routing_basis"] = basis
+        if self.required_actions:
+            payload["required_actions"] = self.required_actions
         for key, value in payload.items():
             if isinstance(value, float) and math.isnan(value):
                 payload[key] = None
@@ -165,7 +193,18 @@ def assess_component(
             required to establish physical pitch from a single-row grid.
         repair_context: optional composite-repair screening context. Used only
             for REPAIR verdicts.
+
+    The future corrosion allowance ``component.fca_in`` is deducted from every
+    reading before the Level 1 wall screen and the Level 2 strength
+    assessment; a ligament consumed by the FCA is not evaluated (#3279 A09).
     """
+    component_type = str(component.component_type).strip().lower()
+    if component_type not in SUPPORTED_COMPONENT_TYPES:
+        raise ValueError(
+            f"component_type {component.component_type!r} is not supported by the "
+            f"cylindrical-shell FFS chain; choose from {sorted(SUPPORTED_COMPONENT_TYPES)}."
+        )
+    fca = finite_number({"fca_in": component.fca_in}, "fca_in", positive=False)
     df = _to_grid_df(grid, input_units)
     if row_spacing_in is not None:
         row_spacing_in = finite_number({"row_spacing_in": row_spacing_in}, "row_spacing_in")
@@ -182,21 +221,37 @@ def assess_component(
         nominal_od_in=component.nominal_od_in,
         design_pressure_psi=component.design_pressure_psi,
         smys_psi=component.smys_psi,
+        allowable_stress_psi=component.allowable_stress_psi,
     )
     t_min = screener.t_min()
     t_mm = GridParser.min_thickness(df)
     t_am = GridParser.mean_thickness(df)
-    l1 = screener.evaluate(t_mm)
+    net_mm = t_mm - fca
+    consumed = net_mm <= 0 or math.isclose(t_mm, fca, rel_tol=1e-9)
+    if not math.isfinite(t_mm):
+        # No measured cell: the wall screen is not evaluated (the decision
+        # raises ffs.wall_not_evaluated for the non-finite wall).
+        l1 = {"verdict": "NOT_EVALUATED", "t_min_in": t_min, "t_mm_in": t_mm,
+              "margin_in": float("nan"), "design_code": screener._code}
+    elif consumed:
+        l1 = {"verdict": "FAIL_LEVEL_1", "t_min_in": t_min, "t_mm_in": 0.0,
+              "margin_in": -t_min, "design_code": screener._code}
+    else:
+        l1 = screener.evaluate(net_mm)
+    l1 = {**l1, "fca_in": fca, "t_measured_min_in": t_mm}
 
-    pit_char = None
+    # Pits are characterized on every route: an isolated pit assessed under
+    # Part 5 needs the same crack examination as a pit field.
+    pit_char = characterize_pit_field(
+        df, component.nominal_wt_in, row_spacing_in=row_spacing_in,
+    )
+    has_pits = (atype == "PITTING"
+                or FFSRouter.pitting_morphology(pit_char)["sharp_pits"])
     if atype == "PITTING":
         # API 579-1 Part 6 (tracer): characterize the pit field, apply the
         # conservative closed-form Level 1 screen on top of the code t_min
         # check, and bound Level 2 by an equivalent LTA run through the
         # validated Part 5 engine (see assessment/pitting.py for the basis).
-        pit_char = characterize_pit_field(
-            df, component.nominal_wt_in, row_spacing_in=row_spacing_in,
-        )
         pit_l1 = screen_pitting_level1(
             pit_char, t_min_in=t_min, fca_in=component.fca_in
         )
@@ -211,6 +266,12 @@ def assess_component(
             rsf_a=component.rsf_a,
             fca_in=component.fca_in,
         )
+    elif consumed:
+        note = "FCA consumes the minimum measured ligament; strength is not evaluated."
+        l2 = {"verdict": "NOT_EVALUATED", "rsf": float("nan"), "rsf_a": component.rsf_a,
+              "t_am_in": t_am - fca, "t_mm_in": 0.0, "assessment_type": atype,
+              "folias_factor": float("nan"),
+              "applicability": flagged("ffs.consumed_ligament", note)}
     else:
         l2 = Level2Engine(
             assessment_type=atype,
@@ -219,16 +280,12 @@ def assess_component(
             t_min_in=t_min,
             rsf_a=component.rsf_a,
             row_spacing_in=row_spacing_in,
-        ).evaluate(df)
+        ).evaluate(df - fca)  # future wall basis (#3279 A09)
 
     # Applicability flags raised by the Level 2 engine (Folias lambda cap);
     # any flag makes the decision ESCALATE instead of a numeric verdict.
+    # The Level 2 engine raises ffs.row_spacing_assumed for a single LML row.
     applicability = merge(l1.get("applicability"), l2.get("applicability"))
-    if atype == "LML" and len(df) == 1 and row_spacing_in is None:
-        applicability = merge(applicability, flagged(
-            "ffs.row_spacing_assumed",
-            "A single axial index does not establish physical pitch; supply row_spacing_in.",
-        ))
 
     decision = FFSDecision.decide(
         level1_verdict=l1["verdict"],
@@ -258,9 +315,21 @@ def assess_component(
     # single source: the decision layer's MAWP_r (API 579-1 §2.4.2.2, #1273)
     _rr = decision.get("rerated_mawp_psi")
     rerated = float(_rr) if _rr is not None else float("nan")
-    level_reached = (0 if l2["verdict"] == "NOT_EVALUATED"
+    strength_evaluated = l2["verdict"] != "NOT_EVALUATED" or math.isfinite(rsf)
+    level_reached = (0 if not strength_evaluated
                      else 1 if l1["verdict"] == "ACCEPT" else 2)
+    clearance_withheld = (
+        [] if str(sufficiency.status) == "SUFFICIENT"
+        else [f"Measurement sufficiency is {sufficiency.status}; resolve the listed "
+              "field actions before component clearance."]
+    )
+    clearance_withheld += [str(note) for note in (l2.get("not_evaluated") or {}).values()]
 
+    crack_action = crack_examination_action(pit_char) if has_pits else None
+    required_actions = [crack_action] if crack_action else []
+    # The report renders from the decision, so both travel with it.
+    decision["required_actions"] = required_actions
+    decision["routing_basis"] = route["routing_basis"]
     result = FFSAssessmentResult(
         component_id=component.component_id,
         assessment_type=atype,
@@ -269,7 +338,7 @@ def assess_component(
         t_min_in=float(t_min),
         t_measured_min_in=float(t_mm),
         t_measured_avg_in=float(t_am),
-        fca_in=component.fca_in,
+        fca_in=fca,
         rsf=rsf,
         rsf_a=component.rsf_a,
         folias_factor=float(folias),
@@ -282,17 +351,21 @@ def assess_component(
         level2=l2,
         decision=decision,
         applicability=applicability,
+        required_actions=required_actions,
         details={
             "router": route,
             "design_code": component.design_code,
+            "component_type": component_type,
+            "clearance_withheld": clearance_withheld,
             **(
                 {
                     "pitting_characterization": pit_char.to_dict(),
                     "assessment_basis": l2.get("assessment_basis"),
                 }
-                if pit_char is not None
+                if atype == "PITTING"
                 else {}
             ),
+            **({"pit_couples": pit_couple_data(pit_char)} if has_pits else {}),
         },
     )
     params = CompositeRepairParameters()

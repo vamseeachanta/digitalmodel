@@ -77,6 +77,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     shear_distribution_factor_f2,
     wave_bending_moment,
     wave_coefficient,
+    wave_length_applicable,
 )
 
 G_M_S2 = 9.81  # m/s^2 (tonnes-force -> kN)
@@ -190,6 +191,8 @@ class HydroStation:
                 f"station at x={self.x_m}: drafts_m/areas_m2 must be equal-"
                 "length lists with at least 2 points"
             )
+        if not np.all(np.isfinite((self.x_m, *self.drafts_m, *self.areas_m2))):
+            raise ValueError(f"station at x={self.x_m}: values must be finite")
         if any(b <= a for a, b in zip(self.drafts_m, self.drafts_m[1:])):
             raise ValueError(f"station at x={self.x_m}: drafts_m must ascend")
 
@@ -330,7 +333,7 @@ class FrameUtilization:
     bending_moment_t_m: float
     bending_allowable_t_m: float | None
     bending_utilization: float | None
-    status: str  # pass / fail / no-allowable
+    status: str  # pass / fail / no-allowable (shear or bending has no limit)
 
 
 @dataclass(frozen=True)
@@ -355,6 +358,7 @@ class WaveLoads:
     shear_positive_t: tuple[float, ...]  # +Fwv(x), >= 0
     shear_negative_t: tuple[float, ...]  # -Fwv(x), <= 0
     applicability_note: str
+    length_applicable: bool  # False outside the UR S11 range (90-500 m)
 
 
 @dataclass(frozen=True)
@@ -389,7 +393,7 @@ class TotalFrameUtilization:
     bending_allowable_sagging_t_m: float | None
     bending_utilization: float | None
     governing_bending: str          # hogging / sagging
-    status: str                     # pass / fail / no-allowable
+    status: str                     # pass / fail / no-allowable (as above)
 
 
 @dataclass(frozen=True)
@@ -748,6 +752,30 @@ def still_water_sf_bm(
 # --------------------------------------------------------------------------- #
 # Utilisation vs allowables at frames
 # --------------------------------------------------------------------------- #
+def assessment_grid(
+    result: StillWaterResult, *curves: AllowableCurve | None
+) -> list[tuple[str, float]]:
+    """Every station and allowable knot on the hull, as ``(name, x)`` frames.
+
+    Demand and allowable are both linear between these points, so the largest
+    utilisation on the hull occurs at one of them. Reporting frames alone can
+    miss it.
+    """
+    first, last = result.x_m[0], result.x_m[-1]
+    positions = set(result.x_m)
+    for curve in curves:
+        if curve is not None:
+            positions.update(x for x in curve.x_m if first <= x <= last)
+    return [(f"x={x:g} m", x) for x in sorted(positions)]
+
+
+def _row_status(utilizations: Sequence[float | None], limit: float) -> str:
+    """A failed check governs; a check without an allowable cannot pass."""
+    if any(u is not None and not u <= limit for u in utilizations):
+        return "fail"
+    return "no-allowable" if None in utilizations else "pass"
+
+
 def utilization_at_frames(
     result: StillWaterResult,
     frames: list[tuple[str, float]],
@@ -770,11 +798,7 @@ def utilization_at_frames(
         bm_allow = allowable_bm.limit_for(xf, bm_f) if allowable_bm else None
         sf_util = abs(sf_f) / sf_allow if sf_allow else None
         bm_util = abs(bm_f) / bm_allow if bm_allow else None
-        utils = [u for u in (sf_util, bm_util) if u is not None]
-        if not utils:
-            status = "no-allowable"
-        else:
-            status = "pass" if max(utils) <= utilization_limit else "fail"
+        status = _row_status((sf_util, bm_util), utilization_limit)
         rows.append(
             FrameUtilization(
                 frame=name, x_m=float(xf),
@@ -815,8 +839,10 @@ def rule_wave_loads(
     x = np.asarray(x, dtype=float)
     span = float(x[-1] - x[0])
     length = span if length_m is None else float(length_m)
-    if length <= 0.0 or beam_m <= 0.0:
-        raise ValueError("length_m and beam_m must be positive")
+    if not all(isfinite(v) and v > 0.0 for v in (length, beam_m, block_coefficient)):
+        raise ValueError(
+            "length_m, beam_m and block_coefficient must be finite and positive"
+        )
     cb = rule_block_coefficient(block_coefficient)
     c = wave_coefficient(length)
     if length < 90.0:
@@ -854,6 +880,7 @@ def rule_wave_loads(
         shear_positive_t=tuple(float(v) for v in sf_base * f1 / G_M_S2),
         shear_negative_t=tuple(float(v) for v in -sf_base * f2 / G_M_S2),
         applicability_note=note,
+        length_applicable=wave_length_applicable(length),
     )
 
 
@@ -935,12 +962,7 @@ def total_utilization_at_frames(
             allowable_bm_total,
         )
 
-        utils = [u for u in (sf_util, bm_util) if u is not None]
-        if not utils:
-            status = "no-allowable"
-        else:
-            status = "pass" if max(utils) <= utilization_limit else "fail"
-
+        status = _row_status((sf_util, bm_util), utilization_limit)
         rows.append(
             TotalFrameUtilization(
                 frame=name, x_m=float(xf),
@@ -986,9 +1008,19 @@ def total_utilization_at_frames(
 def section_properties(
     elements: list[SectionElement], depth_m: float | None = None
 ) -> dict:
-    """Neutral axis, inertia and deck/keel section moduli of a midship section."""
+    """Neutral axis, inertia and deck/keel section moduli of a midship section.
+
+    ``depth_m`` is the height of the deck extreme fibre above the keel and must
+    be given: the highest element centroid is below it and would overstate the
+    deck modulus. An element centred above ``depth_m`` raises that fibre.
+    """
     if not elements:
         raise ValueError("section needs at least one element")
+    if depth_m is None or not isfinite(depth_m) or depth_m <= 0.0:
+        raise ValueError(
+            "section depth_m is required, finite and positive (height of the "
+            "deck extreme fibre above the keel)"
+        )
     area = sum(e.area_m2 for e in elements)
     if area <= 0.0:
         raise ValueError("section area must be positive")
@@ -996,7 +1028,7 @@ def section_properties(
     inertia = sum(
         e.i_self_m4 + e.area_m2 * (e.z_m - z_na) ** 2 for e in elements
     )
-    z_top = depth_m if depth_m is not None else max(e.z_m for e in elements)
+    z_top = max(depth_m, *(e.z_m for e in elements))
     if z_top <= z_na or z_na <= 0.0:
         raise ValueError(
             "neutral axis outside (keel, depth) — check element z_m values"
