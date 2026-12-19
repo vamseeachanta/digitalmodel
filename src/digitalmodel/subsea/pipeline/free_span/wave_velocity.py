@@ -173,10 +173,50 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     Returns
     -------
     ndarray
-        Wave numbers k [1/m].
+        Wave numbers k [1/m], same shape as ``omega``.
+
+    Raises
+    ------
+    ValueError
+        Names the input that is out of range: ``omega`` empty, not finite
+        or not > 0; ``depth`` not finite or not > 0; ``tol`` not finite or
+        not > 0; ``max_iter`` not an integer >= 0. These are domain checks
+        on the calculation (k and L are undefined at omega = 0 or h <= 0),
+        not limits taken from DNV-RP-C205 or DNV-RP-F105.
+
+    Examples
+    --------
+    Worked case of issue #5056 (T 10 s, h 50 m):
+
+    >>> k = solve_dispersion(np.array([2.0 * math.pi / 10.0]), 50.0)
+    >>> round(float(k[0]), 6), round(float(2.0 * math.pi / k[0]), 2)
+    (0.041541, 151.25)
     """
+    try:
+        omega = np.asarray(omega, dtype=float)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"omega must be real angular frequencies [rad/s], got {omega!r}"
+        ) from None
+    if omega.size == 0:
+        raise ValueError("omega must contain at least one frequency, got an empty array")
+    if not np.all(np.isfinite(omega)) or np.any(omega <= 0.0):
+        raise ValueError(
+            f"omega must be finite and > 0 rad/s, got {omega.tolist()!r}"
+        )
+    for name, value in (("depth", depth), ("tol", tol)):
+        if (isinstance(value, (bool, np.bool_))
+                or not isinstance(value, (int, float, np.integer, np.floating))):
+            raise ValueError(f"{name} must be a real number, got {value!r}")
+        number = float(value)
+        if not math.isfinite(number) or number <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if (isinstance(max_iter, (bool, np.bool_))
+            or not isinstance(max_iter, (int, np.integer)) or max_iter < 0):
+        raise ValueError(f"max_iter must be an integer >= 0, got {max_iter!r}")
+
     g = _G
-    h = depth
+    h = float(depth)
 
     # Deep-water initial guess
     k = omega**2 / g
