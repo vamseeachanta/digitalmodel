@@ -15,6 +15,10 @@ References:
 
 import math
 
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+
+RHO_SEAWATER_T_M3 = 1.025  # t/m³
+
 # IMO IS Code 2008 intact stability thresholds
 IMO_AREA_30_MIN = 0.055  # m·rad — area under GZ to 30°
 IMO_AREA_40_MIN = 0.09  # m·rad — area under GZ to 40°
@@ -29,11 +33,15 @@ def interpolate_gz(
     gz_values: list[float],
     target_deg: float,
 ) -> float:
-    """Linearly interpolate GZ at a target angle from tabulated data."""
-    if target_deg <= angles_deg[0]:
-        return gz_values[0]
-    if target_deg >= angles_deg[-1]:
-        return gz_values[-1]
+    """Linearly interpolate GZ at a target angle from tabulated data.
+
+    Raises ValueError for an angle outside the table; GZ is not extrapolated.
+    """
+    if not angles_deg[0] <= target_deg <= angles_deg[-1]:
+        raise ValueError(
+            f"target_deg={target_deg} is outside the GZ curve "
+            f"({angles_deg[0]} to {angles_deg[-1]} deg)"
+        )
 
     for i in range(len(angles_deg) - 1):
         if angles_deg[i] <= target_deg <= angles_deg[i + 1]:
@@ -91,11 +99,26 @@ def check_imo_intact_stability(
 ) -> dict:
     """Check all 6 IMO IS Code 2008 intact stability criteria.
 
-    Returns dict with overall_pass and per-criterion results.
+    Returns dict with overall_pass and per-criterion results. A criterion
+    whose angle lies beyond the end of the curve has ``value`` None,
+    ``pass`` False and ``status`` "not_evaluated".
+
+    Raises ValueError unless the curve is finite, starts at 0 degrees and has
+    increasing angles, one GZ value for each.
     """
+    if len(angles_deg) != len(gz_values) or len(angles_deg) < 2:
+        raise ValueError("angles_deg and gz_values need equal lengths of at least 2")
+    for angle, gz in zip(angles_deg, gz_values):
+        finite(angles_deg=angle, gz_values=gz)
+    if angles_deg[0] != 0 or any(b <= a for a, b in zip(angles_deg, angles_deg[1:])):
+        raise ValueError("angles_deg must start at 0 and increase")
+    finite(gm_m=gm_m)
+
     area_30 = gz_area_under_curve(angles_deg, gz_values, 30.0)
     area_40 = gz_area_under_curve(angles_deg, gz_values, 40.0)
-    gz_at_30 = interpolate_gz(angles_deg, gz_values, 30.0)
+    reaches_30 = angles_deg[-1] >= 30.0
+    reaches_40 = angles_deg[-1] >= 40.0
+    gz_at_30 = interpolate_gz(angles_deg, gz_values, 30.0) if reaches_30 else 0.0
     max_gz_angle = angle_of_max_gz(angles_deg, gz_values)
 
     criteria = [
@@ -143,6 +166,19 @@ def check_imo_intact_stability(
         },
     ]
 
+    reached = {
+        "Area under GZ to 30°": reaches_30,
+        "Area under GZ to 40°": reaches_40,
+        "Area 30° to 40°": reaches_40,
+        "GZ at 30°": reaches_30,
+    }
+    for criterion in criteria:
+        if reached.get(criterion["name"], True):
+            criterion["status"] = "pass" if criterion["pass"] else "fail"
+        else:
+            criterion.update(value=None, status="not_evaluated")
+            criterion["pass"] = False
+
     return {
         "overall_pass": all(c["pass"] for c in criteria),
         "criteria": criteria,
@@ -167,6 +203,8 @@ def lost_buoyancy_sinkage(
         raise ValueError(
             f"permeability must be 0.0-1.0, got {permeability}"
         )
+    non_negative(compartment_volume_m3=compartment_volume_m3)
+    positive(waterplane_area_m2=waterplane_area_m2)
     return permeability * compartment_volume_m3 / waterplane_area_m2
 
 
@@ -174,9 +212,17 @@ def flooded_gm(
     intact_gm_m: float,
     lost_waterplane_inertia_m4: float,
     displacement_tonnes: float,
+    water_density_t_m3: float = RHO_SEAWATER_T_M3,
 ) -> float:
     """GM after flooding — accounts for lost waterplane inertia.
 
-    GM_damaged = GM_intact - I_lost / displacement
+    GM_damaged = GM_intact - I_lost / V, with V = displacement / density,
+    because BM = I / V. The rise of KB from sinkage is not included.
     """
-    return intact_gm_m - lost_waterplane_inertia_m4 / displacement_tonnes
+    finite(intact_gm_m=intact_gm_m)
+    non_negative(lost_waterplane_inertia_m4=lost_waterplane_inertia_m4)
+    positive(
+        displacement_tonnes=displacement_tonnes, water_density_t_m3=water_density_t_m3
+    )
+    volume_m3 = displacement_tonnes / water_density_t_m3
+    return intact_gm_m - lost_waterplane_inertia_m4 / volume_m3

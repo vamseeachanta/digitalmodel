@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
-  the model's units to m, kN and kN·m². A US or User model was shown with SI
-  labels on unconverted values. Unknown units and missing stiffness are shown
-  as not available, not as zero.
+- naval_architecture (#4979): stability, weight and flotation helpers refuse
+  nonfinite or out-of-range input instead of returning a favourable number.
+  Results that change: `flooded_gm` divides the lost inertia by volume, not by
+  tonnes; platform `compute_gm` needs `waterplane_inertia_m4`, because its
+  former area term had no unit of length; `compute_gz_curve` interpolates KN.
+  `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
+  `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
+  clamp outside their tables.
 
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
@@ -38,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   linearisation is exact for linear stress and needs points over the full
   thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
   empty fatigue report is `NOT_EVALUATED`.
+
+- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
+  the model's units to m, kN and kN·m². A US or User model was shown with SI
+  labels on unconverted values. Unknown units and missing stiffness are shown
+  as not available, not as zero.
 
 - orcaflex: failures are no longer reported as success. The universal runner
   exits non-zero on failed or zero models, a parallel batch with failed files
