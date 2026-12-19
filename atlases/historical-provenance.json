@@ -4912,7 +4912,7 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "8805a151c0da689214afc7b8d7f891c80ba374024c2e9b2ce61c6c15e4990f90",
+        "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
         "src/digitalmodel/parametric/refresh.py": "653495591fdf08a37d81fd1ac3bfc33fd1e1ea375c149cca35bc5a94ec65e89e",
         "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
@@ -5551,9 +5551,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "367773efe05d1de678eff54c5c65c1eb6e375e9267776efb385303d67b7e8d91",
-        "src/digitalmodel/parametric/refresh.py": "5b0aa924e77888d61098fc849545769024f94787dcd645109a075b5c429359e5",
-        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
+        "src/digitalmodel/parametric/refresh.py": "b82ddcba8e36ad7c31301b78626be25a1e4a9be22877780a5438abf3ed8be273",
+        "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/free-span-f105/input.yml": "66eff5cf59b0cbe6b3c624056bc6c09a015c7a79530911c912fa1d7dccdaf1fa",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "bc7504be8ccfd683813ff31d32403e9734f97427efd1e7aad037948e80323088",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8ad3f3ea2b440f88f6ddee15c4ccd84f34c7cdee7d0db0c81ce812d09d331a13",
@@ -5691,9 +5691,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "367773efe05d1de678eff54c5c65c1eb6e375e9267776efb385303d67b7e8d91",
-        "src/digitalmodel/parametric/refresh.py": "5b0aa924e77888d61098fc849545769024f94787dcd645109a075b5c429359e5",
-        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
+        "src/digitalmodel/parametric/refresh.py": "b82ddcba8e36ad7c31301b78626be25a1e4a9be22877780a5438abf3ed8be273",
+        "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/span-rectification/input.yml": "6de0ad2b54becdf81e9e6efbfd8cbeaa3ee38b7af7eded41b21b7efaf36db078",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "53dbe8834e7207daba5985bb879977aed5b7220ac8924e474d43494a5e930839",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "8ad3f3ea2b440f88f6ddee15c4ccd84f34c7cdee7d0db0c81ce812d09d331a13",
@@ -6131,9 +6131,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "364bfd5723ffacaf65e263d8d60e2a7b8b13af5da6afc9c801fc5c9587b430e0",
-        "src/digitalmodel/parametric/refresh.py": "3f49eb16f1992fbf52608a214ceb7f3cb8cb997da9dead148922acbb0094af27",
-        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
+        "src/digitalmodel/parametric/refresh.py": "b82ddcba8e36ad7c31301b78626be25a1e4a9be22877780a5438abf3ed8be273",
+        "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/api-rp-2rd-riser/input.yml": "8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38",
         "src/digitalmodel/orcaflex/code_check_engine.py": "5de7f245c157ea9f30bf4eb12305d18b7b39b9cc8986d11316d43d7698ef734e"
       },
