@@ -15,10 +15,10 @@ from typing import List, Dict, Any
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
+from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 from assetutilities.common.utilities import is_file_valid_func
-from assetutilities.common import file_management as fm
 from assetutilities.common.saveData import saveDataYaml
 from assetutilities.common.ymlInput import ymlInput
 
@@ -27,24 +27,25 @@ ORCAFLEX_AVAILABLE = OrcFxAPI is not None
 
 # TODO Refactor
 class OrcaFlexCustomAnalysis:
-    def __init__(self) -> None:
-        self.detailed_histograms_array = []  # Initialize for save_data method
-
     def _ensure_orcaflex(self) -> None:
         if not ORCAFLEX_AVAILABLE:
             raise RuntimeError("OrcaFlex license not available on this machine")
 
     def perform_simulations(self):
-        self.process_fea()
+        self._refuse_cumulative_histograms()
+        try:
+            file_type = self.cfg["default"]["Analysis"]["Analyze"]["file_type"]
+        except (KeyError, TypeError):
+            file_type = None
+        run_scripts = file_type in ["script", "batch_script"]
+
+        # A run of batch scripts only has no model files to solve.
+        if not run_scripts or self._model_files():
+            self.process_fea()
 
         self.save_data()
 
-        try:
-            file_type = self.cfg["default"]["Analysis"]["Analyze"]["file_type"]
-        except:
-            file_type = None
-
-        if file_type is not None and file_type in ["script", "batch_script"]:
+        if run_scripts:
             print("Processing orcaflex script/batch files for orcaflex input files")
             self.process_scripts()
 
@@ -80,23 +81,60 @@ class OrcaFlexCustomAnalysis:
             analysis_type.append("simulation")
         if self.cfg["orcaflex"]["analysis"]["static"]:
             analysis_type.append("statics")
-        if self.cfg["orcaflex"]["iterate"]["flag"]:
+        if iterate_settings(self.cfg)["flag"]:
             analysis_type.append("iterate")
+
+    def _refuse_cumulative_histograms(self):
+        """#4951: the flag was accepted, but this analysis never computes them."""
+        postprocess = (self.cfg.get("default") or {}).get("postprocess") or {}
+        if (postprocess.get("cummulative_histograms") or {}).get("flag", False):
+            raise NotImplementedError(
+                "default.postprocess.cummulative_histograms is not evaluated: this "
+                "analysis does not compute cumulative histograms. Set its flag to False"
+            )
+
+    # Written by the model check in orcaflex_preprocess; holds results, not files.
+    _NOT_FILE_LISTS = ("yml_orcaflex_check",)
+
+    def _model_files(self) -> List[str]:
+        """Every configured input file, of every file type, in configured order."""
+        input_files = (self.cfg.get("file_management") or {}).get("input_files") or {}
+        return [
+            name
+            for ext, names in input_files.items()
+            if ext not in self._NOT_FILE_LISTS
+            for name in names or []
+        ]
+
+    @staticmethod
+    def _refuse_shared_outputs(files, stem_of):
+        """Refuse inputs that would overwrite each other's .sim or .dat file."""
+        seen = {}
+        for name in files:
+            stem = stem_of(name)
+            if stem in seen:
+                raise ValueError(
+                    f"{seen[stem]} and {name} would write the same output files "
+                    f"({stem}); run them separately"
+                )
+            seen[stem] = name
 
     def process_fea(self):
         self._ensure_orcaflex()
-        exts = list(self.cfg["file_management"]["input_files"].keys())
-        
-        # Debug: Check what we have
-        print(f"DEBUG: Available extensions: {exts}")
-        if not exts:
-            print("ERROR: No input files specified in configuration")
-            print(f"Input files config: {self.cfg.get('file_management', {}).get('input_files', {})}")
-            return
+        all_files = self._model_files()
+        if not all_files:
+            raise ValueError(
+                "No input files: file_management.input_files lists no model to analyse"
+            )
 
         static_flag = self.cfg["orcaflex"]["analysis"]["static"]
         simulation_flag = self.cfg["orcaflex"]["analysis"]["simulation"]
-        iterate_flag = self.cfg["orcaflex"]["analysis"]["iterate"]["flag"]
+        iterate = iterate_settings(self.cfg)
+        iterate_flag = iterate["flag"]
+        iterate_to_target_value_flag = iterate["to_target_value"]
+        if iterate_flag and iterate_to_target_value_flag:
+            # Before any solve: the driven output must be readable (#1629).
+            self._validate_column_cfg(iterate.get("column"))
         save_sim_flag = self.cfg["orcaflex"]["analysis"]["save_sim"]
         save_dat_flag = self.cfg["orcaflex"]["analysis"]["save_dat"]
         
@@ -105,34 +143,35 @@ class OrcaFlexCustomAnalysis:
         use_parallel = parallel_config.get("enabled", False)
         num_threads = parallel_config.get("threads", 30)
         
-        # Get all input files
-        all_files = []
-        for ext in exts:
-            files = self.cfg["file_management"]["input_files"][ext]
-            all_files.extend(files)
-        
+        saves_output = save_sim_flag or save_dat_flag or iterate_flag
+
+        if use_parallel and iterate_flag:
+            # #4951: the parallel workers do not iterate, so the setting was lost.
+            logging.warning("Iterating: the input files are run one after the other")
+            use_parallel = False
+
         # If parallel processing is enabled and we have multiple files
         if use_parallel and len(all_files) > 1:
+            if saves_output:
+                # Workers write all files to one folder under the input's name.
+                self._refuse_shared_outputs(
+                    all_files, lambda name: os.path.splitext(os.path.basename(name))[0]
+                )
             logging.info(f"Using parallel processing with {num_threads} threads for {len(all_files)} files")
             self.process_files_parallel(all_files, num_threads)
             return
 
-        # Original sequential processing
-        for fileIndex in range(
-            0, len(self.cfg["file_management"]["input_files"][exts[0]])
-        ):
-            filename_with_ext = self.cfg["file_management"]["input_files"][exts[0]][
-                fileIndex
-            ]
-            filename_without_extension_dict = fm.get_filename_without_extension(
-                filename_with_ext
+        if saves_output:
+            self._refuse_shared_outputs(
+                all_files, lambda name: os.path.splitext(name)[0]
             )
-            filename_without_ext = filename_without_extension_dict["with_path"]
 
-            if iterate_flag:
-                iterate_to_target_value_flag = self.cfg["orcaflex"]["analysis"][
-                    "iterate"
-                ]["to_target_value"]
+        # Sequential processing, over every file type (#4951: only the first
+        # type used to run)
+        for filename_with_ext in all_files:
+            # #4951: this called a module function that assetutilities does not
+            # have (it is a method there), so every sequential run stopped here.
+            filename_without_ext = os.path.splitext(filename_with_ext)[0]
 
             model = OrcFxAPI.Model()
             try:
@@ -141,20 +180,19 @@ class OrcaFlexCustomAnalysis:
                 )
                 model = self.clean_model(model, filename_with_ext, filename_without_ext)
             except Exception as e:
-                logging.info(
-                    f"Cleaning input file for potential stale data for {filename_with_ext} .. FAIL"
-                )
-                logging.info(str(e))
+                # #4951: going on would solve with the stale data that the
+                # configuration asked to remove.
+                raise RuntimeError(
+                    f"Cleaning stale data from {filename_with_ext} failed: {e}"
+                ) from e
 
             try:
                 logging.info(f"Loading input file ... {filename_with_ext} ... START")
                 model.LoadData(filename_with_ext)
                 logging.info(f"Loading input file ... {filename_with_ext} COMPLETE")
             except Exception as e:
-                simulation_flag = False
-                iterate_flag = False
                 logging.info(str(e))
-                raise ImportError(f"Load data for {filename_with_ext} ... FAIL")
+                raise ImportError(f"Load data for {filename_with_ext} ... FAIL") from e
 
             if static_flag or iterate_flag:
                 model, run_success_flag = self.run_static_analysis(
@@ -178,35 +216,39 @@ class OrcaFlexCustomAnalysis:
                 try:
                     model.SaveSimulation(filename_without_ext + ".sim")
                     logging.info("Save simulation successful")
-                except:
-                    print("Save simulation.. FAILED")
+                except Exception as e:
+                    # #4951: a run without its result file is not done.
+                    raise RuntimeError(
+                        f"Saving the simulation of {filename_with_ext} failed: {e}"
+                    ) from e
 
             if save_dat_flag:
                 try:
                     model.SaveData(filename_without_ext + ".dat")
                     logging.info("Save data file      ... SUCCESS")
-                except:
-                    logging.info("Save data file      ... FAILED")
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Saving the data file of {filename_with_ext} failed: {e}"
+                    ) from e
 
             if iterate_flag and iterate_to_target_value_flag:
                 iterate_cfg = self.cfg["default"]["Analysis"]["Analyze"].copy()
-                iterate_cfg.update({"filename_without_ext": filename_without_ext})
+                iterate_cfg.update(
+                    {"filename_without_ext": filename_without_ext, "iterate": iterate}
+                )
                 self.iterate_to_target_value(model, iterate_cfg)
 
-        print(
-            f"Analysis done for {len(self.cfg['file_management']['input_files'][exts[0]])} input files"
-        )
+        print(f"Analysis done for {len(all_files)} input files")
 
     def clean_model(self, model, filename_with_ext, filename_without_ext):
         self._ensure_orcaflex()
         clean_model = model
 
-        UseCalculatedPositions_cfg = self.cfg["orcaflex"]["analysis"][
-            "UseCalculatedPositions_cfg"
-        ].copy()
-        if (
-            UseCalculatedPositions_cfg["flag"]
-            and UseCalculatedPositions_cfg["clean_StaleCalculatedPositions"]
+        UseCalculatedPositions_cfg = (
+            self.cfg["orcaflex"]["analysis"].get("UseCalculatedPositions_cfg") or {}
+        )
+        if UseCalculatedPositions_cfg.get("flag") and UseCalculatedPositions_cfg.get(
+            "clean_StaleCalculatedPositions"
         ):
             file_yml = ymlInput(filename_with_ext)
             clean_file = {"BaseFile": file_yml["BaseFile"]}
@@ -246,9 +288,8 @@ class OrcaFlexCustomAnalysis:
         return model
 
     def save_model_with_calculated_positions(self, filename_with_ext, model):
-        calculated_cfg = self.cfg["orcaflex"]["iterate"][
-            "UseCalculatedPositions"
-        ].copy()
+        iterate = iterate_settings(self.cfg)
+        calculated_cfg = iterate["UseCalculatedPositions"]
 
         if calculated_cfg["SetLinesToUserSpecifiedStartingShape"]:
             model.UseCalculatedPositions(SetLinesToUserSpecifiedStartingShape=True)
@@ -257,7 +298,7 @@ class OrcaFlexCustomAnalysis:
         else:
             model.UseCalculatedPositions()
         calculated_positions_filename = filename_with_ext
-        if not self.cfg["orcaflex"]["iterate"]["overwrite_data"]:
+        if not iterate["overwrite_data"]:
             calculated_positions_filename = (
                 os.path.splitext(filename_with_ext)[0]
                 + "_calculated_all"
@@ -385,28 +426,6 @@ class OrcaFlexCustomAnalysis:
                 self.cfg["Analysis"]["result_folder"] + self.cfg["Analysis"]["file_name"],
                 False,
             )
-
-        if (
-            "default" in self.cfg
-            and "postprocess" in self.cfg.get("default", {})
-            and self.cfg["default"]["postprocess"].get("cummulative_histograms", {}).get("flag", False)
-        ):
-            histogram_data_array = [
-                item["data"] for item in self.detailed_histograms_array
-            ]
-            label_array = [item["label"] for item in self.detailed_histograms_array]
-            customdata = {
-                "FileName": self.cfg["Analysis"]["result_folder"]
-                + self.cfg["Analysis"]["file_name"]
-                + "_histograms.xlsx",
-                "SheetNames": label_array,
-                "thin_border": True,
-            }
-            if len(histogram_data_array) > 0:
-                # Save histograms to Excel using pandas
-                with pd.ExcelWriter(customdata["FileName"]) as writer:
-                    for df, sheet_name in zip(histogram_data_array, customdata["SheetNames"]):
-                        df.to_excel(writer, sheet_name=sheet_name, index=False)
 
         if (
             "default" in self.cfg

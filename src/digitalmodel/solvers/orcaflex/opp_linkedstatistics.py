@@ -126,6 +126,7 @@ class OPPLinkedStatistics:
 
             linked_statistics_array.append({"data": file_name_with_path})
 
-        cfg[cfg["basename"]] = {
-            "linked_statistics": {"groups": linked_statistics_array}
+        # #4951: added to the block, which also holds the other records.
+        cfg.setdefault(cfg["basename"], {})["linked_statistics"] = {
+            "groups": linked_statistics_array
         }

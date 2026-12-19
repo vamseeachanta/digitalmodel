@@ -55,7 +55,15 @@ class OPPTimeSeries:
             self.post_process_RAOs(model, FileObjectName)
 
     def get_time_series_data(self, cfg, model_dict, file_name):
+        """Write one CSV per group for this file and return the record of them.
+
+        The record is also appended to ``cfg[basename]["time_series"]``. A
+        column that cannot be read stays blank in the CSV and is listed with
+        its reason under ``not_evaluated``, which the caller must treat as a
+        failure of the file (#4951).
+        """
         time_series_cfg_output = {"groups": []}
+        not_evaluated = []
 
         ts_groups = cfg["time_series_settings"]["groups"]
         for ts_group in ts_groups:
@@ -84,6 +92,9 @@ class OPPTimeSeries:
                         f"Error getting time series data for {ts_label} in group {group_label}: {exc}"
                     )
                     failed_labels.append(ts_label)
+                    not_evaluated.append(
+                        {"group": group_label, "column": ts_label, "reason": str(exc)}
+                    )
             if "time" not in df.columns:
                 df["time"] = []
             for ts_label in failed_labels:
@@ -106,9 +117,12 @@ class OPPTimeSeries:
 
         basename = cfg["meta"]["basename"]
         cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
+        if not_evaluated:
+            cfg_output["not_evaluated"] = not_evaluated
         if "time_series" not in cfg[basename]:
             cfg[basename]["time_series"] = []
         cfg[basename]["time_series"].append(cfg_output)
+        return cfg_output
 
     def get_time_series_from_orcaflex_run(self, model_dict, cfg_time_series):
         """Gets time series data from an OrcaFlex run
@@ -131,40 +145,26 @@ class OPPTimeSeries:
         ) = of_objects.get_orcaflex_objects(model_dict, cfg_time_series)
         model = model_dict["model"]
 
-        if OrcFXAPIObject is not None:
-            times = model.SampleTimes(TimePeriod)
-            time_series = OrcFXAPIObject.TimeHistory(
-                VariableName, TimePeriod, objectExtra=objectExtra
+        if OrcFXAPIObject is None:
+            raise KeyError(
+                f"object {cfg_time_series.get('ObjectName')!r} is not in the model"
             )
-        else:
-            time_series = []
-            times = []
+        times = model.SampleTimes(TimePeriod)
+        time_series = OrcFXAPIObject.TimeHistory(
+            VariableName, TimePeriod, objectExtra=objectExtra
+        )
 
         return time_series, times
 
     def get_TimeHistory(
         self, model_dict, OrcFXAPIObject, TimePeriod, objectExtra, VariableName
     ):
-        output = None
+        """Return the time history. A missing object or a failed read raises (#4951)."""
         if OrcFXAPIObject is None:
-            logging.warning(f"OrcFXAPIObject is None for TimeHistory with VariableName: {VariableName}")
-            return output
-        
-        model_objects = of_objects.get_model_objects(model_dict["model"])
-        object_df = model_objects["object_df"]
-        if OrcFXAPIObject.name in list(object_df["ObjectName"]):
-            try:
-                if OrcFXAPIObject is not None:
-                    if objectExtra is None:
-                        output = OrcFXAPIObject.TimeHistory(VariableName, TimePeriod)
-                    else:
-                        output = OrcFXAPIObject.TimeHistory(
-                            VariableName, TimePeriod, objectExtra
-                        )
-            except Exception as e:
-                logging.error(str(e))
-                # raise Exception(f"Error in TimeHistory: {str(e)}")
-        return output
+            raise KeyError(f"object for time history {VariableName!r} is not in the model")
+        if objectExtra is None:
+            return OrcFXAPIObject.TimeHistory(VariableName, TimePeriod)
+        return OrcFXAPIObject.TimeHistory(VariableName, TimePeriod, objectExtra)
 
     def post_process_RAOs(self, model, FileObjectName):
         cfg_raos = self.cfg["RAOs"].copy()

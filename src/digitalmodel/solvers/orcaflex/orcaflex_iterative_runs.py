@@ -15,6 +15,7 @@ import shutil
 
 from assetutilities.common.data import SaveData
 
+from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 from digitalmodel.solvers.orcaflex.run_state import check_simulation
 
 OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
@@ -187,7 +188,7 @@ class OrcaflexIterativeRuns:
             check_simulation(model, context=filename_with_ext)
 
             model.SaveSimulation(filename_save_simulation)
-            if self.cfg["orcaflex"]["iterate"]["overwrite_data"]:
+            if iterate_settings(self.cfg)["overwrite_data"]:
                 model.SaveData(filename_save_data)
 
             logging.info(f"Finished running iterative file: {filename_with_ext}")

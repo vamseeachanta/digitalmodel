@@ -42,6 +42,18 @@ opp_rg = OPPRangeGraph()
 opp_visualization = OPPVisualization()
 
 
+def _add_error(result: Dict, message: str) -> None:
+    """Record a failure of this file without dropping an earlier one."""
+    result['error'] = f"{result['error']}; {message}" if result.get('error') else message
+
+
+def _not_evaluated_text(step: str, columns: List[Dict]) -> str:
+    listed = "; ".join(
+        f"{c['group']}/{c['column']}: {c['reason']}" for c in columns
+    )
+    return f"{step} not evaluated for {listed}"
+
+
 def process_single_file(args: Tuple[str, int, dict]) -> Dict:
     """Process a single simulation file and return results."""
     file_name, file_index, cfg = args
@@ -73,6 +85,7 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
             'range_data': None,
             'summary': None,
             'linked_statistics': None,
+            'time_series': None,
             'histogram': [[]] * len(cfg.get("time_series_settings", {}).get("groups", [])),
             'error': None
         }
@@ -98,13 +111,17 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
             logging.error(f"RangeGraph error for {file_name}: {str(e)}")
             result['range_data'] = None
             # #4951: recorded as a file failure, not only logged.
-            result['error'] = f"RangeGraph: {e}"
+            _add_error(result, f"RangeGraph: {e}")
             
         # Process summary
         if cfg["orcaflex"]["postprocess"].get("summary", {}).get("flag", False):
+            not_evaluated = []
             result['summary'] = opp_summary.get_summary_for_file(
-                cfg, model_dict, file_name
+                cfg, model_dict, file_name, not_evaluated
             )
+            if not_evaluated:
+                # #4951: the cell stays blank in the CSV, the file fails.
+                _add_error(result, _not_evaluated_text("summary", not_evaluated))
             
         # Process linked statistics
         if cfg["orcaflex"]["postprocess"].get("linked_statistics", {}).get("flag", False):
@@ -115,7 +132,15 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         # Process time series
         if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
             if "time_series_settings" in cfg and cfg["time_series_settings"].get("data"):
-                opp_ts.get_time_series_data(cfg, model_dict, file_name)
+                record = opp_ts.get_time_series_data(cfg, model_dict, file_name)
+                # #4951: returned to the parent, because a worker process
+                # changes only its own copy of the configuration.
+                result['time_series'] = record
+                if record and record.get("not_evaluated"):
+                    _add_error(
+                        result,
+                        _not_evaluated_text("time series", record["not_evaluated"]),
+                    )
                 
         return result
         
@@ -136,6 +161,7 @@ def aggregate_results(results: List[Dict], cfg: dict) -> Dict:
         'histogram_all_files': [],
         'linked_statistics': None,
         'summary': None,
+        'time_series': [],
         'load_matrix_updates': []
     }
     
@@ -161,6 +187,10 @@ def aggregate_results(results: List[Dict], cfg: dict) -> Dict:
                 aggregated['linked_statistics'], result['linked_statistics']
             )
             
+        # Collect the records of the time-series files, in file order
+        if result.get('time_series'):
+            aggregated['time_series'].append(result['time_series'])
+
         # Collect load matrix updates
         if result.get('load_matrix_data'):
             aggregated['load_matrix_updates'].append({
@@ -212,6 +242,15 @@ class OrcaFlexPostProcess:
         # simply produced nothing.
         ou.require_orcaflex_or_raise("OrcaFlex post-processing")
 
+        postprocess_cfg = cfg["orcaflex"]["postprocess"]
+        if (postprocess_cfg.get("cummulative_histograms") or {}).get("flag", False):
+            # #4951: the flag used to be accepted and nothing was computed.
+            raise NotImplementedError(
+                "orcaflex.postprocess.cummulative_histograms is not evaluated: "
+                "post-processing does not compute cumulative histograms. Set its "
+                "flag to False"
+            )
+
         cfg = self.get_cfg_with_master_data(cfg)
 
         post_process_data_flag = False
@@ -222,8 +261,6 @@ class OrcaFlexPostProcess:
         if cfg["orcaflex"]["postprocess"].get("RangeGraph", {}).get("flag", False):
             post_process_data_flag = True
         if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
-            post_process_data_flag = True
-        if cfg["orcaflex"]["postprocess"].get("cummulative_histograms", {}).get("flag", False):
             post_process_data_flag = True
 
         post_process_visualization_flag = False
@@ -322,6 +359,23 @@ class OrcaFlexPostProcess:
                     (load_matrix["fe_filename"] == file_name), "stop_time"
                 ] = data['stop_time']
         return load_matrix
+
+    def _save_aggregated(self, aggregated: Dict, load_matrix, cfg: dict) -> None:
+        """Save the results of all files and record the written files in ``cfg``."""
+        self._update_load_matrix(load_matrix, aggregated['load_matrix_updates'])
+
+        opp_summary.save_summary(aggregated['summary'], cfg)
+        opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
+
+        if aggregated['time_series']:
+            # #4951: set, not appended, so parallel and sequential runs leave
+            # the same record.
+            basename = cfg["meta"]["basename"]
+            cfg.setdefault(basename, {})["time_series"] = aggregated['time_series']
+
+        # Store for later use
+        self.RangeAllFiles = aggregated['RangeAllFiles']
+        self.HistogramAllFiles = aggregated['histogram_all_files']
 
     def _raise_if_files_failed(self, results: List[Dict], cfg: dict) -> None:
         """Fail the run when any file failed (#4951).
@@ -472,16 +526,7 @@ class OrcaFlexPostProcess:
         # Aggregate results
         aggregated = aggregate_results(results, cfg)
         
-        # Update load matrix
-        self._update_load_matrix(load_matrix, aggregated['load_matrix_updates'])
-        
-        # Save results
-        opp_summary.save_summary(aggregated['summary'], cfg)
-        opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
-        
-        # Store for later use
-        self.RangeAllFiles = aggregated['RangeAllFiles']
-        self.HistogramAllFiles = aggregated['histogram_all_files']
+        self._save_aggregated(aggregated, load_matrix, cfg)
         
         # Finish output control
         output_controller.finish_processing()
@@ -518,16 +563,7 @@ class OrcaFlexPostProcess:
         # Aggregate results
         aggregated = aggregate_results(results, cfg)
         
-        # Update load matrix
-        self._update_load_matrix(load_matrix, aggregated['load_matrix_updates'])
-        
-        # Save results
-        opp_summary.save_summary(aggregated['summary'], cfg)
-        opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
-        
-        # Store for later use
-        self.RangeAllFiles = aggregated['RangeAllFiles']
-        self.HistogramAllFiles = aggregated['histogram_all_files']
+        self._save_aggregated(aggregated, load_matrix, cfg)
 
         self._raise_if_files_failed(results, cfg)
         return cfg
@@ -569,16 +605,7 @@ class OrcaFlexPostProcess:
         # Use the same aggregation function as parallel processing
         aggregated = aggregate_results(results, cfg)
         
-        # Update load matrix
-        self._update_load_matrix(load_matrix, aggregated['load_matrix_updates'])
-        
-        # Save results
-        opp_summary.save_summary(aggregated['summary'], cfg)
-        opp_ls.save_linked_statistics(aggregated['linked_statistics'], cfg)
-        
-        # Store for later use
-        self.RangeAllFiles = aggregated['RangeAllFiles']
-        self.HistogramAllFiles = aggregated['histogram_all_files']
+        self._save_aggregated(aggregated, load_matrix, cfg)
         
         # Finish output control
         output_controller.finish_processing()
