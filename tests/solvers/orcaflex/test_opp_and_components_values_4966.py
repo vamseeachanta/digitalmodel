@@ -431,6 +431,20 @@ def test_down_stroke_outside_the_stroke_is_refused(down_stroke):
         comp.spring_properties()
 
 
+@pytest.mark.parametrize("down_stroke", [0.0, 1.0], ids=["fully-collapsed", "fully-extended"])
+def test_initial_position_at_a_stroke_end_keeps_one_point(down_stroke):
+    # 0: the initial point is the collapsed point (Lc = L0, Fc = F0); 1: it is
+    # the extended point. The table keeps one of the two identical rows.
+    comp = _components(down_stroke=down_stroke)
+    comp.tensioner_vessel_locations()
+    comp.spring_properties()
+    lc, fc, l0, f0, le, fe = _hand_table(down_stroke=down_stroke)
+    expected = [[l0, f0], [le, fe]] if down_stroke == 0.0 else [[lc, fc], [l0, f0]]
+    assert np.array(comp.tensioner_spring_properties) == pytest.approx(np.array(expected))
+    # L0 = 15.3164 m and the full 9.144 m stroke on the free side: k * 9.144 = 914.4.
+    assert expected[1][1] - expected[0][1] == pytest.approx(100.0 * 9.144)
+
+
 def test_negative_collapsed_force_with_limits_is_refused():
     # k = 60000 / 6 = 10000; Fc = 1000 - 10000 * 2.286 = -21860, so the
     # stroke-in rows fall from 0.01 to -21.86: tension falling with length.

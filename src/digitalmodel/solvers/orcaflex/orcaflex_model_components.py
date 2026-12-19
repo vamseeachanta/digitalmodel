@@ -1060,6 +1060,14 @@ class OrcaflexModelComponents:
                     ]
                 )
 
+            # A down-stroke of exactly 0 or 1 puts the initial point on the
+            # collapsed or extended point (the stroke offset is 0, so length
+            # and tension are identical); one point is kept, as a repeated
+            # length is not a valid table row.
+            table = self.tensioner_spring_properties
+            self.tensioner_spring_properties = [
+                point for i, point in enumerate(table) if i == 0 or point != table[i - 1]
+            ]
             self._check_spring_table(self.tensioner_spring_properties)
 
         elif type == "support_spring":
