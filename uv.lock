@@ -1396,6 +1396,8 @@ dev = [
     { name = "build" },
     { name = "bumpver" },
     { name = "flake8" },
+    { name = "flask-flatpages" },
+    { name = "flask-wtf" },
     { name = "ipython" },
     { name = "mutmut" },
     { name = "mypy" },
@@ -1457,6 +1459,8 @@ test = [
     { name = "ezdxf" },
     { name = "factory-boy" },
     { name = "faker" },
+    { name = "flask-flatpages" },
+    { name = "flask-wtf" },
     { name = "fluids" },
     { name = "ht" },
     { name = "httpx" },
@@ -1504,7 +1508,11 @@ well = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "flask-flatpages" },
+    { name = "flask-wtf" },
     { name = "loguru" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
 ]
 docs = [
     { name = "mkdocs" },
@@ -1539,8 +1547,12 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=2.12.4,<3.0.0" },
     { name = "flake8", marker = "extra == 'dev'", specifier = "==6.1.0" },
     { name = "flask", specifier = ">=3.0.0,<4.0.0" },
+    { name = "flask-flatpages", marker = "extra == 'dev'", specifier = ">=0.8.2,<1" },
+    { name = "flask-flatpages", marker = "extra == 'test'", specifier = ">=0.8.2,<1" },
     { name = "flask-httpauth", specifier = "==4.8.1" },
     { name = "flask-restful", specifier = "==0.3.10" },
+    { name = "flask-wtf", marker = "extra == 'dev'", specifier = ">=1.2,<2" },
+    { name = "flask-wtf", marker = "extra == 'test'", specifier = ">=1.2,<2" },
     { name = "fluids", marker = "extra == 'test'", specifier = ">=1.3.0,<2.0.0" },
     { name = "geopandas", specifier = ">=1.1.3,<2.0.0" },
     { name = "gmsh", marker = "extra == 'cfd'", specifier = "==4.15.1" },
@@ -1662,7 +1674,13 @@ requires-dist = [
 provides-extras = ["slope", "slope-seepage", "metocean", "fowt", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "mesh", "cfd", "viz", "web", "async", "markitdown"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "loguru", specifier = ">=0.7.3" }]
+dev = [
+    { name = "flask-flatpages", specifier = ">=0.8.2,<1" },
+    { name = "flask-wtf", specifier = ">=1.2,<2" },
+    { name = "loguru", specifier = ">=0.7.3" },
+    { name = "pytest", specifier = ">=7.4.3,<9.0.0" },
+    { name = "pytest-asyncio", specifier = "==1.5.0" },
+]
 docs = [
     { name = "mkdocs", specifier = ">=1.6.0" },
     { name = "mkdocs-material", specifier = ">=9.5.0" },
@@ -1976,6 +1994,21 @@ wheels = [
 ]
 
 [[package]]
+name = "flask-flatpages"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flask" },
+    { name = "jinja2" },
+    { name = "markdown" },
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f3/e7/ac2ef938a7f664f47203dae14625a1d25277064b4948152e7d4dcf8887b0/flask_flatpages-0.9.0.tar.gz", hash = "sha256:2290214395a2ef43f9d844db07fc97f314baff807864e67f665ac5c4c938f392", size = 25183, upload-time = "2025-12-31T22:53:25.403Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/58/25/8d7e38bdb198f6eca6328ea68006ce7fbc929aef6d9d98c602433cc8e643/flask_flatpages-0.9.0-py3-none-any.whl", hash = "sha256:35ca9b72a7312117c893ed39577198daa3e575bf14aa8c2d120267b4894267e4", size = 11346, upload-time = "2025-12-31T22:53:24.209Z" },
+]
+
+[[package]]
 name = "flask-httpauth"
 version = "4.8.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2000,6 +2033,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c0/ce/a0a133db616ea47f78a41e15c4c68b9f08cab3df31eb960f61899200a119/Flask-RESTful-0.3.10.tar.gz", hash = "sha256:fe4af2ef0027df8f9b4f797aba20c5566801b6ade995ac63b588abf1a59cec37", size = 110453, upload-time = "2023-05-21T03:58:55.781Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/7b/f0b45f0df7d2978e5ae51804bb5939b7897b2ace24306009da0cc34d8d1f/Flask_RESTful-0.3.10-py2.py3-none-any.whl", hash = "sha256:1cf93c535172f112e080b0d4503a8d15f93a48c88bdd36dd87269bdaf405051b", size = 26217, upload-time = "2023-05-21T03:58:54.004Z" },
+]
+
+[[package]]
+name = "flask-wtf"
+version = "1.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flask" },
+    { name = "itsdangerous" },
+    { name = "wtforms" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/91/f1/605a56d4ea217b307f3e6f4d663e0351253d85d841edc93ba559f0648e19/flask_wtf-1.3.0.tar.gz", hash = "sha256:61d5dabc50c3df885c297dcbd80810443a5d632106c8a69cab8ce740f0cdd7cc", size = 50414, upload-time = "2026-04-23T07:41:55.096Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/d2/97adf2ec7af95522573e6dd5493ee84792d0fbfb2def010c4a581b8d6e5e/flask_wtf-1.3.0-py3-none-any.whl", hash = "sha256:dc5e3a4ce97f75c47bf6c1c72ad2c3b7bdf579a2ed13aebcc5d3d81fe2571160", size = 13959, upload-time = "2026-04-23T07:41:53.828Z" },
 ]
 
 [[package]]
@@ -7920,6 +7967,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c7/79/12135bdf8b9c9367b8701c2c19a14c913c120b882d50b014ca0d38083c2c/wsproto-1.3.2.tar.gz", hash = "sha256:b86885dcf294e15204919950f666e06ffc6c7c114ca900b060d6e16293528294", size = 50116, upload-time = "2025-11-20T18:18:01.871Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a4/f5/10b68b7b1544245097b2a1b8238f66f2fc6dcaeb24ba5d917f52bd2eed4f/wsproto-1.3.2-py3-none-any.whl", hash = "sha256:61eea322cdf56e8cc904bd3ad7573359a242ba65688716b0710a5eb12beab584", size = 24405, upload-time = "2025-11-20T18:18:00.454Z" },
+]
+
+[[package]]
+name = "wtforms"
+version = "3.3.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "markupsafe" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/52/3f/742cb21320840bcd80bf9de3d0486126f364664fff12b805086371b1fd1a/wtforms-3.3.2.tar.gz", hash = "sha256:49bb51d10b7832d497e758736da4d56f7d129a015db24756f36f28992f175404", size = 174259, upload-time = "2026-11-01T21:06:22.82Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0f/8f/3c9a0d834a308f71316c3518d8059578e185115d763d0fb0e2027184626a/wtforms-3.3.2-py3-none-any.whl", hash = "sha256:2fac992f39102d6268b06e05cdbdf37a7e9b9a4e103916d2dff1d09a080b531d", size = 172021, upload-time = "2026-11-01T21:06:21.136Z" },
 ]
 
 [[package]]

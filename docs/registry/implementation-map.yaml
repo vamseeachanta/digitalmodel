@@ -20111,29 +20111,6 @@ families:
     module: tests
     file_sha256: e0a15033067773844b6c14c7c164540b7083d86855cc12e28b7b55b1752823e7
     body_sha256: 827b4e40503887dad0ca08b4718d70465668e0798360b7af38a50fb610002d02
-  - path: &a1bcc81e80b tests/fatigue/test_rainflow_invariants.py
-    symbol: _damage_calls
-    line: 408
-    kind: function
-    what: *a7503bcdb06
-    signals: *a811d300025
-    relation: test_helper
-    module: tests
-    file_sha256: 2bd3c580a30647714bba742177a65d3ca47bb0b27a84a8b61d12a41a98a29b54
-    delegates_to:
-    - {path: *a2dbfd744c7, symbol: compute_fatigue_life}
-    - {path: *aae5b5bb33f, symbol: *a66bf1c2309}
-    body_sha256: 0e715a108e03e3c90827184169c33d815a37b0590865e2247c1e4657d1730ebb
-  - path: *a1bcc81e80b
-    symbol: _damage_calls.calm_scatter
-    line: 443
-    kind: function
-    what: *a7503bcdb06
-    signals: *a799f0be845
-    relation: test_helper
-    module: tests
-    file_sha256: 2bd3c580a30647714bba742177a65d3ca47bb0b27a84a8b61d12a41a98a29b54
-    body_sha256: 07bd7b0aea34ede868f92f0877371908593b6aa5bfa03eb8f3acdefc843652c9
   - path: &a19200bf4b1 tests/fatigue/test_sn_curves.py
     symbol: TestGetSNCurve.test_f_curve_at_100mpa
     line: 40
@@ -26909,22 +26886,22 @@ families:
     body_sha256: e3a88df37e46efed9751b8ae2c10d7adef41c809381560f979a2bc8713d9c13e
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
-    line: 66
+    line: 68
     kind: function
     what: Evaluates the existing bearing-capacity factor expressions.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: a3418918f6caeb0e5ca1781f24dd34a01949c541541ee0f3aa8059485e0a9144
+    file_sha256: c35a331b52ca04fd66ae440e4b6cf42834c7a8c0d371981431d1afc241c5d7c6
     body_sha256: 034619582152238800cd9638a1033eea72dd015afb723f0ab4b84e49bc691fb2
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: mudmat_bearing_capacity
-    line: 135
+    line: 137
     kind: function
     what: Evaluates effective-area bearing and base-sliding capacity.
     relation: independent
     module: geotechnical/mudmat.py
-    file_sha256: a3418918f6caeb0e5ca1781f24dd34a01949c541541ee0f3aa8059485e0a9144
-    body_sha256: 0667baef3862a20792461b5a1b6754b367be9b981f79b3a6dabad354869a9f58
+    file_sha256: c35a331b52ca04fd66ae440e4b6cf42834c7a8c0d371981431d1afc241c5d7c6
+    body_sha256: 48897d43aff5cd6d3a645abd468ee1889c6b9793900f7afa11b024fde37c9228
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
     line: 58
@@ -33595,7 +33572,7 @@ rejected_candidates:
   line: 38
   reason: *a0957e52299
   families: *adde808aa94
-- path: *a1bcc81e80b
+- path: &a1bcc81e80b tests/fatigue/test_rainflow_invariants.py
   symbol: test_12b_pypi_rainflow_two_point_signal
   line: 383
   reason: *a0957e52299

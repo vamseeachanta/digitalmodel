@@ -70,6 +70,13 @@ __all__ = [
 STANDARD_GRAVITY = 9.80665
 
 
+def _require_positive(**values: float) -> None:
+    """Raise ValueError naming the first value that is not finite and positive."""
+    for name, value in values.items():
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
+
+
 @dataclass(frozen=True)
 class CylinderGeometry:
     """A truncated vertical circular cylinder floating at the free surface."""
@@ -79,10 +86,9 @@ class CylinderGeometry:
     water_depth: float
 
     def __post_init__(self) -> None:
-        if self.radius <= 0:
-            raise ValueError("radius must be positive")
-        if self.draft <= 0:
-            raise ValueError("draft must be positive")
+        _require_positive(
+            radius=self.radius, draft=self.draft, water_depth=self.water_depth
+        )
         if self.draft >= self.water_depth:
             raise ValueError(
                 f"draft {self.draft} must be less than water depth "
@@ -298,7 +304,11 @@ def heave_added_mass_damping(
     better than 0.1% by roughly 40 modes; the added mass converges more slowly
     because of the edge singularity and drifts by about 0.25% between 20 and
     120 modes.
+
+    Raises ValueError unless ``omega``, ``water_density`` and ``gravity`` are
+    finite and positive.
     """
+    _require_positive(omega=omega, water_density=water_density, gravity=gravity)
     s = _solve(omega, geometry, gravity, modes)
     a, d, h = geometry.radius, geometry.draft, geometry.water_depth
     gap, order, lam = s["gap"], s["order"], s["lam"]

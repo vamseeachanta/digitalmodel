@@ -121,7 +121,7 @@ class DATHandler(BaseMeshHandler):
 
         # Read vertices
         vertices = []
-        for i in range(nvert):
+        while len(vertices) < nvert:
             if line_idx >= len(lines):
                 raise MeshError(
                     f"Unexpected end of file while reading vertices (expected {nvert})",
@@ -153,15 +153,16 @@ class DATHandler(BaseMeshHandler):
                 continue
 
             try:
-                parts = line.split()
-                if len(parts) < 3:
-                    line_idx += 1
-                    continue
+                indices = [int(p) for p in line.split()[:4]]
+                if len(indices) < 3:
+                    raise ValueError("a panel needs at least three nodes")
 
                 # Check for terminator line (0 0 0 0)
-                indices = [int(p) for p in parts[:4] if p.lstrip('-').isdigit()]
-                if len(indices) >= 3 and all(i == 0 for i in indices):
+                if all(i == 0 for i in indices):
                     break
+                # 0 marks the absent fourth node of a triangle.
+                if min(indices[:3]) < 1 or max(indices) > nvert or min(indices) < 0:
+                    raise ValueError(f"node ids must be 1 to {nvert}")
 
                 # Convert 1-based to 0-based indices
                 panel_indices = []
@@ -176,8 +177,11 @@ class DATHandler(BaseMeshHandler):
                     panel_indices.append(-1)
 
                 panels.append(panel_indices)
-            except ValueError:
-                pass  # Skip malformed lines
+            except ValueError as e:
+                raise MeshError(
+                    f"Invalid panel line {line_idx + 1}: {line}: {e}",
+                    mesh_file=str(file_path)
+                ) from e
 
             line_idx += 1
 
@@ -190,6 +194,11 @@ class DATHandler(BaseMeshHandler):
         if not panels:
             raise MeshError(
                 "No panels found in DAT file",
+                mesh_file=str(file_path)
+            )
+        if npan and len(panels) != npan:
+            raise MeshError(
+                f"DAT file declares {npan} panels but holds {len(panels)}",
                 mesh_file=str(file_path)
             )
 
@@ -217,6 +226,8 @@ class DATHandler(BaseMeshHandler):
         r"\s+\d+\(\s*\d+\)"           # PROP(BODY)
         r"((?:\(\s*\d+\))+)"          # node groups: (N1)(N2)…
     )
+
+    _ELEM_START_RE = re.compile(r"^\d+\s*[QT]PPL\b")
 
     def _parse_aqwa_deck(
         self, lines: List[str], file_path: Path
@@ -275,12 +286,28 @@ class DATHandler(BaseMeshHandler):
             m = self._ELEM_RE.match(trimmed)
             if m:
                 node_groups = re.findall(r"\(\s*(\d+)\)", m.group(1))
+                if len(node_groups) < (4 if "QPPL" in trimmed else 3):
+                    raise MeshError(
+                        f"The element line names too few nodes: {trimmed}",
+                        mesh_file=str(file_path),
+                    )
                 panel = []
                 for n in node_groups:
-                    panel.append(node_id_map.get(int(n), -1))
+                    if int(n) not in node_id_map:
+                        raise MeshError(
+                            f"Element refers to node {n}, which has no "
+                            f"coordinates: {trimmed}",
+                            mesh_file=str(file_path),
+                        )
+                    panel.append(node_id_map[int(n)])
                 while len(panel) < 4:
                     panel.append(-1)
                 panels.append(panel[:4])
+            elif self._ELEM_START_RE.match(trimmed):
+                raise MeshError(
+                    f"Cannot read the element line: {trimmed}",
+                    mesh_file=str(file_path),
+                )
 
         if not vertices:
             raise MeshError(
