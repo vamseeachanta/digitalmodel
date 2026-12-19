@@ -95,7 +95,9 @@ class PipeGeometry:
     outer_diameter: float
     wall_thickness: float
     corrosion_allowance: float = 0.0
-    fabrication_tolerance: float = 0.125  # 12.5 % default per DNV
+    # Negative fabrication tolerance as a fraction of the NOMINAL wall; t1
+    # deducts it from the nominal wall before the corrosion allowance.
+    fabrication_tolerance: float = 0.125
 
     def __post_init__(self):
         for field_name, label in (
@@ -124,8 +126,17 @@ class PipeGeometry:
 
     @property
     def t1(self) -> float:
-        """Corroded, fabrication-reduced wall thickness per DNV-ST-F101."""
-        return self.t2 * (1 - self.fabrication_tolerance)
+        """Corroded, fabrication-reduced wall t1 = t(1 - f) - CA.
+
+        f is a fraction of nominal wall, as in
+        ``subsea.pipeline.pipeline_pressure.dnv_burst_resistance``; the
+        previous form (t - CA)(1 - f) under-deducted f x CA (#4277 item 2).
+        """
+        self.validate_remaining_wall()
+        t1 = self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
+        if t1 <= 0:
+            raise ValueError("Remaining wall thickness must be positive")
+        return t1
 
     @property
     def t2(self) -> float:

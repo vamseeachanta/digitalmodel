@@ -34,7 +34,8 @@ class TestPipeGeometry:
             corrosion_allowance=0.003,
             fabrication_tolerance=0.125,
         )
-        expected_t1 = (0.0127 - 0.003) * (1 - 0.125)
+        # Tolerance is a fraction of nominal wall; CA is deducted afterwards.
+        expected_t1 = 0.0127 * (1 - 0.125) - 0.003
         assert g.t1 == pytest.approx(expected_t1, rel=1e-6)
 
     def test_t2_property(self):

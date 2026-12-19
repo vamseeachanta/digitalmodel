@@ -81,7 +81,7 @@ class TestPipeGeometry:
 
     def test_pipe_geometry_t1_calculation(self):
         g = PipeGeometry(outer_diameter=0.3, wall_thickness=0.02, corrosion_allowance=0.001)
-        expected = (0.02 - 0.001) * (1 - 0.125)
+        expected = 0.02 * (1 - 0.125) - 0.001  # 0.0165 m
         assert abs(g.t1 - expected) < 1e-10
 
     def test_pipe_geometry_t2_calculation(self):
@@ -198,13 +198,13 @@ class TestDNVPressureContainment:
         """Cross-check against manual calculation for 12.75" OD, X65.
 
         Manual calc:
-            t1 = (0.01905 - 0.001) * (1 - 0.125) = 0.01580625 m
+            t1 = 0.01905 * (1 - 0.125) - 0.001 = 0.01566875 m
             f_cb = min(0.96*448e6, 0.96*531e6/1.15)
                  = min(430.08e6, 443.09e6) = 430.08e6
-            p_b  = (2*0.01580625/(0.32385-0.01580625)) * (2/sqrt(3)) * 430.08e6
-                 ≈ 0.10257 * 1.1547 * 430.08e6 ≈ 50.98 MPa
-            p_b_design = 50.98 / (1.138*1.15*1.0) = 50.98 / 1.3087 ≈ 38.95 MPa
-            util = (30-10)/38.95 = 20/38.95 ≈ 0.513
+            p_b  = (2*0.01566875/(0.32385-0.01566875)) * (2/sqrt(3)) * 430.08e6
+                 ≈ 0.10169 * 1.1547 * 430.08e6 ≈ 50.50 MPa
+            p_b_design = 50.50 / (1.138*1.15*1.0) = 50.50 / 1.3087 ≈ 38.59 MPa
+            util = (30-10)/38.59 = 20/38.59 ≈ 0.518
         """
         geom = make_12inch_geometry()
         mat = make_x65_material()
@@ -215,11 +215,11 @@ class TestDNVPressureContainment:
         util, details = analyzer.check_pressure_containment()
 
         # Verify t1
-        expected_t1 = (0.01905 - 0.001) * (1 - 0.125)
+        expected_t1 = 0.01905 * (1 - 0.125) - 0.001
         assert abs(details["t1"] - expected_t1) < 1e-8
 
         # Verify utilisation within expected range
-        assert 0.45 <= util <= 0.60, f"Expected util ~0.51, got {util:.4f}"
+        assert util == pytest.approx(0.5183145, rel=1e-6), f"Expected util 0.518, got {util:.4f}"
 
 
 # ===================================================================
@@ -581,7 +581,7 @@ class TestDNVHandCalcValidation:
         _, details = analyzer.check_pressure_containment()
 
         # Verify intermediate values
-        expected_t1 = (0.02144 - 0.001) * (1 - 0.125)
+        expected_t1 = 0.02144 * (1 - 0.125) - 0.001
         assert abs(details["t1"] - expected_t1) / expected_t1 < 1e-6
 
         expected_f_cb = min(0.96 * 448e6, 0.96 * 531e6 / 1.15)
