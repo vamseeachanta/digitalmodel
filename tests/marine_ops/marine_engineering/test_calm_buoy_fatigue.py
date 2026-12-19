@@ -32,17 +32,19 @@ from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
     WIRE_ROPE_SN_SEAWATER,
     compute_fatigue_life,
 )
-from digitalmodel.fatigue.counting_contract import NonConservativeCountingError
+from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
+    SECONDS_PER_YEAR,
+    nominal_area_mm2,
+)
+from digitalmodel.mooring_fatigue.curves import MOORING_CURVES
 
-# Issue #3839: the counter is repaired, but the two damage entry points still refuse:
-# they report one history's damage as design-life damage without scaling by its
-# duration, and the S-N curves do not state a tension or stress range. The assertions
-# below are kept as written; strict=True demands a review of them when the hold lifts.
-# https://github.com/vamseeachanta/workspace-hub/issues/3839
-_REFUSED_3839 = pytest.mark.xfail(
-    raises=NonConservativeCountingError,
-    strict=True,
-    reason="calm_buoy damage routes are on hold (#3839)",
+STUDLESS = "DNVGL-OS-E301:studless_chain"
+# Issue #4968: the damage routes run with a DNV-OS-E301 stress-range curve, a stated
+# nominal diameter and the history duration. Common keyword arguments:
+_ROUTE = dict(
+    design_life_years=25.0,
+    nominal_diameter_mm=84.0,
+    inspection_interval_safety_factor=3.0,
 )
 
 
@@ -59,6 +61,13 @@ def _make_sinusoidal_tension(
     """Synthetic single-frequency tension signal: exactly n_cycles full cycles."""
     t = np.linspace(0, 2 * math.pi * n_cycles, n_cycles * points_per_cycle + 1)
     return mean_kn + amplitude_kn * np.sin(t)
+
+
+def _alternating_csv(duration_s: float, half_period_s: float = 5.0) -> str:
+    """1000/1200 kN alternating every half period; starts and ends at 1000 kN."""
+    t = np.arange(0.0, duration_s + 1e-9, half_period_s)
+    tension = np.where(np.arange(len(t)) % 2 == 0, 1000.0, 1200.0)
+    return _make_csv_content(t, tension, line_name="ML1")
 
 
 def _make_csv_content(
@@ -336,9 +345,8 @@ class TestMinersRuleDamage:
 # 5. ScatterDiagramFatigue
 # ---------------------------------------------------------------------------
 
-@_REFUSED_3839
 class TestScatterDiagramFatigue:
-    """Unit tests for scatter-diagram weighted damage."""
+    """Scatter-diagram damage, scaled from each history to the design life."""
 
     def _make_scatter(self) -> pd.DataFrame:
         """Minimal 2-bin scatter diagram."""
@@ -359,15 +367,40 @@ class TestScatterDiagramFatigue:
             }
         return result
 
+    def _compute(self, scatter, tensions, duration=1000.0):
+        return ScatterDiagramFatigue(sn_curve=STUDLESS).compute(
+            scatter,
+            tensions,
+            history_duration_s=duration,
+            design_life_years=25.0,
+            nominal_diameter_mm=84.0,
+        )
+
     def test_scatter_weighted_damage_is_probability_weighted_sum(self):
-        """D_total = sum(p_i * D_i) across sea states."""
-        scatter = self._make_scatter()
+        """D = sum(p_i * D_i * T_D / T_i) across sea states, hand-checked."""
+        # Exact reversals: lo, hi, lo, ... lo gives 100 full cycles of 2 * amp.
+        tensions = {
+            (hs, tp): {"ML1": np.append(np.tile([1000.0 - amp, 1000.0 + amp], 100), 1000.0 - amp)}
+            for hs, tp, amp in ((1.0, 6.0, 50.0), (2.0, 8.0, 100.0))
+        }
+        result = self._compute(self._make_scatter(), tensions)
+        area = 2.0 * math.pi * 84.0**2 / 4.0
+        # 100 cycles of range 2 * amplitude per history of 1000 s.
+        expected = sum(
+            p * 100.0 * (2.0 * amp * 1000.0 / area) ** 3 / 6.0e10
+            for p, amp in ((0.6, 50.0), (0.4, 100.0))
+        ) * 25.0 * SECONDS_PER_YEAR / 1000.0
+        assert result["ML1"] == pytest.approx(expected, rel=1e-9)
+
+    def test_per_seastate_duration(self):
+        """A history twice as long carries half the damage rate."""
         tensions = self._make_tension_per_seastate()
-        calc = ScatterDiagramFatigue(sn_curve=CHAIN_SN_SEAWATER)
-        result = calc.compute(scatter=scatter, tension_per_seastate=tensions)
-        # result must be a dict keyed by line name
-        assert "ML1" in result
-        assert result["ML1"] >= 0.0
+        scatter = self._make_scatter()
+        same = self._compute(scatter, tensions, {(1.0, 6.0): 1000.0, (2.0, 8.0): 1000.0})
+        longer = self._compute(scatter, tensions, {(1.0, 6.0): 2000.0, (2.0, 8.0): 2000.0})
+        assert longer["ML1"] == pytest.approx(same["ML1"] / 2.0, rel=1e-12)
+        with pytest.raises(KeyError, match="duration"):
+            self._compute(scatter, tensions, {(1.0, 6.0): 1000.0})
 
     def test_scatter_probabilities_must_sum_to_one(self):
         """Scatter diagram with probabilities not summing to ~1.0 raises ValueError."""
@@ -376,10 +409,8 @@ class TestScatterDiagramFatigue:
             "Tp": [6.0, 8.0],
             "probability": [0.3, 0.3],  # sums to 0.6
         })
-        tensions = self._make_tension_per_seastate()
-        calc = ScatterDiagramFatigue(sn_curve=CHAIN_SN_SEAWATER)
         with pytest.raises(ValueError, match="[Pp]robabilit"):
-            calc.compute(scatter=bad_scatter, tension_per_seastate=tensions)
+            self._compute(bad_scatter, self._make_tension_per_seastate())
 
     def test_missing_seastate_tension_raises_keyerror(self):
         """Scatter with a (Hs,Tp) bin absent from tension dict must raise KeyError."""
@@ -388,29 +419,30 @@ class TestScatterDiagramFatigue:
             "Tp": [6.0, 10.0],
             "probability": [0.7, 0.3],
         })
-        tensions = self._make_tension_per_seastate()  # only has (1,6) and (2,8)
-        calc = ScatterDiagramFatigue(sn_curve=CHAIN_SN_SEAWATER)
         with pytest.raises(KeyError):
-            calc.compute(scatter=scatter, tension_per_seastate=tensions)
+            self._compute(scatter, self._make_tension_per_seastate())
 
-    def test_single_seastate_with_probability_one(self):
-        """Single sea state with p=1.0 must equal un-weighted damage."""
-        scatter = pd.DataFrame({
-            "Hs": [2.0],
-            "Tp": [8.0],
-            "probability": [1.0],
-        })
-        tension = _make_sinusoidal_tension(amplitude_kn=80.0, n_cycles=100)
-        tensions = {(2.0, 8.0): {"ML1": tension}}
-        sn = CHAIN_SN_SEAWATER
+    def test_legacy_curves_are_refused(self):
+        """The kN curves of unestablished source keep refusing (#5101, #4968)."""
+        for legacy in (CHAIN_SN_SEAWATER, WIRE_ROPE_SN_SEAWATER):
+            with pytest.raises(ValueError, match="no established source"):
+                ScatterDiagramFatigue(sn_curve=legacy).compute(
+                    self._make_scatter(),
+                    self._make_tension_per_seastate(),
+                    history_duration_s=1000.0,
+                    design_life_years=25.0,
+                    nominal_diameter_mm=84.0,
+                )
 
-        rf = RainflowFatigue()
-        ranges, counts = rf.count_cycles(tension)
-        expected_damage = MinersRuleDamage(sn_curve=sn).compute(ranges, counts)
-
-        calc = ScatterDiagramFatigue(sn_curve=sn)
-        result = calc.compute(scatter=scatter, tension_per_seastate=tensions)
-        assert pytest.approx(result["ML1"], rel=1e-6) == expected_damage
+    def test_tension_ratio_curve_is_refused(self):
+        with pytest.raises(ValueError, match="tension-ratio"):
+            ScatterDiagramFatigue(sn_curve="API-RP-2SK:studless_chain").compute(
+                self._make_scatter(),
+                self._make_tension_per_seastate(),
+                history_duration_s=1000.0,
+                design_life_years=25.0,
+                nominal_diameter_mm=84.0,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -424,7 +456,7 @@ class TestFatigueLifeReport:
         """Fatigue life [years] = design_life / damage_per_design_life."""
         damage = 0.1  # per design_life of 25 years
         design_life_years = 25.0
-        report = FatigueLifeReport(design_life_years=design_life_years)
+        report = FatigueLifeReport(design_life_years=design_life_years, inspection_interval_safety_factor=3.0)
         result = report.build({"ML1": damage, "ML2": 0.5})
         # Fatigue life = design_life / damage
         assert pytest.approx(result["ML1"].fatigue_life_years, rel=1e-6) == (
@@ -450,27 +482,27 @@ class TestFatigueLifeReport:
     def test_damage_fraction_is_capped_description(self):
         """Damage > 1.0 must be reported as exceeded."""
         damage = 2.5
-        report = FatigueLifeReport(design_life_years=25.0)
+        report = FatigueLifeReport(design_life_years=25.0, inspection_interval_safety_factor=3.0)
         result = report.build({"ML1": damage})
         assert result["ML1"].design_life_exceeded is True
 
     def test_damage_below_one_not_exceeded(self):
         """Damage < 1.0 means design life not exceeded."""
         damage = 0.8
-        report = FatigueLifeReport(design_life_years=25.0)
+        report = FatigueLifeReport(design_life_years=25.0, inspection_interval_safety_factor=3.0)
         result = report.build({"ML1": damage})
         assert result["ML1"].design_life_exceeded is False
 
     def test_report_all_lines_present(self):
         """All lines passed in damages dict must appear in report."""
         damages = {"ML1": 0.1, "ML2": 0.5, "ML3": 1.2}
-        report = FatigueLifeReport(design_life_years=25.0)
+        report = FatigueLifeReport(design_life_years=25.0, inspection_interval_safety_factor=3.0)
         result = report.build(damages)
         assert set(result.keys()) == {"ML1", "ML2", "ML3"}
 
     def test_zero_damage_gives_infinite_fatigue_life(self):
         """Zero damage must yield infinite fatigue life."""
-        report = FatigueLifeReport(design_life_years=25.0)
+        report = FatigueLifeReport(design_life_years=25.0, inspection_interval_safety_factor=3.0)
         result = report.build({"ML1": 0.0})
         assert result["ML1"].fatigue_life_years == math.inf
 
@@ -501,25 +533,57 @@ class TestMooringLineResult:
 # 8. compute_fatigue_life integration function
 # ---------------------------------------------------------------------------
 
-@_REFUSED_3839
 class TestComputeFatigueLife:
-    """Integration tests for the top-level convenience function."""
+    """Integration tests for the top-level convenience function (#4968)."""
 
-    def test_compute_fatigue_life_returns_report_dict(self):
-        """compute_fatigue_life must return a dict of MooringLineResult."""
-        n_cycles = 100
-        tension = _make_sinusoidal_tension(amplitude_kn=100.0, n_cycles=n_cycles)
-        csv_content = _make_csv_content(
-            np.linspace(0, 100, len(tension)), tension, line_name="ML1"
+    def test_hand_calculated_reference_case(self):
+        """84 mm studless chain, 3 h history, 1080 cycles of 200 kN.
+
+        Nominal area 2 pi 84^2 / 4 = 11,083.5 mm2 (E301 (2008) F102), so
+        S = 200,000 / 11,083.5 = 18.045 MPa. N = 6.0e10 / S^3 = 1.0212e7,
+        D = 1080 / N = 1.0576e-4 in 10,800 s. Exposure: the 3 h history
+        repeats; 25 years = 7.8894e8 s, so D_25 = 7.726 and life = 3.236 years.
+        """
+        result = compute_fatigue_life(
+            io.StringIO(_alternating_csv(10800.0)), STUDLESS, **_ROUTE
+        )["ML1"]
+        assert result.basis["nominal_area_mm2"] == pytest.approx(11083.53888, rel=1e-9)
+        assert result.basis["history_duration_s"] == 10800.0
+        assert result.damage == pytest.approx(7.72587, rel=1e-5)
+        assert result.fatigue_life_years == pytest.approx(3.23588, rel=1e-5)
+        assert result.inspection_interval_years == pytest.approx(3.23588 / 3.0, rel=1e-5)
+        assert result.design_life_exceeded is True
+        assert result.basis["curve"] == STUDLESS
+
+    def test_life_is_proportional_to_duration(self):
+        """Same 1080 cycles spread over twice the time: twice the life."""
+        short = compute_fatigue_life(
+            io.StringIO(_alternating_csv(10800.0, 5.0)), STUDLESS, **_ROUTE
+        )["ML1"]
+        long = compute_fatigue_life(
+            io.StringIO(_alternating_csv(21600.0, 10.0)), STUDLESS, **_ROUTE
+        )["ML1"]
+        assert long.fatigue_life_years == pytest.approx(
+            2.0 * short.fatigue_life_years, rel=1e-12
         )
-        report = compute_fatigue_life(
-            tension_csv=io.StringIO(csv_content),
-            sn_curve=CHAIN_SN_SEAWATER,
-            design_life_years=25.0,
+
+    def test_life_does_not_depend_on_design_life(self):
+        a = compute_fatigue_life(io.StringIO(_alternating_csv(10800.0)), STUDLESS, **_ROUTE)
+        b = compute_fatigue_life(
+            io.StringIO(_alternating_csv(10800.0)), STUDLESS,
+            **{**_ROUTE, "design_life_years": 50.0},
         )
-        assert isinstance(report, dict)
-        assert "ML1" in report
-        assert isinstance(report["ML1"], MooringLineResult)
+        assert b["ML1"].fatigue_life_years == pytest.approx(a["ML1"].fatigue_life_years)
+        assert b["ML1"].damage == pytest.approx(2.0 * a["ML1"].damage)
+
+    def test_wire_rope_uses_one_bar(self):
+        """Stranded rope: area pi d^2/4, aD 3.4e14, m 4 (E301 (2008) Table F1)."""
+        result = compute_fatigue_life(
+            io.StringIO(_alternating_csv(10800.0)), "DNVGL-OS-E301:stranded_rope", **_ROUTE
+        )["ML1"]
+        s = 200e3 / (math.pi * 84.0**2 / 4.0)
+        expected = 1080.0 * s**4 / 3.4e14 * 25.0 * SECONDS_PER_YEAR / 10800.0
+        assert result.damage == pytest.approx(expected, rel=1e-12)
 
     def test_higher_tension_amplitude_yields_higher_damage(self):
         """Larger tension amplitude (larger stress range) must increase damage."""
@@ -532,45 +596,77 @@ class TestComputeFatigueLife:
                 np.linspace(0, 200, len(tension)), tension, line_name="ML1"
             )
             report = compute_fatigue_life(
-                tension_csv=io.StringIO(csv_content),
-                sn_curve=CHAIN_SN_SEAWATER,
-                design_life_years=25.0,
+                tension_csv=io.StringIO(csv_content), sn_curve=STUDLESS, **_ROUTE
             )
             return report["ML1"].damage
 
-        d_low = _damage(50.0)
-        d_high = _damage(150.0)
-        assert d_high > d_low
+        assert _damage(150.0) > _damage(50.0)
 
     def test_compute_fatigue_life_with_scatter_diagram(self):
-        """compute_fatigue_life with scatter_diagram must produce weighted result."""
+        """Scatter mode needs the history duration and returns design-life damage."""
         n = 100
-        tension_low = _make_sinusoidal_tension(amplitude_kn=50.0, n_cycles=n)
-        tension_high = _make_sinusoidal_tension(amplitude_kn=150.0, n_cycles=n)
         scatter = pd.DataFrame({
             "Hs": [1.0, 3.0],
             "Tp": [6.0, 10.0],
             "probability": [0.7, 0.3],
         })
         tension_per_seastate = {
-            (1.0, 6.0): {"ML1": tension_low},
-            (3.0, 10.0): {"ML1": tension_high},
+            (1.0, 6.0): {"ML1": _make_sinusoidal_tension(amplitude_kn=50.0, n_cycles=n)},
+            (3.0, 10.0): {"ML1": _make_sinusoidal_tension(amplitude_kn=150.0, n_cycles=n)},
         }
+        with pytest.raises(ValueError, match="history_duration_s"):
+            compute_fatigue_life(
+                None, STUDLESS, scatter_diagram=scatter,
+                tension_per_seastate_kN=tension_per_seastate, **_ROUTE,
+            )
         report = compute_fatigue_life(
-            tension_csv=None,
-            sn_curve=CHAIN_SN_SEAWATER,
-            design_life_years=25.0,
-            scatter_diagram=scatter,
-            tension_per_seastate=tension_per_seastate,
+            None, STUDLESS, scatter_diagram=scatter,
+            tension_per_seastate_kN=tension_per_seastate,
+            history_duration_s=1000.0, **_ROUTE,
         )
-        assert "ML1" in report
-        assert report["ML1"].damage >= 0.0
+        assert report["ML1"].damage > 0.0
+        assert report["ML1"].basis["history_duration_s"] == 1000.0
+
+    def test_legacy_curves_are_refused(self):
+        for legacy in (CHAIN_SN_SEAWATER, WIRE_ROPE_SN_SEAWATER):
+            with pytest.raises(ValueError, match="no established source"):
+                compute_fatigue_life(
+                    io.StringIO(_alternating_csv(100.0)), legacy, **_ROUTE
+                )
+
+    def test_units_must_be_stated_in_headers(self):
+        bad_tension = "Time (s),ML1 Effective Tension\n0,1\n1,2\n"
+        with pytest.raises(ValueError, match="kN"):
+            compute_fatigue_life(io.StringIO(bad_tension), STUDLESS, **_ROUTE)
+        bad_time = "Time,ML1 Effective Tension (kN)\n0,1\n1,2\n"
+        with pytest.raises(ValueError, match=r"\(s\)"):
+            compute_fatigue_life(io.StringIO(bad_time), STUDLESS, **_ROUTE)
+
+    def test_required_inputs_have_no_default(self):
+        csv = _alternating_csv(100.0)
+        for name in _ROUTE:
+            kwargs = {k: v for k, v in _ROUTE.items() if k != name}
+            with pytest.raises(TypeError, match=name):
+                compute_fatigue_life(io.StringIO(csv), STUDLESS, **kwargs)
+        with pytest.raises(ValueError, match="nominal_diameter_mm"):
+            compute_fatigue_life(
+                io.StringIO(csv), STUDLESS, **{**_ROUTE, "nominal_diameter_mm": 0.0}
+            )
+
+    def test_e301_constants_match_2008_table_f1(self):
+        """aD and m used here equal DNV-OS-E301 (October 2008) Table F1."""
+        expected = {
+            "stud_chain": (1.2e11, 3.0), "studless_chain": (6.0e10, 3.0),
+            "stranded_rope": (3.4e14, 4.0), "spiral_rope": (1.7e17, 4.8),
+        }
+        for name, (a_d, m) in expected.items():
+            curve = MOORING_CURVES[f"DNVGL-OS-E301:{name}"]
+            assert (curve.intercept, curve.m) == (a_d, m)
+        assert nominal_area_mm2(MOORING_CURVES[STUDLESS], 10.0) == pytest.approx(
+            50.0 * math.pi
+        )
 
     def test_compute_requires_either_csv_or_scatter(self):
         """Passing neither tension_csv nor scatter_diagram must raise ValueError."""
         with pytest.raises(ValueError, match="[Tt]ension"):
-            compute_fatigue_life(
-                tension_csv=None,
-                sn_curve=CHAIN_SN_SEAWATER,
-                design_life_years=25.0,
-            )
+            compute_fatigue_life(tension_csv=None, sn_curve=STUDLESS, **_ROUTE)
