@@ -8,7 +8,10 @@ Unit system: US customary (kips, inches, ksi).
 
 References
 ----------
-API RP 2A-WSD, 21st Edition, Sections 3.2, 3.3, 3.4, 3.5.
+API RP 2A-WSD, 21st Edition: Sec. 3.2.1 (tension), 3.2.2 (compression,
+including local buckling), 3.2.3 (bending) and 3.3.1 (combined axial
+compression and bending).  Formulas checked against the 2005 printing
+(Errata and Supplement 2).  See issue #5139 for the defects corrected.
 """
 
 import math
@@ -135,11 +138,33 @@ class MemberCheckResult:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+#: Critical elastic buckling coefficient recommended for Eq. 3.2.2-3 (the
+#: theoretical value is 0.6; 0.3 accounts for API Spec 2B imperfections).
+LOCAL_BUCKLING_C = 0.3
+
+#: D/t above which API RP 2A-WSD Sec. 3.2.3 refers to API Bulletin 2U.
+MAX_DT_RATIO = 300.0
+
+
+def _check_dt_ratio(section: TubularSection) -> float:
+    """Return D/t, refusing D/t > 300 (Sec. 3.2.3: refer to API Bulletin 2U)."""
+    if section.outer_diameter <= 0.0 or section.wall_thickness <= 0.0:
+        raise ValueError("outer_diameter and wall_thickness must be positive")
+    dt = section.dt_ratio
+    if dt > MAX_DT_RATIO:
+        raise ValueError(
+            f"D/t = {dt:.1f} exceeds 300; API RP 2A-WSD Sec. 3.2.3 refers "
+            "to API Bulletin 2U, which this module does not implement"
+        )
+    return dt
+
+
 def _euler_fe(elastic_modulus: float, slenderness: float) -> float:
     """
-    Euler stress Fe per API RP 2A WSD Eq. 3.3.1.
+    Euler stress divided by the safety factor, F'e (API RP 2A-WSD Sec. 3.3.1,
+    term as defined by AISC); also Fa for Kl/r >= Cc (Eq. 3.2.2-2).
 
-    Fe = 12 * pi^2 * E / (23 * (kL/r)^2)  [ksi]
+    F'e = 12 * pi^2 * E / (23 * (Kl/r)^2)  [ksi]
     """
     if slenderness == 0.0:
         return float("inf")
@@ -148,47 +173,91 @@ def _euler_fe(elastic_modulus: float, slenderness: float) -> float:
 
 def _cc(elastic_modulus: float, yield_strength: float) -> float:
     """
-    Column slenderness threshold Cc = sqrt(2*pi^2*E / Fy).
+    Column slenderness threshold Cc = sqrt(2*pi^2*E / Fy) (Sec. 3.2.2.a).
     """
     return math.sqrt(2.0 * math.pi ** 2 * elastic_modulus / yield_strength)
 
 
-def _allowable_compression(section: TubularSection) -> float:
+def _local_buckling_stresses(section: TubularSection) -> Dict[str, float]:
     """
-    Allowable axial compressive stress Fc per API RP 2A WSD Sec. 3.3.
+    Local buckling stresses per API RP 2A-WSD Sec. 3.2.2.b.
 
-    Inelastic range (kL/r < Cc):
-        Fc = Fy * (1 - Fy / (4 * Fe))
-    Elastic range (kL/r >= Cc):
-        Fc = Fe   [i.e., 12*pi^2*E / (23*(kL/r)^2)]
+    Fxe = 2 C E t / D, C = 0.3                       (Eq. 3.2.2-3)
+    Fxc = Fy [1.64 - 0.23 (D/t)^(1/4)] <= Fxe       (Eq. 3.2.2-4)
+    Fxc = Fy for D/t <= 60
+
+    Returns Fxe, Fxc and ``Fy_eff``: Fy for D/t <= 60, otherwise the smaller
+    of Fxe and Fxc, which Sec. 3.2.2.a substitutes for Fy in Cc and Fa.
     """
+    dt = _check_dt_ratio(section)
     E = section.elastic_modulus
     Fy = section.yield_strength
+    if Fy <= 0.0 or E <= 0.0:
+        raise ValueError("yield_strength and elastic_modulus must be positive")
+    Fxe = 2.0 * LOCAL_BUCKLING_C * E / dt
+    if dt <= 60.0:
+        Fxc = Fy
+        Fy_eff = Fy
+    else:
+        Fxc = min(Fy * (1.64 - 0.23 * dt ** 0.25), Fxe)
+        Fy_eff = min(Fxe, Fxc)
+    return {"Fxe": Fxe, "Fxc": Fxc, "Fy_eff": Fy_eff, "dt": dt}
+
+
+def _allowable_compression(section: TubularSection) -> float:
+    """
+    Allowable axial compressive stress Fa per API RP 2A-WSD Sec. 3.2.2.a.
+
+    Kl/r < Cc (Eq. 3.2.2-1):
+        Fa = [1 - (Kl/r)^2 / (2 Cc^2)] Fy
+             / [5/3 + 3 (Kl/r) / (8 Cc) - (Kl/r)^3 / (8 Cc^3)]
+    Kl/r >= Cc (Eq. 3.2.2-2):
+        Fa = 12 pi^2 E / (23 (Kl/r)^2)
+
+    For D/t > 60 the critical local buckling stress (Sec. 3.2.2.b) replaces
+    Fy in Fa and Cc.  At Kl/r = 0 the allowable is 0.6 Fy.
+    """
+    E = section.elastic_modulus
+    Fy = _local_buckling_stresses(section)["Fy_eff"]
     sl = section.slenderness_ratio
     Cc = _cc(E, Fy)
-    Fe = _euler_fe(E, sl)
 
     if sl < Cc:
-        Fc = Fy * (1.0 - Fy / (4.0 * Fe))
-    else:
-        Fc = Fe
-    return Fc
+        ratio = sl / Cc
+        numerator = (1.0 - ratio ** 2 / 2.0) * Fy
+        denominator = 5.0 / 3.0 + 3.0 * ratio / 8.0 - ratio ** 3 / 8.0
+        return numerator / denominator
+    return _euler_fe(E, sl)
 
 
 def _allowable_bending(section: TubularSection) -> float:
     """
-    Allowable bending stress Fb per API RP 2A WSD Sec. 3.4.
+    Allowable bending stress Fb per API RP 2A-WSD Sec. 3.2.3 (Fy in ksi).
 
-    Compact tubular (D/t <= 10 340 / Fy [psi]):
-        Fb = 0.75 * Fy
+    D/t <= 1500/Fy:                Fb = 0.75 Fy                       (3.2.3-1a)
+    1500/Fy < D/t <= 3000/Fy:      Fb = [0.84 - 1.74 Fy D/(E t)] Fy   (3.2.3-1b)
+    3000/Fy < D/t <= 300:          Fb = [0.72 - 0.58 Fy D/(E t)] Fy   (3.2.3-1c)
 
-    Note: API RP 2A uses psi for the D/t compactness check.
-    Fy in ksi → convert Fy to psi = Fy * 1000.
-    Limit: D/t <= 10340 / (Fy*1000)  → typically << 1 for reasonable D/t,
-    so the practical API RP 2A compact criterion is simply D/t <= 300
-    for purposes of this implementation.
+    The limits are 10,340/Fy and 20,680/Fy with Fy in MPa.  D/t > 300 is
+    refused (the clause refers to API Bulletin 2U).
     """
-    return 0.75 * section.yield_strength
+    dt = _check_dt_ratio(section)
+    Fy = section.yield_strength
+    E = section.elastic_modulus
+    if Fy <= 0.0 or E <= 0.0:
+        raise ValueError("yield_strength and elastic_modulus must be positive")
+    if dt <= 1500.0 / Fy:
+        return 0.75 * Fy
+    if dt <= 3000.0 / Fy:
+        Fb = (0.84 - 1.74 * Fy * dt / E) * Fy
+    else:
+        Fb = (0.72 - 0.58 * Fy * dt / E) * Fy
+    if Fb <= 0.0:
+        raise ValueError(
+            f"Eq. 3.2.3-1 gives Fb = {Fb:.3f} ksi <= 0 for D/t = {dt:.1f}, "
+            f"Fy = {Fy:.1f} ksi; outside the range of the clause"
+        )
+    return Fb
 
 
 # ---------------------------------------------------------------------------
@@ -200,9 +269,9 @@ def axial_tension_uc(
     fa: float,
 ) -> MemberCheckResult:
     """
-    Axial tension unity check per API RP 2A WSD Sec. 3.2.
+    Axial tension unity check per API RP 2A-WSD Sec. 3.2.1.
 
-    Ft = 0.6 * Fy
+    Ft = 0.6 * Fy  (Eq. 3.2.1-1)
     UC_t = fa / Ft
 
     Parameters
@@ -232,9 +301,10 @@ def axial_compression_uc(
     fa: float,
 ) -> MemberCheckResult:
     """
-    Axial compression (column buckling) unity check per API RP 2A WSD Sec. 3.3.
+    Axial compression (column buckling) unity check per API RP 2A-WSD
+    Sec. 3.2.2 (Eq. 3.2.2-1 to -4).
 
-    UC_c = fa / Fc
+    UC_c = fa / Fa
 
     Parameters
     ----------
@@ -246,25 +316,30 @@ def axial_compression_uc(
     -------
     MemberCheckResult
     """
-    Fc = _allowable_compression(section)
-    uc = fa / Fc if Fc > 0.0 else float("inf")
+    Fa = _allowable_compression(section)
+    uc = fa / Fa
     E = section.elastic_modulus
-    Fy = section.yield_strength
+    local = _local_buckling_stresses(section)
     sl = section.slenderness_ratio
-    Cc = _cc(E, Fy)
+    Cc = _cc(E, local["Fy_eff"])
     Fe = _euler_fe(E, sl)
     return MemberCheckResult(
         check_type="axial_compression",
         applied_stress=fa,
-        allowable_stress=Fc,
+        allowable_stress=Fa,
         unity_check=uc,
         passes=uc <= 1.0,
         details={
-            "Fc": Fc,
+            "Fa": Fa,
+            "Fc": Fa,  # legacy key, same value as Fa
             "Fe": Fe,
             "Cc": Cc,
+            "Fy_eff": local["Fy_eff"],
+            "Fxe": local["Fxe"],
+            "Fxc": local["Fxc"],
             "slenderness": sl,
             "range": "inelastic" if sl < Cc else "elastic",
+            "equation": "3.2.2-1" if sl < Cc else "3.2.2-2",
         },
     )
 
@@ -274,9 +349,9 @@ def bending_uc(
     fb: float,
 ) -> MemberCheckResult:
     """
-    Bending unity check per API RP 2A WSD Sec. 3.4.
+    Bending unity check per API RP 2A-WSD Sec. 3.2.3.
 
-    Fb = 0.75 * Fy  (compact tubular)
+    Fb from Eq. 3.2.3-1a to -1c, depending on D/t and Fy
     UC_b = fb / Fb
 
     Parameters
@@ -290,7 +365,7 @@ def bending_uc(
     MemberCheckResult
     """
     Fb = _allowable_bending(section)
-    uc = fb / Fb if Fb > 0.0 else float("inf")
+    uc = fb / Fb
     return MemberCheckResult(
         check_type="bending",
         applied_stress=fb,
@@ -306,20 +381,20 @@ def combined_axial_bending_uc(
     loads: MemberLoads,
 ) -> MemberCheckResult:
     """
-    Combined axial + bending interaction check per API RP 2A WSD Sec. 3.5.
+    Combined axial compression + bending check per API RP 2A-WSD Sec. 3.3.1.a.
 
-    Two interaction equations must both be satisfied:
+    If fa/Fa > 0.15, both must be satisfied:
+        Eq. 3.3.1-1:  fa/Fa + Cm*fb / ((1 - fa/F'e) * Fb) <= 1.0
+        Eq. 3.3.1-2:  fa/(0.6*Fy) + fb/Fb <= 1.0
+    If fa/Fa <= 0.15, Eq. 3.3.1-3 may be used in lieu of the two:
+        fa/Fa + fb/Fb <= 1.0
 
-    Equation 1 (if fa/Fa > 0.15):
-        UC1 = fa/Fa + Cm*fb / (Fb*(1 - fa/Fe)) <= 1.0
+    Axial tension (``loads.is_tension``), Sec. 3.3.2: Eq. 3.3.1-2 alone,
+    with fa the tensile stress and fb the bending tensile stress.
 
-    If fa/Fa <= 0.15, simplified form applies:
-        UC1 = fa/Fa + fb/Fb <= 1.0
-
-    Equation 2 (always):
-        UC2 = fa/(0.6*Fy) + fb/Fb <= 1.0
-
-    Governing UC = max(UC1, UC2).
+    fb is the resultant bending stress sqrt(fbx^2 + fby^2).  Fa and Fb are
+    from Sec. 3.2.2 and 3.2.3.  When fa >= F'e the amplification is not
+    defined and the check is refused (ValueError).
 
     Parameters
     ----------
@@ -341,18 +416,30 @@ def combined_axial_bending_uc(
     Fe = _euler_fe(E, sl)
     Fy = section.yield_strength
 
-    # Equation 1
-    axial_ratio = fa / Fa if Fa > 0.0 else float("inf")
-    if axial_ratio <= 0.15:
-        uc_eq1 = axial_ratio + (fb / Fb if Fb > 0.0 else float("inf"))
+    axial_ratio = fa / Fa
+    if loads.is_tension:
+        uc_eq1 = None
+        uc_eq2 = fa / (0.6 * Fy) + fb / Fb
+        uc_eq3 = None
+        uc = uc_eq2
+        governing_eq = "3.3.1-2 (Sec. 3.3.2, tension)"
+    elif axial_ratio <= 0.15:
+        uc_eq1 = None
+        uc_eq2 = None
+        uc_eq3 = axial_ratio + fb / Fb
+        uc = uc_eq3
+        governing_eq = "3.3.1-3"
     else:
-        amplification = 1.0 - fa / Fe if Fe > fa else 1e-9
-        uc_eq1 = axial_ratio + Cm * fb / (Fb * amplification)
-
-    # Equation 2
-    uc_eq2 = fa / (0.6 * Fy) + (fb / Fb if Fb > 0.0 else float("inf"))
-
-    uc = max(uc_eq1, uc_eq2)
+        if fa >= Fe:
+            raise ValueError(
+                f"fa = {fa:.3f} ksi >= F'e = {Fe:.3f} ksi: the Eq. 3.3.1-1 "
+                "amplification 1 - fa/F'e is not positive"
+            )
+        uc_eq1 = axial_ratio + Cm * fb / (Fb * (1.0 - fa / Fe))
+        uc_eq2 = fa / (0.6 * Fy) + fb / Fb
+        uc_eq3 = None
+        uc = max(uc_eq1, uc_eq2)
+        governing_eq = "3.3.1-1" if uc_eq1 >= uc_eq2 else "3.3.1-2"
 
     return MemberCheckResult(
         check_type="combined",
@@ -363,6 +450,8 @@ def combined_axial_bending_uc(
         details={
             "uc_eq1": uc_eq1,
             "uc_eq2": uc_eq2,
+            "uc_eq3": uc_eq3,
+            "governing_equation": governing_eq,
             "Fa": Fa,
             "Fb": Fb,
             "Fe": Fe,
