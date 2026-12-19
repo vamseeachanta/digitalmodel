@@ -15,6 +15,8 @@ Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked aga
 
 ## 1. Purpose and scope
 
+Allowable span update, 2026-12-19 (#5167): rows below that describe the Level-1 static limit of 0.0225 D, or the span limit from the onset velocity alone, describe the code pin. `SpanAllowableLength` now solves the in-line and cross-flow screens of DNV-RP-F105 (February 2006) Sec. 2.3.3 and 2.3.4 with the factors of Table 2-1, and names the one that governs. The 0.0225 D limit had no clause and was removed. The ULS criterion of Sec. 2.5 is not evaluated. `expected_scour_span_m` gives the one-diameter deflection length of Sec. 2.2.2.
+
 `Pipeline.router` obtains pipe properties and dispatches lateral buckling, thermal buckling, upheaval buckling or pressure loss; pressure sizing, free-span assessment and stability have separate entry points. [src/digitalmodel/subsea/pipeline/pipeline.py:L23-L42] [src/digitalmodel/subsea/pipeline/pipeline_pressure_workflow.py:L245-L267] [src/digitalmodel/subsea/pipeline/integrity_workflows.py:L7-L14] [src/digitalmodel/subsea/pipeline/integrity_workflows.py:L74-L96]
 
 The routing registry marks the enclosing `subsea` domain stable; this is domain metadata, not evidence that every pipeline method has independent validation. [docs/registry/module-routing.yaml:L295-L300] [tests/subsea/pipeline/test_hobbs_lateral_buckling.py:L4-L15]

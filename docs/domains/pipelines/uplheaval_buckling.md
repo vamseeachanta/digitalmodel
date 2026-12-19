@@ -48,6 +48,13 @@ Objective:  Estimate the thermal movement and associated reaction forces for sin
   - lay tension
   - Route Curve radius
 
+### Method and limits of the module
+
+- The restrained force is the effective force S0 = H - dp_i A_i (1 - 2 nu) - A_s E alpha dT, DNV-RP-F110 (October 2007) Sec. 5.3.1 Eq. 7. `true_wall_force_fully_restrained` in the CSV is the pipe wall force; it is not the force that drives global buckling.
+- dp_i is the internal pressure less that at laying (`tension.internal_pressure_at_lay`, zero by default).
+- The required download comes from the caller. DNV-RP-F110 Sec. 8.3 derives it from the surveyed configuration with the factors of Eq. 21, 22 and 26 to 28. Without it the cover check reads `Not evaluated`.
+- The available download is unfactored.
+
 ## Illusratoins
 
 ![alt text](image-1.png)

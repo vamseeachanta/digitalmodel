@@ -386,6 +386,10 @@ class GrillageBucklingAnalyzer:
             sigma_y=sigma_y,
             tau=tau,
             gamma_m=gamma_m,
+            # The transverse frames carry sigma_y (mode 3), so the longitudinal
+            # stiffener is checked neglecting it: DNV-RP-C201 Sec. 7.1,
+            # method 2 of Sec. 8.4.
+            sigma_y_carried_by_girder=True,
         )
         long_col = long_res.details["column_result"].utilization
         long_tors = long_res.details["torsional"]["utilization"]
