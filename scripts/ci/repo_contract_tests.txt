@@ -3,7 +3,8 @@
 # Each one reads the whole tree (file names, routing tables, workflows, test
 # selection), so any change can break it while no import links the two. Without
 # them such a break showed up only after the merge, on main (issue #4793).
-# Keep the list quick: a few seconds in total on four workers.
+# Keep the list quick: a few seconds in total on four workers. Their tests marked
+# slow run as well (fast_gate.py: "whole"), since every pull request runs these (#5109).
 tests/contracts/test_collection_visibility.py
 tests/contracts/test_finance_credentials.py
 tests/contracts/test_force_units_boundary_contract.py
@@ -13,6 +14,7 @@ tests/contracts/test_o04_ecosystem_config.py
 tests/contracts/test_solver_marker_coverage.py
 tests/contracts/test_test_environment_docs.py
 tests/docs/test_digitalmodel_routing_contract.py
+tests/reporting/test_capability_report_inventory.py
 tests/scripts/test_cfd_python_install.py
 tests/scripts/test_changelog_fragments.py
 tests/scripts/test_orphan_tests.py
