@@ -36,6 +36,7 @@ from .configuration import OrcaFlexConfig, AnalysisType
 from ..orcaflex_api import available as _orcaflex_available
 from ..orcaflex_api import lazy_api as _lazy_orcaflex_api
 from ..run_state import check_simulation, check_statics
+from ..simulation_stages import set_main_stage_duration, stage_durations
 
 ORCFXAPI_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCFXAPI_AVAILABLE else None
@@ -329,7 +330,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 try:
                     # Check general data
                     general = self._model.general
-                    if general.StageDuration <= 0:
+                    if min(stage_durations(general)) <= 0:
                         warnings.append("Stage duration is not positive")
                     
                     # Check environment
@@ -343,6 +344,32 @@ class OrcaFlexModelWrapper(LoggerMixin):
         self.log_info(f"Model validation complete: {len(warnings)} warnings")
         return warnings
     
+    def _requested(self, value, section: str, field_name: str):
+        """The argument, else the configured value, else None.
+
+        Only a value somebody wrote counts: the configuration class defaults
+        (100 iterations, 3600 s, ...) are not the model's settings and must
+        not replace them (#4957).
+        """
+        if value is not None:
+            return value
+        settings = getattr(self.config.analysis, section)
+        if field_name in settings.model_fields_set:
+            return getattr(settings, field_name)
+        return None
+    
+    def _apply_general(self, name: str, value):
+        """Write one General data item when asked for, and return what the
+        model holds. A value the model does not take is an error."""
+        general = self._model.general
+        if value is not None:
+            setattr(general, name, value)
+            held = getattr(general, name)
+            if abs(float(held) - float(value)) > 1e-9 * abs(float(value)):
+                raise ValueError(f"General.{name} is {held} after {value} was written")
+            return held
+        return getattr(general, name, None)
+    
     def run_static_analysis(self, 
                            tolerance: Optional[float] = None,
                            max_iterations: Optional[int] = None) -> Dict[str, Any]:
@@ -350,8 +377,11 @@ class OrcaFlexModelWrapper(LoggerMixin):
         Run static analysis on the model.
         
         Args:
-            tolerance: Convergence tolerance (uses config if not specified)
-            max_iterations: Maximum iterations (uses config if not specified)
+            tolerance: Whole system statics tolerance (General.StaticsTolerance)
+            max_iterations: Whole system statics limit (General.StaticsMaxIterations)
+
+        A value not given here or set in the configuration leaves the model's
+        own setting. The result holds the settings read from the model.
             
         Returns:
             Static analysis results
@@ -362,8 +392,8 @@ class OrcaFlexModelWrapper(LoggerMixin):
         if self._state == ModelState.UNINITIALIZED:
             raise ModelError("No model loaded for analysis")
         
-        tolerance = tolerance or self.config.analysis.static.tolerance
-        max_iterations = max_iterations or self.config.analysis.static.max_iterations
+        tolerance = self._requested(tolerance, 'static', 'tolerance')
+        max_iterations = self._requested(max_iterations, 'static', 'max_iterations')
         
         with self._error_handler("static analysis"):
             self._update_progress(
@@ -377,10 +407,11 @@ class OrcaFlexModelWrapper(LoggerMixin):
             if self.use_mock:
                 # Mock static analysis
                 time.sleep(0.1)  # Simulate processing
-                converged = True
-                iterations = 5
+                converged = None  # nothing was solved
             else:
                 # Real static analysis
+                tolerance = self._apply_general('StaticsTolerance', tolerance)
+                max_iterations = self._apply_general('StaticsMaxIterations', max_iterations)
                 self._model.CalculateStatics()
 
                 # #3838: the model state, not the absence of an exception, is
@@ -388,7 +419,6 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 # and the enclosing _error_handler records the failure.
                 check_statics(self._model, context="static analysis")
                 converged = True
-                iterations = getattr(self._model.state, 'StaticsIterationCount', 0)
             
             elapsed = time.time() - start_time
             
@@ -396,8 +426,11 @@ class OrcaFlexModelWrapper(LoggerMixin):
             
             results = {
                 'converged': converged,
-                'iterations': iterations,
+                'iterations': None,
+                'iterations_reason': 'not evaluated: OrcFxAPI gives no count here',
                 'tolerance': tolerance,
+                'max_iterations': max_iterations,
+                'mock': self.use_mock,
                 'elapsed_time': elapsed,
                 'timestamp': datetime.now().isoformat()
             }
@@ -409,7 +442,6 @@ class OrcaFlexModelWrapper(LoggerMixin):
             )
             
             OrcaFlexLogger.log_performance("static_analysis", elapsed, {
-                'iterations': iterations,
                 'file': str(self._file_path)
             })
             
@@ -423,8 +455,9 @@ class OrcaFlexModelWrapper(LoggerMixin):
         Run dynamic simulation on the model.
         
         Args:
-            duration: Simulation duration (uses config if not specified)
-            time_step: Time step (uses config if not specified)
+            duration: Main stage duration in seconds; the build-up stage keeps
+                the model's value. Refused unless the model has two stages
+            time_step: General.InnerTimeStep in seconds
             progress_interval: Progress update interval in seconds
             
         Returns:
@@ -439,12 +472,12 @@ class OrcaFlexModelWrapper(LoggerMixin):
                 suggestions=["Load a model", "Run static analysis first"]
             )
         
-        duration = duration or self.config.analysis.dynamic.duration
-        time_step = time_step or self.config.analysis.dynamic.time_step
+        duration = self._requested(duration, 'dynamic', 'duration')
+        time_step = self._requested(time_step, 'dynamic', 'time_step')
         
         with self._error_handler("dynamic simulation"):
             self._progress = AnalysisProgress(
-                total_steps=int(duration / progress_interval),
+                total_steps=max(1, int(duration / progress_interval)) if duration else 100,
                 state=ProgressState.RUNNING,
                 message="Starting dynamic simulation"
             )
@@ -453,6 +486,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
             
             if self.use_mock:
                 # Mock dynamic simulation with progress
+                stages = None
                 for i in range(self._progress.total_steps):
                     time.sleep(0.01)  # Simulate processing
                     self._update_progress(
@@ -462,18 +496,12 @@ class OrcaFlexModelWrapper(LoggerMixin):
             else:
                 # Real dynamic simulation
                 # Set simulation parameters
-                general = self._model.general
-                general.StageDuration = duration
-                general.InnerTimeStep = time_step
-                
-                # Run simulation with progress tracking
-                def progress_handler(progress_info):
-                    if hasattr(progress_info, 'SimulationTime'):
-                        percent = (progress_info.SimulationTime / duration) * 100
-                        self._update_progress(
-                            step=int(percent),
-                            message=f"Simulation time: {progress_info.SimulationTime:.1f}s"
-                        )
+                if duration is not None:
+                    set_main_stage_duration(self._model.general, duration)
+                if time_step is not None:
+                    self._apply_general('InnerTimeStep', time_step)
+                stages = stage_durations(self._model.general)
+                duration = sum(stages[1:]) if len(stages) > 1 else sum(stages)
                 
                 # Run simulation
                 self._model.RunSimulation()
@@ -488,9 +516,11 @@ class OrcaFlexModelWrapper(LoggerMixin):
             results = {
                 'duration': duration,
                 'time_step': time_step,
+                'stage_durations': stages,
+                'mock': self.use_mock,
                 'elapsed_time': elapsed,
                 'timestamp': datetime.now().isoformat(),
-                'simulation_speed': duration / elapsed if elapsed > 0 else 0
+                'simulation_speed': duration / elapsed if duration and elapsed > 0 else None
             }
             
             self._update_progress(
@@ -568,7 +598,7 @@ class OrcaFlexModelWrapper(LoggerMixin):
             try:
                 info.update({
                     'water_depth': self._model.environment.WaterDepth,
-                    'stage_duration': self._model.general.StageDuration,
+                    'stage_durations': stage_durations(self._model.general),
                     'num_objects': len(self._model.objects)
                 })
             except:

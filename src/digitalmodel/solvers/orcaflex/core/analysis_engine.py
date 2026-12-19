@@ -180,10 +180,7 @@ class StaticAnalysisWorkflow(BaseAnalysisWorkflow):
             result.warnings.extend(warnings)
             
             # Run static analysis
-            static_results = self.model_wrapper.run_static_analysis(
-                tolerance=self.config.analysis.static.tolerance,
-                max_iterations=self.config.analysis.static.max_iterations
-            )
+            static_results = self.model_wrapper.run_static_analysis()
             
             result.static_results = static_results
             result.state = ModelState.STATIC_COMPLETE
@@ -268,10 +265,7 @@ class DynamicAnalysisWorkflow(BaseAnalysisWorkflow):
                 result.static_results = static_results
             
             # Run dynamic simulation
-            dynamic_results = self.model_wrapper.run_dynamic_simulation(
-                duration=self.config.analysis.dynamic.duration,
-                time_step=self.config.analysis.dynamic.time_step
-            )
+            dynamic_results = self.model_wrapper.run_dynamic_simulation()
             
             result.dynamic_results = dynamic_results
             result.state = ModelState.DYNAMIC_COMPLETE
@@ -304,64 +298,15 @@ class IterativeAnalysisWorkflow(BaseAnalysisWorkflow):
         """Execute iterative analysis."""
         self.log_info(f"Executing iterative analysis for {file_path.name}")
         
-        result = ModelResult(state=ModelState.UNINITIALIZED)
-        iteration_config = self.config.analysis.iteration
-        
-        if not iteration_config.enabled:
+        if not self.config.analysis.iteration.enabled:
             raise WorkflowError("Iteration not enabled in configuration")
         
-        try:
-            # Load model
-            self.model_wrapper.load_file(file_path)
-            
-            current_value = 0.0
-            target_value = iteration_config.target_value
-            tolerance = iteration_config.tolerance
-            max_iterations = iteration_config.max_iterations
-            step_size = iteration_config.step_size
-            
-            iteration_results = []
-            
-            for iteration in range(max_iterations):
-                self.log_info(f"Iteration {iteration + 1}/{max_iterations}")
-                
-                # Run analysis
-                if self.config.analysis.static.enabled:
-                    iter_result = self.model_wrapper.run_static_analysis()
-                else:
-                    iter_result = self.model_wrapper.run_dynamic_simulation()
-                
-                # Extract target parameter value
-                # This is simplified - real implementation would extract from results
-                current_value = target_value * (0.9 + 0.2 * iteration / max_iterations)
-                
-                iteration_results.append({
-                    'iteration': iteration + 1,
-                    'value': current_value,
-                    'target': target_value,
-                    'error': abs(current_value - target_value)
-                })
-                
-                # Check convergence
-                if abs(current_value - target_value) < tolerance:
-                    self.log_info(f"Converged after {iteration + 1} iterations")
-                    break
-                
-                # Adjust parameter for next iteration
-                # This would modify the model based on the parameter being iterated
-            
-            result.metadata['iterations'] = iteration_results
-            result.metadata['converged'] = abs(current_value - target_value) < tolerance
-            result.state = ModelState.STATIC_COMPLETE if self.config.analysis.static.enabled \
-                         else ModelState.DYNAMIC_COMPLETE
-            
-        except Exception as e:
-            self.log_error(f"Iterative analysis failed: {e}")
-            result.errors.append(str(e))
-            result.state = ModelState.FAILED
-            raise
-        
-        return result
+        # #4957: this used to compute the iterated value from the target and
+        # the loop counter, so it converged without reading the model.
+        raise WorkflowError(
+            "Iterative analysis is not implemented here: the target parameter is "
+            "not read from the model. Use OrcaFlexCustomAnalysis.iterate_to_target_value"
+        )
     
     def execute(self, **kwargs) -> WorkflowResult:
         """Execute the iterative analysis workflow."""

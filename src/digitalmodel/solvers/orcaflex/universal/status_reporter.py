@@ -59,6 +59,7 @@ class StatusReporter:
         self.failed = 0
         self.current_model = ""
         self.failed_list = []
+        self.excluded_models = []  # found but not run, each with the reason
         self.sim_files_created = []
         self.start_time = None
         self.enable_colors = enable_colors and self._supports_colors()
@@ -280,6 +281,13 @@ class StatusReporter:
             if len(self.failed_list) > 5:
                 print(f"  ... and {len(self.failed_list) - 5} more failures")
         
+        if self.excluded_models:
+            print(f"\n{self.BOLD}Not Run: {len(self.excluded_models)} file(s) found and excluded{self.RESET}")
+            for entry in self.excluded_models[:5]:
+                print(f"  {Path(entry['model']).name}: {entry['reason']}")
+            if len(self.excluded_models) > 5:
+                print(f"  ... and {len(self.excluded_models) - 5} more")
+        
         print("=" * 80)
     
     def generate_report(self) -> Dict:
@@ -312,6 +320,7 @@ class StatusReporter:
                 "files": self.sim_files_created
             },
             "failed_models": self.failed_list,
+            "excluded_models": self.excluded_models,
         }
         
         return report
@@ -354,6 +363,7 @@ class StatusReporter:
         self.failed = 0
         self.current_model = ""
         self.failed_list = []
+        self.excluded_models = []  # found but not run, each with the reason
         self.sim_files_created = []
         self.start_time = None
         self.model_times = []

@@ -443,7 +443,7 @@
                 document.getElementById('loadedFile').textContent = data.filename;
                 document.getElementById('dataPoints').textContent = data.metadata.rows;
                 document.getElementById('duration').textContent = data.metadata.duration.toFixed(1);
-                document.getElementById('timeStep').textContent = data.metadata.dt.toFixed(3);
+                document.getElementById('timeStep').textContent = data.metadata.dt == null ? 'not available' : data.metadata.dt.toFixed(3);
                 document.getElementById('dataInfo').style.display = 'block';
                 
                 updateStatus(`Successfully loaded ${data.filename}`, 'success');
