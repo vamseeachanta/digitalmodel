@@ -71,19 +71,31 @@ class ValidationResult:
 # Known-good schemas
 # ---------------------------------------------------------------------------
 
-VALID_TOP_LEVEL_SECTIONS = {
-    "General", "Environment", "VesselTypes", "Vessels",
-    "LineTypes", "Lines", "6DBuoys", "3DBuoys",
-    "Shapes", "Constraints", "Links", "Winches",
-    "ClumpTypes", "WingTypes", "BrowserGroups",
-    "MorisonElementTypes", "SupportTypes",
-    "DragChainTypes", "FlexJointTypes",
-    "AttachedBuoys", "LineContents",
-    "SolidTypes", "CodeChecks", "TurbineTypes", "Turbines",
-    "VariableData", "FrictionCoefficients", "Groups",
-    "ExpansionTables", "LineContactData", "MultibodyGroups", "P-yModels",
-    "RayleighDampingCoefficients", "StiffenerTypes",
-}
+# The one list of section names, also used by format_converter.section_mapping
+# (its keys) and format_converter.format_detector. There used to be three lists
+# that disagreed (#4955).
+# Confirmed names are a top-level key in at least one file in this repository
+# whose header says OrcaFlex wrote it; test_validators_one_rule_4955.py names
+# the files. Unconfirmed names are used by this package but are in no such
+# file: they are still read, and the validator warns that OrcaFlex may not
+# accept them.
+CONFIRMED_SECTIONS: frozenset[str] = frozenset({
+    "General", "VariableData", "ExpansionTables", "RayleighDampingCoefficients",
+    "Environment", "VesselTypes", "LineTypes", "ClumpTypes", "WingTypes",
+    "FlexJointTypes", "StiffenerTypes", "SupportTypes", "MorisonElementTypes",
+    "P-yModels", "Vessels", "Lines", "6DBuoys", "3DBuoys", "Shapes",
+    "Constraints", "Links", "Winches", "Turbines", "MultibodyGroups",
+    "FrictionCoefficients", "LineContactData", "CodeChecks", "Groups",
+})
+
+UNCONFIRMED_SECTIONS: frozenset[str] = frozenset({
+    "AttachedBuoys", "BrowserGroups", "Buoys", "BuoyTypes", "DragChains",
+    "DragChainTypes", "FlexJoints", "LineContents", "Shear7Data",
+    "SolidFrictionCoefficients", "SolidTypes", "Supports", "TurbineTypes",
+    "VIVAData", "WakeModels",
+})
+
+VALID_TOP_LEVEL_SECTIONS: frozenset[str] = CONFIRMED_SECTIONS | UNCONFIRMED_SECTIONS
 
 # Valid top-level keys in include-file fragments (no section wrapper)
 VALID_FRAGMENT_TOP_LEVEL = {
@@ -215,7 +227,12 @@ class OrcaFlexYAMLValidator:
             return result
 
         if data is None:
-            result.add(Severity.WARNING, "File parses to null/empty", file=filename)
+            # Read like a blank file: a check that found no data is not a pass (#4955).
+            result.add(
+                Severity.ERROR,
+                "File parses to null/empty (comments only); nothing was validated",
+                file=filename,
+            )
             return result
 
         if isinstance(data, dict) and "PyModels" in data:
@@ -267,7 +284,10 @@ class OrcaFlexYAMLValidator:
         yml_files = sorted(path.glob("*.yml")) + sorted(path.glob("*.yaml"))
 
         if not yml_files:
-            result.add(Severity.WARNING, f"No YAML files found in {path}")
+            result.add(
+                Severity.ERROR,
+                f"No YAML files found in {path}; nothing was validated",
+            )
             return result
 
         for yml_file in yml_files:
@@ -316,6 +336,14 @@ class OrcaFlexYAMLValidator:
     def _validate_flat_format(self, data: dict, result: ValidationResult, filename: str) -> None:
         """Validate flat YAML format (top-level dict with named sections)."""
         for key in data:
+            if key in UNCONFIRMED_SECTIONS:
+                result.add(
+                    Severity.WARNING,
+                    f"Section '{key}' is in no OrcaFlex-written file in this "
+                    f"repository; whether OrcaFlex accepts it is not established",
+                    file=filename, prop=key,
+                )
+                continue
             if key in VALID_TOP_LEVEL_SECTIONS or key == "BaseFile":
                 continue
             # Check if it looks like a named object declaration (New: pattern)
