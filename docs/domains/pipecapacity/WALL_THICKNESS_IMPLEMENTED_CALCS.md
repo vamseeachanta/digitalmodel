@@ -294,26 +294,34 @@ sigma_{vm} = \sqrt{\frac{1}{2}\max\left(
 
 ---
 
-## API TR 5C3-2018 (Collapse)
+## API TR 5C3 (Collapse)
+
+**Edition:** the formulas follow the first edition (2008). The second edition
+(2018) has not been compared with them. Configuration files still select this
+check with the key `API TR 5C3-2018`.
+
+**Citation:** `get_collapse_pressure_cited` and
+`get_collapse_minimum_thickness_cited` return the same numbers with a `Citation`.
 
 **Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Class: `API_TR_5C3`
 
 **Steps (collapse pressure):**
 1. Compute `D/t`.
-2. Use the API TR 5C3 closed form.
+2. Select the yield, plastic, transition or elastic regime by `D/t` and `SMYS`
+   (`digitalmodel.well.tubulars.casing.collapse_pressure`).
 
-**Equation:**
+**Equation (elastic regime only):**
 ```tex
 P_e = \frac{46.95 \times 10^6}{(D/t) (D/t - 1)^2}
 ```
 
 **Steps (minimum thickness):**
 1. Sample `D/t` ratios to build a curve of `P_e` vs `D/t`.
-2. Interpolate to match `P_o`.
+2. Solve for the `D/t` that matches `P_o` by bisection between trials.
 3. Convert `D/t` back to `t`.
 
-**Variables (API TR 5C3-2018):**
+**Variables (API TR 5C3):**
 
 | Symbol | Meaning | Code Source |
 | --- | --- | --- |

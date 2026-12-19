@@ -4,6 +4,7 @@ import logging
 import math
 
 from digitalmodel.structural.pipe_capacity.api_std_2rd import APIStd2RDCollapseInverse
+from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
@@ -905,13 +906,11 @@ class API_RP_16Q:
         return pressure
 
 
-class API_TR_5C3:
+class API_TR_5C3(APITR5C3Citations):
     def __init__(self, cfg, pipe_flag, load_condition_index):
-        import datetime
-
         self.cfg = cfg
-        self.edition = "second"
-        self.release_date = datetime.date(2018, 6, 1)
+        self.edition = self.EDITION
+        self.release_date = self.RELEASE_DATE
         self.init_calculate_required_properties(pipe_flag, load_condition_index)
 
     def init_calculate_required_properties(self, pipe_flag, load_condition_index):
