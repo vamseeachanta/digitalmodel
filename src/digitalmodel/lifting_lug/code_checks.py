@@ -208,6 +208,36 @@ def dnv_273_load_factors(
     ]
 
 
+# 7.3.2: sling MBL over the resultant sling force of 3.5.4. The held copy of this
+# inequality is legible only with its digits reversed, as for the 1.4 of 3.5.4;
+# the factor 2.0 is read on that basis.
+_DNV_273_SLING_MBL_FACTOR = {"2011-05": 2.0}
+
+
+def dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str) -> dict:
+    """Least sling MBL to DNV 2.7-3 Sec. 7.3.2: MBL >= 2.0 x RSF, in kN.
+
+    ``resultant_sling_force_kn`` is the RSF of 3.5.4 on the padeye the sling
+    connects to: the unit weight times the factors of ``dnv_273_load_factors``.
+    For an extra top leg (forerunner) give the RSF of a single padeye. MBL is the
+    documented breaking load after reductions for terminations and bending.
+    ``edition`` is required; only "2011-05" is held.
+    """
+    if edition not in _DNV_273_SLING_MBL_FACTOR:
+        raise ValueError(
+            "edition must be one of " + ", ".join(_DNV_273_SLING_MBL_FACTOR)
+            + " (DNV 2.7-3); no edition is assumed"
+        )
+    rsf = _positive(resultant_sling_force_kn, "resultant_sling_force_kN")
+    factor = _DNV_273_SLING_MBL_FACTOR[edition]
+    return {
+        "required_mbl_kN": factor * rsf,
+        "resultant_sling_force_kN": rsf,
+        "factor_on_rsf": factor,
+        "clause": f"{DNV_273} ({edition}) 7.3.2",
+    }
+
+
 def n001_checks(padeye: Padeye, design_load_kn: float, use: str) -> list[dict]:
     """Bearing (P.2.7) and tear-out (P.2.8) against yield / 1.15."""
     if use not in N001_BETA:
