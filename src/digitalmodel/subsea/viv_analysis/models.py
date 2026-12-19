@@ -127,7 +127,8 @@ class CurrentProfile:
     surface_velocity: float          # m/s
     reference_depth: float = 0.0     # m (surface)
 
-    # For power law: V(z) = V_surface * (z / z_ref)^exponent
+    # For power law: V(z) = V_surface * (z / z_ref)^exponent for z > 0 and
+    # V(0) = V_surface; z_ref = reference_depth, or 1 m when it is 0.
     power_exponent: float = 0.143    # Typical 1/7th power law
 
     # For linear: V(z) = V_surface + gradient * z
@@ -136,6 +137,17 @@ class CurrentProfile:
     # For custom profile
     depths: Optional[List[float]] = None       # m (positive down)
     velocities: Optional[List[float]] = None   # m/s
+
+    def power_law_reference_depth(self) -> float:
+        """Depth z_ref at which the power law returns ``surface_velocity`` (m).
+
+        A positive ``reference_depth`` is used as given, so V(z_ref) = V_surface
+        (#4274 item 20). The default 0.0 keeps the earlier convention z_ref = 1 m.
+        """
+        z_ref = self.reference_depth
+        if not np.isfinite(z_ref) or z_ref < 0:
+            raise ValueError("reference_depth must be finite and nonnegative")
+        return float(z_ref) if z_ref > 0 else 1.0
 
     def velocity_at_depth(self, depth: float) -> float:
         """
@@ -153,9 +165,7 @@ class CurrentProfile:
         elif self.profile_type == CurrentProfileType.POWER_LAW:
             if depth <= 0:
                 return self.surface_velocity
-            # V(z) = V_surface * (z/z_ref)^n, typically z_ref = 1m
-            z_ref = max(self.reference_depth, 1.0)
-            return self.surface_velocity * (depth / z_ref) ** self.power_exponent
+            return self.surface_velocity * (depth / self.power_law_reference_depth()) ** self.power_exponent
 
         elif self.profile_type == CurrentProfileType.LINEAR:
             return self.surface_velocity + self.velocity_gradient * depth

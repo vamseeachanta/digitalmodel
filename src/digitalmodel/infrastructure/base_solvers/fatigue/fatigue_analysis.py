@@ -1,4 +1,4 @@
-from math import log10
+from math import isfinite, log10
 
 # Third party imports
 import pandas as pd
@@ -146,38 +146,28 @@ class FatigueAnalysis:
         Args:
             fatigue_curve: S-N curve parameters from a CSV row or a single
                 power law with 'a1' and 'm1'. Slopes are used as magnitudes.
-                Multi-slope rows require the legacy 1 MPa checkpoint.
+                A multi-slope row is read in one of two conventions: the
+                legacy archive encoding, identified by its 1 MPa checkpoint,
+                or log10 intercepts under the 'Log a~' headings whose branches
+                meet at each tabulated knee (see ``_log10_branch_laws``).
             s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
 
         Raises:
-            ValueError: A multi-slope row lacks the legacy intercept checkpoint.
+            ValueError: A multi-slope row matches neither convention.
         """
         stress = float(s)
-        a = fatigue_curve["a1"]
-        m = abs(fatigue_curve["m1"])
-        slope_count = fatigue_curve.get("# of Slopes", 1)
-        if slope_count > 1:
-            if not (
-                fatigue_curve.get("Low Stress Range(Mpa)") == 1
-                and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
-            ):
-                raise ValueError("Unsupported multi-slope intercept convention: missing legacy checkpoint")
-
-            for branch in range(2, int(slope_count) + 1):
-                # The checkpoint identifies linear intercepts under "Log a".
-                # Only the second slope is exported as 10**slope.
-                next_a = float(fatigue_curve[f"Log a{branch}~"])
-                next_m = float(fatigue_curve[f"m{branch}"])
-                next_m = abs(log10(next_m)) if branch == 2 else abs(next_m)
-                # Rounded coefficients need not meet at the tabulated knee.
-                # Switching at their intersection keeps life continuous.
-                intersection = (a / next_a) ** (1 / (m - next_m))
-                if stress >= intersection:
-                    break
-                a, m = next_a, next_m
+        laws = _branch_laws(fatigue_curve)
+        a, m = laws[0]
+        for next_a, next_m in laws[1:]:
+            # Rounded coefficients need not meet at the tabulated knee.
+            # Switching at their intersection keeps life continuous.
+            intersection = (a / next_a) ** (1 / (m - next_m))
+            if stress >= intersection:
+                break
+            a, m = next_a, next_m
         return a * stress ** -m
 
     def get_fatigue_curve(self, cfg):
@@ -288,3 +278,99 @@ class FatigueAnalysis:
         rainflow_df, rainflow_dict = tsa.count_cycles(timetrace)
 
         return rainflow_df, rainflow_dict
+
+
+#: Knee columns of the S-N CSV after branch 1, 2 and 3: (cycles, stress in MPa).
+_KNEE_COLUMNS = (
+    ("Transfer Cycles 1", "Transfer Stress 1 (Mpa)"),
+    ("Transfer Cycles 2", "Transfer Stress 2 (Mpa)"),
+    ("Cycles at Fatigue Limit", "CAFL (Mpa)"),
+)
+
+#: Allowed disagreement in log10 N at a knee and between "a1" and "Log a1~".
+#: Intercepts tabulated to three decimals carry up to 0.0005 rounding each, so
+#: two branches can differ by up to 0.001 at their stated knee.
+_KNEE_TOLERANCE_LOG10_N = 0.001
+
+
+def _has_legacy_checkpoint(curve):
+    """The archive records N at 1 MPa equal to its linear second intercept."""
+    return (
+        curve.get("Low Stress Range(Mpa)") == 1
+        and curve.get("N - Low Stress Range") == curve.get("Log a2~")
+    )
+
+
+def _legacy_branch_laws(curve, slope_count):
+    """Decode the archive encoding: linear intercepts, second slope as 10**m2."""
+    laws = [(curve["a1"], abs(curve["m1"]))]
+    for branch in range(2, slope_count + 1):
+        next_a = float(curve[f"Log a{branch}~"])
+        next_m = float(curve[f"m{branch}"])
+        # Only the second slope is exported as 10**slope.
+        next_m = abs(log10(next_m)) if branch == 2 else abs(next_m)
+        laws.append((next_a, next_m))
+    return laws
+
+
+def _finite_field(curve, column):
+    try:
+        value = float(curve[column])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError(f"multi-slope S-N row lacks a numeric {column!r}") from None
+    if not isfinite(value):
+        raise ValueError(f"multi-slope S-N row has a non-finite {column!r}")
+    return value
+
+
+def _log10_branch_laws(curve, slope_count):
+    """Read log10 intercepts and verify each active branch at its knee.
+
+    Each knee's cycle count and stress must be stated, every slope must be
+    positive, and both adjoining branches must give log10 of the stated cycle
+    count at the stated stress within ``_KNEE_TOLERANCE_LOG10_N``. A sentinel
+    slope (for example the archive's 100000) or a linear intercept under a
+    "Log a" heading fails this check, so it never becomes an active branch.
+    """
+    a1 = _finite_field(curve, "a1")
+    log_a1 = _finite_field(curve, "Log a1~")
+    if a1 <= 0 or abs(log10(a1) - log_a1) > _KNEE_TOLERANCE_LOG10_N:
+        raise ValueError("multi-slope S-N row: 'Log a1~' is not log10 of 'a1'")
+    log_laws = [(log_a1, abs(_finite_field(curve, "m1")))]
+    for branch in range(2, slope_count + 1):
+        log_a = _finite_field(curve, f"Log a{branch}~")
+        m = _finite_field(curve, f"m{branch}")
+        if m <= 0:
+            raise ValueError(f"multi-slope S-N row: m{branch} must be positive")
+        cycles_column, stress_column = _KNEE_COLUMNS[branch - 2]
+        knee_cycles = _finite_field(curve, cycles_column)
+        knee_stress = _finite_field(curve, stress_column)
+        if knee_cycles <= 0 or knee_stress <= 0:
+            raise ValueError(f"multi-slope S-N row: knee {branch - 1} must be positive")
+        log_n, log_s = log10(knee_cycles), log10(knee_stress)
+        for side, (law_log_a, law_m) in (("upper", log_laws[-1]), ("lower", (log_a, m))):
+            if abs(law_log_a - law_m * log_s - log_n) > _KNEE_TOLERANCE_LOG10_N:
+                raise ValueError(
+                    f"multi-slope S-N row: {side} branch misses knee {branch - 1} "
+                    f"({knee_cycles:g} cycles at {knee_stress:g} MPa) by more than "
+                    f"{_KNEE_TOLERANCE_LOG10_N} in log10 N"
+                )
+        if m == log_laws[-1][1]:
+            raise ValueError(f"multi-slope S-N row: m{branch} repeats the previous slope")
+        log_laws.append((log_a, m))
+    return [(a1, log_laws[0][1])] + [(10**log_a, m) for log_a, m in log_laws[1:]]
+
+
+def _branch_laws(curve):
+    """Return [(A, m), ...] with N = A * S**-m for each branch, high stress first."""
+    slope_count = int(curve.get("# of Slopes", 1))
+    if slope_count <= 1:
+        return [(curve["a1"], abs(curve["m1"]))]
+    if _has_legacy_checkpoint(curve):
+        return _legacy_branch_laws(curve, slope_count)
+    if "Log a1~" not in curve or _KNEE_COLUMNS[0][0] not in curve:
+        raise ValueError(
+            "Unsupported multi-slope intercept convention: missing legacy checkpoint "
+            "and no log10 intercepts with stated knees"
+        )
+    return _log10_branch_laws(curve, slope_count)

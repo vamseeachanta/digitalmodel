@@ -129,10 +129,11 @@ def governing_utilisation(point: dict[str, Any], *, cfg: dict[str, Any]) -> floa
         offsets_pct=[float(point["offset_pct"])],
         current_speeds_mps=[float(point["current_speed_mps"])],
         seastates=[SeaState(hs_m=0.0, tp_s=1.0)],  # static tier: Hs enters only via zero RAO
-        # moonpool clearance (a geometric vessel-excursion limit) is omitted from
-        # the generic configs: at %-of-deepwater offsets it dominates trivially, so
+        # moonpool clearance is omitted from the generic configs: it needs the
+        # rig-specific drop from the upper flex joint to the hull bottom (#4862),
+        # which no generic stack-up carries, so the limit stays inactive (NaN) and
         # the atlas exercises the riser-mechanics limits (flex-joint angle,
-        # von-Mises stress, tensioner stroke). Any moonpool_half_min_m in the config
+        # von-Mises stress, tensioner stroke). A moonpool_half_min_m in the config
         # is passed through (and must be > DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M).
         rig_limits=RigEnvelopeLimits(
             tj_stroke_m=float(st["tj_stroke_m"]),
