@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- subsea.pipeline.pipeline_pressure (#5151): `dnv_pressure_containment_check`
+  divides the burst resistance by gamma_m * gamma_SC (DNV-OS-F101, October 2013,
+  Eq. 5.6) instead of gamma_inc alone, and accepts an external pressure `p_e`.
+  The former allowable was 1.09, 1.19 and 1.37 times the code value for low,
+  normal and high class. `WallThicknessSizingWorkflow` passes the external
+  pressure, so a wall governed by containment reports a utilization of 1.0.
+
 - naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
   `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
   input for boolean, non-finite or non-positive values and for a block
