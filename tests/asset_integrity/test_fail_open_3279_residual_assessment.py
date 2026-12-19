@@ -154,6 +154,16 @@ def test_a24_level1_section_absent_verdict_is_not_evaluated():
     assert "<strong>ACCEPT</strong>" in accepted
 
 
+def test_a24_level2_section_absent_verdict_is_not_accept():
+    # Same pattern as the Level 1 section: RSF 0.95 >= RSFa 0.90 numerically, but
+    # a decision with no Level 2 verdict has not accepted at Level 2.
+    section = FFSReport._section_level2(.95, .90, .45, .40, {})
+    assert "NOT_EVALUATED" in section
+    assert "<strong>ACCEPT</strong>" not in section
+    accepted = FFSReport._section_level2(.95, .90, .45, .40, {"level2_verdict": "ACCEPT"})
+    assert "<strong>ACCEPT</strong>" in accepted
+
+
 # --- A32: coordinator repair context is never defaulted -------------------------
 def _pipe():
     return FFSComponent(

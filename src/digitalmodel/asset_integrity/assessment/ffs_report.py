@@ -705,7 +705,7 @@ class FFSReport:
         # verdict; a raised flag or other Level 2 outcome withholds it (#3279 A24).
         if verdict == "ACCEPT" and (
                 (applicability is not None and not applicability.ok)
-                or decision.get("level2_verdict", "ACCEPT") != "ACCEPT"):
+                or decision.get("level2_verdict") != "ACCEPT"):
             verdict = "NOT_EVALUATED"
         color = _DEFAULT_COLOR if verdict == "NOT_EVALUATED" else _VERDICT_COLORS.get(
             "ACCEPT" if verdict == "ACCEPT" else "REPAIR", _DEFAULT_COLOR
