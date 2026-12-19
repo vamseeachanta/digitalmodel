@@ -64,6 +64,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
         "byte reproduction, digest bindings and independent arithmetic"
     ),
+    "scripts/reports/build_passing_ship_module_report.py": (
+        "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
+        "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
+        "byte reproduction, digest bindings and independent hand integrals"
+    ),
     "scripts/reports/build_vessel_seakeeping_module_report.py": (
         "renders the seakeeping analysis under docs/reports, not docs/api; "
         "dedicated reporting tests verify byte reproduction and worked values"

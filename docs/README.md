@@ -68,3 +68,4 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 |---|---|
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
+| [Passing-ship force calculator module analysis](reports/modules/passing_ship/index.html) | Public API inventory, closed-form abeam sway check, Wang (1975) scaling finding, review fixes and `NOT_EVALUATED` finite-depth and validation limits |

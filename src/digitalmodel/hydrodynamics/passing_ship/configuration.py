@@ -282,6 +282,11 @@ class UnitConverter:
         'MN.m': 1e6,
         'MN*m': 1e6,
         'meganewton-meter': 1e6,
+        # Moment = force x arm, from this class's own lbf and ft factors.
+        # convert_config maps 'moment' to 'lbf.ft', which was missing, so the
+        # SI value was returned unchanged under an Imperial label (#4979 PS-11).
+        'lbf.ft': 4.44822 * 0.3048,
+        'lbf*ft': 4.44822 * 0.3048,
     }
     
     VELOCITY_TO_SI = {

@@ -296,11 +296,16 @@ docs/reports/*
 !/docs/reports/modules/parachute/manifest.json
 !/docs/reports/modules/parachute/README.md
 
-# Retain the normalized-section example source; generated output stays ignored.
+# Retain the normalized-section example source and the deterministic module
+# report deliverables; the generated worked_example.html stays ignored.
 !/docs/reports/modules/passing_ship/
 /docs/reports/modules/passing_ship/*
 !/docs/reports/modules/passing_ship/build_worked_example.py
 !/docs/reports/modules/passing_ship/README.md
+!/docs/reports/modules/passing_ship/index.html
+!/docs/reports/modules/passing_ship/changes.json
+!/docs/reports/modules/passing_ship/results.json
+!/docs/reports/modules/passing_ship/manifest.json
 
 # Fender design generic method report: report, workbook, results and charts.
 !/docs/reports/modules/fender_design/
@@ -682,6 +687,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
+!/scripts/reports/build_passing_ship_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
