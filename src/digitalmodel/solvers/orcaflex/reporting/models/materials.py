@@ -5,18 +5,22 @@ from typing import List, Optional
 class LineTypeData(BaseModel):
     """Properties for a single OrcaFlex line type."""
     name: str
-    od: float = Field(..., description="Outer Diameter [m]")
-    id: float = Field(..., description="Inner Diameter [m]")
-    wt: float = Field(..., description="Wall Thickness [m]")
+    od: Optional[float] = Field(..., description="Outer Diameter [m]; None if not given")
+    id: Optional[float] = Field(..., description="Inner Diameter [m]; None if not given")
+    wt: Optional[float] = Field(..., description="Wall Thickness [m]; None if not given")
     grade: Optional[str] = None
     smys_mpa: Optional[float] = None
     youngs_modulus_mpa: Optional[float] = None
-    density_kg_m3: float = Field(..., description="Material density")
+    density_kg_m3: Optional[float] = Field(None, description="Material density [kg/m³]")
     content_density_kg_m3: Optional[float] = None
     ea_kn: Optional[float] = Field(None, description="Axial stiffness")
     ei_knm2: Optional[float] = Field(None, description="Bending stiffness")
     gj_knm2: Optional[float] = Field(None, description="Torsional stiffness")
     mass_per_m_kg_m: Optional[float] = None
+    mass_per_length: Optional[float] = Field(
+        None, description="Mass per unit length in mass_per_length_units")
+    mass_per_length_units: Optional[str] = Field(
+        None, description="Units of mass_per_length as given by the model, e.g. te/m")
 
 
 class CoatingData(BaseModel):
