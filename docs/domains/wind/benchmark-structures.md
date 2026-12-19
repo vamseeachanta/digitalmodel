@@ -235,7 +235,8 @@ Figure 5: wind force on the topsides block and the steps behind the spread betwe
 
 ## Assumptions and limits
 
-1. The stack and the rack use a 5 s gust for DNV and API. API RP 2A-WSD 2.3.2.b.3 gives 5 s for total loads on structures under 50 m;
+1. The stack and the rack use a 5 s gust for DNV and API. API RP 2A-WSD 2.3.2.b.3 gives 5 s for total loads on structures under 50 m
+   and 15 s above (the code switches when the stack height input exceeds 50 m);
    DNV-RP-C205 names no period, so the API rule is applied to both.
 2. The design winds of cases 1 and 2 are 10 min means over open land. The two offshore bases then apply an
    over-sea profile to them, as they would at a coastal site.

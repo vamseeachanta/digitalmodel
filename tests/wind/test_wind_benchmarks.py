@@ -7,6 +7,7 @@ Printed examples: ASCE 7-02 Tables C6-4/C6-5, EN 1991-1-4 Figures D.4/D.5, UFC
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from digitalmodel.wind import benchmarks as bm
 from digitalmodel.wind import coefficients as co
 from digitalmodel.wind.averaging import FroyaTypeModel, GustCurveModel
 from digitalmodel.wind.benchmark_report import blocks, render
+from digitalmodel.wind.comparison import DesignWind
 from digitalmodel.wind.crosswind import en1991_crosswind
 from digitalmodel.wind.gust import asce7_flexible_gust_factor, en1991_cscd
 from digitalmodel.wind.sources import load_register
@@ -202,6 +204,39 @@ def test_stack_vortex_check_goes_through_the_runner(reg):
     heavy = bm.Stack(attached_mass=6000.0)
     en, dnv = bm.stack_vortex_table(heavy, reg).rows
     assert dnv["Sc"] > 15.0 and not dnv["lock_in"] and en["lock_in"]
+
+
+def _as_3_s(wind, reg):
+    """The same wind given as its Durst 3 s gust."""
+    curve = GustCurveModel.from_sourced("durst", reg["durst.asce7.curve"])
+    return DesignWind(curve.convert(wind.speed, wind.period, "3 s"), "3 s", wind.height)
+
+
+def test_en_and_asce_results_do_not_depend_on_the_stated_wind_period(reg):
+    # Both bases convert with the Durst curve, so the 3 s form is the same storm. The DNV and
+    # API rows use their own conversion models and do change with the stated period.
+    stack, rack = bm.Stack(), bm.PipeRack()
+    for run, case in ((bm.run_stack, stack), (bm.run_pipe_rack, rack)):
+        gust = replace(case, wind=_as_3_s(case.wind, reg))
+        for a, b in zip(run(case, reg).table.rows[:2], run(gust, reg).table.rows[:2]):
+            assert b["F_kN"] == pytest.approx(a["F_kN"], rel=1e-9), a["basis"]
+
+
+def test_crosswind_does_not_depend_on_the_stated_wind_period(reg):
+    # 5 m/s as a 10 min mean is below onset; read as a raw speed its 3 s gust would exceed it.
+    for speed, sheds in ((5.0, False), (28.0, True)):
+        stack = bm.Stack(wind=DesignWind(speed, "10 min", 10.0))
+        gust = replace(stack, wind=_as_3_s(stack.wind, reg))
+        for a, b in zip(bm.stack_crosswind(stack, reg), bm.stack_crosswind(gust, reg)):
+            assert (a.amplitude > 0.0) is sheds
+            assert b.amplitude == pytest.approx(a.amplitude, rel=1e-9)
+
+
+@pytest.mark.parametrize("height,period", [(50.0, 5.0), (60.0, 15.0)])
+def test_stack_gust_period_follows_the_height(reg, height, period):
+    # API RP 2A-WSD 2.3.2.b.3: 5 s total-load gust up to 50 m, 15 s above.
+    rows = {r["basis"]: r for r in bm.run_stack(bm.Stack(height=height), reg).table.rows}
+    assert rows["API RP 2A-WSD"]["period_s"] == rows["DNV-RP-C205"]["period_s"] == period
 
 
 def test_shielding_rules(reg):

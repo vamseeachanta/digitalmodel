@@ -150,6 +150,11 @@ def _models(reg: Register) -> dict[str, object]:
     }
 
 
+def _en_basic_speed(wind: DesignWind, reg: Register) -> float:
+    """Design wind as the 10 min mean that EN 1991-1-4 expects (Durst, as in the EN basis)."""
+    return _models(reg)["durst"].convert(wind.speed, wind.period, "10 min", wind.height)
+
+
 # ------------------------------------------------------------------- 1. steel stack
 
 
@@ -201,14 +206,14 @@ def stack_dynamics(stack: Stack, reg: Register) -> StackDynamics:
     profile = co.EN1991Profile.from_register(reg, "II")
     rho = reg["loads.en1991.air_density"].require()
     ds = reg["stack.en1991.log_decrement"].require()["unlined_welded_no_insulation"]
-    h, b, vb = stack.height, stack.diameter, stack.wind.speed
+    h, b, vb = stack.height, stack.diameter, _en_basic_speed(stack.wind, reg)
     cf = _en_stack_cf(stack, reg, profile, h)
     vm = vb * profile.roughness_factor(0.6 * h)
     da = en1991_aerodynamic_decrement(cf=cf, rho=rho, width=b, mean_speed=vm, natural_frequency=n1,
                                       mass_per_length=stack.mass_per_length)
     cscd = en1991_cscd(reg, profile, basic_speed=vb, height=h, width=b, natural_frequency=n1,
                        log_decrement=ds + da).value
-    v3 = _models(reg)["durst"].convert(vb, stack.wind.period, "3 s")
+    v3 = _models(reg)["durst"].convert(stack.wind.speed, stack.wind.period, "3 s")
     gf = asce7_flexible_gust_factor(gust_speed=v3, height=h, width=b, depth=b, natural_frequency=n1,
                                     damping_ratio=(ds + da) / (2.0 * math.pi),
                                     exposure=reg["gust.asce7.exposure_c"].require()).value
@@ -226,7 +231,7 @@ def _en_peak_speed(reg: Register, profile: co.EN1991Profile, vb: float, z: float
 
 def _en_stack_cf(stack: Stack, reg: Register, profile: co.EN1991Profile, z: float) -> float:
     k = reg["cylinder.en1991.roughness_mm"].require()["bright_steel"] / 1000.0
-    re = (_en_peak_speed(reg, profile, stack.wind.speed, z) * stack.diameter
+    re = (_en_peak_speed(reg, profile, _en_basic_speed(stack.wind, reg), z) * stack.diameter
           / reg["viscosity.en1991"].require())
     cf0 = co.en1991_cylinder_cf0(reg, re, k / stack.diameter)
     slenderness = co.en1991_effective_slenderness(stack.height, stack.diameter)
@@ -238,7 +243,9 @@ def stack_bases(stack: Stack, reg: Register) -> list[BenchmarkBasis]:
     dyn = stack_dynamics(stack, reg)
     en, asce = co.EN1991Profile.from_register(reg, "II"), co.ASCE7Profile.from_register(reg)
     slenderness = stack.height / stack.diameter
-    short_gust = reg["loads.api.gust_period"].require()["total_under_50_m"]
+    # API RP 2A-WSD 2.3.2.b.3: the total-load gust lengthens above 50 m.
+    gust_period = reg["loads.api.gust_period"].require()[
+        "total_over_50_m" if stack.height > 50.0 else "total_under_50_m"]
 
     def en_build(e: Element):
         # 7.9.2(5): reference height is the top of the section considered.
@@ -258,13 +265,13 @@ def stack_bases(stack: Stack, reg: Register) -> list[BenchmarkBasis]:
               * co.dnv_finite_length(reg, 2.0 * slenderness))  # 5.4.3: one end abutting, l/d doubled
 
     def dnv_build(e: Element):
-        return WindBasis("DNV-RP-C205", short_gust, models["dnv"], reg["loads.dnv.air_density"],
+        return WindBasis("DNV-RP-C205", gust_period, models["dnv"], reg["loads.dnv.air_density"],
                          cf_dnv), e.height
 
     cf_api = reg["loads.api.shape"].require()["cylindrical_sections"]
 
     def api_build(e: Element):
-        return WindBasis("API RP 2A-WSD", short_gust, models["api"], reg["loads.api.air_density"],
+        return WindBasis("API RP 2A-WSD", gust_period, models["api"], reg["loads.api.air_density"],
                          cf_api), e.height
 
     return [BenchmarkBasis("EN 1991-1-4", en_build), BenchmarkBasis("ASCE 7-02", asce_build),
@@ -309,7 +316,8 @@ def stack_crosswind(stack: Stack | None = None, reg: Register | None = None,
     stack, reg = stack or Stack(), reg or load_register()
     if log_decrement is None:
         log_decrement = reg["stack.en1991.log_decrement"].require()["unlined_welded_no_insulation"]
-    top = stack.wind.speed * co.EN1991Profile.from_register(reg, "II").roughness_factor(stack.height)
+    top = (_en_basic_speed(stack.wind, reg)
+           * co.EN1991Profile.from_register(reg, "II").roughness_factor(stack.height))
     return [en1991_crosswind(reg, approach, height=stack.height, diameter=stack.diameter,
                              natural_frequency=stack.natural_frequency(reg),
                              mass_per_length=stack.mass_per_length, log_decrement=log_decrement,
@@ -386,7 +394,7 @@ def rack_bases(rack: PipeRack, reg: Register, shielding: str | None = None) -> l
     """Four bases. ``shielding`` forces one rule on all; by default only DNV applies its table."""
     models = _models(reg)
     en, asce = co.EN1991Profile.from_register(reg, "II"), co.ASCE7Profile.from_register(reg)
-    v10 = rack.wind.speed
+    vb = _en_basic_speed(rack.wind, reg)
     short_gust = reg["loads.api.gust_period"].require()["total_under_50_m"]
 
     def shield(e: Element, default: str) -> dict[str, float]:
@@ -397,13 +405,13 @@ def rack_bases(rack: PipeRack, reg: Register, shielding: str | None = None) -> l
             cf = reg["loads.en1991.sharp_edged_cf0"].require()
         else:
             k = reg["cylinder.en1991.roughness_mm"].require()["bright_steel"] / 1000.0
-            re = _en_peak_speed(reg, en, v10, e.height) * e.diameter / reg["viscosity.en1991"].require()
+            re = _en_peak_speed(reg, en, vb, e.height) * e.diameter / reg["viscosity.en1991"].require()
             cf = co.en1991_cylinder_cf0(reg, re, k / e.diameter)
         # cs cd = 1: height below 15 m, 6.2(1)a
         return WindBasis("EN 1991-1-4", "10 min", models["durst"], reg["loads.en1991.air_density"], cf, en,
                          {"peak gust": _en_peak_factor(reg, en, e.height), **shield(e, "none")}), e.height
 
-    v3 = models["durst"].convert(v10, rack.wind.period, "3 s")
+    v3 = models["durst"].convert(rack.wind.speed, rack.wind.period, "3 s")
     q_constant = reg["loads.asce7.q_constant"].require()
 
     def asce_build(e: Element):
@@ -414,7 +422,7 @@ def rack_bases(rack: PipeRack, reg: Register, shielding: str | None = None) -> l
 
     def dnv_build(e: Element):
         model = models["dnv"]
-        u0 = model.reference_speed(v10, rack.wind.period, rack.wind.height)
+        u0 = model.reference_speed(rack.wind.speed, rack.wind.period, rack.wind.height)
         re = (None if e.diameter is None else
               model.speed(u0, short_gust, e.height) * e.diameter / reg["viscosity.dnv"].require())
         return WindBasis("DNV-RP-C205", short_gust, model, reg["loads.dnv.air_density"],
