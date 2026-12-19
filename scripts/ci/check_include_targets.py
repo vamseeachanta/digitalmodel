@@ -33,6 +33,15 @@ def scalar_value(tokens, index, anchors):
     return None
 
 
+def needs_tokens(text):
+    """False only when no key can be a reference and no alias needs resolving.
+
+    A reference key is spelled out in the text unless an escape sequence
+    encodes it, so a file with none of these marks has nothing to extract.
+    """
+    return any(mark in text for mark in ("includefile", "BaseFile", "*", "\\"))
+
+
 def extract_references(raw):
     """Adapt lexical scalar pairs to the shared extractor without parsing model data."""
     legacy = False
@@ -41,7 +50,16 @@ def extract_references(raw):
     except UnicodeDecodeError:
         text = raw.decode("latin-1")
         legacy = True
-    tokens = list(yaml.scan(text, Loader=getattr(yaml, "CBaseLoader", yaml.BaseLoader)))
+    loader = getattr(yaml, "CBaseLoader", None)
+    if loader is not None and not needs_tokens(text):
+        # Same scanner and same errors, without a Python object for every token.
+        parser = loader(text)
+        try:
+            parser.raw_scan()
+        finally:
+            parser.dispose()
+        return []
+    tokens = list(yaml.scan(text, Loader=loader or yaml.BaseLoader))
     anchors = {}
     pairs = []
     for index, token in enumerate(tokens):

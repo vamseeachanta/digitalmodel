@@ -78,7 +78,6 @@ _SWEEP_SCHEMA = {
 _CONSTANTS_SCHEMA = {
     "type": "object",
     "required": [
-        "daf_liftoff",
         "daf_splash",
         "wire_mbl_sf",
         "tilt_limit_deg",
@@ -88,9 +87,12 @@ _CONSTANTS_SCHEMA = {
         "go_marginal_threshold",
         "nogo_utilisation",
     ],
+    # One of the two: a project value, or DNVGL-ST-N001 (2016) Table 16-1 by location.
+    "oneOf": [{"required": ["daf_liftoff"]}, {"required": ["lift_location"]}],
     "additionalProperties": False,
     "properties": {
-        "daf_liftoff": {"type": "number"},
+        "daf_liftoff": {"type": "number", "minimum": 1.0},
+        "lift_location": {"enum": ["onshore", "inshore", "offshore"]},
         "daf_splash": {"type": "number"},
         "wire_mbl_sf": {"type": "number"},
         "tilt_limit_deg": {"type": "number"},
@@ -217,7 +219,8 @@ class ResolvedDemo03Config:
     mudmats: List[str]
     hs: List[float]                  # B1: floats
     # Engineering constants.
-    daf_liftoff: float
+    daf_liftoff: float | None        # project value, or None with lift_location
+    lift_location: str | None
     daf_splash: float
     wire_mbl_sf: float
     tilt_limit_deg: float
@@ -366,7 +369,10 @@ def load_demo03_config(path: str | Path) -> ResolvedDemo03Config:
         depths=depths,
         mudmats=list(sweep["mudmats"]),
         hs=hs,
-        daf_liftoff=float(constants["daf_liftoff"]),
+        daf_liftoff=(
+            float(constants["daf_liftoff"]) if "daf_liftoff" in constants else None
+        ),
+        lift_location=constants.get("lift_location"),
         daf_splash=float(constants["daf_splash"]),
         wire_mbl_sf=float(constants["wire_mbl_sf"]),
         tilt_limit_deg=float(constants["tilt_limit_deg"]),

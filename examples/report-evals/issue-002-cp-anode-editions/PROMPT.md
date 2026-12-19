@@ -16,7 +16,7 @@ platform structures still standing in today's BSEE file.
 
 Inputs (all public, no account needed):
 - Code: https://github.com/vamseeachanta/digitalmodel at commit
-  09089a121a16069c4b657d1a320a630a23ab1dd5, MIT licence.
+  b2704cad826de0548830d83239d5c409014f8172, MIT licence.
 - The six structure input files in tests/fixtures/cathodic_protection/workflow_inputs:
   pipeline, multi_component_riser, published_jacket_84m,
   reference_jacket_60m_members, monopile, manifold.
@@ -29,7 +29,7 @@ Steps:
 1. You need git and uv (https://docs.astral.sh/uv/). Use Python 3.11; Python 3.13
    and later cannot build some pinned packages (numpy<2, lxml 4.9.3, h5py 3.10.0).
    git clone --filter=blob:none https://github.com/vamseeachanta/digitalmodel
-   cd digitalmodel && git checkout 09089a121a16069c4b657d1a320a630a23ab1dd5
+   cd digitalmodel && git checkout b2704cad826de0548830d83239d5c409014f8172
    uv venv --python 3.11 && uv pip install --no-sources -e .
    (--no-sources makes uv take assetutilities from PyPI, not from a sibling folder.)
    Then activate the environment (source .venv/bin/activate, or
@@ -66,7 +66,7 @@ Steps:
 Expected key results (from the article):
 - Pipeline: 9 bracelets on F103 2010, 34 on 2019 (+277.8 %).
 - Hybrid riser: 26 on B401 2005, 2010 and 2017; 25 on 2021.
-- 84.1 m jacket 575, 60 m wind jacket 424, monopile 48, manifold 64, on all four.
+- 84.1 m jacket 595, 60 m wind jacket 424, monopile 40, manifold 50, on all four.
 - Mean coating breakdown factor 0.0145 (2010) and 0.045 (2019); anode mass +210.3 %
   from the breakdown factor alone, +25.0 % from the current density alone, +287.9 %
   from both.

@@ -55,7 +55,7 @@ from __future__ import annotations
 
 import logging
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from importlib import import_module, resources
 from importlib.util import module_from_spec
@@ -337,6 +337,12 @@ class EvaluationMetrics:
     discount_rate: float
     pre_tax_npv_usd_mm: Optional[float] = None
     pre_tax_irr: Optional[float] = None
+    #: Why ``irr`` is None: no rate gives a zero NPV, or no unique rate (#5235).
+    irr_error: Optional[str] = None
+    #: Other rates that also give a zero NPV (e.g. one added by ABEX) (#5235).
+    irr_other: list[float] = field(default_factory=list)
+    pre_tax_irr_error: Optional[str] = None
+    pre_tax_irr_other: list[float] = field(default_factory=list)
 
 
 @dataclass
@@ -528,23 +534,79 @@ def _resolve_financial_adapter() -> Callable:
     return _compute_metrics
 
 
+# IRR rule of worldenergydata #2420 (worldenergydata.common.finance), ported so
+# the fallback agrees with the provider (#5235).
+# A root this close below zero is a stream that breaks even, not a loss.
+_ZERO_RATE = -1e-9
+# The solver splits a repeated root into a close pair, real or complex, about the
+# square root of the double-precision rounding error (1.5e-8) apart.
+_SAME_ROOT = 1e-7
+
+
+def internal_rates_of_return(cash_flows) -> list[float]:
+    """Return every rate above -1 at which the net present value is zero, ascending.
+
+    The rates are the positive real roots x = 1 / (1 + rate) of sum(CF[t] * x**t),
+    found as in NumPy Financial 1.0.0 ``irr``, which keeps only the one closest
+    to zero. A stream that changes sign more than once, such as one that ends
+    with an abandonment (ABEX) cost, can have several. A repeated root is one rate.
+    """
+    values = np.asarray(cash_flows, dtype=float)
+    if not (np.any(values > 0) and np.any(values < 0)):
+        return []
+    roots = np.roots(values[::-1])
+    real = np.abs(roots.imag) <= _SAME_ROOT * np.abs(roots)
+    distinct: list[list[float]] = []
+    for root in np.sort(roots[real & (roots.real > 0)].real):
+        if distinct and root - distinct[-1][-1] <= _SAME_ROOT * root:
+            distinct[-1].append(root)
+        else:
+            distinct.append([root])
+    return sorted(float(1.0 / np.mean(group) - 1.0) for group in distinct)
+
+
+def select_internal_rate(rates: list[float]) -> tuple[float, list[float]]:
+    """Return the internal rate of return and the other rates that also give a zero NPV.
+
+    A single rate is the answer. Of several, the only one at or above zero is
+    the answer: a payment at the end of the stream, such as abandonment, adds a
+    negative rate that does not describe the investment. Anything else has no
+    unique answer (worldenergydata #2420).
+
+    Raises:
+        ValueError: If there is no rate, or no unique one. The message lists them.
+    """
+    if not rates:
+        raise ValueError("no rate gives a net present value of zero")
+    chosen = rates if len(rates) == 1 else [r for r in rates if r >= _ZERO_RATE]
+    if len(chosen) != 1:
+        listed = ", ".join(f"{rate:.6g}" for rate in rates)
+        raise ValueError(f"not unique; rates per period: {listed}")
+    others = list(rates)
+    others.remove(chosen[0])
+    return chosen[0], others
+
+
 def _numpy_financial_metrics(cashflows: np.ndarray, discount_rate: float) -> dict:
-    """Pure-numpy fallback for NPV when worldenergydata is unavailable."""
+    """Pure-numpy fallback for NPV and IRR when worldenergydata is unavailable.
+
+    The IRR follows worldenergydata #2420: the single rate, or of several the
+    only one at or above zero; otherwise ``irr_annual`` is None and
+    ``irr_error`` gives the reason (#5235).
+    """
     n = len(cashflows)
     t = np.arange(n, dtype=float)
     discount_factors = (1.0 + discount_rate) ** t
     discounted = cashflows / discount_factors
     npv = float(np.sum(discounted))
 
-    # IRR via numpy-financial if available; None otherwise
-    irr = None
+    irr: Optional[float] = None
+    irr_other: list[float] = []
+    irr_error: Optional[str] = None
     try:
-        import numpy_financial as npf
-        irr_val = npf.irr(cashflows)
-        if not np.isnan(irr_val):
-            irr = float(irr_val)
-    except (ImportError, Exception):
-        pass
+        irr, irr_other = select_internal_rate(internal_rates_of_return(cashflows))
+    except ValueError as exc:
+        irr_error = f"IRR calculation failed: {exc}"
 
     # Payback
     cumulative = np.cumsum(cashflows)
@@ -554,6 +616,8 @@ def _numpy_financial_metrics(cashflows: np.ndarray, discount_rate: float) -> dic
     return {
         "npv": npv,
         "irr_annual": irr,
+        "irr_other_annual": irr_other,
+        "irr_error": irr_error,
         "mirr_annual": None,
         "payback_years": payback,
     }
@@ -935,6 +999,7 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
     # Pre-tax metrics (only computed when fiscal adjustment is applied)
     pre_tax_npv: Optional[float] = None
     pre_tax_irr: Optional[float] = None
+    pre_tax_dict: dict = {}
     if fiscal_applied:
         pre_tax_dict = financial_adapter(cashflows, inp.discount_rate)
         pre_tax_npv = pre_tax_dict.get("npv", 0.0) or 0.0
@@ -951,6 +1016,10 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
         discount_rate=inp.discount_rate,
         pre_tax_npv_usd_mm=pre_tax_npv,
         pre_tax_irr=pre_tax_irr,
+        irr_error=metrics_dict.get("irr_error"),
+        irr_other=list(metrics_dict.get("irr_other_annual") or []),
+        pre_tax_irr_error=pre_tax_dict.get("irr_error"),
+        pre_tax_irr_other=list(pre_tax_dict.get("irr_other_annual") or []),
     )
 
     # --- Result ---

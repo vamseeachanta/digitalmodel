@@ -17,9 +17,17 @@ Status: Data extraction implementation
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 
-import OrcFxAPI
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+# The proxy resolves on first attribute access, so a host without the binding
+# imports this module and gets ModuleNotFoundError at the call site instead.
 
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import complex_phase_degrees
+
+OrcFxAPI = _orcfxapi_lazy_api()
 
 
 class OrcaWaveDataExtractor:

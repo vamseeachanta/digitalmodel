@@ -2,7 +2,8 @@
 
 Each basis pairs a profile rule with a drag coefficient taken from the register
 (``data/current_basis_register.yml``). Clause references there are marked
-``to verify`` until read against the document.
+``to verify`` until read against the document; the register's ``source`` field
+records where each ``confirmed`` entry was read.
 
 Reference case (issue #5003): vertical cylinder, D = 1 m, surface current
 1.0 m/s, water depth 100 m, member from surface to seabed.
@@ -11,10 +12,11 @@ Reference case (issue #5003): vertical cylinder, D = 1 m, surface current
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 from typing import Callable
 
-from digitalmodel.current_loads.loads import MemberLoad, member_load
+from digitalmodel.current_loads.loads import MemberLoad, member_load, reynolds_number
 from digitalmodel.current_loads.profiles import (
     CurrentProfile,
     PowerLawProfile,
@@ -41,6 +43,22 @@ def dnv_cd_steady(roughness_ratio: float) -> float:
     if roughness_ratio > 1e-2:
         return rough
     return (29.0 + 4.0 * math.log10(roughness_ratio)) / 20.0
+
+
+class PostCriticalReynoldsWarning(UserWarning):
+    """A DNV-RP-C205 Sec. 6.7.1.5 drag coefficient is used below its Reynolds range."""
+
+
+def dnv_cd_reynolds_check(diameter: float, speed: float) -> dict[str, float | bool]:
+    """Reynolds number against the Sec. 6.7.1.5 limit for C_DS(Delta).
+
+    Returns ``reynolds``, ``reynolds_min`` (register key
+    ``dnv.cd.steady_reynolds_min``) and ``below_range``. The kinematic viscosity
+    is ``loads.NU_SEAWATER``.
+    """
+    re_min = float(load_register()["dnv.cd.steady_reynolds_min"].require())
+    re = reynolds_number(speed, diameter)
+    return {"reynolds": re, "reynolds_min": re_min, "below_range": not re > re_min}
 
 
 ProfileRule = Callable[[float, float], CurrentProfile]
@@ -133,7 +151,22 @@ def evaluate(basis: CodeBasis, diameter: float, surface_speed: float, water_dept
 
 
 def reference_spread(cd_2sk: float = 0.65, **case: float) -> list[SpreadRow]:
+    """Evaluate every basis for the case.
+
+    Warns with :class:`PostCriticalReynoldsWarning` when the Reynolds number at
+    the surface speed is not above the Sec. 6.7.1.5 limit, because the DNV-RP-C205
+    rows then use C_DS outside the range the clause states.
+    """
     params = {**REFERENCE_CASE, **case}
+    check = dnv_cd_reynolds_check(params["diameter"], params["surface_speed"])
+    if check["below_range"]:
+        warnings.warn(
+            f"Reynolds number {check['reynolds']:.3g} at the surface speed is not above "
+            f"{check['reynolds_min']:.0e}, the range of DNV-RP-C205 Sec. 6.7.1.5; the "
+            "DNV-RP-C205 drag coefficients are applied outside that range",
+            PostCriticalReynoldsWarning,
+            stacklevel=2,
+        )
     return [evaluate(b, params["diameter"], params["surface_speed"], params["water_depth"])
             for b in reference_bases(cd_2sk)]
 

@@ -69,7 +69,7 @@ def build_report(
 def _req_line(req: LiftRequirement) -> str:
     parts = [
         f"{req.weight_te:.0f} te @ {req.radius_m:.0f} m radius",
-        f"DAF {req.daf:.2f}",
+        f"DAF {req.daf:.2f} ({req.daf_basis})",
     ]
     if req.min_dp_class is not None:
         parts.append(f"min DP{req.min_dp_class}")

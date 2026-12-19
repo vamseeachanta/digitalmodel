@@ -311,11 +311,11 @@
      "moment_design_knm": 1146287.0577913723
     },
     "E-3 extreme gust + 1-year wave": {
-     "thrust_kn": 7663.023354315883,
-     "moment_wind_knm": 1409996.2971941223,
+     "thrust_kn": 7663.023354315888,
+     "moment_wind_knm": 1409996.2971941235,
      "wave": {
       "base_shear_kn": 8239.757774675669,
-      "mudline_moment_knm": 175781.09697497566,
+      "mudline_moment_knm": 175781.0969749757,
       "phase_deg": 315.0,
       "inertia_amplitude_kn": 7590.428212013841,
       "wave_height_m": 18.01596,
@@ -325,10 +325,10 @@
       "stretching": "wheeler"
      },
      "wave_capped": false,
-     "moment_design_knm": 2140799.4821282825
+     "moment_design_knm": 2140799.482128284
     }
    },
-   "moment_design_knm": 2140799.4821282825
+   "moment_design_knm": 2140799.482128284
   },
   "pile_length_m": 89.95,
   "embedment_m": 40.95,
@@ -341,10 +341,10 @@
   "wind_cases": {
    "mean_kn": 2427.5026468936926,
    "etm_kn": 3452.2319057129675,
-   "eog_kn": 7663.023354315883,
+   "eog_kn": 7663.023354315888,
    "u_etm_ms": 2.0523608133040763,
-   "u_eog_ms": 8.279756619036126,
-   "u50_ms": 44.6027380653884,
+   "u_eog_ms": 8.279756619036132,
+   "u50_ms": 44.60273806538843,
    "sigma_etm_ms": 3.005647646295356,
    "rated_speed_ms": 10.659829914957479
   }
@@ -356,7 +356,7 @@
    "f1_hz": 0.15184733473325537,
    "mass_t": 2602.230245047225,
    "passes": true,
-   "strength_wall_mm": 314.71744105759177,
+   "strength_wall_mm": 314.717441057592,
    "governs": "strength"
   },
   {
@@ -365,7 +365,7 @@
    "f1_hz": 0.1525169237991878,
    "mass_t": 2579.067297672594,
    "passes": true,
-   "strength_wall_mm": 302.89358100698985,
+   "strength_wall_mm": 302.89358100699,
    "governs": "strength"
   },
   {
@@ -374,16 +374,16 @@
    "f1_hz": 0.15322173034616784,
    "mass_t": 2558.8539646227214,
    "passes": true,
-   "strength_wall_mm": 291.74925189843105,
+   "strength_wall_mm": 291.7492518984313,
    "governs": "strength"
   },
   {
    "diameter_m": 5.3,
    "wall_mm": 282.0,
-   "f1_hz": 0.15397910231060025,
+   "f1_hz": 0.15397910231060027,
    "mass_t": 2542.312020251694,
    "passes": true,
-   "strength_wall_mm": 281.2270822657066,
+   "strength_wall_mm": 281.2270822657068,
    "governs": "strength"
   },
   {
@@ -392,7 +392,7 @@
    "f1_hz": 0.1546334234070863,
    "mass_t": 2521.3923139559392,
    "passes": true,
-   "strength_wall_mm": 271.281514078264,
+   "strength_wall_mm": 271.28151407826425,
    "governs": "strength"
   },
   {
@@ -401,7 +401,7 @@
    "f1_hz": 0.15515594362073548,
    "mass_t": 2496.021601073535,
    "passes": true,
-   "strength_wall_mm": 261.87108761550456,
+   "strength_wall_mm": 261.87108761550473,
    "governs": "strength"
   },
   {
@@ -410,16 +410,16 @@
    "f1_hz": 0.1557400492730515,
    "mass_t": 2475.4498932371675,
    "passes": true,
-   "strength_wall_mm": 252.95800670867985,
+   "strength_wall_mm": 252.95800670868007,
    "governs": "strength"
   },
   {
    "diameter_m": 5.7,
    "wall_mm": 245.0,
-   "f1_hz": 0.15647381173858496,
+   "f1_hz": 0.156473811738585,
    "mass_t": 2460.425281090064,
    "passes": true,
-   "strength_wall_mm": 244.51479589881782,
+   "strength_wall_mm": 244.51479589881802,
    "governs": "strength"
   },
   {
@@ -428,7 +428,7 @@
    "f1_hz": 0.15705355918058495,
    "mass_t": 2441.838137368478,
    "passes": true,
-   "strength_wall_mm": 236.5029436258598,
+   "strength_wall_mm": 236.50294362585996,
    "governs": "strength"
   },
   {
@@ -437,7 +437,7 @@
    "f1_hz": 0.15759491341841791,
    "mass_t": 2419.6309317197697,
    "passes": true,
-   "strength_wall_mm": 228.89319122583206,
+   "strength_wall_mm": 228.89319122583223,
    "governs": "strength"
   },
   {
@@ -446,7 +446,7 @@
    "f1_hz": 0.1581975856843007,
    "mass_t": 2404.161475393626,
    "passes": true,
-   "strength_wall_mm": 221.65901688179062,
+   "strength_wall_mm": 221.65901688179082,
    "governs": "strength"
   },
   {
@@ -455,7 +455,7 @@
    "f1_hz": 0.1587748342329076,
    "mass_t": 2385.5138715329254,
    "passes": true,
-   "strength_wall_mm": 214.7760517896715,
+   "strength_wall_mm": 214.7760517896716,
    "governs": "strength"
   },
   {
@@ -464,7 +464,7 @@
    "f1_hz": 0.15944524005823177,
    "mass_t": 2374.605530469037,
    "passes": true,
-   "strength_wall_mm": 208.22436023844205,
+   "strength_wall_mm": 208.22436023844227,
    "governs": "strength"
   },
   {
@@ -473,7 +473,7 @@
    "f1_hz": 0.15984983766692792,
    "mass_t": 2349.733653192726,
    "passes": true,
-   "strength_wall_mm": 201.9845148616539,
+   "strength_wall_mm": 201.98451486165408,
    "governs": "strength"
   },
   {
@@ -482,7 +482,7 @@
    "f1_hz": 0.16060070871689033,
    "mass_t": 2344.591216997531,
    "passes": true,
-   "strength_wall_mm": 196.0335426899447,
+   "strength_wall_mm": 196.03354268994488,
    "governs": "strength"
   },
   {
@@ -491,7 +491,7 @@
    "f1_hz": 0.16111419907989,
    "mass_t": 2325.4005471263063,
    "passes": true,
-   "strength_wall_mm": 190.35384494033116,
+   "strength_wall_mm": 190.35384494033133,
    "governs": "strength"
   },
   {
@@ -500,7 +500,7 @@
    "f1_hz": 0.16144452502618317,
    "mass_t": 2303.3644035223656,
    "passes": true,
-   "strength_wall_mm": 184.92914406119405,
+   "strength_wall_mm": 184.92914406119417,
    "governs": "strength"
   },
   {
@@ -509,7 +509,7 @@
    "f1_hz": 0.1620042751212465,
    "mass_t": 2290.8178025578763,
    "passes": true,
-   "strength_wall_mm": 179.7443664136777,
+   "strength_wall_mm": 179.74436641367782,
    "governs": "strength"
   },
   {
@@ -518,7 +518,7 @@
    "f1_hz": 0.1625344801267811,
    "mass_t": 2275.917569464702,
    "passes": true,
-   "strength_wall_mm": 174.78775407031287,
+   "strength_wall_mm": 174.787754070313,
    "governs": "strength"
   },
   {
@@ -527,7 +527,7 @@
    "f1_hz": 0.16323785712821562,
    "mass_t": 2271.5772178059347,
    "passes": true,
-   "strength_wall_mm": 170.04715630094336,
+   "strength_wall_mm": 170.0471563009435,
    "governs": "strength"
   },
   {
@@ -536,7 +536,7 @@
    "f1_hz": 0.1636511976609469,
    "mass_t": 2252.156014677074,
    "passes": true,
-   "strength_wall_mm": 165.50733259443825,
+   "strength_wall_mm": 165.5073325944384,
    "governs": "strength"
   },
   {
@@ -545,7 +545,7 @@
    "f1_hz": 0.16423097800702058,
    "mass_t": 2243.8080024244296,
    "passes": true,
-   "strength_wall_mm": 161.15707806248665,
+   "strength_wall_mm": 161.15707806248676,
    "governs": "strength"
   },
   {
@@ -554,7 +554,7 @@
    "f1_hz": 0.16450789783132508,
    "mass_t": 2219.735742301237,
    "passes": true,
-   "strength_wall_mm": 156.98595940384536,
+   "strength_wall_mm": 156.98595940384547,
    "governs": "strength"
   },
   {
@@ -563,7 +563,7 @@
    "f1_hz": 0.1649602728327483,
    "mass_t": 2207.2596596695876,
    "passes": true,
-   "strength_wall_mm": 152.9842519839304,
+   "strength_wall_mm": 152.9842519839305,
    "governs": "strength"
   },
   {
@@ -572,7 +572,7 @@
    "f1_hz": 0.16576597978704638,
    "mass_t": 2207.235285473758,
    "passes": true,
-   "strength_wall_mm": 149.1428828216741,
+   "strength_wall_mm": 149.1428828216742,
    "governs": "strength"
   },
   {
@@ -581,7 +581,7 @@
    "f1_hz": 0.16612700655202384,
    "mass_t": 2191.109153761229,
    "passes": true,
-   "strength_wall_mm": 145.45734342753107,
+   "strength_wall_mm": 145.45734342753119,
    "governs": "strength"
   },
   {
@@ -590,7 +590,7 @@
    "f1_hz": 0.16636423720369017,
    "mass_t": 2172.969242685184,
    "passes": true,
-   "strength_wall_mm": 141.91614340530884,
+   "strength_wall_mm": 141.91614340530893,
    "governs": "strength"
   },
   {
@@ -599,25 +599,25 @@
    "f1_hz": 0.1670804775811103,
    "mass_t": 2168.1010165013286,
    "passes": true,
-   "strength_wall_mm": 138.51136524770288,
+   "strength_wall_mm": 138.511365247703,
    "governs": "strength"
   },
   {
    "diameter_m": 7.8,
    "wall_mm": 136.0,
-   "f1_hz": 0.1675750546091597,
+   "f1_hz": 0.16757505460915967,
    "mass_t": 2161.7722103757883,
    "passes": true,
-   "strength_wall_mm": 135.23607454200558,
+   "strength_wall_mm": 135.2360745420057,
    "governs": "strength"
   },
   {
    "diameter_m": 7.9,
    "wall_mm": 133.0,
-   "f1_hz": 0.16818072426499336,
+   "f1_hz": 0.1681807242649933,
    "mass_t": 2153.9622492171684,
    "passes": true,
-   "strength_wall_mm": 132.0837723423904,
+   "strength_wall_mm": 132.08377234239052,
    "governs": "strength"
   },
   {
@@ -626,7 +626,7 @@
    "f1_hz": 0.16860306289080496,
    "mass_t": 2144.650557934075,
    "passes": true,
-   "strength_wall_mm": 129.04836274680002,
+   "strength_wall_mm": 129.0483627468001,
    "governs": "strength"
   },
   {
@@ -635,7 +635,7 @@
    "f1_hz": 0.1691189727812829,
    "mass_t": 2133.816561435114,
    "passes": true,
-   "strength_wall_mm": 126.12412325644668,
+   "strength_wall_mm": 126.12412325644678,
    "governs": "strength"
   },
   {
@@ -644,16 +644,16 @@
    "f1_hz": 0.16944614496511298,
    "mass_t": 2121.4396846288896,
    "passes": true,
-   "strength_wall_mm": 123.3080179439172,
+   "strength_wall_mm": 123.30801794391729,
    "governs": "strength"
   },
   {
    "diameter_m": 8.3,
    "wall_mm": 121.0,
-   "f1_hz": 0.16968553232020883,
+   "f1_hz": 0.16968553232020886,
    "mass_t": 2107.499352424008,
    "passes": true,
-   "strength_wall_mm": 120.59395707839407,
+   "strength_wall_mm": 120.59395707839418,
    "governs": "strength"
   },
   {
@@ -662,7 +662,7 @@
    "f1_hz": 0.17005557782195513,
    "mass_t": 2091.9749897290753,
    "passes": true,
-   "strength_wall_mm": 117.97579231111587,
+   "strength_wall_mm": 117.97579231111595,
    "governs": "strength"
   },
   {
@@ -671,7 +671,7 @@
    "f1_hz": 0.17067135597611804,
    "mass_t": 2092.6385617045876,
    "passes": true,
-   "strength_wall_mm": 115.44904821556122,
+   "strength_wall_mm": 115.44904821556133,
    "governs": "strength"
   },
   {
@@ -680,7 +680,7 @@
    "f1_hz": 0.1714122836876076,
    "mass_t": 2092.3146772621776,
    "passes": true,
-   "strength_wall_mm": 113.00950767220732,
+   "strength_wall_mm": 113.00950767220742,
    "governs": "strength"
   },
   {
@@ -689,16 +689,16 @@
    "f1_hz": 0.17149317576973858,
    "mass_t": 2072.5615056504435,
    "passes": true,
-   "strength_wall_mm": 110.65319417437978,
+   "strength_wall_mm": 110.65319417437983,
    "governs": "strength"
   },
   {
    "diameter_m": 8.8,
    "wall_mm": 109.0,
-   "f1_hz": 0.1720139632877434,
+   "f1_hz": 0.17201396328774343,
    "mass_t": 2069.9006417587984,
    "passes": true,
-   "strength_wall_mm": 108.37635553255873,
+   "strength_wall_mm": 108.3763555325588,
    "governs": "strength"
   },
   {
@@ -707,7 +707,7 @@
    "f1_hz": 0.17263813969961028,
    "mass_t": 2066.209262466163,
    "passes": true,
-   "strength_wall_mm": 106.17544885221668,
+   "strength_wall_mm": 106.17544885221677,
    "governs": "strength"
   },
   {
@@ -716,7 +716,7 @@
    "f1_hz": 0.17308560750401747,
    "mass_t": 2061.4737842170534,
    "passes": true,
-   "strength_wall_mm": 104.04826717506673,
+   "strength_wall_mm": 104.04826717506681,
    "governs": "strength"
   },
   {
@@ -725,7 +725,7 @@
    "f1_hz": 0.1730893479670705,
    "mass_t": 2035.9488259683205,
    "passes": true,
-   "strength_wall_mm": 101.99236377840074,
+   "strength_wall_mm": 101.99236377840082,
    "governs": "strength"
   },
   {
@@ -734,7 +734,7 @@
    "f1_hz": 0.17402302876839298,
    "mass_t": 2048.8161966274747,
    "passes": true,
-   "strength_wall_mm": 100.00282082643656,
+   "strength_wall_mm": 100.00282082643665,
    "governs": "strength"
   },
   {
@@ -743,7 +743,7 @@
    "f1_hz": 0.17499726837046028,
    "mass_t": 2061.257687802881,
    "passes": true,
-   "strength_wall_mm": 98.07680624304636,
+   "strength_wall_mm": 98.07680624304645,
    "governs": "API minimum wall"
   },
   {
@@ -752,7 +752,7 @@
    "f1_hz": 0.17694710236583797,
    "mass_t": 2114.6959252982074,
    "passes": true,
-   "strength_wall_mm": 96.21163757496417,
+   "strength_wall_mm": 96.21163757496426,
    "governs": "API minimum wall"
   },
   {
@@ -761,7 +761,7 @@
    "f1_hz": 0.17874369982953242,
    "mass_t": 2169.0083045405468,
    "passes": true,
-   "strength_wall_mm": 94.4047726009734,
+   "strength_wall_mm": 94.40477260097349,
    "governs": "API minimum wall"
   },
   {
@@ -770,16 +770,16 @@
    "f1_hz": 0.18077331855691384,
    "mass_t": 2224.201417549472,
    "passes": true,
-   "strength_wall_mm": 92.65380062177877,
+   "strength_wall_mm": 92.65380062177886,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.7,
    "wall_mm": 104.0,
-   "f1_hz": 0.1825935036231905,
+   "f1_hz": 0.18259350362319055,
    "mass_t": 2280.2818563445544,
    "passes": true,
-   "strength_wall_mm": 90.95643437474413,
+   "strength_wall_mm": 90.95643437474419,
    "governs": "API minimum wall"
   },
   {
@@ -788,7 +788,7 @@
    "f1_hz": 0.18460243734095344,
    "mass_t": 2337.256212945369,
    "passes": true,
-   "strength_wall_mm": 89.31050252277682,
+   "strength_wall_mm": 89.31050252277687,
    "governs": "API minimum wall"
   },
   {
@@ -797,7 +797,7 @@
    "f1_hz": 0.18638355582770763,
    "mass_t": 2395.131079371488,
    "passes": true,
-   "strength_wall_mm": 87.71394267122291,
+   "strength_wall_mm": 87.71394267122298,
    "governs": "API minimum wall"
   },
   {
@@ -806,7 +806,7 @@
    "f1_hz": 0.18803656260940646,
    "mass_t": 2453.913047642484,
    "passes": true,
-   "strength_wall_mm": 86.16655045046544,
+   "strength_wall_mm": 86.1665504504655,
    "governs": "API minimum wall"
   },
   {
@@ -815,7 +815,7 @@
    "f1_hz": 0.19010982211924365,
    "mass_t": 2513.60870977793,
    "passes": true,
-   "strength_wall_mm": 84.66533789415912,
+   "strength_wall_mm": 84.66533789415915,
    "governs": "API minimum wall"
   },
   {
@@ -824,7 +824,7 @@
    "f1_hz": 0.1917110993388736,
    "mass_t": 2574.2246577973992,
    "passes": true,
-   "strength_wall_mm": 83.20785424269873,
+   "strength_wall_mm": 83.2078542426988,
    "governs": "API minimum wall"
   },
   {
@@ -833,7 +833,7 @@
    "f1_hz": 0.19377886692881727,
    "mass_t": 2635.7674837204654,
    "passes": true,
-   "strength_wall_mm": 81.79241356893355,
+   "strength_wall_mm": 81.79241356893361,
    "governs": "API minimum wall"
   },
   {
@@ -842,7 +842,7 @@
    "f1_hz": 0.1953324641019445,
    "mass_t": 2698.2437795667,
    "passes": true,
-   "strength_wall_mm": 80.41741049312613,
+   "strength_wall_mm": 80.41741049312617,
    "governs": "API minimum wall"
   },
   {
@@ -851,7 +851,7 @@
    "f1_hz": 0.19693554666456345,
    "mass_t": 2761.6601373556778,
    "passes": true,
-   "strength_wall_mm": 79.08131560667087,
+   "strength_wall_mm": 79.08131560667091,
    "governs": "API minimum wall"
   },
   {
@@ -860,7 +860,7 @@
    "f1_hz": 0.19889769018998446,
    "mass_t": 2826.02314910697,
    "passes": true,
-   "strength_wall_mm": 77.78267119637752,
+   "strength_wall_mm": 77.78267119637758,
    "governs": "API minimum wall"
   },
   {
@@ -869,7 +869,7 @@
    "f1_hz": 0.20045908893711786,
    "mass_t": 2891.3394068401512,
    "passes": true,
-   "strength_wall_mm": 76.52008724696543,
+   "strength_wall_mm": 76.52008724696547,
    "governs": "API minimum wall"
   },
   {
@@ -878,7 +878,7 @@
    "f1_hz": 0.20204070992160825,
    "mass_t": 2957.615502574793,
    "passes": true,
-   "strength_wall_mm": 75.29223770126664,
+   "strength_wall_mm": 75.29223770126669,
    "governs": "API minimum wall"
   },
   {
@@ -887,25 +887,25 @@
    "f1_hz": 0.20393748182307844,
    "mass_t": 3024.858028330469,
    "passes": true,
-   "strength_wall_mm": 74.09785695932153,
+   "strength_wall_mm": 74.09785695932158,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.0,
    "wall_mm": 117.0,
-   "f1_hz": 0.2054817973597442,
+   "f1_hz": 0.20548179735974423,
    "mass_t": 3093.073576126753,
    "passes": true,
-   "strength_wall_mm": 72.93573659908112,
+   "strength_wall_mm": 72.93573659908118,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.1,
    "wall_mm": 118.0,
-   "f1_hz": 0.20736852471823614,
+   "f1_hz": 0.2073685247182362,
    "mass_t": 3162.268737983216,
    "passes": true,
-   "strength_wall_mm": 71.80481083660345,
+   "strength_wall_mm": 71.80481083660354,
    "governs": "API minimum wall"
   },
   {
@@ -914,7 +914,7 @@
    "f1_hz": 0.20870550685137865,
    "mass_t": 3232.4501059194326,
    "passes": true,
-   "strength_wall_mm": 70.70568612853857,
+   "strength_wall_mm": 70.70568612853863,
    "governs": "API minimum wall"
   },
   {
@@ -923,7 +923,7 @@
    "f1_hz": 0.21018864831395584,
    "mass_t": 3303.6242719549764,
    "passes": true,
-   "strength_wall_mm": 69.63547641820091,
+   "strength_wall_mm": 69.63547641820095,
    "governs": "API minimum wall"
   },
   {
@@ -932,7 +932,7 @@
    "f1_hz": 0.21205014572173872,
    "mass_t": 3375.7978281094183,
    "passes": true,
-   "strength_wall_mm": 68.59317398281394,
+   "strength_wall_mm": 68.59317398281401,
    "governs": "API minimum wall"
   },
   {
@@ -941,7 +941,7 @@
    "f1_hz": 0.21350298553770913,
    "mass_t": 3448.9773664023323,
    "passes": true,
-   "strength_wall_mm": 67.57781466059096,
+   "strength_wall_mm": 67.577814660591,
    "governs": "API minimum wall"
   },
   {
@@ -950,16 +950,16 @@
    "f1_hz": 0.2153587103617975,
    "mass_t": 3523.1694788532923,
    "passes": true,
-   "strength_wall_mm": 66.58847560946816,
+   "strength_wall_mm": 66.5884756094682,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.7,
    "wall_mm": 124.0,
-   "f1_hz": 0.21678532034940945,
+   "f1_hz": 0.21678532034940956,
    "mass_t": 3598.3807574818693,
    "passes": true,
-   "strength_wall_mm": 65.62427319926326,
+   "strength_wall_mm": 65.62427319926329,
    "governs": "API minimum wall"
   },
   {
@@ -968,7 +968,7 @@
    "f1_hz": 0.21811654891358925,
    "mass_t": 3674.6177943076386,
    "passes": true,
-   "strength_wall_mm": 64.68436102825687,
+   "strength_wall_mm": 64.68436102825692,
    "governs": "API minimum wall"
   },
   {
@@ -977,7 +977,7 @@
    "f1_hz": 0.2198018084368636,
    "mass_t": 3751.887181350171,
    "passes": true,
-   "strength_wall_mm": 63.767928055872154,
+   "strength_wall_mm": 63.76792805587221,
    "governs": "API minimum wall"
   },
   {
@@ -986,7 +986,7 @@
    "f1_hz": 0.22133407897154794,
    "mass_t": 3830.195510629041,
    "passes": true,
-   "strength_wall_mm": 62.874196843749,
+   "strength_wall_mm": 62.87419684374905,
    "governs": "API minimum wall"
   },
   {
@@ -995,7 +995,7 @@
    "f1_hz": 0.22244482045848427,
    "mass_t": 3909.5493741638215,
    "passes": true,
-   "strength_wall_mm": 62.00242189807993,
+   "strength_wall_mm": 62.00242189807999,
    "governs": "API minimum wall"
   },
   {
@@ -1004,7 +1004,7 @@
    "f1_hz": 0.22452779379704504,
    "mass_t": 3989.955363974085,
    "passes": true,
-   "strength_wall_mm": 61.15188810659864,
+   "strength_wall_mm": 61.15188810659868,
    "governs": "API minimum wall"
   },
   {
@@ -1013,7 +1013,7 @@
    "f1_hz": 0.22559649574570217,
    "mass_t": 4071.4200720794033,
    "passes": false,
-   "strength_wall_mm": 60.32190926409297,
+   "strength_wall_mm": 60.32190926409301,
    "governs": "API minimum wall"
   },
   {
@@ -1022,7 +1022,7 @@
    "f1_hz": 0.22681473771592398,
    "mass_t": 4153.950090499352,
    "passes": false,
-   "strength_wall_mm": 59.511826680757956,
+   "strength_wall_mm": 59.511826680758006,
    "governs": "API minimum wall"
   },
   {
@@ -1031,7 +1031,7 @@
    "f1_hz": 0.22872870775088613,
    "mass_t": 4237.552011253502,
    "passes": false,
-   "strength_wall_mm": 58.72100786811063,
+   "strength_wall_mm": 58.721007868110675,
    "governs": "API minimum wall"
   },
   {
@@ -1040,7 +1040,7 @@
    "f1_hz": 0.22991813113064014,
    "mass_t": 4322.232426361427,
    "passes": false,
-   "strength_wall_mm": 57.94927144322935,
+   "strength_wall_mm": 57.9492714432294,
    "governs": "API minimum wall"
   },
   {
@@ -1049,7 +1049,7 @@
    "f1_hz": 0.2318405503028615,
    "mass_t": 4407.997927842701,
    "passes": false,
-   "strength_wall_mm": 57.19659504166899,
+   "strength_wall_mm": 57.19659504166903,
    "governs": "API minimum wall"
   },
   {
@@ -1058,7 +1058,7 @@
    "f1_hz": 0.2330065444201148,
    "mass_t": 4494.855107716896,
    "passes": false,
-   "strength_wall_mm": 56.46140798673474,
+   "strength_wall_mm": 56.461407986734784,
    "governs": "API minimum wall"
   },
   {
@@ -1067,7 +1067,7 @@
    "f1_hz": 0.23425861935355238,
    "mass_t": 4582.8105580035835,
    "passes": false,
-   "strength_wall_mm": 55.74317135481388,
+   "strength_wall_mm": 55.743171354813924,
    "governs": "API minimum wall"
   },
   {
@@ -1076,7 +1076,7 @@
    "f1_hz": 0.23607918523820676,
    "mass_t": 4671.87087072234,
    "passes": false,
-   "strength_wall_mm": 55.04136684079686,
+   "strength_wall_mm": 55.04136684079689,
    "governs": "API minimum wall"
   },
   {
@@ -1085,7 +1085,7 @@
    "f1_hz": 0.2369732133154276,
    "mass_t": 4762.042637892735,
    "passes": false,
-   "strength_wall_mm": 54.355495818232555,
+   "strength_wall_mm": 54.3554958182326,
    "governs": "API minimum wall"
   },
   {
@@ -1094,7 +1094,7 @@
    "f1_hz": 0.2384183445440351,
    "mass_t": 4853.332451534344,
    "passes": false,
-   "strength_wall_mm": 53.68507844910032,
+   "strength_wall_mm": 53.68507844910036,
    "governs": "API minimum wall"
   },
   {
@@ -1103,7 +1103,7 @@
    "f1_hz": 0.24000242277828418,
    "mass_t": 4945.746903666738,
    "passes": false,
-   "strength_wall_mm": 53.02965284022683,
+   "strength_wall_mm": 53.029652840226866,
    "governs": "API minimum wall"
   },
   {
@@ -1112,16 +1112,16 @@
    "f1_hz": 0.24144231348453474,
    "mass_t": 5039.292586309491,
    "passes": false,
-   "strength_wall_mm": 52.38877424357505,
+   "strength_wall_mm": 52.38877424357509,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.5,
    "wall_mm": 142.0,
-   "f1_hz": 0.2422562890101696,
+   "f1_hz": 0.24225628901016966,
    "mass_t": 5133.976091482175,
    "passes": false,
-   "strength_wall_mm": 51.76201429781663,
+   "strength_wall_mm": 51.76201429781666,
    "governs": "API minimum wall"
   },
   {
@@ -1130,16 +1130,16 @@
    "f1_hz": 0.2440752114214518,
    "mass_t": 5229.804011204366,
    "passes": false,
-   "strength_wall_mm": 51.14896030876922,
+   "strength_wall_mm": 51.14896030876926,
    "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.7,
    "wall_mm": 144.0,
-   "f1_hz": 0.24524267351833104,
+   "f1_hz": 0.24524267351833098,
    "mass_t": 5326.782937495635,
    "passes": false,
-   "strength_wall_mm": 50.549214566439126,
+   "strength_wall_mm": 50.54921456643917,
    "governs": "API minimum wall"
   },
   {
@@ -1148,7 +1148,7 @@
    "f1_hz": 0.2470720051309116,
    "mass_t": 5424.919462375554,
    "passes": false,
-   "strength_wall_mm": 49.96239369655586,
+   "strength_wall_mm": 49.96239369655589,
    "governs": "API minimum wall"
   },
   {
@@ -1157,7 +1157,7 @@
    "f1_hz": 0.24780933279578943,
    "mass_t": 5524.220177863697,
    "passes": false,
-   "strength_wall_mm": 49.388128044621716,
+   "strength_wall_mm": 49.38812804462176,
    "governs": "API minimum wall"
   },
   {
@@ -1166,7 +1166,7 @@
    "f1_hz": 0.2492289876099567,
    "mass_t": 5624.691675979638,
    "passes": false,
-   "strength_wall_mm": 48.82606109062634,
+   "strength_wall_mm": 48.82606109062637,
    "governs": "API minimum wall"
   }
  ],
@@ -1187,7 +1187,10 @@
     "longest_step_hours": 5,
     "hs_limit_m": 2.5,
     "wind_limit_ms": 15.0,
-    "start_day": 0.0
+    "start_day": 0.0,
+    "vessel_days": {
+     "heavy_lift_vessel": 83.79166666666667
+    }
    },
    {
     "operation": "Turbine",
@@ -1203,7 +1206,10 @@
     "longest_step_hours": 14,
     "hs_limit_m": 3.0,
     "wind_limit_ms": 15.0,
-    "start_day": 83.79166666666667
+    "start_day": 83.79166666666667,
+    "vessel_days": {
+     "wind_turbine_installation_vessel": 104.5
+    }
    },
    {
     "operation": "Array cable sections",
@@ -1219,7 +1225,10 @@
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
     "wind_limit_ms": null,
-    "start_day": 83.79166666666667
+    "start_day": 83.79166666666667,
+    "vessel_days": {
+     "cable_lay_vessel": 125.875
+    }
    },
    {
     "operation": "Export cable circuits",
@@ -1235,21 +1244,144 @@
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
     "wind_limit_ms": null,
-    "start_day": 209.66666666666666
+    "start_day": 209.66666666666666,
+    "vessel_days": {
+     "cable_lay_vessel": 205.0
+    }
+   },
+   {
+    "operation": "Offshore substation",
+    "vessel": "heavy_lift_vessel",
+    "units": 1,
+    "working_hours": 24,
+    "port_transit_hours": 29,
+    "waiting_hours": 0,
+    "elapsed_days": 2.2083333333333335,
+    "workability_pct": 78.73287671232876,
+    "calm_hours_pct": 80.09132420091325,
+    "viable_windows_per_year": 91,
+    "longest_step_hours": 6,
+    "hs_limit_m": 2.5,
+    "wind_limit_ms": 15.0,
+    "start_day": 83.79166666666667,
+    "vessel_days": {
+     "heavy_lift_vessel": 2.2083333333333335,
+     "heavy_feeder": 3.406666666666667
+    }
+   },
+   {
+    "operation": "Scour protection",
+    "vessel": "scour_protection_vessel",
+    "units": 40,
+    "working_hours": 400,
+    "port_transit_hours": 760,
+    "waiting_hours": 90,
+    "elapsed_days": 52.083333333333336,
+    "workability_pct": 68.00228310502283,
+    "calm_hours_pct": 70.68493150684931,
+    "viable_windows_per_year": 82,
+    "longest_step_hours": 10,
+    "hs_limit_m": 2.0,
+    "wind_limit_ms": 20.0,
+    "start_day": 83.79166666666667,
+    "vessel_days": {
+     "scour_protection_vessel": 52.083333333333336
+    },
+    "rock_t_per_pile": 3938.0
    }
   ],
   "mobilisation_days_per_vessel": 7,
   "programme_days": 414.7,
   "vessel_days": {
-   "heavy_lift_vessel": 83.8,
+   "heavy_lift_vessel": 86.0,
    "wind_turbine_installation_vessel": 104.5,
-   "cable_lay_vessel": 330.9
+   "cable_lay_vessel": 330.9,
+   "heavy_feeder": 3.4,
+   "scour_protection_vessel": 52.1
   },
   "port_operations": [
    "Monopile and transition piece",
-   "Turbine"
+   "Turbine",
+   "Array cable sections",
+   "Export cable circuits",
+   "Offshore substation",
+   "Scour protection"
   ],
-  "port_months": 6.19
+  "port_months": 18.853,
+  "crews": [
+   {
+    "line": "Port crew",
+    "hours": 59075.79908675799,
+    "usd": 2747024.6575342463
+   },
+   {
+    "line": "Onshore cable crew",
+    "hours": 33121.72285714286,
+    "usd": 1540160.112857143
+   },
+   {
+    "line": "Landfall crew",
+    "hours": 30240.0,
+    "usd": 1406160.0
+   }
+  ],
+  "comparison": {
+   "components": [
+    {
+     "component": "Turbine installation",
+     "vessel_time_usd_per_kw": 67.67071666666666,
+     "published_usd_per_kw": 112,
+     "difference_usd_per_kw": -44.329283333333336
+    },
+    {
+     "component": "Substructure and foundation installation",
+     "vessel_time_usd_per_kw": 97.3696405201875,
+     "published_usd_per_kw": 172,
+     "difference_usd_per_kw": -74.6303594798125
+    },
+    {
+     "component": "Array cable installation",
+     "vessel_time_usd_per_kw": 49.146100209572914,
+     "published_usd_per_kw": 226,
+     "difference_usd_per_kw": -176.85389979042708
+    },
+    {
+     "component": "Export cable installation",
+     "vessel_time_usd_per_kw": 80.03932904041666,
+     "published_usd_per_kw": 305,
+     "difference_usd_per_kw": -224.96067095958335
+    },
+    {
+     "component": "Offshore substation installation",
+     "vessel_time_usd_per_kw": 3.0450943320322224,
+     "published_usd_per_kw": 15,
+     "difference_usd_per_kw": -11.954905667967777
+    }
+   ],
+   "mobilisation_usd_per_kw": 15.065962283333334,
+   "other_lines_usd_per_kw": {
+    "Installation port": 76.25796869116999,
+    "Onshore substation construction": 8.441287288833333,
+    "Port crew": 4.578374429223744,
+    "Onshore cable crew": 2.5669335214285716,
+    "Landfall crew": 2.3436
+   },
+   "total_usd_per_kw": 406.5250069828649,
+   "total_in_published_scope_usd_per_kw": 398.0837196940316,
+   "published_total_usd_per_kw": 830,
+   "difference_usd_per_kw": -431.9162803059684,
+   "source": "NREL Cost of Wind Energy Review: 2024 Edition, NREL/PR-5000-91775, https://www.osti.gov/servlets/purl/2479271, read 19 Dec 2026, slides 37 and 65, 2023 USD. Cable and grid rows are differences between the two slides (477-251, 532-227, 258-243); the five rows add up to the 830 on slide 37."
+  },
+  "not_priced": [
+   "Offshore technicians above the vessel crew: no public head count per operation found",
+   "Commissioning vessels and crew: carried by the commissioning fraction of hard cost",
+   "Crew transfer, guard, survey, grapnel run and noise mitigation vessels; tugs and barges",
+   "Landfall drilling rig, onshore cable plant and onshore cable supply: no public rate with a money year",
+   "Onshore transmission line: the ORBIT formula has no stated money year",
+   "Onshore substation equipment: procurement, not installation",
+   "Cable crossings, cable protection, route clearance and repeat cable loads",
+   "Scour rock supply: stays in the 25 USD/kW allowance"
+  ]
  },
  "electrical": {
   "array": {
@@ -1369,15 +1501,43 @@
    },
    {
     "line": "Installation vessels",
-    "usd": 177558133.18301874,
-    "usd_per_kw": 295.9302219716979,
+    "usd": 187402105.8313256,
+    "usd_per_kw": 312.3368430522093,
     "basis": "bottom-up",
     "group": "installation"
    },
    {
     "line": "Installation port",
-    "usd": 15023312.962961439,
-    "usd_per_kw": 25.038854938269065,
+    "usd": 45754781.214701995,
+    "usd_per_kw": 76.25796869116999,
+    "basis": "bottom-up",
+    "group": "installation"
+   },
+   {
+    "line": "Onshore substation construction",
+    "usd": 5064772.3733,
+    "usd_per_kw": 8.441287288833333,
+    "basis": "bottom-up",
+    "group": "installation"
+   },
+   {
+    "line": "Port crew",
+    "usd": 2747024.6575342463,
+    "usd_per_kw": 4.578374429223744,
+    "basis": "bottom-up",
+    "group": "installation"
+   },
+   {
+    "line": "Onshore cable crew",
+    "usd": 1540160.112857143,
+    "usd_per_kw": 2.5669335214285716,
+    "basis": "bottom-up",
+    "group": "installation"
+   },
+   {
+    "line": "Landfall crew",
+    "usd": 1406160.0,
+    "usd_per_kw": 2.3436,
     "basis": "bottom-up",
     "group": "installation"
    },
@@ -1390,64 +1550,68 @@
    },
    {
     "line": "Contingency",
-    "usd": 272491362.2394814,
-    "usd_per_kw": 454.15227039913566,
+    "usd": 278523055.30962074,
+    "usd_per_kw": 464.2050921827012,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Financing",
-    "usd": 126621518.11298455,
-    "usd_per_kw": 211.03586352164092,
+    "usd": 129424330.3821727,
+    "usd_per_kw": 215.70721730362118,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Insurance",
-    "usd": 28988442.791434195,
-    "usd_per_kw": 48.31407131905699,
+    "usd": 29630112.26698093,
+    "usd_per_kw": 49.38352044496822,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Commissioning",
-    "usd": 28988442.791434195,
-    "usd_per_kw": 48.31407131905699,
+    "usd": 29630112.26698093,
+    "usd_per_kw": 49.38352044496822,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Decommissioning",
-    "usd": 76529488.96938628,
-    "usd_per_kw": 127.54914828231047,
+    "usd": 78223496.38482966,
+    "usd_per_kw": 130.3724939747161,
     "basis": "fraction of hard cost",
     "group": "soft"
    }
   ],
-  "total_usd": 2852694678.2194557,
-  "total_usd_per_kw": 4754.491130365759,
+  "total_usd": 2915840087.969059,
+  "total_usd_per_kw": 4859.7334799484315,
   "groups_usd_per_kw": {
    "turbine": 1770.0,
    "foundation": 568.6522867794226,
    "electrical": 915.5043418351693,
-   "installation": 320.969076909967,
+   "installation": 406.5250069828649,
    "development": 290.0,
-   "soft": 889.3654248412012
+   "soft": 909.0518443509749
   },
-  "bottom_up_share": 0.30516475022684153
+  "bottom_up_share": 0.3161611711148823
  },
  "lcoe": {
-  "fcr_usd_per_mwh": 112.4,
-  "dcf_crosscheck_usd_per_mwh": 108.3,
+  "fcr_usd_per_mwh": 114.1,
+  "dcf_crosscheck_usd_per_mwh": 109.9,
   "opex_usd_per_kw_yr": 135,
   "fcr_real": 0.0676
  },
  "cost_basis": {
   "name": "quantities",
-  "description": "Reference case with the offshore substation built up from transformer rating, topside and substructure mass (NREL ORBIT OffshoreSubstationDesign) in place of the NREL 2024 allowance, and port rental priced from the months of the monopile and turbine campaigns (ORBIT InstallPhase.port_costs). Turbine, scour protection, development, lease and the soft cost fractions stay as in the reference.",
+  "description": "Reference case with the offshore substation built up from transformer rating, topside and substructure mass (NREL ORBIT OffshoreSubstationDesign) in place of the NREL 2024 allowance, and port rental priced from the months of every installation campaign (ORBIT InstallPhase.port_costs). Offshore substation and scour protection campaigns are simulated; port, landfall and onshore cable crews are priced from hours; onshore substation construction is priced per substation. Turbine, scour protection, development, lease and the soft cost fractions stay as in the reference.",
   "sources": {
    "orbit": "NREL ORBIT, PyPI orbit-nrel 1.3.1 (wheel sha256 721d4654e6d728ba99f472f1835e4339ccaf708755b173250c8ac7bbc4b08ce4, uploaded 21 Oct 2026, Apache-2.0), https://pypi.org/project/orbit-nrel/1.3.1/, read 19 Dec 2026",
    "orbit_sizing": "ORBIT/phases/design/oss_design.py (substation sizing and cost items); ORBIT/phases/install/install_phase.py (port_costs)",
+   "orbit_installation": "ORBIT/phases/install/oss_install/ and scour_protection_install/ (steps); ORBIT/phases/design/scour_protection_design.py (rock mass); ORBIT/core/defaults/process_times.yaml; library/vessels/*.yaml (day rates, 2024 USD per costs_by_procurement_year.csv)",
+   "labour_rate": "US Bureau of Labor Statistics, Employer Costs for Employee Compensation, December 2023 (USDL-24-0485, released 13 Mar 2024), Table 4, construction industry, total compensation 46.50 USD per hour worked, https://www.bls.gov/news.release/archives/ecec_03132024.htm, read 19 Dec 2026",
+   "full_time_hours": "US Bureau of Labor Statistics, Occupational Employment and Wage Statistics, full-time year of 2,080 hours, https://www.bls.gov/oes/2023/may/oes499081.htm, read 19 Dec 2026",
+   "crews": "Vineyard Northeast Construction and Operations Plan, Appendix II-A (Epsilon Associates for BOEM lease OCS-A 0522, March 2024), Tables 2.2-10 and 2.2-11, https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf, read 19 Dec 2026",
    "orbit_rates": "ORBIT/core/defaults/common_costs.yaml, 2024 USD (CHANGELOG 1.2: procurement year 2024)"
   }
  }

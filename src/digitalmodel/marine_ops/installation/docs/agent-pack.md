@@ -15,6 +15,11 @@ Weather-window dependency source citations are refreshed to `ff5124706aed26ec8b6
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+### Lift dynamic factor, 2026-12-19 (#5200)
+
+- `LiftRequirement` takes `daf` or `lift_location`, and refuses neither or both. With `lift_location` the factor is DNVGL-ST-N001 (2016) Table 16-1 at `weight_te`.
+- `JumperConfig.ddf` and `CraneSpec.ddf` have no default. The two named jumper configurations state the 1.3 of their workbook. `evaluate_go_no_go` refuses a job configuration without a factor.
+
 ## 1. Purpose and scope
 
 The main calculation path transfers six motion RAOs to a crane tip, calculates splash-zone forces and hook loads, searches motion-based sea-state limits, and ranks candidates by operability. [src/digitalmodel/marine_ops/installation/crane_tip_motion.py:L45-L107] [src/digitalmodel/marine_ops/installation/splash_zone.py:L81-L156] [src/digitalmodel/marine_ops/installation/operability.py:L78-L187] [src/digitalmodel/marine_ops/installation/vessel_screening.py:L45-L127]

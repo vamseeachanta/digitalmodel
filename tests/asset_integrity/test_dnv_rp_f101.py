@@ -20,6 +20,11 @@ from digitalmodel.asset_integrity.dnv_rp_f101 import (
 # Reference geometry / material for the hand-calc golden.
 D, T, DEPTH, LEN = 30.0, 0.375, 0.15, 8.0
 SMTS = 66_700.0  # API 5L X52
+# The former silent defaults of dnv_f101_psf, now stated (#5204).
+PSF_2015 = {
+    "edition": "2015", "safety_class": "very high",
+    "measurement_method": "absolute", "std_rel_depth": 0.08,
+}
 
 
 def test_hand_calc_golden():
@@ -105,7 +110,7 @@ def test_cross_method_sanity_vs_b31g():
 
 
 def test_psf_format_more_conservative_than_intact():
-    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS)
+    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **PSF_2015)
     assert res.method == "DNV-F101-PSF"
     # PSF allowable is reduced by gamma_m and depth tolerance -> below mean capacity.
     assert 0.0 < res.allowable_pressure_psi < res.capacity_pressure_psi
@@ -113,8 +118,8 @@ def test_psf_format_more_conservative_than_intact():
 
 
 def test_psf_factor_overrides():
-    lenient = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, gamma_m=0.90, std_rel_depth=0.0)
-    strict = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, gamma_m=0.70, std_rel_depth=0.15)
+    lenient = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "gamma_m": 0.90, "std_rel_depth": 0.0})
+    strict = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "gamma_m": 0.70, "std_rel_depth": 0.15})
     assert lenient.allowable_pressure_psi > strict.allowable_pressure_psi
 
 
@@ -147,27 +152,25 @@ def test_far_apart_defects_do_not_interact():
 def test_gamma_m_table_values():
     """gamma_m by safety class and sizing method (DNV-RP-F101 Table 3-2)."""
     # relative (e.g. MFL)
-    assert gamma_m_factor("low", "relative") == pytest.approx(0.90)
-    assert gamma_m_factor("medium", "relative") == pytest.approx(0.85)
-    assert gamma_m_factor("high", "relative") == pytest.approx(0.80)
-    assert gamma_m_factor("very high", "relative") == pytest.approx(0.76)
+    assert gamma_m_factor("low", "relative", edition="2015") == pytest.approx(0.90)
+    assert gamma_m_factor("medium", "relative", edition="2015") == pytest.approx(0.85)
+    assert gamma_m_factor("high", "relative", edition="2015") == pytest.approx(0.80)
+    assert gamma_m_factor("very high", "relative", edition="2015") == pytest.approx(0.76)
     # absolute (e.g. UT)
-    assert gamma_m_factor("low", "absolute") == pytest.approx(0.94)
-    assert gamma_m_factor("medium", "absolute") == pytest.approx(0.88)
-    assert gamma_m_factor("high", "absolute") == pytest.approx(0.82)
-    assert gamma_m_factor("very high", "absolute") == pytest.approx(0.77)
-    # 'normal' (the October 2010 class name) is refused (#5154)
-    with pytest.raises(ValueError, match="October 2010"):
-        gamma_m_factor("normal", "absolute")
-    # legacy scalar default == Very-High class / absolute sizing
-    assert gamma_m_factor() == pytest.approx(0.77)
+    assert gamma_m_factor("low", "absolute", edition="2015") == pytest.approx(0.94)
+    assert gamma_m_factor("medium", "absolute", edition="2015") == pytest.approx(0.88)
+    assert gamma_m_factor("high", "absolute", edition="2015") == pytest.approx(0.82)
+    assert gamma_m_factor("very high", "absolute", edition="2015") == pytest.approx(0.77)
+    # 'normal' is an October 2010 class, not a 2015 one (#5154)
+    with pytest.raises(ValueError, match="2015 edition"):
+        gamma_m_factor("normal", "absolute", edition="2015")
 
 
 def test_gamma_m_invalid_inputs():
     with pytest.raises(ValueError):
-        gamma_m_factor("extreme", "relative")
+        gamma_m_factor("extreme", "relative", edition="2015")
     with pytest.raises(ValueError):
-        gamma_m_factor("high", "scanned")
+        gamma_m_factor("high", "scanned", edition="2015")
 
 
 def test_epsilon_d_fractile_self_consistency():
@@ -182,35 +185,35 @@ def test_epsilon_d_fractile_self_consistency():
 
 def test_gamma_d_table_values_and_monotonicity():
     """gamma_d rises with StD and with safety class (Table 3-7 points)."""
-    assert gamma_d_factor(0.0, "medium") == pytest.approx(1.0)
+    assert gamma_d_factor(0.0, "medium", edition="2015") == pytest.approx(1.0)
     # Table 3-7 column at StD = 0.08:
-    assert gamma_d_factor(0.08, "low") == pytest.approx(1.20)
-    assert gamma_d_factor(0.08, "medium") == pytest.approx(1.27904, abs=1e-5)
-    assert gamma_d_factor(0.08, "high") == pytest.approx(1.31776, abs=1e-5)
-    assert gamma_d_factor(0.08, "very high") == pytest.approx(1.43488, abs=1e-5)
+    assert gamma_d_factor(0.08, "low", edition="2015") == pytest.approx(1.20)
+    assert gamma_d_factor(0.08, "medium", edition="2015") == pytest.approx(1.27904, abs=1e-5)
+    assert gamma_d_factor(0.08, "high", edition="2015") == pytest.approx(1.31776, abs=1e-5)
+    assert gamma_d_factor(0.08, "very high", edition="2015") == pytest.approx(1.43488, abs=1e-5)
     # Very-High at StD = 0.16 matches the table point 1.84
-    assert gamma_d_factor(0.16, "very high") == pytest.approx(1.84352, abs=1e-5)
+    assert gamma_d_factor(0.16, "very high", edition="2015") == pytest.approx(1.84352, abs=1e-5)
     # higher safety class -> larger gamma_d (more conservative)
     assert (
-        gamma_d_factor(0.08, "low")
-        < gamma_d_factor(0.08, "medium")
-        < gamma_d_factor(0.08, "high")
-        < gamma_d_factor(0.08, "very high")
+        gamma_d_factor(0.08, "low", edition="2015")
+        < gamma_d_factor(0.08, "medium", edition="2015")
+        < gamma_d_factor(0.08, "high", edition="2015")
+        < gamma_d_factor(0.08, "very high", edition="2015")
     )
     # monotone in StD
-    assert gamma_d_factor(0.04, "medium") < gamma_d_factor(0.12, "medium")
+    assert gamma_d_factor(0.04, "medium", edition="2015") < gamma_d_factor(0.12, "medium", edition="2015")
     # clamped above 0.16
-    assert gamma_d_factor(0.30, "very high") == pytest.approx(
-        gamma_d_factor(0.16, "very high")
+    assert gamma_d_factor(0.30, "very high", edition="2015") == pytest.approx(
+        gamma_d_factor(0.16, "very high", edition="2015")
     )
 
 
-def test_psf_default_uses_tables_golden():
-    """Default PSF (Very-High/absolute/StD=0.08) reproduces gamma_m=0.77 and the
+def test_psf_2015_very_high_golden():
+    """PSF for Very-High/absolute/StD=0.08 reproduces gamma_m=0.77 and the
     tabulated gamma_d/epsilon_d.  Behaviour change vs the old scalar defaults
     (gamma_d 1.0 -> 1.43488): allowable 950.59 -> 690.45 psi (more conservative);
     0.77 is the Very-High/absolute entry of Table 3-2, not Normal."""
-    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS)
+    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **PSF_2015)
     assert res.details["gamma_m"] == pytest.approx(0.77)
     assert res.details["gamma_d"] == pytest.approx(1.43488, abs=1e-5)
     assert res.details["epsilon_d"] == pytest.approx(1.00312, abs=1e-5)
@@ -223,10 +226,18 @@ def test_psf_default_uses_tables_golden():
 
 
 def test_psf_higher_safety_class_more_conservative():
-    low = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="low")
-    medium = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="medium")
-    high = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="high")
-    vhigh = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="very high")
+    low = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "safety_class": "low"}
+    )
+    medium = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "safety_class": "medium"}
+    )
+    high = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "safety_class": "high"}
+    )
+    vhigh = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "safety_class": "very high"}
+    )
     assert (
         vhigh.allowable_pressure_psi
         < high.allowable_pressure_psi
@@ -237,10 +248,12 @@ def test_psf_higher_safety_class_more_conservative():
 
 def test_psf_relative_vs_absolute_sizing():
     rel = dnv_f101_psf(
-        D, T, DEPTH, LEN, SMTS, safety_class="high", measurement_method="relative"
+        D, T, DEPTH, LEN, SMTS,
+        **{**PSF_2015, "safety_class": "high", "measurement_method": "relative"},
     )
     ab = dnv_f101_psf(
-        D, T, DEPTH, LEN, SMTS, safety_class="high", measurement_method="absolute"
+        D, T, DEPTH, LEN, SMTS,
+        **{**PSF_2015, "safety_class": "high", "measurement_method": "absolute"},
     )
     assert rel.details["gamma_m"] == pytest.approx(0.80)
     assert ab.details["gamma_m"] == pytest.approx(0.82)
@@ -264,14 +277,14 @@ def test_psf_explicit_overrides_bypass_tables():
 
 
 def test_psf_std_out_of_range_flag():
-    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, std_rel_depth=0.25)
+    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "std_rel_depth": 0.25})
     assert res.details["within_applicability"] is False
     assert "StD" in res.details["applicability_note"]
 
 
 def test_psf_deep_defect_applicability_flag():
     # d/t = 0.32/0.375 = 0.853 > 0.85
-    res = dnv_f101_psf(D, T, 0.32, LEN, SMTS)
+    res = dnv_f101_psf(D, T, 0.32, LEN, SMTS, **PSF_2015)
     assert res.details["within_applicability"] is False
     assert "0.85" in res.details["applicability_note"]
 
@@ -518,12 +531,95 @@ def test_part_b_default_equals_explicit_f1_f2_issue_case():
 
 
 def test_psf_result_names_table_edition():
-    res = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="medium")
+    res = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, maop_psi=100.0, **{**PSF_2015, "safety_class": "medium"}
+    )
     assert "January 2015" in res.details["psf_table_edition"]
+    assert res.code_reference == "DNV-RP-F101 (2015)"
+    # Well above the MAOP, but the 2015 factors are unchecked: no pass.
+    assert res.allowable_pressure_psi > 100.0
+    assert res.acceptable is None
+    assert res.details["acceptance_status"] == "not_evaluated_factors_not_checked"
+    below = dnv_f101_psf(D, T, DEPTH, LEN, SMTS, maop_psi=5000.0, **PSF_2015)
+    assert below.acceptable is False
 
 
-def test_psf_refuses_normal_safety_class():
+def test_psf_refuses_a_class_of_the_other_edition():
     with pytest.raises(ValueError, match="normal"):
-        dnv_f101_psf(D, T, DEPTH, LEN, SMTS, safety_class="normal")
-    with pytest.raises(ValueError, match="normal"):
-        gamma_d_factor(0.08, "Normal")
+        dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **{**PSF_2015, "safety_class": "normal"})
+    with pytest.raises(ValueError, match="Normal"):
+        gamma_d_factor(0.08, "Normal", edition="2015")
+    with pytest.raises(ValueError, match="medium"):
+        gamma_m_factor("medium", "relative", edition="2010")
+
+
+# ---------------------------------------------------------------------------
+# #5204: October 2010 factors selectable; nothing assumed
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    "safety_class, gamma_m, table_3_7_gamma_d, table_3_7, table_3_8",
+    # Hand calculation, 508 x 22.2 mm, SMTS 531 MPa, d 8.88 mm, L 200 mm:
+    #   Q = sqrt(1 + 0.31 x 200^2 / (508 x 22.2)) = 1.4490
+    #   2 t f_u / (D - t) = 2 x 22.2 x 531 / 485.8 = 48.531 MPa
+    # Table 3-7 at StD 0.08, eps_d = 1.0, so (d/t)* = 0.48:
+    #   normal: 0.74 x 48.531 x (1 - 1.28 x 0.48) / (1 - 1.28 x 0.48 / Q) = 24.04 MPa
+    #   high:   0.70 x 48.531 x (1 - 1.32 x 0.48) / (1 - 1.32 x 0.48 / Q) = 22.12 MPa
+    # The Table 3-8 curve fit (1.2790, 1.3178, eps_d 1.0031) gives 24.05 and 22.14.
+    [("normal", 0.74, 1.28, 24.04, 24.05), ("high", 0.70, 1.32, 22.12, 22.14)],
+)
+def test_psf_october_2010_issue_case(
+    safety_class, gamma_m, table_3_7_gamma_d, table_3_7, table_3_8
+):
+    case = dict(
+        maop_psi=20.0, edition="2010", safety_class=safety_class,
+        measurement_method="relative", std_rel_depth=0.08,
+    )
+    res = dnv_f101_psf(508.0, 22.2, 8.88, 200.0, 531.0, **case)
+    assert res.details["gamma_m"] == gamma_m
+    assert res.allowable_pressure_psi == pytest.approx(table_3_8, abs=0.005)
+    assert res.acceptable is True
+    assert res.code_reference == "DNV-RP-F101 (2010)"
+    assert "October 2010" in res.details["psf_table_edition"]
+    points = dnv_f101_psf(
+        508.0, 22.2, 8.88, 200.0, 531.0, gamma_d=table_3_7_gamma_d, epsilon_d=1.0, **case
+    )
+    assert points.allowable_pressure_psi == pytest.approx(table_3_7, abs=0.005)
+
+
+def test_october_2010_tables():
+    """Table 3-2, and Table 3-8 at the Table 3-7 points (two decimals)."""
+    table = {
+        "low": (0.79, 0.82, (1.00, 1.16, 1.20, 1.20)),
+        "normal": (0.74, 0.77, (1.00, 1.16, 1.28, 1.38)),
+        "high": (0.70, 0.72, (1.00, 1.16, 1.32, 1.58)),
+    }
+    for sc, (relative, absolute, gamma_d) in table.items():
+        assert gamma_m_factor(sc, "relative", edition="2010") == relative
+        assert gamma_m_factor(sc, "absolute", edition="2010") == absolute
+        for std, value in zip((0.0, 0.04, 0.08, 0.16), gamma_d):
+            assert gamma_d_factor(std, sc, edition="2010") == pytest.approx(value, abs=0.0055)
+
+
+@pytest.mark.parametrize("missing", ["edition", "safety_class", "measurement_method"])
+def test_psf_refuses_an_unstated_input(missing):
+    stated = {**PSF_2015, "edition": "2010", "safety_class": "high"}
+    del stated[missing]
+    with pytest.raises(ValueError, match=missing):
+        dnv_f101_psf(D, T, DEPTH, LEN, SMTS, **stated)
+
+
+def test_psf_refuses_an_unstated_sizing_deviation():
+    with pytest.raises(TypeError, match="std_rel_depth"):
+        dnv_f101_psf(
+            D, T, DEPTH, LEN, SMTS, edition="2010", safety_class="high",
+            measurement_method="relative",
+        )
+
+
+def test_psf_caller_factors_need_no_edition():
+    res = dnv_f101_psf(
+        D, T, DEPTH, LEN, SMTS, gamma_m=0.7, gamma_d=1.3, epsilon_d=1.0, std_rel_depth=0.08
+    )
+    assert res.details["factors_from_table"] == []
+    assert "caller" in res.details["psf_table_edition"]
+    assert res.details["safety_class"] is None

@@ -62,7 +62,7 @@ limit `2·√(D·t) ≈ 6.71 in`.
 
 | Colony (pos, len, depth in) | Governing | OLD (max depth) | NEW (DNV area-avg) | Δ |
 |---|---|---|---|---|
-| `[(0,4,0.20),(5,4,0.10)]` | composite, d_comb = 1.2/9 = **0.1333**, L = 9 | **1120.40 psi** | **1356.49 psi** | +236 psi (less conservative) |
+| `[(0,4,0.20),(5,4,0.10)]` | composite, d_comb = 1.2/9 = **0.1333**, L = 9 | **1120.40 psi** | **1356.49 psi** | +236 psi (higher allowable) |
 | `[(0,4,0.30),(5,4,0.20),(10,4,0.25)]` (3-defect) | composite 0..2, d_comb = 3.0/14 = **0.2143**, L = 14 | (max 0.30) | **934.83 psi** | governs vs deeper-but-shorter singles |
 | `[(0,4,0.15),(5,4,0.15)]` equal depth, **gapped** (s = 1) | composite, d_comb = 1.2/9 = **0.1333**, L = 9 | (max 0.15, L9 → 1303.10) | **1356.49 psi** | gap dilutes, ≠ max |
 | `[(0,4,0.15),(4,4,0.15)]` equal depth, **touching** (s = 0) | composite, d_comb = **0.15**, L = 8 | 1334.19 | **1334.19 psi** | reduces to max (s = 0) |
@@ -77,6 +77,14 @@ denominator to the total span (0.1333, not the member-length 0.15).
 ---
 
 ## (B) DNV-RP-F101 Part-A partial-safety-factor tables — finding #6
+
+> **Superseded in part, December 2026 (#5204).** The values below are the January
+> 2015 tables, which are not checked against a held copy. `dnv_f101_psf` no longer
+> has defaults: state `edition`, `safety_class`, `measurement_method` and
+> `std_rel_depth`. `edition="2010"` gives the October 2010 factors (γ_m 0.79 / 0.74
+> / 0.70 relative and 0.82 / 0.77 / 0.72 absolute, for low / normal / high), read in
+> the published text. A result that uses the 2015 factors gives a pressure but no
+> pass. `"normal"` is a 2010 class and is refused for 2015.
 
 `dnv_f101_psf` previously hard-coded scalar defaults
 `gamma_m = 0.77, gamma_d = 1.0, epsilon_d = 1.0, StD = 0.08`. These are now
@@ -99,7 +107,7 @@ the prior code asserted. The default is therefore `safety_class="very high"`,
 `measurement_method="absolute"` (the most conservative class), preserving the
 legacy γ_m = 0.77. `"normal"` is accepted as an alias for `"medium"`. **Callers
 should set the pipeline's actual safety class rather than relying on the
-conservative default.**
+default.**
 
 ### ε_d — fractile factor (Table 3-7/3-8), `(d/t)* = (d/t) + ε_d·StD`
 
@@ -146,7 +154,7 @@ reference single defect (D = 30, t = 0.375, d = 0.15, L = 8, X52):
 | γ_m | 0.77 | 0.77 (unchanged) |
 | ε_d | 1.0 | 1.00312 (≈ unchanged) |
 | γ_d | 1.0 | **1.43488** |
-| **allowable P_corr** | **950.59 psi** | **690.45 psi** (more conservative, consistent) |
+| **allowable P_corr** | **950.59 psi** | **690.45 psi** (lower allowable, consistent) |
 
 The previous scalar defaults were internally inconsistent (`γ_d = 1.0` ↔ StD = 0,
 but `ε_d = 1.0` ↔ StD = 0.08); the tabulated lookup makes the factors mutually
@@ -195,7 +203,7 @@ total combined length).
 | γ_m table | 3-class 0.79/0.74/0.70 (wrong) | **Table 3-2** 4-class 0.90/0.85/0.80/0.76 (rel), 0.94/0.88/0.82/0.77 (abs) |
 | γ_m = 0.77 home | "Normal/absolute" (wrong) | **Very High / absolute** |
 | PSF `gamma_m/gamma_d/epsilon_d` | scalars 0.77 / 1.0 / 1.0 | table lookup by class + StD |
-| PSF default class | "normal" | "very high" (conservative; preserves γ_m = 0.77) |
+| PSF default class | "normal" | "very high" (highest class; preserves γ_m = 0.77) |
 | PSF default allowable (ref defect) | 950.59 psi | 690.45 psi |
 | PSF `safety_class` / `measurement_method` params | — | added |
 | PSF validity flags | none | `within_applicability` for d/t > 0.85 and StD > 0.16 |

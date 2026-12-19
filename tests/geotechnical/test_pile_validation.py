@@ -129,6 +129,7 @@ class TestAxialCapacityValidation:
             pile_diameter_m=1.0,
             pile_length_m=30.0,
             layers=self._layer(),
+            tip_condition="plugged",
             validate=True,
         )
         assert result.total_capacity_kn > 0
@@ -139,6 +140,7 @@ class TestAxialCapacityValidation:
                 pile_diameter_m=0.1,
                 pile_length_m=30.0,
                 layers=self._layer(),
+                tip_condition="plugged",
                 validate=True,
             )
 
@@ -148,6 +150,7 @@ class TestAxialCapacityValidation:
                 pile_diameter_m=1.0,
                 pile_length_m=5.0,
                 layers=self._layer(),
+                tip_condition="plugged",
                 validate=True,
             )
 
@@ -159,5 +162,6 @@ class TestAxialCapacityValidation:
             pile_diameter_m=0.2,   # below spec min of 0.3 but > 0
             pile_length_m=30.0,
             layers=self._layer(),
+            tip_condition="plugged",
         )
         assert result.total_capacity_kn > 0

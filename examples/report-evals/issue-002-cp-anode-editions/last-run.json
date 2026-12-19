@@ -2,40 +2,34 @@
  "schema_version": "1.0",
  "report_id": "issue-002-cp-anode-editions",
  "mode": "rebuild",
- "started_utc": "2026-11-07T04:50:12Z",
- "finished_utc": "2026-11-07T04:50:14Z",
- "grade": "PASS",
- "pinned_commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+ "started_utc": "2026-12-19T16:11:36Z",
+ "finished_utc": "2026-12-19T16:11:36Z",
+ "grade": "PARTIAL",
+ "pinned_commit": "b2704cad826de0548830d83239d5c409014f8172",
  "artifacts": {
-  "results.json": "aef2bcb94bac6cf03a12c6e2ecd80f21c6ff55cfc01bc89d0f5049986a35502c",
+  "results.json": "4f8a3ad6478744abaf6a9c78cb436827621b486ac0ae7e5e7330a3769ed0e483",
   "eval.py": "6386fbc4fcbadc9b1926404521c174218ffca902f2d35048b080b24f1627ceef",
   "../evalkit.py": "e52cd0ff12cd869c4e2f55ee6a5777800a4278828d28d8fc546cc7b69efe2eb3"
  },
- "python": "3.11.15",
- "platform": "Windows",
+ "python": "3.12.3",
+ "platform": "Linux",
  "context": {
   "revision": "candidate",
-  "repo_root": "dm-evals",
-  "repo_head": "e54e49a362b0ad5af75903e26426bb3fe0ba3626",
+  "repo_root": "digitalmodel",
+  "repo_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
   "digitalmodel_file": "src/digitalmodel/__init__.py",
-  "digitalmodel_head": "e54e49a362b0ad5af75903e26426bb3fe0ba3626",
+  "digitalmodel_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
   "pipeline_mass_kg": {
    "2010": 218.111,
    "2019": 846.119
   },
   "fig4_csv": {
    "url": "https://www.aceengineer.com/assets/data/newsletter/issue-002/energy-fig4-platforms-standing.csv",
-   "path": "<tmp>/report-evals-cache/2026-11-06/energy-fig4-platforms-standing.csv",
+   "path": "<tmp>/report-evals-cache/2026-12-19/energy-fig4-platforms-standing.csv",
    "sha256": "a4990f5575243391497d49cd427d0ed3412d28844eb094d6358e39601d3f6ffd",
    "retrieved_utc": "cached"
   },
-  "bsee_platform_file": {
-   "url": "https://www.data.bsee.gov/Platform/Files/PlatStrucRawData.zip",
-   "path": "<tmp>/report-evals-cache/2026-11-06/PlatStrucRawData.zip",
-   "sha256": "2c5b1a269c693b00468225cfcffb7cce5c49ccc1cc1d330a2c953b3f2914652e",
-   "retrieved_utc": "cached"
-  },
-  "artifacts_repo_head": "e54e49a362b0ad5af75903e26426bb3fe0ba3626",
+  "artifacts_repo_head": "07371fdfbba6ea3be04bf988207b291a51815c1a",
   "artifacts_dirty": false,
   "code_mode": "candidate"
  },
@@ -93,8 +87,8 @@
   },
   {
    "id": "jacket_84m_b401_all_editions_anodes",
-   "expected": 575,
-   "got": 575,
+   "expected": 595,
+   "got": 595,
    "unit": "anodes",
    "basis": "fixed",
    "status": "MATCH",
@@ -113,8 +107,8 @@
   },
   {
    "id": "monopile_b401_all_editions_anodes",
-   "expected": 48,
-   "got": 48,
+   "expected": 40,
+   "got": 40,
    "unit": "anodes",
    "basis": "fixed",
    "status": "MATCH",
@@ -123,8 +117,8 @@
   },
   {
    "id": "manifold_b401_all_editions_anodes",
-   "expected": 64,
-   "got": 64,
+   "expected": 50,
+   "got": 50,
    "unit": "anodes",
    "basis": "fixed",
    "status": "MATCH",
@@ -834,62 +828,62 @@
   {
    "id": "fig4_today_standing",
    "expected": 1301,
-   "got": 1294,
+   "got": null,
    "unit": "structures",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "-7 (-0.538 %)",
-   "note": "BSEE file sha256 2c5b1a269c69..., retrieved cached"
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   },
   {
    "id": "fig4_today_fixed",
    "expected": 980,
-   "got": 975,
+   "got": null,
    "unit": "structures",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "-5 (-0.51 %)",
-   "note": ""
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   },
   {
    "id": "fig4_today_before_1993",
    "expected": 849,
-   "got": 844,
+   "got": null,
    "unit": "structures",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "-5 (-0.589 %)",
-   "note": ""
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   },
   {
    "id": "fig4_today_before_2005",
    "expected": 1124,
-   "got": 1118,
+   "got": null,
    "unit": "structures",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "-6 (-0.534 %)",
-   "note": ""
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   },
   {
    "id": "fig4_today_median_year",
    "expected": 1983,
-   "got": 1983.0,
+   "got": null,
    "unit": "year",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "+0 (+0 %)",
-   "note": ""
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   },
   {
    "id": "bsee_structures_today",
    "expected": 7091,
-   "got": 7091,
+   "got": null,
    "unit": "structures",
    "basis": "live",
-   "status": "MATCH",
-   "difference": "+0 (+0 %)",
-   "note": ""
+   "status": "NOT_EVALUATED",
+   "difference": "",
+   "note": "--skip-live"
   }
  ]
 }

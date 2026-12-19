@@ -115,7 +115,9 @@ def configured_analysis(module, model):
             },
         },
     }
-    module.OrcFxAPI.Model = lambda: model
+    # The module reaches the binding through the orcaflex_api gate's lazy
+    # proxy (#5219), so the stub is bound on this throwaway module copy.
+    module.OrcFxAPI = types.SimpleNamespace(Model=lambda: model)
     return analysis
 
 
