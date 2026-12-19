@@ -244,7 +244,7 @@ cases:
     benchmark: IEA Annex 20 two-dimensional test case, laser velocity data, cfd-benchmarks.com
     pass_criterion: Velocity at the two measured sections within 10 % of the supply velocity at 80 % of the points;
       the turbulence model for rooms is chosen here
-    status: not run
+    status: 'run on M4, 18 Dec 2026, 2.8 h: standard k-epsilon passes with 90 % of points, the other three models fail, runs/ht-07-annex20-room'
     first_ten_order: 7
   - id: HT-08
     case_class: data_center
