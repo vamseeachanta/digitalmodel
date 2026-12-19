@@ -3,11 +3,14 @@
 One row per code basis that applies to the (zone, service) pair. No coating
 credit. Columns:
 
+* ``coating``            thin / thick for the NORSOK M-001 splash rule;
 * ``rate_mm_per_yr``     wall-loss rate for a rate rule, blank otherwise;
-* ``allowance_mm``       rate x life, the code minimum, or blank when the
-                         code prescribes none (operator-specified);
-* ``governs``            rate / code minimum / not prescribed;
-* ``above_norsok_max``   allowance above the NORSOK M-001 carbon-steel maximum;
+* ``allowance_mm``       rate x life, the code minimum or value, or blank
+                         when the code prescribes none (operator-specified)
+                         or the value is not held;
+* ``governs``            rate / code minimum / code value / not prescribed / not held;
+* ``above_norsok_max``   pipeline and riser rows: allowance above the NORSOK
+                         M-001 10 mm submarine-pipeline maximum;
 * ``register_key``, ``clause_status`` the register entry behind the row
                          (document, edition and clause in
                          ``data/corrosion_basis_register.yml``);
@@ -31,6 +34,7 @@ COLUMNS = (
     "service",
     "design_life_yr",
     "code",
+    "coating",
     "rate_mm_per_yr",
     "allowance_mm",
     "governs",
@@ -52,6 +56,7 @@ def build_rows() -> list[dict[str, str]]:
                         "service": service,
                         "design_life_yr": f"{life:g}",
                         "code": r.basis.code,
+                        "coating": r.basis.coating,
                         "rate_mm_per_yr": "" if r.rate_mm_per_yr is None else f"{r.rate_mm_per_yr:.3f}",
                         "allowance_mm": "" if r.allowance_mm is None else f"{r.allowance_mm:.3f}",
                         "governs": r.governs,

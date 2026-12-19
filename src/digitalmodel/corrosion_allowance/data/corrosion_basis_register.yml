@@ -7,25 +7,31 @@
 #                clause number, and where noted the value and even the document
 #                that holds it, are to be checked against the project edition.
 #
-# State (19 Dec 2026): none of the documents could be retrieved in the session
-# that built this file, so no entry is confirmed. A null value means the
-# document prescribes no number (the operator sets it) or the number is not held.
+# State (19 Dec 2026): the session that built this file could not retrieve the
+# documents. Entries marked confirmed were read in the editions named under
+# "documents" by the repository owner in the review of PR #5037. Newer
+# editions were not read and may renumber or change them. A null value means
+# the document prescribes no number (the operator sets it) or the number is
+# not held.
 #
 # Carbon / C-Mn steel only. Rates are uniform wall loss on one surface in mm/yr.
 
 documents:
-  dnv-st-f101:
-    title: DNV-ST-F101 Submarine pipeline systems
-    edition: "2021 (formerly DNV-OS-F101; section numbering differs between editions)"
+  dnv-os-f101:
+    title: DNV-OS-F101 Submarine pipeline systems
+    edition: "2013 (now DNV-ST-F101; later editions not read)"
   dnv-rp-f101:
     title: DNV-RP-F101 Corroded pipelines
     edition: "2019 (later amendments to be recorded when confirmed)"
   dnv-rp-b401:
     title: DNV-RP-B401 Cathodic protection design
-    edition: "2021 (attribution of the splash-zone rate to this document is itself to verify; see entries)"
+    edition: "2021"
+  dnv-os-j101:
+    title: DNV-OS-J101 Design of offshore wind turbine structures
+    edition: "2007"
   norsok-m001:
     title: NORSOK M-001 Materials selection
-    edition: "Edition 5 (2014) or later; to be recorded when confirmed"
+    edition: "Rev. 4 (2004)"
   api-rp-1111:
     title: API RP 1111 Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)
     edition: "5th edition (2015)"
@@ -43,34 +49,27 @@ documents:
     edition: "2021"
 
 values:
-  # ---------------------------------------------------------------- DNV-ST-F101
+  # ---------------------------------------------------------------- DNV-OS-F101
   f101.ca.internal_cmn_min:
     value: 3.0
     unit: mm
-    document: dnv-st-f101
-    clause: "Sec. 6 (materials, corrosion allowance): recommended minimum internal corrosion allowance for C-Mn steel"
-    clause_status: to verify
+    document: dnv-os-f101
+    clause: "Sec. 6 D203: minimum internal corrosion allowance, C-Mn steel, safety class Medium and High, fluid with liquid water"
+    clause_status: confirmed
     meaning: "minimum internal corrosion allowance for C-Mn steel pipelines and risers; the design allowance follows a corrosion assessment"
-  f101.rate.riser_splash:
-    value: 0.3
-    unit: mm/yr
-    document: dnv-st-f101
-    clause: "Sec. 8 (corrosion protection), riser splash zone: corrosion allowance from an external rate for C-Mn steel"
-    clause_status: to verify
-    meaning: "external wall-loss rate for a C-Mn riser in the splash zone, temperate water, ambient riser temperature; hot risers take a higher rate (not held)"
-  f101.rate.riser_splash_hot:
-    value: null
-    unit: mm/yr
-    document: dnv-st-f101
-    clause: "Sec. 8, riser splash zone, rate for a riser above ambient temperature (value not transcribed)"
-    clause_status: to verify
-    meaning: "external rate for a hot riser in the splash zone; not held, caller input"
+  f101.ca.riser_splash_min:
+    value: 3.0
+    unit: mm
+    document: dnv-os-f101
+    clause: "Sec. 6 D204: minimum corrosion allowance for C-Mn risers, safety class Medium and High"
+    clause_status: confirmed
+    meaning: "minimum external allowance for a C-Mn riser in the splash zone; DNV-OS-F101 (2013) gives no splash-zone rate"
   f101.ca.external_submerged_cp:
     value: 0.0
     unit: mm
-    document: dnv-st-f101
-    clause: "Sec. 8, external corrosion protection: coating plus CP; no external allowance where CP is designed for the full life"
-    clause_status: to verify
+    document: dnv-os-f101
+    clause: "Sec. 6 D201: no external corrosion allowance for submerged pipelines under cathodic protection"
+    clause_status: confirmed
     meaning: "external corrosion allowance for a submerged pipeline or riser under CP"
 
   # ---------------------------------------------------------------- DNV-RP-F101
@@ -83,43 +82,101 @@ values:
     meaning: "linear growth of metal loss used to project a defect to the next inspection or end of life"
 
   # ---------------------------------------------------------------- DNV-RP-B401
-  b401.rate.splash:
-    value: 0.4
-    unit: mm/yr
-    document: dnv-rp-b401
-    clause: "splash-zone corrosion rate for carbon steel, temperate water (the value may sit in DNV-OS-C101 Sec. 10 rather than RP-B401; document and clause to verify)"
-    clause_status: to verify
-    meaning: "external wall-loss rate of bare carbon steel in the splash zone, where CP is not effective"
-  b401.rate.submerged_free:
-    value: 0.1
-    unit: mm/yr
-    document: dnv-rp-b401
-    clause: "free-corrosion rate of carbon steel in seawater without CP (value and clause to verify)"
-    clause_status: to verify
-    meaning: "external rate of carbon steel submerged in seawater with no CP (CP lapsed or not provided)"
   b401.rate.submerged_cp:
     value: 0.0
     unit: mm/yr
     document: dnv-rp-b401
     clause: "Sec. 1 to 3 (scope and philosophy): CP designed for the design life prevents external corrosion of submerged steel"
     clause_status: to verify
-    meaning: "external rate of submerged carbon steel under CP designed to the full life"
+    meaning: "external rate of submerged carbon-steel structures under CP designed to the full life"
+
+  # ---------------------------------------------------------------- DNV-OS-J101
+  j101.rate.splash_low:
+    value: 0.3
+    unit: mm/yr
+    document: dnv-os-j101
+    clause: "Sec. 11 B200: splash-zone corrosion rate, North Sea, lower bound of 0.3 to 0.5 mm/yr"
+    clause_status: confirmed
+    meaning: "external rate of steel in the splash zone, North Sea; scope is offshore wind support structures"
+  j101.rate.splash_high:
+    value: 0.5
+    unit: mm/yr
+    document: dnv-os-j101
+    clause: "Sec. 11 B200: splash-zone corrosion rate, North Sea, upper bound of 0.3 to 0.5 mm/yr"
+    clause_status: confirmed
+    meaning: "external rate of steel in the splash zone, North Sea; scope is offshore wind support structures"
 
   # ---------------------------------------------------------------- NORSOK M-001
   norsok.ca.cs_max:
-    value: 6.0
+    value: 10.0
     unit: mm
     document: norsok-m001
-    clause: "Sec. 5 (design limitations), carbon steel: maximum corrosion allowance; above it a corrosion-resistant alloy is selected"
-    clause_status: to verify
-    meaning: "upper limit on the corrosion allowance for carbon steel"
+    clause: "4.3.1: maximum corrosion allowance for carbon steel submarine pipelines"
+    clause_status: confirmed
+    meaning: "upper limit on the corrosion allowance of a carbon-steel submarine pipeline; checked on pipeline and riser rows only"
   norsok.ca.cs_min:
     value: null
     unit: mm
     document: norsok-m001
-    clause: "Sec. 5, carbon steel minimum corrosion allowance (value not transcribed)"
+    clause: "carbon steel minimum corrosion allowance (value not transcribed)"
     clause_status: to verify
     meaning: "lower limit on the corrosion allowance for carbon steel; not held"
+  norsok.splash.rate:
+    value: 0.4
+    unit: mm/yr
+    document: norsok-m001
+    clause: "4.3.4: splash-zone corrosion allowance for structures, (design life - X) x 0.4 mm above 17.5 years"
+    clause_status: confirmed
+    meaning: "splash-zone wall-loss rate for carbon-steel structures after the coating credit"
+  norsok.splash.min_thin_coating:
+    value: 5.0
+    unit: mm
+    document: norsok-m001
+    clause: "4.3.4: splash-zone corrosion allowance for structures, minimum with thin-film coating"
+    clause_status: confirmed
+    meaning: "minimum splash-zone allowance for a structure with thin coating"
+  norsok.splash.min_thick_coating:
+    value: null
+    unit: mm
+    document: norsok-m001
+    clause: "4.3.4: splash-zone minimum with thick coating (value not transcribed)"
+    clause_status: to verify
+    meaning: "minimum splash-zone allowance with thick coating; not held, so lives of 17.5 years or less have no value"
+  norsok.splash.credit_thin_coating:
+    value: 5.0
+    unit: yr
+    document: norsok-m001
+    clause: "4.3.4: X = 5 years for thin-film coating"
+    clause_status: confirmed
+    meaning: "coating credit X subtracted from the design life, thin coating"
+  norsok.splash.credit_thick_coating:
+    value: 10.0
+    unit: yr
+    document: norsok-m001
+    clause: "4.3.4: X = 10 years for thick coating"
+    clause_status: confirmed
+    meaning: "coating credit X subtracted from the design life, thick coating"
+  norsok.splash.life_threshold:
+    value: 17.5
+    unit: yr
+    document: norsok-m001
+    clause: "4.3.4: the (design life - X) x 0.4 mm rule applies above 17.5 years"
+    clause_status: confirmed
+    meaning: "design life above which the rate rule applies"
+  norsok.chain.rate_splash:
+    value: 0.4
+    unit: mm/yr
+    document: norsok-m001
+    clause: "5.9: mooring chain corrosion allowance, splash zone"
+    clause_status: confirmed
+    meaning: "diameter-loss basis to be checked in the clause; held as wall-loss rate per surface"
+  norsok.chain.rate_submerged:
+    value: 0.1
+    unit: mm/yr
+    document: norsok-m001
+    clause: "5.9: mooring chain corrosion allowance, submerged"
+    clause_status: confirmed
+    meaning: "submerged mooring chain rate; diameter-loss basis to be checked in the clause"
 
   # ---------------------------------------------------------------- API RP 1111
   api1111.ca.treatment:
