@@ -25,6 +25,8 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`.github/ci/`](../.github/ci/) | Tracks flaky checks for continuous integration. | — | — |
 | [`.github/codeql/`](../.github/codeql/) | Configures the scope of CodeQL analysis. | — | — |
 | [`.github/workflows/`](../.github/workflows/) | Defines automation for tests, documentation, releases and repository checks. | — | — |
+| [`.planning/`](../.planning/) | Collects issue implementation plans and supporting review evidence. | — | — |
+| [`.planning/plan-approved/`](../.planning/plan-approved/) | Retains issue plans filed under the plan-approved workflow stage. | — | — |
 | [`assets/`](../assets/) | Supplies vessel specification files, project logos and static resources for web pages. | — | — |
 | [`assets/data/`](../assets/data/) | Stores heavy-lift and pipelay vessel specifications with schemas and provenance. | — | — |
 | [`assets/logo/`](../assets/logo/) | Supplies the project logo in vector and raster formats. | — | — |

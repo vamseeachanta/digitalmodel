@@ -40,6 +40,10 @@ entries:
     purpose: Configures the scope of CodeQL analysis.
   - path: .github/workflows/
     purpose: Defines automation for tests, documentation, releases and repository checks.
+  - path: .planning/
+    purpose: Collects issue implementation plans and supporting review evidence.
+  - path: .planning/plan-approved/
+    purpose: Retains issue plans filed under the plan-approved workflow stage.
   - path: assets/
     purpose: Supplies vessel specification files, project logos and static resources for web pages.
   - path: assets/data/
