@@ -163,7 +163,7 @@ cases:
     benchmark: 'Qu and Mudawar 2002: 21 slots 231 x 713 micrometres in copper, 100 and 200 W/cm2, Re 139 to 1 672'
     pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
       at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
-    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +22 to +29 %; grid uncertainty 0.5 %; see runs/ht-03-micro-channel'
+    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less; see runs/ht-03-micro-channel'
     first_ten_order: 3
     note: Plenum contraction and expansion losses are added by the paper's formulas.
   - id: HT-04
