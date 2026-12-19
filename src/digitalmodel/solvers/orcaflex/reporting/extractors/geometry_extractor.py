@@ -1,12 +1,15 @@
 """
 Extractor for structural geometry from OrcaFlex models.
 """
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 from ..models.geometry import GeometryData, LineProfileData, KeyPointData
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
 def extract_geometry(line: 'ofx.OrcaFlexLineObject') -> GeometryData:

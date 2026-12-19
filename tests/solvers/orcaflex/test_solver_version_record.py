@@ -266,32 +266,49 @@ def test_importing_the_facade_does_not_import_orcfxapi():
     assert out["imported"] is False
 
 
-# Modules under solvers/orcaflex that still import OrcFxAPI at module scope.
-# The set is a ratchet, not a licence: it may shrink, never grow. Each entry
-# names a module that is NOT reachable from the package initialisation, so none
-# of them can defeat setLibPath() before the facade runs -- but any new
-# module-scope import could be, so a new one must be justified by editing this
-# list deliberately.
-KNOWN_MODULE_SCOPE_IMPORTERS = {
-    "OrcaFlexAnalysis.py",
-    "all_vars.py",
-    "comprehensive_benchmark.py",
-    "orcaflex_custom_analysis.py",
-    "orcaflex_iterative_runs.py",
-    "orcaflex_modal_analysis.py",
-    "orcaflex_optimized_parallel.py",
-    "orcaflex_optimized_parallel_v2.py",
-    "orcaflex_parallel_analysis.py",
-    "orcaflex_yml_converter.py",
-    "opp_time_series_v2.py",
-    "post_results/postProcess.py",
-    "reporting/extractors/aggregator.py",
-    "reporting/extractors/boundary_conditions_extractor.py",
-    "reporting/extractors/geometry_extractor.py",
-    "reporting/extractors/loads_extractor.py",
-    "reporting/extractors/materials_extractor.py",
-    "reporting/extractors/mesh_extractor.py",
-    "reporting/extractors/results_extractor.py",
+SRC_ROOT = REPO_ROOT / "src"
+FACADE = ORCAFLEX_PKG / "orcaflex_api.py"
+
+# #5219: no module in src/ may import OrcFxAPI at module scope. The facade is
+# the one exception, and it imports only inside functions. This set stays empty;
+# a module that needs the binding reaches it through orcaflex_api.api(),
+# lazy_api() or available().
+KNOWN_MODULE_SCOPE_IMPORTERS: set = set()
+
+# The 21 modules migrated onto the gate in #5219.
+MIGRATED_5219 = (
+    "digitalmodel.structural.parametric_coordinator",
+    "digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter",
+    "digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction",
+    "digitalmodel.solvers.orcaflex.post_results.postProcess",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.geometry_extractor",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.boundary_conditions_extractor",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.aggregator",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.loads_extractor",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.results_extractor",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.materials_extractor",
+    "digitalmodel.solvers.orcaflex.reporting.extractors.mesh_extractor",
+    "digitalmodel.solvers.orcaflex.orcaflex_modal_analysis",
+    "digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel_v2",
+    "digitalmodel.solvers.orcaflex.orcaflex_custom_analysis",
+    "digitalmodel.solvers.orcaflex.OrcaFlexAnalysis",
+    "digitalmodel.solvers.orcaflex.orcaflex_iterative_runs",
+    "digitalmodel.solvers.orcaflex.orcaflex_yml_converter",
+    "digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel",
+    "digitalmodel.solvers.orcaflex.opp_time_series_v2",
+    "digitalmodel.solvers.orcaflex.comprehensive_benchmark",
+    "digitalmodel.solvers.orcaflex.all_vars",
+)
+
+# Two of them did not import on main before #5219 either, for reasons that do
+# not involve OrcFxAPI: ``OrcaFlexAnalysis`` imports a top-level ``common``
+# package that does not exist (the module is listed for deletion in #4964), and
+# ``all_vars`` imports ``assetutilities.common.path_resolver``, which the
+# installed assetutilities does not provide. The import test below accepts their
+# failure only when the missing module is not OrcFxAPI.
+PRE_EXISTING_IMPORT_FAILURES = {
+    "digitalmodel.solvers.orcaflex.OrcaFlexAnalysis",
+    "digitalmodel.solvers.orcaflex.all_vars",
 }
 
 _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
@@ -318,17 +335,189 @@ def _imports_orcfxapi_at_module_scope(tree: ast.Module) -> bool:
     return False
 
 
-def test_module_scope_orcfxapi_imports_do_not_grow():
+def _module_scope_importers(root: Path) -> set:
     found = set()
-    for path in sorted(ORCAFLEX_PKG.rglob("*.py")):
+    for path in sorted(root.rglob("*.py")):
+        if path == FACADE:
+            continue
         source = path.read_text(encoding="utf-8", errors="replace")
         if "OrcFxAPI" not in source:
             continue
         if _imports_orcfxapi_at_module_scope(ast.parse(source)):
-            found.add(path.relative_to(ORCAFLEX_PKG).as_posix())
+            found.add(path.relative_to(root).as_posix())
+    return found
 
+
+@pytest.mark.parametrize(
+    "source, expected",
+    [
+        ("import OrcFxAPI\n", True),
+        ("import OrcFxAPI as ofx\n", True),
+        ("from OrcFxAPI import Model\n", True),
+        ("try:\n    import OrcFxAPI\nexcept ImportError:\n    pass\n", True),
+        ("if True:\n    import OrcFxAPI\n", True),
+        ("class A:\n    import OrcFxAPI\n", True),
+        ("def f():\n    import OrcFxAPI\n", False),
+        ("from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api\n", False),
+        ("import OrcFxAPIConfig\n", False),
+    ],
+)
+def test_module_scope_detector(source, expected):
+    """The detector the ban relies on finds wrapped imports and skips deferred ones."""
+    assert _imports_orcfxapi_at_module_scope(ast.parse(source)) is expected
+
+
+def test_no_module_in_src_imports_orcfxapi_at_module_scope():
+    """#5219: every module in src/ reaches the binding through the gate."""
+    found = _module_scope_importers(SRC_ROOT)
     new = found - KNOWN_MODULE_SCOPE_IMPORTERS
     assert not new, (
-        "new module-scope `import OrcFxAPI` under solvers/orcaflex: "
-        f"{sorted(new)} -- route access through orcaflex_api.api() instead"
+        f"module-scope `import OrcFxAPI` in src/: {sorted(new)} -- route access "
+        "through digitalmodel.solvers.orcaflex.orcaflex_api (api(), lazy_api() "
+        "or available()) instead"
     )
+
+
+def test_module_scope_ban_catches_a_new_importer(tmp_path):
+    """The scan reports a planted module-scope import, so it cannot pass vacuously."""
+    package = tmp_path / "pkg"
+    package.mkdir()
+    (package / "clean.py").write_text(
+        "def f():\n    import OrcFxAPI\n", encoding="utf-8"
+    )
+    (package / "rogue.py").write_text(
+        "try:\n    import OrcFxAPI\nexcept ImportError:\n    OrcFxAPI = None\n",
+        encoding="utf-8",
+    )
+    assert _module_scope_importers(package) == {"rogue.py"}
+
+
+# A finder that offers a stand-in OrcFxAPI whose loader records and refuses
+# execution. available() then reports True (find_spec succeeds) while any real
+# import of the binding is caught, without a licence or the vendor library.
+_SENTINEL_FINDER = """
+import importlib.abc, importlib.machinery, sys
+EXECUTED = []
+class _Loader(importlib.abc.Loader):
+    def create_module(self, spec):
+        return None
+    def exec_module(self, module):
+        EXECUTED.append(module.__name__)
+        raise ImportError("sentinel: OrcFxAPI import attempted")
+class _Finder(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name == "OrcFxAPI":
+            return importlib.machinery.ModuleSpec(name, _Loader())
+        return None
+sys.meta_path.insert(0, _Finder())
+"""
+
+
+def test_package_import_does_not_execute_orcfxapi_with_sentinel_finder():
+    """#5219: importing the package never executes an OrcFxAPI import."""
+    out = _probe(
+        _SENTINEL_FINDER
+        + """
+import json
+import digitalmodel.solvers.orcaflex  # noqa: F401
+from digitalmodel.solvers.orcaflex import orcaflex_api
+print("RESULT:" + json.dumps({
+    "executed": EXECUTED,
+    "loaded": "OrcFxAPI" in sys.modules,
+    "available": orcaflex_api.available(),
+}))
+"""
+    )
+    assert out == {"executed": [], "loaded": False, "available": True}
+
+
+@pytest.mark.parametrize("binding", ["sentinel", "blocked"])
+def test_migrated_modules_import_without_the_binding(binding):
+    """#5219: each migrated module imports without loading OrcFxAPI.
+
+    ``sentinel`` offers a findable binding whose execution is recorded and
+    refused; ``blocked`` sets ``sys.modules["OrcFxAPI"] = None`` so the binding
+    is absent, as on a host without the licensed library.
+    """
+    setup = (
+        _SENTINEL_FINDER
+        if binding == "sentinel"
+        else "import sys\nsys.modules['OrcFxAPI'] = None\nEXECUTED = []\n"
+    )
+    out = _probe(
+        setup
+        + f"""
+import importlib, json
+results = {{}}
+for name in {list(MIGRATED_5219)!r}:
+    try:
+        importlib.import_module(name)
+        results[name] = "ok"
+    except ModuleNotFoundError as exc:
+        results[name] = "missing:" + str(exc.name)
+    except Exception as exc:
+        results[name] = "error:" + type(exc).__name__ + ": " + str(exc)
+print("RESULT:" + json.dumps({{
+    "results": results,
+    "executed": EXECUTED,
+    "loaded": sys.modules.get("OrcFxAPI") is not None,
+}}))
+"""
+    )
+    assert out["executed"] == []
+    assert out["loaded"] is False
+    for name, result in out["results"].items():
+        if name in PRE_EXISTING_IMPORT_FAILURES and result.startswith("missing:"):
+            assert result != "missing:OrcFxAPI", name
+            continue
+        assert result == "ok", f"{name}: {result}"
+
+
+def test_available_is_false_when_the_import_is_blocked(monkeypatch):
+    """``sys.modules[name] = None`` blocks an import, so the gate reports absent."""
+    from digitalmodel.solvers.orcaflex import orcaflex_api
+
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", None)
+    assert orcaflex_api.available() is False
+
+
+def test_api_records_a_binding_imported_before_the_gate_without_raising():
+    """A caller's own ``import OrcFxAPI`` before any configure() is recorded.
+
+    No version was requested, so no selection was defeated: api() returns the
+    loaded binding and the record names the earlier importer. An explicit
+    configure() in that state still raises. A stand-in module plays the
+    binding; no licence or vendor library is involved.
+    """
+    out = _probe(
+        """
+        import json, sys, types
+        stand_in = types.ModuleType("OrcFxAPI")
+        stand_in.DLLVersion = lambda: "stand-in 0.0"
+        sys.modules["OrcFxAPI"] = stand_in
+        caller = types.ModuleType("caller_script")
+        caller.OrcFxAPI = stand_in
+        sys.modules["caller_script"] = caller
+
+        from digitalmodel.solvers.orcaflex import orcaflex_api
+        returned = orcaflex_api.api() is stand_in
+        proxied = orcaflex_api.lazy_api().DLLVersion() == "stand-in 0.0"
+        record = orcaflex_api.record()
+        try:
+            orcaflex_api.configure("11.6")
+            pinned = "no error"
+        except orcaflex_api.OrcFxAPIAlreadyImportedError:
+            pinned = "OrcFxAPIAlreadyImportedError"
+        print("RESULT:" + json.dumps({
+            "returned": returned, "proxied": proxied,
+            "record": record, "pinned": pinned,
+        }))
+        """
+    )
+    assert out["returned"] is True
+    assert out["proxied"] is True
+    assert out["record"]["requested"] is None
+    assert out["record"]["resolved_version"] == "stand-in 0.0"
+    # The probe script itself (``__main__``) also binds the name.
+    assert "caller_script" in out["record"]["imported_before_gate"]
+    assert out["pinned"] == "OrcFxAPIAlreadyImportedError"

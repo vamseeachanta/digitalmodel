@@ -7,10 +7,11 @@ from all Line objects in a loaded simulation file into a single
 """
 import logging
 
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 import numpy as np
 
@@ -26,6 +27,8 @@ from .materials_extractor import extract_materials_for_lines
 from .boundary_conditions_extractor import extract_boundary_conditions
 from .loads_extractor import extract_loads
 from .model_units import model_units
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 logger = logging.getLogger(__name__)
 
