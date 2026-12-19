@@ -32,8 +32,19 @@ def _has_alias(text: str) -> bool:
 
 def test_plain_dumpers_write_aliases_for_shared_objects():
     # The premise of every test below: without the subclass, PyYAML aliases.
-    assert _has_alias(yaml.dump(_shared(), Dumper=yaml.Dumper))
-    assert _has_alias(yaml.dump(_shared(), Dumper=yaml.SafeDumper))
+    # A fresh interpreter: the pinned assetutilities release (before #250 step 1)
+    # still patches yaml.SafeDumper on import, so in a shared test process the
+    # answer depends on which tests ran first.
+    code = textwrap.dedent(
+        """
+        import yaml
+        row = [1, 2]
+        assert "&id" in yaml.dump({"a": row, "b": row}, Dumper=yaml.Dumper)
+        assert "&id" in yaml.dump({"a": row, "b": row}, Dumper=yaml.SafeDumper)
+        """
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize("dumper", [NoAliasDumper, NoAliasSafeDumper])
