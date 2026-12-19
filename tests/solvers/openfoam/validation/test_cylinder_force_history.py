@@ -89,7 +89,8 @@ def test_review_headers_with_a_map_read_the_mapped_columns(tmp_path, monkeypatch
 @pytest.mark.parametrize("columns,match", [
     ("time,cd", "names 2 columns"),
     ("time,cd,cl,cm", "names 4 columns"),
-    ("time,cd,cd", "'cl' exactly once"),
+    ("time,cd,cd", "'cd' exactly once; got 2"),
+    ("time,cd,lift", "'cl' exactly once; got 0"),
     ("t,cd,cl", "'time' exactly once"),
     ("time=0,cd=1", "missing \\['cl'\\]"),
     ("time=0,cd=1,cl=1", "two roles"),
