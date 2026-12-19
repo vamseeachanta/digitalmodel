@@ -51,6 +51,8 @@ import math
 
 from scipy.optimize import brentq, minimize_scalar
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     MODE_CONSTANTS,
     HobbsMode,
@@ -339,7 +341,7 @@ def screen_modes(
                 critical_state=state,
                 driving_force_N=driving_force_N,
                 utilisation=utilisation,
-                susceptible=utilisation >= 1.0,
+                susceptible=within_limit(1.0, utilisation),
             )
         )
     return tuple(sorted(results, key=lambda r: r.critical_state.far_field_force_N))

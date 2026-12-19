@@ -5,6 +5,22 @@ metadata:
   date: "2026-03-14"
   author: "ACE Engineering"
   status: draft
+
+scope:
+  objective: "Check lateral slip and uplift of a 0.5 m pipe with a specified submerged weight of 2.0 kN/m."
+  inclusions:
+    - "Drag, inertia, lift and separate horizontal and vertical force balances"
+  exclusions:
+    - "Sizing the coating, passive soil resistance and accumulated displacement"
+  limitations:
+    - "The supplied current and wave acceleration act together on a fully exposed pipe."
+
+design_basis:
+  codes:
+    - "DNV-RP-F109 (October 2010), §3.6.2 Eqs. (3.38) and (3.39), Table 3-5"
+  safety_class: "Normal, with γ = 1.32"
+  environment: "North Sea winter storms, flat sand seabed with μ = 0.6"
+
 inputs:
   - name: "Pipe outer diameter"
     symbol: "D"
@@ -78,6 +94,32 @@ methodology:
       name: "Vertical stability"
       latex: "W_s \\geq \\gamma F_L"
       description: "Pipeline stable when submerged weight exceeds factored lift"
+
+calculations:
+  - step: 1
+    description: "Express the available resistance in N/m"
+    detail: |
+      Submerged weight = 2.0 × 1000 = 2000 N/m.
+      Friction before lift = 0.6 × 2000 = 1200 N/m.
+  - step: 2
+    description: "Resolve horizontal load and lift"
+    detail: |
+      Drag = 0.5 × 1025 × 0.7 × 0.5 × 1.0² = 179.375 N/m.
+      Inertia = 1025 × 3.29 × π/4 × 0.5² × 0.5 ≈ 331.07 N/m.
+      Lift = 0.5 × 1025 × 0.9 × 0.5 × 1.0² = 230.625 N/m.
+  - step: 3
+    description: "Check lateral slip"
+    detail: |
+      Lateral utilization = 1.32 × (179.375 + 331.07 + 0.6 × 230.625) / 1200
+      ≈ 0.7137, below the limit of 1.0.
+    code_clause: "DNV-RP-F109 §3.6.2 Eq. (3.38)"
+  - step: 4
+    description: "Check uplift"
+    detail: |
+      Vertical utilization = 1.32 × 230.625 / 2000 ≈ 0.15221, below the limit of 1.0.
+      The higher utilization of 0.7137 makes lateral slip the governing check.
+    code_clause: "DNV-RP-F109 §3.6.2 Eq. (3.39)"
+
 outputs:
   - name: "Drag force"
     symbol: "F_D"

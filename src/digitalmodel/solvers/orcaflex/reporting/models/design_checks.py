@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Dict
 
+from digitalmodel.common.limits import within_limit
+
 
 class UtilizationData(BaseModel):
     """Result of a single engineering design check."""
@@ -15,7 +17,7 @@ class UtilizationData(BaseModel):
 
     @model_validator(mode='after')
     def set_pass_fail(self) -> 'UtilizationData':
-        self.derived_pass_fail = (self.uc <= 1.0)
+        self.derived_pass_fail = (within_limit(self.uc, 1.0))
         if self.pass_fail is None:
             self.pass_fail = self.derived_pass_fail
         return self

@@ -6,6 +6,22 @@ metadata:
   date: "2026-03-14"
   author: "ACE Engineering"
   status: draft
+
+scope:
+  objective: "Calculate two flow ratios for an exposed pipeline and explain the withdrawal of the historical scour depths."
+  inclusions:
+    - "Wave excursion relative to pipe diameter and the current share of combined velocity"
+  exclusions:
+    - "Sediment mobility, equilibrium depth prediction and protection sizing"
+  limitations:
+    - "Neither flow ratio supplies a validated relationship between sediment transport and scour depth."
+
+design_basis:
+  codes:
+    - "DNV-RP-F107 (2019), pipeline protection risk context only"
+    - "Sumer and Fredsøe (2002), The Mechanics of Scour in the Marine Environment"
+  environment: "Unburied 0.5 m pipeline on a flat sandy bed in waves and current"
+
 inputs:
   - name: "Pipeline outer diameter"
     symbol: "D"
@@ -50,6 +66,24 @@ methodology:
       name: "Scour depth"
       latex: "S = \\frac{S}{D} \\cdot D \\cdot (1 - e/D)"
       description: "Equilibrium scour depth with burial reduction"
+
+calculations:
+  - step: 1
+    description: "Normalize wave motion by pipe diameter"
+    detail: |
+      KC = U_w × T / D = 0.3 × 8 / 0.5 = 4.8.
+  - step: 2
+    description: "Find the current share of combined velocity"
+    detail: |
+      U_c + U_w = 0.8 + 0.3 = 1.1 m/s.
+      The current fraction is 0.8 / 1.1 ≈ 0.727, above the example threshold of 0.5.
+  - step: 3
+    description: "Identify the missing depth relationship"
+    detail: |
+      With e/D = 0, equation eq3 reduces to S = (S/D) × 0.5 m.
+      No validated S/D is supplied. Depth remains NOT_EVALUATED.
+      The historical S/D and S entries are withdrawn and shall not be used for design.
+
 outputs:
   - name: "Keulegan-Carpenter number"
     symbol: "KC"
@@ -61,12 +95,12 @@ outputs:
     value: 0.727
     unit: "-"
     notes: "Current-dominated regime (>0.5)"
-  - name: "Equilibrium scour depth"
+  - name: "Equilibrium scour depth (withdrawn)"
     symbol: "S"
     value: 0.3
     unit: "m"
-    notes: "Computed via digitalmodel.geotechnical.scour.pipeline_scour_depth"
-  - name: "Scour-to-diameter ratio"
+    notes: "Historical value only. Current depth status is NOT_EVALUATED."
+  - name: "Scour-to-diameter ratio (withdrawn)"
     symbol: "S/D"
     value: 0.6
     unit: "-"

@@ -32,6 +32,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class AggregateResult:
@@ -109,7 +111,7 @@ def aggregate_flow(
     water_cut = q_water / q_liquid if q_liquid > 0 else None   # eq. 3
     gor = q_gas / q_oil if q_oil > 0 else None                 # eq. 4
     within_capacity = (
-        None if q_capacity is None else q_total <= q_capacity  # eq. 5
+        None if q_capacity is None else within_limit(q_total, q_capacity)  # eq. 5
     )
 
     return AggregateResult(

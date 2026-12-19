@@ -25,6 +25,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 def _nonnegative(*values: float) -> None:
     if any(not math.isfinite(value) or value < 0 for value in values):
@@ -48,7 +50,9 @@ class MudmatScreen:
     @property
     def passed(self) -> bool:
         """Return whether both supplied criteria are met."""
-        return self.bearing_utilisation <= 1 and self.settlement_m <= self.settlement_limit_m
+        return within_limit(self.bearing_utilisation, 1) and within_limit(
+            self.settlement_m, self.settlement_limit_m
+        )
 
 
 def mudmat_screen(vertical_load_n: float, area_m2: float,
@@ -72,7 +76,7 @@ class HeaderScreen:
     @property
     def passed(self) -> bool:
         """Return whether both supplied capacities contain their demands."""
-        return max(self.hoop_utilisation, self.external_utilisation) <= 1
+        return within_limit(max(self.hoop_utilisation, self.external_utilisation), 1)
 
 
 def header_screen(internal_pressure_pa: float, external_pressure_pa: float,
@@ -100,8 +104,9 @@ class LoadCaseScreen:
     @property
     def passed(self) -> bool:
         """Return whether each independent demand is at or below capacity."""
-        return max(self.installation_utilisation, self.trawl_utilisation,
-                   self.impact_utilisation) <= 1
+        return within_limit(
+            max(self.installation_utilisation, self.trawl_utilisation, self.impact_utilisation), 1
+        )
 
 
 def load_case_screen(installation_force_n: float, trawl_force_n: float,

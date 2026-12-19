@@ -55,6 +55,7 @@ from digitalmodel.asset_integrity.applicability import (
     flagged,
     merge,
 )
+from digitalmodel.common.limits import within_limit
 from .grid_parser import GridParser
 from .screening_report import finite_number
 
@@ -212,7 +213,7 @@ class Level2Engine:
 
         rsf = min(t_am / t_c, 1.0)  # RSF cannot exceed 1.0
 
-        verdict = "ACCEPT" if rsf >= self._rsf_a else "FAIL_LEVEL_2"
+        verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
 
         return {
             "verdict": verdict,
@@ -287,7 +288,7 @@ class Level2Engine:
             rsf = rt / denominator
         rsf = min(rsf, 1.0)
 
-        verdict = "ACCEPT" if rsf >= self._rsf_a else "FAIL_LEVEL_2"
+        verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
 
         return {
             "verdict": verdict,

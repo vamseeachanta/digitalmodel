@@ -24,6 +24,8 @@ Pass/fail check:
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class G80TestResult:
@@ -129,7 +131,7 @@ def evaluate_g80(holiday_radius_mm, disbonding_radius_mm, acceptance_radius_mm=N
     if acceptance_radius_mm is None:
         passes = True
     else:
-        passes = net_r <= acceptance_radius_mm
+        passes = within_limit(net_r, acceptance_radius_mm)
 
     return G80TestResult(
         holiday_radius_mm=holiday_radius_mm,

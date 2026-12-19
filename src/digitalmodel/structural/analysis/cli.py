@@ -9,6 +9,8 @@ from pathlib import Path
 import click
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 from .wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -126,7 +128,7 @@ def check(od, wt, grade, pi, pe, moment, tension, code, safety_class, corrosion,
 
     click.echo("  Individual Checks:")
     for check_name, util in result.checks.items():
-        status_str = "PASS" if util <= 1.0 else "FAIL"
+        status_str = "PASS" if within_limit(util, 1.0) else "FAIL"
         click.echo(f"    {check_name:<30s}  utilisation={util:.3f}  [{status_str}]")
 
     click.echo("-" * 70)

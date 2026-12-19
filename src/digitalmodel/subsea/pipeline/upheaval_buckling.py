@@ -13,6 +13,7 @@ from assetutilities.engine import engine as au_engine
 
 # Reader imports
 from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
+from digitalmodel.common.limits import within_limit
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -162,7 +163,9 @@ class UpheavalBuckling:
         if required_download is None:
             return None, None, "Not evaluated: required_download not given"
         margin = available_download - required_download
-        return required_download, margin, "Pass" if margin >= 0 else "Fail"
+        return required_download, margin, (
+            "Pass" if within_limit(required_download, available_download) else "Fail"
+        )
 
     def get_level_1_analysis(
         self,

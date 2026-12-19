@@ -25,6 +25,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 CODE_REFERENCE = "API 11B / modified Goodman"
 
 
@@ -130,7 +132,7 @@ class SuckerRod:
             "min_stress_psi": s_min,
             "allowable_stress_psi": s_allow,
             "loading": util,           # fraction of max allowable
-            "passes": bool(s_max <= s_allow),
+            "passes": bool(within_limit(s_max, s_allow)),
             "code_reference": self.code_reference,
         }
 

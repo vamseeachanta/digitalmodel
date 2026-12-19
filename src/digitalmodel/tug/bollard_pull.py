@@ -30,6 +30,7 @@ from digitalmodel.tug.constants import (
     TRANSVERSE_PULL_FRACTION,
     Propulsion,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass
@@ -141,7 +142,7 @@ def escort_force(
         speed_kn=speed_kn,
         steering_force_t=steering_t,
         braking_force_t=braking_t,
-        exceeds_bollard_pull=steering_t > bp_ahead_t,
+        exceeds_bollard_pull=not within_limit(steering_t, bp_ahead_t),
     )
 
 

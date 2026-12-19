@@ -41,6 +41,7 @@ from typing import Optional
 
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,7 @@ def _traffic_light(gov_util: float, fatigue_margin: float,
                    escalate: bool) -> str:
     if escalate:
         return "ESCALATE"
-    if gov_util > 1.0 or fatigue_margin < 1.0:
+    if not within_limit(gov_util, 1.0) or not within_limit(1.0, fatigue_margin):
         return "RED"
     if gov_util > 0.8 or fatigue_margin < 2.0:
         return "AMBER"

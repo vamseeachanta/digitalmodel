@@ -12,6 +12,8 @@ from typing import Optional, Tuple, Dict
 import logging
 from dataclasses import replace
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     RiserConfiguration,
     CatenaryRiserResult,
@@ -292,13 +294,13 @@ class SimpleCatenaryAnalyzer:
         checks = {}
 
         if max_top_tension is not None:
-            checks['top_tension_ok'] = result.top_tension <= max_top_tension
+            checks['top_tension_ok'] = within_limit(result.top_tension, max_top_tension)
 
         if min_touchdown_angle is not None:
-            checks['touchdown_angle_ok'] = result.touchdown_angle >= min_touchdown_angle
+            checks['touchdown_angle_ok'] = within_limit(min_touchdown_angle, result.touchdown_angle)
 
         if max_curvature is not None:
-            checks['curvature_ok'] = result.max_curvature <= max_curvature
+            checks['curvature_ok'] = within_limit(result.max_curvature, max_curvature)
 
         checks['all_pass'] = all(checks.values())
 

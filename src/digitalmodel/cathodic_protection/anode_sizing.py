@@ -41,6 +41,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     utilisation_factor,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -750,7 +751,7 @@ def design_cp_system(
     # Step 5: governing count
     n_anodes = max(1, n_mass, n_initial, n_final)
     provided_mass = n_anodes * p.anode_net_mass_kg
-    mass_check_ok = provided_mass >= total_mass
+    mass_check_ok = within_limit(total_mass, provided_mass)
 
     return AnodeSizingResult(
         current_demand_A=round(i_mean, 4),

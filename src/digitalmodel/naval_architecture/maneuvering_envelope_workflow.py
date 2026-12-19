@@ -53,6 +53,8 @@ SUPPORTED_TABLE_FORMATS = {"csv", "json"}
 
 
 def _finite(name: str, value: Any) -> float:
+    if value is None:
+        raise ValueError(f"{name} is required")
     value = float(value)
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value}")
@@ -172,10 +174,10 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
             ),
             windage_area_m2=_positive("loading.windage_area_m2", lc["windage_area_m2"]),
             inflow_factor_engine_off=_positive(
-                "loading.inflow_factor_engine_off", lc.get("inflow_factor_engine_off", 1.0)
+                "loading.inflow_factor_engine_off", lc.get("inflow_factor_engine_off")
             ),
             inflow_factor_engine_on=_positive(
-                "loading.inflow_factor_engine_on", lc.get("inflow_factor_engine_on", 1.5)
+                "loading.inflow_factor_engine_on", lc.get("inflow_factor_engine_on")
             ),
         )
         for lc in loadings_cfg
@@ -217,7 +219,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         ship_speed_m_s=_positive("propulsion.ship_speed_m_s", prop["ship_speed_m_s"]),
         shaft_speed_rev_s=_positive("propulsion.shaft_speed_rev_s", prop["shaft_speed_rev_s"]),
         wind_speed_m_s=_nonnegative("environment.wind_speed_m_s", env["wind_speed_m_s"]),
-        wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff", 0.8)),
+        wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff")),
         CXYc=cxyc,
         imo_rudder_angle_deg=_positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0)),
         imo_advance_m=_positive("imo.advance_m", imo["advance_m"]),

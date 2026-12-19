@@ -27,6 +27,7 @@ from digitalmodel.reporting import (
     TextBlock,
     render_html,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def _response_summary(
@@ -75,7 +76,7 @@ def _check_manifest(spec: dict, manifest: dict) -> None:
         if peak is None or allowable is None:
             status, utilisation = "NOT_EVALUATED", None
         else:
-            status = "PASS" if peak <= allowable else "FAIL"
+            status = "PASS" if within_limit(peak, allowable) else "FAIL"
             utilisation = peak / allowable
         if row["status"] != status:
             raise ValueError(f"{label}: stored status {row['status']}, recomputed {status}")

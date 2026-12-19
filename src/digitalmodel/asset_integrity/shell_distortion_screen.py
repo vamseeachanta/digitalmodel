@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 
 TABLE_CITATION = Citation(
@@ -115,7 +116,7 @@ def _result(
         raise ValueError("utilisation must remain finite")
     verdict = "NOT_APPLICABLE"
     if applicable and limit is not None:
-        verdict = "PASS" if value <= limit else "NEEDS_ASSESSMENT"
+        verdict = "PASS" if within_limit(value, limit) else "NEEDS_ASSESSMENT"
     return GeometryScreenResult(
         governing_value=value, limit=limit, units=units, utilisation=utilisation,
         verdict=verdict, applicable=applicable, applicability_flags=flags,

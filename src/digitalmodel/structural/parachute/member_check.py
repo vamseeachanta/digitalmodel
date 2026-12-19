@@ -7,6 +7,8 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class MemberResult:
@@ -203,7 +205,7 @@ def check_all_members(
             "von_mises_psi": vm,
             "allowable_psi": allowable,
             "unity_vm": ur,
-            "pass": ur <= 1.0,
+            "pass": within_limit(ur, 1.0),
         })
 
     return results

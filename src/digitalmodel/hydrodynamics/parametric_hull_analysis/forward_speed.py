@@ -65,11 +65,16 @@ def wave_number(
     Raises
     ------
     ValueError
-        If the water depth is NaN, zero or negative (``np.inf`` is deep water).
+        If the water depth is NaN, zero or negative (``np.inf`` is deep water),
+        or if *omega* is not finite.
+    ArithmeticError
+        If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
+    if not np.all(np.isfinite(omega)):
+        raise ValueError("omega must be finite")
     k_deep = omega**2 / g
 
     if not np.isfinite(water_depth):
@@ -91,10 +96,13 @@ def wave_number(
         k -= delta
         k = np.maximum(k, 1e-12)  # Ensure positive
 
-        if np.max(np.abs(delta)) < tol:
-            break
+        if np.max(np.abs(delta), initial=0.0) < tol:
+            return k
 
-    return k
+    raise ArithmeticError(
+        f"wave_number did not converge to {tol} in {max_iter} iterations "
+        f"at water_depth={water_depth}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -351,35 +359,59 @@ def strip_theory_speed_correction(
     damping : ndarray
         Zero-speed radiation damping, shape (n_omega, 6, 6).
     omegas : ndarray
-        Angular frequencies [rad/s], shape (n_omega,).
+        Angular frequencies [rad/s], shape (n_omega,). Must be > 0 when the
+        speed is not zero: the correction is singular at zero frequency.
     forward_speed : float
         Forward speed [m/s].
     length_bp : float
-        Length between perpendiculars [m] (for normalisation).
+        Length between perpendiculars [m]. Checked, but it does not enter the
+        correction: the matrices are dimensional.
 
     Returns
     -------
     (corrected_added_mass, corrected_damping)
         Both shape (n_omega, 6, 6).
 
+    Raises
+    ------
+    ValueError
+        For non-finite matrices, frequencies or speed, a length that is not
+        finite and > 0, mismatched shapes, or a frequency <= 0 at non-zero
+        speed (HL-23).
+
     References
     ----------
     Salvesen, Tuck & Faltinsen (1970), Ship Motions and Sea Loads.
     DNV-RP-C205 (2021) §7.4.
     """
+    omegas = np.atleast_1d(np.asarray(omegas, dtype=float))
+    expected = (len(omegas), 6, 6)
+    for name, matrix in (("added_mass", added_mass), ("damping", damping)):
+        if np.shape(matrix) != expected:
+            raise ValueError(f"{name} must have shape {expected}, got {np.shape(matrix)}")
+        if not np.all(np.isfinite(matrix)):
+            raise ValueError(f"{name} must be finite")
+    if not np.all(np.isfinite(omegas)):
+        raise ValueError("omegas must be finite")
+    if not np.isfinite(forward_speed):
+        raise ValueError(f"forward_speed must be finite, got {forward_speed!r}")
+    if not (np.isfinite(length_bp) and length_bp > 0):
+        raise ValueError(f"length_bp must be finite and > 0, got {length_bp!r}")
+
     A = added_mass.copy()
     B = damping.copy()
 
     if abs(forward_speed) < 1e-6:
         return A, B
 
+    if np.any(omegas <= 0):
+        raise ValueError("omegas must be > 0 for a forward-speed correction")
+
     U = forward_speed
     n_omega = len(omegas)
 
     for i in range(n_omega):
         w = omegas[i]
-        if abs(w) < 1e-10:
-            continue
 
         # Heave-pitch coupling correction (indices 2=heave, 4=pitch)
         A[i, 2, 4] -= U * A[i, 2, 2] / w

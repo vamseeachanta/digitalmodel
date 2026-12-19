@@ -144,6 +144,7 @@ from digitalmodel.cathodic_protection.pipeline_anode_bank import (
     design_anode_bank_cp,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common.limits import within_limit
 
 KEY_B401: Final = "DNV_RP_B401_offshore"
 KEY_F103: Final = "DNV_RP_F103"
@@ -898,9 +899,9 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         if n_verified < 1:
             raise ValueError(f"inputs.anode.count must be >= 1, got {count_in!r}")
         count_source = "input"
-    initial_ok = n_verified * I_a_initial >= total_initial
-    final_ok = n_verified * I_a_final >= total_final
-    mass_ok = n_verified * m_a >= total_mass
+    initial_ok = within_limit(total_initial, n_verified * I_a_initial)
+    final_ok = within_limit(total_final, n_verified * I_a_final)
+    mass_ok = within_limit(total_mass, n_verified * m_a)
     adequate = initial_ok and final_ok and mass_ok
 
     anode_req = {
@@ -1341,9 +1342,10 @@ def _run_f103(
                 "number_of_anodes": n,
                 "governing_case": governing,
                 "anode_spacing_m": spacing,
-                "spacing_ok": spacing <= spacing_limit,
-                "current_output_ok": n * res.anode_current_output_A
-                >= res.final_current_demand_A,
+                "spacing_ok": within_limit(spacing, spacing_limit),
+                "current_output_ok": within_limit(
+                    res.final_current_demand_A, n * res.anode_current_output_A
+                ),
             }
         )
     results = _f103_results(inp, res, names, u_source)

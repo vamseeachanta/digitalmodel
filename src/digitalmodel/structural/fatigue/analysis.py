@@ -35,6 +35,8 @@ import json
 from datetime import datetime
 import warnings
 
+from digitalmodel.common.limits import within_limit
+
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
 
 from .sn_curves import (
@@ -732,14 +734,14 @@ class FatigueAnalysisEngine:
 
         # Check damage level
         total_damage = damage_result.get('total_damage', 0.0)
-        if total_damage > 1.0:
+        if not within_limit(total_damage, 1.0):
             validation.add_warning("Total damage exceeds 1.0 - structure may have failed")
         elif total_damage > 0.5:
             validation.add_warning("High damage level detected - detailed inspection recommended")
 
         # Check safety factor
         safety_factor = damage_result.get('safety_factor', np.inf)
-        if safety_factor < self.config.safety_factor_target:
+        if not within_limit(self.config.safety_factor_target, safety_factor):
             validation.add_error(
                 f"Safety factor {safety_factor:.2f} below target {self.config.safety_factor_target}"
             )
@@ -910,7 +912,7 @@ class FatigueAnalysisEngine:
             assessment = "ACCEPTABLE - Low damage, structure is safe"
         elif total_damage < 0.5:
             assessment = "MONITOR - Moderate damage, increase inspection frequency"
-        elif total_damage < 1.0:
+        elif within_limit(total_damage, 1.0):
             assessment = "CONCERN - High damage, detailed inspection required"
         else:
             assessment = "CRITICAL - Damage exceeds limit, immediate action required"

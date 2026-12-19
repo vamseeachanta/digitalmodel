@@ -175,10 +175,9 @@ class TestGetHullFormConvenienceFunction:
         assert isinstance(result_without, HullMatch)
         assert isinstance(result_with, HullMatch)
 
-    def test_very_different_dimensions_still_returns_result(self):
-        result = get_hull_form({"loa_m": 999, "beam_m": 200, "draft_m": 50})
-        assert isinstance(result, HullMatch)
-        assert result.similarity_score >= 0.0
+    def test_very_different_dimensions_are_refused(self):
+        with pytest.raises(ValueError, match="no similar hull"):
+            get_hull_form({"loa_m": 999, "beam_m": 200, "draft_m": 50})
 
     def test_lngc_target_matches_lngc_hull(self):
         result = get_hull_form({"loa_m": 250, "beam_m": 43, "draft_m": 11.5})

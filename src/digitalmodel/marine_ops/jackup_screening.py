@@ -17,6 +17,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from digitalmodel.geotechnical.spudcan import finite
+from digitalmodel.common.limits import within_limit
 
 
 def _signed_finite(name: str, value: float) -> None:
@@ -100,7 +101,7 @@ def screen_three_leg_unit(
     return StaticScreen(
         reactions, min(reactions) > 1e-10 * vertical_load_kn,
         max(reactions) <= preload_per_leg_kn,
-        horizontal_force_kn <= sliding_resistance_kn,
+        within_limit(horizontal_force_kn, sliding_resistance_kn),
         max(reactions) / preload_per_leg_kn,
         horizontal_force_kn / sliding_resistance_kn if sliding_resistance_kn > 0 else None,
     )

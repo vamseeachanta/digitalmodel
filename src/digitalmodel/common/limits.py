@@ -2,6 +2,8 @@
 
 import math
 
+import numpy as np
+
 #: Relative tolerance of the comparison. It covers floating-point rounding only;
 #: it is not an engineering margin.
 LIMIT_REL_TOL: float = 1e-9
@@ -17,3 +19,11 @@ def within_limit(value: float, limit: float) -> bool:
     NaN is never within a limit. Reported numbers are not changed.
     """
     return bool(value <= limit or math.isclose(value, limit, rel_tol=LIMIT_REL_TOL, abs_tol=0.0))
+
+
+def within_limit_each(values, limits) -> np.ndarray:
+    """:func:`within_limit` for every element of an array, with broadcasting."""
+    values, limits = np.asarray(values, dtype=float), np.asarray(limits, dtype=float)
+    with np.errstate(invalid="ignore"):  # inf - inf; math.isclose is False there too
+        close = np.abs(values - limits) <= LIMIT_REL_TOL * np.maximum(np.abs(values), np.abs(limits))
+    return (values <= limits) | (close & np.isfinite(values) & np.isfinite(limits))

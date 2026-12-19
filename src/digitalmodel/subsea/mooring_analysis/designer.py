@@ -14,6 +14,7 @@ from typing import List, Dict, Tuple, Optional
 import logging
 
 from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
+from digitalmodel.common.limits import within_limit
 
 from .models import (
     CatenaryResult,
@@ -401,7 +402,7 @@ class MooringDesigner:
             if max_tension > 0 and max_tension < float('inf'):
                 sf_actual = actual_mbl / max_tension
                 utilization = max_tension / actual_mbl
-                passes = bool(sf_actual >= sf_required)
+                passes = bool(within_limit(sf_required, sf_actual))
             else:
                 sf_actual = 0.0
                 utilization = 1.0
@@ -502,7 +503,7 @@ class MooringDesigner:
             if max_tension > 0 and max_tension < float('inf'):
                 sf_actual = actual_mbl / max_tension
                 utilization = max_tension / actual_mbl
-                passes = bool(sf_actual >= sf_required)
+                passes = bool(within_limit(sf_required, sf_actual))
             else:
                 sf_actual = 0.0
                 utilization = 1.0

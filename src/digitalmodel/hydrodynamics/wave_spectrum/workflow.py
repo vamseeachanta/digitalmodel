@@ -19,7 +19,8 @@ def router(cfg: dict) -> dict:
     spectrum = _spectrum_name(settings)
     significant_height = _positive_float(settings, "Hs")
     peak_period = _positive_float(settings, "Tp")
-    gamma = _positive_float(settings, "gamma", 3.3)
+    # No peak-enhancement factor is assumed for JONSWAP (PS-22).
+    gamma = _positive_float(settings, "gamma") if spectrum == "jonswap" else None
     frequency_grid = _frequency_grid(settings)
 
     generator = WaveSpectra()
@@ -59,7 +60,14 @@ def router(cfg: dict) -> dict:
         "Hs_input": significant_height,
         "Hs_check": 4.0 * math.sqrt(m0),
         "Tp": peak_period,
-        "gamma": gamma if spectrum == "jonswap" else None,
+        "gamma": gamma,
+        # The spectrum is rescaled to Hs on the sampled band, so Hs_check agrees
+        # with Hs_input by construction. This is the share of m0 in the band
+        # before that rescaling.
+        "band_energy_fraction": _band_energy_fraction(
+            generator, spectrum, significant_height, peak_period, gamma,
+            frequencies, spectral_density,
+        ),
         "m0": m0,
         "peak_frequency": peak_frequency,
         "frequency_units": "rad_s",
@@ -67,6 +75,30 @@ def router(cfg: dict) -> dict:
         "spectrum_csv": _display_path(csv_path),
     }
     return cfg
+
+
+def _band_energy_fraction(
+    generator: WaveSpectra, spectrum: str, hs: float, tp: float,
+    gamma: float | None, frequencies, density,
+) -> float:
+    """Share of the full-band m0 inside the sampled frequency band.
+
+    Both spectra have the same shape and the same m0 after rescaling, so at any
+    frequency S_full / S_band = m0_band / m0_full. The full band runs from 0 to
+    12 times the frequency of the largest sampled density, 200 steps to each.
+    """
+    peak = max(range(len(density)), key=lambda i: density[i])
+    steps = 200
+    grid = {
+        "freq_min": 0.0,
+        "freq_max": 12.0 * float(frequencies[peak]),
+        "n_points": 12 * steps + 1,
+    }
+    if spectrum == "jonswap":
+        _, full = generator.jonswap(hs=hs, tp=tp, gamma=gamma, **grid)
+    else:
+        _, full = generator.pierson_moskowitz(hs=hs, tp=tp, **grid)
+    return float(full[steps] / density[peak])
 
 
 def _settings_key(cfg: dict) -> str:
@@ -103,7 +135,14 @@ def _frequency_grid(settings: dict[str, Any]) -> dict[str, float | int]:
 
     start = _required_positive_float(grid, "start", "frequency_grid")
     stop = _required_positive_float(grid, "stop", "frequency_grid")
-    num = int(grid.get("num", 0))
+    num = grid.get("num")
+    if (
+        isinstance(num, bool)
+        or not isinstance(num, (int, float))
+        or not float(num).is_integer()
+    ):
+        raise ValueError(f"wave_spectrum frequency_grid.num must be an integer, got {num!r}")
+    num = int(num)
     if num < 2:
         raise ValueError("wave_spectrum frequency_grid.num must be at least 2")
     if stop <= start:
@@ -153,9 +192,8 @@ def _write_spectrum_csv(path: Path, rows: list[dict[str, float]]) -> None:
 def _positive_float(
     settings: dict[str, Any],
     name: str,
-    default: float | None = None,
 ) -> float:
-    value = settings.get(name, default)
+    value = settings.get(name)
     if value is None:
         raise ValueError(f"wave_spectrum {name} is required")
     value = float(value)

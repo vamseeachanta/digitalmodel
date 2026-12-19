@@ -95,6 +95,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 
 # DNV-ST-0359 wiki page backing the wind-cable scope reference. Emitted only
@@ -241,7 +242,7 @@ class WatchCircleConstraint(BaseModel):
 
         governing_radius = _arc_radius_from_chord(c.suspended_length, chord)
         margin = governing_radius - c.mbr_limit_m
-        passes = governing_radius >= c.mbr_limit_m
+        passes = within_limit(c.mbr_limit_m, governing_radius)
 
         citations = self._emit_citation(repo_root)
 

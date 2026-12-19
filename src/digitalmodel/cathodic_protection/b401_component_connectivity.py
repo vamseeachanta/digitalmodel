@@ -9,6 +9,7 @@ from typing import Any
 
 from digitalmodel.cathodic_protection.b401_component_allocations import named_rows
 from digitalmodel.cathodic_protection.b401_component_zones import positive
+from digitalmodel.common.limits import within_limit
 
 
 def components(inputs: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -118,8 +119,10 @@ def continuity_records(
             else min(
                 (graph[left][right] for left, right in zip(path, path[1:])),
             ),
-            "host_life_check": float(component_rows[host]["design_life_years"])
-            >= float(component_rows[target]["design_life_years"]),
+            "host_life_check": within_limit(
+                float(component_rows[target]["design_life_years"]),
+                float(component_rows[host]["design_life_years"]),
+            ),
             "life_check": True,
         }
         for target, path in paths.items()

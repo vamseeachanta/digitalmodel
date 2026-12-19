@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 G_M_S2 = 9.80665
 """Standard gravity [m/s2]."""
 
@@ -270,11 +272,9 @@ def proportioner_check(
 ) -> ProportionerCheck:
     """Screen the design point against the proportioner rated envelope."""
     messages: list[str] = []
-    flow_ok = (
-        proportioner.min_solution_flow_lpm
-        <= design_solution_flow_lpm
-        <= proportioner.max_solution_flow_lpm
-    )
+    flow_ok = within_limit(
+        proportioner.min_solution_flow_lpm, design_solution_flow_lpm
+    ) and within_limit(design_solution_flow_lpm, proportioner.max_solution_flow_lpm)
     if not flow_ok:
         messages.append(
             f"design solution flow {design_solution_flow_lpm:.0f} L/min outside "
@@ -283,7 +283,7 @@ def proportioner_check(
         )
     conc_ok = True
     if proportioner.max_concentrate_flow_lpm is not None:
-        conc_ok = injection_rate_lpm <= proportioner.max_concentrate_flow_lpm
+        conc_ok = within_limit(injection_rate_lpm, proportioner.max_concentrate_flow_lpm)
         if not conc_ok:
             messages.append(
                 f"concentrate injection {injection_rate_lpm:.1f} L/min exceeds "
@@ -592,7 +592,7 @@ def solve_tree_network(
         pump_head_margin_m=margin,
         pump_head_margin_percent=100.0 * margin / pump.rated_head_m,
         pump_flow_margin_lpm=pump.rated_flow_lpm - total_flow,
-        pump_head_ok=margin >= 0.0,
-        pump_flow_ok=pump.rated_flow_lpm >= total_flow,
+        pump_head_ok=within_limit(governing.required_pump_head_m, pump.rated_head_m),
+        pump_flow_ok=within_limit(total_flow, pump.rated_flow_lpm),
         max_velocity_m_s=max(r.velocity_m_s for r in run_results.values()),
     )

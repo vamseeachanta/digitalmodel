@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 from digitalmodel.tug.constants import FUEL_CO2_FACTOR, FUEL_LHV_MJ_PER_KG
+from digitalmodel.common.limits import within_limit
 
 # Reference brake SFOC for marine gas oil, g/kWh. SFOC for another fuel is scaled
 # by the inverse LHV ratio (same engine efficiency, different fuel energy density).
@@ -184,5 +185,5 @@ def fuel_and_emissions(
         co2_t=co2_t,
         nox_rate_g_per_kwh=nox_rate_g_per_kwh,
         tier_iii_nox_limit_g_per_kwh=limit,
-        tier_iii_compliant=nox_rate_g_per_kwh <= limit,
+        tier_iii_compliant=within_limit(nox_rate_g_per_kwh, limit),
     )

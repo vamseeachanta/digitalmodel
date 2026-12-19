@@ -41,6 +41,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class OverpressureResult:
@@ -115,7 +117,7 @@ def overpressure_envelope(
     p_at_close = p_initial + dpdt * t_response          # eq. (2)
     margin = p_design - p_at_close                      # eq. (4)
     utilisation = p_at_close / p_design                 # eq. (5)
-    passed = p_at_close <= p_design                     # eq. (3)
+    passed = within_limit(p_at_close, p_design)                     # eq. (3)
 
     return OverpressureResult(
         t_response=t_response,

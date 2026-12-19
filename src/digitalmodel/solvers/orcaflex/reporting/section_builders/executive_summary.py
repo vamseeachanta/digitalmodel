@@ -2,6 +2,8 @@
 Executive Summary section builder.
 """
 import plotly.graph_objects as go
+
+from digitalmodel.common.limits import within_limit
 from .utils import wrap_section, build_table, _escape
 from ..models import OrcaFlexAnalysisReport
 
@@ -16,8 +18,15 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
     ucs = [c.uc for c in checks]
     
     # Create bar chart
-    colors = ['#27ae60' if uc < 0.8 else '#f39c12' if uc <= 1.0 else '#e74c3c' for uc in ucs]
-    
+    colors = [
+        "#27ae60"
+        if not within_limit(0.8, uc)
+        else "#f39c12"
+        if within_limit(uc, 1.0)
+        else "#e74c3c"
+        for uc in ucs
+    ]
+
     fig = go.Figure(go.Bar(
         x=ucs,
         y=names,

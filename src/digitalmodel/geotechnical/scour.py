@@ -20,6 +20,7 @@ from numbers import Real
 from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 STANDARD = "NOT_ESTABLISHED"
 # Public research report, not a design standard or a compliance assertion.
@@ -491,7 +492,7 @@ def rock_armour_thickness(
         if not math.isfinite(stability):
             raise ValueError("stability_number must be finite")
         if stability_limit is not None:
-            status = "PASS" if stability <= stability_limit else "FAIL"
+            status = "PASS" if within_limit(stability, stability_limit) else "FAIL"
     thickness = None if layer_count is None else layer_count * rock_d50_m
     if thickness is not None:
         _positive("nominal layer thickness", thickness)

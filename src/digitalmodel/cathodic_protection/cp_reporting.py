@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
 
 
 class ComplianceStatus(str, Enum):
@@ -173,9 +174,9 @@ def compliance_check_potential(
         raise ValueError("measured potential must be finite volts")
     if not math.isfinite(tolerance_V) or tolerance_V < 0:
         raise ValueError("tolerance_V must be finite and non-negative")
-    if measured_potential_V <= criterion_V:
+    if within_limit(measured_potential_V, criterion_V):
         status = ComplianceStatus.COMPLIANT
-    elif measured_potential_V <= criterion_V + tolerance_V:
+    elif within_limit(measured_potential_V, criterion_V + tolerance_V):
         status = ComplianceStatus.MARGINAL
     else:
         status = ComplianceStatus.NON_COMPLIANT

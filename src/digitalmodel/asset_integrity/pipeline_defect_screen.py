@@ -24,6 +24,7 @@ from digitalmodel.asset_integrity.circumferential_defect import (
 )
 from digitalmodel.asset_integrity.assessment.ffs_decision import DecisionBands, decide
 from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
+from digitalmodel.common.limits import within_limit
 
 VALIDATION_RECORDS = (
     "docs/domains/asset-integrity/b31g-validation-2026-06-27.md",
@@ -141,7 +142,9 @@ def _decision(rows, applicability):
     decision.pop("rsf_a")
     decision["remaining_life_yr"] = None
     if not applicability.ok:
-        failed = [row for row in rows if row["applicability"]["ok"] and row["margin"] < 1]
+        failed = [
+            row for row in rows if row["applicability"]["ok"] and not within_limit(1, row["margin"])
+        ]
         if failed:
             return _flagged_with_known_failure(rows, failed, applicability, decision)
         decision["demand_limits_psi"] = None
@@ -159,8 +162,8 @@ def _decision(rows, applicability):
         else None
     )
     if decision["verdict"] == "DERATE":
-        pressure_failed = any(row["margin"] < 1 for row in rows[:-1])
-        axial_failed = rows[-1]["margin"] < 1
+        pressure_failed = any(not within_limit(1, row["margin"]) for row in rows[:-1])
+        axial_failed = not within_limit(1, rows[-1]["margin"])
         decision["action"] = _reduce_action(pressure_failed, axial_failed)
         criterion = (
             f"Demand exceeds allowable: pressure limit={pressure:.3f} psi; "

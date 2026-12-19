@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # Protection criteria
@@ -354,7 +355,7 @@ def analyze_cis_survey(
 
         if v <= overprotection_limit_V:
             overprotected += 1
-        elif v <= protection_criterion_V:
+        elif within_limit(v, protection_criterion_V):
             protected += 1
         else:
             underprotected += 1

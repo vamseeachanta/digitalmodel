@@ -26,6 +26,8 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -296,7 +298,7 @@ def operability_analysis(
             np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
-        is_operable = sig_amp <= criterion_value
+        is_operable = within_limit(sig_amp, criterion_value)
         if is_operable:
             operable_weight += prob
 

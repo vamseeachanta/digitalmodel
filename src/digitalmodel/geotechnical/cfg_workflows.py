@@ -10,6 +10,8 @@ from math import isfinite
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 def _resolve_dir(cfg: dict[str, Any], value: str | Path) -> Path:
     path = Path(value)
@@ -39,7 +41,7 @@ def _design_status(required: float | None, allowable: float) -> dict[str, Any]:
     if required is not None:
         design["required_capacity_kn"] = required
         design["utilization"] = required / allowable
-        design["status"] = "PASS" if required <= allowable else "FAIL"
+        design["status"] = "PASS" if within_limit(required, allowable) else "FAIL"
     return design
 
 
@@ -273,11 +275,11 @@ class MudmatBearingCapacityWorkflow:
             else (float("inf") if applied_h > 0 else 0.0)
         )
         # Above the sliding resistance the base slides and bearing is zero: name sliding.
-        slides = applied_h > max(result.sliding_capacity_kn, 0.0)
+        slides = not within_limit(applied_h, max(result.sliding_capacity_kn, 0.0))
         governing = (
             "sliding" if slides or sliding_util > bearing_util else "bearing"
         )
-        passes = bearing_util <= 1.0 and sliding_util <= 1.0
+        passes = within_limit(bearing_util, 1.0) and within_limit(sliding_util, 1.0)
 
         design = {
             "factor_of_safety": fos,

@@ -25,6 +25,8 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class AttachmentLoad:
@@ -115,14 +117,14 @@ def _case(
         "tension_n": reaction.tension_n,
         "tension_ratio": ratio,
         "tension_status": "pass"
-        if ratio is not None and ratio >= min_ratio
+        if ratio is not None and within_limit(min_ratio, ratio)
         else "fail",
         "tension_criterion": f"tension positive and tension / uplift >= {min_ratio} (supplied, assumed)",
         "inclination_deg": angle,
         "inclination_status": (
             "not established"
             if angle is None
-            else ("pass" if angle <= max_angle else "fail")
+            else ("pass" if within_limit(angle, max_angle) else "fail")
         ),
         "inclination_criterion": f"inclination from vertical <= {max_angle} deg (supplied, assumed)",
         "closure_residual": reaction.closure_residual,

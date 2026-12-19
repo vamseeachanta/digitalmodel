@@ -38,6 +38,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY, ApiStd2rdStrategy
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -430,7 +431,7 @@ def _point_row(
         "M_ratio": M / M_p if M_p > 0 else 0.0,
         "util": util,
         "margin": max(0.0, (1.0 - util) * 100),
-        "status": "PASS" if util <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(util, 1.0) else "FAIL",
     }
 
 
@@ -1168,7 +1169,7 @@ def _pressure_check_row(
     allowable = details.get(allowable_key, 0.0)
     demand = details.get(demand_key, 0.0)
     util = details.get("utilisation", 0.0)
-    status = "PASS" if util <= 1.0 else "FAIL"
+    status = "PASS" if within_limit(util, 1.0) else "FAIL"
 
     return (
         f"<tr>"
@@ -1238,7 +1239,7 @@ def _build_html(
             pressure_rows += (
                 f"<tr><td><strong>{check_name.title()}</strong></td>"
                 f"<td colspan='5'>util = {util:.3f}</td>"
-                f"<td>{_status_tag('PASS' if util <= 1.0 else 'FAIL')}</td></tr>"
+                f"<td>{_status_tag('PASS' if within_limit(util, 1.0) else 'FAIL')}</td></tr>"
             )
 
     # Key points rows (with margin %)
@@ -1354,13 +1355,13 @@ def _build_html(
             max_util = util
             governing = name
 
-    overall_status = "PASS" if max_util <= 1.0 else "FAIL"
+    overall_status = "PASS" if within_limit(max_util, 1.0) else "FAIL"
     overall_margin = max(0.0, (1.0 - max_util) * 100)
     governing_label = governing.replace('_', ' ').title()
 
     # Executive summary: count pass/fail across pressure checks
     n_checks = len(raw_results)
-    n_pass = sum(1 for _, (u, _) in raw_results.items() if u <= 1.0)
+    n_pass = sum(1 for _, (u, _) in raw_results.items() if within_limit(u, 1.0))
     n_fail = n_checks - n_pass
 
     html = f"""<!DOCTYPE html>

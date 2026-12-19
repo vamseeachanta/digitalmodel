@@ -4,6 +4,8 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 from ._validation import nonnegative, positive
 from .bollard_pull import check_bollard_pull
 from .design_checks import TowEquipment, check_towing_gear
@@ -113,7 +115,7 @@ def optimize_tow(
             rise_m=rise_m,
             horizontal_pull_n=horizontal_pull_n,
         )
-        if line.span_m < min_span_m or line.sag_m > max_sag_m:
+        if not within_limit(min_span_m, line.span_m) or not within_limit(line.sag_m, max_sag_m):
             continue
         for angle in normal_angles:
             candidate = assess_configuration(
@@ -123,9 +125,9 @@ def optimize_tow(
                 apex_angle_deg=angle,
                 dynamic_factor=dynamic_factor,
             )
-            if (
-                min(candidate.line_safety_factor, candidate.leg_safety_factor)
-                < minimum_safety_factor
+            if not within_limit(
+                minimum_safety_factor,
+                min(candidate.line_safety_factor, candidate.leg_safety_factor),
             ):
                 continue
             if best is None or candidate.total_length_m < best.total_length_m:

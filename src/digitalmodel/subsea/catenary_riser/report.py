@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any, Optional, Union
 
 from digitalmodel._output_paths import validate_output_paths
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -81,7 +82,7 @@ def _status_of(util: Optional[float], allowable: float = 1.0,
             or not math.isfinite(allowable) or allowable <= 0
             or not math.isfinite(marginal_frac) or not 0 < marginal_frac <= 1):
         return "N/A"
-    if util > allowable:
+    if not within_limit(util, allowable):
         return "FAIL"
     if util > marginal_frac * allowable:
         return "MARGINAL"
@@ -155,7 +156,11 @@ class FatigueResult:
             return "N/A"
         # DNVGL-RP-C203 (April 2016) §2.2, eq. (2.2.1): D <= 1/DFF.
         # No inferred safety class or uncited fixed headroom; see basis E5.
-        return "FAIL" if self.damage_per_year * self.design_life_years * factor > 1 else "PASS"
+        return (
+            "FAIL"
+            if not within_limit(self.damage_per_year * self.design_life_years * factor, 1)
+            else "PASS"
+        )
 
 
 @dataclass

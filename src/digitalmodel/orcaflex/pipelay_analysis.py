@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -224,7 +226,7 @@ class SLayConfig(BaseModel):
             H_req = w * R_min
             # H = T*cos(theta) <= T, so no departure angle reaches R_min when
             # the required horizontal tension exceeds the lay tension.
-            feasible = H_req <= T
+            feasible = within_limit(H_req, T)
             if feasible:
                 cos_theta = H_req / T
                 cos_theta = min(1.0, max(-1.0, cos_theta))

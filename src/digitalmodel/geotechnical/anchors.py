@@ -20,6 +20,8 @@ Ratio checks do not verify standard acceptance factors.
 from dataclasses import dataclass, field
 import math
 
+from digitalmodel.common.limits import within_limit
+
 
 # One kip (1000 lbf) in kN.
 KN_PER_KIP = 4.4482216152605
@@ -161,7 +163,7 @@ def check_anchor_fos(
     return FoSResult(
         actual_fos=actual_fos,
         required_fos=required_fos,
-        passes=actual_fos >= required_fos,
+        passes=within_limit(required_fos, actual_fos),
     )
 
 

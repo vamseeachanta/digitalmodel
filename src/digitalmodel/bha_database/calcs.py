@@ -4,6 +4,8 @@ import math
 
 from pydantic import BaseModel
 
+from digitalmodel.common.limits import within_limit
+
 from .schema import COMPONENT_TYPES, Quantity
 
 
@@ -94,9 +96,9 @@ def wob_advisory(assembly, below_weight, factor, keys):
         return {'state': 'NOT_EVALUATED'}, ['R7 NOT_EVALUATED: missing density, planned WOB or margin']
     available = below_weight * factor * (1 - assembly.wob_margin.to('dimensionless'))
     planned = assembly.planned_wob.to('N')
-    state = 'EXCEEDED' if planned > available else 'WITHIN_ASSUMED_LIMIT'
+    state = 'EXCEEDED' if not within_limit(planned, available) else 'WITHIN_ASSUMED_LIMIT'
     advisory = {'state': state, 'available_wob_N': derived(
         available, 'N', 'below_HWDP_air_weight*(1-rho_mud/rho_material)*(1-margin)', keys)}
-    messages = [] if planned <= available else [
+    messages = [] if within_limit(planned, available) else [
         f'R7 EXCEEDED: planned WOB {planned:.3f} N > available {available:.3f} N (assumed margin)']
     return advisory, messages

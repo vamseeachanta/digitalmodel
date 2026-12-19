@@ -795,7 +795,6 @@ universal execution are listed here only as boundaries.
 - `mooring_analysis/` boundary. `[src/digitalmodel/solvers/orcaflex/mooring_analysis/__init__.py:L1-L4]`
 - `mooring_tension_iteration/` boundary. `[src/digitalmodel/solvers/orcaflex/mooring_tension_iteration/__init__.py:L1-L4]`
 - `post_process/` boundary. `[src/digitalmodel/solvers/orcaflex/post_process/__init__.py:L1-L1]`
-- `post_results/` boundary. `[src/digitalmodel/solvers/orcaflex/post_results/__init__.py:L1-L1]`
 - `reporting/` boundary. `[src/digitalmodel/solvers/orcaflex/reporting/__init__.py:L1-L1]`
 - `results_analysis/` boundary. `[src/digitalmodel/solvers/orcaflex/results_analysis/__init__.py:L3-L6]`
 - `universal/` boundary. `[src/digitalmodel/solvers/orcaflex/universal/__init__.py:L1-L4]`
@@ -2953,7 +2952,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `orcaflex_optimized_parallel.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_optimized_parallel.py:L1-L6]
 - `orcaflex_optimized_parallel_v2.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_optimized_parallel_v2.py:L1-L6]
 - `orcaflex_parallel_analysis.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_parallel_analysis.py:L1-L5]
-- `orcaflex_post_process.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_post_process.py:L1-L1]
 - `orcaflex_preprocess.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_preprocess.py:L1-L1]
 - `orcaflex_utilities.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_utilities.py:L9-L9]
 - `orcaflex_yml_converter.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_yml_converter.py:L1-L1]
