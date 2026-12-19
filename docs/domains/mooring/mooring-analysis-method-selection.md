@@ -47,7 +47,9 @@ compare the physical effects represented by different mooring models.
    and mesh convergence and the stability of extrema across realizations.
 3. **Sizing and fatigue.** Select the project edition and analysis type
    before screening. Use `api_2sk_strength` for the specified maximum or
-   `dnv_e301_strength` for permanent time-domain characteristic components.
+   `dnv_e301_strength` for permanent time-domain characteristic components
+   (July 2021 edition). Use `dnv_e301_2010_strength` for the October 2010
+   edition, mean and dynamic tension, with dynamic or quasi-static analysis.
    A replacement line needs a new solve. Use `api_studless_damage` or
    `dnv_studless_damage` for the corresponding fatigue basis. For a measured
    record the [rainflow counter](../../../src/digitalmodel/fatigue/rainflow.py)
