@@ -20,6 +20,7 @@ from typing import Literal, Optional
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
 
+from ._checks import finite, non_negative, positive
 from .effective_rotational_inertia import EffectiveRotationalInertiaResult
 from .gyradius import SHIP_RATIOS, CentroidalGyradiusResult
 
@@ -98,6 +99,9 @@ def natural_heave_period(
 
     T_heave = 2 * pi * sqrt(m / (rho * g * Awp))
     """
+    positive(
+        displacement_tonnes=displacement_tonnes, waterplane_area_m2=waterplane_area_m2
+    )
     mass_kg = displacement_tonnes * 1000.0
     stiffness = RHO_SW * G * waterplane_area_m2
     return 2 * math.pi * math.sqrt(mass_kg / stiffness)
@@ -185,6 +189,8 @@ def encounter_frequency(
         speed_ms: ship speed (m/s)
         heading_deg: heading angle (0=following, 180=head seas)
     """
+    non_negative(wave_freq_rad=wave_freq_rad)
+    finite(speed_ms=speed_ms, heading_deg=heading_deg)
     mu_rad = math.radians(heading_deg)
     return wave_freq_rad - (wave_freq_rad**2 / G) * speed_ms * math.cos(
         mu_rad
@@ -202,11 +208,14 @@ def simple_heave_rao(
     where r = omega / omega_n
 
     Raises:
-        ValueError: The response is unbounded at undamped resonance.
+        ValueError: The response is unbounded at undamped resonance, or a
+            frequency or the damping ratio is nonfinite or out of range.
 
     The default damping ratio is a legacy assumption, not a qualified hull
     property. Supply the damping ratio for the system being evaluated.
     """
+    positive(natural_freq_rad=natural_freq_rad)
+    non_negative(wave_freq_rad=wave_freq_rad, damping_ratio=damping_ratio)
     r = wave_freq_rad / natural_freq_rad
     # Mechanics Map, 2021 online edition, section 15.5, magnification-factor
     # equation and Figure 2 (Viscous Damped Harmonic Forced Vibrations):
@@ -229,6 +238,8 @@ def motion_sickness_incidence(
     MSI ≈ min(100, K * a_rms * sqrt(t))
     where K ≈ 120 for bridge location
     """
+    non_negative(vertical_accel_rms_g=vertical_accel_rms_g)
+    positive(exposure_hours=exposure_hours)
     k = 120.0
     msi = k * vertical_accel_rms_g * math.sqrt(exposure_hours)
     return min(100.0, msi)

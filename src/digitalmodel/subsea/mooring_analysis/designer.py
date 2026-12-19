@@ -4,7 +4,7 @@ Mooring system designer with scalar line-strength checks, environmental load
 calculations, and intact/damaged condition analysis.
 """
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from math import isclose
 
 import numpy as np
@@ -16,8 +16,10 @@ import logging
 from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
 
 from .models import (
+    CatenaryResult,
     MooringSystem,
     MooringLine,
+    MooringLineProperties,
     EnvironmentalConditions,
     VesselParticulars,
     DesignLoadCase,
@@ -29,6 +31,15 @@ from .models import (
 from .catenary import CatenaryAnalyzer
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class SurgeState:
+    """Mooring force on the vessel, its negative derivative and top tensions."""
+
+    force_kn: float
+    stiffness_kn_m: float
+    fairlead_tensions_kn: dict[str, float]
 
 
 class MooringDesigner:
@@ -180,6 +191,42 @@ class MooringDesigner:
         Raises:
             ValueError: If a uniform grounded catenary cannot match the line geometry.
         """
+        result, _, _ = self._grounded_line(line, vessel_offset)
+        max_tension = result.fairlead_tension * dynamic_factor
+        if not np.isfinite(max_tension):
+            raise ValueError(f"Line {line.line_id} returned a nonfinite tension")
+        return float(max_tension)
+
+    def surge_restoring(self, vessel_offset: Tuple[float, float, float]) -> SurgeState:
+        """Resolve the grounded spread at prescribed surge, sway (m) and yaw (deg).
+
+        The tangent holds sway and yaw fixed. It uses the same inextensible
+        geometry as the offset solve, including the change in line direction.
+        At lift-off only the grounded side of the derivative applies.
+        """
+        if not self.system.lines:
+            raise ValueError("Surge restoring requires at least one line")
+        force = stiffness = 0.0
+        tensions = {}
+        for line in self.system.lines:
+            if line.line_id in tensions:
+                raise ValueError("Surge restoring requires unique line IDs")
+            result, segment, cosine = self._grounded_line(line, vessel_offset)
+            reach = result.horizontal_distance + result.grounded_length
+            radial = self.analyzer.calculate_stiffness(segment, result).geometric_stiffness
+            # F_x = H*c, c = (anchor_x - fairlead_x)/reach. Differentiating
+            # gives -dF_x/dx = (dH/dreach)*c² + H*(1-c²)/reach.
+            force += result.horizontal_tension * cosine
+            stiffness += radial * cosine**2 + result.horizontal_tension * (1 - cosine**2) / reach
+            tensions[line.line_id] = float(result.fairlead_tension)
+        if not np.isfinite([force, stiffness, *tensions.values()]).all():
+            raise ValueError("Nonfinite surge response")
+        return SurgeState(float(force), float(stiffness), tensions)
+
+    def _grounded_line(
+        self, line: MooringLine, vessel_offset: Tuple[float, float, float],
+    ) -> Tuple[CatenaryResult, MooringLineProperties, float]:
+        """Return the solved line, uniform properties and direction cosine toward the anchor."""
         if not line.segments:
             raise ValueError(f"Line {line.line_id} requires at least one segment")
 
@@ -207,8 +254,6 @@ class MooringDesigner:
         # Vertical height
         z = fairlead[2] - anchor[2]
 
-        if not line.segments:
-            raise ValueError(f"Line {line.line_id} requires at least one segment")
         if not all(np.isfinite(part.length) and part.length > 0 for part in line.segments):
             raise ValueError(
                 f"Line {line.line_id} segment lengths must be finite and positive"
@@ -254,10 +299,7 @@ class MooringDesigner:
         result = self.analyzer.solve_catenary(segment, horizontal_tension, z)
         if not isclose(result.grounded_length + result.horizontal_distance, h_dist):
             raise ValueError(f"Line {line.line_id} grounded catenary reach did not close")
-        max_tension = result.fairlead_tension * dynamic_factor
-        if not np.isfinite(max_tension):
-            raise ValueError(f"Line {line.line_id} returned a nonfinite tension")
-        return float(max_tension)
+        return result, segment, float((anchor[0] - x) / h_dist)
 
     def analyze_intact_condition(
         self,

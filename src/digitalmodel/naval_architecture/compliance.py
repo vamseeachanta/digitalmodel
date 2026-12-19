@@ -111,10 +111,15 @@ def check_imo_weather(angles_deg, gz_m, gm_m, lwl_m, beam_m, draft_m,
         return weather_not_evaluated("Unknown imo_weather keys: " + ", ".join(unknown))
     inputs = {key: weather.get(key) for key in _WEATHER_KEYS}
     inputs["wind_pressure_pa"] = weather.get("wind_pressure_pa", 504.0)
-    return imo_weather_criterion(
+    result = imo_weather_criterion(
         heel_deg=angles_deg, gz_m=gz_m, gm_m=gm_m, lwl_m=lwl_m, beam_m=beam_m,
         draft_m=draft_m, displacement_t=displacement_tonnes,
         block_coefficient=cb, **inputs)
+    if "wind_pressure_pa" not in weather:
+        result["defaulted_inputs"] = [
+            "wind_pressure_pa = 504 Pa (IS Code 2008 Part A 2.3.2, unrestricted service)"
+        ]
+    return result
 
 
 def check_min_freeboard(freeboard_m: float, lwl_m: float) -> dict:
