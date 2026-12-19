@@ -98,7 +98,9 @@ def test_agent_test_command_uses_complete_test_environment():
     commands = re.findall(r"^test_command: (.+)$", text, re.M)
     assert len(commands) == 1
     assert_test_environment(shlex.split(commands[0]))
-    assert len(text.splitlines()) <= 20
+    # Short by design: front matter, objective, how to pick work, fast check and
+    # repo rules (#5062 added the middle three sections; 34 lines then).
+    assert len(text.splitlines()) <= 40
 
 
 def test_make_test_installs_extra_and_accepts_bounded_arguments():
