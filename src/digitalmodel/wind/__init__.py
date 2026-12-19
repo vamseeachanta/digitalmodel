@@ -9,6 +9,8 @@
 * :mod:`.coefficients`, :mod:`.gust`, :mod:`.crosswind` code coefficients,
   along-wind gust factors and cross-wind response, all from the register;
 * :mod:`.benchmarks` four structures through several codes, spread by step;
+* :mod:`.spread`     every code basis with every averaging model (phase 3),
+  min/median/max by structure and the 1 m2 lookup table;
 * :mod:`.sources`    sourced values and the register of code numbers.
 
 No code coefficient is built in. Each comes from the register

@@ -198,6 +198,8 @@ class StackDynamics:
     cscd: float
     gust_factor: float
     cf_en: float
+    cs: float = math.nan  #: EN size factor; ``cscd / cs`` is the dynamic factor cd
+    gust_quasi_static: float = math.nan  #: ASCE ``Gf`` with R = 0
 
 
 def stack_dynamics(stack: Stack, reg: Register) -> StackDynamics:
@@ -211,13 +213,13 @@ def stack_dynamics(stack: Stack, reg: Register) -> StackDynamics:
     vm = vb * profile.roughness_factor(0.6 * h)
     da = en1991_aerodynamic_decrement(cf=cf, rho=rho, width=b, mean_speed=vm, natural_frequency=n1,
                                       mass_per_length=stack.mass_per_length)
-    cscd = en1991_cscd(reg, profile, basic_speed=vb, height=h, width=b, natural_frequency=n1,
-                       log_decrement=ds + da).value
+    en = en1991_cscd(reg, profile, basic_speed=vb, height=h, width=b, natural_frequency=n1,
+                     log_decrement=ds + da)
     v3 = _models(reg)["durst"].convert(stack.wind.speed, stack.wind.period, "3 s")
     gf = asce7_flexible_gust_factor(gust_speed=v3, height=h, width=b, depth=b, natural_frequency=n1,
                                     damping_ratio=(ds + da) / (2.0 * math.pi),
-                                    exposure=reg["gust.asce7.exposure_c"].require()).value
-    return StackDynamics(n1, ds, da, cscd, gf, cf)
+                                    exposure=reg["gust.asce7.exposure_c"].require())
+    return StackDynamics(n1, ds, da, en.value, gf.value, cf, en.size_factor, gf.quasi_static)
 
 
 def _en_peak_factor(reg: Register, profile: co.EN1991Profile, z: float) -> float:
@@ -532,8 +534,8 @@ class Topsides:
                 for k in range(self.layers)]
 
 
-def run_topsides(topsides: Topsides | None = None, reg: Register | None = None) -> CaseResult:
-    topsides, reg = topsides or Topsides(), reg or load_register()
+def topsides_bases(topsides: Topsides, reg: Register) -> list[BenchmarkBasis]:
+    """The six topsides bases: API / ISO, NORSOK and DNV periods and shape coefficients."""
     models = _models(reg)
     period = reg["loads.api.gust_period"].require()
     shape = reg["loads.api.shape"].require()
@@ -557,7 +559,13 @@ def run_topsides(topsides: Topsides | None = None, reg: Register | None = None) 
         plan("API, 1 min, sides of buildings", period["with_wave_dynamic"], "api", rho_api,
              shape["sides_of_buildings"]),
     ]
-    return run_case("Jacket topsides block", plans, topsides.wind, topsides.elements())
+    return plans
+
+
+def run_topsides(topsides: Topsides | None = None, reg: Register | None = None) -> CaseResult:
+    topsides, reg = topsides or Topsides(), reg or load_register()
+    return run_case("Jacket topsides block", topsides_bases(topsides, reg), topsides.wind,
+                    topsides.elements())
 
 
 def run_all(reg: Register | None = None) -> dict[str, CaseResult]:

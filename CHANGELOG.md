@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- wind (#4974, phase 3): spread study. Every code basis of the four benchmark
+  structures runs with every averaging-period model (51 runs), each force split into
+  averaging conversion, profile, density, gust factor, shape coefficient, dynamic
+  factor and shielding (`docs/domains/wind/spread-study.md`). New 1 m² lookup table
+  by code and stated averaging period, onshore and offshore, for checking design
+  answers (`docs/domains/wind/verification-lookup.md` and CSV).
+
 - wind (#4974): four benchmark structures (steel stack, pipe-rack bay, moored ship,
   jacket topsides) run through EN 1991-1-4, ASCE 7-02, DNV-RP-C205, API RP 2A-WSD
   and UFC 4-159-03, with the force per basis and the step behind the spread

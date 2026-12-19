@@ -110,16 +110,29 @@ bay, a moored ship and a jacket topsides block through several bases. It gives
 the force per basis, the max/min spread and the step that causes most of it.
 Code: `benchmarks.py` and `benchmark_report.py`.
 
+### Spread study and 1 m² lookup (phase 3)
+
+[spread-study.md](spread-study.md) runs every code basis of each benchmark structure with every
+averaging-period model (Durst curve, Froya with DNV and API coefficients): 51 runs. For each structure it gives
+min, median and max, a table and a chart, and the step behind the largest jump (averaging conversion, height
+profile, air density, gust factor, shape coefficient, dynamic factor, shielding).
+[verification-lookup.md](verification-lookup.md) gives the force on 1 m² by code and by the averaging period
+the wind is stated in, onshore and offshore, for checking a design answer
+([wind-force-1m2-lookup.csv](wind-force-1m2-lookup.csv)). Code: `spread.py` and `spread_report.py`.
+
 ### Tests
 
 `tests/wind/test_wind_phase1.py` holds hand calculations with illustrative
 coefficients. `tests/wind/test_wind_benchmarks.py` reproduces printed examples of ASCE 7-02,
 EN 1991-1-4 Annex D and UFC 4-159-03, adds hand calculations with the register
 values, and checks that the tables on the benchmark page match the code.
+`tests/wind/test_wind_spread.py` checks the spread runner: phase 2 pairings reproduce the phase 2
+forces, the steps multiply to the force, the EN `cs cd` and ASCE `Gf` splits, hand calculations of the
+lookup table, and that the phase 3 pages match the code.
 
 ### Next steps
 
 1. Add ISO 19901-1, API RP 2MET and the current ASCE/SEI 7 and DNV-RP-C205
    editions from licensed copies.
 2. Add a turbine tower (IEC 61400-1) as the fifth benchmark structure.
-3. Record the wind basis of each job and study the spread between jobs.
+3. Record the wind basis of each job and check each against the 1 m² lookup table.

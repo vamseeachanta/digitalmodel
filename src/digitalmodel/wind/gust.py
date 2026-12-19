@@ -32,6 +32,12 @@ class CsCd:
     resonance: float  #: R^2
     peak_factor: float
     turbulence_intensity: float
+    size_factor: float  #: ``cs``, Expression (6.2); ``cd = value / cs`` is Expression (6.3)
+
+    @property
+    def dynamic_factor(self) -> float:
+        """``cd``, Expression (6.3)."""
+        return self.value / self.size_factor
 
 
 def en1991_cscd(register: Register, profile: EN1991Profile, *, basic_speed: float, height: float,
@@ -53,7 +59,8 @@ def en1991_cscd(register: Register, profile: EN1991Profile, *, basic_speed: floa
     root = math.sqrt(2.0 * math.log(nu * c["T"]))
     kp = max(root + 0.6 / root, c["kp_min"])
     value = (1.0 + 2.0 * kp * iv * math.sqrt(b2 + r2)) / (1.0 + peak * iv)
-    return CsCd(value, b2, r2, kp, iv)
+    cs = (1.0 + peak * iv * math.sqrt(b2)) / (1.0 + peak * iv)
+    return CsCd(value, b2, r2, kp, iv, cs)
 
 
 def en1991_aerodynamic_decrement(*, cf: float, rho: float, width: float, mean_speed: float,
@@ -69,6 +76,12 @@ class GustFactor:
     resonance: float  #: R^2
     mean_hourly_speed: float
     turbulence_intensity: float
+    quasi_static: float  #: Eq. 6-8 with R = 0: the background (gust) part of ``Gf``
+
+    @property
+    def dynamic_factor(self) -> float:
+        """``Gf`` over its value with R = 0: the resonant amplification."""
+        return self.value / self.quasi_static
 
 
 def asce7_flexible_gust_factor(*, gust_speed: float, height: float, width: float, depth: float,
@@ -95,4 +108,5 @@ def asce7_flexible_gust_factor(*, gust_speed: float, height: float, width: float
     root = math.sqrt(2.0 * math.log(3600.0 * n1))
     gr = root + 0.577 / root
     value = 0.925 * (1.0 + 1.7 * iz * math.sqrt(gq**2 * q2 + gr**2 * r2)) / (1.0 + 1.7 * gv * iz)
-    return GustFactor(value, q2, r2, vz, iz)
+    background = 0.925 * (1.0 + 1.7 * iz * gq * math.sqrt(q2)) / (1.0 + 1.7 * gv * iz)
+    return GustFactor(value, q2, r2, vz, iz, background)
