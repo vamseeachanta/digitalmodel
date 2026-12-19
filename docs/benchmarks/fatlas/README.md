@@ -1,6 +1,6 @@
 # FATLAS benchmark: C203 S-N classes and chain T-N curves against test data
 
-Issue: [#4920](https://github.com/vamseeachanta/digitalmodel/issues/4920).
+Issues: [#4920](https://github.com/vamseeachanta/digitalmodel/issues/4920), [#4922](https://github.com/vamseeachanta/digitalmodel/issues/4922).
 Code: `src/digitalmodel/fatigue/fatlas_benchmark.py`. Tests: `tests/fatigue/test_fatlas_benchmark.py`.
 Statistics: `fatlas_benchmark.json` (derived values only).
 
@@ -8,9 +8,12 @@ Statistics: `fatlas_benchmark.json` (derived values only).
 
 - **As-welded steel.** For all 9 groups, the test mean lies above the DNV-RP-C203 (2011) Table 2-1 in-air class curve. Over life, that is 1.8 to 5.7 times the curve, at fixed slope m = 3. At the characteristic level (test mean minus 2 SD of log N), the pooled data fall below the class curve in all 8 groups (life factor 0.30 to 0.98). The pooled scatter is SD 0.21 to 0.44 in log N, which is wider than the scatter behind the C203 classes. So the characteristic shortfall reflects mixing different sources and steels, not a shifted mean. The largest shortfall is short longitudinal gussets (L ≤ 50 mm, class E): life factor 0.30 at the characteristic level, from 41 failures in 3 sources.
 - **TIG-dressed and HFMI-treated welds** (R ≤ 0.15). The mean life is 9.7 to 31 times the as-welded class curve. At the characteristic level the factor is 0.84 to 1.88 for TIG and 2.25 to 3.77 for HFMI. C203 (2011) section 7 credits life improvement factors of up to 3.5 for TIG dressing and up to 4.0 for hammer peening. These pooled data support the TIG credit at the mean, but not at the characteristic level.
-- **Weld classifier.** `weld_classification.classify_weld_detail` returns class E for every longitudinal gusset, because the class does not depend on attachment length. For gussets longer than 300 mm (C203 class G) the test mean life is 0.45 times the E curve. Class E therefore predicts lives 2.2 times longer than the test mean. A length input is recommended (follow-up).
+- **Weld classifier.** Since #4922, `classify_weld_detail` takes `attachment_length_mm` and returns E, F, F1 or G for a longitudinal attachment (limits 50, 120 and 300 mm). The test mean life is then 1.8 to 2.6 times the assigned curve in every length band. Before, every gusset was class E, and for L > 300 mm the test mean life was 0.45 times that curve. Without a length the classifier still returns E, now with "low" confidence and a note.
 - **Mooring chain (176 tests, 3 source labels).** The studless T-N curve in `mooring_resilience.screening` (a_D = 6.0e10, m = 3) lies below the test mean by a life factor of 3.23. It sits at the characteristic level of the new-chain tests (life factor 1.03), but above the corroded-chain characteristic (life factor 0.41).
-- **Worked-example chain curve.** The chain curve in `structural.fatigue.worked_examples` (A = 1.55e15, m = 3, labelled DNVGL-OS-E301 Table 6-2) lies above all 176 chain failures. The test mean life is 1.25e-4 times that curve, so the curve predicts lives about 8,000 times longer than the tests. The value is not consistent with the studless curve used elsewhere in this repo, or with the test data, and needs checking against the standard (follow-up).
+- **Worked-example chain curve.** #4922 corrected `structural.fatigue.worked_examples` from A = 1.55e15 to a_D = 6.0e10 (m = 3). The old curve lay above all 176 chain failures and predicted lives about 8,000 times longer than the test mean. Lone et al. (engrXiv 2377, section 4.1) quote a_D = 6 × 10^10 (log 10.778) as the DNVGL-OS-E301 (July 2018) studless design value. The standard itself was not consulted.
+- **Corroded chain.** The E301 curve has no corrosion term. `ResilienceFactors.chain_corrosion_grade` (1 to 7) now scales the chain life in `mooring_resilience.screening`. The default, grade 1, is new chain.
+- **Crack growth.** FATLAS has no crack growth tests on wrought or welded structural steel, only on additively manufactured (AM) steels. Low-alloy AM steel grows at 0.43 times the BS 7910 simplified upper curve (median series). Precipitation-hardening AM steel exceeds it in some series, by up to 4.5 times. The BS 7910 laws should not be applied to those steels without test data.
+- **Multiaxial.** On welded steel, the von Mises range gives a mean life factor of 1.56 for proportional loading, 0.84 at 90° phase and 0.49 for frequency-shifted loading. None of the library criteria has a phase input, so none covers non-proportional loading.
 
 ## Source and licence
 
@@ -103,10 +106,76 @@ Limits of this comparison:
 
 ![Mooring chain](fatlas_mooring_chain.png)
 
-Figure 2. FATLAS chain tests (CC BY 4.0) against the studless T-N curve and the worked-example chain curve.
+Figure 2. FATLAS chain tests (CC BY 4.0) against the studless T-N curve.
 
-## Not covered
+### Corrosion grade
 
-Items 4 (crack growth) and 5 (multiaxial) of #4920 are not done in this note:
-- `crack_growth.py` takes caller-supplied Paris constants and has no BS 7910 default to benchmark.
-- Multiaxial is left to a follow-up.
+Lone et al. (engrXiv 2377, Table 4, base case, 154 tests, m = 3) fit the chain intercept as log a = 12.236 − 0.0514 λ − 0.0977 c, with λ the mean load (% MBL) and c the corrosion grade from 1 (as new) to 7 (severe). At λ = 20 and c = 1 their design intercept is 10.766, against 10.778 in E301. The screening keeps the E301 value and applies the factor 10^(−0.0977 (c − 1)): 0.51 at grade 4, 0.41 at grade 5 and 0.26 at grade 7.
+
+- The FATLAS corroded characteristic (0.41) equals the factor at grade 5. This is a consistency check and not independent validation: most of the FATLAS chain rows come from the same test programmes, and they mix grades 2 to 7.
+- The mean load effect is not applied. The factor assumes the 20 % MBL reference. At a lower mean load the fitted life is longer, and at a higher mean load it is shorter.
+- The grade is a visual scale and has to be assigned by inspection.
+
+## Crack growth
+
+Code: `BS7910_LAWS` in `src/digitalmodel/fatigue/crack_growth.py` and `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py`. Statistics: `fatlas_growth_multiaxial.json`. Data: Zhang et al., Scientific Data 10, 249 (2023), through FATLAS `dadn.csv`.
+
+| Group | Points / series / sources | Rate ratio, median series | Rate ratio, highest series | Points above the law (%) |
+|---|---|---|---|---|
+| `low_alloy_air_air_simplified_upper` | 300 / 5 / 3 | 0.43 | 0.59 | 1 |
+| `austenitic_air_air_simplified_upper` | 1111 / 40 / 9 | 0.28 | 1.64 | 4 |
+| `precipitation_hardening_air_air_simplified_upper` | 558 / 14 / 3 | 1.02 | 4.50 | 55 |
+| `ultra_high_strength_air_air_simplified_upper` | 1086 / 30 / 9 | 0.52 | 1.46 | 18 |
+| `low_alloy_air_air_two_stage_upper` | 300 / 5 / 3 | 0.73 | 1.00 | 14 |
+| `austenitic_air_air_two_stage_upper` | 1111 / 40 / 9 | 0.47 | 2.59 | 9 |
+| `precipitation_hardening_air_air_two_stage_upper` | 558 / 14 / 3 | 1.70 | 7.30 | 73 |
+| `ultra_high_strength_air_air_two_stage_upper` | 1086 / 30 / 9 | 0.90 | 2.42 | 46 |
+| `precipitation_hardening_air_air_two_stage_mean_high_r` | 178 / 4 / 1 | 1.79 | 4.21 | 83 |
+| `ultra_high_strength_air_air_two_stage_mean_high_r` | 110 / 3 / 2 | 2.59 | 9.89 | 100 |
+| `low_alloy_seawater_air_simplified_upper` | 168 / 8 / 2 | 0.58 | 1.04 | 11 |
+
+Table 4. Measured over predicted growth rate for AM steels. Ratios above 1 mean faster growth than the law. Each series counts once, by its mean log ratio. Points have ΔK ≥ 9.96 MPa√m (the air R < 0.5 stage transition) and da/dN ≤ 1e-6 m/cycle.
+
+- **Laws.** Only the BS 7910 constants that an open publication quotes are included: the air upper curves (mean + 2 SD) for R < 0.5 from Devine et al. (2026), and the mean curves for R ≥ 0.5 in air and in seawater from Johnston (TWI). The standard was not consulted, and the other rows, including seawater with cathodic protection, are not included.
+- **Checks.** The stage intersections reproduce the published transitions of 196 and 1,098 N/mm^1.5. The seawater-to-air ratios reproduce the published 1.7 and 3.6. For the upper air curve the intersection is 315 N/mm^1.5, while Devine et al. list 363. The intersection is used because the law is discontinuous at 363.
+- **R ≥ 0.5 rows.** These compare with a mean curve, so ratios near 1 are expected. The groups hold 3 and 4 series.
+- **Seawater row.** R is 0.1, and no open source for the BS 7910 seawater curve at R < 0.5 was found. The air curve is the comparator, so the row shows margin against air only.
+
+## Multiaxial
+
+Data: FATLAS `mx.csv`, welded steel under normal stress and torsion (H.C. Yildirim compilation and Winther et al., Int J Fatigue 209 (2026) 109580; both CC BY 4.0).
+
+Method: for each specimen family, the uniaxial tests give a mean curve at m = 3 and the torsion tests one at m = 5 (at least 5 and 4 failures). Each combined test gives a life factor, test life over predicted life. Nominal stress ranges are used, all load ratios in a family are pooled, and run-outs of combined tests are left out, which biases the factors low. The predictions are means, so a factor of 1 is neutral and carries no design margin.
+
+| Criterion and load group | Tests / families | Life factor, geometric mean | SD log life factor | Tests below 1 (%) |
+|---|---|---|---|---|
+| `damage_interaction_e1_frequency_shift` | 45 / 1 | 0.13 | 0.23 | 100 |
+| `damage_interaction_e1_phase_90` | 72 / 8 | 0.20 | 0.32 | 99 |
+| `damage_interaction_e1_phase_other` | 24 / 1 | 0.29 | 0.23 | 100 |
+| `damage_interaction_e1_proportional` | 79 / 8 | 0.42 | 0.29 | 90 |
+| `damage_interaction_e2_frequency_shift` | 45 / 1 | 0.09 | 0.23 | 100 |
+| `damage_interaction_e2_phase_90` | 72 / 8 | 0.16 | 0.33 | 100 |
+| `damage_interaction_e2_phase_other` | 24 / 1 | 0.21 | 0.23 | 100 |
+| `damage_interaction_e2_proportional` | 79 / 8 | 0.34 | 0.31 | 92 |
+| `findley_normalised_frequency_shift` | 45 / 1 | 0.46 | 0.26 | 93 |
+| `findley_normalised_phase_90` | 76 / 9 | 0.81 | 0.41 | 63 |
+| `findley_normalised_phase_other` | 24 / 1 | 0.98 | 0.25 | 62 |
+| `findley_normalised_proportional` | 97 / 10 | 1.50 | 0.44 | 36 |
+| `findley_raw_frequency_shift` | 45 / 1 | 0.14 | 0.26 | 100 |
+| `findley_raw_phase_90` | 76 / 9 | 0.24 | 0.41 | 88 |
+| `findley_raw_phase_other` | 24 / 1 | 0.30 | 0.25 | 100 |
+| `findley_raw_proportional` | 97 / 10 | 0.46 | 0.44 | 80 |
+| `principal_frequency_shift` | 45 / 1 | 0.26 | 0.26 | 100 |
+| `principal_phase_90` | 76 / 9 | 0.50 | 0.41 | 78 |
+| `principal_phase_other` | 24 / 1 | 0.55 | 0.25 | 79 |
+| `principal_proportional` | 97 / 10 | 0.96 | 0.43 | 58 |
+| `von_mises_frequency_shift` | 45 / 1 | 0.49 | 0.26 | 91 |
+| `von_mises_phase_90` | 76 / 9 | 0.84 | 0.41 | 63 |
+| `von_mises_phase_other` | 24 / 1 | 1.04 | 0.25 | 62 |
+| `von_mises_proportional` | 97 / 10 | 1.56 | 0.44 | 35 |
+
+Table 5. Multiaxial criteria on welded steel. Factors below 1 mean the criterion predicts too long a life.
+
+- **Findley.** `findley_critical_plane` returns the raw Findley parameter, which is 0.672 of the stress range in uniaxial loading at k = 0.3. Used with a uniaxial S-N curve it predicts lives 3.3 times too long at m = 3. The new option `normalise_uniaxial=True` corrects this; the default is unchanged.
+- **Damage interaction.** `multiaxial_damage_interaction` raises damages to the power 2. With exponent 2 the mean life factor is 0.34 in proportional loading, and with exponent 1 it is 0.42. The docstring attributes the form to IIW, which states the interaction in stress ratios; that attribution should be checked against the IIW text.
+- **Non-proportional loading.** Every criterion loses margin at 90° phase and under frequency shift. The frequency-shift rows come from one specimen family.

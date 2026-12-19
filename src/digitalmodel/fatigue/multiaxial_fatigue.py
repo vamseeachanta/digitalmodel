@@ -188,6 +188,7 @@ def findley_critical_plane(
     state: StressState,
     k_findley: float = 0.3,
     n_angles: int = 180,
+    normalise_uniaxial: bool = False,
 ) -> MultiaxialResult:
     """Findley critical plane criterion.
 
@@ -202,11 +203,21 @@ def findley_critical_plane(
     Parameters
     ----------
     state : StressState
-        Stress ranges (assumed zero-to-max for simplicity).
+        Stress ranges of fully reversed (R = -1), proportional loading.
     k_findley : float
         Material constant. Default 0.3 (typical for structural steel).
     n_angles : int
         Number of candidate plane angles to evaluate. Default 180.
+    normalise_uniaxial : bool
+        If True, divide by the uniaxial value of the parameter,
+        ``(k + sqrt(1 + k^2)) / 2``, so that uniaxial loading returns its own
+        stress range. Required before the result is used with a uniaxial S-N
+        curve: for k = 0.3 the raw parameter is 0.672 of the stress range.
+        Default False (raw Findley parameter as a range).
+
+    Notes
+    -----
+    The maximum normal stress is taken as the amplitude (R = -1).
 
     Returns
     -------
@@ -238,6 +249,8 @@ def findley_critical_plane(
     # The equivalent stress range is 2× the critical damage parameter
     # (converting amplitude back to range)
     eq = 2.0 * best_damage
+    if normalise_uniaxial:
+        eq /= 0.5 * (k_findley + math.sqrt(1.0 + k_findley**2))
 
     s1, s2, _ = _principal_stresses_2d(state.sigma_x, state.sigma_y, state.tau_xy)
     br = s2 / s1 if abs(s1) > 1e-12 else 0.0
