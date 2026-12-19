@@ -70,6 +70,29 @@ def test_dispersion_vector_convergence_tolerance():
     assert omega**2 - G * k * np.tanh(10.0 * k) == pytest.approx(np.zeros(3), abs=1e-10)
 
 
+def test_mcp_worked_case_5056():
+    """Worked case of issue #5056 for the aceengineer.com MCP port.
+
+    T 10 s, so omega = 2*pi/10 = 0.628319 rad/s; depth h 50 m.
+    Comparator class: archived-run (values of digitalmodel main cec5c1d9,
+    quoted in the issue: k 0.041541 1/m, L 151.25 m). The residual check
+    below is independent of that archive. The deep-water wavelength
+    L0 = g*T**2/(2*pi) = 9.80665*100/(2*pi) = 156.078 m with the NIST g used
+    here; the issue's 156.13 m corresponds to g = 9.81 m/s2.
+    Tolerances: 5e-5 relative on k and L (rounding of the quoted values).
+    """
+    period = 10.0
+    omega = 2.0 * math.pi / period
+    k = solve_dispersion(np.array([omega]), 50.0)[0]
+    assert k == pytest.approx(0.041541, rel=5e-5)
+    assert 2.0 * math.pi / k == pytest.approx(151.25, rel=5e-5)
+    assert omega / k == pytest.approx(15.1253, rel=5e-5)  # phase speed c [m/s]
+    assert omega**2 - G * k * math.tanh(50.0 * k) == pytest.approx(0.0, abs=1e-10)
+    deep_water_length = G * period**2 / (2.0 * math.pi)
+    assert deep_water_length == pytest.approx(156.078, rel=5e-6)
+    assert 2.0 * math.pi / k < deep_water_length  # finite depth shortens L
+
+
 @pytest.mark.parametrize("iterations", [0, 1])
 @pytest.mark.xfail(
     strict=True,
