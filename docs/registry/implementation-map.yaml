@@ -26359,7 +26359,7 @@ families:
     body_sha256: 58659f8a04fbecd9ce8be02626ef53be28702d87ab98624e4630f944e67c0e06
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 177
+    line: 190
     kind: function
     what: Evaluates finite-depth dispersion periods using equivalent rectangular tank geometry.
     signals:
@@ -26367,7 +26367,7 @@ families:
     - water_depth|omega|seabed|wave_number|wavenumber
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
     body_sha256: a6505dcfc18ef3aeb70d248ece05d057c4f63aed9ffac5366c605daf702252a4
   identical_groups: *aaffc5c7843
   notes: Discovered during the spectrum and stability search; routes use finite-depth iteration, deep-water approximations and velocity transfer functions.
@@ -26437,19 +26437,19 @@ families:
     symbol: QTFComponent.get_mean_drift
     line: 67
     kind: function
-    what: Extracts stored diagonal amplitudes for difference-frequency QTFs; rejects sum-frequency use.
+    what: Extracts the signed real part of stored diagonal values for difference-frequency QTFs; rejects sum-frequency use and non-real diagonals.
     relation: data_model
     module: hydrodynamics/bemrosetta/models/qtf_data.py
-    file_sha256: 54a6351cca45e849fb287c95217313d5e12fde665b6886e9eec1326f313e54b2
-    body_sha256: 88957a03c98ff5a5570b9907aece152f7b91e89dc95fac68e284e85425e54942
+    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
+    body_sha256: 82294ec0ee8bcafc00cdd5c0c8192dd77db1c334041cd5ba697827456d875c28
   - path: src/digitalmodel/hydrodynamics/bemrosetta/models/qtf_data.py
     symbol: QTFData.get_mean_drift_forces
-    line: 139
+    line: 154
     kind: function
     what: Collects mean-drift diagonals by degree of freedom and heading.
     relation: data_model
     module: hydrodynamics/bemrosetta/models/qtf_data.py
-    file_sha256: 54a6351cca45e849fb287c95217313d5e12fde665b6886e9eec1326f313e54b2
+    file_sha256: e4741325e34023cc388044784f78b7612393e5a747ce3979d7603c6c52fd2402
     body_sha256: 14839de9f9f8f1c48a3d7934d58fd9dc890014ee5bd555489c6963868f83db4a
   identical_groups: []
   search_audit:
@@ -26688,7 +26688,7 @@ families:
     what: Evaluates first- and second-harmonic regular-wave surface elevation in an encounter frame.
     relation: independent
     module: hydrodynamics/planing_hull/solver.py
-    file_sha256: e2cb01cfe0d21b175b9911875737331622955f7e172e87c4d204884ad79f7124
+    file_sha256: c5adc5931d4cc3673954a28f00732cf881c5553a23f5bfad474ec8de5ff4498c
     body_sha256: 1eec33fc086f5a884656ce5315a6b8a180089e10733a7e4332dfe8c777c39c55
   - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
     symbol: dispersion_wavenumber
@@ -26735,76 +26735,76 @@ families:
   implementations:
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: rectangular_tank_periods
-    line: 102
+    line: 113
     kind: function
     what: Evaluates antisymmetric linear modal periods for a rectangular tank.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
-    body_sha256: 742b71d11a1b352ba075d707e88ba8618475c49981fa7c5f86f463e27d9c5d66
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    body_sha256: 9bc443eac9bf02168ad896a10babbc175c418cfe8370befb7e193056424d9d58
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: cylindrical_tank_periods
-    line: 123
+    line: 135
     kind: function
     what: Evaluates lateral cylindrical-tank modal periods using stored derivative roots.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
-    body_sha256: 9acd3932d69600072b502f0d7038d3a7b1217e0572b45bccbd7b7972af2f7e4e
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    body_sha256: dfb9598698a3bad192fc96231c3fe33b9ce737c945203fff2818a9d39e05435b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: api650_convective_period
-    line: 144
+    line: 157
     kind: function
     what: Evaluates the existing simplified cylindrical convective-period expression.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
     body_sha256: 1ae9c3db46f1bd89c202cbb283d4950401dd000ae8817c2204e2daca1118391b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 177
+    line: 190
     kind: function
     what: Estimates oval-tank periods using equivalent free-surface geometry.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
     body_sha256: a6505dcfc18ef3aeb70d248ece05d057c4f63aed9ffac5366c605daf702252a4
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: horizontal_cylinder_periods
-    line: 209
+    line: 222
     kind: function
     what: Adapts oval geometry to a horizontal circular cylinder.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
     body_sha256: 822a8af083bac4c4aa504a7ac74e2c5f540bee7e59afa223fcd3fd2a1c7cd6ed
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: resonance_check
-    line: 222
+    line: 235
     kind: function
     what: Compares natural and excitation periods using a supplied relative tolerance.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
-    body_sha256: 2bd6dbeed612b18764bcd329cb280a6dc844fd97006f45881705a1743bff9f01
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    body_sha256: 22d40b0fd7dfb6fa8e91aaf00386b4f9a2e92e1737e0f358b64dc118ae2ce5c7
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: screen_tank
-    line: 243
+    line: 268
     kind: function
     what: Combines selected analytical periods and resonance flags.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
-    body_sha256: ea5075d6df05a30d915c8a2bf6f932e45f3e2bcb7dcb18eb551967d61254c360
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    body_sha256: d6d9d5cd5da6999cc05515256692a438804bcc5c689d09016e50e5ce4af6d1b6
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: router
-    line: 279
+    line: 316
     kind: function
     what: Routes configuration to analytical sloshing geometry and screening helpers.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 3f1ea536ea41a8820922094e3cfd9718ae715c50143b3b479e163b74100fb820
-    body_sha256: 77dc54119964cc72b13806bd8a3858b86c9627bddaa262c08391cc48739b34a5
+    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    body_sha256: 56d24974fb29eb86c502c8cd58f2e95ea84bac6091000bdad1076a49c02bf029
   identical_groups: []
   search_audit:
   - search: algorithm

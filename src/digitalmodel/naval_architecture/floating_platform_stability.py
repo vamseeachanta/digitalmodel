@@ -228,6 +228,19 @@ def compute_wind_heel(
     Returns:
         WindHeelResult with heel angle and pass/fail.
     """
+    # NA-05: a negative load term or GM gives a negative heel that passes the
+    # 16 deg limit; inputs are checked for finiteness and sign first.
+    for name, value in (
+        ("wind_pressure_kpa", wind_pressure_kpa),
+        ("projected_area_m2", projected_area_m2),
+        ("heeling_arm_m", heeling_arm_m),
+    ):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative, got {value}")
+    for name, value in (("displacement_t", displacement_t), ("gm_m", gm_m)):
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+
     wind_load_n = wind_pressure_kpa * projected_area_m2 * 1e3  # convert kPa to N
     heeling_moment_nm = wind_load_n * heeling_arm_m
 
@@ -242,7 +255,9 @@ def compute_wind_heel(
     heel_deg = math.degrees(math.asin(sin_heel))
 
     # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
-    passing = heel_deg <= 16.0
+    # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
+    # which fails this limit.
+    passing = abs(heel_deg) <= 16.0
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,

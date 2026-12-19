@@ -146,21 +146,22 @@ class TestFromYamlMinimal:
         assert heave.magnitude[1, 0] == pytest.approx(0.5)
         assert heave.magnitude[2, 0] == pytest.approx(1.0 / 3.0)
 
-    def test_missing_dofs_are_zeros(self, tmp_path: Path) -> None:
+    def test_missing_dofs_are_nan(self, tmp_path: Path) -> None:
+        # D2-05: absent DOFs are NaN (missing data), not a zero response.
         data = _minimal_yaml_data(nfreq=3, nhead=1)
         path = _write_yaml(tmp_path / "minimal.yml", data)
 
         result = WamitReferenceLoader.from_yaml(path)
 
-        # surge, sway, roll, pitch, yaw should all be zero
         for dof_name in ("surge", "sway", "roll", "pitch", "yaw"):
             component = getattr(result.raos, dof_name)
-            assert np.allclose(component.magnitude, 0.0), (
-                f"{dof_name} magnitude should be zero"
+            assert np.all(np.isnan(component.magnitude)), (
+                f"{dof_name} magnitude should be NaN"
             )
-            assert np.allclose(component.phase, 0.0), (
-                f"{dof_name} phase should be zero"
+            assert np.all(np.isnan(component.phase)), (
+                f"{dof_name} phase should be NaN"
             )
+        assert "surge" in result.raos.notes
 
     def test_added_mass_damping_are_zero_matrices(self, tmp_path: Path) -> None:
         data = _minimal_yaml_data(nfreq=3)
