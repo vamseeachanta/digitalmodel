@@ -28,11 +28,17 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               left to the nightly full run;
             * a CI change adds the CI harness tests
               (``scripts/ci/ci_harness_tests.txt``), under a higher time limit;
+            * a changed file outside ``src/`` that at most ``NAMED_MAX``
+              test files name (a demo or script a test loads by path, a data
+              table it reads) selects those test files; a changed path that a
+              committed ``manifest.json`` pins selects the test files that
+              name the manifest's folder (a report that pins source digests);
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
               contracts read the whole tree, so any change can break them and
-              no import points from the change to the test. When every
+              no import points from the change to the test. Their tests marked
+              ``slow`` run as well (``whole`` in the selection). When every
               changed path is a document or data file that no source or test
               file names (``skip_tests``), only the repository contract tests
               run; the smoke set is left out.
@@ -81,6 +87,7 @@ SKIPPABLE_DOC_SUFFIXES = {".md", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif"
 NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
 PR_MARKERS = "not slow"  # tests over 5 s run nightly only
 PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
+NAMED_MAX = 5  # a file name more test files share is too common to select by
 
 
 def load_owners(text: str) -> dict:
@@ -180,10 +187,12 @@ def needs(selected: set[str], owners: dict) -> dict:
     }
 
 
-def run_groups(selected: list[str], owners: dict, serial: list[str]) -> list[dict]:
+def run_groups(selected: list[str], owners: dict, serial: list[str],
+               whole: list[str] = ()) -> list[dict]:
     """Split the selection into pytest processes: one per set of extras, then the serial files.
 
-    A file in two shards takes the larger set, where fewer of its tests skip."""
+    A file in two shards takes the larger set, where fewer of its tests skip. Files
+    in ``whole`` run in their own process with their slow tests."""
     extras_of: dict[str, tuple[str, ...]] = {}
     for entry in owners["shards"].values():
         extras = tuple(sorted({"test", *entry.get("extras", [])}))
@@ -193,9 +202,9 @@ def run_groups(selected: list[str], owners: dict, serial: list[str]) -> list[dic
     groups: dict[tuple, list[str]] = {}
     for path in sorted(selected):
         extras = extras_of.get(path, ("test",))
-        groups.setdefault((len(extras), extras, path in serial), []).append(path)
-    return [{"extras": list(extras), "serial": alone, "tests": tests}
-            for (_, extras, alone), tests in sorted(groups.items())]
+        groups.setdefault((len(extras), extras, path in serial, path in whole), []).append(path)
+    return [{"extras": list(extras), "serial": alone, "tests": tests, **({"whole": True} if entire else {})}
+            for (_, extras, alone, entire), tests in sorted(groups.items())]
 
 
 def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
@@ -233,6 +242,52 @@ def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
     if found.returncode not in (0, 1):
         return False  # git grep failed: run the gate
     return found.returncode == 1  # 1: no file names any of them
+
+
+def _grep_tests(needles: list[str], root: Path, where: str = "tests") -> set[str]:
+    """Tracked files under ``where`` whose text holds any of ``needles``."""
+    if not needles:
+        return set()
+    command = ["git", "grep", "-l", "-F", "-I"]
+    for needle in needles:
+        command += ["-e", needle]
+    try:
+        found = subprocess.run([*command, "--", where], cwd=root, capture_output=True, text=True)
+    except OSError:
+        return set()
+    if found.returncode != 0:
+        return set()  # 1: no match; anything else: no repository, select nothing more
+    return set(found.stdout.splitlines())
+
+
+def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
+    """Test files that read a changed file by path, which no import shows.
+
+    * A changed file outside ``src/`` and ``tests/`` (a demo or script a test
+      loads by path, a data table it opens) selects the test files that name its
+      file name, when at most ``NAMED_MAX`` of them do.
+    * A changed path that a committed ``manifest.json`` names (a report pinning
+      source digests) selects the test files that name the manifest's folder."""
+    found: dict[str, set[str]] = {}
+    paths = [detector.normalize_root(path) for path in changed]
+    paths = [path for path in paths if not (path.startswith("tests/") and TEST_NAME.search(path))
+             and not path.startswith("changelog.d/")]
+    for path in paths:
+        if path.startswith("src/"):
+            continue
+        tests = {test for test in _grep_tests([Path(path).name], root) if TEST_NAME.search(test)}
+        if 0 < len(tests) <= NAMED_MAX:
+            found.setdefault(path, set()).update(tests)
+    for path in (path for path in paths if "/" in path):
+        # A manifest holds the path as a JSON string, so "a/README.md" does not match "x/a/README.md".
+        # A root file is left out: manifests name their own artifacts by bare file name.
+        manifests = {name for name in _grep_tests([f'"{path}"'], root, ".")
+                     if Path(name).name == "manifest.json" and not name.startswith("tests/")}
+        folders = sorted({str(Path(name).parent) for name in manifests})
+        tests = {test for test in _grep_tests(folders, root) if TEST_NAME.search(test)}
+        if tests:
+            found.setdefault(path, set()).update(tests)
+    return {path: sorted(tests) for path, tests in sorted(found.items())}
 
 
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
@@ -292,6 +347,12 @@ def command_select(args: argparse.Namespace) -> int:
         if any(detector.normalize_root(path).startswith(CI_PATHS) for path in changed):
             always += [path for path in read_list(args.harness)
                        if durations.get(path, 0.0) <= args.harness_slow_seconds]
+        named = named_tests(changed)
+        for path, tests in named.items():
+            result["selected"] = sorted(set(result["selected"]) | set(tests))
+            reason = f"named by {len(tests)} test files"
+            result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                       if path in result["reasons"] else reason)
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
     skip = bool(args.pr and skip_tests(changed))
     if skip:
@@ -300,8 +361,10 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(contracts, owners)}
         result["reasons"] = {path: "document or data file that no source or test file names"
                              for path in result["changed"]}
-    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip,
-                  groups=run_groups(result["selected"], owners, read_list(args.serial)))
+    # The contracts run with their slow tests: every pull request runs them (#5109).
+    whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
+    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip, whole=whole,
+                  groups=run_groups(result["selected"], owners, read_list(args.serial), whole))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
@@ -358,7 +421,7 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
     command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
-    if markers:
+    if markers and not group.get("whole"):
         command += ["-m", markers]
     if timeout:
         command += [f"--timeout={timeout}"]
