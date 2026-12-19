@@ -77,7 +77,7 @@ The `quantities` basis changes these items and keeps every other input:
   itself stays in the 25 USD/kW allowance.
 - Crews ashore: hours of the port, landfall and onshore cable crews at the
   employer cost of construction labour (BLS, December 2023). Crew sizes and
-  progress rates come from a public construction plan for a US East Coast farm
+  progress rates come from a public construction plan for an Atlantic coast farm
   (Vineyard Northeast, Appendix II-A). They are planning values for a larger
   project; the onshore route is ORBIT's default 3 km.
 - Onshore substation construction: ORBIT's rate per substation. The same plan
