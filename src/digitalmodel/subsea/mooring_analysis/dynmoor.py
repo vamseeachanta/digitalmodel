@@ -826,7 +826,18 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
 
 def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     """Subroutine ANPULL: (global vertical anchor pull lb, grounded length ft)
-    at a given horizontal fairlead tension."""
+    at a given horizontal fairlead tension.
+
+    Raises ValueError above the table's last horizontal tension (or for a
+    negative or nonfinite tension): the table has no qualified row there, and
+    quadratic extrapolation reported an unbounded anchor pull (#4278 item 39).
+    """
+    # Same one-rounding-step endpoint allowance as _check_excursion.
+    if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
+        raise ValueError(
+            f"horizontal tension {horizontal_lb} lb outside the supported range "
+            f"[0, {table.h[-1]}] lb"
+        )
     n = N_TABLE
     k = None
     for i in range(n):

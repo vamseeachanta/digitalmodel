@@ -125,9 +125,10 @@ def validate_catenary_inputs(
     if ea_stiffness <= 0:
         return False, "EA stiffness must be positive"
 
-    # Check if line is long enough to span the distance
+    # An inextensible line must be long enough to span the distance; a
+    # finite-EA line may stretch beyond it (#4278 item 2).
     straight_dist = np.sqrt(horizontal_span**2 + vertical_span**2)
-    if length < straight_dist:
+    if np.isinf(ea_stiffness) and length < straight_dist:
         return False, f"Length {length:.2f}m is less than straight distance {straight_dist:.2f}m"
 
     return True, ""

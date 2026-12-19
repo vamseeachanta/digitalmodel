@@ -14,11 +14,24 @@ def _build_materials_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str 
     mats = report.materials
     
     # Line Type Table
-    lt_headers = ["Name", "OD [mm]", "ID [mm]", "WT [mm]", "Grade", "E [GPa]", "Density [kg/m³]"]
+    def _mm(value, decimals=1):
+        # Missing is shown as missing, not zero (#4960)
+        return f"{value*1000:.{decimals}f}" if value is not None else "-"
+
+    def _mass_per_length(lt):
+        if lt.mass_per_length is not None:
+            return f"{lt.mass_per_length:.4g} {_escape(lt.mass_per_length_units or 'unknown')}"
+        if lt.mass_per_m_kg_m is not None:
+            return f"{lt.mass_per_m_kg_m:.4g} kg/m"
+        return "-"
+
+    lt_headers = ["Name", "OD [mm]", "ID [mm]", "WT [mm]", "Grade", "E [GPa]",
+                  "Density [kg/m³]", "Mass per length"]
     lt_rows = [
-        [_escape(lt.name), f"{lt.od*1000:.1f}", f"{lt.id*1000:.1f}", f"{lt.wt*1000:.1f}", 
-         _escape(lt.grade), f"{(lt.youngs_modulus_mpa/1000):.1f}" if lt.youngs_modulus_mpa else "-", 
-         f"{lt.density_kg_m3:.0f}"]
+        [_escape(lt.name), _mm(lt.od), _mm(lt.id), _mm(lt.wt, 3),
+         _escape(lt.grade), f"{(lt.youngs_modulus_mpa/1000):.1f}" if lt.youngs_modulus_mpa else "-",
+         f"{lt.density_kg_m3:.0f}" if lt.density_kg_m3 is not None else "-",
+         _mass_per_length(lt)]
         for lt in mats.line_types
     ]
     lt_table_html = build_table(lt_headers, lt_rows)

@@ -11,6 +11,7 @@ from typing import Any
 
 import yaml
 
+from ..yaml_utils import orcaflex_load
 from .modular_to_single import ModularToSingleConverter
 from .protocols import ConversionReport
 
@@ -108,13 +109,17 @@ class ModularToSpecConverter:
         src = Path(source)
         tgt = Path(target) if target else src.parent / "extracted_spec.yml"
 
-        # Merge modular files into single dict
+        # Merge modular files into single dict.  The include warnings
+        # (missing or empty include files) are kept: an extraction built
+        # from an incomplete model is not a successful conversion (#4962).
         m2s = ModularToSingleConverter()
         if src.is_dir():
             master = src / "master.yml"
         else:
             master = src
-        merged = m2s.merge_to_dict(master)
+        include_warnings: list[str] = []
+        master_data, _ = orcaflex_load(master)
+        merged = m2s._merge_master(master, master_data, include_warnings)
 
         if not merged:
             return ConversionReport(
@@ -123,8 +128,12 @@ class ModularToSpecConverter:
                 target_format="spec",
                 source_path=src,
                 target_path=tgt,
-                warnings=["No data found in modular files"],
+                warnings=["No data found in modular files", *include_warnings],
             )
+
+        # Wave quantities that spec.yml cannot hold stop the conversion
+        # before anything is written.
+        self._check_wave_trains_representable(merged)
 
         # Prepare flat data with WaveTrain extraction
         flat: dict[str, Any] = dict(merged)
@@ -138,7 +147,7 @@ class ModularToSpecConverter:
         spec: dict[str, Any] = {}
         extracted_count = 0
         unmapped_sections: list[str] = []
-        warnings: list[str] = []
+        warnings: list[str] = list(include_warnings)
 
         for (section, key), spec_path in EXTRACTION_MAP:
             value = None
@@ -208,7 +217,7 @@ class ModularToSpecConverter:
         tgt.write_text(f"{header}\n{content}", encoding="utf-8")
 
         return ConversionReport(
-            success=True,
+            success=not include_warnings,
             source_format="modular",
             target_format="spec",
             source_path=src,
@@ -234,6 +243,36 @@ class ModularToSpecConverter:
         "Pierson-Moskowitz": "pierson_moskowitz",
         "User defined spectrum": "user_defined",
     }
+
+    @staticmethod
+    def _check_wave_trains_representable(merged: dict[str, Any]) -> None:
+        """Raise when a wave train carries a period spec.yml cannot hold.
+
+        spec.yml has one ``period`` per train, and the environment builder
+        writes it back as ``WaveTz`` for spectral trains when no raw base
+        layer exists.  A train defined by the peak period ``WaveTp`` alone
+        therefore cannot be carried over: copying Tp into ``period`` would
+        come back as Tz (about 28 % shorter peak period for JONSWAP with
+        gamma 3.3), and dropping it loses the period.  Converting Tp to Tz
+        needs the spectral shape and is not done here.
+        """
+        env = merged.get("Environment")
+        if not isinstance(env, dict):
+            return
+        trains = env.get("WaveTrains")
+        if not isinstance(trains, list):
+            return
+        for i, wt in enumerate(trains):
+            if not isinstance(wt, dict):
+                continue
+            if "WaveTp" in wt and "WaveTz" not in wt:
+                name = wt.get("Name", f"index {i}")
+                raise ValueError(
+                    f"Wave train {name!r} defines its period by WaveTp "
+                    f"(peak period, {wt['WaveTp']} s); spec.yml has no peak-"
+                    "period field and its 'period' is written back as WaveTz. "
+                    "WaveTp cannot be carried over to spec.yml."
+                )
 
     def _populate_wave_trains(
         self, flat: dict[str, Any], spec: dict[str, Any]
