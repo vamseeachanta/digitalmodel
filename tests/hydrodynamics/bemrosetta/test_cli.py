@@ -113,30 +113,31 @@ IMAG:
 @pytest.fixture
 def temp_gdf_file(tmp_path):
     """Create a minimal GDF mesh file for testing."""
+    # Open 1 m box below z = 0: bottom and four sides, normals out of the body.
     content = """# Test mesh file
 1.0  9.81
 0  0
-4
+5
+0.0  0.0  -1.0
+0.0  1.0  -1.0
+1.0  1.0  -1.0
+1.0  0.0  -1.0
 0.0  0.0  0.0
-1.0  0.0  0.0
-1.0  1.0  0.0
-0.0  1.0  0.0
 0.0  0.0  -1.0
 1.0  0.0  -1.0
+1.0  0.0  0.0
+0.0  1.0  0.0
+1.0  1.0  0.0
 1.0  1.0  -1.0
 0.0  1.0  -1.0
 0.0  0.0  0.0
-1.0  0.0  0.0
-1.0  0.0  -1.0
-0.0  0.0  -1.0
-1.0  0.0  0.0
-1.0  1.0  0.0
-1.0  1.0  -1.0
-1.0  0.0  -1.0
-1.0  1.0  0.0
 0.0  1.0  0.0
 0.0  1.0  -1.0
+0.0  0.0  -1.0
+1.0  0.0  0.0
+1.0  0.0  -1.0
 1.0  1.0  -1.0
+1.0  1.0  0.0
 """
     gdf_file = tmp_path / "test_mesh.gdf"
     gdf_file.write_text(content)

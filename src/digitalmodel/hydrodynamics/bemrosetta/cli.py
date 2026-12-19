@@ -565,6 +565,12 @@ def validate_mesh(input_file: Path, check_normals: bool, check_watertight: bool)
             for warning in report.warnings:
                 click.echo(f"  ! {warning}")
 
+        if not report.is_valid:
+            click.echo(click.style("\nMesh is not valid:", fg="red"), err=True)
+            for error in report.errors:
+                click.echo(f"  x {error}", err=True)
+            sys.exit(1)
+
         if report.quality_score >= 80:
             click.echo(click.style("\nGood mesh quality", fg="green"))
         elif report.quality_score >= 50:
