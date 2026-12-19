@@ -40,10 +40,17 @@ def _checkout_metadata(env):
         "refs": git("for-each-ref", "--format=%(refname) %(objectname)",
                     head_ref),
     }
-    for name in ("HEAD", "index", "config", "config.worktree"):
+    for name in ("HEAD", "config", "config.worktree"):
         path = _checkout_git_path(name, env)
         # An absent optional worktree config must remain absent as well.
         metadata[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    # Compare the staged entries, not the index bytes: any `git status` or `git diff`
+    # in this checkout (another test, another worker, an editor) may rewrite the
+    # cached file times in the index without changing what is staged.
+    index = _checkout_git_path("index", env)
+    metadata["index"] = (
+        hashlib.sha256(git("ls-files", "--stage", "-z")).hexdigest() if index.exists() else None
+    )
     return metadata
 
 
