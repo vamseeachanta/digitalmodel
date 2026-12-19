@@ -435,3 +435,13 @@ def test_pr_contracts_run_with_their_slow_tests(monkeypatch, tmp_path):
     for group in result["groups"]:
         command = fast_gate.pytest_command(group, Path("j.xml"), "", "", markers=fast_gate.PR_MARKERS)
         assert (fast_gate.PR_MARKERS in command) is not bool(group.get("whole"))
+
+
+def test_a_data_file_a_manifest_pins_is_not_skipped(monkeypatch, tmp_path):
+    """No code names the file, but a manifest pins it, so its tests run (Codex review on #5298)."""
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {
+        "data/study/raw/force.dat": ["tests/scripts/test_fast_gate.py"]})
+    result = select_for(monkeypatch, tmp_path, ["data/study/raw/force.dat"])
+    assert result["skip_tests"] is False
+    assert "tests/scripts/test_fast_gate.py" in result["selected"]
