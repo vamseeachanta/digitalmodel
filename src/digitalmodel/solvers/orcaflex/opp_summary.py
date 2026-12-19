@@ -6,9 +6,8 @@ from pathlib import Path
 import warnings
 
 # Third party imports
-from loguru import logger
 import pandas as pd
-from assetutilities.common.data import SaveData
+from assetutilities.common.data import SaveData, TransformData
 
 # Reader imports
 from digitalmodel.solvers.orcaflex.opp_range_graph import OPPRangeGraph
@@ -27,7 +26,15 @@ class OPPSummary:
     def __init__(self) -> None:
         pass
 
-    def get_summary_for_file(self, cfg: dict, model_dict: dict, file_name: str) -> None:
+    def get_summary_for_file(
+        self, cfg: dict, model_dict: dict, file_name: str, not_evaluated=None
+    ) -> dict:
+        """Return one single-row DataFrame per summary group.
+
+        A column that cannot be evaluated raises. When the caller passes a list
+        as ``not_evaluated``, the cell stays blank instead and the group, column
+        and reason are appended to that list, which the caller must report.
+        """
         summary_groups = cfg["summary_settings"]["groups"]
         summary_groups_for_file = {}
         for summary_group in summary_groups:
@@ -60,7 +67,22 @@ class OPPSummary:
             df = pd.DataFrame([result_array], columns=df_columns)
 
             for summary_cfg in summary_group["Columns"]:
-                summary = self.get_summary_from_orcaflex_run(model_dict, summary_cfg)
+                try:
+                    summary = self.get_summary_from_orcaflex_run(
+                        model_dict, summary_cfg
+                    )
+                except Exception as exc:
+                    if not_evaluated is None:
+                        raise
+                    label = summary_cfg.get("Label")
+                    not_evaluated.append(
+                        {
+                            "group": summary_group_label,
+                            "column": label,
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        }
+                    )
+                    summary = {"variables": [label], "values": [None]}
                 df[summary["variables"]] = summary["values"]
 
             summary_groups_for_file.update({summary_group_label: df})
@@ -114,8 +136,13 @@ class OPPSummary:
         return summary
 
     def save_summary(self, summary, cfg):
+        """Write one CSV per group and record the files in ``cfg``.
+
+        The record is ``cfg[basename]["summary"]["groups"]``. It used to be put
+        in a copy that every caller discarded (#4951).
+        """
         if not summary:
-            return
+            return cfg
 
         csv_decimal = 6
         if "csv_decimal" in cfg.orcaflex["postprocess"]["summary"]:
@@ -145,12 +172,14 @@ class OPPSummary:
 
             summary_array.append({"data": file_name, "label": key})
 
-        updated_cfg = copy.deepcopy(cfg)
-        updated_cfg[cfg["meta"]["basename"]] = {"summary": {"groups": summary_array}}
-        return updated_cfg
+        cfg.setdefault(cfg["meta"]["basename"], {})["summary"] = {
+            "groups": summary_array
+        }
+        return cfg
 
     def process_summary_by_model_and_cfg_item(self, model_dict, cfg_item):
         RangeDF = pd.DataFrame()
+        self._check_column(cfg_item)
 
         (
             OrcFXAPIObject,
@@ -160,6 +189,8 @@ class OPPSummary:
             VariableName,
             Statistic_Type,
         ) = of_objects.get_orcaflex_objects(model_dict, cfg_item)
+        if OrcFXAPIObject is None:
+            raise KeyError(f"object {cfg_item['ObjectName']!r} is not in the model")
 
         if cfg_item["Command"] == "Range Graph":
             output = opp_rg.get_RangeGraph(
@@ -177,12 +208,9 @@ class OPPSummary:
                 model_dict, OrcFXAPIObject, TimePeriod, objectExtra, VariableName
             )
 
-            if OrcFXAPIObject is not None and output is not None:
-                output_value = self.get_additional_data(
-                    cfg_item, RangeDF, VariableName, output, Statistic_Type
-                )
-            else:
-                output_value = None
+            output_value = self.get_additional_data(
+                cfg_item, RangeDF, VariableName, output, Statistic_Type
+            )
 
         elif cfg_item["Command"] in ["Static Result", "StaticResult"]:
             output_value = self.get_StaticResult(
@@ -195,6 +223,39 @@ class OPPSummary:
             output_value = self.get_input_data(OrcFXAPIObject, VariableName)
 
         return output_value
+
+    COMMANDS = (
+        "Range Graph", "TimeHistory", "Static Result", "StaticResult", "GetData", "Get Data"
+    )
+    STATISTICS = ("Max", "Min", "Mean")
+
+    @classmethod
+    def _check_column(cls, cfg_item):
+        """Refuse a column that cannot give a value, before reading results (#4951)."""
+        command = cfg_item.get("Command")
+        if command not in cls.COMMANDS:
+            raise ValueError(
+                f"unknown Command {command!r}; supported: {', '.join(cls.COMMANDS)}"
+            )
+        if command not in ("Range Graph", "TimeHistory"):
+            return
+        statistic = cfg_item.get("Statistic_Type")
+        if statistic not in cls.STATISTICS:
+            raise ValueError(
+                f"unknown Statistic_Type {statistic!r}; "
+                f"supported: {', '.join(cls.STATISTICS)}"
+            )
+        if (
+            command == "Range Graph"
+            and cfg_item.get("Variable") == "API STD 2RD Method 1"
+            and statistic == "Mean"
+        ):
+            # Same rule as opp_range_graph: the square root of a mean is not
+            # the mean of the square roots.
+            raise ValueError(
+                "'Mean' of 'API STD 2RD Method 1' is not established; "
+                "only Max and Min are supported"
+            )
 
     def get_summary_df_columns(self, summary_group_cfg):
         if self.load_matrix is None:
@@ -216,6 +277,11 @@ class OPPSummary:
             else:
                 summary_columns.append(item["Label"])
         return summary_columns
+
+    def transform_output(self, cfg):
+        """Apply the configured transform to ``cfg["data"]`` in place."""
+        TransformData().get_transformed_data(cfg)
+        return cfg
 
     def get_additional_data(self, cfg, RangeDF, VariableName, output, Statistic_Type):
         # Initialize output_value to None to avoid UnboundLocalError
@@ -240,7 +306,8 @@ class OPPSummary:
                 output_value = output.mean()
 
         if cfg.__contains__("transform"):
-            trans_cfg = cfg["transform"]
+            # A copy: the configuration is shared by all files.
+            trans_cfg = copy.deepcopy(cfg["transform"])
             trans_cfg["data"] = output_value
             transformed_cfg = self.transform_output(trans_cfg)
             output_value = transformed_cfg["data"]
@@ -250,20 +317,10 @@ class OPPSummary:
     def get_StaticResult(
         self, model_dict, OrcFXAPIObject, VariableName, objectExtra=None
     ):
-        output = None
+        """Return the static result. A missing object or a failed read raises (#4951)."""
         if OrcFXAPIObject is None:
-            logger.warning(f"OrcFXAPIObject is None for StaticResult with VariableName: {VariableName}")
-            return output
-        
-        model_objects = of_objects.get_model_objects(model_dict["model"])
-        object_df = model_objects["object_df"]
-        if OrcFXAPIObject.name in list(object_df["ObjectName"]):
-            try:
-                output = OrcFXAPIObject.StaticResult(VariableName, objectExtra)
-            except Exception as e:
-                logger.warning(f"Error getting StaticResult for {VariableName}: {e}")
-
-        return output
+            raise KeyError(f"object for static result {VariableName!r} is not in the model")
+        return OrcFXAPIObject.StaticResult(VariableName, objectExtra)
 
     def get_input_data(self, OrcFXAPIObject, VariableName):
         if "RefCurrent" in VariableName[0]:

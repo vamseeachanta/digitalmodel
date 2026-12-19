@@ -1,8 +1,12 @@
 import os
-import argparse
 from loguru import logger
 
 from assetutilities.common.utilities import is_file_valid_func
+
+from digitalmodel.solvers.orcaflex import orcaflex_api
+
+# Through the orcaflex_api gate, so importing this module loads no binding.
+OrcFxAPI = orcaflex_api.lazy_api()
 
 
 class LoadVessel:
@@ -10,14 +14,28 @@ class LoadVessel:
         pass
 
     def router(self, cfg):
-        if cfg["orcaflex"]["preprocess"]["load_vessel"]["input_prgram"] == "aqwa":
-            self.aqwa_groups(cfg)
+        settings = cfg["orcaflex"]["preprocess"]["load_vessel"]
+        # "input_prgram" is the spelling this key has had; both are read.
+        program = settings.get("input_program", settings.get("input_prgram"))
+        if program != "aqwa":
+            # #4951: any other program used to be skipped without a message.
+            raise ValueError(
+                f"load_vessel input_program {program!r} is not supported; "
+                "only 'aqwa' is"
+            )
+        self.aqwa_groups(cfg)
 
         return cfg
 
     def aqwa_groups(self, cfg):
-        load_vessel_cfg = cfg["preprocess"].copy()
-        groups = load_vessel_cfg["load_vessel"]["groups"]
+        # The groups stand next to the other settings, or in the older
+        # top-level "preprocess" block.
+        groups = cfg["orcaflex"]["preprocess"]["load_vessel"].get("groups")
+        if groups is None:
+            older = (cfg.get("preprocess") or {}).get("load_vessel") or {}
+            groups = older.get("groups")
+        if not groups:
+            raise ValueError("load_vessel has no groups: nothing to import")
         for group in groups:
             self.aqwa_group_item(cfg, group)
 
@@ -25,10 +43,6 @@ class LoadVessel:
         """
         AQWA import on to a template with existing data
         """
-
-        parser = argparse.ArgumentParser()
-        parser.add_argument("filePath", help="AQWA results file to import.")
-        args = parser.parse_args()
 
         input_file = group["input_file"]
         output_template = group["output_template"]
@@ -38,17 +52,18 @@ class LoadVessel:
         file_is_valid, input_file = is_file_valid_func(input_file, analysis_root_folder)
 
         if not file_is_valid:
-            raise Exception(f"File not found: {file_name}")
+            raise Exception(f"File not found: {group['input_file']}")
 
         file_is_valid, output_template = is_file_valid_func(
             output_template, analysis_root_folder
         )
         if not file_is_valid:
-            raise Exception(f"Output Template for vessel import not found: {file_name}")
+            raise Exception(
+                "Output Template for vessel import not found: "
+                f"{group['output_template']}"
+            )
 
-        try:
-            import OrcFxAPI
-        except Exception:
+        if not orcaflex_api.available():
             raise RuntimeError(
                 "OrcaFlex license not available. Run on different computer"
             )
@@ -93,7 +108,6 @@ class LoadVessel:
 
         if success:
             output_file_name = os.path.join(analysis_root_folder, output_file)
-            # model.SaveData(args.filePath.replace(".lis", ".dat"))
             model.SaveData(output_file_name)
         else:
             logger.error(f"Failed to import AQWA data: {messages}")
