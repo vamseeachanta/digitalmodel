@@ -126,6 +126,10 @@ def command_run(args: argparse.Namespace) -> int:
 def node(case: ET.Element) -> tuple[str, str]:
     """File and node ID, without parameters, of a JUnit (xunit1) case."""
     name = case.get("file") or ""
+    if name and not name.startswith("tests/"):  # a Hypothesis state machine reports the library's file
+        words = (case.get("classname") or "").split(".")
+        paths = ("/".join(words[:end]) + ".py" for end in range(len(words), 0, -1))
+        name = next((path for path in paths if (ROOT / path).is_file()), "")
     module = name.removesuffix(".py").replace("/", ".")
     inner = (case.get("classname") or "").removeprefix(module).strip(".")
     parts = [name, *[part for part in inner.split(".") if part], (case.get("name") or "").split("[", 1)[0]]

@@ -21,7 +21,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: [self-hosted, spark]
+    # GitHub-hosted: the build needs no local data or licence, and the spark runners it
+    # was pinned to are offline, so deploys queued without end.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
 
@@ -50,7 +53,8 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: [self-hosted, spark]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

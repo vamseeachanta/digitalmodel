@@ -422,6 +422,7 @@ def dnv_f101_combined_loading(
         NotImplementedError: always — the H1 factor is not available.
     """
     # Pure-pressure base is real and verifiable; H1 is what is missing.
+    # Only the unfactored capacity is used; the usage factor does not enter.
     base = dnv_f101_single_defect(D, t, d, L, smts_psi)
     raise NotImplementedError(
         "DNV-RP-F101 Sec. 3.7.4 combined-loading factor H1 is not implemented: "
