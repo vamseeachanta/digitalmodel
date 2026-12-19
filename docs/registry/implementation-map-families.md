@@ -12,6 +12,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | --- | --- | --- |
 | 1 | 2026-10-23 | Six source inventories and lookup examples were added so reviews can cite existing methods and their limits. |
 | 2 | 2026-12-02 | The HEC-18 calculation was added to the scour lookup, and its source evidence and unresolved candidates were refreshed. |
+| 3 | 2026-12-19 | Source lines and digests for the drift, extreme-statistics and geotechnics families were refreshed at revision `bb41176db`, and two new matching names were recorded for classification. No member was added or removed. |
 
 ## Scope and method
 
@@ -53,7 +54,7 @@ A full regeneration can rebuild groups across all families.
 | `geotechnics` | 22 | Piles, anchors, mudmat bearing, liquefaction and configuration routes; a slope-analysis delegate is identified. Soil parameters, empirical factors and compliance are NOT_EVALUATED. |
 | `scour` | 6 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
 
-The inventory adds 60 members; 28 additional matching names require classification
+The inventory adds 60 members; 30 additional matching names require classification
 within the bounded source lists. These counts follow explicit member and
 candidate rows, without extrapolating to other repository folders.
 
