@@ -16,8 +16,10 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
-# Seawater properties (15°C)
-RHO_SW = 1025.0  # kg/m³
+from digitalmodel.naval_architecture._checks import positive
+from digitalmodel.naval_architecture.reference_constants import (
+    RHO_SEAWATER_KG_M3 as RHO_SW,
+)
 
 
 @dataclass(frozen=True)
@@ -285,6 +287,25 @@ def prismatic_coefficient(cb: float, cm: float) -> float:
     if cm <= 0:
         raise ValueError("Midship coefficient must be positive")
     return cb / cm
+
+
+def vertical_prismatic_coefficient(cb: float, cwp: float) -> float:
+    """Cvp = displaced volume / (waterplane area × mean draft).
+
+    PNA Vol. I, Ship Geometry, p. 19 (e). Both coefficients must refer
+    to the same waterline, length and breadth.
+    """
+    positive(cb=cb, cwp=cwp)
+    return cb / cwp
+
+
+def volumetric_coefficient(displacement_m3: float, lwl_m: float) -> float:
+    """Dimensionless displacement / (L/10)³, PNA Vol. I, p. 19 (f).
+
+    Use waterline length as in the other hull-form coefficients.
+    """
+    positive(displacement_m3=displacement_m3, lwl_m=lwl_m)
+    return displacement_m3 / (lwl_m / 10.0) ** 3
 
 
 def midship_coefficient(
