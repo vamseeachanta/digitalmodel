@@ -9,11 +9,10 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-import warnings
 from datetime import datetime
 from typing import Optional, Dict, List, Union
 
-warnings.filterwarnings('ignore')
+from .report_generator import configuration_label
 
 # Set style for better visualizations
 try:
@@ -113,9 +112,9 @@ class MooringComparativeAnalysis:
                 'avg_tension_diff_percent': df['tension_diff_percent'].mean() if 'tension_diff_percent' in df.columns else None,
                 'max_tension_diff_percent': df['tension_diff_percent'].max() if 'tension_diff_percent' in df.columns else None,
                 'converged_lines': len(df[df['tension_diff_percent'].abs() < 10]) if 'tension_diff_percent' in df.columns else None,
-                'total_force_x': df['end_Gx_force'].sum() if 'end_Gx_force' in df.columns else None,
-                'total_force_y': df['end_Gy_force'].sum() if 'end_Gy_force' in df.columns else None,
-                'total_force_z': df['end_Gz_force'].sum() if 'end_Gz_force' in df.columns else None,
+                'total_force_x': df['end_Gx_force'].sum(min_count=1) if 'end_Gx_force' in df.columns else None,
+                'total_force_y': df['end_Gy_force'].sum(min_count=1) if 'end_Gy_force' in df.columns else None,
+                'total_force_z': df['end_Gz_force'].sum(min_count=1) if 'end_Gz_force' in df.columns else None,
             }
             pretension_data.append(stats)
             
@@ -237,7 +236,7 @@ class MooringComparativeAnalysis:
                         'configuration': config_name,
                         'file': file.name,
                         'num_fenders': len(df),
-                        'total_compression_force': df['current_fender_force'].sum() if 'current_fender_force' in df.columns else None,
+                        'total_compression_force': df['current_fender_force'].sum(min_count=1) if 'current_fender_force' in df.columns else None,
                         'max_fender_force': df['current_fender_force'].max() if 'current_fender_force' in df.columns else None,
                         'avg_fender_force': df['current_fender_force'].mean() if 'current_fender_force' in df.columns else None,
                         'max_compression': df['current_compression'].max() if 'current_compression' in df.columns else None,
@@ -302,7 +301,7 @@ class MooringComparativeAnalysis:
         df = self.analysis_results['stiffness']
         
         # Extract configuration labels
-        df['config_label'] = df['configuration'].apply(lambda x: 'PB' if 'pb' in x.lower() else 'SB')
+        df['config_label'] = df['configuration'].apply(configuration_label)
         
         # Plot directional stiffness
         ax = axes[0, 0]
@@ -374,7 +373,7 @@ class MooringComparativeAnalysis:
             
         fig, axes = plt.subplots(2, 2, figsize=(15, 12))
         df = self.analysis_results['pretension']
-        df['config_label'] = df['configuration'].apply(lambda x: 'PB' if 'pb' in x.lower() else 'SB')
+        df['config_label'] = df['configuration'].apply(configuration_label)
         
         # Plot tension comparison
         ax = axes[0, 0]
@@ -457,7 +456,7 @@ class MooringComparativeAnalysis:
         ax = axes[0, 0]
         for config in group_stats['configuration'].unique():
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             ax.bar(config_data['line_group'], config_data['k_axial'], alpha=0.7, label=config_label)
         ax.set_xlabel('Line Group')
         ax.set_ylabel('Axial Stiffness (kN/m)')
@@ -469,7 +468,7 @@ class MooringComparativeAnalysis:
         ax = axes[0, 1]
         for config in group_stats['configuration'].unique():
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             ax.bar(config_data['line_group'], config_data['force_magnitude'], alpha=0.7, label=config_label)
         ax.set_xlabel('Line Group')
         ax.set_ylabel('Force Magnitude (kN)')
@@ -485,7 +484,7 @@ class MooringComparativeAnalysis:
         
         for i, config in enumerate(group_stats['configuration'].unique()):
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             offset = (i - 0.5) * width
             ax.bar(x + offset, config_data['k_x'].abs(), width, label=f'{config_label} - X', alpha=0.7)
         
@@ -501,7 +500,7 @@ class MooringComparativeAnalysis:
         ax = axes[1, 1]
         for i, config in enumerate(group_stats['configuration'].unique()):
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             offset = (i - 0.5) * width
             ax.bar(x + offset, config_data['k_y'], width, label=f'{config_label} - Y', alpha=0.7)
         
