@@ -36,7 +36,11 @@ Comprehensive mooring system design and analysis for offshore floating structure
   - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
-  - Wave drift forces (Newman approximation)
+  - Mean wave drift force `rho g Hs² B R² / 16` for a long-crested irregular sea on a
+    wall-sided body, with the reflection coefficient `R` an input (`wave_drift_reflection`,
+    default 1.0 = full-reflection bound; Faltinsen 1990, Ch. 5). Before #4864 the tool used
+    `0.5 rho g Hs² B`, 8 times this bound. A diffraction drift coefficient is needed for
+    any value below the bound.
   - Current forces (drag-based)
   - Wind forces (API/OCIMF methods)
 
