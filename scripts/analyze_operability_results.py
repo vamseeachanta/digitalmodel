@@ -18,7 +18,7 @@ if sys.platform == 'win32':
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from digitalmodel.orcaflex.operability_analysis import OperabilityAnalyzer
+from digitalmodel.solvers.orcaflex.operability_analysis import OperabilityAnalyzer
 
 
 def load_project_config(config_path: Path) -> dict:
@@ -229,16 +229,12 @@ def main():
     print(f"   Mean tension: {results['max_tension'].mean():.1f} kN")
     print(f"   Intact limit: {params['mbl']/params['sf_intact']:.1f} kN")
 
-    max_utilization = results['max_tension'].max() / (params['mbl']/params['sf_intact'])
-    status_emoji = "✅" if max_utilization < 1.0 else "❌"
-    print(f"   Max utilization: {max_utilization:.3f} {status_emoji}")
-
-    if max_utilization > 1.0:
-        print(f"\n⚠️  WARNING: Maximum utilization exceeds 1.0 - design may not meet safety criteria!")
-    elif max_utilization > 0.9:
-        print(f"\n⚠️  CAUTION: Maximum utilization > 0.9 - approaching design limit")
-    else:
-        print(f"\n✅ PASS: All headings meet design criteria")
+    governing = analyzer.generate_critical_headings_report(
+        results, params['mbl'], params['sf_intact'], top_n=1, sf_damaged=params['sf_damaged']
+    ).iloc[0]
+    print(f"   Damaged limit: {params['mbl']/params['sf_damaged']:.1f} kN")
+    print(f"   Governing heading: {governing['heading']:.0f}°, "
+          f"utilization {governing['utilization_ratio']:.3f}, {governing['status']}")
 
     return 0
 

@@ -91,18 +91,19 @@ class TestF201WorkedExample:
             DesignFactors(safety_class=SafetyClass.MEDIUM),
         )
 
-        t1 = (0.0214 - 0.001) * (1 - 0.125)
+        # t1 = t (1 - f) - c (#4276 item 2): .0214 * .875 - .001 = .017725 m.
+        t1 = 0.0214 * (1 - 0.125) - 0.001
         D = 0.27305
         f_cb = min(448e6 * 0.96, 531e6 * 0.96 / 1.15)
         exp_pb = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
         exp_pbd = exp_pb / (1.15 * 1.138)
 
-        assert d["t1"] == pytest.approx(0.017850, rel=1e-6)
+        assert d["t1"] == pytest.approx(0.017725, rel=1e-6)
         assert d["f_cb"] == pytest.approx(f_cb, rel=1e-9)
         assert d["p_b"] == pytest.approx(exp_pb, rel=1e-9)
         assert d["p_b_design"] == pytest.approx(exp_pbd, rel=1e-9)
-        # hand-verified utilisation
-        assert util == pytest.approx(0.3391, abs=1e-4)
+        # hand-verified utilisation: 18 MPa / (68.951 MPa / (1.15 * 1.138))
+        assert util == pytest.approx(0.3416, abs=1e-4)
 
     def test_within_limit_pipe_passes(self):
         analyzer = WallThicknessAnalyzer(

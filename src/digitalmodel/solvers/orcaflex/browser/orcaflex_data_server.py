@@ -18,11 +18,36 @@ import multiprocessing
 import time
 
 app = Flask(__name__)
-CORS(app)  # Enable CORS for all routes
+
+# Cross-origin requests are accepted only from pages served by this machine
+# (#4957: CORS used to be open to every origin).
+LOCAL_ORIGINS = [r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$"]
+CORS(app, origins=LOCAL_ORIGINS)
 
 # Base directories for OrcaFlex data
 PARENT_DIR = r"<project-root>"  # Parent directory with .dat files
 BASE_DIR = r"<project-root>"  # CSV output directory
+
+
+
+def _resolve_subfolder(subfolder):
+    """Absolute path of ``subfolder`` if it lies inside BASE_DIR, else None.
+
+    #4957: the requested folder used to be joined to BASE_DIR unchecked, so
+    '../other' or an absolute path served CSV files from anywhere.
+    """
+    if not subfolder:
+        return None
+    base = os.path.realpath(BASE_DIR)
+    candidate = os.path.realpath(os.path.join(base, subfolder))
+    if candidate != base and not candidate.startswith(base + os.sep):
+        return None
+    return candidate
+
+
+def _outside_data_dir(subfolder):
+    return jsonify({'error': f'Folder is outside the data directory: {subfolder}'}), 403
+
 
 # Initialize Excel reader
 excel_reader = ExcelCollationReader(PARENT_DIR)
@@ -85,9 +110,11 @@ def get_subfolders():
 def get_files(subfolder):
     """Get list of CSV files in a subfolder and extract available parameters"""
     try:
-        folder_path = os.path.join(BASE_DIR, subfolder)
+        folder_path = _resolve_subfolder(subfolder)
+        if folder_path is None:
+            return _outside_data_dir(subfolder)
         if not os.path.exists(folder_path):
-            return jsonify({'error': f'Subfolder not found: {folder_path}'}), 404
+            return jsonify({'error': f'Subfolder not found: {subfolder}'}), 404
         
         # Get all CSV files
         csv_files = glob.glob(os.path.join(folder_path, "*.csv"))
@@ -194,7 +221,9 @@ def load_csv():
         if not all([subfolder]):
             return jsonify({'error': 'Missing required parameters'}), 400
         
-        folder_path = os.path.join(BASE_DIR, subfolder)
+        folder_path = _resolve_subfolder(subfolder)
+        if folder_path is None:
+            return _outside_data_dir(subfolder)
         
         # Find matching CSV file
         csv_files = glob.glob(os.path.join(folder_path, "*.csv"))
@@ -224,12 +253,9 @@ def load_csv():
                 break
         
         if not matching_file:
-            # Try to find any CSV file in the folder as fallback
-            if csv_files:
-                matching_file = csv_files[0]
-                print(f"Warning: No exact match found, using {matching_file}")
-            else:
-                return jsonify({'error': 'No matching CSV file found'}), 404
+            # #4957: no fallback to the first CSV in the folder; showing a
+            # file that does not match the request presents the wrong case.
+            return jsonify({'error': 'No matching CSV file found for the requested case'}), 404
         
         # Read CSV file
         df = pd.read_csv(matching_file)
@@ -300,7 +326,9 @@ def get_data():
         if not subfolder:
             return jsonify({'error': 'Missing subfolder parameter'}), 400
         
-        folder_path = os.path.join(BASE_DIR, subfolder)
+        folder_path = _resolve_subfolder(subfolder)
+        if folder_path is None:
+            return _outside_data_dir(subfolder)
         if not os.path.exists(folder_path):
             return jsonify({'error': f'Folder not found: {subfolder}'}), 404
         
@@ -367,13 +395,9 @@ def get_data():
                 best_score = score
                 matching_file = csv_file
         
-        if not matching_file and csv_files:
-            # Fallback to first CSV file
-            matching_file = csv_files[0]
-            print(f"Warning: No good match found, using {os.path.basename(matching_file)}")
-        
+        # #4957: no fallback to the first CSV in the folder.
         if not matching_file:
-            return jsonify({'error': 'No CSV files found in folder'}), 404
+            return jsonify({'error': 'No matching CSV file found for the requested case'}), 404
         
         # Read CSV file
         df = pd.read_csv(matching_file)
@@ -785,7 +809,9 @@ def get_max_strut_force_config():
         if not subfolder:
             return jsonify({'error': 'Missing subfolder parameter'}), 400
         
-        folder_path = os.path.join(BASE_DIR, subfolder)
+        folder_path = _resolve_subfolder(subfolder)
+        if folder_path is None:
+            return _outside_data_dir(subfolder)
         if not os.path.exists(folder_path):
             return jsonify({'error': f'Folder not found: {subfolder}'}), 404
         

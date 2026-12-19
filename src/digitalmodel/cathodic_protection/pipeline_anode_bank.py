@@ -7,7 +7,7 @@ from typing import Any
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import F103Edition, normalize_f103_edition
-from digitalmodel.cathodic_protection.anode_sizing import depleted_equivalent_radius
+from digitalmodel.cathodic_protection.anode_sizing import AnodeType, final_anode_geometry
 from digitalmodel.cathodic_protection.b401_tables import AnodeEnvironment, AnodeMaterial
 from digitalmodel.cathodic_protection._pipeline_anode_bank_models import (
     AnodeBankDesignInput, AnodeBankDesignResult, BankAnodeInput, BankInput,
@@ -94,11 +94,15 @@ def _structure(value: StructureDemandInput) -> PhaseValues:
 def _resistance(anode: BankAnodeInput, count: int) -> ResistanceResult:
     fresh = kernel.equivalent_radius_from_mass(anode.net_mass_kg, anode.length_m,
                                                anode.density_kg_m3)
-    final = depleted_equivalent_radius(anode.net_mass_kg, anode.length_m,
-                                       anode.utilisation_factor, anode.density_kg_m3)
+    # End of life, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.4: the depleted
+    # stand-off anode is a 0.9 L cylinder of the remaining alloy volume.
+    final = final_anode_geometry(AnodeType.STAND_OFF, anode.length_m, fresh,
+                                 anode.net_mass_kg, anode.utilisation_factor,
+                                 anode.density_kg_m3)
     individual = [kernel.slender_standoff(anode.electrolyte_resistivity_ohm_m,
-                                          anode.length_m, radius)
-                  for radius in (fresh, final)]
+                                          length, radius)
+                  for length, radius in ((anode.length_m, fresh),
+                                         (final.length_m, final.radius_m))]
     parallel = [kernel.parallel_resistance([value] * count) for value in individual]
     total = [anode.interaction_factor * value + anode.cable_resistance_ohm
              for value in parallel]

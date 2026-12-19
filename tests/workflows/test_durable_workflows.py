@@ -334,9 +334,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["code"] == ("DNV-ST-F201" if f201 else "API-STD-2RD")
         assert len(result["cases"]) == 4
         assert result["governing_case"] == "survival_1000yr"
-        assert result["governing_check"] == "combined"
+        # F201 survival containment, t1 = 0.022225 x 0.875 - 0.003 = 0.016447 m
+        # (#4277 item 2); f_cb = min(0.96 x 552, 0.96 x 621 / 1.15) = 518.4 MPa;
+        # p_b = 2 t1/(D - t1) x 2/sqrt(3) x f_cb = 38.0887 MPa;
+        # u = 26 MPa / (38.0887 / (1.15 x 1.138)) = 0.89334, above combined 0.87458.
+        assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8745815315359612 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(
@@ -1297,7 +1301,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # w=2.0601 kN/m; T=343.153 kN, MBL=12200 kN, DAF=1.
         assert summary["min_safety_factor"] == pytest.approx(35.55)
         assert summary["max_utilization"] == pytest.approx(0.028)
-        assert result["environmental_loads"]["total_force"] == pytest.approx(2280.94225)
+        # Hand calculation, all loads at 0 deg (Hs=3 m, B=42 m, L=250 m, T=16 m):
+        # drift 1.025*9.81*3^2*42/16 = 237.55528 kN (full-reflection bound, #5009),
+        # current 0.5*1.025*250*16*0.3^2 = 184.5 kN,
+        # wind 0.5*0.001225*5000*8^2 = 196.0 kN; total 618.05528 kN.
+        assert result["environmental_loads"]["total_force"] == pytest.approx(618.05528125)
 
         summary_path = Path(cfg["outputs"]["summary_json"])
         # FPSOMooringWorkflow writes output.summary_json relative to the cwd.
@@ -1642,17 +1650,23 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["gz_at_30_m"] == pytest.approx(0.945)
         assert result["angle_of_max_gz_deg"] == pytest.approx(50.0)
         assert result["sinkage_m"] == pytest.approx(0.2125)
-        assert result["flooded_gm_m"] == pytest.approx(1.0)
+        assert result["flooded_gm_m"] == pytest.approx(0.9875)  # 1.5 - 5000 * 1.025 / 10000
     elif workflow["id"] == "platform-stability":
         result = cfg["naval_arch"]["platform_stability"]["result"]
         assert cfg["naval_arch"]["calculation"] == "platform_stability"
         assert result["platform_type"] == "fpso"
         assert result["intact"] is True
-        assert result["gm_m"] == pytest.approx(2.784602183)
-        assert result["gz_at_30deg"] == pytest.approx(1.392301092)
-        assert result["area_0_to_30"] == pytest.approx(0.372829168)
-        assert result["area_0_to_40"] == pytest.approx(0.651059664)
-        assert result["wind_heel_angle_deg"] == pytest.approx(0.655465685)
+        # GM = KB + I_wp rho / displacement - KG = 10 + 3125000 * 1.025 / 200000 - 8
+        gm = 18.015625
+        assert result["gm_m"] == pytest.approx(gm)
+        assert result["gz_at_30deg"] == pytest.approx(gm * 0.5)
+        # GZ = GM sin(heel): the trapezoidal areas per metre of GM at 5 deg steps
+        assert result["area_0_to_30"] == pytest.approx(gm * 0.133889563, rel=1e-6)
+        assert result["area_0_to_40"] == pytest.approx(gm * 0.233807065, rel=1e-6)
+        # sin(heel) = 0.5 kPa * 5000 m2 * 25 m / (200000 t * 9.81 * GM)
+        assert result["wind_heel_angle_deg"] == pytest.approx(
+            math.degrees(math.asin(62500.0 / (200000.0 * 9.81 * gm)))
+        )
         assert result["wind_criterion_ok"] is True
     elif workflow["id"] == "hull-resistance":
         result = cfg["naval_arch"]["hull_resistance"]["result"]
@@ -1695,9 +1709,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert full["rudder_angle_deg"] == pytest.approx(35.0)
         assert full["F_surge_N"] == pytest.approx(-23199.667135705)
         assert full["F_sway_N"] == pytest.approx(-73579.943704159)
-        assert full["F_yaw_Nm"] == pytest.approx(-3678997.185207926)
-        # F_yaw == F_sway * lever arm (x_R = 50 m) for the vertical rudder
-        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * 50.0)
+        assert full["F_yaw_Nm"] == pytest.approx(3678997.185207926)
+        # F_yaw == -x_R * F_sway for a rudder 50 m aft of the CG
+        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * -50.0)
 
         # Force magnitude grows monotonically with rudder deflection.
         sway_mag = [abs(row["F_sway_N"]) for row in rows]
@@ -1792,18 +1806,19 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             assert resolve_wiki_path(citation["wiki_path"]) == REPO_ROOT / "knowledge" / citation["wiki_path"]
     elif workflow["id"] == "lifting-lug-design":
         block = cfg["lifting_lug"]
-        # P = static * DAF * skew = 420 * 2.0 * 1.1
-        assert block["design_load_kN"] == pytest.approx(924.0)
+        # P = static * DAF * skew * consequence = 420 * 2.0 * 1.1 * 1.3
+        assert block["design_load_kN"] == pytest.approx(1201.2)
         checks = {c["name"]: c for c in block["checks"]}
         assert set(checks) == {"pin_bearing", "net_tension", "shear_tearout"}
         # shear tear-out governs (0.40 Fy allowable) and fails
         assert block["governing_check"] == "shear_tearout"
         assert checks["shear_tearout"]["utilization"] == pytest.approx(
-            1.16197183, rel=1e-6
+            1.51056338, rel=1e-6
         )
-        assert checks["shear_tearout"]["passes"] is False
-        assert bool(checks["pin_bearing"]["passes"]) is True
-        assert bool(checks["net_tension"]["passes"]) is True
+        # 400.4 / 319.5 and 214.5 / 213.0 MPa
+        assert checks["pin_bearing"]["utilization"] == pytest.approx(1.25320814)
+        assert checks["net_tension"]["utilization"] == pytest.approx(1.00704225)
+        assert not any(check["passes"] for check in checks.values())
         # shear demand equals tension demand (same area), lower allowable
         assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(
             checks["net_tension"]["demand_mpa"]
@@ -1842,7 +1857,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["weather_window"]["result"]
         # 56 steps x 3 h = 168 h record; 41 steps below the 2.0 m limit
         assert result["record_hours"] == pytest.approx(168.0)
-        assert result["workability_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        # calm hours count every below-limit step; workability counts only
+        # hours in windows of at least 48 h, and no window is that long
+        assert result["calm_hours_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        assert result["workability_pct"] == pytest.approx(0.0)
         # four windows: 36, 30, 24, 33 h -> longest 36 h, mean 30.8 h
         assert result["longest_window_hours"] == pytest.approx(36.0)
         assert result["num_windows"] == 4
@@ -1851,8 +1869,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["num_viable_windows"] == 0
         assert result["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
-        # workability (73%) clears the 50% requirement -> the fail is window-fit
-        assert result["workability_pct"] >= result["required_workability_pct"]
+        # calm hours (73%) clear the 50% requirement, but the target is judged
+        # on usable-window workability (0%), which fails it as well
+        assert result["calm_hours_pct"] >= result["required_workability_pct"]
+        assert result["workability_pct"] < result["required_workability_pct"]
     elif workflow["id"] == "esp-pump-hydraulics":
         result = cfg["esp_pump_hydraulics"]["result"]
         # TDH = net lift + friction + discharge head
@@ -2058,7 +2078,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             ),
         ]
     elif workflow["id"] == "api579-dent-screen":
-        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.04028750840314319)
+        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.06783176356360013)
     elif workflow["id"] == "riser-joint-ffs":
         result = cfg["riser_joint_ffs"]
         assert len(result["scans"]) == len(result["placements"]) == 4
@@ -2696,8 +2716,10 @@ def test_weather_window_persistence_and_fit_closed_form():
     res = assess_weather_window(
         series, hs_limit=limit, required_duration_hours=9.0, time_step_hours=dt
     )
-    # workability = 5 below-limit steps / 7 total
-    assert res["workability_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    # calm hours = 5 below-limit steps / 7 total; workability counts only the
+    # 9 h window that meets the 9 h requirement = 3 steps / 7 total
+    assert res["calm_hours_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    assert res["workability_pct"] == pytest.approx(100.0 * 3.0 / 7.0)
     assert res["longest_window_hours"] == pytest.approx(9.0)
     assert res["num_viable_windows"] == 1  # only the 9 h window meets 9 h
     assert res["operation_fits_window"] is True
@@ -2759,7 +2781,7 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
 
 @pytest.mark.parametrize("workflow_id,basename,metric,expected", [
     ("api579-pitting-screen", "api579_pitting_screen", "rsf", 0.9569915955570703),
-    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.04028750840314319),
+    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.06783176356360013),
 ])
 def test_pitting_dent_screen_reports(workflow_id, basename, metric, expected, tmp_path):
     """Wave 1 formula anchors and persisted offline report readback (#2182)."""
@@ -2805,7 +2827,11 @@ def test_riser_joint_ffs_grid(riser_joint_report_run, grid_name, min_mm, depth_f
     assert scan["measured_min_wt_in"] == pytest.approx(min_mm / 25.4, abs=1e-12)
     placement = next(p for p in result["placements"] if p["scan"] == grid_name)
     assert placement["acceptable_depth_ft"] == pytest.approx(depth_ft, abs=0.05)
-    assert placement["verdict"] == verdict
+    # Issue 3279 (A61): grids with unmeasured cells keep the measured-stations
+    # verdict separately; an affirmative verdict is reported NOT_EVALUATED.
+    assert placement.get("measured_stations_verdict", placement["verdict"]) == verdict
+    if verdict != "REPAIR":
+        assert placement["verdict"] == "NOT_EVALUATED"
     assert len(result["joint_governing"]) == 3
     assert set(scan["envelopes"]) == {"b31g", "modified_b31g", "dnv_f101", "bs7910_option1_fad"}
     for envelope in scan["envelopes"].values():

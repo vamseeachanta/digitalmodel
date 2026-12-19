@@ -193,7 +193,15 @@ API RP 16Q, 1st Ed. 1993, §3.3). `minimum_top_tension_16q`
 applies the tensioner-system factor N/(Rf·(N−n)) and fleet-angle allowance to
 a minimum slip-ring tension; `check_rig_capability` evaluates the demand
 against a `rig_riser_interface` row (wireline rigs count wires, direct-acting
-count units; missing data → INSUFFICIENT_DATA, never guessed). The in-context
+count units; missing data → INSUFFICIENT_DATA, never guessed). The row's
+`tensioner_capacity_basis` (#4866) states whether `tensioner_capacity_kips`
+is one unit's rating (`per_unit`: surviving units × capacity) or the whole
+system's (`system`: capacity × surviving/installed units, equal units
+assumed); `unconfirmed` or an empty basis also gives INSUFFICIENT_DATA. The
+sixth-generation drillship row is `unconfirmed` because the registry
+summaries disagree on its basis; the three semisub rows are `per_unit`. The
+loader rejects a capacity without a basis, a basis without a capacity and
+any other basis value. The in-context
 golden asserts the chain against the RSU-0007 calc contract (machine-readable
 YAML on the private registry page — keys public, values wiki-side; tolerance
 abs ≤ 0.5 t / rel ≤ 0.15%, an order of magnitude tighter than any
@@ -226,6 +234,21 @@ Criteria are fail-closed cited getters: flex-joint angle limits (mean 2° / max
 margin and moonpool clearance are **uncited project defaults** (no public
 standards provision identified — the Barlow / top-tension-SF precedent). No new
 public data columns, so the leak surface is unchanged.
+
+**Moonpool clearance (#4862).** The riser top hangs from the upper flex joint
+and moves with the vessel, so the vessel offset from the well is not the
+riser's displacement inside the moonpool. The check computes the lateral riser
+displacement at the hull bottom as `drop × tan(θ_upper + θ_RAO)`, where `drop`
+is `RigEnvelopeLimits.ufj_to_hull_bottom_m` (vertical distance from the upper
+flex joint down to the hull bottom), `θ_upper` is the static upper flex-joint
+angle of the beam-column solution and `θ_RAO` is the seastate angle term used by
+the maximum-angle check. Utilisation is that displacement over
+`moonpool_half_min_m − 0.5 m` (the uncited margin; the riser radius is not
+added). The drop is rig geometry with no default and no column in the public
+rig table: without it the moonpool limit is inactive (NaN) even when the
+moonpool size is known. Before this change the check used the vessel offset
+itself and governed 13,123 of the 15,240 fleet cases with moonpool data
+(`docs/domains/riser/fleet-brute-force-2026-12.md`).
 
 **C2 (#1345, #1281b) — wellhead/conductor moment + flex-joint hardware rating.**
 `drilling_riser/conductor_response.py` models the conductor below the mudline as

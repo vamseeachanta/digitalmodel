@@ -164,13 +164,24 @@ def stackup(p):
                   top_tension_kn=b["top_kn"], bottom_tension_kn=b["bottom_kn"])
 
 
+def _one_failed_rating_n(row):
+    """Hand rating with one unit failed (N), following the row's capacity basis (#4866)."""
+    n, capacity = row.n_tensioners, row.tensioner_capacity_kips
+    if row.tensioner_capacity_basis == "per_unit":
+        return (n - 1) * capacity * KIP_N
+    if row.tensioner_capacity_basis == "system":
+        return capacity * (n - 1) / n * KIP_N
+    raise Missing(f"rig row {row.rig_ref!r} tensioner capacity basis is "
+                  f"{row.tensioner_capacity_basis or 'not stated'}")
+
+
 def tensioner_capability(p):
     b, spec = drilling_basis(p), study()["drilling"]
     row = database().rig(spec["tensioner_class"][p["host_type"]]["rig_ref"])
     check = check_rig_capability(b["top_kn"], row, n_fail=spec["tensioners_failed"]["value"])
     if check.utilization is None:
         raise Missing(check.reason)
-    hand = b["top_kn"] * 1000 / ((row.n_tensioners - 1) * row.tensioner_capacity_kips * KIP_N)
+    hand = b["top_kn"] * 1000 / _one_failed_rating_n(row)
     return result(verdict(check.utilization), f"class row {row.rig_ref}, one unit failed", check.utilization,
                   relative(check.utilization, hand), system_capacity_kn=check.capacity_kn)
 
@@ -653,7 +664,7 @@ def run_workover(p):
 
     def rating():
         row = database().rig(study()["drilling"]["tensioner_class"][p["host_type"]]["rig_ref"])
-        rated = (row.n_tensioners - 1) * row.tensioner_capacity_kips * KIP_N
+        rated = _one_failed_rating_n(row)
         return result("pass", f"class row {row.rig_ref}, one unit failed",
                       spec(tension, rated).tensioners.total_vertical_tension_n / rated)
 

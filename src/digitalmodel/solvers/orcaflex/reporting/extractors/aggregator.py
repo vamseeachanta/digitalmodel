@@ -25,6 +25,7 @@ from .results_extractor import extract_static_results, extract_dynamic_results
 from .materials_extractor import extract_materials_for_lines
 from .boundary_conditions_extractor import extract_boundary_conditions
 from .loads_extractor import extract_loads
+from .model_units import model_units
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +128,11 @@ def extract_mesh_all_lines(lines: list) -> MeshData:
             # A line has one ratio fewer than segments.
             ratio_arcs.extend(seg.arc_length_m for seg, _ in zip(line_segments, ratios))
             offset += sum(s.length_m for s in md.segments)
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Mesh of line %s left out of the report: %s",
+                _safe_attr(line, "Name") or "unknown", exc,
+            )
             continue
 
     if not all_segments:
@@ -258,11 +263,16 @@ def _extract_static_results_all(lines: list, primary_line: object) -> StaticResu
             te_a = line.StaticResult("Effective Tension", ofx.oeArcLength(arc_lengths[0]))
             te_b = line.StaticResult("Effective Tension", ofx.oeArcLength(arc_lengths[-1]))
             per_line[name] = {"End A": te_a, "End B": te_b}
-        except Exception:
+        except Exception as exc:
+            logger.warning("End tensions of line %s left out of the report: %s", name, exc)
             continue
 
     if per_line:
         base.per_line_tensions = per_line
+    if base.force_units is None:
+        units = model_units(_safe_attr(primary_line, "model"))
+        base.force_units = units["force"]
+        base.length_units = units["length"]
 
     return base
 
@@ -271,6 +281,7 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
     """Build DynamicResultsData aggregating envelopes from all lines."""
     envelopes = []
     ramp = _safe_attr(_safe_attr(model, "general"), "RampDuration") or 0.0
+    units = model_units(model)
 
     for line in lines:
         line_name = _safe_attr(line, "Name") or "Line"
@@ -284,9 +295,13 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
                 arc_length=arc_lengths,
                 max_values=list(rg_te.Max),
                 min_values=list(rg_te.Min),
-                units="kN",
+                units=units["force"],
+                length_units=units["length"],
             ))
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Tension envelope of line %s left out of the report: %s", line_name, exc
+            )
             continue
 
     return DynamicResultsData(

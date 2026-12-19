@@ -46,7 +46,13 @@ def test_rebuild_and_every_worked_value(tmp_path):
     assert data["inputs"] == inputs
     cfg["vessel_seakeeping"]["output_dir"] = str(tmp_path / "independent")
     result = router(cfg)["vessel_seakeeping"]
+    # The report keeps the workflow's full summary key set, bounds included.
     assert data["summary"] == result["dofs"]
+    # The worked example is fully evaluated: both operability bounds agree.
+    for dof in result["dofs"]:
+        assert dof["operability_upper_pct"] == dof["operability_pct"]
+        assert dof["not_evaluated_pct"] == 0.0
+        assert dof["status"] == ("pass" if dof["passes"] else "fail")
     assert data["status"] == result["screening_status"]
     with Path(result["results_csv"]).open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
@@ -104,11 +110,19 @@ def test_worked_values_match_independent_hand_calculation(tmp_path):
         assert amplitude == pytest.approx(
             reference["significant_amplitude"], rel=1e-10, abs=1e-12,
         )
+        # The worked example is fully evaluated: every sea state has a verdict.
+        assert row.pop("not_evaluated_reason") == ""
         assert row == {
             key: value for key, value in reference.items()
             if key != "significant_amplitude"
         }
-    assert actual["summary"] == expected["summary"]
+    # Fully evaluated, so both operability bounds equal the hand value.
+    assert actual["summary"] == [
+        {**summary, "operability_upper_pct": summary["operability_pct"],
+         "not_evaluated_pct": 0.0, "not_evaluated_reason": "",
+         "status": "pass" if summary["passes"] else "fail"}
+        for summary in expected["summary"]
+    ]
     assert actual["status"] == expected["status"]
 
 
