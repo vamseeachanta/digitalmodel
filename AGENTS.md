@@ -1,7 +1,7 @@
 ---
 purpose: Engineering digital twin — asset integrity, cathodic protection, GIS, hydrodynamics, field development
 entry_points: [src/digitalmodel/engine.py, src/digitalmodel/asset_integrity/, src/digitalmodel/cathodic_protection/]
-test_command: uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest
+test_command: uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest
 depends_on: [assetutilities]
 maturity: beta
 ---
@@ -23,6 +23,9 @@ The work reaches users as MCP tools (the website's `mcp-server/tools` ports thes
 
 ## Fast check (run before every pull request)
 `make fast-check` selects the tests of the modules changed against `origin/main` plus the smoke set, and runs them as the required PR gate does. It finishes in under 3 minutes with a warm uv cache: 38 s for the last three commits of main (116 test files, 2,961 tests), measured 19 Dec 2026. Set `FAST_BASE=<ref>` to compare against another base. A shallow clone needs the merge base first: `git fetch --deepen=50 origin main`.
+
+## Full check
+`make full-check` runs the whole suite on one machine: 131 s with 4 processes on 4 cores, measured 19 Dec 2026. It leaves the tests over 0.05 s in `scripts/ci/nightly_only_tests.txt` to the nightly run. Add `FULL_ARGS=--all` to include them. No gate or workflow reads that list.
 
 ## Repo rules
 Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds only what is specific to this repo.

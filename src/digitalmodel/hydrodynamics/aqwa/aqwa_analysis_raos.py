@@ -510,12 +510,14 @@ class AqwaRAOs:
         pitch = round(float(natural_period["PITCH(RY)"].mean()), 3)
         heave = round(float(natural_period["HEAVE(Z)"].mean()), 3)
 
-        if roll == 0:
-            roll = 0.04
-        if pitch == 0:
-            pitch = 0.04
-        if heave == 0:
-            heave = 0.04
+        # AQ-10: a zero or non-finite natural frequency is not replaced with
+        # a placeholder (formerly 0.04 rad/s); the damping derivation stops.
+        for dof_name, value in (("roll", roll), ("pitch", pitch), ("heave", heave)):
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(
+                    f"Natural frequency for {dof_name} must be finite and positive, "
+                    f"got {value}"
+                )
 
         omega = {"roll": roll, "pitch": pitch, "heave": heave}
 
@@ -587,6 +589,17 @@ class AqwaRAOs:
 
         return damping_values
 
+    @staticmethod
+    def _require_within_table(peak_omega, x_values, peak_omega_key, table_name):
+        """Raise ValueError if ``peak_omega`` lies outside the tabulated range."""
+        x_min, x_max = float(x_values.min()), float(x_values.max())
+        if not (x_min <= peak_omega <= x_max):
+            raise ValueError(
+                f"Peak frequency {peak_omega} rad/s for {peak_omega_key} is outside "
+                f"the {table_name} table range [{x_min}, {x_max}] rad/s; "
+                "additional damping is not evaluated"
+            )
+
     def get_additional_damping_by_cfg(
         self,
         cfg,
@@ -602,21 +615,22 @@ class AqwaRAOs:
 
         peak_omega = peak_periods["omega"][peak_omega_key]
 
+        # AQ-10: a peak frequency outside a tabulated range is not clamped to
+        # the table end point; the additional damping is not evaluated.
+        if not math.isfinite(float(peak_omega)) or peak_omega <= 0:
+            raise ValueError(
+                f"Peak frequency for {peak_omega_key} must be finite and positive, "
+                f"got {peak_omega}"
+            )
         x_values = percent_critical_damping[critical_damping_dict["x"]]
-        if peak_omega > x_values.max():
-            peak_omega = x_values.max()
-        elif peak_omega < x_values.min():
-            peak_omega = x_values.min()
+        self._require_within_table(peak_omega, x_values, peak_omega_key, "critical damping")
         y_values = percent_critical_damping[critical_damping_dict["y"]]
         f = interpolate.interp1d(x_values, y_values, fill_value="nearest")
 
         current_critical_damping = round(float(f(peak_omega)), 3)
 
         x_values = absolute_damping[absolute_damping_dict["x"]]
-        if peak_omega > x_values.max():
-            peak_omega = x_values.max()
-        elif peak_omega < x_values.min():
-            peak_omega = x_values.min()
+        self._require_within_table(peak_omega, x_values, peak_omega_key, "absolute damping")
         y_values = absolute_damping[absolute_damping_dict["y"]]
         f = interpolate.interp1d(x_values, y_values, fill_value="nearest")
         current_absolute_damping = round(float(f(peak_omega)), 3)

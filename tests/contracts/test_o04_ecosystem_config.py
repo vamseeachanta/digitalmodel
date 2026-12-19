@@ -1,7 +1,5 @@
 """Regression contracts for owner board O04 reconciliation."""
 
-import os
-import subprocess
 import tomllib
 from pathlib import Path
 
@@ -11,70 +9,67 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_publishing_is_manual_only():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/publish.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/publish.yml").read_text(encoding="utf-8"))
     assert workflow.get("on", workflow.get(True)) == {"workflow_dispatch": None}
 
 
-def test_matrix_artifacts_are_unique():
+def quality_gate_jobs():
     workflow = yaml.safe_load(
-        (ROOT / ".github/workflows/quality-gates.yml").read_text()
+        (ROOT / ".github/workflows/quality-gates.yml").read_text(encoding="utf-8")
     )
-    job = workflow["jobs"]["quality-gates"]
-    # Every event runs Python 3.12 only (#4779).
-    assert job["strategy"]["matrix"]["python-version"] == ["3.12"]
-    for step in job["steps"]:
-        if step.get("uses", "").startswith("actions/upload-artifact@"):
-            assert "matrix.python-version" in step["with"]["name"]
+    return workflow["jobs"]
+
+
+def test_artifact_names_are_unique():
+    (job,) = quality_gate_jobs().values()
+    names = [
+        step["with"]["name"]
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    ]
+    assert names and len(names) == len(set(names))
+    # One interpreter, so no artifact needs a version in its name.
+    assert "strategy" not in job
 
 
 def test_required_quality_gate_context_fails_closed():
-    workflow = yaml.safe_load(
-        (ROOT / ".github/workflows/quality-gates.yml").read_text()
-    )
-    matches = [
-        job
-        for job in workflow["jobs"].values()
-        if str(job.get("name")).endswith("|| 'Run Quality Gates' }}")
-    ]
-    assert len(matches) == 1
-    job = matches[0]
-    assert job["needs"] == "quality-gates"
-    # always() keeps the context fail-closed; drafts are skipped until ready. A title or
-    # description edit runs no job, and the job then reports under another name
-    # (tests/workflows/test_ci_triggers.py evaluates both for every event).
+    """One job runs the gates and is the required check, so its own failure blocks."""
+    (job,) = quality_gate_jobs().values()
+    assert job["name"].endswith("|| 'Run Quality Gates' }}")
+    assert "needs" not in job
+    # Drafts are skipped until ready. A title or description edit runs no job, and
+    # the job then reports under another name (tests/workflows/test_ci_triggers.py
+    # evaluates both for every event).
     assert job["if"] == (
-        "${{ always() && (github.event_name != 'pull_request' || "
+        "${{ (github.event_name != 'pull_request' || "
         "!github.event.pull_request.draft) && "
         "!(github.event.action == 'edited' && !github.event.changes.base) }}"
     )
-    assert "strategy" not in job
     assert "continue-on-error" not in job
-    assert job["permissions"] == {}
-    assert len(job["steps"]) == 1
-    step = job["steps"][0]
-    assert "continue-on-error" not in step
-    command = step["run"]
-    assert step["env"]["QUALITY_GATES_RESULT"] == ("${{ needs.quality-gates.result }}")
-    assert "${{" not in command
-    for result in ("success", "failure", "cancelled", "skipped", ""):
-        completed = subprocess.run(
-            ["bash", "-c", command],
-            env={**os.environ, "QUALITY_GATES_RESULT": result},
-            capture_output=True,
-        )
-        assert (completed.returncode == 0) == (result == "success")
+    # Only the pull request comment may fail without failing the check. Every
+    # checking step runs unconditionally.
+    lenient = [step["name"] for step in job["steps"] if step.get("continue-on-error")]
+    assert lenient == ["Comment PR with results"]
+    for name in (
+        "Check report provenance ratchet",
+        "Check engineering register changes",
+        "Run Quality Gates",
+    ):
+        (step,) = [step for step in job["steps"] if step.get("name") == name]
+        assert "if" not in step
+        assert "|| true" not in step["run"]
 
 
 def test_formatter_commands_do_not_target_all_source():
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert config["tool"]["scripts"]["format"] == "make format"
-    text = (ROOT / "Makefile").read_text()
+    text = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert "ruff format src/" not in text
     assert "ruff check --fix src/" not in text
 
 
 def test_mkdocs_navigation_targets_exist():
-    config = yaml.safe_load((ROOT / "mkdocs.yml").read_text())
+    config = yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
 
     def visit(items):
         for item in items:
@@ -88,12 +83,12 @@ def test_mkdocs_navigation_targets_exist():
 
 
 def test_lockfile_matches_project_version():
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    locked = tomllib.loads((ROOT / "uv.lock").read_text())
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    locked = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     package = next(p for p in locked["package"] if p["name"] == "digitalmodel")
     assert package["version"] == project["project"]["version"]
 
 
 def test_global_lint_preserves_main_default_rules():
-    config = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert set(config["tool"]["ruff"]["lint"]["select"]) == {"E4", "E7", "E9", "F"}

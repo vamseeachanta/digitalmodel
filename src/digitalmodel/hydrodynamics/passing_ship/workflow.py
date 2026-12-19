@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ def router(cfg: dict) -> dict:
 
     cfg["passing_ship"] = {
         "formulation": _formulation(calc.environment),
+        "finite_depth_correction": _finite_depth_status(calc.environment),
         "separation_m": scenario["separation"],
         "stagger_m": scenario["stagger"],
         "velocity_m_s": scenario["velocity"],
@@ -71,13 +73,25 @@ def _required_positive(value: float | None, name: str) -> float:
 def _required_float(value: float | None, name: str) -> float:
     if value is None:
         raise ValueError(f"passing_ship calculation.{name} is required")
-    return float(value)
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"passing_ship calculation.{name} must be finite")
+    return value
 
 
 def _formulation(environment: EnvironmentalConfig) -> str:
     if environment.is_infinite_depth:
         return "wang_infinite_depth"
-    return "wang_finite_depth"
+    # The finite-depth factor in formulations.py is an uncited placeholder
+    # (PS-04); the label states that instead of implying a Wang finite-depth
+    # formulation.
+    return "wang_infinite_depth_with_placeholder_finite_depth_factor"
+
+
+def _finite_depth_status(environment: EnvironmentalConfig) -> str:
+    if environment.is_infinite_depth:
+        return "not_applied"
+    return "placeholder_unqualified"
 
 
 def _result_row(

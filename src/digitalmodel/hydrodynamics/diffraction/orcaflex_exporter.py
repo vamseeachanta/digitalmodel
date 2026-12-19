@@ -113,6 +113,9 @@ def _native_radiation_tables(results: DiffractionResults) -> list[dict]:
     return tables
 
 
+_NOT_AVAILABLE = "NOT_AVAILABLE"
+
+
 class OrcaFlexExporter:
     """Export diffraction results to OrcaFlex formats"""
 
@@ -257,6 +260,8 @@ class OrcaFlexExporter:
                 # Added mass and damping data
                 'AddedMassDataFile': f"{self.vessel_name}_AddedMass.csv",
                 'DampingDataFile': f"{self.vessel_name}_Damping.csv",
+                'AddedMassDataStatus': self._set_status(self.results.added_mass),
+                'DampingDataStatus': self._set_status(self.results.damping),
 
                 # Metadata
                 'Notes': self.results.notes or f"Generated from {self.results.analysis_tool} analysis"
@@ -348,6 +353,7 @@ class OrcaFlexExporter:
 
         for matrix in am_set.matrices:
             freq = matrix.frequency
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
                     rows.append({
@@ -355,8 +361,10 @@ class OrcaFlexExporter:
                         'Period (s)': rad_per_s_to_period_s(freq),
                         'DOF_i': dof_i,
                         'DOF_j': dof_j,
-                        'AddedMass': matrix.matrix[i, j],
-                        'Unit': self._get_added_mass_unit(i, j)
+                        'AddedMass': matrix.matrix[i, j] if available else np.nan,
+                        'Unit': (self._added_mass_unit(i, j) if available
+                                 else _NOT_AVAILABLE),
+                        'Source': matrix.source,
                     })
 
         df = pd.DataFrame(rows)
@@ -383,6 +391,7 @@ class OrcaFlexExporter:
 
         for matrix in damp_set.matrices:
             freq = matrix.frequency
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
                     rows.append({
@@ -390,8 +399,10 @@ class OrcaFlexExporter:
                         'Period (s)': rad_per_s_to_period_s(freq),
                         'DOF_i': dof_i,
                         'DOF_j': dof_j,
-                        'Damping': matrix.matrix[i, j],
-                        'Unit': self._get_damping_unit(i, j)
+                        'Damping': matrix.matrix[i, j] if available else np.nan,
+                        'Unit': (self._damping_unit(i, j) if available
+                                 else _NOT_AVAILABLE),
+                        'Source': matrix.source,
                     })
 
         df = pd.DataFrame(rows)
@@ -566,10 +577,12 @@ class OrcaFlexExporter:
         data = []
 
         for matrix in am_set.matrices:
-            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency}
+            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency,
+                   'Source': matrix.source}
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
-                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j]
+                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j] if available else np.nan
             data.append(row)
 
         df = pd.DataFrame(data)
@@ -583,10 +596,12 @@ class OrcaFlexExporter:
         data = []
 
         for matrix in damp_set.matrices:
-            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency}
+            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency,
+                   'Source': matrix.source}
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
-                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j]
+                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j] if available else np.nan
             data.append(row)
 
         df = pd.DataFrame(data)
@@ -611,6 +626,37 @@ class OrcaFlexExporter:
         # Write to same sheet
         df_freq.to_excel(writer, sheet_name='Discretization', index=False, startrow=0)
         df_head.to_excel(writer, sheet_name='Discretization', index=False, startrow=len(df_freq)+3)
+
+    @staticmethod
+    def _matrix_available(matrix: HydrodynamicMatrix) -> bool:
+        """Placeholder matrices are written as NOT_AVAILABLE, not zeros (D2-10)."""
+        return matrix.source != "placeholder"
+
+    def _set_status(self, matrix_set) -> str:
+        sources = sorted({str(m.source) for m in matrix_set.matrices})
+        if not sources or "placeholder" in sources:
+            return f"{_NOT_AVAILABLE} (source: {sources})"
+        return f"source: {sources}"
+
+    def _mass_force_prefix(self) -> tuple[str, str]:
+        """Mass and force unit names of the bundle's declared unit system."""
+        unit_system = self.results.unit_system
+        if unit_system == "SI":
+            return "kg", "N"
+        if unit_system == "orcaflex":
+            return "te", "kN"
+        raise ValueError(
+            f"Unsupported unit_system {unit_system!r}; matrix unit labels are "
+            "defined for 'SI' (kg, N) and 'orcaflex' (te, kN)"
+        )
+
+    def _added_mass_unit(self, i: int, j: int) -> str:
+        mass, _ = self._mass_force_prefix()
+        return self._get_added_mass_unit(i, j).replace("kg", mass)
+
+    def _damping_unit(self, i: int, j: int) -> str:
+        _, force = self._mass_force_prefix()
+        return self._get_damping_unit(i, j).replace("N.", f"{force}.", 1)
 
     @staticmethod
     def _get_added_mass_unit(i: int, j: int) -> str:

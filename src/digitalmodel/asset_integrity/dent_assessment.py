@@ -28,16 +28,18 @@ dimensionless):
     eps1 = (t / 2) * (1/R0 - 1/R1)      circumferential bending strain
     eps2 = -(t / 2) * (1/R2)            longitudinal bending strain
     eps3 = (1/2) * (d / L)**2           longitudinal membrane strain
-    eps_i = sqrt(eps1**2 - eps1*(eps2 + eps3) + (eps2 + eps3)**2)   (inside)
+    eps = (2/sqrt(3)) * sqrt(x**2 + x*y + y**2)
 
-``eps_i`` is the Appendix R inside-surface combined strain as widely
-reproduced in the dent-assessment literature.  The outside surface is checked
-with the same effective-strain combination with the bending signs reversed
-(membrane unchanged):
-
-    eps_o = sqrt(eps1**2 + eps1*(eps3 - eps2) + (eps3 - eps2)**2)
-
-and the maximum of the two governs.  When only depth and lengths are
+with ``x = eps1, y = eps2 + eps3`` on the inside surface and
+``x = -eps1, y = -eps2 + eps3`` on the outside surface (the bending strains
+change sign, the membrane strain stays tensile).  This is the combination of
+the 2018 edition, as printed in two public sources: PRCI PR-214-203806-R01
+(PHMSA research report "Improve Dent/Cracking Assessment Methods"),
+Eq. (4.1) to (4.4), and Yu et al., Latin American Journal of Solids and
+Structures 22(9), 2025, e8183, Eq. (19) to (22).  It is the von Mises
+equivalent strain for zero volume change.  Before #5058 this module used
+``sqrt(x**2 - x*y + y**2)``, the form for stresses, which understated the
+combined strain.  The larger of the two surfaces governs.  When only depth and lengths are
 measured, the apex radii are estimated with the parabolic-profile relation
 ``R = L**2 / (8 d)`` (pure geometry; slightly smaller than the circular-arc
 sagitta radius, hence conservative) and the dent is assumed to *reverse* the
@@ -54,9 +56,16 @@ grooves, scratches, arc burns or other metal loss are **not** acceptable by
 closed-form screening: dent-gouge failure is fracture-controlled (PDAM,
 EPRG), highly sensitive to gouge depth, toughness and dent rerounding, and
 the published screening position is rejection / detailed assessment.  Such
-combinations always return ``NEEDS_ASSESSMENT`` routing to a Level 3 /
+combinations return at least ``NEEDS_ASSESSMENT`` routing to a Level 3 /
 quantitative dent-gouge model (EPRG dent-gouge fracture model is a stated
 follow-up, not implemented here).
+
+**Governing outcome.**  The pipe-body depth/strain screen, the weld screen
+and the dent-gouge routing are evaluated independently and the worst
+required action governs; a feature flag never relaxes a worse depth or
+strain outcome.  A non-zero dent without both profile lengths has no
+established strain and is not cleared (``NEEDS_ASSESSMENT``); unconfirmed
+(``None``) feature flags likewise prevent clearance.
 
 **4. Restraint and location modifiers.**  Dents on seam or girth welds
 tolerate far less strain than the pipe body: the default weld screen accepts
@@ -139,9 +148,9 @@ class DentAssessment:
     verdict: str                          # ACCEPT|MONITOR|NEEDS_ASSESSMENT|REJECT
     governing_criterion: str
     strain: Optional[DentStrain] = None   # None when dent lengths not given
-    on_weld: bool = False
-    restrained: bool = False
-    with_gouge_or_metal_loss: bool = False
+    on_weld: Optional[bool] = False      # None = not confirmed
+    restrained: Optional[bool] = False
+    with_gouge_or_metal_loss: Optional[bool] = False
     thresholds: dict = field(default_factory=dict)
     citations: list = field(default_factory=list)
     validity_notes: list = field(default_factory=list)
@@ -149,8 +158,13 @@ class DentAssessment:
 
 
 def _effective_strain(eps_x: float, eps_y: float) -> float:
-    """Plane effective-strain combination sqrt(x^2 - x*y + y^2)."""
-    return math.sqrt(eps_x * eps_x - eps_x * eps_y + eps_y * eps_y)
+    """Equivalent strain (2/sqrt(3)) sqrt(x^2 + x*y + y^2), ASME B31.8-2018 App. R.
+
+    Equal to the von Mises equivalent strain when the through-wall strain is
+    -(x + y), that is, zero volume change.
+    """
+    return 2.0 / math.sqrt(3.0) * math.sqrt(
+        eps_x * eps_x + eps_x * eps_y + eps_y * eps_y)
 
 
 def dent_strain_b31_8(
@@ -169,8 +183,9 @@ def dent_strain_b31_8(
         eps1  = (t/2) * (1/R0 - 1/R1)   with  1/R1 = -8 d / Lc^2
         eps2  = -(t/2) * (1/R2)         with  R2   = -LL^2 / (8 d)
         eps3  = (1/2) * (d / LL)^2
-        eps_i = sqrt(eps1^2 - eps1*(eps2 + eps3) + (eps2 + eps3)^2)
-        eps_o = sqrt(eps1^2 + eps1*(eps3 - eps2) + (eps3 - eps2)^2)
+        eps   = (2/sqrt(3)) * sqrt(x^2 + x*y + y^2)
+                inside:  x =  eps1, y =  eps2 + eps3
+                outside: x = -eps1, y = -eps2 + eps3
 
     Args:
         od_in: pipe outside diameter (in).
@@ -178,14 +193,22 @@ def dent_strain_b31_8(
         dent_depth_in: dent depth d (in), measured from original surface.
         dent_length_axial_in: dent length LL along the pipe axis (in).
         dent_length_circ_in: dent length Lc around the circumference (in).
+
+    Raises:
+        ValueError: naming the input, when one is missing, nonfinite or
+            nonpositive, when the wall is not less than half the OD, or when
+            the depth is not less than the OD.
     """
     _validate_geometry(od_in, wt_in)
-    d = dent_depth_in
-    if d <= 0:
-        raise ValueError(f"dent depth must be > 0 for a strain estimate (got {d}).")
-    ll, lc = dent_length_axial_in, dent_length_circ_in
-    if ll is None or lc is None or ll <= 0 or lc <= 0:
-        raise ValueError("dent lengths (axial and circumferential) must be > 0.")
+    for name, value in (("dent_depth_in", dent_depth_in),
+                        ("dent_length_axial_in", dent_length_axial_in),
+                        ("dent_length_circ_in", dent_length_circ_in)):
+        _require_finite(name, value)
+        if value <= 0:
+            raise ValueError(f"{name} must be > 0 for a strain estimate (got {value}).")
+    if dent_depth_in >= od_in:
+        raise ValueError(f"dent_depth_in {dent_depth_in} must be smaller than od_in {od_in}.")
+    d, ll, lc = dent_depth_in, dent_length_axial_in, dent_length_circ_in
 
     t = wt_in
     r0 = od_in / 2.0
@@ -218,9 +241,9 @@ def assess_dent(
     dent_length_axial_in: Optional[float] = None,
     dent_length_circ_in: Optional[float] = None,
     *,
-    on_weld: bool = False,
-    restrained: bool = False,
-    with_gouge_or_metal_loss: bool = False,
+    on_weld: Optional[bool] = None,
+    restrained: Optional[bool] = None,
+    with_gouge_or_metal_loss: Optional[bool] = None,
     smys_psi: Optional[float] = None,
     plain_dent_depth_limit: float = PLAIN_DENT_DEPTH_LIMIT,
     weld_dent_depth_limit: float = WELD_DENT_DEPTH_LIMIT,
@@ -238,6 +261,9 @@ def assess_dent(
             ``dent_length_circ_in`` enables the Appendix R strain estimate.
         dent_length_circ_in: dent length around the circumference (in).
         on_weld: dent affects a seam or girth weld -> much stricter screen.
+            The three feature flags must be confirmed as explicit booleans
+            for an ACCEPT; ``None`` (the default) means *not confirmed* and
+            the dent is routed to NEEDS_ASSESSMENT (issue #3279, A29).
         restrained: dent is held by rock/support (does not reround) -> a
             passing dent is capped at MONITOR.
         with_gouge_or_metal_loss: dent coincident with a gouge/groove/
@@ -254,6 +280,7 @@ def assess_dent(
             plain-dent strain practice).
     """
     _validate_geometry(od_in, wt_in)
+    _require_finite("dent_depth_in", dent_depth_in)
     if dent_depth_in < 0:
         raise ValueError(f"dent depth must be >= 0 (got {dent_depth_in}).")
     if dent_depth_in >= od_in:
@@ -262,13 +289,28 @@ def assess_dent(
         )
     for name, val in (("dent_length_axial_in", dent_length_axial_in),
                       ("dent_length_circ_in", dent_length_circ_in)):
-        if val is not None and val <= 0:
-            raise ValueError(f"{name} must be > 0 if given (got {val}).")
+        if val is not None:
+            _require_finite(name, val)
+            if val <= 0:
+                raise ValueError(f"{name} must be > 0 if given (got {val}).")
+    for name, val in (("plain_dent_depth_limit", plain_dent_depth_limit),
+                      ("weld_dent_depth_limit", weld_dent_depth_limit),
+                      ("strain_limit", strain_limit)):
+        _require_finite(name, val)
+        if val <= 0:
+            raise ValueError(f"{name} must be > 0 (got {val}).")
     if not (0.0 < weld_dent_depth_limit <= plain_dent_depth_limit):
         raise ValueError(
             "weld_dent_depth_limit must be in (0, plain_dent_depth_limit] — "
             "dents on welds are screened more strictly than the pipe body."
         )
+    flags = {"on_weld": on_weld, "restrained": restrained,
+             "with_gouge_or_metal_loss": with_gouge_or_metal_loss}
+    for name, val in flags.items():
+        if val is not None and type(val) is not bool:
+            raise TypeError(
+                f"{name} must be True, False or None (unconfirmed); got {val!r}.")
+    unconfirmed = [name for name, val in flags.items() if val is None]
 
     depth_ratio = dent_depth_in / od_in
     notes: list = []
@@ -294,70 +336,90 @@ def assess_dent(
             "axial and circumferential dent lengths to enable the strain "
             "screen.")
 
+    if strain is not None and not math.isfinite(strain.eps_max):
+        raise ValueError("dent strain estimate is not finite; check inputs.")
+
     # --- Verdict ------------------------------------------------------------
+    # Independent criteria are each evaluated; the worst required action
+    # governs (issue #3279, A30).  Feature flags escalate, never relax.
+    strain_ok = strain is not None and strain.eps_max <= strain_limit
+    strain_bad = strain is not None and strain.eps_max > strain_limit
+    criteria: list = []   # (verdict, governing text)
+
+    # Pipe-body depth / strain screen (always evaluated).
+    if depth_ratio <= plain_dent_depth_limit:
+        if strain_bad:
+            criteria.append(("NEEDS_ASSESSMENT", (
+                f"plain-dent depth screen passes (d/OD = "
+                f"{depth_ratio:.4f} <= {plain_dent_depth_limit:.2%}) but "
+                f"estimated dent strain {strain.eps_max:.3f} exceeds the "
+                f"{strain_limit:.0%} strain limit — strain governs; "
+                "detailed assessment required")))
+        elif strain is None and dent_depth_in > 0:
+            criteria.append(("NEEDS_ASSESSMENT", (
+                f"plain-dent depth screen passes (d/OD = {depth_ratio:.4f} <= "
+                f"{plain_dent_depth_limit:.2%}) but dent strain is not "
+                "established (axial and circumferential lengths required) — "
+                "not cleared; measure the dent profile")))
+        else:
+            criteria.append(("ACCEPT", (
+                f"plain dent, d/OD = {depth_ratio:.4f} <= "
+                f"{plain_dent_depth_limit:.2%} OD depth screen"
+                + (f"; strain {strain.eps_max:.3f} <= "
+                   f"{strain_limit:.0%}" if strain is not None else ""))))
+    elif strain_ok:
+        criteria.append(("MONITOR", (
+            f"d/OD = {depth_ratio:.4f} exceeds the "
+            f"{plain_dent_depth_limit:.2%} OD depth screen but "
+            f"estimated strain {strain.eps_max:.3f} <= "
+            f"{strain_limit:.0%} (strain-qualified per ASME B31.8 "
+            "Appendix R practice) — monitor; confirm ILI passage and "
+            "operational constraints")))
+    else:
+        criteria.append(("NEEDS_ASSESSMENT", (
+            f"d/OD = {depth_ratio:.4f} exceeds the "
+            f"{plain_dent_depth_limit:.2%} OD plain-dent depth screen"
+            + (f" and estimated strain {strain.eps_max:.3f} exceeds "
+               f"the {strain_limit:.0%} limit"
+               if strain_bad else " with no qualifying strain "
+               "estimate") + " — detailed assessment required")))
+
+    if on_weld:
+        if depth_ratio <= weld_dent_depth_limit:
+            criteria.append(("MONITOR", (
+                f"dent on weld with d/OD = {depth_ratio:.4f} <= "
+                f"{weld_dent_depth_limit:.2%} OD weld screen — shallow enough "
+                "to retain, but dents affecting welds are monitored, not "
+                "screening-accepted")))
+        else:
+            criteria.append(("REJECT", (
+                f"dent on weld with d/OD = {depth_ratio:.4f} > "
+                f"{weld_dent_depth_limit:.2%} OD weld screen — repair/replace "
+                "per screening practice (retention would require a Level 3 "
+                "engineering critical assessment of the weld)")))
+
     if with_gouge_or_metal_loss:
-        verdict = "NEEDS_ASSESSMENT"
-        governing = (
+        criteria.append(("NEEDS_ASSESSMENT", (
             "dent-gouge / dent + metal-loss interaction: fracture-controlled "
             "failure mode, not acceptable by closed-form screening (PDAM/EPRG "
-            "position) — route to Level 3 / quantitative dent-gouge model")
+            "position) — route to Level 3 / quantitative dent-gouge model")))
         notes.append(
             "quantitative EPRG dent-gouge fracture model is a stated "
             "follow-up; this screen conservatively rejects all dent-gouge "
             "combinations from screening-level acceptance.")
-    elif on_weld:
-        if depth_ratio <= weld_dent_depth_limit:
-            verdict = "MONITOR"
-            governing = (
-                f"dent on weld with d/OD = {depth_ratio:.4f} <= "
-                f"{weld_dent_depth_limit:.2%} OD weld screen — shallow enough "
-                "to retain, but dents affecting welds are monitored, not "
-                "screening-accepted")
-        else:
-            verdict = "REJECT"
-            governing = (
-                f"dent on weld with d/OD = {depth_ratio:.4f} > "
-                f"{weld_dent_depth_limit:.2%} OD weld screen — repair/replace "
-                "per screening practice (retention would require a Level 3 "
-                "engineering critical assessment of the weld)")
-    else:
-        strain_ok = strain is not None and strain.eps_max <= strain_limit
-        strain_bad = strain is not None and strain.eps_max > strain_limit
-        if depth_ratio <= plain_dent_depth_limit:
-            if strain_bad:
-                verdict = "NEEDS_ASSESSMENT"
-                governing = (
-                    f"plain-dent depth screen passes (d/OD = "
-                    f"{depth_ratio:.4f} <= {plain_dent_depth_limit:.2%}) but "
-                    f"estimated dent strain {strain.eps_max:.3f} exceeds the "
-                    f"{strain_limit:.0%} strain limit — strain governs; "
-                    "detailed assessment required")
-            else:
-                verdict = "ACCEPT"
-                governing = (
-                    f"plain dent, d/OD = {depth_ratio:.4f} <= "
-                    f"{plain_dent_depth_limit:.2%} OD depth screen"
-                    + (f"; strain {strain.eps_max:.3f} <= "
-                       f"{strain_limit:.0%}" if strain is not None else ""))
-        else:
-            if strain_ok:
-                verdict = "MONITOR"
-                governing = (
-                    f"d/OD = {depth_ratio:.4f} exceeds the "
-                    f"{plain_dent_depth_limit:.2%} OD depth screen but "
-                    f"estimated strain {strain.eps_max:.3f} <= "
-                    f"{strain_limit:.0%} (strain-qualified per ASME B31.8 "
-                    "Appendix R practice) — monitor; confirm ILI passage and "
-                    "operational constraints")
-            else:
-                verdict = "NEEDS_ASSESSMENT"
-                governing = (
-                    f"d/OD = {depth_ratio:.4f} exceeds the "
-                    f"{plain_dent_depth_limit:.2%} OD plain-dent depth screen"
-                    + (f" and estimated strain {strain.eps_max:.3f} exceeds "
-                       f"the {strain_limit:.0%} limit"
-                       if strain_bad else " with no qualifying strain "
-                       "estimate") + " — detailed assessment required")
+
+    if unconfirmed:
+        criteria.append(("NEEDS_ASSESSMENT", (
+            "feature flags unconfirmed (" + ", ".join(unconfirmed) + ") — "
+            "weld, restraint and gouge/metal-loss status must be stated "
+            "before the dent can be screened clear")))
+
+    worst = max(VERDICT_ORDER[v] for v, _ in criteria)
+    verdict = next(v for v, _ in criteria if VERDICT_ORDER[v] == worst)
+    governing = "; ".join(text for v, text in criteria if v == verdict)
+    for v, text in criteria:
+        if v != verdict:
+            notes.append(f"additional criterion ({v}): {text}")
 
     if restrained and verdict == "ACCEPT":
         verdict = "MONITOR"
@@ -393,9 +455,22 @@ def assess_dent(
     )
 
 
+def _require_finite(name: str, value) -> None:
+    try:
+        finite = math.isfinite(value)
+    except TypeError:
+        finite = False
+    if not finite:
+        raise ValueError(f"{name} must be a finite number (got {value!r}).")
+
+
 def _validate_geometry(od_in: float, wt_in: float) -> None:
+    _require_finite("od_in", od_in)
+    _require_finite("wt_in", wt_in)
     if od_in <= 0 or wt_in <= 0 or wt_in >= od_in / 2.0:
-        raise ValueError(f"Invalid geometry: OD={od_in}, t={wt_in}.")
+        raise ValueError(
+            f"Invalid geometry: od_in={od_in}, wt_in={wt_in}; od_in and wt_in "
+            "must be > 0 and wt_in less than od_in / 2.")
 
 
 def router(cfg):
