@@ -66,7 +66,7 @@ Outputs for a named run:
 | Run row in the Results Store cache | `<results-dir>/parametric/demo_05/results.db` |
 
 Re-running the same `--run-id` replaces that run in place (delete-then-insert) — no duplicates.
-A `--run-id` is validated as a single safe path segment (`[A-Za-z0-9._-]+`, never `''`/`.`/`..`),
+A `--run-id` is validated as a single path segment (`[A-Za-z0-9._-]+`, never `''`/`.`/`..`),
 so traversal values like `../../evil` are rejected non-zero before any directory is created. The
 manifest stores all config paths repo-relative (no machine-specific absolute paths land in the
 committed artifact).
