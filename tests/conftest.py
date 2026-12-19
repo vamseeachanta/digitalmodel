@@ -38,6 +38,11 @@ def pytest_sessionfinish(session):
     gc.unfreeze()
 
 
+def pytest_unconfigure(config):
+    """Freeze again: pytest and the interpreter collect garbage several times on the way out."""
+    gc.freeze()
+
+
 @pytest.fixture
 def store_file():
     """Return a fetch helper that skips only when store data is unavailable."""
