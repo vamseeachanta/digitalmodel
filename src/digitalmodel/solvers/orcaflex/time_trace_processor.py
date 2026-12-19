@@ -209,7 +209,7 @@ class OrcaFlexTimeTraceProcessor:
         Returns:
             Preprocessed DataFrame
         """
-        from ..signal_analysis import TimeSeriesProcessor
+        from digitalmodel.signal_processing.signal_analysis import TimeSeriesProcessor
         
         processor = TimeSeriesProcessor()
         processed = traces.copy()
@@ -266,8 +266,8 @@ class OrcaFlexTimeTraceProcessor:
             "OrcaFlexTimeTraceProcessor._perform_fatigue_analysis",
         )
 
-        from ..signal_analysis import RainflowCounter
-        from ..signal_analysis.fatigue import FatigueDamageCalculator, SNCurve
+        from digitalmodel.signal_processing.signal_analysis import RainflowCounter
+        from digitalmodel.signal_processing.signal_analysis.fatigue import FatigueDamageCalculator, SNCurve
         
         results = {}
         
@@ -344,7 +344,7 @@ class OrcaFlexTimeTraceProcessor:
         Returns:
             Dictionary with spectral analysis results
         """
-        from ..signal_analysis import SpectralAnalyzer
+        from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
         
         results = {}
         
@@ -450,7 +450,7 @@ class OrcaFlexTimeTraceProcessor:
         """Analyze single trace (for parallel processing)
 
         Raises:
-            NonConservativeCountingError: always, pending issue #3839 — see
+            NonConservativeCountingError: always — see
                 `_perform_fatigue_analysis`. This is the parallel twin of that
                 route and uses the same design-life duration scaling.
         """
@@ -461,8 +461,8 @@ class OrcaFlexTimeTraceProcessor:
             "OrcaFlexTimeTraceProcessor._analyze_single_trace",
         )
 
-        from ..signal_analysis import RainflowCounter
-        from ..signal_analysis.fatigue import FatigueDamageCalculator
+        from digitalmodel.signal_processing.signal_analysis import RainflowCounter
+        from digitalmodel.signal_processing.signal_analysis.fatigue import FatigueDamageCalculator
         
         counter = RainflowCounter(method='astm')
         damage_calc = FatigueDamageCalculator(method='miners')

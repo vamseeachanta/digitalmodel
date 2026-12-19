@@ -1,17 +1,10 @@
 # data_procurement
 
-> Part of `digitalmodel.data_systems`
+> `digitalmodel.data_systems.data_procurement`
 
-## Overview
+Data Procurement Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.data_systems.data_procurement import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/data_systems/data_procurement](../../../../src/digitalmodel/data_systems/data_procurement/)
+- [Package README](../../../../src/digitalmodel/data_systems/data_procurement/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/data_systems/data_procurement/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/data_systems/data_procurement](../../../../tests/data_systems/data_procurement/)

@@ -20,8 +20,10 @@ from ..schema.generic import (
     FIELD_TO_SECTION,
     SINGLETON_SECTIONS,
     TYPED_FIELD_MAP,
+    GenericConstraint,
     GenericLineType,
     GenericObject,
+    GenericTurbine,
     GenericVariableData,
     GenericVessel,
     GenericVesselType,
@@ -103,12 +105,16 @@ _PRIORITY_KEYS: list[str] = [
     "Connection",      # Various: affects available sub-properties
     "VesselType",      # Vessels: defines the draughts that Draught chooses from
     "InFrameConnection",   # Constraints: resets InFrameInitialPosition when set
-    "OutFrameConnection",  # Constraints: resets OutFrame position when set
     "ConstraintType",      # Constraints: must precede DOFFree, stiffness props
+    "SolutionMethod",      # Constraints: Indirect allows a double-sided connection
+    "DoubleSidedConnection",  # Constraints: makes the OutFrame data active
+    "OutFrameConnection",  # Constraints: resets OutFrame position when set
     "LinkType",        # Links: Tether, Spring/damper, etc.
     "Geometry",        # SupportTypes: U shaped, etc.
     "WaveType",        # Environment wave trains
     "DegreesOfFreedomInStatics",  # 6DBuoys: must precede stiffness props
+    "DOFFree, DOFInitialValue",   # Constraints: the method acts on free DOFs
+    "StiffnessAndDampingMethod",  # Constraints: coefficients, matrices or Python
 ]
 
 # General-section keys to skip when emitting general_properties.
@@ -397,6 +403,8 @@ class GenericModelBuilder(BaseBuilder):
 
         if isinstance(obj, GenericLineType):
             obj.validate_displacement_override(merged)
+        if isinstance(obj, GenericConstraint):
+            merged.update(obj.native_properties())
         if isinstance(obj, GenericVesselType) and obj.wave_drift is not None:
             merged = obj.wave_drift.apply(merged, obj.name)
         if isinstance(obj, GenericVessel) and obj.slow_drift is not None:
@@ -406,6 +414,9 @@ class GenericModelBuilder(BaseBuilder):
         # "Change not allowed" errors across all object types.
         for skip_key in _SKIP_OBJECT_KEYS:
             merged.pop(skip_key, None)
+
+        if isinstance(obj, GenericTurbine) and obj.beam_blade is not None:
+            merged = obj.beam_blade.apply(merged, obj.name)
 
         # Ensure priority keys come first (e.g. Category before MaterialDensity)
         ordered: dict[str, Any] = {}

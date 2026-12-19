@@ -36,11 +36,8 @@ except ImportError:
     ORCAFLEX_AVAILABLE = False
     print("Warning: OrcFxAPI not available. Running in mock mode.")
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
-)
+# Logging is configured by the program that runs this module, not on
+# import (#4957); see the __main__ block for the standalone setup.
 logger = logging.getLogger(__name__)
 
 
@@ -75,12 +72,8 @@ class OrcaFlexOptimizedParallelAnalysis:
         self.num_threads = num_threads
         self.dynamic_threads = (num_threads is None)
         
-        # Set up multiprocessing method for Windows
-        if os.name == 'nt':  # Windows
-            try:
-                mp.set_start_method('spawn', force=True)
-            except RuntimeError:
-                pass  # Already set
+        # On Windows, worker processes use the 'spawn' context through the executor's
+        # mp_context; the program-wide start method is left alone (#4957).
         
         logger.info(f"Initialized OrcaFlexOptimizedParallelAnalysis")
         logger.info(f"Dynamic thread allocation: {self.dynamic_threads}")
@@ -117,10 +110,13 @@ class OrcaFlexOptimizedParallelAnalysis:
             
             # Check if OrcFxAPI is available
             if not ORCAFLEX_AVAILABLE:
-                # Mock mode for testing
-                time.sleep(0.1)  # Simulate processing
-                result['status'] = 'mock_success'
-                result['output_files'] = ['mock_output.sim']
+                # Issue #2521: an unavailable interface cannot complete a solve,
+                # and a file that was never written is never reported.
+                raise RuntimeError(
+                    'OrcFxAPI is unavailable; native analysis cannot run. '
+                    'Use orcaflex_optimized_parallel_v2 with mock_mode=True '
+                    'for regression artifacts.'
+                )
             else:
                 # Create model
                 model = OrcFxAPI.Model()
@@ -244,7 +240,8 @@ class OrcaFlexOptimizedParallelAnalysis:
             # Create executor with optimal thread count for this batch
             ExecutorClass = ProcessPoolExecutor if self.use_processes else ThreadPoolExecutor
             
-            with ExecutorClass(max_workers=batch_threads) as executor:
+            executor_kwargs = {'mp_context': mp.get_context('spawn')} if self.use_processes and os.name == 'nt' else {}
+            with ExecutorClass(max_workers=batch_threads, **executor_kwargs) as executor:
                 # Submit all files in this batch
                 future_to_file = {
                     executor.submit(self.process_single_file, file_info): file_info['file_path']
@@ -301,7 +298,7 @@ class OrcaFlexOptimizedParallelAnalysis:
         total_duration = (end_time - start_time).total_seconds()
         
         # Calculate summary statistics
-        successful = sum(1 for r in results if r.get('status') in ['success', 'mock_success'])
+        successful = sum(1 for r in results if r.get('status') == 'success')
         failed = sum(1 for r in results if r.get('status') in ['failed', 'exception'])
         
         # Calculate performance metrics
@@ -395,6 +392,10 @@ def run_optimized_parallel_analysis(file_list: List[str],
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
+    )
     # Example usage
     print("OrcaFlex Optimized Parallel Analysis Module")
     print("="*60)

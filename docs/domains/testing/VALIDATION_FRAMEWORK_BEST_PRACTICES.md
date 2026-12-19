@@ -562,7 +562,7 @@ repos:
     hooks:
       - id: validate-orcaflex-input
         name: Validate OrcaFlex Modular Input Files
-        entry: python -m digitalmodel.orcaflex.modular_input_validation
+        entry: python -m digitalmodel.solvers.orcaflex.modular_input_validation.cli
         language: python
         files: '\.(yml|yaml)$'
         pass_filenames: true
@@ -597,7 +597,7 @@ jobs:
 
       - name: Run validation
         run: |
-          python -m digitalmodel.orcaflex.modular_input_validation \
+          python -m digitalmodel.solvers.orcaflex.modular_input_validation.cli \
             --report-all \
             --output-dir validation_results/ \
             specs/modules/orcaflex/modular-input-file/output/*.yml
@@ -687,25 +687,25 @@ def test_full_validation_pipeline():
     """Test complete validation from file to reports."""
     validator = ModularInputValidator(
         config=ValidationConfig(
-            reference_data_dir=TEST_DATA_DIR
+            calm_buoy_data_dir=TEST_DATA_DIR
         )
     )
 
-    result = validator.validate_all(TEST_INPUT_FILE)
+    result = validator.validate_file(TEST_INPUT_FILE)
 
-    # All levels should run
+    # All levels should run; a level that did not run makes the
+    # overall status INCOMPLETE, never PASS
     assert result.level_1 is not None
     assert result.level_2 is not None
     assert result.level_3 is not None
+    assert result.levels_not_checked == []
 
-    # Reports should generate
-    csv_path = validator.generate_csv_report(result)
-    md_path = validator.generate_markdown_report(result)
-    html_path = validator.generate_html_report(result)
-
-    assert csv_path.exists()
-    assert md_path.exists()
-    assert html_path.exists()
+    # Reports should generate (CSV, Markdown and HTML in reports_dir)
+    validator.generate_reports([result], timestamp="test")
+    reports_dir = validator.config.reports_dir
+    assert (reports_dir / "validation_test.csv").exists()
+    assert (reports_dir / "validation_test.md").exists()
+    assert (reports_dir / "validation_test.html").exists()
 ```
 
 ## Maintenance & Updates
@@ -788,7 +788,7 @@ This validation framework provides:
 ---
 
 **Reference Implementation:**
-`src/digitalmodel/modules/orcaflex/modular_input_validation/` (CALM Buoy)
+`src/digitalmodel/solvers/orcaflex/modular_input_validation/` (CALM Buoy)
 
 **Specification:**
 `specs/modules/orcaflex/modular-input-file/ENHANCED_VALIDATION_SPEC.md`

@@ -43,6 +43,9 @@ class ModelDiscovery:
         """Initialize the model discovery system."""
         self.discovered_models = []
         self.excluded_models = []
+        # One entry per file left out by the last find_models call:
+        # {'model': path string, 'reason': text} (#4957)
+        self.exclusions = []
         
     def find_models(self,
                    directory: Union[str, Path],
@@ -73,14 +76,16 @@ class ModelDiscovery:
             logger.warning(f"Path is not a directory: {directory}")
             return []
         
-        # Combine default and custom exclude patterns
-        all_exclude_patterns = self.DEFAULT_EXCLUDE_PATTERNS.copy()
-        if exclude_patterns:
-            all_exclude_patterns.extend(exclude_patterns)
+        # Default patterns match the file name only; user patterns match the
+        # file name or the path relative to the search directory.  Folder
+        # names above or inside the search directory no longer drop models
+        # through a default pattern (#4957).
+        user_patterns = list(exclude_patterns or [])
         
         # Reset discovery lists
         self.discovered_models = []
         self.excluded_models = []
+        self.exclusions = []
         
         # Determine if pattern is regex or glob
         is_regex = self._is_regex_pattern(pattern)
@@ -94,9 +99,11 @@ class ModelDiscovery:
         # Apply exclusion patterns
         filtered_models = []
         for model in models:
-            if self._should_exclude(model, all_exclude_patterns):
+            reason = self._exclusion_reason(model, directory, user_patterns)
+            if reason:
                 self.excluded_models.append(model)
-                logger.debug(f"Excluded: {model.name}")
+                self.exclusions.append({'model': str(model), 'reason': reason})
+                logger.warning(f"Excluded: {model} ({reason})")
             else:
                 filtered_models.append(model)
         
@@ -109,7 +116,9 @@ class ModelDiscovery:
                     self.discovered_models.append(model)
                 else:
                     self.excluded_models.append(model)
-                    logger.debug(f"Invalid model: {model.name}")
+                    reason = "not recognised as an OrcaFlex model"
+                    self.exclusions.append({'model': str(model), 'reason': reason})
+                    logger.warning(f"Excluded: {model} ({reason})")
             filtered_models = valid_models
         else:
             self.discovered_models = filtered_models
@@ -176,16 +185,23 @@ class ModelDiscovery:
         
         return models
     
-    def _should_exclude(self, path: Path, exclude_patterns: List[str]) -> bool:
-        """Check if a file should be excluded based on patterns."""
-        for pattern in exclude_patterns:
-            if fnmatch(path.name.lower(), pattern.lower()):
-                return True
-            # Also check against full path
-            if fnmatch(str(path).lower(), pattern.lower()):
-                return True
-        return False
-    
+    def _exclusion_reason(self, path: Path, directory: Path,
+                          user_patterns: List[str]) -> Optional[str]:
+        """Why ``path`` is excluded, or None.  Default patterns are matched
+        against the file name only (#4957)."""
+        name = path.name.lower()
+        for pattern in self.DEFAULT_EXCLUDE_PATTERNS:
+            if fnmatch(name, pattern.lower()):
+                return f"file name matches default exclusion '{pattern}'"
+        try:
+            relative = path.relative_to(directory).as_posix().lower()
+        except ValueError:
+            relative = name
+        for pattern in user_patterns:
+            if fnmatch(name, pattern.lower()) or fnmatch(relative, pattern.lower()):
+                return f"matches exclusion '{pattern}'"
+        return None
+
     def validate_model(self, model_path: Path) -> bool:
         """
         Validate if a file is a valid OrcaFlex model.

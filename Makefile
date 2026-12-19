@@ -59,6 +59,15 @@ benchmark:
 	@time $(MAKE) all
 	@echo "Parallel processing is MANDATORY for efficiency!"
 
+# One command an agent runs before opening a pull request: the tests of the
+# touched modules plus the smoke set, as the required PR fast gate runs them.
+.PHONY: fast-check
+FAST_BASE ?= origin/main
+fast-check:
+	@mkdir -p reports/fast-gate
+	@uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr --base $(FAST_BASE) --head HEAD --out reports/fast-gate/selection.json
+	@uv run --python 3.12 --no-sources $$(python3 -c "import json; print(' '.join('--extra ' + e for e in json.load(open('reports/fast-gate/selection.json'))['extras']))") --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/fast_gate.py run --enforce --workers auto --selection reports/fast-gate/selection.json --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+
 check-register:
 	@python scripts/enforcement/check-engineering-register.py docs/ src/
 

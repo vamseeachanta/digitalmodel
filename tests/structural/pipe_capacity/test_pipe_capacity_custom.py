@@ -31,27 +31,28 @@ from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
     PipeCapacity,
 )
 
+from .collapse_oracle import collapse_psi
+
 
 # ---------------------------------------------------------------------------
 # Helper function tests
 # ---------------------------------------------------------------------------
 
 class TestExtractYearFromCode:
-    # NOTE: The source regex uses r"(19|20)\\d{2}" (double-escaped backslash
-    # inside a raw string), which searches for the literal characters '\d'
-    # rather than digit metacharacters.  As a result the function returns None
-    # for all normal year strings like "2013".  The tests below document the
-    # actual runtime behaviour.
+    # The year is a four-digit 19xx/20xx token not embedded in a longer number
+    # (#4277 item 14; the earlier regex matched a literal backslash).
 
-    def test_normal_year_returns_none_due_to_regex_bug(self):
-        # "2013" does not contain literal '\d', so no match
-        assert _extract_year_from_code("DNV-OS-F101-2013") is None
+    def test_normal_year(self):
+        assert _extract_year_from_code("DNV-OS-F101-2013") == 2013
 
-    def test_st_variant_returns_none(self):
-        assert _extract_year_from_code("DNVGL-ST-F101-2017") is None
+    def test_st_variant(self):
+        assert _extract_year_from_code("DNVGL-ST-F101-2017") == 2017
 
-    def test_year_2000_returns_none(self):
-        assert _extract_year_from_code("DNV-F201-2000") is None
+    def test_year_2000(self):
+        assert _extract_year_from_code("DNV-F201-2000") == 2000
+
+    def test_decorated_selector(self):
+        assert _extract_year_from_code("DNV-OS-F101-2013 Section 5") == 2013
 
     def test_no_year_returns_none(self):
         assert _extract_year_from_code("DNV-OS-F101") is None
@@ -59,13 +60,38 @@ class TestExtractYearFromCode:
     def test_no_match_returns_none(self):
         assert _extract_year_from_code("ASME B31.4") is None
 
-    def test_literal_backslash_dd_would_match_but_int_fails(self):
-        # The regex r"(19|20)\\d{2}" matches "19" or "20" + literal '\' + 'dd'.
-        # The matched group is e.g. "20\dd" which cannot be converted to int.
-        # So even when the regex matches, int() raises ValueError.
-        test_input = "code-20" + "\\" + "dd-end"  # contains "20\dd"
-        with pytest.raises(ValueError):
-            _extract_year_from_code(test_input)
+    def test_longer_number_is_not_a_year(self):
+        assert _extract_year_from_code("code-201345") is None
+
+    def test_literal_backslash_is_not_a_year(self):
+        assert _extract_year_from_code("code-20" + "\\" + "dd-end") is None
+
+
+class TestDNVFactorFamilyAndYear:
+    """Decorated selectors reach their year override within their own family."""
+
+    def test_decorated_f101_selector_uses_its_year_override(self):
+        cfg = _make_dnv_cfg(design_factors_overrides={
+            "DNV-OS-F101": {"internal_pressure": {"gamma_sc": 1.046}},
+            "DNV-OS-F101-2013": {"internal_pressure": {"gamma_sc": 1.308}},
+        })
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013 Section 5")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.308
+
+    def test_f201_request_never_takes_f101_factors(self):
+        cfg = _make_dnv_cfg(design_factors_overrides={
+            "DNV-OS-F101": {"internal_pressure": {"gamma_sc": 1.308}},
+        })
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F201-2010")
+        # Only the built-in default applies; the F101 override is ignored.
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.046
+
+    def test_f101_request_never_takes_f201_factors(self):
+        cfg = _make_dnv_cfg(design_factors_overrides={
+            "DNV-OS-F201-2013": {"internal_pressure": {"gamma_sc": 1.308}},
+        })
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.046
 
 
 class TestResolvePressureValue:
@@ -1365,6 +1391,7 @@ class TestAPITR5C3:
                     "Nominal_ID": id_,
                     "Design_WT": wt,
                 },
+                "Material": {"SMYS": 80_000.0},
             },
             "Design": [
                 {
@@ -1398,10 +1425,11 @@ class TestAPITR5C3:
 
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        pe = api.get_collapse_pressure()
-        d_over_t = 13.375 / 0.48
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # D/t 27.865 at 80 ksi is the transition regime (#4634).
+        assert api.get_collapse_regime() == "transition"
+        assert api.get_collapse_pressure() == pytest.approx(
+            collapse_psi(13.375 / 0.48), rel=1e-9
+        )
 
     def test_collapse_pressure_with_custom_thickness(self):
         try:
@@ -1411,10 +1439,10 @@ class TestAPITR5C3:
 
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        pe = api.get_collapse_pressure(t=0.6)
-        d_over_t = 13.375 / 0.6
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # Elastic regime: 46.95e6 / (x*(x - 1)^2) at x = 13.375/0.4 = 33.4375.
+        pe = api.get_collapse_pressure(t=0.4)
+        assert pe == pytest.approx(46.95e6 / (33.4375 * 32.4375**2))
+        assert api.get_collapse_regime(t=0.4) == "elastic"
 
 
 # ---------------------------------------------------------------------------

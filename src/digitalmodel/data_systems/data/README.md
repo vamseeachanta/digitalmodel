@@ -49,7 +49,7 @@ df = load_data("sales_data", prefer_format="parquet")
 ## Tests
 
 ```bash
-pytest tests/data/test_migration.py -v
+pytest tests/data_systems/data/test_migration.py -v
 # 30 tests, 91.02% coverage
 ```
 

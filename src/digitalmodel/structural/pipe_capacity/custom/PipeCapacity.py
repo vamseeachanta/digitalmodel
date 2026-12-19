@@ -11,11 +11,13 @@ from digitalmodel.structural.pipe_capacity.api_std_2rd import (
     resolve_pressure_value as _resolve_pressure_value,
 )
 from digitalmodel.units import Q_
+from digitalmodel.well.tubulars.casing import collapse_pressure
 from assetutilities.common.update_deep import update_deep_dictionary
 
 
 def _extract_year_from_code(specification_code):
-    match = re.search(r"(19|20)\\d{2}", specification_code)
+    # A four-digit 19xx/20xx year not embedded in a longer number (#4277 item 14).
+    match = re.search(r"(?<!\d)(?:19|20)\d{2}(?!\d)", specification_code)
     if match:
         return int(match.group(0))
     return None
@@ -64,26 +66,16 @@ class DNVWallThickness:
 
         design_factors = self.cfg.get("DesignFactors", {})
         year = _extract_year_from_code(self.specification_code)
-        year_keys = []
-        if year is not None:
-            year_keys = [
-                f"DNV-OS-F101-{year}",
-                f"DNV-ST-F101-{year}",
-                f"DNVGL-ST-F101-{year}",
-                f"DNV-F101-{year}",
-                f"DNV-OS-F201-{year}",
-                f"DNV-F201-{year}",
-            ]
-        candidate_keys = [
-            self.specification_code,
-            *year_keys,
-            "DNV-OS-F101",
-            "DNV-ST-F101",
-            "DNVGL-ST-F101",
-            "DNV-F101",
-            "DNV-OS-F201",
-            "DNV-F201",
-        ]
+        # Search only the requested family: an F201 request never takes F101
+        # factors, nor the reverse (#4277 item 14).
+        if _is_dnv_f201(self.specification_code):
+            family = ["DNV-OS-F201", "DNV-ST-F201", "DNVGL-ST-F201", "DNV-F201"]
+        elif _is_dnv_f101(self.specification_code):
+            family = ["DNV-OS-F101", "DNV-ST-F101", "DNVGL-ST-F101", "DNV-F101"]
+        else:
+            family = []
+        year_keys = [f"{base}-{year}" for base in family] if year is not None else []
+        candidate_keys = [self.specification_code, *year_keys, *family]
         for key in candidate_keys:
             if key in design_factors:
                 overrides = design_factors[key]
@@ -265,6 +257,14 @@ class DNVWallThickness:
         D = self._get_nominal_od()
         t_min = max(1e-6, 0.001 * D)
         t_max = 0.45 * D
+        # The upper endpoint must pass, or no wall in the bracket is a solution
+        # (#4277 item 5); an unevaluable pressure (e.g. zero modulus) also fails.
+        pc_max = self._collapse_pressure(t_max)
+        if pc_max is None or not pc_max >= target:
+            raise ValueError(
+                f"DNV collapse sizing: no wall up to 0.45 D = {t_max} meets the "
+                f"factored demand {target}; collapse pressure there is {pc_max}"
+            )
         for _ in range(60):
             t_mid = 0.5 * (t_min + t_max)
             pc = self._collapse_pressure(t_mid)
@@ -1231,14 +1231,27 @@ class API_TR_5C3:
         self.P_o = self.loads["ExternalPressure"][pipe_flag]
         self.P_i = self.loads["InternalPressure"][pipe_flag]
 
+    def _collapse(self, t=None):
+        """Collapse pressure (psi) and regime at wall ``t``, no axial load.
+
+        API TR 5C3 (first edition, 2008) splits collapse into yield, plastic,
+        transition and elastic regimes by D/t, with limits and coefficients that
+        depend on the minimum yield strength. The elastic formula alone overstates
+        the resistance below the transition/elastic limit (#4634). Clause text
+        not checked against the licensed copy.
+        """
+        t = self.t if t is None else t
+        smys = self.cfg[self.pipe_flag]["Material"]["SMYS"]
+        if not (math.isfinite(smys) and smys > 0):
+            raise ValueError(f"SMYS must be finite and positive, got {smys}")
+        return collapse_pressure(self.D_o, t, smys)
+
     def get_collapse_pressure(self, t=None):
-        if t == None:
-            t = self.t
+        return self._collapse(t)[0]
 
-        d_over_t = self.D_o / t
-        Pe = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-
-        return Pe
+    def get_collapse_regime(self, t=None):
+        """Governing regime: yield, plastic, transition or elastic."""
+        return self._collapse(t)[1]
 
     def get_collapse_minimum_thickness(self, external_pressure=None):
         import numpy as np
@@ -1252,7 +1265,8 @@ class API_TR_5C3:
         number_of_steps = 100
         parameter_attribute = "d_over_t"
         # TODO Set attr to run it further. Generalize the code for reuse as common code.
-        parameter_min = self.d_over_t / 2
+        # Below D/t = 2 (a solid bar) the yield formula falls again (#4634).
+        parameter_min = max(self.d_over_t / 2, 2.0)
         parameter_max = self.d_over_t * 30
         for step in range(1, number_of_steps):
             self.d_over_t = (

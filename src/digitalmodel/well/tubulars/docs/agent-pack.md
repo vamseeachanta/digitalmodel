@@ -11,6 +11,8 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The public API exposes casing/tubing products and ratings, three stress-envelope models, production casing/tubing checks and sucker-rod Goodman checks. [src/digitalmodel/well/tubulars/__init__.py:L6-L81]
@@ -29,7 +31,7 @@ Input contracts below describe implemented guards, not sufficient engineering ac
 
 | Input | Unit and range enforced | Default / route | Evidence |
 |---|---|---|---|
-| `Casing(od_in, wt_in, grade, weight_ppf)` | inches; OD and wall positive, wall less than half OD; grade strengths in psi | Weight optional; `casing` / `tubing` require exactly one of weight (lb/ft) or explicit wall | [src/digitalmodel/well/tubulars/casing.py:L44-L52] [src/digitalmodel/well/tubulars/casing.py:L192-L205] [src/digitalmodel/well/tubulars/casing.py:L282-L306] [src/digitalmodel/well/tubulars/casing.py:L323-L352] |
+| `Casing(od_in, wt_in, grade, weight_ppf)` | inches; OD and wall positive, wall less than half OD; grade strengths in psi | Weight optional; `casing` / `tubing` require exactly one of weight (lb/ft) or explicit wall; on main `Casing` also has an optional `drift_in` that must be finite, positive and no greater than the ID, and `casing()` fills it as ID minus 0.125 in only for OD up to 8.625 in [src/digitalmodel/well/tubulars/casing.py:L194-L215] (main 205ab782a) [src/digitalmodel/well/tubulars/casing.py:L290-L325] (main 205ab782a) | [src/digitalmodel/well/tubulars/casing.py:L44-L52] [src/digitalmodel/well/tubulars/casing.py:L192-L205] [src/digitalmodel/well/tubulars/casing.py:L282-L306] [src/digitalmodel/well/tubulars/casing.py:L323-L352] |
 | Grade and size catalogs | Grade names and OD/weight keys; unknown keys raise `KeyError` | Material strengths and dimensions are referenced at source, without reproducing standard tables | [src/digitalmodel/well/tubulars/casing.py:L55-L75] [src/digitalmodel/well/tubulars/casing.py:L274-L279] [src/digitalmodel/well/tubulars/casing.py:L314-L320] |
 | `TubularGeometry` | OD/ID inches; SMYS and positive collapse rating documented in psi; guards enforce OD > ID and SMYS > 0 | Five required arguments, no rating positivity guard | [src/digitalmodel/well/tubulars/design_envelope.py:L46-L88] |
 | Envelope controls | Design factor and hoop/axial yield ratio dimensionless | `design_envelope_points`: factor 1, 100 points, no anisotropic curve unless ratio supplied; positive-factor guards in isotropic/anisotropic classes, absent in API class | [src/digitalmodel/well/tubulars/design_envelope.py:L172-L182] [src/digitalmodel/well/tubulars/design_envelope.py:L270-L276] [src/digitalmodel/well/tubulars/design_envelope.py:L365-L381] [src/digitalmodel/well/tubulars/design_envelope.py:L440-L485] |

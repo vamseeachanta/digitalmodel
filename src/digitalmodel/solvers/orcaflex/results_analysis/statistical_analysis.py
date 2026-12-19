@@ -311,7 +311,8 @@ class StatisticalAnalysisService:
         """
         Calculate confidence interval for mean
         
-        Mathematical formula: CI = x̄ ± z(σ/√n)
+        Mathematical formula: CI = x̄ ± t(s/√n), Student t with n - 1 degrees
+        of freedom, because the population deviation is unknown at any n.
         
         Args:
             data: Numerical data array
@@ -328,20 +329,15 @@ class StatisticalAnalysisService:
                 raise ValueError("No valid data points found")
             
             n = len(clean_data)
+            if n < 2:
+                raise ValueError("A confidence interval needs at least 2 data points")
             mean = np.mean(clean_data)
             std_dev = np.std(clean_data, ddof=1)  # Sample standard deviation
             std_error = std_dev / np.sqrt(n)
             
-            # Use t-distribution for small samples or when population std is unknown
             alpha = 1 - confidence_level
-            if n > 30:
-                # Normal distribution approximation
-                z_critical = stats.norm.ppf(1 - alpha/2)
-                margin_error = z_critical * std_error
-            else:
-                # t-distribution
-                t_critical = stats.t.ppf(1 - alpha/2, n - 1)
-                margin_error = t_critical * std_error
+            t_critical = stats.t.ppf(1 - alpha/2, n - 1)
+            margin_error = t_critical * std_error
             
             lower_bound = mean - margin_error
             upper_bound = mean + margin_error

@@ -359,7 +359,7 @@ sim_results = runner.run(models=['mooring_model.yml'])
 ### With Fatigue Analysis
 
 ```python
-from digitalmodel.structural.fatigue_analysis import FatigueDamageCalculator
+from digitalmodel.structural.fatigue_apps import FatigueDamageCalculator
 from digitalmodel.solvers.orcaflex import run_models
 from digitalmodel.signal_processing.signal_analysis import TimeSeriesProcessor
 
@@ -470,12 +470,12 @@ not establish throughput or an optimal worker count for other models.
 
 ### Unit Tests
 ```bash
-pytest tests/domains/orcaflex/test_orcaflex_unit.py -v
+pytest tests/solvers/orcaflex/test_orcaflex_unit.py -v
 ```
 
 ### CLI Tests
 ```bash
-pytest tests/domains/orcaflex/test_orcaflex_cli.py -v
+pytest tests/solvers/orcaflex/test_orcaflex_cli.py -v
 ```
 
 ### Mock Mode Testing
@@ -488,7 +488,7 @@ run-to-sim --mock --all
 ### YAML File Validation Tests
 ```bash
 # Runs on all platforms — validates YAML structure and cross-references
-uv run pytest tests/domains/orcaflex/test_load_orcaflex_files.py -v
+uv run pytest tests/solvers/orcaflex/test_load_orcaflex_files.py -v
 ```
 
 Two-level validation:
@@ -526,7 +526,7 @@ not possible on Linux. To transfer this work to a Windows machine:
 
 5. **Run full test suite**:
    ```powershell
-   uv run pytest tests/domains/orcaflex/test_load_orcaflex_files.py -v
+   uv run pytest tests/solvers/orcaflex/test_load_orcaflex_files.py -v
    ```
    On Windows, `test_orcaflex_api_load` tests will execute (they are skipped
    on Linux). These load each model file through the OrcaFlex engine and catch

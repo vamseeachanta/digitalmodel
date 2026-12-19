@@ -10,6 +10,7 @@ from typing import List, Optional
 
 from .validator import ModularInputValidator
 from .config import ValidationConfig
+from .models import ValidationStatus
 
 
 VERSION = "1.0.0"
@@ -291,6 +292,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Passed: {summary['passed']}")
         print(f"Warnings: {summary['warnings']}")
         print(f"Failed: {summary['failed']}")
+        print(f"Incomplete (levels not checked): {summary.get('incomplete', 0)}")
         print(f"Pass rate: {summary['pass_rate']:.1f}%")
         print()
 
@@ -298,9 +300,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         if summary['failed'] > 0:
             print("❌ VALIDATION FAILED")
             return 1
+        elif summary.get('incomplete', 0) > 0:
+            # #4955: a file with a level that did not run is not a pass.
+            print("🟠 VALIDATION INCOMPLETE: some levels were not checked")
+            for r in results:
+                if r.overall_status == ValidationStatus.INCOMPLETE:
+                    print(f"  {r.file_path.name}: {r.verdict}")
+            return 2
         elif summary['warnings'] > 0:
             print("⚠️ VALIDATION PASSED WITH WARNINGS")
             return 0
+        elif summary['passed'] == 0:
+            print("❌ NOTHING WAS VALIDATED")
+            return 1
         else:
             print("✅ VALIDATION PASSED")
             return 0

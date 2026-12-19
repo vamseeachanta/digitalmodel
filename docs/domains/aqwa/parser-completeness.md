@@ -14,6 +14,7 @@ every observed table; observation-only calls retain their existing behavior.
 | --- | --- | --- |
 | Initial | 2026-10-28 | Remove remaining extent heuristics and reject inconsistent returned grids to prevent silent truncation; refs #2107. |
 | Independent count | 2026-11-16 | Reject mismatches against a caller-supplied deck count while preserving observation-only calls; refs #2107. |
+| Deck-aware grid | 2026-12-19 | Read declared frequencies and headings from the run's own Deck 6 and reject listed grids that differ; refs #2107. |
 
 `parse_all` requires each coefficient table's frequency keys to equal the
 extracted frequency keys. Displacement keys must equal the Cartesian product
@@ -93,6 +94,40 @@ the one-frequency boundary, explicit `None`, keyword-only use and the unchanged
 no-argument return contract are covered. The existing continuation and absent
 heading assertions remain unchanged.
 
+### Deck-aware frequency and heading checks
+
+`parse_aqwa_lis_file(lis, dat_file=deck, structure=1)` reads the `FDRn` block
+of the run's own `.DAT` deck with
+`digitalmodel.hydrodynamics.aqwa.dat_frequency.read_frequency_grid_file` and
+passes its frequencies (rad/s) and directions (degrees) to
+`parse_all(expected_frequencies_rad_s=..., expected_headings_deg=...)`.
+`AQWAConverter(folder, name, dat_file=deck)` applies the same check to every
+listing parse it makes. Without `dat_file` the behavior is unchanged.
+
+Deck 6 cards follow AQWA Reference Manual 2025 R1, sections 10.3 and 10.4
+(`HRTZ`, `FREQ`, `PERD`, `DIRN`, with generated ranges). The reader fails
+closed on a missing `FDRn` block, an absent structure, an unknown or malformed
+card, and a structure that declares no frequency or no direction cards.
+`FILE`, `CSTR` and `CPDB` cards point at an external database that is not
+followed, so a deck using only those raises rather than skipping the check.
+
+Each declared frequency must match one listed frequency within 0.0005 rad/s,
+half a unit of the listing's printed 0.001 rad/s place, and the counts must
+agree. The set of listed RAO headings must equal the declared directions within
+0.005 degrees, half a unit of the printed 0.01 degree place. Both resolutions
+are those of the shipped `examples/03_dat/001_ship_raos/001_SHIP_RAOS.LIS`.
+A mismatch raises `ValueError` listing the values declared but not listed and
+listed but not declared. This now detects a frequency absent from every table,
+an equal-sized substituted frequency grid and an entire missing heading group.
+
+The shipped `001_ship_raos.dat` and `001_SHIP_RAOS.LIS` pair (8 `HRTZ`
+frequencies, 9 directions from -180 to 180 degrees by 45) passes the check.
+`tests/hydrodynamics/diffraction/test_aqwa_deck_declared_grid.py` covers that
+pair and synthetic deck and listing pairs: a matching grid, an `END` carried on
+the last data card, an omitted frequency, a substituted frequency, a missing
+and a surplus heading, printed rounding at and beyond the tolerances, invalid
+declarations, the deck reader's failure modes and the converter path.
+
 ## Open completeness contract
 
 An absent entire heading group cannot be inferred from observed headings.
@@ -100,9 +135,11 @@ Likewise, a frequency absent from all returned tables cannot be inferred from
 their agreement. The optional count detects a count mismatch only when a caller
 supplies an independent declaration; omitted or `None` declarations check
 internal consistency only. Equal-sized substituted frequency grids cannot be
-detected by a count alone. Automatic deck-aware caller integration and declared
-heading membership remain open under #2107; this change does not close that
-issue or add a deck parser or authority registry. Duplicate-key semantics and
+detected by a count alone; the deck-aware check above detects them when a
+caller supplies `dat_file`. The deck is not discovered automatically: callers
+that do not pass it, including the diffraction CLI and batch processor, still
+check internal consistency only. Listings from runs with symmetry options or
+multiple structures have not been checked against their decks. Duplicate-key semantics and
 unsupported listing layouts are not qualified by these probes. No licensed
 solver was imported or invoked, no solver accuracy checks were performed, and no hydrodynamic accuracy
 qualification is claimed.

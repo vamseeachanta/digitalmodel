@@ -1,0 +1,906 @@
+{
+  "model_checks_coarse_grid": {
+    "LaunderSharmaKE": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            1,
+            6,
+            1
+          ]
+        },
+        "cells": 80640,
+        "iterations": 4000,
+        "solver_wall_s": 128.0,
+        "us_per_cell_iteration": 0.3969
+      },
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 2.90496e-13,
+        "max_aspect_ratio": 148.901,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "frontAndBack": {
+          "max": 7.15189,
+          "mean": 4.15675
+        },
+        "topAndBottom": {
+          "max": 4.84042,
+          "mean": 2.00789
+        },
+        "hot": {
+          "max": 0.638316,
+          "mean": 0.506504
+        },
+        "cold": {
+          "max": 0.659387,
+          "mean": 0.525592
+        }
+      },
+      "heat_hot_w": 46.343,
+      "heat_cold_w": -46.2141,
+      "heat_balance_pct": 0.278325,
+      "nusselt": 6.07682,
+      "settling": {
+        "heat_hot": {
+          "mean": 46.343,
+          "drift_pct": 0.00930068,
+          "half_range_pct": 0.0199022
+        },
+        "heat_cold": {
+          "mean": -46.2141,
+          "drift_pct": 0.00259349,
+          "half_range_pct": 0.0611444
+        },
+        "velocity_near_cold_wall": {
+          "mean": -0.0888015,
+          "drift_pct": 0.0318682,
+          "half_range_pct": 0.0176523
+        },
+        "temperature_core_k": {
+          "mean": 297.679,
+          "drift_pct": 4.52836e-05,
+          "half_range_pct": 2.68745e-05
+        },
+        "volume_mean_k": {
+          "mean": 0.0023784,
+          "drift_pct": 0.00688086,
+          "half_range_pct": 0.0478814
+        }
+      },
+      "residuals": {
+        "h": 0.000139004,
+        "p_rgh": 0.00694455,
+        "epsilon": 6.82399e-05,
+        "k": 2.60336e-05
+      },
+      "heights": {
+        "0.1": {
+          "temperature_mean_abs_pct": 0.87941,
+          "temperature_max_abs_pct": 2.31418,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.101,
+          "down_peak_cfd": -0.0730625,
+          "down_peak_error_pct": -27.6609,
+          "up_peak_measured": 0.193,
+          "up_peak_cfd": 0.168983,
+          "up_peak_error_pct": -12.4439,
+          "velocity_rms_error_m_s": 0.0230053
+        },
+        "0.3": {
+          "temperature_mean_abs_pct": 1.80243,
+          "temperature_max_abs_pct": 5.2118,
+          "temperature_points_within_5pct": 0.978723,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.0927942,
+          "down_peak_error_pct": -31.2635,
+          "up_peak_measured": 0.142,
+          "up_peak_cfd": 0.0962633,
+          "up_peak_error_pct": -32.2089,
+          "velocity_rms_error_m_s": 0.0329376
+        },
+        "0.4": {
+          "temperature_mean_abs_pct": 2.12727,
+          "temperature_max_abs_pct": 5.73019,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.127,
+          "down_peak_cfd": -0.0938901,
+          "down_peak_error_pct": -26.0708,
+          "up_peak_measured": 0.146,
+          "up_peak_cfd": 0.0952559,
+          "up_peak_error_pct": -34.7562,
+          "velocity_rms_error_m_s": 0.0300013
+        },
+        "0.5": {
+          "temperature_mean_abs_pct": 1.89468,
+          "temperature_max_abs_pct": 4.98215,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.0941294,
+          "down_peak_error_pct": -30.2745,
+          "up_peak_measured": 0.14,
+          "up_peak_cfd": 0.0949394,
+          "up_peak_error_pct": -32.1861,
+          "velocity_rms_error_m_s": 0.0332229
+        },
+        "0.6": {
+          "temperature_mean_abs_pct": 2.16299,
+          "temperature_max_abs_pct": 4.68952,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.144,
+          "down_peak_cfd": -0.0945695,
+          "down_peak_error_pct": -34.3267,
+          "up_peak_measured": 0.139,
+          "up_peak_cfd": 0.0946211,
+          "up_peak_error_pct": -31.9273,
+          "velocity_rms_error_m_s": 0.0284649
+        },
+        "0.7": {
+          "temperature_mean_abs_pct": 2.89586,
+          "temperature_max_abs_pct": 6.15938,
+          "temperature_points_within_5pct": 0.862745,
+          "down_peak_measured": -0.15,
+          "down_peak_cfd": -0.0953785,
+          "down_peak_error_pct": -36.4143,
+          "up_peak_measured": 0.131,
+          "up_peak_cfd": 0.0934572,
+          "up_peak_error_pct": -28.6586,
+          "velocity_rms_error_m_s": 0.0356933
+        },
+        "0.9": {
+          "temperature_mean_abs_pct": 5.22188,
+          "temperature_max_abs_pct": 7.79885,
+          "temperature_points_within_5pct": 0.313725,
+          "down_peak_measured": -0.18,
+          "down_peak_cfd": -0.167023,
+          "down_peak_error_pct": -7.20958,
+          "up_peak_measured": 0.103,
+          "up_peak_cfd": 0.074726,
+          "up_peak_error_pct": -27.4505,
+          "velocity_rms_error_m_s": 0.0202225
+        }
+      }
+    },
+    "GEKO": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            1,
+            6,
+            1
+          ]
+        },
+        "cells": 80640,
+        "iterations": 4000,
+        "solver_wall_s": 125.1,
+        "us_per_cell_iteration": 0.3878
+      },
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 2.90496e-13,
+        "max_aspect_ratio": 148.901,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "frontAndBack": {
+          "max": 7.39822,
+          "mean": 4.52722
+        },
+        "topAndBottom": {
+          "max": 4.56514,
+          "mean": 2.15065
+        },
+        "hot": {
+          "max": 0.658197,
+          "mean": 0.542519
+        },
+        "cold": {
+          "max": 0.676272,
+          "mean": 0.565405
+        }
+      },
+      "heat_hot_w": 34.833,
+      "heat_cold_w": -34.7963,
+      "heat_balance_pct": 0.105377,
+      "nusselt": 4.56754,
+      "settling": {
+        "heat_hot": {
+          "mean": 34.833,
+          "drift_pct": 0.00349033,
+          "half_range_pct": 0.00297663
+        },
+        "heat_cold": {
+          "mean": -34.7963,
+          "drift_pct": 0.0130446,
+          "half_range_pct": 0.0136276
+        },
+        "velocity_near_cold_wall": {
+          "mean": -0.157274,
+          "drift_pct": 0.000784744,
+          "half_range_pct": 0.00463204
+        },
+        "temperature_core_k": {
+          "mean": 297.704,
+          "drift_pct": 4.25254e-05,
+          "half_range_pct": 3.69494e-05
+        },
+        "volume_mean_k": {
+          "mean": 0.00183511,
+          "drift_pct": 0.0112713,
+          "half_range_pct": 0.0157664
+        }
+      },
+      "residuals": {
+        "h": 6.16026e-05,
+        "p_rgh": 0.00355586,
+        "omega": 4.21358e-07,
+        "k": 7.28825e-06
+      },
+      "heights": {
+        "0.1": {
+          "temperature_mean_abs_pct": 2.44574,
+          "temperature_max_abs_pct": 4.92038,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.101,
+          "down_peak_cfd": -0.117534,
+          "down_peak_error_pct": 16.3701,
+          "up_peak_measured": 0.193,
+          "up_peak_cfd": 0.170211,
+          "up_peak_error_pct": -11.8076,
+          "velocity_rms_error_m_s": 0.017506
+        },
+        "0.3": {
+          "temperature_mean_abs_pct": 4.24098,
+          "temperature_max_abs_pct": 9.38792,
+          "temperature_points_within_5pct": 0.617021,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.157566,
+          "down_peak_error_pct": 16.7153,
+          "up_peak_measured": 0.142,
+          "up_peak_cfd": 0.183601,
+          "up_peak_error_pct": 29.2962,
+          "velocity_rms_error_m_s": 0.0197227
+        },
+        "0.4": {
+          "temperature_mean_abs_pct": 3.86211,
+          "temperature_max_abs_pct": 7.40135,
+          "temperature_points_within_5pct": 0.686275,
+          "down_peak_measured": -0.127,
+          "down_peak_cfd": -0.165067,
+          "down_peak_error_pct": 29.9742,
+          "up_peak_measured": 0.146,
+          "up_peak_cfd": 0.17808,
+          "up_peak_error_pct": 21.9724,
+          "velocity_rms_error_m_s": 0.0228941
+        },
+        "0.5": {
+          "temperature_mean_abs_pct": 2.59144,
+          "temperature_max_abs_pct": 6.4975,
+          "temperature_points_within_5pct": 0.941176,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.170562,
+          "down_peak_error_pct": 26.3421,
+          "up_peak_measured": 0.14,
+          "up_peak_cfd": 0.171839,
+          "up_peak_error_pct": 22.7424,
+          "velocity_rms_error_m_s": 0.0191171
+        },
+        "0.6": {
+          "temperature_mean_abs_pct": 2.3125,
+          "temperature_max_abs_pct": 5.62125,
+          "temperature_points_within_5pct": 0.955556,
+          "down_peak_measured": -0.144,
+          "down_peak_cfd": -0.176659,
+          "down_peak_error_pct": 22.6795,
+          "up_peak_measured": 0.139,
+          "up_peak_cfd": 0.166348,
+          "up_peak_error_pct": 19.6749,
+          "velocity_rms_error_m_s": 0.0248217
+        },
+        "0.7": {
+          "temperature_mean_abs_pct": 2.5481,
+          "temperature_max_abs_pct": 6.00249,
+          "temperature_points_within_5pct": 0.901961,
+          "down_peak_measured": -0.15,
+          "down_peak_cfd": -0.181888,
+          "down_peak_error_pct": 21.2586,
+          "up_peak_measured": 0.131,
+          "up_peak_cfd": 0.15885,
+          "up_peak_error_pct": 21.2593,
+          "velocity_rms_error_m_s": 0.0182283
+        },
+        "0.9": {
+          "temperature_mean_abs_pct": 2.02021,
+          "temperature_max_abs_pct": 4.33172,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.18,
+          "down_peak_cfd": -0.168382,
+          "down_peak_error_pct": -6.45454,
+          "up_peak_measured": 0.103,
+          "up_peak_cfd": 0.11845,
+          "up_peak_error_pct": 15.0004,
+          "velocity_rms_error_m_s": 0.0173081
+        }
+      }
+    }
+  },
+  "case": "HT-01",
+  "rayleigh_cfd": 835815.0,
+  "nusselt_reference": 5.85,
+  "nusselt_mid_height_from_measured_profile": {
+    "cold": 6.47861,
+    "hot": 6.94574
+  },
+  "grids": {
+    "coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            1,
+            6,
+            1
+          ]
+        },
+        "cells": 80640,
+        "iterations": 4000,
+        "solver_wall_s": 124.0,
+        "us_per_cell_iteration": 0.3845
+      },
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 2.90496e-13,
+        "max_aspect_ratio": 148.901,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "frontAndBack": {
+          "max": 7.34691,
+          "mean": 4.43917
+        },
+        "topAndBottom": {
+          "max": 4.32397,
+          "mean": 2.0834
+        },
+        "hot": {
+          "max": 0.671487,
+          "mean": 0.539141
+        },
+        "cold": {
+          "max": 0.688784,
+          "mean": 0.560455
+        }
+      },
+      "heat_hot_w": 35.5506,
+      "heat_cold_w": -35.4791,
+      "heat_balance_pct": 0.201123,
+      "nusselt": 4.66165,
+      "settling": {
+        "heat_hot": {
+          "mean": 35.5506,
+          "drift_pct": 0.000824002,
+          "half_range_pct": 0.000869323
+        },
+        "heat_cold": {
+          "mean": -35.4791,
+          "drift_pct": 0.000912136,
+          "half_range_pct": 0.0123747
+        },
+        "velocity_near_cold_wall": {
+          "mean": -0.158525,
+          "drift_pct": 0.00183769,
+          "half_range_pct": 0.00900803
+        },
+        "temperature_core_k": {
+          "mean": 297.669,
+          "drift_pct": 4.56883e-06,
+          "half_range_pct": 3.35944e-05
+        },
+        "volume_mean_k": {
+          "mean": 0.0019026,
+          "drift_pct": 0.00572459,
+          "half_range_pct": 0.00704904
+        }
+      },
+      "residuals": {
+        "h": 8.15443e-05,
+        "p_rgh": 0.00436662,
+        "omega": 5.73952e-07,
+        "k": 9.84929e-06
+      },
+      "heights": {
+        "0.1": {
+          "temperature_mean_abs_pct": 3.37618,
+          "temperature_max_abs_pct": 6.97791,
+          "temperature_points_within_5pct": 0.808511,
+          "down_peak_measured": -0.101,
+          "down_peak_cfd": -0.105117,
+          "down_peak_error_pct": 4.07575,
+          "up_peak_measured": 0.193,
+          "up_peak_cfd": 0.176688,
+          "up_peak_error_pct": -8.45173,
+          "velocity_rms_error_m_s": 0.0144952
+        },
+        "0.3": {
+          "temperature_mean_abs_pct": 4.48588,
+          "temperature_max_abs_pct": 9.72998,
+          "temperature_points_within_5pct": 0.659574,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.153855,
+          "down_peak_error_pct": 13.9664,
+          "up_peak_measured": 0.142,
+          "up_peak_cfd": 0.189626,
+          "up_peak_error_pct": 33.5393,
+          "velocity_rms_error_m_s": 0.0241108
+        },
+        "0.4": {
+          "temperature_mean_abs_pct": 3.83599,
+          "temperature_max_abs_pct": 6.91287,
+          "temperature_points_within_5pct": 0.745098,
+          "down_peak_measured": -0.127,
+          "down_peak_cfd": -0.162007,
+          "down_peak_error_pct": 27.5644,
+          "up_peak_measured": 0.146,
+          "up_peak_cfd": 0.177369,
+          "up_peak_error_pct": 21.4856,
+          "velocity_rms_error_m_s": 0.0262436
+        },
+        "0.5": {
+          "temperature_mean_abs_pct": 2.25925,
+          "temperature_max_abs_pct": 5.6393,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.167971,
+          "down_peak_error_pct": 24.4228,
+          "up_peak_measured": 0.14,
+          "up_peak_cfd": 0.16989,
+          "up_peak_error_pct": 21.3502,
+          "velocity_rms_error_m_s": 0.0210794
+        },
+        "0.6": {
+          "temperature_mean_abs_pct": 1.88119,
+          "temperature_max_abs_pct": 4.65124,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.144,
+          "down_peak_cfd": -0.174847,
+          "down_peak_error_pct": 21.4214,
+          "up_peak_measured": 0.139,
+          "up_peak_cfd": 0.163564,
+          "up_peak_error_pct": 17.672,
+          "velocity_rms_error_m_s": 0.0280583
+        },
+        "0.7": {
+          "temperature_mean_abs_pct": 2.51115,
+          "temperature_max_abs_pct": 5.32563,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.15,
+          "down_peak_cfd": -0.185831,
+          "down_peak_error_pct": 23.8871,
+          "up_peak_measured": 0.131,
+          "up_peak_cfd": 0.155304,
+          "up_peak_error_pct": 18.5524,
+          "velocity_rms_error_m_s": 0.0191805
+        },
+        "0.9": {
+          "temperature_mean_abs_pct": 1.28213,
+          "temperature_max_abs_pct": 3.51,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.18,
+          "down_peak_cfd": -0.174094,
+          "down_peak_error_pct": -3.28104,
+          "up_peak_measured": 0.103,
+          "up_peak_cfd": 0.106323,
+          "up_peak_error_pct": 3.22667,
+          "velocity_rms_error_m_s": 0.0129781
+        }
+      }
+    },
+    "medium": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            1,
+            6,
+            1
+          ]
+        },
+        "cells": 161920,
+        "iterations": 4000,
+        "solver_wall_s": 290.1,
+        "us_per_cell_iteration": 0.448
+      },
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.42293e-13,
+        "max_aspect_ratio": 153.298,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "frontAndBack": {
+          "max": 6.2847,
+          "mean": 3.81488
+        },
+        "topAndBottom": {
+          "max": 3.83878,
+          "mean": 1.65301
+        },
+        "hot": {
+          "max": 0.530398,
+          "mean": 0.422694
+        },
+        "cold": {
+          "max": 0.547368,
+          "mean": 0.439592
+        }
+      },
+      "heat_hot_w": 35.6245,
+      "heat_cold_w": -35.6101,
+      "heat_balance_pct": 0.0405068,
+      "nusselt": 4.67133,
+      "settling": {
+        "heat_hot": {
+          "mean": 35.6245,
+          "drift_pct": 0.000159935,
+          "half_range_pct": 0.000180353
+        },
+        "heat_cold": {
+          "mean": -35.6101,
+          "drift_pct": 5.08732e-05,
+          "half_range_pct": 0.00309182
+        },
+        "velocity_near_cold_wall": {
+          "mean": -0.159629,
+          "drift_pct": 0.0153461,
+          "half_range_pct": 0.00352693
+        },
+        "temperature_core_k": {
+          "mean": 297.715,
+          "drift_pct": 8.58539e-05,
+          "half_range_pct": 2.85508e-05
+        },
+        "volume_mean_k": {
+          "mean": 0.00190517,
+          "drift_pct": 0.000474604,
+          "half_range_pct": 0.000543785
+        }
+      },
+      "residuals": {
+        "h": 2.28229e-05,
+        "p_rgh": 0.00200388,
+        "omega": 1.14784e-07,
+        "k": 7.77826e-07
+      },
+      "heights": {
+        "0.1": {
+          "temperature_mean_abs_pct": 3.32382,
+          "temperature_max_abs_pct": 6.85465,
+          "temperature_points_within_5pct": 0.808511,
+          "down_peak_measured": -0.101,
+          "down_peak_cfd": -0.104563,
+          "down_peak_error_pct": 3.52754,
+          "up_peak_measured": 0.193,
+          "up_peak_cfd": 0.176691,
+          "up_peak_error_pct": -8.45024,
+          "velocity_rms_error_m_s": 0.0144749
+        },
+        "0.3": {
+          "temperature_mean_abs_pct": 4.44418,
+          "temperature_max_abs_pct": 9.57731,
+          "temperature_points_within_5pct": 0.659574,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.153488,
+          "down_peak_error_pct": 13.6951,
+          "up_peak_measured": 0.142,
+          "up_peak_cfd": 0.189428,
+          "up_peak_error_pct": 33.3998,
+          "velocity_rms_error_m_s": 0.0238711
+        },
+        "0.4": {
+          "temperature_mean_abs_pct": 3.80589,
+          "temperature_max_abs_pct": 6.79166,
+          "temperature_points_within_5pct": 0.745098,
+          "down_peak_measured": -0.127,
+          "down_peak_cfd": -0.161327,
+          "down_peak_error_pct": 27.0291,
+          "up_peak_measured": 0.146,
+          "up_peak_cfd": 0.176819,
+          "up_peak_error_pct": 21.1089,
+          "velocity_rms_error_m_s": 0.026072
+        },
+        "0.5": {
+          "temperature_mean_abs_pct": 2.23075,
+          "temperature_max_abs_pct": 5.55239,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.167883,
+          "down_peak_error_pct": 24.3581,
+          "up_peak_measured": 0.14,
+          "up_peak_cfd": 0.169473,
+          "up_peak_error_pct": 21.0523,
+          "velocity_rms_error_m_s": 0.0210002
+        },
+        "0.6": {
+          "temperature_mean_abs_pct": 1.84148,
+          "temperature_max_abs_pct": 4.54917,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.144,
+          "down_peak_cfd": -0.174704,
+          "down_peak_error_pct": 21.3221,
+          "up_peak_measured": 0.139,
+          "up_peak_cfd": 0.162751,
+          "up_peak_error_pct": 17.0871,
+          "velocity_rms_error_m_s": 0.0280333
+        },
+        "0.7": {
+          "temperature_mean_abs_pct": 2.5183,
+          "temperature_max_abs_pct": 5.26594,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.15,
+          "down_peak_cfd": -0.185776,
+          "down_peak_error_pct": 23.8508,
+          "up_peak_measured": 0.131,
+          "up_peak_cfd": 0.154621,
+          "up_peak_error_pct": 18.0313,
+          "velocity_rms_error_m_s": 0.019035
+        },
+        "0.9": {
+          "temperature_mean_abs_pct": 1.21682,
+          "temperature_max_abs_pct": 3.32694,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.18,
+          "down_peak_cfd": -0.173052,
+          "down_peak_error_pct": -3.86011,
+          "up_peak_measured": 0.103,
+          "up_peak_cfd": 0.105066,
+          "up_peak_error_pct": 2.00589,
+          "velocity_rms_error_m_s": 0.013111
+        }
+      }
+    },
+    "fine": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            1,
+            6,
+            1
+          ]
+        },
+        "cells": 309024,
+        "iterations": 4000,
+        "solver_wall_s": 712.2,
+        "us_per_cell_iteration": 0.5762
+      },
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 5.66201e-13,
+        "max_aspect_ratio": 161.734,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "frontAndBack": {
+          "max": 5.50979,
+          "mean": 3.30927
+        },
+        "topAndBottom": {
+          "max": 3.33925,
+          "mean": 1.34146
+        },
+        "hot": {
+          "max": 0.422215,
+          "mean": 0.335678
+        },
+        "cold": {
+          "max": 0.436287,
+          "mean": 0.34918
+        }
+      },
+      "heat_hot_w": 35.7129,
+      "heat_cold_w": -35.7129,
+      "heat_balance_pct": 5.27876e-05,
+      "nusselt": 4.68293,
+      "settling": {
+        "heat_hot": {
+          "mean": 35.7129,
+          "drift_pct": 0.000629128,
+          "half_range_pct": 4.15816e-05
+        },
+        "heat_cold": {
+          "mean": -35.7129,
+          "drift_pct": 0.000510689,
+          "half_range_pct": 8.47032e-05
+        },
+        "velocity_near_cold_wall": {
+          "mean": -0.157491,
+          "drift_pct": 0.10502,
+          "half_range_pct": 0.020652
+        },
+        "temperature_core_k": {
+          "mean": 297.749,
+          "drift_pct": 0.000347273,
+          "half_range_pct": 0.000141059
+        },
+        "volume_mean_k": {
+          "mean": 0.00191346,
+          "drift_pct": 0.00379042,
+          "half_range_pct": 0.000892883
+        }
+      },
+      "residuals": {
+        "h": 1.09815e-07,
+        "p_rgh": 3.62664e-06,
+        "omega": 2.26762e-09,
+        "k": 2.44743e-07
+      },
+      "heights": {
+        "0.1": {
+          "temperature_mean_abs_pct": 3.26499,
+          "temperature_max_abs_pct": 6.78086,
+          "temperature_points_within_5pct": 0.829787,
+          "down_peak_measured": -0.101,
+          "down_peak_cfd": -0.104303,
+          "down_peak_error_pct": 3.27017,
+          "up_peak_measured": 0.193,
+          "up_peak_cfd": 0.177196,
+          "up_peak_error_pct": -8.18863,
+          "velocity_rms_error_m_s": 0.0142457
+        },
+        "0.3": {
+          "temperature_mean_abs_pct": 4.39118,
+          "temperature_max_abs_pct": 9.42973,
+          "temperature_points_within_5pct": 0.659574,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.152888,
+          "down_peak_error_pct": 13.2506,
+          "up_peak_measured": 0.142,
+          "up_peak_cfd": 0.188177,
+          "up_peak_error_pct": 32.5192,
+          "velocity_rms_error_m_s": 0.0234265
+        },
+        "0.4": {
+          "temperature_mean_abs_pct": 3.77507,
+          "temperature_max_abs_pct": 6.70096,
+          "temperature_points_within_5pct": 0.745098,
+          "down_peak_measured": -0.127,
+          "down_peak_cfd": -0.160592,
+          "down_peak_error_pct": 26.4507,
+          "up_peak_measured": 0.146,
+          "up_peak_cfd": 0.175777,
+          "up_peak_error_pct": 20.395,
+          "velocity_rms_error_m_s": 0.0256743
+        },
+        "0.5": {
+          "temperature_mean_abs_pct": 2.21591,
+          "temperature_max_abs_pct": 5.49324,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.135,
+          "down_peak_cfd": -0.167187,
+          "down_peak_error_pct": 23.8419,
+          "up_peak_measured": 0.14,
+          "up_peak_cfd": 0.168793,
+          "up_peak_error_pct": 20.5666,
+          "velocity_rms_error_m_s": 0.0207926
+        },
+        "0.6": {
+          "temperature_mean_abs_pct": 1.80093,
+          "temperature_max_abs_pct": 4.42988,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.144,
+          "down_peak_cfd": -0.173843,
+          "down_peak_error_pct": 20.7241,
+          "up_peak_measured": 0.139,
+          "up_peak_cfd": 0.161947,
+          "up_peak_error_pct": 16.5086,
+          "velocity_rms_error_m_s": 0.0277189
+        },
+        "0.7": {
+          "temperature_mean_abs_pct": 2.47654,
+          "temperature_max_abs_pct": 5.15101,
+          "temperature_points_within_5pct": 0.960784,
+          "down_peak_measured": -0.15,
+          "down_peak_cfd": -0.184754,
+          "down_peak_error_pct": 23.1696,
+          "up_peak_measured": 0.131,
+          "up_peak_cfd": 0.153984,
+          "up_peak_error_pct": 17.5451,
+          "velocity_rms_error_m_s": 0.0186716
+        },
+        "0.9": {
+          "temperature_mean_abs_pct": 1.22497,
+          "temperature_max_abs_pct": 3.34035,
+          "temperature_points_within_5pct": 1.0,
+          "down_peak_measured": -0.18,
+          "down_peak_cfd": -0.173147,
+          "down_peak_error_pct": -3.80727,
+          "up_peak_measured": 0.103,
+          "up_peak_cfd": 0.104663,
+          "up_peak_error_pct": 1.61483,
+          "velocity_rms_error_m_s": 0.0130642
+        }
+      }
+    }
+  },
+  "grid_study": {
+    "nusselt": {
+      "values_fine_to_coarse": [
+        4.68293,
+        4.67133,
+        4.66165
+      ],
+      "spread_pct": 0.454414,
+      "status": "no order: no positive observed order for these spacings",
+      "uncertainty_pct": 1.36324,
+      "uncertainty_basis": "3 x spread of the three grids"
+    },
+    "down_peak_mid_height": {
+      "values_fine_to_coarse": [
+        -0.167187,
+        -0.167883,
+        -0.167971
+      ],
+      "spread_pct": 0.469003,
+      "status": "no order: no positive observed order for these spacings",
+      "uncertainty_pct": 1.40701,
+      "uncertainty_basis": "3 x spread of the three grids"
+    },
+    "up_peak_mid_height": {
+      "values_fine_to_coarse": [
+        0.168793,
+        0.169473,
+        0.16989
+      ],
+      "spread_pct": 0.649931,
+      "status": "no order: no positive observed order for these spacings",
+      "uncertainty_pct": 1.94979,
+      "uncertainty_basis": "3 x spread of the three grids"
+    },
+    "mean_k": {
+      "values_fine_to_coarse": [
+        0.00191346,
+        0.00190517,
+        0.0019026
+      ],
+      "spread_pct": 0.567734,
+      "status": "no order: no positive observed order for these spacings",
+      "uncertainty_pct": 1.7032,
+      "uncertainty_basis": "3 x spread of the three grids"
+    }
+  },
+  "checks_on_fine_grid": {
+    "temperature_mean": true,
+    "temperature_every_point": false,
+    "peak_velocity": false,
+    "heat_balance": true,
+    "grid_uncertainty_stated": true
+  }
+}

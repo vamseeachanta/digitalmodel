@@ -55,6 +55,30 @@ def result_locator(value: str) -> str:
     return value
 
 
+# File-sealing fcntl values from the Linux UAPI header include/uapi/linux/fcntl.h
+# (kernel 3.17+, identical on every architecture): F_LINUX_SPECIFIC_BASE = 1024,
+# F_ADD_SEALS = base + 9, F_GET_SEALS = base + 10, F_SEAL_SEAL = 0x0001,
+# F_SEAL_SHRINK = 0x0002, F_SEAL_GROW = 0x0004, F_SEAL_WRITE = 0x0008.
+# CPython only exports fcntl.F_ADD_SEALS and the F_SEAL_* names when its build
+# headers define them. python-build-standalone (uv-managed) interpreters are
+# built against older glibc headers that lack them, while os.memfd_create is
+# present. The kernel interface is the same either way, so the values fall back
+# to the UAPI constants rather than dropping the seals.
+_LINUX_SEAL_CONSTANTS = {
+    "F_ADD_SEALS": 1024 + 9,
+    "F_GET_SEALS": 1024 + 10,
+    "F_SEAL_SEAL": 0x0001,
+    "F_SEAL_SHRINK": 0x0002,
+    "F_SEAL_GROW": 0x0004,
+    "F_SEAL_WRITE": 0x0008,
+}
+
+
+def _seal_constant(fcntl_module: object, name: str) -> int:
+    """Return the runtime's fcntl constant, else the Linux UAPI value."""
+    return getattr(fcntl_module, name, _LINUX_SEAL_CONSTANTS[name])
+
+
 def _linux() -> None:
     if sys.platform != "linux":
         raise NotImplementedError("hosted descriptor contracts require Linux")
@@ -157,12 +181,17 @@ def _snapshot(path: str, expected: str) -> int:
             # Linux man-pages 6.19 memfd_create(2), sealing example: these seals
             # forbid writing, resizing, and changing the sealing policy.
             seals = (
-                fcntl.F_SEAL_WRITE
-                | fcntl.F_SEAL_GROW
-                | fcntl.F_SEAL_SHRINK
-                | fcntl.F_SEAL_SEAL
+                _seal_constant(fcntl, "F_SEAL_WRITE")
+                | _seal_constant(fcntl, "F_SEAL_GROW")
+                | _seal_constant(fcntl, "F_SEAL_SHRINK")
+                | _seal_constant(fcntl, "F_SEAL_SEAL")
             )
-            fcntl.fcntl(fd, fcntl.F_ADD_SEALS, seals)
+            fcntl.fcntl(fd, _seal_constant(fcntl, "F_ADD_SEALS"), seals)
+            # memfd_create(2): F_GET_SEALS returns the seal set; refuse a
+            # snapshot whose seals the kernel did not record.
+            applied = fcntl.fcntl(fd, _seal_constant(fcntl, "F_GET_SEALS"))
+            if applied & seals != seals:
+                raise OSError(errno.EPERM, "executable snapshot seals were not applied")
             os.lseek(fd, 0, os.SEEK_SET)
             with os.fdopen(os.dup(fd), "rb") as snapshot:
                 actual = hashlib.file_digest(snapshot, "sha256").hexdigest()

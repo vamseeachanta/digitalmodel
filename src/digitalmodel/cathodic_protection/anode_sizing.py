@@ -17,6 +17,7 @@ References
 from __future__ import annotations
 
 import math
+import warnings
 from enum import Enum
 from typing import Any, Final, NamedTuple
 
@@ -186,6 +187,24 @@ class AnodeSizingInput(BaseModel):
         gt=0,
         description="Exposed area of a bracelet / short flush anode [m²]",
     )
+    bracelet_inner_radius_m: float | None = Field(
+        default=None,
+        gt=0,
+        description=(
+            "Bracelet inner radius [m]; gives the B401 (2010) 7.9.6 final area "
+            "2 pi r_i L facing the pipe"
+        ),
+    )
+    anode_final_exposed_area_m2: float | None = Field(
+        default=None,
+        gt=0,
+        description="Final exposed area of a bracelet / short flush anode [m²]; overrides 7.9.6",
+    )
+    anode_insert_volume_m3: float = Field(
+        default=0.0,
+        ge=0,
+        description="Insert volume [m³] added to the final volume (B401 (2010) 7.9.3)",
+    )
     anode_net_mass_kg: float = Field(
         ..., gt=0, description="Net mass of a single anode [kg]"
     )
@@ -260,6 +279,13 @@ class AnodeSizingResult(BaseModel):
     )
     final_anode_current_output_A: float = Field(
         default=0.0, description="Current output per anode, depleted geometry [A]"
+    )
+    final_geometry_basis: str | None = Field(
+        default=None, description="Rule that set the end-of-life geometry"
+    )
+    final_geometry_warning: str | None = Field(
+        default=None,
+        description="Set when the B401 end-of-life rule could not be applied from the inputs",
     )
     driving_voltage_V: float = Field(
         ..., description="Design driving voltage [V]"
@@ -435,16 +461,182 @@ def depleted_equivalent_radius(
     utilization_factor: float,
     anode_density_kg_m3: float = kernel.ANODE_DENSITY_ALZNI,
 ) -> float:
-    """Equivalent radius of the anode consumed to its utilisation limit.
+    """Radius of a cylinder holding the remaining alloy ``(1 - u) m_a`` at a given length.
 
-    B401 Sec. 7.8 asks for the final anode resistance with the anode
-    consumed to its utilisation factor. Assumption (issue #2211): the
-    depleted anode keeps its length and is a cylinder of the remaining
-    mass ``(1 - u) m_a``, so ``r_final = sqrt((1 - u) m_a / (pi L rho))``.
-    At full consumption no finite anode resistance can be calculated.
+    ``r = sqrt((1 - u) m_a / (pi L rho))``. The caller supplies the final
+    length; for B401 stand-off anodes that is ``FINAL_LENGTH_FRACTION * L``
+    (see ``final_anode_geometry``). At full consumption no finite anode
+    resistance can be calculated and ``ValueError`` is raised.
     """
     remaining = remaining_alloy_fraction(utilization_factor) * anode_net_mass_kg
     return kernel.equivalent_radius_from_mass(remaining, anode_length_m, anode_density_kg_m3)
+
+
+# DNV-RP-B401 (2010, amended 2011) 7.9.4 and 7.9.5: 10 % length reduction.
+FINAL_LENGTH_FRACTION: Final = 0.9
+_CLAUSE: Final = "DNV-RP-B401 (2010) 7.9"
+_BRACELET_WARNING: Final = (
+    "bracelet inner radius and final exposed area not supplied: the "
+    "DNV-RP-B401 (2010) 7.9.6 final area (inner face facing the pipe) is "
+    "not established; final resistance uses a remaining-mass cylinder at "
+    "full length, an estimate outside 7.9.6"
+)
+
+
+class FinalAnodeGeometry(NamedTuple):
+    """End-of-life dimensions for the Table 10-7 final resistance."""
+
+    length_m: float
+    radius_m: float
+    width_m: float | None
+    thickness_m: float | None
+    exposed_area_m2: float | None
+    basis: str
+    warning: str | None
+
+    def resistance(self, kind: AnodeType, rho: float) -> float:
+        return calculate_anode_resistance(
+            kind, self.length_m, self.radius_m, rho,
+            self.width_m, self.thickness_m, self.exposed_area_m2,
+        )
+
+
+def final_anode_geometry(
+    anode_type: AnodeType,
+    length_m: float,
+    radius_m: float,
+    net_mass_kg: float,
+    utilization_factor: float,
+    density_kg_m3: float = kernel.ANODE_DENSITY_ALZNI,
+    *,
+    width_m: float | None = None,
+    thickness_m: float | None = None,
+    inner_radius_m: float | None = None,
+    insert_volume_m3: float = 0.0,
+    final_length_m: float | None = None,
+    final_radius_m: float | None = None,
+    final_width_m: float | None = None,
+    final_thickness_m: float | None = None,
+    final_exposed_area_m2: float | None = None,
+) -> FinalAnodeGeometry:
+    """Anode dimensions at its utilisation limit, DNV-RP-B401 (2010) 7.9.2-7.9.6.
+
+    7.9.3: remaining mass ``m_a (1 - u)`` (Eq. 8); final volume
+    ``V_f = m_a (1 - u) / rho_alloy + V_insert`` (insert neglected when 0).
+
+    - Stand-off (7.9.4): ``L_f = 0.9 L``, cylinder, ``r_f = sqrt(V_f / (pi L_f))``.
+    - Long flush (7.9.5): ``L_f = 0.9 L``, semi-cylinder,
+      ``r_f = sqrt(2 V_f / (pi L_f))``, width ``2 r_f``, thickness ``r_f``.
+    - Short flush (7.9.6): final area = initial footprint ``L x W``.
+    - Bracelet (7.9.6): final area = inner face ``2 pi r_i L``. Without
+      ``inner_radius_m`` or ``final_exposed_area_m2`` the area is not
+      established; a remaining-mass cylinder at full length is returned
+      with ``warning`` set.
+
+    A stand-off anode whose net mass exceeds its declared fresh cylinder
+    ``pi r^2 L rho`` also sets ``warning``: the inputs are inconsistent and
+    the final radius may exceed the declared fresh radius.
+
+    Supplied final dimensions take precedence over the clause defaults.
+    Only the 2010 (amended 2011) clause text has been read; the 2017 and
+    2021 clause numbers were not checked.
+    """
+    remaining = remaining_alloy_fraction(utilization_factor)
+    if insert_volume_m3 < 0 or not math.isfinite(insert_volume_m3):
+        raise ValueError(f"insert_volume_m3 must be finite and >= 0, got {insert_volume_m3!r}")
+    volume = remaining * net_mass_kg / density_kg_m3 + insert_volume_m3
+    kind = AnodeType(anode_type)
+    supplied = any(
+        v is not None
+        for v in (final_length_m, final_radius_m, final_width_m, final_thickness_m,
+                  final_exposed_area_m2)
+    )
+    input_note = "; supplied final dimensions take precedence" if supplied else ""
+
+    if kind is AnodeType.STAND_OFF:
+        length = final_length_m or FINAL_LENGTH_FRACTION * length_m
+        radius = final_radius_m or math.sqrt(volume / (math.pi * length))
+        basis = f"{_CLAUSE}.4: 0.9 L cylinder of remaining volume{input_note}"
+        warning = None
+        if net_mass_kg / density_kg_m3 > math.pi * radius_m**2 * length_m * (1 + 1e-9):
+            warning = (
+                f"net mass {net_mass_kg:g} kg exceeds a {radius_m:g} m radius x "
+                f"{length_m:g} m cylinder at {density_kg_m3:g} kg/m3; the declared "
+                "fresh radius and net mass are inconsistent. The final radius "
+                "follows the remaining mass (DNV-RP-B401 (2010) 7.9.3)"
+            )
+            warnings.warn(warning, UserWarning, stacklevel=3)
+        return FinalAnodeGeometry(length, radius, None, None, None, basis, warning)
+
+    if kind is AnodeType.FLUSH_MOUNT:
+        width = width_m if width_m is not None else 2.0 * radius_m
+        thickness = thickness_m if thickness_m is not None else width
+        if _long_flush(length_m, width, thickness):
+            length = final_length_m or FINAL_LENGTH_FRACTION * length_m
+            if final_width_m is not None:
+                final_width = final_width_m
+                radius = final_radius_m or final_width / 2.0
+                final_thickness = final_thickness_m
+            else:
+                radius = final_radius_m or math.sqrt(2.0 * volume / (math.pi * length))
+                final_width = 2.0 * radius
+                final_thickness = final_thickness_m or radius
+            basis = f"{_CLAUSE}.5: 0.9 L semi-cylinder, width 2 r{input_note}"
+            return FinalAnodeGeometry(
+                length, radius, final_width, final_thickness, final_exposed_area_m2, basis, None
+            )
+        length = final_length_m or length_m
+        if final_width_m is not None:
+            final_width, final_thickness = final_width_m, final_thickness_m or thickness
+        elif final_radius_m is not None:
+            # A supplied final radius sets the final width 2 r; the thickness
+            # defaults to that width, as in calculate_anode_resistance.
+            final_width = 2.0 * final_radius_m
+            final_thickness = final_thickness_m or final_width
+        else:
+            final_width, final_thickness = width, final_thickness_m or thickness
+        area = final_exposed_area_m2 or length * final_width
+        basis = f"{_CLAUSE}.6: initial area facing the structure, L x W{input_note}"
+        return FinalAnodeGeometry(
+            length, final_radius_m or radius_m, final_width, final_thickness, area, basis, None,
+        )
+
+    # Bracelet (7.9.6)
+    if final_exposed_area_m2 is not None:
+        basis = f"{_CLAUSE}.6: supplied final exposed area"
+        return FinalAnodeGeometry(
+            length_m, radius_m, None, None, final_exposed_area_m2, basis, None
+        )
+    if final_length_m is not None or final_radius_m is not None:
+        length = final_length_m or length_m
+        radius = final_radius_m or math.sqrt(volume / (math.pi * length))
+        basis = "supplied final bracelet dimensions, area 2 pi r L"
+        return FinalAnodeGeometry(length, radius, None, None, None, basis, None)
+    if inner_radius_m is not None:
+        if inner_radius_m <= 0 or inner_radius_m >= radius_m:
+            raise ValueError(
+                "bracelet inner_radius_m must be positive and below the outer radius, "
+                f"got {inner_radius_m!r} (outer {radius_m!r})"
+            )
+        area = 2.0 * math.pi * inner_radius_m * length_m
+        basis = f"{_CLAUSE}.6: inner face 2 pi r_i L facing the pipe"
+        return FinalAnodeGeometry(length_m, inner_radius_m, None, None, area, basis, None)
+    radius = math.sqrt(volume / (math.pi * length_m))
+    warnings.warn(_BRACELET_WARNING, UserWarning, stacklevel=3)
+    return FinalAnodeGeometry(
+        length_m, radius, None, None, None,
+        "remaining-mass cylinder at full length (estimate, not 7.9.6)", _BRACELET_WARNING,
+    )
+
+
+def fresh_short_flush_area(length_m: float, width_m: float, thickness_m: float) -> float:
+    """Exposed area of a fresh rectangular flush-mounted plate [m2].
+
+    The outer face and the four sides are exposed: ``L w + 2 (L + w) t``.
+    The face against the structure is not. At end of life only the face
+    remains, ``L w`` (DNV-RP-B401 (2010) 7.9.6, ``final_anode_geometry``).
+    """
+    return length_m * width_m + 2.0 * (length_m + width_m) * thickness_m
 
 
 def governing_case(n_mass: int, n_initial: int, n_final: int) -> str:
@@ -465,9 +657,9 @@ def design_cp_system(
 
     Current demand → anode mass → ``N_mass``; anode resistance and current
     output for the fresh anode → ``N_initial``; the same for the anode
-    consumed to its utilisation limit (``depleted_equivalent_radius``) →
-    ``N_final``; ``N = max(N_mass, N_initial, N_final)`` with the governing
-    case reported. Initial and final demands default to the mean demand
+    consumed to its utilisation limit (``final_anode_geometry``,
+    DNV-RP-B401 (2010) 7.9.3-7.9.6) → ``N_final``;
+    ``N = max(N_mass, N_initial, N_final)`` with the governing case reported. Initial and final demands default to the mean demand
     when the input gives no separate densities or breakdown factors.
 
     Parameters
@@ -518,7 +710,17 @@ def design_cp_system(
     )
     n_mass = kernel.anode_count(total_mass, p.anode_net_mass_kg)
 
-    # Step 3: fresh anode resistance and output → initial count
+    # Step 3: fresh anode resistance and output → initial count. A fresh
+    # short flush plate with a given thickness exposes its face and sides.
+    exposed_area = p.anode_exposed_area_m2
+    if (
+        exposed_area is None
+        and AnodeType(p.anode_type) is AnodeType.FLUSH_MOUNT
+        and p.anode_thickness_m is not None
+    ):
+        width = p.anode_width_m if p.anode_width_m is not None else 2.0 * p.anode_radius_m
+        if not _long_flush(p.anode_length_m, width, p.anode_thickness_m):
+            exposed_area = fresh_short_flush_area(p.anode_length_m, width, p.anode_thickness_m)
     R_a = calculate_anode_resistance(
         p.anode_type,
         p.anode_length_m,
@@ -526,20 +728,22 @@ def design_cp_system(
         p.resistivity_ohm_m,
         width_m=p.anode_width_m,
         thickness_m=p.anode_thickness_m,
-        exposed_area_m2=p.anode_exposed_area_m2,
+        exposed_area_m2=exposed_area,
     )
     i_anode = kernel.anode_current_output(p.driving_voltage_V, R_a)
     n_initial = kernel.anodes_for_current(i_initial, i_anode)
 
-    # Step 4: depleted anode (B401 7.8) → final count. The depleted geometry
-    # is derived from the mass-based equivalent radius for every anode type;
-    # explicit width / area overrides describe the fresh anode only.
-    r_final = depleted_equivalent_radius(
-        p.anode_net_mass_kg, p.anode_length_m, utilization.factor, p.anode_density_kg_m3
+    # Step 4: depleted anode → final count. End-of-life geometry per
+    # DNV-RP-B401 (2010) 7.9.3-7.9.6 (final_anode_geometry).
+    final = final_anode_geometry(
+        p.anode_type, p.anode_length_m, p.anode_radius_m, p.anode_net_mass_kg,
+        utilization.factor, p.anode_density_kg_m3,
+        width_m=p.anode_width_m, thickness_m=p.anode_thickness_m,
+        inner_radius_m=p.bracelet_inner_radius_m,
+        insert_volume_m3=p.anode_insert_volume_m3,
+        final_exposed_area_m2=p.anode_final_exposed_area_m2,
     )
-    R_final = calculate_anode_resistance(
-        p.anode_type, p.anode_length_m, r_final, p.resistivity_ohm_m
-    )
+    R_final = final.resistance(p.anode_type, p.resistivity_ohm_m)
     i_anode_final = kernel.anode_current_output(p.driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(i_final, i_anode_final)
 
@@ -565,6 +769,8 @@ def design_cp_system(
         anode_current_output_A=round(i_anode, 4),
         final_anode_resistance_ohm=round(R_final, 6),
         final_anode_current_output_A=round(i_anode_final, 4),
+        final_geometry_basis=final.basis,
+        final_geometry_warning=final.warning,
         driving_voltage_V=p.driving_voltage_V,
         anode_type=p.anode_type.value,
         mass_check_ok=mass_check_ok,

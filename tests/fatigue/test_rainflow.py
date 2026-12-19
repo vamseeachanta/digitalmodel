@@ -94,6 +94,12 @@ class TestStressHistogram:
         total_binned = hist["cycles"].sum()
         assert abs(total_binned - total_raw) < 1e-9
 
+    @pytest.mark.parametrize("edges", [[0.0, 10.0, 20.0], [5.0, 30.0]])
+    def test_bin_edges_must_cover_every_cycle(self, edges):
+        cycles = pd.DataFrame({"stress_range": [4.0, 15.0, 25.0], "cycles": [1.0] * 3})
+        with pytest.raises(ValueError, match="do not cover"):
+            stress_histogram(cycles, bin_edges=edges)
+
     def test_custom_bin_edges(self, simple_signal):
         cycles = rainflow_count(simple_signal)
         edges = np.array([0.0, 10.0, 20.0, 30.0])

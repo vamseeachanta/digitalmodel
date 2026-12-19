@@ -1,6 +1,6 @@
-# Data: Environment
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Data: Environment
 
 ### Water
 
@@ -8,7 +8,7 @@ The water depth and water density.
 
 |  |  |
 | --- | --- |
-| Note: | When using a finite water depth, the [Green's function](Theory,Green'sfunction.htm#GreensFunctionFiniteDepthWater) imposes [restrictions](Theory,Green'sfunction.htm#FiniteDepthFrequencyRestrictions) on the range of wave frequencies. |
+| Note: | When using a finite water depth, the [Green's function](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Green'sfunction.htm) imposes [restrictions](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Green'sfunction.htm#FiniteDepthFrequencyRestrictions) on the range of wave frequencies. |
 
 ### Waves are referred to by
 
@@ -24,7 +24,7 @@ The direction in which the wave progresses, measured positive anti-clockwise fro
 
 ### QTF crossing angles
 
-The range of crossing angles to be included in the calculation of [second-order loads](Theory,Second-orderequations.htm#SecondOrderLoads), including both full QTFs and mean drift loads (also known as Newman QTFs). Using these values to reduce the number of QTFs calculated, e.g. if you only need unidirectional QTFs, will improve the run time.
+The range of crossing angles to be included in the calculation of [second-order loads](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Second-orderequations.htm), including both full QTFs and mean drift loads (also known as Newman QTFs). Using these values to reduce the number of QTFs calculated, e.g. if you only need unidirectional QTFs, will improve the run time.
 
 The crossing angle between two incident waves is defined as $|\Delta\beta|$. Here $\Delta\beta$ is the difference, expressed in the range $-180\degree \le\ \Delta\beta \le +180\degree$, between the headings, $\beta\_1$ and $\beta\_2$, of the two incident waves.
 
@@ -51,7 +51,7 @@ The range of second-order periods or frequencies to be included in a full QTF ca
 
 ### QTF frequency types
 
-The types of [second-order frequencies](Theory,Second-orderequations.htm) (sum frequencies and/or difference frequencies) to be included in a full QTF calculation.
+The types of [second-order frequencies](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Second-orderequations.htm) (sum frequencies and/or difference frequencies) to be included in a full QTF calculation.
 
 ### Include mean drift full QTFs
 
@@ -63,19 +63,19 @@ If you include only *sum frequencies* in your **QTF frequency types**, or if you
 
 ### Wave spectrum for drag linearisation
 
-When this option is selected the model has a wave spectrum that describes the sea state and is used to linearise [hydrodynamic drag](Theory,Hydrodynamicdrag.htm). The wave components of the spectrum are used to evaluate expectations in the [stochastic linearisation](Theory,Hydrodynamicdrag.htm#DragLinearisation). The form of the spectrum is specified on the [wave spectrum](Data,Wavespectrum.htm) page.
+When this option is selected the model has a wave spectrum that describes the sea state and is used to linearise [hydrodynamic drag](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm). The wave components of the spectrum are used to evaluate expectations in the [stochastic linearisation](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragDragLinearisation). The form of the spectrum is specified on the [wave spectrum](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm) page.
 
-The underlying diffraction calculation is performed, as usual, for the wave [periods or frequencies](#WavePeriodsOrFrequencies) and [headings](#WaveHeadings) specified above. Typically, the wave components of the spectrum require different periods and/or headings. Results at the periods and headings of the wave components are obtained by 2-dimensional (frequency and heading) interpolation of the diffraction results.
+The underlying diffraction calculation is performed, as usual, for the wave [periods or frequencies](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Environment.htm#DataEnvironmentWavePeriodsOrFrequencies) and [headings](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Environment.htm#DataEnvironmentWaveHeadings) specified above. Typically, the wave components of the spectrum require different periods and/or headings. Results at the periods and headings of the wave components are obtained by 2-dimensional (frequency and heading) interpolation of the diffraction results.
 
 * Interpolation on frequency uses linear interpolation with truncation. OrcaWave will not extrapolate beyond the frequencies in the diffraction results.
 * Interpolation over heading uses linear circular interpolation. It treats the headings as being arranged around the full circle of possible directions (modulo 360°), and linearly interpolates all values within that circle.
 
 |  |  |
 | --- | --- |
-| Note: | Interpolation over heading is only required if the [number of wave directions](Data,Wavespectrum.htm#NumberOfWaveDirections) in the wave spectrum is greater than 1. |
+| Note: | Interpolation over heading is only required if the [number of wave directions](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm#DataWaveSpectrumNumberOfWaveDirections) in the wave spectrum is greater than 1. |
 
 ### Drag linearisation parameters
 
-The maximum number of iterations for [drag linearisation](Theory,Hydrodynamicdrag.htm#DragLinearisation). The calculation is abandoned if convergence has not been achieved after this number of iterations.
+The maximum number of iterations for [drag linearisation](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragDragLinearisation). The calculation is abandoned if convergence has not been achieved after this number of iterations.
 
-The tolerance used to determine whether drag linearisation has [converged](Theory,Hydrodynamicdrag.htm#ConvergenceCriteria).
+The tolerance used to determine whether drag linearisation has [converged](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragConvergenceCriteria).

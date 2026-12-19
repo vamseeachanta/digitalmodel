@@ -442,7 +442,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
     <div class="prose">
 <p>The jacket is a fixed steel structure in 84.1 m water depth. Analysis is performed to determine aggregate anode requirements and compare published monitoring readings. The key results are summarized below.</p>
 <p>This report is a worked example of the published 84.1 m jacket, calculated by the workflow. The paper’s printed values are compared with the workflow results in Appendix A. Hand calculations check the three phase-current sums. Tool checks compare the saved currents and anode counts with a fresh calculation and check the report rebuild. The checkpoint table compares six printed quantities; it does not establish local protection. Temperature and resistivity sensitivity is not part of this report; it is a separate reviewed issue.</p>
-<ul><li>Aggregate sizing is conditional on the stated inputs.</li><li>The installed count is 569; the independent cylinder estimate requires 575 anodes.</li><li>Local protection requires separate attention.</li><li>The two lowest monitored levels fail the stated potential criterion at day 518. Arrange a retrofit assessment and repeat surveys after intervention.</li></ul>
+<ul><li>Aggregate sizing is conditional on the stated inputs.</li><li>The installed count is 569; the independent cylinder estimate requires 595 anodes.</li><li>Local protection requires separate attention.</li><li>The two lowest monitored levels fail the stated potential criterion at day 518. Arrange a retrofit assessment and repeat surveys after intervention.</li></ul>
     </div>
 </section>
 <section id="revision-history">
@@ -473,7 +473,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <div class="l1head"><span class="secnum"></span><h2>Design Data</h2></div>
 
     <div class="prose">
-<p>The four published area groups and effective phase densities are used without a separate coating deterioration law. Nine connected wells add 18 A at every phase. The resistivity conversion is 22 ohm.cm × 0.01 = 0.22 ohm.m. Design life is 25 years and temperature is 10 °C; these are assumed, based on previous experience. Capacity, utilisation, net alloy interpretation and the two electrode potentials are also assumed. Equivalent-cylinder radius is calculated from nominal mass, length and an assumed alloy density of 2750 kg/m³. The −0.800 V protection criterion is a stated assumption. The paper gives a 0.25 V driving voltage, but not the separate electrode potentials. No standard citation is used to qualify the assumed −0.800 V criterion. The depth diagram shows the available monitoring data; a realistic member elevation cannot be established from the published information.</p>
+<p>The four published area groups and effective phase densities are used without a separate coating deterioration law. Nine connected wells add 18 A at every phase. The resistivity conversion is 22 ohm.cm × 0.01 = 0.22 ohm.m. Design life is 25 years and temperature is 10 °C; these are assumed, based on previous experience. Capacity, utilisation, net alloy interpretation and the two electrode potentials are also assumed. Equivalent-cylinder radius is calculated from nominal mass, length and an assumed alloy density of 2750 kg/m³. The depleted anode is a cylinder of the remaining alloy at 90 % of the published length. The −0.800 V protection criterion is a stated assumption. The paper gives a 0.25 V driving voltage, but not the separate electrode potentials. No standard citation is used to qualify the assumed −0.800 V criterion. The depth diagram shows the available monitoring data; a realistic member elevation cannot be established from the published information.</p>
     </div>
     <figure class="card" id="fig-cp-jacket-elevation-figure">
       <div class="chart-title">Figure 1. Depth-true potential diagram</div>
@@ -492,11 +492,11 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <div class="l1head"><span class="secnum"></span><h2>Detailed Results</h2></div>
 
     <div class="prose">
-<p>The calculated phase currents and anode counts are presented in Appendix A. Printed outputs give passing aggregate checks for the installed arrangement. The independent equivalent-cylinder estimate fails initial current output at 569 anodes and requires 575. These are different output bases, not interchangeable verdicts.</p>
+<p>The calculated phase currents and anode counts are presented in Appendix A. Printed outputs give passing aggregate checks for the installed arrangement. The independent equivalent-cylinder estimate fails initial and final current output at 569 anodes and requires 595. These are different output bases, not interchangeable verdicts.</p>
     </div>
     <figure class="card" id="installed-current-figure">
       <div class="chart-title">Figure 2. Installed current demand and independent output limit</div>
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300" role="img" aria-label="Installed independent estimate: phase current"><text x="20" y="25">Current (A); bars: demand; dashed line: available output limit</text><rect x="125" y="50.0" width="70" height="180.0" fill="#336d89"><title>Published jacket; initial; demand 2688.3 A; independent output limit 2661.4 A</title></rect><text x="115" y="255">Initial</text><text x="120" y="42.0">2688.3 A</text><rect x="405" y="103.3" width="70" height="126.7" fill="#336d89"><title>Published jacket; final; demand 1892.1 A; independent output limit 1937.8 A</title></rect><text x="395" y="255">Final</text><text x="400" y="95.3">1892.1 A</text><polyline points="160,51.8 440,100.2" fill="none" stroke="#b44031" stroke-width="3" stroke-dasharray="6 4"><title>Provided initial and final current must meet or exceed phase demand; independent cylinder estimate.</title></polyline><text x="20" y="285">Hover over a bar for its demand, limit and units.</text></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300" role="img" aria-label="Installed independent estimate: phase current"><text x="20" y="25">Current (A); bars: demand; dashed line: available output limit</text><rect x="125" y="50.0" width="70" height="180.0" fill="#336d89"><title>Published jacket; initial; demand 2688.3 A; independent output limit 2661.4 A</title></rect><text x="115" y="255">Initial</text><text x="120" y="42.0">2688.3 A</text><rect x="405" y="103.3" width="70" height="126.7" fill="#336d89"><title>Published jacket; final; demand 1892.1 A; independent output limit 1811.7 A</title></rect><text x="395" y="255">Final</text><text x="400" y="95.3">1892.1 A</text><polyline points="160,51.8 440,108.7" fill="none" stroke="#b44031" stroke-width="3" stroke-dasharray="6 4"><title>Provided initial and final current must meet or exceed phase demand; independent cylinder estimate.</title></polyline><text x="20" y="285">Hover over a bar for its demand, limit and units.</text></svg>
       <figcaption class="fig-cap">The initial demand exceeds the installed independent-estimate output limit. The comparison uses the unchanged workflow resistance model [2]. The adjacent table gives the separate printed-output basis [1].</figcaption>
     </figure>
 </section>
@@ -518,7 +518,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <div class="l1head"><span class="secnum"></span><h2>Recommendations</h2></div>
 
     <div class="prose">
-<p>Retrofit assessment is recommended for the two lowest monitored levels because the day-518 readings fail the stated potential criterion. Assess clamped anodes at these levels, as proposed in [1]. Establish allocation, electrical continuity and remaining anode condition before selecting quantities and an intervention date. Repeat potential surveys at the same positions after intervention. A reading at or more positive than −0.800 V triggers investigation under the stated assumption. For aggregate design using the cylinder estimate, increase the count by six, to 575; recheck geometry, attachments and distribution before use.</p>
+<p>Retrofit assessment is recommended for the two lowest monitored levels because the day-518 readings fail the stated potential criterion. Assess clamped anodes at these levels, as proposed in [1]. Establish allocation, electrical continuity and remaining anode condition before selecting quantities and an intervention date. Repeat potential surveys at the same positions after intervention. A reading at or more positive than −0.800 V triggers investigation under the stated assumption. For aggregate design using the cylinder estimate, increase the count by 26, to 595; recheck geometry, attachments and distribution before use.</p>
     </div>
 </section>
 <section id="analysis-9">
@@ -619,8 +619,8 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><td>Design life</td><td>219000</td><td>h</td></tr>
             <tr><td>Anodes by mass (N_mass)</td><td>547</td><td>-</td></tr>
             <tr><td>Anodes by initial current output (N_initial)</td><td>575</td><td>-</td></tr>
-            <tr><td>Anodes by final current output (N_final)</td><td>556</td><td>-</td></tr>
-            <tr><td>Recommended anode count</td><td>575</td><td>-</td></tr>
+            <tr><td>Anodes by final current output (N_final)</td><td>595</td><td>-</td></tr>
+            <tr><td>Recommended anode count</td><td>595</td><td>-</td></tr>
             <tr><td>Installed count</td><td>569</td><td>-</td></tr>
             <tr><td>Count source</td><td>input</td><td>-</td></tr>
           </tbody>
@@ -637,7 +637,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           </thead>
           <tbody>
             <tr><td>Initial current</td><td>2688.285</td><td>less than 0.1%</td><td>2850.690</td><td>+6.0%</td><td>PASS</td><td>2661.408</td><td>−1.0%</td><td>−6.6%</td><td>FAIL</td><td>A</td><td>[1]; see Section 10.2</td><td>Provided capacity ≥ computed demand; printed unit outputs [1], independent cylinder estimate [2], or lifetime mass on the stated assumptions.</td></tr>
-            <tr><td>Final current</td><td>1892.052</td><td>less than 0.1%</td><td>2065.470</td><td>+9.2%</td><td>PASS</td><td>1937.870</td><td>+2.4%</td><td>−6.2%</td><td>PASS</td><td>A</td><td>[1]; see Section 10.2</td><td>Provided capacity ≥ computed demand; printed unit outputs [1], independent cylinder estimate [2], or lifetime mass on the stated assumptions.</td></tr>
+            <tr><td>Final current</td><td>1892.052</td><td>less than 0.1%</td><td>2065.470</td><td>+9.2%</td><td>PASS</td><td>1811.694</td><td>−4.2%</td><td>−12.3%</td><td>FAIL</td><td>A</td><td>[1]; see Section 10.2</td><td>Provided capacity ≥ computed demand; printed unit outputs [1], independent cylinder estimate [2], or lifetime mass on the stated assumptions.</td></tr>
             <tr><td>Mass</td><td>176715</td><td>not published</td><td>184015</td><td>+4.1%</td><td>PASS</td><td>184015</td><td>+4.1%</td><td>+0.0%</td><td>PASS</td><td>kg</td><td>[1]; see Section 10.2</td><td>Provided capacity ≥ computed demand; printed unit outputs [1], independent cylinder estimate [2], or lifetime mass on the stated assumptions.</td></tr>
           </tbody>
         </table>
@@ -657,8 +657,8 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><td>Mean demand</td><td>1452.5</td><td>1452.5</td><td>less than 0.1</td><td>A</td><td>[1]; see Section 10.2</td></tr>
             <tr><td>Final demand</td><td>1892.1</td><td>1892.1</td><td>less than 0.1</td><td>A</td><td>[1]; see Section 10.2</td></tr>
             <tr><td>Initial individual output</td><td>5.01</td><td>4.68</td><td>−6.6</td><td>A</td><td>[1]; see Section 10.2</td></tr>
-            <tr><td>Independent-estimate count</td><td>569.0</td><td>575.0</td><td>+1.1</td><td>-</td><td>[1]; see Section 10.2</td></tr>
-            <tr><td>Final individual output</td><td>3.63</td><td>3.41</td><td>−6.2</td><td>A</td><td>[1]; see Section 10.2</td></tr>
+            <tr><td>Independent-estimate count</td><td>569.0</td><td>595.0</td><td>+4.6</td><td>-</td><td>[1]; see Section 10.2</td></tr>
+            <tr><td>Final individual output</td><td>3.63</td><td>3.18</td><td>−12.3</td><td>A</td><td>[1]; see Section 10.2</td></tr>
           </tbody>
         </table>
       </div>

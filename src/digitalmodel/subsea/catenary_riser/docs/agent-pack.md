@@ -19,6 +19,8 @@ The [bounded convention reconciliation](route-qualification.md#bounded-conventio
 tests the simple-plot datum and records open standards, export and discovery review.
 Native units, force signs and phase remain explicitly NOT_EVALUATED in package metadata.
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## Revision history
 
 | Revision | Date | Change and reason |
@@ -287,7 +289,7 @@ The exact Python regular expressions stored in each counted family's `search_sig
 | --- | --- |
 | Simple inverse methods | The two inverse methods are listed in section 3; the former nested tension evaluator has been removed. [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L185-L216] |
 | Effective-weight methods and properties | Weight bookkeeping rather than a second statics solver; buoyancy calculation and weight profile are helper inputs. [src/digitalmodel/subsea/catenary_riser/effective_weight.py:L42-L102] [src/digitalmodel/subsea/catenary_riser/models.py:L211-L250] [src/digitalmodel/subsea/catenary_riser/models.py:L340-L379] |
-| CLI functions, result/configuration classes, plots and report tables | Delegation, data holding or presentation; not further solvers. [src/digitalmodel/subsea/catenary_riser/cli.py:L34-L74] [src/digitalmodel/subsea/catenary_riser/models.py:L387-L490] [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L196-L336] |
+| CLI functions, result/configuration classes, plots and report tables | Delegation, data holding or presentation; not further solvers; on main the `simple` command builds a `SimpleCatenaryRequest` and delegates to `workflow.analyze_simple`, which constructs the configuration, calls `SimpleCatenaryAnalyzer` and raises `ValueError` when the result did not converge [src/digitalmodel/subsea/catenary_riser/cli.py:L46-L70] (main 205ab782a) [src/digitalmodel/subsea/catenary_riser/workflow.py:L37-L58] (main 205ab782a). [src/digitalmodel/subsea/catenary_riser/cli.py:L34-L74] [src/digitalmodel/subsea/catenary_riser/models.py:L387-L490] [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L196-L336] |
 | Legacy extract/save/fatigue functions | Reading, serializing or preparing inputs for listed definitions. [src/digitalmodel/subsea/catenary_riser/legacy/extractData.py:L7-L81] [src/digitalmodel/subsea/catenary_riser/legacy/saveData.py:L14-L47] [src/digitalmodel/subsea/catenary_riser/legacy/getFatigueLoading.py:L25-L90] |
 | Legacy wave/current/wind helpers | Populate the listed model writer's data structures. [src/digitalmodel/subsea/catenary_riser/legacy/orcaflexModel.py:L413-L519] |
 | Module-level source references | Imports, explanatory text or orchestration, not separate solver launches. [src/digitalmodel/subsea/catenary_riser/legacy/catenary_riser.py:L19-L29] [src/digitalmodel/subsea/catenary_riser/__init__.py:L1-L6] |
@@ -1372,7 +1374,7 @@ The core interfaces, quarantine, independent static checks, legacy calculator an
 
 The main-path documentation includes the package README, domain README, durable workflow registry, generic static coverage note and canonicalization handoff.
 
-- [docs/domains/subsea/catenary_riser/README.md:L1-L17].
+- [docs/domains/subsea/catenary_riser/README.md:L1-L10].
 - [docs/domains/risers/scr-slwr-coverage-2026-10.md:L1-L289].
 - [docs/session-handoffs/2026-10-12-catenary-canonicalization.md:L1-L32].
 - [docs/registry/workflows.yaml:L1-L1351].
@@ -1433,7 +1435,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/testing/CLI_TESTING_PHASE2_SESSION_SUMMARY.md:L1-L501].
 - [docs/domains/orcaflex/templates/USAGE_GUIDE.md:L1-L929].
 - [docs/domains/project-docs/MODULE_IMPLEMENTATION_PHASE4.md:L1-L318].
-- [docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md:L1-L682].
+- [docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md:L1-L679].
 - [docs/domains/project-docs/MODULE_IMPLEMENTATION_RECOMMENDATIONS.md:L1-L389].
 - [docs/domains/project-docs/MODULE_RECOMMENDATIONS_PHASE3.md:L1-L529].
 - [docs/domains/testing/coverage_analysis_report.md:L1-L200].
@@ -1445,7 +1447,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/orcaflex/SEMANTIC_DIFF_TAXONOMY.md:L1-L455].
 - [docs/domains/orcaflex/MODULAR_GENERATOR_METHODS.md:L1-L585].
 - [docs/domains/SPEC_AUDIT_REPORT.md:L1-L185].
-- [docs/domains/subsea/catenary_riser/README.md:L1-L17].
+- [docs/domains/subsea/catenary_riser/README.md:L1-L10].
 - [docs/domains/orcaflex/templates/README.md:L1-L213].
 - [docs/domains/orcaflex/SEMANTIC_EQUIVALENCE_CLAIM_BOUNDARY.md:L1-L240].
 - [docs/domains/orcaflex/ORCAFLEX_MODULE_COMPLETION.md:L1-L424].

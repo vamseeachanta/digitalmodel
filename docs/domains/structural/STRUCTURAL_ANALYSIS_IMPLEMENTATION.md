@@ -388,7 +388,7 @@ if vm > STEEL_S355.yield_strength:
     print("FAIL: Yield exceeded before fatigue!")
 
 # 2. If passes, do fatigue analysis
-from digitalmodel.structural.fatigue_analysis import FatigueDamageCalculator
+from digitalmodel.structural.fatigue_apps import FatigueDamageCalculator
 
 damage_calc = FatigueDamageCalculator(...)
 damage = damage_calc.calculate_damage(cycles, sn_curve)
@@ -436,23 +436,23 @@ if stress_range['max'] > STEEL_S355.yield_strength:
 ## Files Created/Modified
 
 ### Source Files Created (6)
-1. `src/digitalmodel/modules/structural_analysis/__init__.py`
-2. `src/digitalmodel/modules/structural_analysis/models.py`
-3. `src/digitalmodel/modules/structural_analysis/stress_calculator.py`
-4. `src/digitalmodel/modules/structural_analysis/buckling.py`
-5. `src/digitalmodel/modules/structural_analysis/capacity.py`
-6. `src/digitalmodel/modules/structural_analysis/cli.py`
+1. `src/digitalmodel/structural/structural_analysis/__init__.py`
+2. `src/digitalmodel/structural/structural_analysis/models.py`
+3. `src/digitalmodel/structural/structural_analysis/stress_calculator.py`
+4. `src/digitalmodel/structural/structural_analysis/buckling.py`
+5. `src/digitalmodel/structural/structural_analysis/capacity.py`
+6. `src/digitalmodel/structural/structural_analysis/cli.py`
 
 ### Test Files Created (2)
-7. `tests/domains/structural_analysis/test_structural_analysis_unit.py`
-8. `tests/domains/structural_analysis/test_structural_analysis_cli.py`
+7. `tests/structural/structural_analysis/test_structural_analysis_unit.py`
+8. `tests/structural/structural_analysis/test_structural_analysis_cli.py`
 
 ### CI/CD Created (1)
 9. `.github/workflows/structural-analysis-tests.yml`
 
 ### Documentation Created (2)
-10. `src/digitalmodel/modules/structural_analysis/README.md`
-11. `docs/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md` (this file)
+10. `src/digitalmodel/structural/structural_analysis/README.md`
+11. `docs/domains/structural/STRUCTURAL_ANALYSIS_IMPLEMENTATION.md` (this file)
 
 ### Modified (1)
 12. `pyproject.toml` - Added `structural-analysis` CLI command

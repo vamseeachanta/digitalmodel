@@ -208,10 +208,59 @@ def _axial_base_terms(
     return scf_cs, scf_cc, scf_bs, scf_bc
 
 
+# Validity box of the Efthymiou equations, DNV-RP-C203 App. B (Tables B-1 to
+# B-5): 0.2 <= beta <= 1.0, 0.2 <= tau <= 1.0, 8 <= gamma <= 32,
+# 4 <= alpha <= 40, 20 deg <= theta <= 90 deg.  Same box as recorded in the
+# efthymiou_ty_ipb docstring below.
+_EFTHYMIOU_VALIDITY: dict[str, tuple[float, float]] = {
+    "beta": (0.2, 1.0),
+    "gamma": (8.0, 32.0),
+    "tau": (0.2, 1.0),
+    "alpha": (4.0, 40.0),
+    "theta": (20.0, 90.0),
+}
+
+
+def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
+    """Raise ValueError naming the input when ``geom`` is outside the box.
+
+    Dimensions must be finite and positive (``L`` may be 0, meaning the
+    ``2.5*D`` default). The non-dimensional parameters must then lie inside
+    :data:`_EFTHYMIOU_VALIDITY`; outside it the equations are not established.
+    The box implies ``d <= D``, ``t <= T`` and walls thinner than the radius.
+    """
+    for name in ("D", "T", "d", "t", "theta"):
+        value = getattr(geom, name)
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if not math.isfinite(geom.L) or geom.L < 0.0:
+        raise ValueError(
+            f"L must be finite and >= 0 (0 selects 2.5*D), got {geom.L!r}"
+        )
+    for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
+        value = getattr(geom, name)
+        if not lo <= value <= hi:
+            raise ValueError(
+                f"{name}={value:.4g} is outside the Efthymiou validity range "
+                f"{lo:g} <= {name} <= {hi:g} (DNV-RP-C203 App. B)"
+            )
+
+
 def efthymiou_ty_axial(
     geom: TubularJointGeometry, *, chord_ends: Literal["fixed", "pinned"] = "fixed",
 ) -> SCFResult:
     """T/Y axial SCF, DNV-RP-C203 (2021) App. B Table B-1; OTC 4829 (1988).
+
+    Validity range (DNV-RP-C203 App. B), enforced: ``0.2 <= beta <= 1.0``,
+    ``0.2 <= tau <= 1.0``, ``8 <= gamma <= 32``, ``4 <= alpha <= 40``,
+    ``20 <= theta <= 90`` deg, with ``beta=d/D``, ``tau=t/T``,
+    ``gamma=D/(2T)``, ``alpha=2L/D``. Non-finite or non-positive dimensions,
+    a negative ``L`` and any value outside the range raise ``ValueError``
+    naming the input.
+
+    Worked case (pinned in ``tests/fatigue/test_scf_library.py``): D 1000,
+    T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends gives chord
+    SCF 6.466, brace SCF 6.655, governing 6.655 (alpha=20, so F1=1).
 
     Fixed ends use F1 on both saddles; pinned ends use F2 for ``alpha < 12``.
     Default ``L=2.5*D`` gives ``alpha=5``. Crowns are never factor-corrected.
@@ -223,6 +272,7 @@ def efthymiou_ty_axial(
     """
     if chord_ends not in ("fixed", "pinned"):
         raise ValueError("chord_ends must be 'fixed' or 'pinned'")
+    _check_efthymiou_ty_inputs(geom)
     b, g, t, a = geom.beta, geom.gamma, geom.tau, geom.alpha
     sin_th = math.sin(math.radians(geom.theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
@@ -250,8 +300,11 @@ def efthymiou_ty_axial(
 def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under in-plane bending.
 
-    DNV-RP-C203 (2021), Table B-5.
+    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 8 and 9; OTC 4829 (1988).
     No short-chord correction — DNV-RP-C203 App. B marks IPB crowns 'None'.
+
+    Validity range of Tables B-1 to B-5: 0.2 ≤ β ≤ 1.0, 0.2 ≤ τ ≤ 1.0,
+    8 ≤ γ ≤ 32, 4 ≤ α ≤ 40, 20° ≤ θ ≤ 90°. It is not enforced here.
 
     Parameters
     ----------
@@ -268,9 +321,11 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     sin_th = math.sin(th)
 
     # Chord crown
-    scf_cc = 1.45 * b * t * g ** 0.7 * sin_th ** 0.06
+    scf_cc = 1.45 * b * t ** 0.85 * g ** (1.0 - 0.68 * b) * sin_th ** 0.7
     # Brace crown
-    scf_bc = 1.0 + 0.65 * b * t ** 0.4 * g * (1.09 - 0.77 * b) * sin_th ** 0.06
+    scf_bc = 1.0 + (
+        0.65 * b * t ** 0.4 * g ** (1.09 - 0.77 * b) * sin_th ** (0.06 * g - 1.16)
+    )
 
     scf_chord = max(abs(scf_cc), 1.0)
     scf_brace = max(abs(scf_bc), 1.0)
@@ -278,17 +333,17 @@ def efthymiou_ty_ipb(geom: TubularJointGeometry) -> SCFResult:
     return SCFResult(
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
-        method="Efthymiou T/Y in-plane bending (DNV-RP-C203 Table B-5)",
+        method="Efthymiou T/Y in-plane bending "
+        "(DNV-RP-C203 App. B Table B-1, Eqns 8-9)",
     )
 
 
 def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
     """Efthymiou SCF for T/Y joint under out-of-plane bending.
 
-    DNV-RP-C203 (2021) App. B, Table B-1, Eqn 10; OTC 4829 (1988).
-    F3 reduces the chord saddle for ``alpha < 12``; ``alpha >= 12`` is unreduced.
-    Eqn 11 could not be verified against the appendix. The legacy brace-saddle
-    expression is unchanged and receives no F3; the brace SCF is unverified.
+    DNV-RP-C203 (October 2011) App. B, Table B-1, Eqns 10 and 11; OTC 4829
+    (1988). F3 reduces both saddles for ``alpha < 12``; ``alpha >= 12`` is
+    unreduced. The brace saddle is a multiple of the chord saddle.
     """
     b = geom.beta
     g = geom.gamma
@@ -298,8 +353,7 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
 
     scf_cs = g * t * b * (1.7 - 1.05 * b ** 3) * sin_th ** 1.6
     scf_cs *= short_chord_factor_f3(b, g, geom.alpha)
-    scf_bs = t ** 0.9 * (0.12 * math.exp(-4.0 * b) + 0.011 * b ** 2 - 0.045)
-    scf_bs = max(scf_bs, 0.0)
+    scf_bs = t ** -0.54 * g ** -0.05 * (0.99 - 0.47 * b + 0.08 * b ** 4) * scf_cs
 
     scf_chord = max(abs(scf_cs), 1.0)
     scf_brace = max(abs(scf_bs), 1.0)
@@ -308,22 +362,27 @@ def efthymiou_ty_opb(geom: TubularJointGeometry) -> SCFResult:
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
         method="Efthymiou T/Y out-of-plane bending "
-        "(DNV-RP-C203 App. B Table B-1, Eqn 10, F3; legacy brace unverified)",
+        "(DNV-RP-C203 App. B Table B-1, Eqns 10-11, F3)",
     )
 
 
 # ---------------------------------------------------------------------------
-# K-joint SCF — simplified Efthymiou
+# K-joint SCF
 # ---------------------------------------------------------------------------
 
 def efthymiou_k_axial(
     geom: TubularJointGeometry,
 ) -> SCFResult:
-    """Efthymiou SCF for K-joint (balanced axial).
+    """Efthymiou SCF for a gap K-joint under balanced axial load.
 
-    Simplified formulation from DNV-RP-C203 Table B-6.
-    The gap parameter ζ = g/D must be positive.
+    DNV-RP-C203 (October 2011) App. B, Table B-3, Eqns 20 and 21; OTC 4829
+    (1988). :class:`TubularJointGeometry` holds one brace, so both braces are
+    taken as identical: the published ``(sinθmax/sinθmin)^0.30`` and
+    ``(βmax/βmin)^0.30`` ratios are 1. Unequal braces give a higher SCF.
+    Overlap joints (``g < 0``) need the extra Eqn 21 term and are rejected.
     """
+    if geom.g < 0.0:
+        raise ValueError("Overlap K-joints (g < 0) are not supported")
     b = geom.beta
     g = geom.gamma
     t = geom.tau
@@ -331,12 +390,11 @@ def efthymiou_k_axial(
     th = math.radians(geom.theta)
     sin_th = math.sin(th)
 
-    # Chord saddle (governing for K-joints typically)
+    # Chord (Eqn 20)
     scf_cs = (t ** 0.9 * g ** 0.5 * (0.67 - b ** 2 + 1.16 * b)
-              * sin_th ** (1.64 + 0.29 * b ** (-0.38))
-              * (1.0 + 1.97 * z ** 0.25))
-    # Brace saddle
-    scf_bs = 1.0 + (scf_cs - 1.0) * 0.63
+              * sin_th * (1.64 + 0.29 * b ** (-0.38) * math.atan(8.0 * z)))
+    # Brace (Eqn 21, C = 0 for gap joints)
+    scf_bs = 1.0 + scf_cs * (1.97 - 1.57 * b ** 0.25) * t ** -0.14 * sin_th ** 0.7
 
     scf_chord = max(abs(scf_cs), 1.0)
     scf_brace = max(abs(scf_bs), 1.0)
@@ -344,5 +402,6 @@ def efthymiou_k_axial(
     return SCFResult(
         scf_chord=round(scf_chord, 3),
         scf_brace=round(scf_brace, 3),
-        method="Efthymiou K-joint balanced axial (DNV-RP-C203 Table B-6)",
+        method="Efthymiou K-joint balanced axial, identical braces "
+        "(DNV-RP-C203 App. B Table B-3, Eqns 20-21)",
     )

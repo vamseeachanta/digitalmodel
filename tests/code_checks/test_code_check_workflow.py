@@ -43,7 +43,10 @@ def test_api_rp_2rd_code_check_workflow_writes_results_and_summary(tmp_path):
         tmp_path / "results" / "case_code_check.csv"
     ).resolve()
     assert summary["code"] == "API_RP_2RD"
-    assert summary["pass"] is True
+    # Nonzero pressure is supplied but not part of the utilisation (#3280 C03).
+    assert summary["pass"] is False
+    assert summary["status"] == "not_evaluated"
+    assert all(row["pass"] for row in summary["results"])
     assert summary["governing_utilisation"] > 0.0
     assert math.isfinite(summary["governing_utilisation"])
     assert summary["governing_result"]["arc_length"] == pytest.approx(100.0)
@@ -113,7 +116,10 @@ def test_api_2sk_rejects_boolean_tension_before_writing_csv(tmp_path, measuremen
 def test_api_2sk_checks_supplied_line_capacity(tmp_path, tension, safety_factor, passes):
     settings = {
         "code": "api-rp-2sk",
-        "inputs": {"max_tension_kN": tension, "mbl_kN": 3800.0},
+        "inputs": {
+            "max_tension_kN": tension, "mbl_kN": 3800.0,
+            "unloaded_case_confirmed": tension == 0,
+        },
         "output_dir": str(tmp_path),
     }
     summary = router({"code_check": settings})["code_check"]

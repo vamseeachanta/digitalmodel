@@ -49,11 +49,10 @@ def test_shortened_standoff_final_resistance():
 def test_shortened_cylinder_with_explicit_fresh_radius():
     result = _design(radius_m=0.2)
     assert result["equivalent_radius_initial_m"] == pytest.approx(0.2)
-    # The explicit fresh cross-section sets the reference volume.
+    # DNV-RP-B401 (2010) 7.9.3: the final volume comes from the remaining
+    # mass 55 x 0.20 = 11 kg, not from the declared fresh cross-section.
     final_radius = result["equivalent_radius_final_m"]
-    assert math.pi * final_radius**2 * 0.8 == pytest.approx(
-        math.pi * 0.2**2 * 1.0 * (1 - 0.80)
-    )
+    assert math.pi * final_radius**2 * 0.8 * 2750.0 == pytest.approx(11.0)
 
 
 def test_consistent_explicit_radius_retains_eleven_kg():
@@ -66,9 +65,12 @@ def test_consistent_explicit_radius_retains_eleven_kg():
     assert remaining_kg == pytest.approx(11.0)
 
 
-@pytest.mark.parametrize("final_length", [None, 1.0], ids=["omitted", "equal"])
-def test_constant_length_retains_eleven_kg(final_length):
-    expected = math.sqrt(11.0 / (math.pi * 2750.0 * 1.0))
+@pytest.mark.parametrize(("final_length", "used_length"), [(None, 0.9), (1.0, 1.0)],
+                         ids=["omitted", "equal"])
+def test_constant_length_retains_eleven_kg(final_length, used_length):
+    # Omitted final length: DNV-RP-B401 (2010) 7.9.4 takes 0.9 L = 0.9 m,
+    # r_f = sqrt(11 / (pi 2750 0.9)) = 0.037613 m (recomputed by hand).
+    expected = math.sqrt(11.0 / (math.pi * 2750.0 * used_length))
     assert _design(final_length_m=final_length)["equivalent_radius_final_m"] == (
         pytest.approx(expected)
     )
@@ -93,6 +95,7 @@ def test_near_full_utilization_conserves_remaining_mass():
     )
 
 
-def test_full_utilization_preserves_mass_based_fresh_radius_fallback():
-    result = _design(utilization_factor=1.0)
-    assert result["equivalent_radius_final_m"] == result["equivalent_radius_initial_m"]
+def test_full_utilization_is_rejected():
+    # No alloy remains at u = 1; no finite final resistance exists (#4401).
+    with pytest.raises(ValueError, match="utilization_factor"):
+        _design(utilization_factor=1.0)

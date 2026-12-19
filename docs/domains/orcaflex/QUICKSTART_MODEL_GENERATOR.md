@@ -268,7 +268,7 @@ print(f"✅ Complete! Results in: {results}")
 print(generator.list_components("vessels"))
 ```
 
-### Q: Want to add my own components?
+### Q: Want to add custom components?
 
 **A:** Add custom components to the library:
 ```python
@@ -299,7 +299,7 @@ for warning in validation['warnings']:
 ## Next Steps
 
 1. **Try the examples**: Run `docs/domains/orcaflex/examples/model_generator_examples.py`
-2. **Read the docs**: See `src/digitalmodel/modules/orcaflex/model_generator/README.md`
+2. **Read the docs**: See `src/digitalmodel/solvers/orcaflex/model_generator/README.md`
 3. **Use the skill**: Try `/orcaflex-model-generator` skill in Claude Code
 4. **Explore templates**: Browse `docs/domains/orcaflex/templates/`
 
@@ -308,7 +308,7 @@ for warning in validation['warnings']:
 ## Getting Help
 
 - **Documentation**: `docs/domains/orcaflex/templates/README.md`
-- **API Reference**: `src/digitalmodel/modules/orcaflex/model_generator/README.md`
+- **API Reference**: `src/digitalmodel/solvers/orcaflex/model_generator/README.md`
 - **Examples**: `docs/domains/orcaflex/examples/model_generator_examples.py`
 - **Claude Skill**: `.claude/skills/orcaflex-model-generator/SKILL.md`
 

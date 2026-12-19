@@ -36,24 +36,24 @@ diffraction/
 
 ### List Available Vessels
 ```bash
-uv run python src/modules/orcawave/diffraction/orchestrator.py --list-vessels
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --list-vessels
 ```
 
 ### Run Analysis for Specific Vessel
 ```bash
 # Using predefined vessel configuration
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
 
 # Dry run to validate configuration
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --dry-run
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --dry-run
 
 # Run specific phase only
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
 ```
 
 ### Use Custom Configuration
 ```bash
-uv run python src/modules/orcawave/diffraction/orchestrator.py --config path/to/custom_config.yml
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --config path/to/custom_config.yml
 ```
 
 ## Adding New Vessels
@@ -90,14 +90,14 @@ project:
 
 2. Run analysis:
 ```bash
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel my_vessel
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel my_vessel
 ```
 
 ### Method 2: Direct Configuration
 
 Create a complete configuration file based on `base_diffraction_config.yml` and run:
 ```bash
-uv run python src/modules/orcawave/diffraction/orchestrator.py --config my_config.yml
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --config my_config.yml
 ```
 
 ## Workflow Phases
@@ -182,13 +182,13 @@ Geometry validation uses parallel processing:
 ### tug_30m_1 Analysis
 ```bash
 # Full workflow
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
 
 # Validation only
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
 
 # Results processing only (after manual OrcaWave run)
-uv run python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase process
+uv run python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase process
 ```
 
 ### Batch Processing Multiple Vessels

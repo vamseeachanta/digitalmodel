@@ -19,35 +19,48 @@ hard ``import OrcFxAPI`` here previously broke 8 BenchmarkRunner tests
 on any non-licensed-Windows machine via report_generator's optional-import
 fallback collapsing the helper to ``None``.
 """
-try:  # pragma: no cover - exercised only when OrcFxAPI is installed
-    import OrcFxAPI  # type: ignore[import-not-found]
-except ImportError:
-    OrcFxAPI = None  # type: ignore[assignment]
+import importlib
+from typing import Any
 
-# OrcFxAPI-dependent converters: import defensively so the subpackage
-# still loads on hosts without the DLL. Submodules call ``import OrcFxAPI``
-# at module level, so a missing DLL raises here.
-try:
-    from .orcawave_converter import OrcaWaveConverter, convert_orcawave_results
-except ImportError:
-    OrcaWaveConverter = None  # type: ignore[assignment]
-    convert_orcawave_results = None  # type: ignore[assignment]
+# Licensed names resolve on first attribute access (PEP 562), never at
+# package import, so offline callers that only need report_extractors do
+# not attempt ``import OrcFxAPI`` at all (issue #2526). On a host without
+# the interface each name resolves to ``None`` as before, and a direct
+# call surfaces the error at the call site.
+_LAZY_SUBMODULE_NAMES = {
+    "OrcaWaveConverter": "orcawave_converter",
+    "convert_orcawave_results": "orcawave_converter",
+    "OrcaWaveDataExtractor": "orcawave_data_extraction",
+    "extract_all_rao_data": "orcawave_data_extraction",
+    "extract_all_added_mass": "orcawave_data_extraction",
+    "extract_all_damping": "orcawave_data_extraction",
+}
 
-try:
-    from .orcawave_data_extraction import (
-        OrcaWaveDataExtractor,
-        extract_all_rao_data,
-        extract_all_added_mass,
-        extract_all_damping,
-    )
-except ImportError:
-    OrcaWaveDataExtractor = None  # type: ignore[assignment]
-    extract_all_rao_data = None  # type: ignore[assignment]
-    extract_all_added_mass = None  # type: ignore[assignment]
-    extract_all_damping = None  # type: ignore[assignment]
 
-# report_extractors is OrcFxAPI-aware but its module-level import is now
-# also lazy (see report_extractors.py). The minimal path of
+def __getattr__(name: str) -> Any:
+    if name == "OrcFxAPI":
+        try:  # pragma: no cover - exercised only when OrcFxAPI is installed
+            value = importlib.import_module("OrcFxAPI")
+        except ImportError:
+            value = None
+    elif name in _LAZY_SUBMODULE_NAMES:
+        # Submodules call ``import OrcFxAPI`` at module level, so a missing
+        # DLL raises here and the public name is bound to ``None``.
+        try:
+            module = importlib.import_module(
+                f"{__name__}.{_LAZY_SUBMODULE_NAMES[name]}"
+            )
+            value = getattr(module, name)
+        except ImportError:
+            value = None
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = value
+    return value
+
+
+# report_extractors is OrcFxAPI-aware but its OrcFxAPI import is also
+# lazy (see report_extractors.py). The minimal path of
 # build_report_data_from_solver_results does NOT touch OrcFxAPI at all,
 # so this re-export must succeed on Linux.
 from .report_extractors import (

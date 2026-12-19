@@ -18,6 +18,7 @@ from digitalmodel.mooring_resilience import (
 from digitalmodel.mooring_resilience.screening import (
     _fatigue_life_years,
     _traffic_light,
+    chain_corrosion_life_factor,
 )
 
 BASE = MooringConfig(n_lines=12, mbl_kN=15000, line_area_mm2=22600,
@@ -74,6 +75,28 @@ def test_larger_chain_area_extends_fatigue_life():
     assert thick > thin
 
 
+def test_corrosion_grade_one_leaves_the_code_curve():
+    life = _fatigue_life_years(Metocean(3.0, 11.0), BASE, ResilienceFactors())
+    stress = 45.0 * 3.0 * 1e3 / 22600
+    assert life == pytest.approx(6.0e10 / stress**3 / 3.15e6)
+
+
+@pytest.mark.parametrize("grade, factor", [(1, 1.0), (4, 0.5092), (7, 0.2593)])
+def test_corrosion_grade_reduces_chain_life(grade, factor):
+    # 10**(-0.0977 (c - 1)), Lone et al., engrXiv 2377, Table 4 base case.
+    assert chain_corrosion_life_factor(grade) == pytest.approx(factor, abs=1e-4)
+    met = Metocean(3.0, 11.0)
+    new = _fatigue_life_years(met, BASE, ResilienceFactors())
+    used = _fatigue_life_years(met, BASE, ResilienceFactors(chain_corrosion_grade=grade))
+    assert used / new == pytest.approx(factor, abs=1e-4)
+
+
+@pytest.mark.parametrize("grade", [0.0, 7.5, math.nan])
+def test_corrosion_grade_outside_scale_is_rejected(grade):
+    with pytest.raises(ValueError):
+        chain_corrosion_life_factor(grade)
+
+
 # --- atlas-dependent tests --------------------------------------------------
 
 @needs_atlas
@@ -82,6 +105,15 @@ def test_in_range_baseline_produces_finite_result():
     assert math.isfinite(r.util_intact)
     assert math.isfinite(r.util_foundation)
     assert r.light in {"GREEN", "AMBER", "RED"}
+
+
+@needs_atlas
+def test_notes_state_the_chain_condition():
+    met = Metocean(3.0, 11.0)
+    assert any("new chain" in n for n in assess(BASE, met).notes)
+    used = assess(BASE, met, ResilienceFactors(chain_corrosion_grade=5))
+    assert any("corrosion grade 5" in n for n in used.notes)
+    assert used.fatigue_margin < assess(BASE, met).fatigue_margin
 
 
 @needs_atlas

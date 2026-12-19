@@ -6,7 +6,7 @@ from assetutilities.common.update_deep import update_deep_dictionary
 
 
 ROUTED_FAMILIES = (
-    "ASME",
+    "ASME B31",
     "API STD 2RD-2013",
     "API RP 1111-2009",
     "API RP 16Q",
@@ -70,8 +70,6 @@ class MaterialProperties:
             raise ValueError(f"no temperature de-rating route for Code {code!r}")
         data["temperature_derating"] = 1
         return data
-
-        raise ValueError(f"no temperature de-rating route for Code {data['Code']!r}")
 
     def get_material_properties(self, pipe_flag):
         pass

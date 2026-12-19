@@ -64,10 +64,11 @@ class OrcaFlexObjects:
         if "ArcLength" in cfg:
             ArcLengthArray = cfg["ArcLength"]
 
-        try:
-            arclengthRange = self.get_ArcLengthObject(ArcLengthArray, cfg)
-        except:
-            arclengthRange = self.get_ArcLengthObject([])
+        # #4951: a bad ArcLength used to fall back to get_ArcLengthObject([]),
+        # which lacks the cfg argument, so the user saw a TypeError instead of
+        # the real error. Falling back to the whole line would also silently
+        # report a different location. The original error now propagates.
+        arclengthRange = self.get_ArcLengthObject(ArcLengthArray, cfg)
 
         return ArcLengthArray, arclengthRange
 
@@ -92,7 +93,9 @@ class OrcaFlexObjects:
             elif "Touchdown" in ArcLength:
                 arclengthRange = OrcFxAPI.oeTouchdown
             else:
-                raise ValueError
+                raise ValueError(
+                    f"ArcLength {ArcLength!r} is not 'End A', 'End B' or 'Touchdown'"
+                )
 
         elif len(ArcLength) == 2:
             StartArcLength = ArcLength[0]
