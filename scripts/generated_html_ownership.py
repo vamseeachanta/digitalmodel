@@ -64,6 +64,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
         "byte reproduction, digest bindings and independent arithmetic"
     ),
+    "scripts/reports/build_passing_ship_module_report.py": (
+        "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
+        "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
+        "byte reproduction, digest bindings and independent hand integrals"
+    ),
     "scripts/reports/build_bemrosetta_module_report.py": (
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
