@@ -1699,9 +1699,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert full["rudder_angle_deg"] == pytest.approx(35.0)
         assert full["F_surge_N"] == pytest.approx(-23199.667135705)
         assert full["F_sway_N"] == pytest.approx(-73579.943704159)
-        assert full["F_yaw_Nm"] == pytest.approx(-3678997.185207926)
-        # F_yaw == F_sway * lever arm (x_R = 50 m) for the vertical rudder
-        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * 50.0)
+        assert full["F_yaw_Nm"] == pytest.approx(3678997.185207926)
+        # F_yaw == -x_R * F_sway for a rudder 50 m aft of the CG
+        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * -50.0)
 
         # Force magnitude grows monotonically with rudder deflection.
         sway_mag = [abs(row["F_sway_N"]) for row in rows]
