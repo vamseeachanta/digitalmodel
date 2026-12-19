@@ -603,7 +603,7 @@ templates:
   # ============================================================================
   multi_repo_sync:
     name: "Multi-Repository Synchronization"
-    description: "Synchronize all repositories in workspace-hub"
+    description: "Synchronize all repositories in the workspace folder"
 
     coordination:
       topology: "star"
@@ -621,7 +621,7 @@ templates:
         agents:
           - type: "code-analyzer"
             role: "repo_scanner"
-            task: "Scan workspace-hub and identify all repositories"
+            task: "Scan the workspace folder and identify all repositories"
             coordination: "hooks"
 
         outputs:
@@ -959,7 +959,6 @@ integration_patterns:
       execution:
         - "npx claude-flow@alpha swarm init --topology mesh"
         - "droid exec 'refactor all Python files to use async/await'"
-        - "./scripts/automation/gate_pass_review.sh refinement . --auto"
         - "npx claude-flow@alpha hooks post-task"
 
   spec_kit_agent_os:

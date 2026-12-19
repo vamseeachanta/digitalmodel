@@ -24,15 +24,12 @@ rename in #1983 reduced that to 0 items, and this exclusion keeps recursive
 runs away from it regardless.  The exclusion is load-bearing for any invocation
 naming a path above ``tests/``.
 
-``.codex`` and ``.gemini`` are added by #1983.  Each contains exactly one
-tracked entry -- a ``skills`` *symlink* pointing outside this repository, at
-``workspace-hub/.claude/skills``.  Collecting either pulls in 163 tests that
-belong to another repository and immediately errors, because those tests
-declare markers (``cloud``) that this repository's ``--strict-markers``
-configuration does not know.  Note that plain ``find`` reports zero matching
-files under both, since it does not traverse the symlink; ``find -L`` reports
-seven each.  A survey that does not follow symlinks will conclude, wrongly,
-that there is nothing there.
+``.codex`` and ``.gemini`` are added by #1983.  They are
+agent session folders.  Nothing in them is tracked since the ``skills`` links
+to another repository were removed in December 2026, but a local checkout can
+still hold links or session copies whose tests belong elsewhere and declare
+markers that this repository's ``--strict-markers`` does not know.  Plain
+``find`` does not traverse a symlink; use ``find -L`` to see such files.
 
 ``examples`` is deliberately NOT excluded: it contains real tests that must
 remain reachable by explicit and recursive collection. Its CI dispatch policy

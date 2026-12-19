@@ -217,11 +217,6 @@ Organized by engineering domain, not technical layers:
   - Relationship: Shares visualization patterns and data processing infrastructure
   - Cross-pollination: Energy economics modules
 
-### Development Infrastructure
-- **workspace-hub** - Multi-repository management and CI/CD
-  - Provides: Unified testing, deployment, documentation standards
-  - Integration: Automated environment setup with UV
-
 ### Future Integration Candidates
 - **exploration engineering repository** - Deepwater riser and mooring analysis (potential module source)
 - **client-c29b**, **contractor** - Offshore installation workflows (integration potential)

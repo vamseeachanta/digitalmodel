@@ -13,12 +13,13 @@ They have been removed rather than repaired, because pointing a repository at a
 sibling checkout that may not be present trades one broken assumption for
 another.
 
-The corpus they were meant to reference is real and maintained in two places:
+The corpus they were meant to reference is real. It has 26 skill families:
+mooring, riser, VIV, fatigue, diffraction, hydrodynamics, ship dynamics and wave
+theory. The public copy is:
 
 | Where | What |
 |---|---|
-| [`vamseeachanta/workspace-hub`](https://github.com/vamseeachanta/workspace-hub) — `.claude/skills/engineering/marine-offshore/` | Source of truth. 26 skill families: mooring, riser, VIV, fatigue, diffraction, hydrodynamics, ship dynamics, wave theory. |
-| [`aceengineer/aceengineer-agents`](https://github.com/aceengineer/aceengineer-agents) | The same corpus packaged as an installable Claude Code plugin, with provenance and a byte-identical rebuild check. |
+| [`aceengineer/aceengineer-agents`](https://github.com/aceengineer/aceengineer-agents) | The corpus packaged as an installable Claude Code plugin, with provenance. |
 
 Install the packaged form:
 
@@ -38,7 +39,7 @@ Most have been repointed. What could not be repointed is now marked in place wit
 an explicit warning naming every absent path, and the intended-but-unbuilt
 OrcaWave API is specified here under
 [`docs/domains/orcawave/intended-api/`](../../docs/domains/orcawave/intended-api/).
-Both corpora now carry automated checks that fail on any new unresolved
+The corpus carries automated checks that fail on any new unresolved
 reference.
 
 ## What is still in this directory
@@ -47,7 +48,7 @@ reference.
 |---|---|
 | `engineering/`, `converted-agents/` | Repository-local skills |
 | `interactive-plotting-best-practices.md`, `module-based-refactor.md` | Standalone notes |
-| `guidelines/`, `meta/`, `workflows/` | Shared skills, git-ignored (see `.gitignore`) |
+| `guidelines/`, `meta/`, `workflows/` | Local copies or links, git-ignored (see `.gitignore`) |
 
 `skills-catalog.json` was removed. It contained `{"skills": {}}` with a
 `generated` path from a machine that no longer figures, and an empty catalog is
