@@ -21,6 +21,8 @@ from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.orcaflex.environment import WaveSpectrumParams
 from digitalmodel.orcaflex.environment import WaveSpectrumType as OrcaFlexSpectrum
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 # Half of the last printed decimal of the audit values.
 AUDIT_ROUNDING = 0.00005
 PM_TZ_10S = 10.0 * (5 * math.pi / 4) ** -0.25  # 7.103707 s
@@ -64,9 +66,8 @@ def test_hydrodynamics_issc_tz_matches_generated_spectrum():
     # Wide band: the omitted m2 tail above 60 rad/s changes Tz by about 1e-5.
     omega, density = WaveSpectra().issc(4.0, 10.0, freq_min=0.05, freq_max=60.0,
                                         n_points=400001)
-    trapezoid = getattr(np, "trapezoid", None) or np.trapz
-    m0 = trapezoid(density, omega)
-    m2 = trapezoid(omega ** 2 * density, omega)
+    m0 = _trapezoid(density, omega)
+    m2 = _trapezoid(omega ** 2 * density, omega)
     numerical = 2 * math.pi * math.sqrt(m0 / m2)
     params = WaveParameters(WaveSpectrumType.ISSC, 4.0, 10.0)
     assert params.zero_crossing_period == pytest.approx(numerical, rel=1e-4)
