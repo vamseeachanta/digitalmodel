@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
   carry clause references marked `to verify`.
 
+- asset_integrity.dent_assessment (#5058): the combined dent strain follows
+  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
+  expression had a minus sign and no factor and understated the strain (2.70 %
+  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
+  6 % strain limit before this change need to be screened again.
+
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
   2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and

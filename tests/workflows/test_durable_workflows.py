@@ -2077,7 +2077,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             ),
         ]
     elif workflow["id"] == "api579-dent-screen":
-        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.04028750840314319)
+        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.06783176356360013)
     elif workflow["id"] == "riser-joint-ffs":
         result = cfg["riser_joint_ffs"]
         assert len(result["scans"]) == len(result["placements"]) == 4
@@ -2780,7 +2780,7 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
 
 @pytest.mark.parametrize("workflow_id,basename,metric,expected", [
     ("api579-pitting-screen", "api579_pitting_screen", "rsf", 0.9569915955570703),
-    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.04028750840314319),
+    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.06783176356360013),
 ])
 def test_pitting_dent_screen_reports(workflow_id, basename, metric, expected, tmp_path):
     """Wave 1 formula anchors and persisted offline report readback (#2182)."""
