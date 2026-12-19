@@ -85,7 +85,7 @@ def scan_spec_library(spec_dir: Path) -> dict[str, dict[str, Any]]:
 
     Returns dict of section_name -> {spec_count, common_properties}.
     """
-    import yaml
+    from digitalmodel.common import fast_yaml
 
     usage: dict[str, dict[str, int]] = {}
     spec_count: dict[str, int] = {}
@@ -99,7 +99,7 @@ def scan_spec_library(spec_dir: Path) -> dict[str, dict[str, Any]]:
             with open(spec_file, encoding="utf-8") as f:
                 content = f.read()
             # Handle multi-document YAML
-            docs = list(yaml.safe_load_all(content))
+            docs = fast_yaml.safe_load_all(content)
             for doc in docs:
                 if not isinstance(doc, dict):
                     continue
