@@ -5,3 +5,5 @@
   raise NotImplementedError. `assess_convergence` no longer gives a fixed 5 %
   adjustment, 3 iterations and a confidence level, and no lines is not
   converged. `apply_standards` no longer returns uncited safety factors.
+- scripts/extract_property_inventory.py: reads the specification library through
+  `common.fast_yaml.safe_load_all` (new), in about a third of the time.
