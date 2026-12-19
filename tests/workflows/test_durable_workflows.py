@@ -298,20 +298,20 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
                 handler.close()
         with pytest.raises(CitationResolutionError) as exc_info:
             engine(inputfile=str(input_path))
-        assert exc_info.value.code_id == "DNV-RP-0360"
+        assert exc_info.value.code_id == "DNV-ST-0359"
         assert exc_info.value.reason == "page_missing"
 
-        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
         page.parent.mkdir(parents=True)
         page.write_text(
-            "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+            "---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n",
             encoding="utf-8",
             newline="\n",
         )
         cfg = engine(inputfile=str(input_path))
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
-        assert citations[0]["code_id"] == "DNV-RP-0360"
+        assert citations[0]["code_id"] == "DNV-ST-0359"
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         example = (REPO_ROOT / workflow["input"]).parent
         before = example_snapshot(example)
@@ -1125,9 +1125,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["pipeline"]["upheaval_buckling"]
         assert result["cover_check"] == "Pass"
         # Cover H^2 term: 0.08 x 18^2 x sin(35 deg) = 14.867 (the friction angle is used once).
-        assert result["available_download_N_m"] == pytest.approx(31.213720)
-        assert result["required_download_N_m"] == pytest.approx(30.0)
-        assert result["download_margin_N_m"] == pytest.approx(1.213720)
+        assert result["available_download_N_m"] == pytest.approx(31.213720 * 175.126835)
+        assert result["required_download_N_m"] == pytest.approx(30.0 * 175.126835)
+        assert result["download_margin_N_m"] == pytest.approx(1.213720 * 175.126835, rel=1e-6)
         # Effective force S0 (DNV-RP-F110 Eq. 7); the true wall force was -123,249 lbf.
         assert result["force_in_pipeline_section"] == pytest.approx(-245263.3556)
         assert result["level_1_analysis"]["N"] == pytest.approx(184397.093676)

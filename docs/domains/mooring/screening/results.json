@@ -975,7 +975,7 @@
       "water_depth_m": 2000
     }
   ],
-  "module_commit": "53d1f627747f67421af1ae37e354f199b57105ac",
+  "module_commit": "5b3c0df0af9162119dcf35dfd908b2a9a3d26af6",
   "not_reproduced": [
     {
       "quantity": "PASS, MARGIN, FAIL distributions and pass-rate percentages",
@@ -1018,7 +1018,7 @@
       "reason": "Governing edition, analysis category and independently qualified clause criteria are not established; licensed table values are not reproduced."
     }
   ],
-  "revision": "R7",
+  "revision": "R8",
   "solutions": [
     {
       "anchor_radius_m": 516.9814178711879,

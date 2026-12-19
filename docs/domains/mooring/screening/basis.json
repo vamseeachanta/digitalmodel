@@ -64,7 +64,7 @@
     ]
   },
   "matrix_provenance": "Website Parameter Matrix; ship-shaped category uses a generic label; numerical sea-state inputs are not stated.",
-  "module_commit": "53d1f627747f67421af1ae37e354f199b57105ac",
+  "module_commit": "5b3c0df0af9162119dcf35dfd908b2a9a3d26af6",
   "not_reproduced": [
     {
       "quantity": "PASS, MARGIN, FAIL distributions and pass-rate percentages",
@@ -110,7 +110,7 @@
   "observed_at_utc": "2026-10-14T10:43:02.740756+00:00",
   "owner_repo": "digitalmodel",
   "readiness": "partial; synthetic static lines with held empirical data; no environmental acceptance",
-  "revision": "R7",
+  "revision": "R8",
   "run_record_url": "README.md",
   "schema_version": 1,
   "solver_module": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
@@ -120,9 +120,9 @@
     "src/digitalmodel/data/marine_engineering/mooring_components/sources/moorpy_coefficients.json": "dc9ec64bafdaa0015847572e40f37e47cf804cead2f72c973b3857f1fb297cad",
     "src/digitalmodel/data/marine_engineering/mooring_components/wire_properties.csv": "d9f6e963f22d5ecdcd1aa1ba9177fc2e4b5799cb778cd550cc03d2970a99271e",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1",
-    "src/digitalmodel/orcaflex/mooring_design.py": "95c6900fc76dafbd8e1eddef198d0fc549ac304d8d79680cf337bb13c2975103",
+    "src/digitalmodel/orcaflex/mooring_design.py": "f7491820cec2a78df6e6c16bb76e1471de7f81314d1db1712e9e9a2c283848ff",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
-    "tests/orcaflex/test_mooring_design.py": "b007b6505264071cdef72581cccf3a3475ba7fcc1ea252102405efac8d0244b7"
+    "tests/orcaflex/test_mooring_design.py": "c4d25f93bcb517946e1c20819eb8af21cf4ffedb06e23b7390cbc0590bd670e1"
   },
   "source_files_note": "The module commit identifies the unchanged computation source. Source digests also bind the updated layout regression tests retained with this record.",
   "standards_references": [

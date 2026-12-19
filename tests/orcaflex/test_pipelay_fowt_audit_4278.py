@@ -22,10 +22,10 @@ from digitalmodel.orcaflex.pipelay_analysis import PipelayPipeProperties, SLayCo
 @pytest.fixture(autouse=True)
 def citation_tree(tmp_path, monkeypatch):
     """Synthetic citation page, as in tests/orcaflex/test_mooring_design_fowt.py."""
-    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
     page.parent.mkdir(parents=True)
     page.write_text(
-        "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+        "---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
