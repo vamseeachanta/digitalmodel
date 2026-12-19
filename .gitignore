@@ -354,6 +354,14 @@ docs/reports/*
 !/docs/reports/modules/capping_stack/results.json
 !/docs/reports/modules/capping_stack/manifest.json
 !/docs/reports/modules/capping_stack/README.md
+# Retain only the deterministic well-tubulars module report deliverables.
+!/docs/reports/modules/well_tubulars/
+/docs/reports/modules/well_tubulars/*
+!/docs/reports/modules/well_tubulars/index.html
+!/docs/reports/modules/well_tubulars/changes.json
+!/docs/reports/modules/well_tubulars/results.json
+!/docs/reports/modules/well_tubulars/manifest.json
+!/docs/reports/modules/well_tubulars/README.md
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -682,6 +690,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
+!/scripts/reports/build_well_tubulars_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
