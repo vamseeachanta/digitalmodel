@@ -404,6 +404,12 @@ def test_generator_hs_not_finite_or_negative_is_invalid(hs):
     assert any("Hs must be finite" in e for e in result["errors"])
 
 
+def test_generator_flexible_line_with_zero_ei_is_valid():
+    # EI = 0 models a line with no bending stiffness (a chain or wire).
+    result = _gen().validate({"Line": dict(LINE, EI=0.0)})
+    assert (result["is_valid"], result["errors"]) == (True, [])
+
+
 def test_generator_calm_sea_is_valid():
     assert _gen().validate({"Line": dict(LINE), "Environment": {"Hs": 0.0}})["is_valid"]
 

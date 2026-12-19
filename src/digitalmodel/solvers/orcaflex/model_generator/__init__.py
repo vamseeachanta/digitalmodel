@@ -26,13 +26,16 @@ class ValidationError(Exception):
 
 
 def _check_positive_properties(result: Dict[str, Any], owner: str,
-                               props: Dict[str, Any], names: List[str]) -> None:
+                               props: Dict[str, Any], names: List[str],
+                               zero_allowed: frozenset = frozenset()) -> None:
     """Flag a stated property that is not a finite positive number.
 
     Lengths, mass, stiffness and displacement are positive physical
     quantities. An empty CSV cell reaches the model as NaN, which the presence
     check alone accepted (#4966); it is an error, as are text, zero and
-    negative values.
+    negative values. A name in ``zero_allowed`` may also be zero: a line with
+    EI = 0 is a flexible line with no bending stiffness, a valid OrcaFlex
+    model (``subsea/mooring_analysis/orcaflex_generator.py`` writes it).
     """
     for name in names:
         if name not in props:
@@ -42,8 +45,9 @@ def _check_positive_properties(result: Dict[str, Any], owner: str,
             problem = f"is not a number ({value!r})"
         elif not math.isfinite(value):
             problem = f"is missing or non-finite ({value!r})"
-        elif value <= 0.0:
-            problem = f"must be positive, got {value!r}"
+        elif value < 0.0 or (value == 0.0 and name not in zero_allowed):
+            limit = "not negative" if name in zero_allowed else "positive"
+            problem = f"must be {limit}, got {value!r}"
         else:
             continue
         result['errors'].append(f"{owner} {name} {problem}")
@@ -432,7 +436,8 @@ class OrcaFlexModelGenerator:
             for prop in required_props:
                 if line and prop not in line:
                     result['warnings'].append(f"Line missing recommended property: {prop}")
-            _check_positive_properties(result, "Line", line, required_props)
+            _check_positive_properties(result, "Line", line, required_props,
+                                       zero_allowed=frozenset({'EI'}))
 
         # Validate environment if present
         if 'Environment' in model:
