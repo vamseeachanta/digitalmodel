@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "d2719d4f117d8826beb35756a8a00620f00f66a311ffc03d1119ec5560e995ad"
+    "sha256": "62c7f8e84ca1bcb27228f68f317e6f307f7ab7622605977a6d644b78cdd68a51"
   },
-  "commit": "3e6db58adf07aef1e7b9516833c4dd8f171030f1",
+  "commit": "7478f94f32dac30f149a70570219e4003acc458a",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -415,7 +415,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 14.07731958762887,
@@ -433,12 +433,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59522050.28479457,
-              "p_c_design": 47617640.227835655,
+              "p_c_design": 41665435.1993562,
               "p_e": 0.0,
               "p_el": 163079374.93129656,
               "p_y": 63932625.411937006,
@@ -452,7 +452,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -469,7 +469,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 14.07731958762887,
@@ -487,26 +487,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59522050.28479457,
-              "p_c_design": 47617640.227835655,
+              "p_c_design": 41665435.1993562,
               "p_e": 15077724.375,
               "p_el": 163079374.93129656,
               "p_y": 63932625.411937006,
-              "utilisation": 0.3166415702848306
+              "utilisation": 0.36187608032552065
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.3166415702848306
+            "utilisation": 0.36187608032552065
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -567,6 +567,7 @@
               "moment_term": 0.0,
               "p_b": 67921716.47463936,
               "p_net": 20000000.0,
+              "pressure_margin": 34337373.17971149,
               "pressure_ratio": 0.29445663387302073,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -621,11 +622,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.7685843228833908,
+              "f_d_corrected": 0.7588362104032966,
               "moment_term": 0.0,
               "p_b": 67921716.47463936,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.22198679829638476,
+              "pressure_margin": 32539915.852835655,
+              "pressure_ratio": -0.2533132562278645,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 441311.31178216415,
@@ -664,12 +666,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 60457008.15222891,
-              "p_c_design": 46196231.49096731,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
+              "p_c_design": 44325858.569749065,
               "p_e": 0.0,
               "p_el": 163079374.93129656,
-              "p_p": 63932625.411937006,
-              "t2": 0.019399999999999997,
+              "p_p": 61375320.39545953,
+              "t1": 0.019399999999999997,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -683,9 +688,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 21182666.688657854,
-              "p_pr_design": 16186037.051010817,
+              "p_pr": 20335360.02111154,
+              "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
               "utilisation": 0.0
             },
@@ -704,13 +712,13 @@
               "M_p": 561895.0137,
               "S_Sd": 0.0,
               "S_p": 6958002.550763328,
-              "p_c": 60457008.15222891,
-              "pressure_ratio": 0.3308135915300441,
-              "utilisation": 0.3308135915300441
+              "p_c": 58111200.584941015,
+              "pressure_ratio": 0.34416773012228585,
+              "utilisation": 0.34416773012228585
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.3308135915300441
+            "utilisation": 0.34416773012228585
           },
           {
             "check": "pressure_containment",
@@ -741,17 +749,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 60457008.15222891,
-              "p_c_design": 46196231.49096731,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58111200.584941015,
+              "p_c_design": 44325858.569749065,
               "p_e": 15077724.375,
               "p_el": 163079374.93129656,
-              "p_p": 63932625.411937006,
-              "t2": 0.019399999999999997,
-              "utilisation": 0.3263842934449778
+              "p_p": 61375320.39545953,
+              "t1": 0.019399999999999997,
+              "utilisation": 0.340156397676413
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.3263842934449778
+            "utilisation": 0.340156397676413
           },
           {
             "check": "propagation_buckling",
@@ -760,15 +771,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 21182666.688657854,
-              "p_pr_design": 16186037.051010817,
+              "p_pr": 20335360.02111154,
+              "p_pr_design": 15511334.874989737,
               "t2": 0.019399999999999997,
-              "utilisation": 0.9315266193622358
+              "utilisation": 0.9720455716104174
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.9315266193622358
+            "utilisation": 0.9720455716104174
           },
           {
             "check": "combined_loading",
@@ -781,13 +795,13 @@
               "M_p": 561895.0137,
               "S_Sd": 0.0,
               "S_p": 6958002.550763328,
-              "p_c": 60457008.15222891,
-              "pressure_ratio": -0.249395807629692,
-              "utilisation": 0.249395807629692
+              "p_c": 58111200.584941015,
+              "pressure_ratio": -0.2594633086776606,
+              "utilisation": 0.2594633086776606
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.249395807629692
+            "utilisation": 0.2594633086776606
           },
           {
             "check": "riser_pressure_guard",
@@ -917,7 +931,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 11.238683127572015,
@@ -935,12 +949,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77691924.12241964,
-              "p_c_design": 62153539.29793572,
+              "p_c_design": 54384346.885693744,
               "p_e": 0.0,
               "p_el": 320488661.3972513,
               "p_y": 80080556.572684,
@@ -954,7 +968,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -971,7 +985,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 11.238683127572015,
@@ -989,26 +1003,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77691924.12241964,
-              "p_c_design": 62153539.29793572,
+              "p_c_design": 54384346.885693744,
               "p_e": 15077724.375,
               "p_el": 320488661.3972513,
               "p_y": 80080556.572684,
-              "utilisation": 0.2425883472657006
+              "utilisation": 0.27724382544651505
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2425883472657006
+            "utilisation": 0.27724382544651505
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -1069,6 +1083,7 @@
               "moment_term": 0.0,
               "p_b": 86860298.91505052,
               "p_net": 20000000.0,
+              "pressure_margin": 49488239.132040426,
               "pressure_ratio": 0.2302547913121969,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -1123,11 +1138,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.7809404141614814,
+              "f_d_corrected": 0.7761034544526737,
               "moment_term": 0.0,
               "p_b": 86860298.91505052,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.17358591397142248,
+              "pressure_margin": 47075814.92293572,
+              "pressure_ratio": -0.19407067781256052,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 531629.9271405332,
@@ -1166,12 +1182,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 77171754.1412212,
-              "p_c_design": 58968254.10042119,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
+              "p_c_design": 56536112.12981037,
               "p_e": 0.0,
               "p_el": 320488661.3972513,
-              "p_p": 80080556.572684,
-              "t2": 0.024300000000000002,
+              "p_p": 76877334.30977663,
+              "t1": 0.024300000000000002,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -1185,9 +1204,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 37195636.23624119,
-              "p_pr_design": 28421820.307359364,
+              "p_pr": 35707810.78679155,
+              "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
               "utilisation": 0.0
             },
@@ -1206,13 +1228,13 @@
               "M_p": 676892.2464000002,
               "S_Sd": 0.0,
               "S_p": 8547104.937950693,
-              "p_c": 77171754.1412212,
-              "pressure_ratio": 0.25916217951195986,
-              "utilisation": 0.25916217951195986
+              "p_c": 74118843.00218138,
+              "pressure_ratio": 0.26983691582195074,
+              "utilisation": 0.26983691582195074
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.25916217951195986
+            "utilisation": 0.26983691582195074
           },
           {
             "check": "pressure_containment",
@@ -1243,17 +1265,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 77171754.1412212,
-              "p_c_design": 58968254.10042119,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 74118843.00218138,
+              "p_c_design": 56536112.12981037,
               "p_e": 15077724.375,
               "p_el": 320488661.3972513,
-              "p_p": 80080556.572684,
-              "t2": 0.024300000000000002,
-              "utilisation": 0.25569222974319505
+              "p_p": 76877334.30977663,
+              "t1": 0.024300000000000002,
+              "utilisation": 0.2666919214462541
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.25569222974319505
+            "utilisation": 0.2666919214462541
           },
           {
             "check": "propagation_buckling",
@@ -1262,15 +1287,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 37195636.23624119,
-              "p_pr_design": 28421820.307359364,
+              "p_pr": 35707810.78679155,
+              "p_pr_design": 27237079.16612628,
               "t2": 0.024300000000000002,
-              "utilisation": 0.5304981951172167
+              "utilisation": 0.5535734681034225
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.5304981951172167
+            "utilisation": 0.5535734681034225
           },
           {
             "check": "combined_loading",
@@ -1283,13 +1311,13 @@
               "M_p": 676892.2464000002,
               "S_Sd": 0.0,
               "S_p": 8547104.937950693,
-              "p_c": 77171754.1412212,
-              "pressure_ratio": -0.19537879555528015,
-              "utilisation": 0.19537879555528015
+              "p_c": 74118843.00218138,
+              "pressure_ratio": -0.2034263321481725,
+              "utilisation": 0.2034263321481725
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.19537879555528015
+            "utilisation": 0.2034263321481725
           },
           {
             "check": "riser_pressure_guard",
@@ -1421,7 +1449,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 14.090266449157149,
@@ -1439,12 +1467,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59452771.89585213,
-              "p_c_design": 47562217.51668171,
+              "p_c_design": 41616940.32709649,
               "p_e": 0.0,
               "p_el": 162630250.7102441,
               "p_y": 63873880.827415876,
@@ -1458,7 +1486,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -1475,7 +1503,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 14.090266449157149,
@@ -1493,26 +1521,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59452771.89585213,
-              "p_c_design": 47562217.51668171,
+              "p_c_design": 41616940.32709649,
               "p_e": 15077724.375,
               "p_el": 162630250.7102441,
               "p_y": 63873880.827415876,
-              "utilisation": 0.3170105424481464
+              "utilisation": 0.3622977627978817
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.3170105424481464
+            "utilisation": 0.3622977627978817
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -1573,6 +1601,7 @@
               "moment_term": 0.0,
               "p_b": 67854276.02778341,
               "p_net": 20000000.0,
+              "pressure_margin": 34283420.82222673,
               "pressure_ratio": 0.29474929467688754,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -1627,11 +1656,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.7685205641362526,
+              "f_d_corrected": 0.7587376109203422,
               "moment_term": 0.0,
               "p_b": 67854276.02778341,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.22220743124318826,
+              "pressure_margin": 32484493.14168171,
+              "pressure_ratio": -0.2536084339585171,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 735655.6843479323,
@@ -1670,12 +1700,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 60394907.842254244,
-              "p_c_design": 46148779.584514596,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
+              "p_c_design": 44280577.105310366,
               "p_e": 0.0,
               "p_el": 162630250.7102441,
-              "p_p": 63873880.827415876,
-              "t2": 0.0229875,
+              "p_p": 61318925.59431924,
+              "t1": 0.0229875,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -1689,9 +1722,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 21134040.907386806,
-              "p_pr_design": 16148881.261852838,
+              "p_pr": 20288679.271091335,
+              "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
               "utilisation": 0.0
             },
@@ -1710,13 +1746,13 @@
               "M_p": 936665.9086209959,
               "S_Sd": 0.0,
               "S_p": 9778998.00570508,
-              "p_c": 60394907.842254244,
-              "pressure_ratio": 0.3311537464754164,
-              "utilisation": 0.3311537464754164
+              "p_c": 58051836.58506188,
+              "pressure_ratio": 0.34451967718014415,
+              "utilisation": 0.34451967718014415
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.3311537464754164
+            "utilisation": 0.34451967718014415
           },
           {
             "check": "pressure_containment",
@@ -1747,17 +1783,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 60394907.842254244,
-              "p_c_design": 46148779.584514596,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58051836.58506188,
+              "p_c_design": 44280577.105310366,
               "p_e": 15077724.375,
               "p_el": 162630250.7102441,
-              "p_p": 63873880.827415876,
-              "t2": 0.0229875,
-              "utilisation": 0.32671989401989276
+              "p_p": 61318925.59431924,
+              "t1": 0.0229875,
+              "utilisation": 0.3405042427324597
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.32671989401989276
+            "utilisation": 0.3405042427324597
           },
           {
             "check": "propagation_buckling",
@@ -1766,15 +1805,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 21134040.907386806,
-              "p_pr_design": 16148881.261852838,
+              "p_pr": 20288679.271091335,
+              "p_pr_design": 15475727.89556929,
               "t2": 0.0229875,
-              "utilisation": 0.9336699013706204
+              "utilisation": 0.9742820807360384
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.9336699013706204
+            "utilisation": 0.9742820807360384
           },
           {
             "check": "combined_loading",
@@ -1787,13 +1829,13 @@
               "M_p": 936665.9086209959,
               "S_Sd": 0.0,
               "S_p": 9778998.00570508,
-              "p_c": 60394907.842254244,
-              "pressure_ratio": -0.2496522457552478,
-              "utilisation": 0.2496522457552478
+              "p_c": 58051836.58506188,
+              "pressure_ratio": -0.2597286367143095,
+              "utilisation": 0.2597286367143095
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2496522457552478
+            "utilisation": 0.2597286367143095
           },
           {
             "check": "riser_pressure_guard",
@@ -1923,7 +1965,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 11.261190786614515,
@@ -1941,12 +1983,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77518342.778777,
-              "p_c_design": 62014674.223021604,
+              "p_c_design": 54262839.9451439,
               "p_e": 0.0,
               "p_el": 318570824.69833654,
               "p_y": 79920500.15436864,
@@ -1960,7 +2002,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -1977,7 +2019,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 11.261190786614515,
@@ -1995,26 +2037,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77518342.778777,
-              "p_c_design": 62014674.223021604,
+              "p_c_design": 54262839.9451439,
               "p_e": 15077724.375,
               "p_el": 318570824.69833654,
               "p_y": 79920500.15436864,
-              "utilisation": 0.24313155819824853
+              "utilisation": 0.2778646379408555
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.24313155819824853
+            "utilisation": 0.2778646379408555
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -2071,10 +2113,11 @@
             "condition": "pressure_only",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.765994701796069,
+              "f_d_corrected": 0.7659947017960689,
               "moment_term": 0.0,
               "p_b": 86668555.37495624,
               "p_net": 20000000.0,
+              "pressure_margin": 49334844.299964994,
               "pressure_ratio": 0.23076420177391355,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -2129,11 +2172,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.780854951944159,
+              "f_d_corrected": 0.7759946578818561,
               "moment_term": 0.0,
               "p_b": 86668555.37495624,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.17396995149819772,
+              "pressure_margin": 46936949.848021604,
+              "pressure_ratio": -0.19450524655859883,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 885478.0810951714,
@@ -2172,12 +2216,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 77008283.17681907,
-              "p_c_design": 58843343.14725994,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
+              "p_c_design": 56416565.94934947,
               "p_e": 0.0,
               "p_el": 318570824.69833654,
-              "p_p": 79920500.15436864,
-              "t2": 0.0287625,
+              "p_p": 76723680.1481939,
+              "t1": 0.0287625,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -2191,9 +2238,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 37010058.13595383,
-              "p_pr_design": 28280016.914460026,
+              "p_pr": 35529655.81051567,
+              "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
               "utilisation": 0.0
             },
@@ -2212,13 +2262,13 @@
               "M_p": 1127425.7088465816,
               "S_Sd": 0.0,
               "S_p": 12000888.820907837,
-              "p_c": 77008283.17681907,
-              "pressure_ratio": 0.2597123215184256,
-              "utilisation": 0.2597123215184256
+              "p_c": 73962117.95959714,
+              "pressure_ratio": 0.27040869774612575,
+              "utilisation": 0.27040869774612575
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.2597123215184256
+            "utilisation": 0.27040869774612575
           },
           {
             "check": "pressure_containment",
@@ -2249,17 +2299,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 77008283.17681907,
-              "p_c_design": 58843343.14725994,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 73962117.95959714,
+              "p_c_design": 56416565.94934947,
               "p_e": 15077724.375,
               "p_el": 318570824.69833654,
-              "p_p": 79920500.15436864,
-              "t2": 0.0287625,
-              "utilisation": 0.25623500584028425
+              "p_p": 76723680.1481939,
+              "t1": 0.0287625,
+              "utilisation": 0.26725703915649013
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.25623500584028425
+            "utilisation": 0.26725703915649013
           },
           {
             "check": "propagation_buckling",
@@ -2268,15 +2321,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 37010058.13595383,
-              "p_pr_design": 28280016.914460026,
+              "p_pr": 35529655.81051567,
+              "p_pr_design": 27101186.735709902,
               "t2": 0.0287625,
-              "utilisation": 0.5331582516589839
+              "utilisation": 0.5563492300923053
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.5331582516589839
+            "utilisation": 0.5563492300923053
           },
           {
             "check": "combined_loading",
@@ -2289,13 +2345,13 @@
               "M_p": 1127425.7088465816,
               "S_Sd": 0.0,
               "S_p": 12000888.820907837,
-              "p_c": 77008283.17681907,
-              "pressure_ratio": -0.19579354003231014,
-              "utilisation": 0.19579354003231014
+              "p_c": 73962117.95959714,
+              "pressure_ratio": -0.20385739066093836,
+              "utilisation": 0.20385739066093836
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.19579354003231014
+            "utilisation": 0.20385739066093836
           },
           {
             "check": "riser_pressure_guard",
@@ -2427,7 +2483,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 14.090032154340834,
@@ -2445,12 +2501,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59454024.73346456,
-              "p_c_design": 47563219.786771655,
+              "p_c_design": 41617817.31342519,
               "p_e": 0.0,
               "p_el": 162638363.6920819,
               "p_y": 63874942.94842539,
@@ -2464,7 +2520,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -2481,7 +2537,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 14.090032154340834,
@@ -2499,26 +2555,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 59454024.73346456,
-              "p_c_design": 47563219.786771655,
+              "p_c_design": 41617817.31342519,
               "p_e": 15077724.375,
               "p_el": 162638363.6920819,
               "p_y": 63874942.94842539,
-              "utilisation": 0.3170038622825412
+              "utilisation": 0.3622901283229043
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.3170038622825412
+            "utilisation": 0.3622901283229043
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -2579,6 +2635,7 @@
               "moment_term": 0.0,
               "p_b": 67855495.2817048,
               "p_net": 20000000.0,
+              "pressure_margin": 34284396.22536384,
               "pressure_ratio": 0.2947439985069625,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -2633,11 +2690,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.7685217185635119,
+              "f_d_corrected": 0.7587393971784312,
               "moment_term": 0.0,
               "p_b": 67855495.2817048,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.2222034385336696,
+              "pressure_margin": 32485495.411771655,
+              "pressure_ratio": -0.25360308982603297,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 227706.27663316496,
@@ -2676,12 +2734,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 60396031.08983099,
-              "p_c_design": 46149637.877153665,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
+              "p_c_design": 44281395.664278276,
               "p_e": 0.0,
               "p_el": 162638363.6920819,
-              "p_p": 63874942.94842539,
-              "t2": 0.015550000000000001,
+              "p_p": 61319945.230488375,
+              "t1": 0.015550000000000001,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -2695,9 +2756,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 21134919.48202937,
-              "p_pr_design": 16149552.595728109,
+              "p_pr": 20289522.702748194,
+              "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
               "utilisation": 0.0
             },
@@ -2716,13 +2780,13 @@
               "M_p": 289924.63599374995,
               "S_Sd": 0.0,
               "S_p": 4474699.614505821,
-              "p_c": 60396031.08983099,
-              "pressure_ratio": 0.3311475876660287,
-              "utilisation": 0.3311475876660287
+              "p_c": 58052909.71586881,
+              "pressure_ratio": 0.34451330859877616,
+              "utilisation": 0.34451330859877616
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.3311475876660287
+            "utilisation": 0.34451330859877616
           },
           {
             "check": "pressure_containment",
@@ -2753,17 +2817,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 60396031.08983099,
-              "p_c_design": 46149637.877153665,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 58052909.71586881,
+              "p_c_design": 44281395.664278276,
               "p_e": 15077724.375,
               "p_el": 162638363.6920819,
-              "p_p": 63874942.94842539,
-              "t2": 0.015550000000000001,
-              "utilisation": 0.3267138176714538
+              "p_p": 61319945.230488375,
+              "t1": 0.015550000000000001,
+              "utilisation": 0.3404979483779725
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.3267138176714538
+            "utilisation": 0.3404979483779725
           },
           {
             "check": "propagation_buckling",
@@ -2772,15 +2839,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 21134919.48202937,
-              "p_pr_design": 16149552.595728109,
+              "p_pr": 20289522.702748194,
+              "p_pr_design": 15476371.245421967,
               "t2": 0.015550000000000001,
-              "utilisation": 0.9336310888877734
+              "utilisation": 0.9742415800125053
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.9336310888877734
+            "utilisation": 0.9742415800125053
           },
           {
             "check": "combined_loading",
@@ -2793,13 +2863,13 @@
               "M_p": 289924.63599374995,
               "S_Sd": 0.0,
               "S_p": 4474699.614505821,
-              "p_c": 60396031.08983099,
-              "pressure_ratio": -0.2496476027137265,
-              "utilisation": 0.2496476027137265
+              "p_c": 58052909.71586881,
+              "pressure_ratio": -0.2597238355285832,
+              "utilisation": 0.2597238355285832
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2496476027137265
+            "utilisation": 0.2597238355285832
           },
           {
             "check": "riser_pressure_guard",
@@ -2929,7 +2999,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "d_over_t": 11.243104554201409,
@@ -2947,12 +3017,12 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77657778.43682544,
-              "p_c_design": 62126222.749460354,
+              "p_c_design": 54360444.905777805,
               "p_e": 0.0,
               "p_el": 320110707.09202826,
               "p_y": 80049064.35417618,
@@ -2966,7 +3036,7 @@
             "check": "propagation",
             "check_id": "API_RP1111_propagation_pressure_only",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
               "f_p": 0.8,
@@ -2983,7 +3053,7 @@
             "check": "burst",
             "check_id": "API_RP1111_burst_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "d_over_t": 11.243104554201409,
@@ -3001,26 +3071,26 @@
             "check": "collapse",
             "check_id": "API_RP1111_collapse_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
-              "f_c": 0.8,
+              "f_c": 0.7,
               "p_c": 77657778.43682544,
-              "p_c_design": 62126222.749460354,
+              "p_c_design": 54360444.905777805,
               "p_e": 15077724.375,
               "p_el": 320110707.09202826,
               "p_y": 80049064.35417618,
-              "utilisation": 0.24269501198881385
+              "utilisation": 0.27736572798721587
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.24269501198881385
+            "utilisation": 0.27736572798721587
           },
           {
             "check": "propagation",
             "check_id": "API_RP1111_propagation_empty_1500m",
             "code": "API RP 1111",
-            "code_label": "API-RP-1111, 4th Edition (2015)",
+            "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
               "f_p": 0.8,
@@ -3081,6 +3151,7 @@
               "moment_term": 0.0,
               "p_b": 86822565.47887895,
               "p_net": 20000000.0,
+              "pressure_margin": 49458052.38310316,
               "pressure_ratio": 0.23035486097062333,
               "tension_term": 0.0,
               "utilisation": 0.0,
@@ -3135,11 +3206,12 @@
             "condition": "empty_1500m",
             "details": {
               "f_d": 0.8,
-              "f_d_corrected": 0.7809236414286059,
+              "f_d_corrected": 0.7760821115962406,
               "moment_term": 0.0,
               "p_b": 86822565.47887895,
               "p_net": -15077724.375,
-              "pressure_ratio": -0.17366135510782518,
+              "pressure_margin": 47048498.374460354,
+              "pressure_ratio": -0.1941560095910511,
               "tension_term": 0.0,
               "utilisation": 0.0,
               "yield_moment": 274431.5200515898,
@@ -3178,12 +3250,15 @@
             "condition": "pressure_only",
             "details": {
               "f_0": 0.005,
-              "p_c": 77139592.13996172,
-              "p_c_design": 58943678.56648715,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
+              "p_c_design": 56512592.310550116,
               "p_e": 0.0,
               "p_el": 320110707.09202826,
-              "p_p": 80049064.35417618,
-              "t2": 0.0194875,
+              "p_p": 76847101.78000914,
+              "t1": 0.0194875,
               "utilisation": 0.0
             },
             "external_pressure_pa": 0.0,
@@ -3197,9 +3272,12 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "pressure_only",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 0.0,
-              "p_pr": 37159078.43466996,
-              "p_pr_design": 28393885.86740274,
+              "p_pr": 35672715.29728316,
+              "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
               "utilisation": 0.0
             },
@@ -3218,13 +3296,13 @@
               "M_p": 349417.0636514649,
               "S_Sd": 0.0,
               "S_p": 5499285.266235126,
-              "p_c": 77139592.13996172,
-              "pressure_ratio": 0.25927023264152205,
-              "utilisation": 0.25927023264152205
+              "p_c": 74088008.51913118,
+              "pressure_ratio": 0.26994921850052905,
+              "utilisation": 0.26994921850052905
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.25927023264152205
+            "utilisation": 0.26994921850052905
           },
           {
             "check": "pressure_containment",
@@ -3255,17 +3333,20 @@
             "condition": "empty_1500m",
             "details": {
               "f_0": 0.005,
-              "p_c": 77139592.13996172,
-              "p_c_design": 58943678.56648715,
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
+              "p_c": 74088008.51913118,
+              "p_c_design": 56512592.310550116,
               "p_e": 15077724.375,
               "p_el": 320110707.09202826,
-              "p_p": 80049064.35417618,
-              "t2": 0.0194875,
-              "utilisation": 0.2557988361380036
+              "p_p": 76847101.78000914,
+              "t1": 0.0194875,
+              "utilisation": 0.26680291521833444
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.2557988361380036
+            "utilisation": 0.26680291521833444
           },
           {
             "check": "propagation_buckling",
@@ -3274,15 +3355,18 @@
             "code_label": "DNV-ST-F101, DNV-ST-F101 (2021)",
             "condition": "empty_1500m",
             "details": {
+              "f_y": 432000000.0,
+              "gamma_m": 1.15,
+              "gamma_sc": 1.14,
               "p_e": 15077724.375,
-              "p_pr": 37159078.43466996,
-              "p_pr_design": 28393885.86740274,
+              "p_pr": 35672715.29728316,
+              "p_pr_design": 27210309.15124574,
               "t2": 0.0194875,
-              "utilisation": 0.5310201092380173
+              "utilisation": 0.554118084112606
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.5310201092380173
+            "utilisation": 0.554118084112606
           },
           {
             "check": "combined_loading",
@@ -3295,13 +3379,13 @@
               "M_p": 349417.0636514649,
               "S_Sd": 0.0,
               "S_p": 5499285.266235126,
-              "p_c": 77139592.13996172,
-              "pressure_ratio": -0.19546025532054986,
-              "utilisation": 0.19546025532054986
+              "p_c": 74088008.51913118,
+              "pressure_ratio": -0.20351099558988137,
+              "utilisation": 0.20351099558988137
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": 0.19546025532054986
+            "utilisation": 0.20351099558988137
           },
           {
             "check": "riser_pressure_guard",
@@ -3324,7 +3408,7 @@
       }
     ]
   },
-  "source_tree_dirty": true,
+  "source_tree_dirty": false,
   "sources": [
     {
       "path": "scripts/reporting/build_riser_pipe_comparison.py",
@@ -3336,7 +3420,7 @@
     },
     {
       "path": "scripts/riser_study/wall_basis_derivation.md",
-      "sha256": "de4033f6af91d3b92c3da6a13b6cab92fdbc23b1504823d22457e1ebe1693db2"
+      "sha256": "59acf806d5a57c74befaa29bf10a3905be54087066c4295685e27639f02cd17f"
     },
     {
       "path": "scripts/riser_study/wall_basis_matrix.csv",
@@ -3344,7 +3428,7 @@
     },
     {
       "path": "scripts/riser_study/wall_basis_table.py",
-      "sha256": "baa78faa757af39b7a65c9da45b6ad31190a45ae0ed371d3a6e7c102bf890a21"
+      "sha256": "f7e47a36be7ee8674c585d9d6bd38759fa3c8bbd5de5280051c8e426d8898c88"
     },
     {
       "path": "src/digitalmodel/codes.py",
@@ -3356,11 +3440,11 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
-      "sha256": "2b2684136b209dcb63888f6924282991e281b89143f1d90e03ae676d5d2ae053"
+      "sha256": "6392ce45cdfb6ea7493a803aec5721f54b78c29a1845dac2ffbf9b197cd5993f"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544"
+      "sha256": "507af32bf0ec069b7edba93ed962fdf855e8e5f091adb3940d1dab6bb9b2a42d"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
@@ -3368,19 +3452,19 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-      "sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f"
+      "sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
-      "sha256": "1ecb39c1bf52a2b64bc3a71933324cdaf48c63c13b142d5e155f702cc1eb506e"
+      "sha256": "f772dabe9282313d7b9b72f85b3b5c0b48eeaa05954cff7717075763ab9cd9f7"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_mt_report.py",
-      "sha256": "05919662e4dc887f64a1f211d866c1971407a4419c638b1aa949044888558227"
+      "sha256": "74445895e90baaf6c45ffe6f521f39d6a0b8e98a0991e941dbc5ccd8c6b8967a"
     },
     {
       "path": "tests/riser_study/test_wall_basis_table.py",
-      "sha256": "52aa57f702943be93e9bad25757f78c5c2ea25f8326fd21a0301f926a088155a"
+      "sha256": "9d8184038ee3da718d1e6141ff850e4662595ad32c89c8df4d8a05264739beb2"
     }
   ],
   "table": {
@@ -3399,7 +3483,7 @@
     ],
     "file": "tab-wt.csv",
     "rows": 12,
-    "sha256": "1158f83ba9202b47f2b45dd5c7c5d3d1d68be0c8fe48097853f9fb2de11b5a43",
+    "sha256": "12ff7760527e2a16e770f90de687909cda9b8fe752160bd5de505f3fc0db361a",
     "utilisation_basis": "Maximum returned check per strategy over both load conditions; dimensionless ratios"
   }
 }
