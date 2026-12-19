@@ -1,8 +1,8 @@
 """API RP 2A-LRFD (1993) D.2.5 hoop buckling on the hydrostatic-collapse reference case.
 
-Reference case of the llm-wiki page "Hydrostatic Collapse": empty 2000 x 25 mm
+Reference case of row 19 of code variation report CV-2026-001 r2: empty 2000 x 25 mm
 tubular, yield 345 MPa, E 200 GPa, 150 m below still water, rings at 4 m.
-Pressure 0.01005 MN/m3 x 150 m = 1.5075 MPa (the head of the page, 60.30 MPa
+Pressure 0.01005 MN/m3 x 150 m = 1.5075 MPa (the design head of the case, 60.30 MPa
 unfactored hoop stress). Gravity combination, gamma_D = 1.3.
 
 Hand calculation:
@@ -11,7 +11,7 @@ Hand calculation:
     Fhe = 2 x 0.029815 x 200000 / 80                 = 149.07 MPa  (< 0.55 Fy = 189.75)
     fh  = 1.3 x 1.5075 x 2000 / 50                   = 78.39 MPa
     UC  = 78.39 / (0.80 x 149.07)                    = 0.657
-The page gives Fhe 149.1 MPa and 0.66, against 0.81 for API RP 2A-WSD (1.23).
+The report row gives Fhe 149.1 MPa and 0.66, against 0.81 for API RP 2A-WSD (1.23).
 With no rings (L = 20 m) it gives 29.6 MPa and 3.31.
 """
 
