@@ -133,7 +133,9 @@ Items that keep an allowance, and the evidence a build-up still lacks:
 
 ## Not yet covered
 
-Fatigue, soil capacity and pile driving, buckling, dynamic amplification,
+In the reference basis: fatigue, soil capacity and dynamic amplification (the
+`foundation` basis has them, see `monopile-checks.md`). In every basis: pile
+driving, buckling,
 nonlinear (stream function) wave kinematics, tower and rotor dynamics (an
 aero-servo-elastic solver such as OpenFAST), substation design (an allowance
 in the reference basis; ORBIT sizing in the quantities basis), marshalling

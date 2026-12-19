@@ -83,7 +83,7 @@ def test_capital_cost_replaces_substation_allowance_and_adds_port(cfg):
 
 
 def test_reference_basis_is_the_case_unchanged(cfg):
-    assert cost_bases(cfg) == ["reference", "quantities"]
+    assert cost_bases(cfg) == ["reference", "foundation", "quantities"]
     assert apply_cost_basis(cfg, None) is cfg
     assert apply_cost_basis(cfg, "reference") is cfg
     q = apply_cost_basis(cfg, "quantities")

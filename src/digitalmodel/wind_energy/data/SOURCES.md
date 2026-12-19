@@ -5,6 +5,20 @@
 | `ndbc_44008_2023_hourly.csv.gz` | NOAA National Data Buoy Center, station 44008 (Nantucket, 3 m discus buoy, 40.50 N 69.25 W, 73 m water depth), standard meteorological data 2023: https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz | United States Government work, public domain (https://www.weather.gov/disclaimer) | 17 Dec 2026 |
 | `iea15mw_power_ct.csv` | IEA Wind TCP Task 37, IEA-15-240-RWT, `Documentation/IEA-15-240-RWT_tabular.xlsx`, sheet "Rotor Performance", repository IEAWindTask37/IEA-15-240-RWT at commit 28ae083 | Apache-2.0 | 17 Dec 2026 |
 
+## Inputs of the `foundation` cost basis
+
+Read 19 Dec 2026; the values sit in the case file under `cost_bases.foundation`.
+
+- Soil: OC3 Phase II profile, NREL/TP-5000-48191 (December 2010), Fig. 17,
+  https://www.osti.gov/servlets/purl/1004009: sand to 36 m, effective unit
+  weight 10.0 kN/m3, friction angle 33.0, 35.0 and 38.5 degrees. The relative
+  density class (medium dense) is an assumption. It is not the soil of the site.
+- Sand p-y coefficients and initial modulus: OpenPile `api_sand`,
+  https://openpile.readthedocs.io/en/latest/_modules/openpile/utils/py_curves.html.
+- First-mode damping: Stamou et al., arXiv 2611.29334v1 (22 November 2026),
+  https://arxiv.org/abs/2611.29334: 9.4% fore-aft in operation, 1.0% tower
+  modal damping, used here for the parked turbine.
+
 ## Cost rates of the `quantities` cost basis
 
 NREL ORBIT, PyPI package orbit-nrel 1.3.1 (https://pypi.org/project/orbit-nrel/1.3.1/,
