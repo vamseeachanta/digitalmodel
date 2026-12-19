@@ -68,9 +68,9 @@ def test_a29_one_dent_length_missing_does_not_accept():
 
 def test_a29_unconfirmed_feature_flags_do_not_accept():
     """A29: omitted weld/restraint/gouge flags are unknown, not False."""
-    confirmed = assess_dent(12.0, 0.5, 0.2, 5.0, 5.0, **FLAGS)
+    confirmed = assess_dent(12.0, 0.5, 0.2, 12.0, 12.0, **FLAGS)
     assert confirmed.verdict == "ACCEPT"
-    r = assess_dent(12.0, 0.5, 0.2, 5.0, 5.0)
+    r = assess_dent(12.0, 0.5, 0.2, 12.0, 12.0)
     assert r.verdict == "NEEDS_ASSESSMENT"
     assert "unconfirmed" in r.governing_criterion.lower()
 
@@ -78,7 +78,7 @@ def test_a29_unconfirmed_feature_flags_do_not_accept():
 def test_a29_non_boolean_feature_flag_raises():
     """A29: a truthy string is not a feature confirmation."""
     with pytest.raises(TypeError):
-        assess_dent(12.0, 0.5, 0.2, 5.0, 5.0, on_weld="no", restrained=False,
+        assess_dent(12.0, 0.5, 0.2, 12.0, 12.0, on_weld="no", restrained=False,
                     with_gouge_or_metal_loss=False)
 
 

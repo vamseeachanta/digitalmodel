@@ -28,6 +28,7 @@ paths = [
     "tests/cad/test_build123d_plate_screen.py",
     "tests/cad/test_converter.py",
     "tests/cad/test_dxf.py",
+    "tests/cad/test_generators.py",
     "tests/cad/test_mesh.py",
     "tests/cad/test_pilot.py",
     "tests/cad/test_reader.py",
