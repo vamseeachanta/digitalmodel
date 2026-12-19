@@ -346,14 +346,46 @@ class TestValidateCommand:
         result = runner.invoke(cli, ["validate", str(temp_lis_file), "--strict"])
         assert result.exit_code == 0
 
-    def test_validate_causality_check(self, runner, temp_lis_file):
-        """Validate command supports causality check."""
-        result = runner.invoke(cli, ["validate", str(temp_lis_file), "--causality"])
-        # AQ-01: the 3-frequency fixture exceeds the 10 % K-K tolerance
-        # (errors 104-351 %), which is a validation failure, not a pass.
-        assert result.exit_code == 1
+    def test_validate_causality_check(self, runner, tmp_path):
+        """Validate command runs the K-K check on an exactly causal pair."""
+        # K(t) = exp(-0.3t)(cos 0.6t + 0.5 sin 0.6t): B = Re F(iw),
+        # A - A_inf = Im F(iw) / w with F = (s + 0.6) / ((s + 0.3)^2 + 0.36).
+        freqs = np.linspace(0.1, 2.0, 20)
+        f = (1j * freqs + 0.6) / ((1j * freqs + 0.3) ** 2 + 0.36)
+        added = 1.0e6 * (5.0 + f.imag / freqs)
+        damping = 1.0e6 * f.real
+
+        def rows(values):
+            return "\n".join(
+                f"   {2 * np.pi / w:8.3f} {w:8.4f} "
+                + " ".join([f"{v:.6E}"] * 6 + ["0.000000E+00"] * 6)
+                for w, v in zip(freqs, values)
+            )
+
+        lis = tmp_path / "causal.LIS"
+        lis.write_text(
+            "AQWA 2023\nWATER DEPTH = 100.0\n"
+            "ADDED MASS-VARIATION WITH WAVE PERIOD/FREQUENCY\n"
+            + rows(added)
+            + "\n\nDAMPING-VARIATION WITH WAVE PERIOD/FREQUENCY\n"
+            + rows(damping)
+            + "\n"
+        )
+        result = runner.invoke(cli, ["validate", str(lis), "--causality"])
+        assert result.exit_code == 0, result.output
         assert "Kramers-Kronig" in result.output
-        assert "K-K violation" in result.output
+        assert "DOF3-3: error=" in result.output
+        assert "K-K violation" not in result.output
+        assert "Validation passed" in result.output
+
+    def test_validate_causality_check_fails_when_not_evaluable(
+        self, runner, temp_lis_file
+    ):
+        """AQ-01: a 3-frequency file cannot be K-K checked; that fails closed."""
+        result = runner.invoke(cli, ["validate", str(temp_lis_file), "--causality"])
+        assert result.exit_code == 1
+        assert "K-K check not evaluated" in result.output
+        assert "Validation passed" not in result.output
 
     def test_validate_missing_file(self, runner, tmp_path):
         """Validate command fails for missing file."""

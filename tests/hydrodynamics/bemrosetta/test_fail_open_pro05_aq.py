@@ -55,6 +55,12 @@ def _causality_case(name):
             added_mass=_matrix_set(w2, lambda w: 1e6 * np.eye(6)),
             damping=_matrix_set(w2, lambda w: 1e5 * np.eye(6)),
         )
+    if name == "four_frequencies":
+        w4 = W20[:4]
+        return NS(
+            added_mass=_matrix_set(w4, lambda w: 1e6 * np.eye(6)),
+            damping=_matrix_set(w4, lambda w: 1e5 * np.eye(6)),
+        )
     if name == "nan_damping":
         return NS(
             added_mass=added,
@@ -70,17 +76,25 @@ def _causality_case(name):
 @pytest.mark.parametrize(
     "case",
     [
-        "non_causal",
         "damping_missing",
         "two_frequencies",
+        "four_frequencies",
         "nan_damping",
         "mismatched_grid",
     ],
 )
-def test_aq01_causality_checker_never_passes_unevaluated_or_violated(case):
+def test_aq01_causality_checker_never_passes_unevaluated(case):
     report = CausalityChecker().validate(_causality_case(case))
     assert report.is_valid is False
     assert report.errors
+
+
+def test_aq01_causality_checker_warns_on_kk_violation():
+    # A K-K residual above tolerance is a non-blocking diagnostic: finite-grid
+    # truncation can exceed the tolerance for causal data.
+    report = CausalityChecker().validate(_causality_case("non_causal"))
+    assert any("Kramers-Kronig violation" in w for w in report.warnings)
+    assert report.metrics["kk_error_heave-heave"] > 0.1
 
 
 def _coeff_case(name):
