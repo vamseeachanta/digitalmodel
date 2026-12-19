@@ -5,7 +5,7 @@ Demonstrates loading, searching, and validating datasets
 """
 
 from pathlib import Path
-from digitalmodel.data import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 
 def main():
     """Demonstrate catalog usage"""

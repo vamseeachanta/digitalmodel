@@ -194,11 +194,15 @@ def dnv_wall_thickness(
 
     Derived from the limit state check (DNV-ST-F101 Eq. 5.6)
     p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC), with p_li = gamma_inc * p_d,
-    p_b = 2 * (t1/D) * SMYS * alpha_U and t1 = t * (1 - fab_tol_pct/100) - t_corr::
+    t1 = t * (1 - fab_tol_pct/100) - t_corr and the burst resistance of
+    :func:`dnv_burst_resistance` (no temperature de-rating)::
 
-        t_nom_bare = max(gamma_inc * p_d - p_e, 0) * D * gamma_m * gamma_SC
-                     / (2 * SMYS * alpha_U)
-        t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
+        p_req  = max(gamma_inc * p_d - p_e, 0) * gamma_m * gamma_SC
+        f_cb   = min(SMYS * alpha_U, SMTS * alpha_U / 1.15)
+        t1     = p_req * D / (4 / sqrt(3) * f_cb + p_req)
+        t_min  = (t1 + t_corr) / (1 - fab_tol_pct/100)
+
+    ``t1`` inverts p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb exactly.
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
@@ -223,8 +227,10 @@ def dnv_wall_thickness(
     gsc = GAMMA_SC[safety_class]
 
     # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
-    numerator = max(p_d * GAMMA_INC - p_e, 0.0) * D * GAMMA_M * gsc
-    t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
+    p_req = max(p_d * GAMMA_INC - p_e, 0.0) * GAMMA_M * gsc
+    f_cb = _characteristic_burst_strength(mat)
+    # Invert p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb for t1.
+    t_bare = p_req * D / (4.0 / math.sqrt(3.0) * f_cb + p_req)
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
     t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
@@ -235,6 +241,15 @@ def dnv_wall_thickness(
 # DNV-ST-F101: burst resistance
 # ---------------------------------------------------------------------------
 
+def _characteristic_burst_strength(
+    mat: PipeMaterial, temp_derating: float = 0.0,
+) -> float:
+    """f_cb = min(f_y, f_u / 1.15), f_y = (SMYS - f_temp) alpha_U, f_u = (SMTS - f_temp) alpha_U."""
+    f_y = (mat.SMYS - temp_derating) * ALPHA_U
+    f_u = (mat.SMTS - temp_derating) * ALPHA_U
+    return min(f_y, f_u / 1.15)
+
+
 def dnv_burst_resistance(
     D: float,
     t_nom: float,
@@ -243,13 +258,18 @@ def dnv_burst_resistance(
     t_corr: float = 0.0,
     temp_derating: float = 0.0,
 ) -> float:
-    """Burst resistance p_b(t1) per DNV-ST-F101 Eq. (5.4).
+    """Pressure-containment burst resistance p_b(t1), DNV-ST-F101 Section 5.
 
-    Formula::
+    Same form as ``structural.analysis.wall_thickness`` (issue #4636 item 1)::
 
-        smys_t = min(SMYS, 0.9 * SMTS) - temp_derating
-        t1     = t_nom * (1 - t_fab_neg/100) - t_corr
-        p_b    = 2 * (t1 / D) * smys_t
+        f_y  = (SMYS - temp_derating) * alpha_U
+        f_u  = (SMTS - temp_derating) * alpha_U
+        f_cb = min(f_y, f_u / 1.15)
+        t1   = t_nom * (1 - t_fab_neg/100) - t_corr
+        p_b  = 2 * t1 / (D - t1) * f_cb * 2 / sqrt(3)
+
+    The edition and equation number of the standard were not re-checked
+    for this change; the form follows the ruling on issue #4636.
 
     Args:
         D:             Nominal outside diameter [m].
@@ -262,12 +282,9 @@ def dnv_burst_resistance(
     Returns:
         Burst resistance p_b [MPa].
     """
-    smys_derating = mat.SMYS - temp_derating
-    smts_derating = mat.SMTS - temp_derating
-    smys_t = min(smys_derating, 0.9 * smts_derating)
-
+    f_cb = _characteristic_burst_strength(mat, temp_derating)
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    return 2.0 * (t1 / D) * smys_t
+    return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
 
 
 # ---------------------------------------------------------------------------
