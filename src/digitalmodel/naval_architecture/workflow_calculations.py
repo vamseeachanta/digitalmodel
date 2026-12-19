@@ -60,6 +60,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["kg_m"],
         vessel["kb_m"],
         vessel["waterplane_area_m2"],
+        waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
     )
     gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
     wind = compute_wind_heel(
@@ -80,8 +81,75 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# NB-13: hull keys the hull_resistance adapter evaluates. Unknown keys (for
+# example a trim) are rejected rather than ignored.
+_HULL_RESISTANCE_REQUIRED = (
+    "lwl_m",
+    "beam_m",
+    "draft_m",
+    "displacement_m3",
+    "midship_area_m2",
+    "waterplane_area_m2",
+    "lcb_pct",
+    "cstern",
+    "bulbous_bow_area_m2",
+    "transom_area_m2",
+)
+_HULL_RESISTANCE_OPTIONAL = (
+    "cm",
+    "cp",
+    "bulb_centre_height_m",
+    "draft_forward_m",
+    "appendage_areas_m2",
+    "appendage_factors",
+)
+
+
+def _validate_hull_resistance_hull(hull: dict[str, Any]) -> None:
+    """Fail closed on missing, unknown or inconsistent hull resistance inputs."""
+    if not isinstance(hull, dict):
+        raise ValueError("hull_resistance.hull must be a mapping")
+    missing = [k for k in _HULL_RESISTANCE_REQUIRED if hull.get(k) is None]
+    if missing:
+        raise ValueError(
+            f"hull_resistance.hull missing required keys {missing}; transom and "
+            "bulbous-bow areas must be declared explicitly (0 when absent)"
+        )
+    known = set(_HULL_RESISTANCE_REQUIRED) | set(_HULL_RESISTANCE_OPTIONAL)
+    unknown = sorted(set(hull) - known)
+    if unknown:
+        raise ValueError(
+            f"hull_resistance.hull has unsupported keys {unknown}; they are not "
+            "evaluated by the Holtrop-Mennen adapter"
+        )
+    for key in ("bulbous_bow_area_m2", "transom_area_m2"):
+        value = float(hull[key])
+        if not (math.isfinite(value) and value >= 0.0):
+            raise ValueError(f"hull_resistance.hull.{key} must be finite and >= 0")
+    if float(hull["bulbous_bow_area_m2"]) > 0.0:
+        absent = [
+            k
+            for k in ("bulb_centre_height_m", "draft_forward_m")
+            if hull.get(k) is None
+        ]
+        if absent:
+            raise ValueError(
+                f"hull_resistance.hull requires {absent} when bulbous_bow_area_m2 > 0"
+            )
+    areas = hull.get("appendage_areas_m2")
+    factors = hull.get("appendage_factors")
+    if (areas is None) != (factors is None) or (
+        areas is not None and len(areas) != len(factors)
+    ):
+        raise ValueError(
+            "hull_resistance.hull appendage_areas_m2 and appendage_factors must "
+            "be supplied together with equal lengths"
+        )
+
+
 def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
     hull = input_payload["hull"]
+    _validate_hull_resistance_hull(hull)
     speed_ms = input_payload["operating"]["speed_ms"]
     coefficients = _hull_form_coefficients(hull)
     wetted_surface, resistance_n = _holtrop_resistance(hull, speed_ms, coefficients)
@@ -139,8 +207,11 @@ def _holtrop_resistance(
         wetted_surface_holtrop,
     )
 
-    abt = hull.get("bulbous_bow_area_m2", 0.0)
-    at = hull.get("transom_area_m2", 0.0)
+    abt = float(hull["bulbous_bow_area_m2"])
+    at = float(hull["transom_area_m2"])
+    # tf and hb enter only the bulb terms; with abt == 0 they have no effect.
+    tf = float(hull.get("draft_forward_m", hull["draft_m"]))
+    hb = float(hull.get("bulb_centre_height_m", 0.0))
     wetted_surface = wetted_surface_holtrop(
         hull["lwl_m"],
         hull["beam_m"],
@@ -162,9 +233,11 @@ def _holtrop_resistance(
         hull["cstern"],
         speed_ms,
         abt,
-        hull["draft_m"],
-        0.0,
+        tf,
+        hb,
         at,
+        appendage_areas=hull.get("appendage_areas_m2"),
+        appendage_factors=hull.get("appendage_factors"),
     )
     return wetted_surface, resistance_n
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 from typing import Optional
 
+from .applicability import merge
 from .corroded_pipe import (
     SMYS_PSI,
     b31g_original,
@@ -39,35 +40,81 @@ from ..structural.structural_analysis.plate_metal_loss_ffs import (
 # ---------------------------------------------------------------------------
 # Pipe acceptance envelope (length vs depth at MAOP)
 # ---------------------------------------------------------------------------
-def _pipe_safe_pressure(method, D, t, d, L, grade) -> float:
+def _pipe_safe_result(method, D, t, d, L, grade):
+    """(safe pressure, applicability record) from the selected engine."""
     smys = SMYS_PSI[grade]
     m = method.lower().replace("-", "_").replace(" ", "_")
     if m in ("b31g", "b31g_original"):
-        return b31g_original(D, t, d, L, smys).safe_pressure_psi
+        r = b31g_original(D, t, d, L, smys)
+        return r.safe_pressure_psi, r.applicability
     if m in ("modified_b31g", "mod_b31g", "modified"):
-        return modified_b31g(D, t, d, L, smys).safe_pressure_psi
+        r = modified_b31g(D, t, d, L, smys)
+        return r.safe_pressure_psi, r.applicability
     if m == "rstreng":
-        return rstreng_effective_area(D, t, [0.0, L], [d, d], smys).safe_pressure_psi
+        r = rstreng_effective_area(D, t, [0.0, L], [d, d], smys)
+        return r.safe_pressure_psi, r.applicability
     if m in ("dnv_f101", "dnv_rp_f101", "dnv"):
-        return dnv_f101_single_defect(D, t, d, L, SMTS_PSI[grade]).allowable_pressure_psi
+        r = dnv_f101_single_defect(D, t, d, L, SMTS_PSI[grade])
+        return r.allowable_pressure_psi, r.applicability
     raise ValueError(f"unknown method '{method}'.")
 
 
-def _max_acceptable_length(method, D, t, d, grade, maop, max_length_in) -> float:
-    """Largest defect length whose safe pressure still meets MAOP."""
+def _pipe_safe_pressure(method, D, t, d, L, grade) -> float:
+    return _pipe_safe_result(method, D, t, d, L, grade)[0]
+
+
+def _finite_positive(name, value) -> float:
+    try:
+        v = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite positive number, got {value!r}") from exc
+    if isinstance(value, bool) or not math.isfinite(v) or v <= 0.0:
+        raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+    return v
+
+
+def _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in):
+    """(largest length meeting MAOP or None, merged applicability) — #3279 A48.
+
+    Every evaluated length contributes its applicability record; when any is
+    not ok the cell is not evaluated (length ``None``) instead of returning an
+    extrapolated positive length.
+    """
+    _finite_positive("maop_psi", maop)
+    _finite_positive("max_length_in", max_length_in)
+    records = []
+
+    def safe(L):
+        p, app = _pipe_safe_result(method, D, t, d, L, grade)
+        records.append(app)
+        return p
+
     # Safe pressure decreases monotonically with length.
-    if _pipe_safe_pressure(method, D, t, d, 1.0e-4, grade) < maop:
-        return 0.0  # even a vanishing flaw of this depth fails at MAOP
-    if _pipe_safe_pressure(method, D, t, d, max_length_in, grade) >= maop:
-        return max_length_in
-    lo, hi = 1.0e-4, max_length_in
-    for _ in range(60):
-        mid = 0.5 * (lo + hi)
-        if _pipe_safe_pressure(method, D, t, d, mid, grade) >= maop:
-            lo = mid
-        else:
-            hi = mid
-    return lo
+    if safe(1.0e-4) < maop:
+        length = 0.0  # even a vanishing flaw of this depth fails at MAOP
+    elif safe(max_length_in) >= maop:
+        length = max_length_in
+    else:
+        lo, hi = 1.0e-4, max_length_in
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if safe(mid) >= maop:
+                lo = mid
+            else:
+                hi = mid
+        length = lo
+    applicability = merge(*records)
+    return (length if applicability.ok else None), applicability
+
+
+def _max_acceptable_length(method, D, t, d, grade, maop, max_length_in) -> float:
+    """Largest defect length whose safe pressure still meets MAOP.
+
+    Returns 0.0 (no acceptable length) where the method is outside its
+    applicability range, never an extrapolated positive length (#3279 A48).
+    """
+    length, _ = _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in)
+    return 0.0 if length is None else length
 
 
 def pipe_acceptance_curve(
@@ -75,21 +122,44 @@ def pipe_acceptance_curve(
     maop_psi: Optional[float] = None, depth_fracs: Optional[list] = None,
     max_length_in: float = 40.0,
 ) -> dict:
-    """Max acceptable defect length for a range of depths, at the pipe's MAOP."""
-    maop = maop_psi if maop_psi is not None else barlow_maop_psi(D, t, SMYS_PSI[grade])
-    depth_fracs = depth_fracs or [round(0.1 * i, 2) for i in range(1, 9)]  # 0.1..0.8
-    depth_in, max_len = [], []
+    """Max acceptable defect length for a range of depths, at the pipe's MAOP.
+
+    Demand, geometry and search bounds must be finite and positive and each
+    depth fraction must lie in (0, 1). Cells outside the method's
+    applicability carry ``None`` length and status
+    ``NOT_EVALUATED_OUTSIDE_APPLICABILITY`` with their applicability record
+    (#3279 A48).
+    """
+    if 2.0 * _finite_positive("t", t) >= _finite_positive("D", D):
+        raise ValueError("t must be less than D/2")
+    _finite_positive("max_length_in", max_length_in)
+    maop = (_finite_positive("maop_psi", maop_psi) if maop_psi is not None
+            else barlow_maop_psi(D, t, SMYS_PSI[grade]))
+    if depth_fracs is None:
+        depth_fracs = [round(0.1 * i, 2) for i in range(1, 9)]  # 0.1..0.8
+    if not depth_fracs:
+        raise ValueError("depth_fracs must not be empty")
+    for frac in depth_fracs:
+        if (isinstance(frac, bool) or not isinstance(frac, (int, float))
+                or not math.isfinite(frac) or not 0.0 < frac < 1.0):
+            raise ValueError(f"depth fraction must be finite and in (0, 1), got {frac!r}")
+    depth_in, max_len, status, applicability = [], [], [], []
     for frac in depth_fracs:
         d = frac * t
         depth_in.append(round(d, 4))
-        max_len.append(round(
-            _max_acceptable_length(method, D, t, d, grade, maop, max_length_in), 3))
+        length, app = _max_acceptable_length_checked(method, D, t, d, grade, maop, max_length_in)
+        max_len.append(None if length is None else round(length, 3))
+        status.append("EVALUATED" if length is not None
+                      else "NOT_EVALUATED_OUTSIDE_APPLICABILITY")
+        applicability.append(app.to_dict())
     return {
         "domain": "pipe_acceptance_envelope",
         "D_in": D, "t_in": t, "grade": grade, "method": method,
         "maop_psi": round(float(maop), 2),
         "depth_frac": depth_fracs, "depth_in": depth_in,
         "max_acceptable_length_in": max_len,
+        "cell_status": status,
+        "applicability": applicability,
     }
 
 

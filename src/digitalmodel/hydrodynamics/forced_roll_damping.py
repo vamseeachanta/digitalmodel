@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from typing import Sequence
 
 import numpy as np
@@ -103,8 +104,19 @@ def forced_roll_coefficients(
     t, roll, moment = _arrays(t, roll, moment)
     if not (math.isfinite(omega) and omega > 0.0):
         raise ForcedRollDataError("omega must be finite and positive")
+    # HY-09: a negative skip starts the window before the record, where
+    # np.interp would pad with the first sample and distort the projection.
+    if isinstance(skip_cycles, bool) or not (
+        isinstance(skip_cycles, Real) and math.isfinite(skip_cycles)
+        and skip_cycles >= 0.0
+    ):
+        raise ForcedRollDataError(
+            f"skip_cycles must be finite and non-negative, got {skip_cycles!r}"
+        )
     period = 2.0 * math.pi / omega
     start = t[0] + skip_cycles * period
+    if start < t[0]:
+        raise ForcedRollDataError("analysis window starts before the time record")
     cycles = int(math.floor((t[-1] - start) / period + 1e-9))
     if cycles < 1:
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")

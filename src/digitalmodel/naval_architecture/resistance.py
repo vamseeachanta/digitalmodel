@@ -14,6 +14,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -27,8 +28,9 @@ def shaft_horsepower(ehp: float, propulsive_coefficient: float) -> float:
 
     SHP = EHP / PC
     """
-    if propulsive_coefficient <= 0:
+    if not (math.isfinite(propulsive_coefficient) and propulsive_coefficient > 0):
         raise ValueError("Propulsive coefficient must be positive")
+    finite(ehp=ehp)
     return ehp / propulsive_coefficient
 
 
@@ -44,6 +46,8 @@ def reynolds_number(
         speed_knots: speed in knots
         nu: kinematic viscosity in ft²/s
     """
+    positive(length_ft=length_ft, nu=nu)
+    non_negative(speed_knots=speed_knots)
     speed_fps = speed_knots * KNOTS_TO_FPS
     return speed_fps * length_ft / nu
 
@@ -52,9 +56,13 @@ def ittc_1957_cf(rn: float) -> float:
     """ITTC 1957 model-ship correlation line for friction coefficient.
 
     Cf = 0.075 / (log10(Rn) - 2)²
+
+    The line is singular at Rn = 100 and has no meaning below it, so Rn must
+    be finite and > 100. It is a turbulent-flow correlation; whether the flow
+    is turbulent at a given Rn is for the caller to establish.
     """
-    if rn <= 0:
-        raise ValueError("Reynolds number must be positive")
+    if not (math.isfinite(rn) and rn > 100.0):
+        raise ValueError(f"Reynolds number must be finite and exceed 100, got {rn}")
     return 0.075 / (math.log10(rn) - 2) ** 2
 
 
