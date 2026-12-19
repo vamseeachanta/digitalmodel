@@ -53,7 +53,8 @@ def test_reference_case(tmp_path, standard, load, design_load, governing, utiliz
     assert 490.5 * product == pytest.approx(result["design_load_kN"])
     assert all(factor["source"] for factor in result["load_factors"])
     assert result["standard"].startswith(standard)
-    assert json.loads(Path(result["summary_json"]).read_text())["standard"] == result["standard"]
+    summary = json.loads(Path(result["summary_json"]).read_text(encoding="utf-8"))
+    assert summary["standard"] == result["standard"]
 
 
 def test_other_hand_values():
