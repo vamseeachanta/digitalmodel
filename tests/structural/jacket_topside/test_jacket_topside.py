@@ -401,13 +401,13 @@ class TestMemberChecks:
         assert "axial_compression" not in results
 
     def test_governing_uc_is_maximum(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False)
+        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         uc_values = [r.unity_check for r in results.values()]
         assert results["governing"].unity_check == max(uc_values)
 
     def test_all_checks_pass_low_loads(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85)
+        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         assert results["governing"].passes is True
 

@@ -13,7 +13,9 @@ API RP 2A-WSD, 21st Edition, Sections 3.2, 3.3, 3.4, 3.5.
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict
+from typing import Dict, Optional
+
+from . import hydrostatic_checks as _hydro
 
 
 # ---------------------------------------------------------------------------
@@ -111,12 +113,32 @@ class MemberLoads:
         Equivalent moment factor (API RP 2A Eq. 3.3.1-1).  Typical 0.85.
     is_tension : bool
         True if the axial load is tension; False (default) for compression.
+    hydrostatic_pressure : float or None
+        Net external pressure p = gamma Hz (ksi), API RP 2A-WSD Sec. 3.2.5.a.
+        None (default) means not stated: the hydrostatic collapse check is
+        reported NOT_EVALUATED and the member cannot PASS.  State 0.0 for a
+        member above water, flooded or grouted.
+    unstiffened_length : float or None
+        Length L between stiffening rings, diaphragms or end connections
+        (inches), Eq. 3.2.5-5.  Required when the pressure is above zero.
+    one_third_increase : bool
+        True where the one-third increase in allowable stresses applies
+        (Sec. 3.3.5, design condition 2); selects SFh = 1.5 instead of 2.0.
+    sf_axial_compression : float or None
+        Sec. 3.3.5 axial compression safety factor for the Sec. 3.3.4
+        interaction (1.67 to 2.0 basic, 1.25 to 1.5 increased).  The table
+        gives a range, so there is no default; without it the Sec. 3.3.4
+        check is NOT_EVALUATED.
     """
 
     fa: float = 0.0
     fb: float = 0.0
     Cm: float = 0.85
     is_tension: bool = False
+    hydrostatic_pressure: Optional[float] = None
+    unstiffened_length: Optional[float] = None
+    one_third_increase: bool = False
+    sf_axial_compression: Optional[float] = None
 
 
 @dataclass
@@ -124,11 +146,32 @@ class MemberCheckResult:
     """Result of a single member unity check."""
 
     check_type: str
-    applied_stress: float   # ksi
-    allowable_stress: float  # ksi
-    unity_check: float
+    applied_stress: Optional[float]   # ksi
+    allowable_stress: Optional[float]  # ksi
+    unity_check: Optional[float]
     passes: bool
     details: Dict = field(default_factory=dict)
+    #: PASS, FAIL or NOT_EVALUATED (a check that lacks its input never PASSes).
+    status: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.status:
+            self.status = "PASS" if self.passes else "FAIL"
+
+
+NOT_EVALUATED = "NOT_EVALUATED"
+
+
+def _not_evaluated(check_type: str, reason: str) -> MemberCheckResult:
+    return MemberCheckResult(
+        check_type=check_type,
+        applied_stress=None,
+        allowable_stress=None,
+        unity_check=None,
+        passes=False,
+        details={"reason": reason, "edition": _hydro.EDITION},
+        status=NOT_EVALUATED,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -405,9 +448,128 @@ def member_checks(
 
     results["bending"] = bending_uc(section, loads.fb)
     results["combined"] = combined_axial_bending_uc(section, loads)
-
-    # Identify governing check (highest UC)
-    governing = max(results.values(), key=lambda r: r.unity_check)
-    results["governing"] = governing
+    results.update(hydrostatic_pressure_checks(section, loads))
+    results["governing"] = _governing(results)
 
     return results
+
+
+def _governing(results: Dict[str, MemberCheckResult]) -> MemberCheckResult:
+    """Highest failing UC; else the first NOT_EVALUATED check; else highest UC."""
+    evaluated = [r for r in results.values() if r.status != NOT_EVALUATED]
+    failing = [r for r in evaluated if not r.passes]
+    if failing:
+        return max(failing, key=lambda r: r.unity_check)
+    missing = [r for r in results.values() if r.status == NOT_EVALUATED]
+    if missing:
+        return missing[0]
+    return max(evaluated, key=lambda r: r.unity_check)
+
+
+def hydrostatic_pressure_checks(
+    section: TubularSection,
+    loads: MemberLoads,
+) -> Dict[str, MemberCheckResult]:
+    """
+    Hydrostatic collapse and its interactions, API RP 2A-WSD (21st edition,
+    Supplement 3, October 2007) Sec. 3.2.5, 3.3.3 and 3.3.4.
+
+    Returns ``hydrostatic_collapse`` (Eq. 3.2.5-1) and ``axial_pressure``
+    (Eq. 3.3.3-1 in tension; Eq. 3.3.4-1 to -3 in compression; both when
+    fb > fa + 0.5 fh, per the note to Sec. 3.3.4).  Without a stated
+    pressure both are NOT_EVALUATED.
+    """
+    p = loads.hydrostatic_pressure
+    if p is None:
+        reason = (
+            "hydrostatic_pressure not stated; API RP 2A-WSD Sec. 3.2.5 and "
+            "3.3.3/3.3.4 not evaluated (state 0.0 for a member above water "
+            "or flooded)"
+        )
+        return {
+            "hydrostatic_collapse": _not_evaluated("hydrostatic_collapse", reason),
+            "axial_pressure": _not_evaluated("axial_pressure", reason),
+        }
+    if not math.isfinite(p) or p < 0.0:
+        raise ValueError("hydrostatic_pressure must be finite and >= 0 (ksi)")
+
+    D = section.outer_diameter
+    t = section.wall_thickness
+    Fy = section.yield_strength
+    E = section.elastic_modulus
+    if p == 0.0:
+        zero = {"edition": _hydro.EDITION, "note": "no net external pressure"}
+        return {
+            "hydrostatic_collapse": MemberCheckResult(
+                "hydrostatic_collapse", 0.0, None, 0.0, True, dict(zero)
+            ),
+            "axial_pressure": MemberCheckResult(
+                "axial_pressure", 0.0, None, 0.0, True, dict(zero)
+            ),
+        }
+    if loads.unstiffened_length is None:
+        raise ValueError(
+            "unstiffened_length (L between rings, diaphragms or end "
+            "connections, Eq. 3.2.5-5) is required with a hydrostatic pressure"
+        )
+
+    hoop = _hydro.hoop_buckling_uc(
+        D, t, Fy, E, p, loads.unstiffened_length, loads.one_third_increase
+    )
+    fh = hoop["fh"]
+    hoop_result = MemberCheckResult(
+        check_type="hydrostatic_collapse",
+        applied_stress=fh,
+        allowable_stress=hoop["Fhc"] / hoop["SFh"],
+        unity_check=hoop["unity_check"],
+        passes=hoop["unity_check"] <= 1.0,
+        details={**hoop, "equation": "3.2.5-1", "edition": _hydro.EDITION},
+    )
+
+    fa, fb = loads.fa, loads.fb
+    parts: Dict[str, Dict] = {}
+    # Note to Sec. 3.3.4: if fb > fa + 0.5 fh, a compression member must
+    # also satisfy Eq. 3.3.3-1.
+    run_compression = not loads.is_tension
+    run_tension = loads.is_tension or fb > fa + 0.5 * fh
+    if run_tension:
+        parts["3.3.3-1"] = _hydro.tension_pressure_uc(
+            fa, fb, fh, Fy, hoop["Fhc"], loads.one_third_increase
+        )
+    missing_sf = run_compression and loads.sf_axial_compression is None
+    if run_compression and not missing_sf:
+        local = _hydro.local_buckling_stresses(D, t, Fy, E)
+        parts["3.3.4"] = _hydro.compression_pressure_uc(
+            fa,
+            fb,
+            fh,
+            Fy,
+            _allowable_bending(section),
+            local["Fxe"],
+            local["Fxc"],
+            hoop["Fhe"],
+            hoop["Fhc"],
+            loads.sf_axial_compression,
+            loads.one_third_increase,
+        )
+        parts["3.3.4"].update(local)
+
+    if missing_sf and not any(v["unity_check"] > 1.0 for v in parts.values()):
+        interaction = _not_evaluated(
+            "axial_pressure",
+            "sf_axial_compression not stated; the API RP 2A-WSD Sec. 3.3.5 "
+            "table gives a range (1.67 to 2.0 basic, 1.25 to 1.5 increased), "
+            "so Sec. 3.3.4 is not evaluated",
+        )
+        interaction.details.update(parts)
+    else:
+        uc = max(v["unity_check"] for v in parts.values())
+        interaction = MemberCheckResult(
+            check_type="axial_pressure",
+            applied_stress=fa,
+            allowable_stress=None,
+            unity_check=uc,
+            passes=uc <= 1.0,
+            details={**parts, "edition": _hydro.EDITION},
+        )
+    return {"hydrostatic_collapse": hoop_result, "axial_pressure": interaction}

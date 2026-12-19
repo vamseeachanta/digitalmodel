@@ -31,7 +31,7 @@ def _member_row(item: dict[str, Any]) -> dict[str, Any]:
     governing = asdict(results["governing"])
     return {
         "member_id": item["id"],
-        "status": "PASS" if governing["passes"] else "FAIL",
+        "status": governing["status"],
         "governing_check": governing["check_type"],
         "governing_uc": governing["unity_check"],
         "governing": governing,
@@ -78,10 +78,16 @@ class JacketChecksWorkflow:
         workflow_cfg = cfg.get("jacket_checks", {})
         members = [_member_row(item) for item in workflow_cfg.get("members", [])]
         joints = [_joint_row(item) for item in workflow_cfg.get("joints", [])]
-        passes = all(item["status"] == "PASS" for item in members + joints)
+        statuses = {item["status"] for item in members + joints}
+        if "FAIL" in statuses:
+            overall = "FAIL"
+        elif statuses - {"PASS"}:
+            overall = "NOT_EVALUATED"  # a member lacks an input, e.g. pressure
+        else:
+            overall = "PASS"
 
         result = {
-            "overall_status": "PASS" if passes else "FAIL",
+            "overall_status": overall,
             "members": members,
             "joints": joints,
         }
