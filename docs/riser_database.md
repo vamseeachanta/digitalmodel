@@ -193,7 +193,15 @@ API RP 16Q, 1st Ed. 1993, §3.3). `minimum_top_tension_16q`
 applies the tensioner-system factor N/(Rf·(N−n)) and fleet-angle allowance to
 a minimum slip-ring tension; `check_rig_capability` evaluates the demand
 against a `rig_riser_interface` row (wireline rigs count wires, direct-acting
-count units; missing data → INSUFFICIENT_DATA, never guessed). The in-context
+count units; missing data → INSUFFICIENT_DATA, never guessed). The row's
+`tensioner_capacity_basis` (#4866) states whether `tensioner_capacity_kips`
+is one unit's rating (`per_unit`: surviving units × capacity) or the whole
+system's (`system`: capacity × surviving/installed units, equal units
+assumed); `unconfirmed` or an empty basis also gives INSUFFICIENT_DATA. The
+sixth-generation drillship row is `unconfirmed` because the registry
+summaries disagree on its basis; the three semisub rows are `per_unit`. The
+loader rejects a capacity without a basis, a basis without a capacity and
+any other basis value. The in-context
 golden asserts the chain against the RSU-0007 calc contract (machine-readable
 YAML on the private registry page — keys public, values wiki-side; tolerance
 abs ≤ 0.5 t / rel ≤ 0.15%, an order of magnitude tighter than any
