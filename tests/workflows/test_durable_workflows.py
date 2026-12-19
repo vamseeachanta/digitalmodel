@@ -404,8 +404,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results = pd.read_csv(results_path)
         line_summary = pd.read_csv(summary_path)
 
-        assert summary["governing_line"] == "wire-01"
-        assert summary["governing_damage"] > 0.0
+        assert summary["governing_line"] == "chain-01"
+        # Hand check, sum of n S^3 / 6.0e10 or n R^3 / 316 over the chain bins.
+        standard, damage = {
+            1: ("DNVGL-OS-E301", 0.12258), 2: ("API RP 2SK", 0.17059),
+        }[workflow["version"]]
+        assert summary["sn_curve"]["standard"] == standard
+        assert summary["governing_damage"] == pytest.approx(damage, rel=1e-3)
+        assert summary["warnings"] == []
         assert summary["governing_fatigue_life_years"] == pytest.approx(
             summary["design_life_years"] / summary["governing_damage"]
         )
@@ -415,11 +421,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         assert len(results) == 6
         assert set(line_summary["line_id"]) == {"chain-01", "wire-01"}
-        assert (results["stress_range_MPa"] > 0.0).all()
         assert (results["damage"] > 0.0).all()
-        assert results.sort_values("stress_range_MPa")[
-            "allowable_cycles"
-        ].is_monotonic_decreasing
+        for _, line in results.groupby("line_id"):
+            load = line["stress_range_MPa"].fillna(line["tension_ratio"])
+            assert (load > 0.0).all()
+            assert line.loc[load.sort_values().index, "allowable_cycles"].is_monotonic_decreasing
     elif workflow["id"] == "riser-fatigue":
         summary = cfg["riser_fatigue"]
         results_path = Path(summary["results_csv"])

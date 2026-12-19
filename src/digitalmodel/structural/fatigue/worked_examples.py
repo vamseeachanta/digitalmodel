@@ -344,7 +344,9 @@ def mooring_chain(
     scf : float, default 1.0
         SCF = 1.0 for chain (inherent stress concentration captured by curve).
     dff : float, default 5
-        Design fatigue factor per API RP 2SK / DNVGL-OS-E301 (permanent system).
+        Safety factor on life: DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2], for a
+        line not regularly inspected ashore whose neighbour has at most 0.8 of
+        its damage. API RP 2SK (2005) 7.5 gives 3 with its own curves.
 
     Returns
     -------
@@ -367,7 +369,7 @@ def mooring_chain(
             "FPSO spread mooring studless chain R3, 105 mm diameter. "
             "DNVGL-OS-E301 chain S-N curve, seawater + cathodic protection. "
             "Nominal link stress = tension range / (2 × π/4 × d²). DFF=5 per "
-            "API RP 2SK Table 5.5-1 (permanent system, unmanned inspection)."
+            "DNVGL-OS-E301 Ch.2 Sec.2 [6.4.2] (not regularly inspected ashore)."
         ),
         histogram=histogram,
         sn_curve=curve,
@@ -387,7 +389,7 @@ def mooring_chain(
         references=[
             "DNVGL-OS-E301 (2018) — studless chain S-N curve, as quoted by "
             "Lone et al. (2022), engrXiv 2377",
-            "API RP 2SK (2005) Table 5.5-1 — mooring DFF requirements",
+            "DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2] — safety factor of 5 on life",
             "DNVGL-RP-E301 (2020) — cathodic protection for mooring",
         ],
     )
