@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 from digitalmodel.marine_ops.vessel_db.confidence import (
     ConfidenceTier,
     capability_score,
@@ -34,13 +35,25 @@ _SOURCE_TIER = {
 
 @dataclass
 class LiftRequirement:
-    """What a lift needs of a vessel."""
+    """What a lift needs of a vessel.
+
+    Give ``daf`` (the project's dynamic factor) or ``lift_location`` ("onshore",
+    "inshore" or "offshore"), which takes it from DNVGL-ST-N001 (2016) Table 16-1
+    at ``weight_te``, the static hook load. ``daf_basis`` records which was used.
+    """
 
     weight_te: float
     radius_m: float
-    daf: float = 1.30
+    daf: Optional[float] = None
     min_dp_class: Optional[int] = None  # e.g. 2 or 3; None = no requirement
     deck_area_m2: Optional[float] = None  # required free deck area
+    lift_location: Optional[str] = None
+    daf_basis: str = field(init=False, default="")
+
+    def __post_init__(self) -> None:
+        self.daf, self.daf_basis = lift_dynamic_factor(
+            self.weight_te, self.daf, self.lift_location
+        )
 
 
 @dataclass

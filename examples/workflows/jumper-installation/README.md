@@ -17,6 +17,13 @@ Expected outputs are written to `examples/workflows/jumper-installation/results/
 - `input_jumper_installation_summary.json`
 - `input_jumper_installation_cases.csv`
 
+## Lift dynamic factor
+
+State `lift_location` (`onshore`, `inshore` or `offshore`) under `constants`, and
+the factor comes from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load of
+each jumper. To use a project value, give `daf_liftoff` instead. The run refuses
+neither or both. Each case in the summary names the basis of its factor.
+
 ## Survey and fabrication fit-up
 
 Add this optional block under `jumper_installation` in the workflow input.

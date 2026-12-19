@@ -32,7 +32,7 @@ def router(cfg: dict) -> dict:
     vessel_info = _resolve_vessel(settings)
     lifts = _resolve_lifts(cfg, settings)
     radius_m = float(settings.get("lift_radius_m", 40.0))
-    daf = float(settings.get("daf", 1.30))
+    daf = settings.get("daf")  # or lift_location; assess_lifts refuses neither or both
     operations = list(settings.get("operations") or calc.DEFAULT_OPERATIONS)
     tp_grid_s = [float(t) for t in (settings.get("tp_grid_s") or calc.DEFAULT_TP_GRID_S)]
     hs_scatter_limits = [
@@ -73,6 +73,7 @@ def router(cfg: dict) -> dict:
         lifts=lifts,
         radius_m=radius_m,
         daf=daf,
+        lift_location=settings.get("lift_location"),
         rao_basis=rao_basis,
         operations=operations,
         tp_grid_s=tp_grid_s,

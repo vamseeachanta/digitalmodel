@@ -24,7 +24,7 @@ Each of the 36 cases evaluates ALL 5 phases. A case is GO only if ALL phases pas
 
 ### Phase 1: Lift-off
 - **Calculation**: Hook load = mass_air × g × DAF_lift
-  - DAF_lift = 1.10 (sheltered waters, DNV-ST-N001)
+  - DAF_lift from DNVGL-ST-N001 (2016) Table 16-1, offshore: 1.35 at 50 t, 1.25 from 100 t to 300 t
 - **Check**: Hook load ≤ crane SWL at operating radius
 - **Crane capacity**: Interpolate from crane_capacity_curve in vessel data
 - **Utilisation**: hook_load / crane_SWL_at_radius
@@ -177,6 +177,6 @@ Before building, you should review and confirm:
 [ ] Go/No-Go thresholds — utilisation ratios for MARGINAL vs NO_GO
 [ ] Chart 1 layout — two side-by-side heatmaps or single with vessel selector?
 [ ] Bearing pressure limit — 50 kPa for soft clay, or parametric soil?
-[ ] DAF values — 1.10 for lift-off, 1.30 for splash zone, what for lowering?
+[ ] DAF values — DNVGL-ST-N001 (2016) Table 16-1 offshore for lift-off, 1.30 for splash zone, what for lowering?
 [ ] Should we use Hs = 2.0m as the reference sea state for all cases?
     Or sweep Hs too? (Would change matrix from 36 to 36×N cases)

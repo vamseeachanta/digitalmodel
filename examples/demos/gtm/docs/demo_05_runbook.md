@@ -37,10 +37,11 @@ PYTHONPATH=examples/demos/gtm:src .venv/bin/python -m pytest \
     examples/demos/gtm/tests/test_demo_05_baseline_golden.py -q
 ```
 
-The baseline status split is **240 GO / 60 NO_GO** (no MARGINAL, no ERROR). In-air lift bending
-governs all 300 cases (utilisation scales as span² ≈ length²); only the longest jumper (`JMP-100`,
-75 m horizontal span) exceeds the allowable → NO_GO. That is 60 cases = 1 length × 2 vessels ×
-6 depths × 5 Hs. The weather axes (depth, Hs) drive only the splash/lowering phases, which stay far
+The baseline status split is **180 GO / 120 NO_GO** (no MARGINAL, no ERROR). In-air lift bending
+governs all 300 cases (utilisation scales as span² ≈ length²); the two longest jumpers (`JMP-80`
+and `JMP-100`) exceed the allowable → NO_GO. That is 120 cases = 2 lengths × 2 vessels ×
+6 depths × 5 Hs. The lift factor is DNVGL-ST-N001 (2016) Table 16-1, offshore: 1.71 for `JMP-80`
+and 1.66 for `JMP-100` (#5200; it was 1.10). The weather axes (depth, Hs) drive only the splash/lowering phases, which stay far
 below the lift-bending utilisation, so **jumper length is the dominant discriminator**.
 
 ## 2. Client Sweep Run
@@ -123,7 +124,7 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_05_deepwater_rigid_jumper_installation.py lookup \
     --run-id baseline --jumper-id JMP-100
 
-# Only the no-go cases (60 of 300 — all JMP-100, lift bending governs)
+# Only the no-go cases (120 of 300 — JMP-80 and JMP-100, lift bending governs)
 PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_05_deepwater_rigid_jumper_installation.py lookup \
     --run-id baseline --status NO_GO
