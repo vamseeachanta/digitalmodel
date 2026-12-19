@@ -642,7 +642,7 @@ def damaged_stability(
     """
     body = _as_body(hull)
     comps = _check_comps(body, compartments)
-    if not compartments:
+    if not comps:
         raise MeshContractError("a damage case needs at least one compartment")
     heels = [float(h) for h in heel_deg]
     if len(heels) < 3 or heels[0] != 0.0 or any(b <= a for a, b in zip(heels, heels[1:])) \
