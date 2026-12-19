@@ -10,6 +10,7 @@ engineering tasks.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -72,8 +73,9 @@ class CompositeRepairParameters:
             "default_repair_life_yr",
             "reinspection_fraction_of_repair_life",
         ):
-            if getattr(self, name) <= 0:
-                raise ValueError(f"{name} must be positive")
+            value = getattr(self, name)
+            if not _is_finite_number(value) or value <= 0:
+                raise ValueError(f"{name} must be positive and finite")
         if self.reinspection_fraction_of_repair_life > 1.0:
             raise ValueError("reinspection_fraction_of_repair_life must be <= 1")
         _validate_class_limits(
@@ -88,19 +90,43 @@ class CompositeRepairParameters:
         return list(BASIS_NOTES)
 
 
+#: Context fields that must be stated explicitly (issue #3279, A32). Leak
+#: state, service, pressure, axial load and the repair-life basis have no
+#: favourable default.
+REQUIRED_CONTEXT_FIELDS = (
+    "active_leak",
+    "through_wall_now",
+    "through_wall_within_repair_life",
+    "service",
+    "pressure_psi",
+    "repair_life_yr",
+    "axial_load",
+)
+_BOOLEAN_CONTEXT_FIELDS = (
+    "active_leak",
+    "through_wall_now",
+    "through_wall_within_repair_life",
+    "axial_load",
+)
+
+
 @dataclass(frozen=True)
 class RepairContext:
-    """Operating and defect context used to screen repair classes."""
+    """Operating and defect context used to screen repair classes.
 
-    active_leak: bool = False
-    through_wall_now: bool = False
-    through_wall_within_repair_life: bool = False
+    Leak state, service, pressure, repair life and axial load are required;
+    only the defect type and temperature carry defaults.
+    """
+
+    active_leak: bool
+    through_wall_now: bool
+    through_wall_within_repair_life: bool
+    service: str
+    pressure_psi: float
+    repair_life_yr: float
+    axial_load: bool
     defect_type: str = "external_metal_loss"
-    service: str = "oil"
-    pressure_psi: float = 0.0
     temperature_f: float = 100.0
-    repair_life_yr: float = 20.0
-    axial_load: bool = False
 
     @classmethod
     def from_mapping(
@@ -108,17 +134,38 @@ class RepairContext:
         value: "RepairContext | Mapping[str, Any] | None",
         params: CompositeRepairParameters,
     ) -> "RepairContext":
-        """Build a context from optional caller overrides."""
+        """Build a context from caller data.
+
+        Raises:
+            ValueError: A required confirmation (``REQUIRED_CONTEXT_FIELDS``)
+                is missing; repair classes are then not evaluated.
+        """
         if isinstance(value, cls):
             return value
         data = dict(value or {})
+        missing = [name for name in REQUIRED_CONTEXT_FIELDS if data.get(name) is None]
+        if missing:
+            raise ValueError(
+                "composite repair classes not evaluated: missing repair context "
+                f"{missing}; leak state, service, pressure, axial load and a "
+                "qualified repair life must be stated explicitly"
+            )
         data.setdefault("temperature_f", params.default_temperature_f)
-        data.setdefault("repair_life_yr", params.default_repair_life_yr)
         return cls(**data)
 
     def __post_init__(self) -> None:
+        for name in _BOOLEAN_CONTEXT_FIELDS:
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(
+                    f"{name} must be an explicit boolean, got {getattr(self, name)!r}"
+                )
+        if not isinstance(self.service, str):
+            raise TypeError(f"service must be a string, got {self.service!r}")
         if self.service.lower() not in {"water", "oil", "gas", "steam"}:
             raise ValueError(f"unsupported service {self.service!r}")
+        for name in ("pressure_psi", "temperature_f", "repair_life_yr"):
+            if not _is_finite_number(getattr(self, name)):
+                raise ValueError(f"{name} must be a finite number")
         if self.pressure_psi < 0:
             raise ValueError("pressure_psi must be non-negative")
         if self.temperature_f <= 0:
@@ -156,7 +203,12 @@ def recommend_from_ffs_result(
     *,
     params: CompositeRepairParameters | None = None,
 ) -> CompositeRepairRecommendation | None:
-    """Return a recommendation only when the FFS verdict is ``REPAIR``."""
+    """Return a recommendation only when the FFS verdict is ``REPAIR``.
+
+    Raises:
+        ValueError: The verdict is ``REPAIR`` and the repair context is
+            missing required confirmations (see ``RepairContext.from_mapping``).
+    """
     if str(getattr(result, "verdict", "")).upper() != "REPAIR":
         return None
     params = params or CompositeRepairParameters()
@@ -275,5 +327,16 @@ def _validate_class_limits(name: str, values: Mapping[str, float]) -> None:
     for repair_class, value in values.items():
         if repair_class not in REPAIR_CLASSES:
             raise ValueError(f"{name} has unknown class {repair_class!r}")
-        if value < 0:
-            raise ValueError(f"{name}[{repair_class!r}] must be non-negative")
+        if not _is_finite_number(value) or value < 0:
+            raise ValueError(
+                f"{name}[{repair_class!r}] must be finite and non-negative"
+            )
+
+
+def _is_finite_number(value: Any) -> bool:
+    if isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except TypeError:
+        return False
