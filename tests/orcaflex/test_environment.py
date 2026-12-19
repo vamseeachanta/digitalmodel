@@ -129,6 +129,17 @@ class TestWaveSpectrum:
         assert d["WaveHs"] == 3.0
         assert d["WaveTp"] == 10.0
 
+    @pytest.mark.parametrize(
+        "spectrum_type",
+        [WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.ISSC],
+    )
+    def test_orcaflex_dict_rejects_unsupported_random_sea(self, spectrum_type):
+        # Issue 4275 item 24: a random sea was exported as a deterministic
+        # Dean stream wave. Unsupported spectra are rejected instead.
+        ws = WaveSpectrumParams(spectrum_type=spectrum_type, hs=3.0, tp=10.0)
+        with pytest.raises(ValueError, match="not supported"):
+            ws.to_orcaflex_dict()
+
 
 class TestWindProfile:
     """Tests for wind profile calculations."""

@@ -15,15 +15,22 @@ Traceability: #1765, #1597
 """
 from __future__ import annotations
 
+import hashlib
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import openpyxl
 
 from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.orcawave_source import (
+    OrcaWaveRAOData,
+    OrcaWaveSource,
+    orcawave_source_of,
+)
 from digitalmodel.hydrodynamics.hull_library.rao_database import (
     RAODatabase,
     RAODatabaseEntry,
@@ -50,11 +57,19 @@ class HydroCoefficients:
         Added mass matrices, shape (n_freq, 6, 6).
     damping : np.ndarray
         Damping matrices, shape (n_freq, 6, 6).
+    mass_unit : str
+        Native spreadsheets retain the te/kN basis until the SI bridge.
+    infinite_added_mass : np.ndarray, optional
+        Separate 6x6 limit without a corresponding measured damping matrix.
     """
 
     frequencies: np.ndarray
     added_mass: np.ndarray
     damping: np.ndarray
+    mass_unit: Literal["kg", "te"] = "kg"
+    matrix_source: Literal["solver", "placeholder", "unknown"] = "unknown"
+    source_sha256: str | None = None
+    infinite_added_mass: np.ndarray | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -270,10 +285,23 @@ class NativeXlsxReader:
 
     def __init__(self, xlsx_path: Path) -> None:
         self._path = Path(xlsx_path)
-        self._wb = openpyxl.load_workbook(self._path, data_only=True)
+        content = self._path.read_bytes()
+        self._sha256 = hashlib.sha256(content).hexdigest()
+        self._wb = openpyxl.load_workbook(BytesIO(content), data_only=True, read_only=True)
+
+    def _body_vector(self, sheet: str, label: str) -> list[float] | None:
+        if sheet not in self._wb:
+            return None
+        rows = [r for r in self._wb[sheet].values if r[0] == label]
+        if len(rows) != 1:
+            return None
+        return [float(v) for v in rows[0][1:4]]
 
     def read_rao_data(self, vessel_name: str | None = None) -> RAOData:
         """Extract displacement RAOs from native OrcaWave format.
+
+        Only this fixed layout is supported, with the DOF labels in row 6 and
+        data from row 10. Any other row below the data, such as a note, is refused.
 
         The 'Displacement RAOs' sheet layout:
           - Rows 1-9: headers (sheet title, version, DOF labels, unit labels)
@@ -287,80 +315,64 @@ class NativeXlsxReader:
         ws = self._wb["Displacement RAOs"]
         all_rows = list(ws.iter_rows(values_only=True))
         axis_is_period = _native_axis_is_period(all_rows)
+        units = next(row for row in all_rows if row[0] == "deg")
+        if (
+            units[2:8:2] != ("m/m",) * 3
+            or units[3:14:2] != ("deg",) * 6
+            or units[8:14:2] not in (("rad/m",) * 3, ("deg/m",) * 3)
+        ):
+            raise ValueError("Unsupported native displacement RAO units")
 
-        # Parse data rows — skip header/label rows
-        # Data rows have numeric values in columns 0 and 1
-        data_by_heading: dict[float, list[tuple[float, list[float]]]] = {}
+        if list(all_rows[5][2::2]) != DOF_NAMES:
+            raise ValueError("Expected one body in native RAO DOF order in row 6")
 
-        for row in all_rows:
-            if row[0] is None or row[1] is None:
-                continue
-            try:
-                heading = float(row[0])
-                freq_rad_s = float(row[1])
-            except (ValueError, TypeError):
-                continue
-            if axis_is_period:
-                if freq_rad_s <= 0:
-                    raise ValueError("Native RAO periods must be positive")
-                # omega = 2*pi/T, matching orcawave_to_orcaflex.py.
-                freq_rad_s = 2 * np.pi / freq_rad_s
+        # Check each heading independently. A missing or reordered response
+        # must never inherit the frequency of the same row at another heading.
+        rows = [row for row in all_rows[9:] if any(v is not None for v in row)]
+        if not rows:
+            raise ValueError("No displacement RAO data")
+        try:
+            data = np.asarray(rows, dtype=float)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Expected only numeric native RAO rows from row 10 down") from error
+        if not np.isfinite(data).all() or np.any(data[:, 1] <= 0):
+            raise ValueError("Expected finite native RAO rows and positive frequencies or periods")
+        if np.any(data[:, 2::2] < 0):
+            raise ValueError("Negative RAO magnitude would lose its sign")
+        if axis_is_period:
+            data[:, 1] = 2 * np.pi / data[:, 1]
 
-            # Extract 12 data values (6 DOFs × 2: amp + phase)
-            vals = []
-            for v in row[2:14]:
-                try:
-                    vals.append(float(v) if v is not None else 0.0)
-                except (ValueError, TypeError):
-                    vals.append(0.0)
-
-            if len(vals) >= 12:
-                if heading not in data_by_heading:
-                    data_by_heading[heading] = []
-                data_by_heading[heading].append((freq_rad_s, vals))
-
-        if not data_by_heading:
-            raise ValueError(
-                f"No displacement RAO data found in {self._path}"
-            )
-
-        # Sort headings to get consistent ordering
-        sorted_headings = sorted(data_by_heading.keys())
-        directions = np.array(sorted_headings, dtype=np.float64)
-
-        # Get frequencies from the first heading block
-        first_block = data_by_heading[sorted_headings[0]]
-        frequencies = np.array([f for f, _ in first_block], dtype=np.float64)
-        n_freq = len(frequencies)
-        n_dir = len(directions)
-
-        # Build arrays
-        amplitudes = np.zeros((n_freq, n_dir, 6), dtype=np.float64)
-        phases = np.zeros((n_freq, n_dir, 6), dtype=np.float64)
-
-        for dir_idx, heading in enumerate(sorted_headings):
-            block = data_by_heading[heading]
-            for freq_idx, (_, vals) in enumerate(block):
-                for dof_idx in range(6):
-                    amp_col = dof_idx * 2       # 0, 2, 4, 6, 8, 10
-                    phase_col = dof_idx * 2 + 1  # 1, 3, 5, 7, 9, 11
-                    amplitudes[freq_idx, dir_idx, dof_idx] = abs(vals[amp_col])
-                    phases[freq_idx, dir_idx, dof_idx] = vals[phase_col]
-
-        # Sort by frequency ascending
-        sort_idx = np.argsort(frequencies)
-        frequencies = frequencies[sort_idx]
-        amplitudes = amplitudes[sort_idx, :, :]
-        phases = phases[sort_idx, :, :]
+        directions = np.unique(data[:, 0])
+        frequencies = np.unique(data[:, 1])
+        blocks = []
+        for heading in directions:
+            block = data[data[:, 0] == heading]
+            block = block[np.argsort(block[:, 1])]
+            if not np.array_equal(block[:, 1], frequencies):
+                raise ValueError(f"Inconsistent native RAO frequency grid at {heading} degrees")
+            blocks.append(block[:, 2:])
+        responses = np.stack(blocks, axis=1)
+        amplitudes = responses[:, :, ::2]
+        phases = responses[:, :, 1::2]
 
         name = vessel_name or self._path.stem
 
-        return RAOData(
+        return OrcaWaveRAOData(
             frequencies=frequencies,
             directions=directions,
             amplitudes=amplitudes,
             phases=phases,
             vessel_name=name,
+            # OrcaWave results tables report leads at the global origin.
+            orcawave_source=OrcaWaveSource(
+                file_name=self._path.name,
+                sha256=self._sha256,
+                rotation_unit=units[8],
+                phase_convention="iso_lead",
+                body_name=ws["C5"].value,
+                body_position_m=self._body_vector("Hydrostatics", "Body position (m)"),
+                mesh_orientation_deg=self._body_vector("Summary", "Mesh orientation (deg)"),
+            ),
         )
 
     def read_hydro_coefficients(self) -> HydroCoefficients:
@@ -368,17 +380,38 @@ class NativeXlsxReader:
 
         Native format has these sheets with per-frequency 6x6 blocks.
         """
+        sheets = ("Summary", "Hydrostatics", "Displacement RAOs", "Added mass", "Damping")
+        if not set(sheets).issubset(self._wb.sheetnames):
+            raise ValueError("Missing native OrcaWave source sheets")
+        origins = {self._wb[name]["A2"].value for name in sheets}
+        if len(origins) != 1 or ".owr" not in str(next(iter(origins))).lower():
+            raise ValueError("Expected one OrcaWave result source across native sheets")
+        summary = {row[0]: row[1] for row in self._wb["Summary"].values}
+        if any("forward speed" in str(key).lower() for key in summary):
+            raise ValueError("Cannot assume symmetric radiation matrices with forward speed")
+        units = tuple(summary.get(f"{key} units") for key in ("Length", "Mass", "Force", "Time"))
+        if units != ("m", "te", "kN", "s"):
+            raise ValueError(f"Unsupported native matrix units: {units}")
+
         am = self._read_native_matrix_sheet("Added mass")
         damp = self._read_native_matrix_sheet("Damping")
+        infinite_mass = am.pop(np.inf, None)
+        if am.keys() != damp.keys():
+            raise ValueError("Added mass and damping frequency grids differ")
+        frequencies = sorted(am)
         return HydroCoefficients(
-            frequencies=am[0],
-            added_mass=am[1],
-            damping=damp[1],
+            frequencies=np.array(frequencies),
+            added_mass=np.stack([am[f] for f in frequencies]),
+            damping=np.stack([damp[f] for f in frequencies]),
+            mass_unit="te",
+            matrix_source="solver",
+            source_sha256=self._sha256,
+            infinite_added_mass=infinite_mass,
         )
 
     def _read_native_matrix_sheet(
         self, sheet_name: str
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> dict[float, np.ndarray]:
         """Parse a native-format 6x6 matrix sheet.
 
         Each frequency block is structured as:
@@ -396,69 +429,53 @@ class NativeXlsxReader:
         all_rows = list(ws.iter_rows(values_only=True))
 
         freq_pattern = re.compile(
-            r"frequency\s+([\d.eE+-]+)\s*rad",
+            r"(?:frequency\s+([\d.eE+-]+)\s*rad/s|period\s+([\d.eE+-]+)\s*s)$",
             re.IGNORECASE,
         )
 
-        frequencies: list[float] = []
-        matrices: list[np.ndarray] = []
+        matrices: dict[float, np.ndarray] = {}
 
-        i = 0
-        while i < len(all_rows):
-            row = all_rows[i]
-            # Look for frequency marker in column 1
-            if row[1] is not None and isinstance(row[1], str):
-                m = freq_pattern.search(row[1])
-                if m:
-                    freq_rad_s = float(m.group(1))
+        body = self._wb["Displacement RAOs"]["C5"].value
+        indices = [str(n) for n in range(1, 7)]
+        for i, row in enumerate(all_rows):
+            label = str(row[1])
+            if not label.startswith(f"{sheet_name} for "):
+                continue
+            if label == "Added mass for infinite frequency":
+                frequency = np.inf
+            else:
+                match = freq_pattern.search(label)
+                if not match:
+                    raise ValueError(f"Unsupported matrix axis: {label}")
+                axis = float(match.group(1) or match.group(2))
+                if not np.isfinite(axis) or axis <= 0:
+                    raise ValueError(f"Invalid {sheet_name} frequency or period")
+                frequency = axis if match.group(1) else 2 * np.pi / axis
+            if frequency in matrices:
+                raise ValueError(f"Duplicate {sheet_name} frequency")
 
-                    # Skip to the data rows (after DOF label, body name,
-                    # Surge/Sway header, and 1/2/3 numbering rows)
-                    i += 1
-                    # Find the numbered column header row (1, 2, 3, 4, 5, 6)
-                    while i < len(all_rows):
-                        check = all_rows[i]
-                        if (check[1] is not None
-                                and str(check[1]).strip() == "1"
-                                and check[2] is not None
-                                and str(check[2]).strip() == "2"):
-                            i += 1  # skip to first data row
-                            break
-                        i += 1
+            # Never replace missing solver evidence with a zero coefficient.
+            block = all_rows[i + 5:i + 11]
+            if len(block) != 6 or len(row) != 7:
+                raise ValueError(f"Expected one 6x6 {sheet_name} matrix")
+            if not body or all_rows[i + 2][1] != body:
+                raise ValueError(f"Unexpected {sheet_name} body")
+            if (
+                list(all_rows[i + 3][1:]) != DOF_NAMES
+                or list(map(str, all_rows[i + 4][1:])) != indices
+                or [str(r[0]) for r in block] != indices
+            ):
+                raise ValueError(f"Invalid {sheet_name} DOF order")
+            matrix = np.asarray([r[1:] for r in block], dtype=float)
+            if not np.isfinite(matrix).all():
+                raise ValueError(f"Incomplete {sheet_name} matrix at {frequency} rad/s")
+            matrices[frequency] = matrix
 
-                    # Read 6 data rows — each starts with row number in col 0
-                    matrix = np.zeros((6, 6), dtype=np.float64)
-                    for row_idx in range(6):
-                        if i + row_idx >= len(all_rows):
-                            break
-                        data_row = all_rows[i + row_idx]
-                        for col_idx in range(6):
-                            val = data_row[col_idx + 1] if col_idx + 1 < len(data_row) else 0.0
-                            try:
-                                matrix[row_idx, col_idx] = float(val) if val is not None else 0.0
-                            except (ValueError, TypeError):
-                                matrix[row_idx, col_idx] = 0.0
-
-                    frequencies.append(freq_rad_s)
-                    matrices.append(matrix)
-                    i += 6
-                    continue
-            i += 1
-
-        if not frequencies:
+        if not matrices:
             raise ValueError(
                 f"No matrix data found in sheet '{sheet_name}' of {self._path}"
             )
-
-        freq_arr = np.array(frequencies, dtype=np.float64)
-        mat_arr = np.stack(matrices)
-
-        # Sort ascending
-        sort_idx = np.argsort(freq_arr)
-        freq_arr = freq_arr[sort_idx]
-        mat_arr = mat_arr[sort_idx, :, :]
-
-        return freq_arr, mat_arr
+        return matrices
 
 
 # ---------------------------------------------------------------------------
@@ -549,7 +566,8 @@ def populate_database_from_xlsx(
     rao_data = xlsx_to_rao_data(xlsx_path, vessel_name=vessel_name)
 
     entry_metadata = metadata.copy() if metadata else {}
-    entry_metadata.setdefault("source_file", str(xlsx_path))
+    source = orcawave_source_of(rao_data)
+    entry_metadata.setdefault("source_file", source.file_name if source else str(xlsx_path))
 
     entry = RAODatabaseEntry(
         variation_id=variation_id,

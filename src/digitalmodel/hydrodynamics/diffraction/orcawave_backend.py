@@ -20,7 +20,6 @@ Reference: OrcaWave 11.x YAML format (see docs/domains/orcawave/examples).
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -41,8 +40,8 @@ from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     BodySpec,
     DiffractionSpec,
+    FreeSurfaceZoneSpec,
     FrequencyInputType,
-    LoadRAOMethod,
     IrregularFrequencyMethod,
 )
 
@@ -186,7 +185,9 @@ def _bool_to_yn(value: bool) -> str:
     return "Yes" if value else "No"
 
 
-def _periods_from_spec(spec: DiffractionSpec) -> list[float]:
+def _periods_from_spec(
+    spec: DiffractionSpec, *, high_precision: bool = False
+) -> list[float]:
     """Get sorted period list from spec, converting from freq if needed."""
     if spec.frequencies.input_type == FrequencyInputType.PERIOD:
         if spec.frequencies.values is not None:
@@ -208,7 +209,7 @@ def _periods_from_spec(spec: DiffractionSpec) -> list[float]:
         freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
         periods = [rad_per_s_to_period_s(float(w)) for w in freqs_rad_s if w > 0]
 
-    periods = sorted(round(t, 4) for t in periods)
+    periods = sorted(periods if high_precision else (round(t, 4) for t in periods))
     return periods
 
 
@@ -339,7 +340,7 @@ def _build_body_dict(
     # Control surface mesh (for mean drift loads). Body-level definitions
     # take precedence over vessel-level (#609).
     cs = body_spec.resolve_control_surface()
-    if cs is not None and cs.mesh_file is not None:
+    if cs is not None and cs.type == "mesh":
         body["BodyControlSurfaceType"] = "Defined by mesh file"
         body["BodyControlSurfaceMeshFileName"] = Path(cs.mesh_file).name
         body["BodyControlSurfaceMeshFormat"] = _resolve_mesh_format(
@@ -352,12 +353,15 @@ def _build_body_dict(
         # exemplar docs/domains/orcawave/L01_aqwa_benchmark/
         # orcawave_001_ship_raos_rev2_matched.yml (BodyControlSurfaceType:
         # Automatically generated, panel size / separation / include free
-        # surface). ControlSurfaceSpec validation guarantees panel_size and
-        # separation are present when mesh_file is absent.
+        # surface). ControlSurfaceSpec validation resolves a mesh_file to
+        # type 'mesh' and guarantees panel_size and separation otherwise. An
+        # unset include_free_surface keeps the exemplar's Yes (#4640).
         body["BodyControlSurfaceType"] = "Automatically generated"
         body["BodyControlSurfacePanelSize"] = cs.panel_size
         body["BodyControlSurfaceSeparationFromBody"] = cs.separation
-        body["BodyControlSurfaceIncludeFreeSurface"] = "Yes"
+        body["BodyControlSurfaceIncludeFreeSurface"] = _bool_to_yn(
+            cs.include_free_surface is not False
+        )
 
     # OrcaFlex import settings
     body["BodyOrcaFlexImportSymmetry"] = "None"
@@ -591,11 +595,13 @@ def _build_bodies_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
-def _build_frequencies_section(spec: DiffractionSpec) -> dict[str, Any]:
+def _build_frequencies_section(
+    spec: DiffractionSpec, *, high_precision: bool = False
+) -> dict[str, Any]:
     """Build the frequency section."""
     return {
         "WavesReferredToBy": "period (s)",
-        "PeriodOrFrequency": _periods_from_spec(spec),
+        "PeriodOrFrequency": _periods_from_spec(spec, high_precision=high_precision),
     }
 
 
@@ -625,8 +631,14 @@ def _build_headings_section(spec: DiffractionSpec) -> dict[str, Any]:
         section["QTFMinPeriodOrFrequency"] = qtf_min_period
         section["QTFMaxPeriodOrFrequency"] = qtf_max_period
         if solve_type == "full_qtf":
-            section["QTFFrequencyTypes"] = "Sum frequencies"
-            section["IncludeMeanDriftFullQTFs"] = "No"
+            section["QTFFrequencyTypes"] = _QTF_FREQUENCY_TYPES[qtf.frequency_types]
+            # Difference frequencies down to zero (infinite period) already
+            # contain the mean drift, and OrcaWave then hides this item.
+            # Writing a hidden item fails at load.
+            if qtf.frequency_types == "sum" or qtf.min_frequency is not None:
+                section["IncludeMeanDriftFullQTFs"] = _bool_to_yn(
+                    qtf.include_mean_drift
+                )
     return section
 
 
@@ -713,6 +725,60 @@ def _build_damping_lid_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
+_QTF_FREQUENCY_TYPES = {
+    "sum": "Sum frequencies",
+    "difference": "Difference frequencies",
+    "both": "Both",
+}
+
+
+def _build_free_surface_zone(
+    fsz: FreeSurfaceZoneSpec | None,
+) -> dict[str, Any]:
+    """Build the panelled, quadrature and asymptotic zone data of a QTF run.
+
+    Data names and option strings follow the native OrcaWave files under
+    docs/domains/orcawave/L00_validation_wamit and the observed values in
+    docs/domains/orcawave/examples/PARAMETER_REFERENCE.md.
+    """
+    if fsz is None:
+        return {}
+    section: dict[str, Any] = {}
+    if fsz.type == "auto":
+        section["FreeSurfacePanelledZoneType"] = "Automatically generated"
+        section["FreeSurfacePanelledZonePanelSize"] = fsz.panel_size
+    elif fsz.type == "none":
+        # A blank mesh file leaves the surface forcing out (data-qtfs.md).
+        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
+        section["FreeSurfacePanelledZoneMeshFileName"] = ""
+        return section
+    elif fsz.mesh_file:
+        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
+        section["FreeSurfacePanelledZoneMeshFileName"] = Path(fsz.mesh_file).name
+        section["FreeSurfacePanelledZoneMeshFormat"] = _resolve_mesh_format(
+            fsz.mesh_format, fsz.mesh_file, section="free surface zone",
+            formats={"gdf": "Wamit gdf", "fdf": "Wamit fdf"},
+        )
+        section["FreeSurfacePanelledZoneMeshLengthUnits"] = fsz.length_units
+    else:
+        return {}
+    if fsz.inner_radius is not None:
+        section["FreeSurfacePanelledZoneInnerRadius"] = fsz.inner_radius
+
+    quadrature = fsz.quadrature
+    if quadrature is not None:
+        prefix = "FreeSurfaceQuadratureZone"
+        section[f"{prefix}NumberOfAnnuli"] = quadrature.number_of_annuli
+        section[f"{prefix}RadiusStep"] = quadrature.radius_step
+        section[f"{prefix}NumberOfRadialNodes"] = quadrature.radial_nodes
+        section[f"{prefix}NumberOfAzimuthalNodes"] = quadrature.azimuthal_nodes
+    if fsz.outer_circle_segments is not None:
+        section["FreeSurfaceOuterCircleNumberOfSegments"] = fsz.outer_circle_segments
+    if fsz.expansion_order is not None:
+        section["FreeSurfaceAsymptoticZoneExpansionOrder"] = fsz.expansion_order
+    return section
+
+
 def _build_qtf_section(spec: DiffractionSpec) -> dict[str, Any]:
     """Build QTF-specific properties for Full QTF / diagonal QTF solve types."""
     solve_type = _effective_solve_type(spec)
@@ -730,20 +796,7 @@ def _build_qtf_section(spec: DiffractionSpec) -> dict[str, Any]:
         else "Indirect method"
     )
 
-    # Free surface zone
-    fsz = getattr(spec, "free_surface_zone", None)
-    if fsz is not None and fsz.mesh_file:
-        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
-        section["FreeSurfacePanelledZoneMeshFileName"] = Path(fsz.mesh_file).name
-        mesh_fmt = _resolve_mesh_format(
-            fsz.mesh_format, fsz.mesh_file, section="free surface zone",
-            formats={"gdf": "Wamit gdf", "fdf": "Wamit fdf"},
-        )
-        section["FreeSurfacePanelledZoneMeshFormat"] = mesh_fmt
-        section["FreeSurfacePanelledZoneMeshLengthUnits"] = fsz.length_units
-        if fsz.inner_radius is not None:
-            section["FreeSurfacePanelledZoneInnerRadius"] = fsz.inner_radius
-
+    section.update(_build_free_surface_zone(getattr(spec, "free_surface_zone", None)))
     return section
 
 
@@ -795,7 +848,9 @@ class OrcaWaveBackend:
         path = backend.generate_single(spec, Path("output/"))
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, high_precision: bool = False) -> None:
+        """Optionally preserve period precision for paired solver inputs."""
+        self.high_precision = high_precision
         self.preflight_reports: list[dict] = []
 
     def generate_single(
@@ -831,7 +886,7 @@ class OrcaWaveBackend:
         data.update(_build_environment_section(spec))
 
         # Frequencies
-        data.update(_build_frequencies_section(spec))
+        data.update(_build_frequencies_section(spec, high_precision=self.high_precision))
 
         # Headings
         data.update(_build_headings_section(spec))
@@ -884,29 +939,24 @@ class OrcaWaveBackend:
             ("02_units.yml", _build_units_section()),
             ("03_environment.yml", _build_environment_section(spec)),
             ("04_bodies.yml", _build_bodies_section(spec)),
-            ("05_frequencies.yml", _build_frequencies_section(spec)),
+            (
+                "05_frequencies.yml",
+                _build_frequencies_section(spec, high_precision=self.high_precision),
+            ),
             ("06_headings.yml", _build_headings_section(spec)),
             ("07_solver.yml", _build_solver_section(spec)),
             ("08_outputs.yml", _build_outputs_section(spec)),
         ]
 
-        section_files = []
         for filename, section_data in sections:
             _write_yml(section_data, output_dir / filename)
-            section_files.append(filename)
-
-        # Write master file that references all section files
-        master_data: dict[str, Any] = {
-            "# OrcaWave modular project": None,
-            "# Section files": section_files,
-        }
 
         # For the master, merge all sections into one loadable file
         merged: dict[str, Any] = {}
         merged.update(_build_units_section())
         merged.update(_build_general_section(spec))
         merged.update(_build_environment_section(spec))
-        merged.update(_build_frequencies_section(spec))
+        merged.update(_build_frequencies_section(spec, high_precision=self.high_precision))
         merged.update(_build_headings_section(spec))
         merged.update(_build_bodies_section(spec))
         merged.update(_build_outputs_section(spec))

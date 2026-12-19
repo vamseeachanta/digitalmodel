@@ -80,6 +80,15 @@ def pressure_containment_resistance(
 # design values supplied by the caller.
 
 
+def _require_pipe_inputs(diameter: float, t: float, **positive: float) -> None:
+    """Reject geometry, strengths and factors that cannot support a resistance."""
+    for name, value in {"diameter": diameter, "t": t, **positive}.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
+    if diameter <= 2.0 * t:
+        raise ValueError("diameter must exceed twice the wall thickness")
+
+
 @dataclass(frozen=True)
 class LocalBucklingResult:
     """Result of a DNV-OS-F101 local-buckling load-controlled check."""
@@ -246,7 +255,21 @@ def collapse_pressure(
     -------
     float
         Characteristic collapse resistance Pc [pressure].
+
+    Raises
+    ------
+    ValueError
+        If geometry, strength, modulus or fabrication factor is not finite and
+        positive, the wall fills the section, or ovality or Poisson's ratio is
+        not usable.
     """
+    _require_pipe_inputs(
+        diameter, t, f_y=f_y, youngs_modulus=youngs_modulus, alpha_fab=alpha_fab
+    )
+    if not math.isfinite(ovality):
+        raise ValueError("ovality must be finite")
+    if not -1.0 < poisson_ratio <= 0.5:
+        raise ValueError("poisson_ratio must be above -1 and at most 0.5")
     if ovality < MINIMUM_OVALITY:
         ovality = MINIMUM_OVALITY  # DNV code minimum imperfection
 
@@ -377,7 +400,18 @@ def propagation_check(
     -------
     PropagationCheck
         Net pressure, factored resistance, utilisation and propagate flag.
+
+    Raises
+    ------
+    ValueError
+        If the net pressure is not finite, or geometry, strength or a factor is
+        not finite and positive, so no propagation decision can be made.
     """
+    if not math.isfinite(net_external_pressure):
+        raise ValueError("net_external_pressure must be finite")
+    _require_pipe_inputs(
+        diameter, t, f_y=f_y, alpha_fab=alpha_fab, gamma_m=gamma_m, gamma_sc=gamma_sc
+    )
     ppr = propagation_pressure(diameter, t, f_y, alpha_fab)
     resistance = ppr / (gamma_m * gamma_sc)
     if resistance <= 0.0:

@@ -47,12 +47,17 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
+      # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+          activate-environment: true
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Select test files
         id: select
@@ -60,6 +65,11 @@ jobs:
           mkdir -p reports/fast-gate
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
             --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+
+      # Only for tests that read evidence at an earlier commit of main.
+      - name: Fetch the history of main
+        if: steps.select.outputs.history == 'true'
+        run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
 
       # Only for tests that format source locators (contracts shard).
       - name: Set up Node for source locator formatter
@@ -118,3 +128,4 @@ jobs:
         run: |
           echo "PR tests: $RESULT"
           test "$RESULT" = success
+

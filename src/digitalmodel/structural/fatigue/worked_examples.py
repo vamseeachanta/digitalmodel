@@ -99,12 +99,14 @@ def _dnv_seawater_free(curve_class: str) -> PowerLawSNCurve:
 
 def _chain_seawater_cp() -> PowerLawSNCurve:
     """
-    Mooring chain S-N curve — DNVGL-OS-E301 (2021) Table 6-2.
+    Studless mooring chain S-N design curve — DNVGL-OS-E301 (July 2018).
 
-    Grade R3 studless chain, seawater + cathodic protection:
-        log(N) = log(K) − m × log(Δσ)
-        m = 3.0,  log(K) = 15.19   (N in cycles, Δσ in MPa)
-        A = 10^15.19 ≈ 1.55 × 10^15 MPa^3·cycles
+        N = a_D × Δσ^−m,  a_D = 6.0 × 10^10,  m = 3.0   (Δσ in MPa)
+        log10(a_D) = 10.778
+
+    The value is quoted by Lone et al. (2022, engrXiv 2377, section 4.1) for
+    tests in seawater at 20 % MBL mean load. #4922 replaced A = 1.55e15, which
+    predicted lives 25 833 times longer. The curve is for new chain.
 
     The chain link cross-section area (for stress calculation from tension
     range ΔT) is: A_chain = π/4 × d² × 2  (two parallel bars)
@@ -112,9 +114,9 @@ def _chain_seawater_cp() -> PowerLawSNCurve:
     """
     return PowerLawSNCurve(
         name="Chain-R3-Studless-SwCP",
-        A=1.55e15,      # DNVGL-OS-E301 Table 6-2 (log K = 15.19)
+        A=6.0e10,       # DNVGL-OS-E301 studless chain (log a_D = 10.778)
         m=3.0,
-        fatigue_limit=0.0,   # No fatigue limit for chain in seawater (Cl. 6.3.3)
+        fatigue_limit=0.0,   # Single slope, no fatigue limit
         cutoff_cycles=1e20,
     )
 
@@ -377,11 +379,14 @@ def mooring_chain(
             "6 × 10⁵ cycles/year (combined wave + slow-drift surge)",
             "Chain diameter 105 mm; net cross-section area = 2 × π/4 × 105² ≈ 17 340 mm²",
             "Grade R3 studless chain in seawater + cathodic protection",
-            "DNVGL-OS-E301 (2021) Table 6-2: log(K)=15.19, m=3.0",
-            "No fatigue limit per Cl. 6.3.3",
+            "DNVGL-OS-E301 (2018) studless chain: a_D=6.0e10 (log 10.778), m=3.0",
+            "Single slope, no fatigue limit; new chain (no corrosion-grade effect)",
+            "The synthetic 120 MPa Weibull scale is severe for chain: the example "
+            "fails its DFF check and shows how a failing case is reported",
         ],
         references=[
-            "DNVGL-OS-E301 (2021) Table 6-2 — chain S-N curves",
+            "DNVGL-OS-E301 (2018) — studless chain S-N curve, as quoted by "
+            "Lone et al. (2022), engrXiv 2377",
             "API RP 2SK (2005) Table 5.5-1 — mooring DFF requirements",
             "DNVGL-RP-E301 (2020) — cathodic protection for mooring",
         ],

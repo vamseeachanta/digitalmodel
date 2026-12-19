@@ -87,8 +87,7 @@ class TestMooringLine:
     @pytest.fixture
     def sample_line(self):
         """Create sample mooring line"""
-        chain = CHAIN_R3_84MM
-        chain.length = 400.0
+        chain = replace(CHAIN_R3_84MM, length=400.0)
 
         anchor = AnchorProperties(
             anchor_type="suction_pile",
@@ -130,8 +129,7 @@ class TestCatenaryAnalyzer:
     @pytest.fixture
     def chain_segment(self):
         """Create chain segment"""
-        chain = CHAIN_R3_84MM
-        chain.length = 500.0
+        chain = replace(CHAIN_R3_84MM, length=500.0)
         return chain
 
     def test_solve_catenary_basic(self, analyzer, chain_segment):
@@ -183,7 +181,12 @@ class TestCatenaryAnalyzer:
 
     def test_solve_for_target_tension(self, analyzer, chain_segment):
         """Test solving for target fairlead tension"""
-        target_tension = 2000.0
+        # #4278 item 5: the target was 2000 kN, which needs a suspended arc
+        # s = 520.773 m on this 500 m line, so the line lifts off and the test
+        # passed only through that defect. At 1500 kN, w = 1.42245 kN/m and
+        # z = 100 m give H = 1357.755 kN, a = 954.519 m and
+        # s = sqrt(z*(z + 2a)) = 448.223 m < 500 m, so the line stays grounded.
+        target_tension = 1500.0
 
         result = analyzer.solve_for_horizontal_tension(
             chain_segment,
@@ -192,6 +195,16 @@ class TestCatenaryAnalyzer:
         )
 
         assert abs(result.fairlead_tension - target_tension) < 5.0
+        assert result.arc_length == pytest.approx(448.223, abs=1e-3)
+
+    def test_solve_for_target_tension_lifted_off_rejected(self, analyzer, chain_segment):
+        """#4278 item 5: 2000 kN needs s = 520.773 m on a 500 m line."""
+        with pytest.raises(ValueError, match="exceeds the available line length"):
+            analyzer.solve_for_horizontal_tension(
+                chain_segment,
+                target_fairlead_tension=2000.0,
+                tolerance=1.0
+            )
 
     def test_catenary_stiffness(self, analyzer, chain_segment):
         """Test stiffness calculation"""
@@ -263,15 +276,44 @@ class TestEnvironmentalLoads:
     # rho_air = 1.225 kg/m3, g = 9.81 m/s2 and unit drag coefficients.
 
     def test_wave_drift_force(self, designer, environment):
-        """Wave drift F = 0.5 rho g Hs² B; doubling Hs quadruples it."""
+        """Wave drift F = rho g Hs² B R² / 16 (#4864); doubling Hs quadruples it."""
         loads = designer.calculate_environmental_loads(environment)
-        # 0.5 * 1025 * 9.81 * 8.0**2 * 46.0 / 1000
-        assert loads.wave_drift_force == pytest.approx(14801.328, rel=1e-9)
+        # 1025 * 9.81 * 8.0**2 * 46.0 * 1.0**2 / 16 / 1000
+        assert loads.wave_drift_force == pytest.approx(1850.166, rel=1e-9)
 
         doubled = designer.calculate_environmental_loads(
             replace(environment, wave_hs=16.0))
         assert doubled.wave_drift_force == pytest.approx(
             4 * loads.wave_drift_force, rel=1e-12)
+
+    def test_wave_drift_force_is_the_full_reflection_bound_4864(
+            self, designer, environment):
+        """Issue #4864 case: Hs 14.5 m on a 42 m beam gives 5.6 MN, not 44 MN."""
+        vessel = replace(designer.system.vessel, beam=42.0)
+        loads = designer.calculate_environmental_loads(
+            replace(environment, wave_hs=14.5), vessel)
+        # 1025 * 9.81 * 14.5**2 * 42 / 16 / 1000 = 5549.555 kN
+        assert loads.wave_drift_force == pytest.approx(5549.555, rel=1e-6)
+        old_form = 0.5 * 1025 * 9.81 * 14.5**2 * 42.0 / 1000
+        assert old_form / loads.wave_drift_force == pytest.approx(8.0, rel=1e-12)
+
+    def test_wave_drift_force_scales_with_reflection_squared(
+            self, designer, environment):
+        full = designer.calculate_environmental_loads(environment)
+        half = designer.calculate_environmental_loads(
+            environment, wave_drift_reflection=0.5)
+        none = designer.calculate_environmental_loads(
+            environment, wave_drift_reflection=0.0)
+        assert half.wave_drift_force == pytest.approx(
+            0.25 * full.wave_drift_force, rel=1e-12)
+        assert none.wave_drift_force == 0.0
+
+    @pytest.mark.parametrize("bad", [-0.1, 1.1, float("nan")])
+    def test_wave_drift_reflection_outside_unit_interval_raises(
+            self, designer, environment, bad):
+        with pytest.raises(ValueError, match="wave_drift_reflection"):
+            designer.calculate_environmental_loads(
+                environment, wave_drift_reflection=bad)
 
     def test_current_force(self, designer, environment):
         """Current F = 0.5 rho Cd (L T) V²; doubling V quadruples it."""
@@ -302,8 +344,7 @@ class TestMooringDesigner:
     @pytest.fixture
     def simple_system(self):
         """Create simple 4-line mooring system"""
-        chain = CHAIN_R3_84MM
-        chain.length = 500.0
+        chain = replace(CHAIN_R3_84MM, length=500.0)
 
         vessel = VesselParticulars(
             vessel_type="fpso",
@@ -318,7 +359,11 @@ class TestMooringDesigner:
         for i in range(4):
             angle = i * 90.0
             angle_rad = np.radians(angle)
-            anchor_r = 400.0
+            # #4278 item 10 (desk ruling): reach 430 m. The 500 m line with a
+            # 90 m rise has a grounded range of L - z = 410 m (H -> 0) to
+            # 489.13 m at lift-off (a = 1343.889 m). The former 400 m anchor
+            # radius gave 380 m, a slack line that passed only via a fallback.
+            anchor_r = 450.0
             fairlead_r = 20.0
 
             anchor = AnchorProperties(
@@ -540,8 +585,7 @@ class TestOrcaFlexModelGenerator:
     @pytest.fixture
     def simple_system(self):
         """Create simple mooring system"""
-        chain = CHAIN_R3_84MM
-        chain.length = 400.0
+        chain = replace(CHAIN_R3_84MM, length=400.0)
 
         vessel = VesselParticulars(
             vessel_type="tanker",

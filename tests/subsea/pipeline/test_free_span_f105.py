@@ -290,14 +290,23 @@ class TestSpanVIVAmplitude:
         sigma = amp.stress_from_amplitude(0.0, 0.43)
         assert sigma == 0.0
 
-    def test_stress_positive_when_amplitude_positive(self, ref_input):
-        """Non-zero amplitude → positive stress."""
+    def test_reference_span_has_positive_cf_response(self, ref_input):
+        """The reference span responds cross-flow (response stage alone)."""
+        assert self._build(ref_input).cf_amplitude_over_D() > 0.0
+
+    def test_stress_from_fixed_amplitude_matches_hand_value(self, ref_input):
+        """Fixed A/D = 0.5, pinned first mode (#4274 item 57).
+
+        Peak curvature (pi/L)**2 A with A = 0.5 D; full range at the extreme
+        fibre 2 E (D/2) (pi/L)**2 A = E D A (pi/L)**2.
+        """
         amp = self._build(ref_input)
-        A_over_D = amp.cf_amplitude_over_D()
         freq = SpanNaturalFrequency(ref_input).fn_IL()
-        sigma = amp.stress_from_amplitude(A_over_D, freq, mode="CF")
-        if A_over_D > 0:
-            assert sigma > 0.0
+        d, length, e = 0.2731, 34.0, 207e9
+        expected = e * d * (0.5 * d) * (math.pi / length) ** 2 / 1e6
+        assert amp.stress_from_amplitude(0.5, freq, mode="CF") == pytest.approx(
+            expected, rel=1e-12,
+        )
 
     def test_amplitude_bounded(self, ref_input):
         """F105 amplitude/D is physically bounded: IL < 0.25, CF < 1.5."""
@@ -313,6 +322,50 @@ class TestSpanVIVAmplitude:
 class TestSpanFatigueDamage:
     def _build_with_stress(self, inp, stress_mpa, fn=0.43):
         return SpanFatigueDamage(inp, fn, stress_mpa)
+
+    def test_seawater_cp_string_uses_cp_damage_below_air_limit(self, ref_input):
+        from dataclasses import replace
+
+        inp = replace(ref_input, environment="seawater_cp")
+        damage = SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
+        expected_cycles = 10**15.091 / 30.0**5
+        assert damage == pytest.approx(31_557_600 / expected_cycles)
+
+    @pytest.mark.parametrize("environment", ["unknown", "seawater_free_corrosion"])
+    def test_unknown_environment_rejected(self, ref_input, environment):
+        from dataclasses import replace
+
+        inp = replace(ref_input, environment=environment)
+        with pytest.raises(ValueError, match="environment"):
+            SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
+
+    def test_curve_lookup_rejects_partial_environment_match(self):
+        from digitalmodel.subsea.pipeline.free_span._bilinear_sn import get_sn_curve
+
+        with pytest.raises(ValueError, match="environment"):
+            get_sn_curve("F", "seawater_free_corrosion")
+
+    @pytest.mark.parametrize("stress", [math.nan, math.inf, -math.inf, -1.0])
+    def test_invalid_stress_cannot_establish_life(self, ref_input, stress):
+        with pytest.raises(ValueError, match="stress"):
+            SpanFatigueDamage(ref_input, 1.0, stress).fatigue_life_years()
+
+    def test_invalid_stress_rejected_by_allowable_cycles(self, ref_input):
+        fatigue = SpanFatigueDamage(ref_input, 1.0, 30.0)
+        with pytest.raises(ValueError, match="stress"):
+            fatigue.allowable_cycles(math.nan)
+
+    @pytest.mark.parametrize("fn", [math.nan, math.inf, -math.inf, -1.0])
+    @pytest.mark.parametrize("stress", [0.0, 100.0])
+    def test_invalid_frequency_rejected_even_at_zero_stress(self, ref_input, fn, stress):
+        with pytest.raises(ValueError, match="frequency"):
+            SpanFatigueDamage(ref_input, fn, stress).damage_per_year()
+
+    @pytest.mark.parametrize("fn, stress", [(0.0, 100.0), (1.0, 0.0)])
+    def test_zero_cycles_or_zero_stress_gives_zero_damage(self, ref_input, fn, stress):
+        fatigue = SpanFatigueDamage(ref_input, fn, stress)
+        assert fatigue.damage_per_year() == 0.0
+        assert fatigue.fatigue_life_years() == math.inf
 
     def test_cp_damage_below_the_air_fatigue_limit_is_finite(self, ref_input):
         """Seawater with CP has no cut-off (#2165 PR #2195 review r1 finding 3).

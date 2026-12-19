@@ -3,6 +3,7 @@ import logging
 import glob
 import yaml
 import pkgutil
+import re
 
 try:
     import OrcFxAPI
@@ -22,35 +23,50 @@ class OrcaflexIterativeRuns:
         self.iterative_filenames = []
 
     def prepare_iterative_runs(self, cfg):
+        """Write the copy and the changed model file for every entry with ``iterate_yml``.
+
+        Args:
+            cfg: Configuration with ``Files.data`` and the matching
+                ``Analysis.input_files.with_ext`` in the same order.
+
+        Raises:
+            ValueError: The two lists differ in length.
+            FileNotFoundError: An input file is missing. Nothing is written then.
+        """
         self.cfg = cfg
+        self.iterative_filenames = []
         cfg["Analysis"]["input_files"]["iterate"] = []
 
-        cfg_files = cfg["Files"]["data"].copy()
-        for i in range(0, len(cfg_files)):
-            filename = cfg["Analysis"]["input_files"]["with_ext"][i]
+        cfg_files = cfg["Files"]["data"]
+        filenames = cfg["Analysis"]["input_files"]["with_ext"]
+        if len(cfg_files) != len(filenames):
+            raise ValueError(
+                f"{len(cfg_files)} files are configured but {len(filenames)} were "
+                "found; check that every configured file exists"
+            )
+        missing = [name for name in filenames if not os.path.isfile(name)]
+        if missing:
+            raise FileNotFoundError(f"Input files not found: {', '.join(missing)}")
 
-            if os.path.isfile(filename):
-                if "iterate_yml" in cfg_files[0]:
-                    logging.info(f"Iteration analysis for File: {filename} ... START")
-                    filename_copy = self.get_filename_copy(filename)
-                    self.make_copy_per_iterative_guideline(filename, filename_copy)
-                    cfg["Analysis"]["input_files"]["iterate"].append(filename_copy)
+        for cfg_file, filename in zip(cfg_files, filenames):
+            if "iterate_yml" not in cfg_file:
+                logging.warning(f"Iteration analysis for File: {filename} ... SKIP")
+                continue
+            logging.info(f"Iteration analysis for File: {filename} ... START")
+            filename_copy = self.get_filename_copy(filename)
+            self.make_copy_per_iterative_guideline(filename, filename_copy)
+            cfg["Analysis"]["input_files"]["iterate"].append(filename_copy)
 
-                    iterate_cfg = cfg_files[0]["iterate_yml"].copy()
-                    iterative_yml = self.get_iterative_yaml(iterate_cfg, filename_copy)
+            iterate_cfg = cfg_file["iterate_yml"].copy()
+            iterative_yml = self.get_iterative_yaml(iterate_cfg, filename_copy)
 
-                    self.save_iterative_file(filename_copy, iterative_yml)
-                    logging.info(
-                        f"Iteration analysis for File: {filename} ... COMPLETE"
-                    )
-                else:
-                    logging.info(f"Iteration analysis for File: {filename} ... SKIP")
-            else:
-                logging.error(f"File {filename_copy} not found ... FAIL")
+            self.save_iterative_file(filename_copy, iterative_yml)
+            self.iterative_filenames[-1]["source_filename"] = filename
+            logging.info(f"Iteration analysis for File: {filename} ... COMPLETE")
 
     def make_copy_per_iterative_guideline(self, filename, filename_copy):
         shutil.copyfile(filename, filename_copy)
-        logging.error(f"File copy for: {filename} ... PASS")
+        logging.info(f"File copy for: {filename} ... PASS")
 
     def get_filename_copy(self, filename):
         filename_components = self.get_filename_components(filename)
@@ -138,7 +154,7 @@ class OrcaflexIterativeRuns:
     def get_filename_components(self, filename):
         file_ext = filename.split(".")[-1]
         file_base = filename.replace(f".{file_ext}", "")
-        file_base_orcaflex = file_base.split("\\")[-1]
+        file_base_orcaflex = re.split(r"[\\/]", file_base)[-1]
         file_base_orcaflex = file_base_orcaflex + "." + file_ext
         filepath = os.path.split(filename)[0]
         filename_components = {
@@ -150,12 +166,10 @@ class OrcaflexIterativeRuns:
         return filename_components
 
     def run_iterative_simulations(self):
-        for i in range(0, len(self.iterative_filenames)):
-            iterative_filename = self.iterative_filenames[i]
+        for iterative_filename in self.iterative_filenames:
             filename_with_ext = iterative_filename["iterative_filename_with_ext"]
-            filename_save_data = self.cfg["Analysis"]["input_files"]["with_ext"][i]
-            file_ext = filename_save_data.split(".")[-1]
-            filename_save_simulation = filename_save_data.replace(file_ext, "sim")
+            filename_save_data = iterative_filename["source_filename"]
+            filename_save_simulation = os.path.splitext(filename_save_data)[0] + ".sim"
             logging.info(f"Running iterative file: {filename_with_ext}")
 
             model = OrcFxAPI.Model()

@@ -36,12 +36,22 @@ def _lock_in_pair(left, right):
     return left, right
 
 
+def _band_direction(vr_min: float, vr_max: float) -> str:
+    """Direction whose ``LOCK_IN_RANGES`` band equals [vr_min, vr_max]."""
+    for key in ("cross_flow", "in_line"):
+        if (vr_min, vr_max) == LOCK_IN_RANGES[key]:
+            return key.replace("_", "-")
+    return "unspecified (caller band)"
+
+
 class VIVScreening:
     """
-    VIV susceptibility screening per design codes.
+    VIV susceptibility screening against one reduced-velocity band.
 
-    Implements reduced velocity criteria and lock-in detection
-    per DNV-RP-C205, DNV-RP-F105, and API RP 2A.
+    The verdict compares V_r against one lock-in band, default [4, 8],
+    which is the cross-flow band of ``LOCK_IN_RANGES``. The in-line band is
+    not checked, so a "safe" status does not clear in-line lock-in.
+    ``design_code`` is recorded only; it does not select the band.
     """
 
     def __init__(
@@ -54,7 +64,8 @@ class VIVScreening:
 
         Args:
             fluid: Fluid properties
-            design_code: Design code for criteria
+            design_code: Recorded design code; it does not change the
+                lock-in band or the direction checked
         """
         self.fluid = fluid or FluidProperties()
         self.design_code = design_code
@@ -198,7 +209,11 @@ class VIVScreening:
         vr_max: float = 8.0
     ) -> VIVScreeningResult:
         """
-        Screen tubular member for VIV susceptibility.
+        Screen tubular member against one lock-in band (cross-flow by default).
+
+        Only the band [vr_min, vr_max] is checked; ``details['direction']``
+        names the ``LOCK_IN_RANGES`` direction it matches. With the default
+        band, in-line lock-in is not screened.
 
         Args:
             member: Tubular member
@@ -261,6 +276,15 @@ class VIVScreening:
                 recommendation = "Monitor VIV - low safety factor"
             else:
                 recommendation = "VIV risk acceptable"
+        if status != "lock-in":
+            # Only one band was checked (#4274 item 8); a clear verdict does
+            # not cover the other direction.
+            direction = _band_direction(vr_min, vr_max)
+            other = {"cross-flow": "in-line", "in-line": "cross-flow"}.get(direction)
+            if other is None:
+                recommendation += f" (caller band [{vr_min}, {vr_max}] only)"
+            else:
+                recommendation += f" ({direction} band only; {other} lock-in not screened)"
 
         return VIVScreeningResult(
             member_name=member.name,
@@ -278,6 +302,7 @@ class VIVScreening:
                 'frequency_ratio': f_s / f_n if f_n > 0 else 0.0,
                 'reynolds_number': shedding_result.reynolds_number,
                 'vr_range': (vr_min, vr_max),
+                'direction': _band_direction(vr_min, vr_max),
                 'lock_in_margin': margin
             }
         )
@@ -319,32 +344,86 @@ class VIVScreening:
         member: TubularMember,
         current_profile: CurrentProfile,
         mode: int = 1,
-        use_max_current: bool = True
+        use_max_current: bool = True,
+        vr_min: float = 4.0,
+        vr_max: float = 8.0,
     ) -> VIVScreeningResult:
         """
-        Screen member with current profile (uses maximum current).
+        Screen a member over the whole depth range of a current profile.
 
-        Args:
-            member: Tubular member
-            current_profile: Current velocity profile
-            mode: Mode number
-            use_max_current: Use maximum current from profile
+        The member spans depths 0 to ``member.length``. With
+        ``use_max_current=True`` (default) every attained current speed is
+        screened against the band [vr_min, vr_max] (#4274 item 7):
 
-        Returns:
-            VIVScreeningResult using representative current
+        * if any depth reaches the band, the result is lock-in at a speed
+          inside the band and ``details['current_profile_screen']`` lists the
+          depth intervals that lie in it;
+        * otherwise the attained speed nearest to the band governs.
+
+        The profile is evaluated exactly between its breakpoints (member ends,
+        custom knots, and the power-law surface point, which is screened
+        separately from the positive-depth power law).
+
+        ``use_max_current=False`` screens one RMS speed over 20 equally spaced
+        depths; that speed is a representative value and does not establish
+        that no depth reaches the band.
+
+        Raises:
+            ValueError: The profile is invalid over the member (non-finite or
+                negative speeds, unordered custom depths, negative power-law
+                exponent) or the member fails the tension stability check.
         """
-        # Get current velocities along length
-        depths = np.linspace(0, member.length, 20)
-        velocities = [current_profile.velocity_at_depth(d) for d in depths]
+        if not use_max_current:
+            depths = np.linspace(0, member.length, 20)
+            velocities = np.array([current_profile.velocity_at_depth(d) for d in depths])
+            _require_valid_speeds(velocities)
+            return self.screen_member(
+                member, float(np.sqrt(np.mean(velocities**2))), mode=mode,
+                vr_min=vr_min, vr_max=vr_max,
+            )
 
-        # Use maximum (most conservative)
-        if use_max_current:
-            V_max = max(velocities)
-        else:
-            # Use RMS
-            V_max = np.sqrt(np.mean(np.array(velocities)**2))
+        validate_lock_in_inputs(vr_min, vr_min, vr_max)
+        require_positive("Length", member.length)
+        freq_result = self.freq_calc.calculate_natural_frequency(
+            member, mode=mode, include_added_mass=True,
+        )
+        if not self.freq_calc.check_stability(member):
+            raise ValueError("Member fails tension stability; VIV screening requires stable tension")
+        scale = freq_result.frequency * member.outer_diameter
+        require_positive("Velocity scale f_n*D", scale)
+        u_low, u_high = vr_min * scale, vr_max * scale
 
-        return self.screen_member(member, V_max, mode=mode)
+        segments = _profile_segments(current_profile, float(member.length))
+        intervals = []
+        best = None  # (distance to band, speed, depth)
+        lock_in = None  # (speed, depth)
+        for seg in segments:
+            lo, hi = seg.value_range()
+            # Speeds attained on this segment that lie inside the band.
+            a, b = max(lo, u_low), min(hi, u_high)
+            if a < b or (a == b and seg.attains(a)):
+                interval = seg.depths_within(u_low, u_high)
+                intervals.append(interval)
+                if lock_in is None:
+                    speed = 0.5 * (a + b)
+                    lock_in = (speed, seg.depth_of(speed))
+            # Attained speed nearest to the band.
+            for speed in seg.closed_values():
+                distance = max(u_low - speed, speed - u_high, 0.0)
+                if best is None or distance < best[0]:
+                    best = (distance, speed, seg.depth_of(speed))
+
+        speed, depth = lock_in if lock_in is not None else best[1:]
+        result = self.screen_member(member, speed, mode=mode, vr_min=vr_min, vr_max=vr_max)
+        values = [v for seg in segments for v in seg.value_range()]
+        result.details['current_profile_screen'] = {
+            'governing_velocity': speed,
+            'governing_depth': depth,
+            'velocity_range': (min(values), max(values)),
+            'reduced_velocity_range': (min(values) / scale, max(values) / scale),
+            'lock_in_depth_intervals': _merge_intervals(intervals),
+        }
+        return result
 
     def critical_current_velocity(
         self,
@@ -383,3 +462,111 @@ class VIVScreening:
 
         V_crit = vr_target * f_n * D
         return V_crit
+
+
+def _require_valid_speeds(values) -> None:
+    values = np.asarray(values, dtype=float)
+    if not np.all(np.isfinite(values)) or np.any(values < 0):
+        raise ValueError("Current profile velocities must be finite and nonnegative")
+
+
+class _Segment:
+    """Monotone piece of a current profile on depths [z0, z1].
+
+    ``open_start`` marks a piece whose start value is a limit (the positive-
+    depth power law at z -> 0+), which is not attained on the piece.
+    """
+
+    def __init__(self, z0, z1, func, open_start=False, start_value=None):
+        self.z0, self.z1, self.func, self.open_start = z0, z1, func, open_start
+        self.v0 = func(z0) if start_value is None else start_value
+        self.v1 = func(z1)
+        _require_valid_speeds([self.v0, self.v1])
+
+    def value_range(self):
+        return (min(self.v0, self.v1), max(self.v0, self.v1))
+
+    def attains(self, value) -> bool:
+        if self.open_start and value == self.v0 and self.v0 != self.v1:
+            return False
+        lo, hi = self.value_range()
+        return lo <= value <= hi
+
+    def closed_values(self):
+        return [self.v1] if self.open_start else [self.v0, self.v1]
+
+    def depth_of(self, value) -> float:
+        """Depth on the piece where the profile equals ``value`` (bisection)."""
+        if self.v0 == self.v1:
+            return self.z0
+        if value == self.v1:
+            return self.z1
+        if value == self.v0 and not self.open_start:
+            return self.z0
+        rising = self.v1 > self.v0
+        a, b = self.z0, self.z1
+        for _ in range(200):
+            mid = 0.5 * (a + b)
+            if mid in (a, b):
+                break
+            if (self.func(mid) < value) == rising:
+                a = mid
+            else:
+                b = mid
+        return 0.5 * (a + b)
+
+    def depths_within(self, u_low, u_high):
+        """Depth interval on the piece whose speeds lie in [u_low, u_high]."""
+        if self.v0 == self.v1:
+            return (self.z0, self.z1)
+        lo, hi = self.value_range()
+        ends = [self.depth_of(min(max(u, lo), hi)) for u in (u_low, u_high)]
+        return (min(ends), max(ends))
+
+
+def _profile_segments(profile: CurrentProfile, length: float) -> List[_Segment]:
+    """Split the profile on [0, length] into monotone pieces."""
+    from .models import CurrentProfileType
+
+    kind = profile.profile_type
+    if kind == CurrentProfileType.UNIFORM:
+        return [_Segment(0.0, length, lambda z: float(profile.surface_velocity))]
+    if kind == CurrentProfileType.LINEAR:
+        return [_Segment(0.0, length, lambda z: float(profile.velocity_at_depth(z)))]
+    if kind == CurrentProfileType.POWER_LAW:
+        n = profile.power_exponent
+        if not np.isfinite(n) or n < 0:
+            raise ValueError("Power-law exponent must be finite and nonnegative")
+        surface = float(profile.surface_velocity)
+        z_ref = profile.power_law_reference_depth()
+        func = lambda z: surface * (z / z_ref) ** n  # noqa: E731
+        # Below the surface the power law starts from its limit at z -> 0+:
+        # 0 for a positive exponent (not attained), V_surface for n = 0.
+        positive = _Segment(
+            0.0, length, func, open_start=n > 0, start_value=0.0 if n > 0 else surface,
+        )
+        return [_Segment(0.0, 0.0, lambda z: surface), positive]
+    if kind == CurrentProfileType.CUSTOM:
+        if profile.depths is None or profile.velocities is None:
+            raise ValueError("Custom profile requires depths and velocities")
+        depths = np.asarray(profile.depths, dtype=float)
+        speeds = np.asarray(profile.velocities, dtype=float)
+        if depths.ndim != 1 or depths.shape != speeds.shape or depths.size == 0:
+            raise ValueError("Custom profile depths and velocities must be equal-length 1-D lists")
+        if not np.all(np.isfinite(depths)) or np.any(np.diff(depths) <= 0):
+            raise ValueError("Custom profile depths must be finite and strictly increasing")
+        _require_valid_speeds(speeds)
+        knots = [0.0] + [float(z) for z in depths if 0.0 < z < length] + [length]
+        func = lambda z: float(np.interp(z, depths, speeds))  # noqa: E731
+        return [_Segment(a, b, func) for a, b in zip(knots[:-1], knots[1:])]
+    raise ValueError(f"Unknown profile type: {kind}")
+
+
+def _merge_intervals(intervals):
+    merged = []
+    for start, end in sorted(intervals):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged

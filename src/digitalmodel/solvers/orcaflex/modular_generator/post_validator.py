@@ -197,7 +197,7 @@ class PostGenerationValidator:
         warnings: list[ValidationWarning] = []
 
         # Load all generated YAML files
-        files = self._load_all_yaml(output_dir)
+        files = self._load_all_yaml(output_dir, warnings)
 
         if not files:
             warnings.append(
@@ -209,13 +209,15 @@ class PostGenerationValidator:
             )
             return warnings
 
-        return self.validate_data(files)
+        return warnings + self.validate_data(files)
 
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _load_all_yaml(self, output_dir: Path) -> dict[str, Any]:
+    def _load_all_yaml(
+        self, output_dir: Path, findings: list[ValidationWarning]
+    ) -> dict[str, Any]:
         """Load all YAML files in directory.
 
         Scans *output_dir* for ``*.yml`` / ``*.yaml`` files.  If
@@ -224,6 +226,7 @@ class PostGenerationValidator:
 
         Args:
             output_dir: Directory to scan.
+            findings: Receives one error per file that cannot be read.
 
         Returns:
             Dict mapping filename to parsed YAML content (dict).
@@ -248,6 +251,14 @@ class PostGenerationValidator:
                     result[yaml_path.name] = data
             except (yaml.YAMLError, OSError) as exc:
                 logger.warning("Failed to load %s: %s", yaml_path.name, exc)
+                findings.append(
+                    ValidationWarning(
+                        level="error",
+                        category="coherence",
+                        message=f"Cannot read {yaml_path.name}: {exc}",
+                        file=yaml_path.name,
+                    )
+                )
 
         return result
 

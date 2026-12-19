@@ -56,6 +56,7 @@ import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
 
@@ -169,6 +170,14 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
+def needs_history(selected: list[str], root: Path = ROOT) -> bool:
+    """True when a selected test reads evidence at an earlier commit of main.
+
+    The pull request checkout holds two commits; those tests need the history."""
+    return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
+               for path in selected if (root / path).is_file())
+
+
 def read_list(path: Path) -> list[str]:
     """Non-blank, non-comment lines of a text file."""
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -227,6 +236,7 @@ def command_select(args: argparse.Namespace) -> int:
         "extras": ",".join(["test", *[e for e in result["extras"] if e != "test"]]),
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
+        "history": str(needs_history(result["selected"])).lower(),
     })
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
@@ -267,7 +277,8 @@ def command_run(args: argparse.Namespace) -> int:
     if files:
         command = [sys.executable, "-m", "pytest", *files, "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                    "--no-header", "-q", "--tb=line", f"--junitxml={args.junit}", "-o", "junit_family=xunit2"]
-        if args.workers:
+        # Worker start-up (a few seconds) costs more than it saves on a small selection.
+        if args.workers and len(files) > SERIAL_MAX_FILES:
             command += ["-n", args.workers]
         code = subprocess.run(command, cwd=ROOT).returncode
     seconds = round(time.monotonic() - started, 1)

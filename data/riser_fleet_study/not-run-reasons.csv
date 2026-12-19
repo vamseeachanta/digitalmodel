@@ -1,0 +1,34 @@
+tool,status,reason,cases,unique_inputs
+viv_screening,escalate,"rules T1,T2,T3",57597,33192
+riser_database.rig_lookup,missing_input,rig_riser_interface holds generic classes only; no row is joined to a named rig,53480,29280
+riser_fatigue,missing_input,no stress-range histogram: the drilling-riser tools are static,53480,29280
+drilling_riser.operability_atlas,out_of_range,no atlas configuration at this water depth (atlas holds 1500 m and 2000 m),38080,21120
+drilling_riser.drift_off,missing_input,"rig table has no draft_m, displacement_t",27680,16320
+riser_database.config_lookup,missing_input,config_catalog has no reference row of this riser type within 10 % of the depth,5028,2958
+subsea.catenary_riser,not_implemented,"LazyWaveAnalyzer.analyze() is quarantined: it never solved a lazy-wave catenary. It returned hardcoded fractions of water depth (sag = 0.35 x depth, hog = 0.20 ",1710,1560
+drilling_riser.drift_off,missing_input,rig table has no draft_m,1400,840
+riser_configuration_screen,out_of_range,riser_type must be SCR or SLWR,1140,1040
+riser_fatigue,missing_input,no S-N data or layer stress factors for flexible pipe (data/flexible_pipe has no rows),1140,1040
+subsea.catenary_riser,out_of_range,"Unknown material: flexible. Available: ['x65', 'api5l_x65', 'x70', 'api5l_x70']",1140,1040
+drilling_riser.drift_off,missing_input,rig table has no displacement_t,840,560
+riser_fatigue,missing_input,no public motion RAO is held for host type tlp,660,660
+drilling_riser.drift_off,missing_input,"rig table has no beam_m, draft_m, displacement_t",560,280
+riser_fatigue,missing_input,no public motion RAO is held for host type spar,480,480
+viv_screening,escalate,"rules T1,T3",443,248
+drilling_riser.drift_off,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.modal_periods,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.operability_atlas,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.operating_envelope,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.stackup,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.static_response,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.stroke,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.tensioner_capability,missing_input,rig table has no water-depth rating,257,2
+riser_database.rig_lookup,missing_input,rig table has no water-depth rating,257,2
+riser_fatigue,missing_input,rig table has no water-depth rating,257,2
+viv_screening,missing_input,rig table has no water-depth rating,257,2
+flexible_catenary_kernels,missing_input,sanctioned-projects table has no water depth for this host,20,2
+riser_configuration_screen,missing_input,sanctioned-projects table has no water depth for this host,20,2
+riser_database.config_lookup,missing_input,sanctioned-projects table has no water depth for this host,20,2
+riser_fatigue,missing_input,sanctioned-projects table has no water depth for this host,20,2
+subsea.catenary_riser,missing_input,sanctioned-projects table has no water depth for this host,20,2
+viv_screening,missing_input,sanctioned-projects table has no water depth for this host,20,2

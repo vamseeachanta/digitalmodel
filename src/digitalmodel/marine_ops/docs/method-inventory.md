@@ -64,7 +64,7 @@ source comparison. Formal registration of missing families remains open.
 | `envelope_numerics.py` | 8 |
 | `failure_sequence.py` | 5 |
 | `jackup_failure_sequence.py` | 16 |
-| `jackup_inputs.py` | 6 |
+| `jackup_inputs.py` | 8 |
 | `jackup_screening.py` | 6 |
 | `operation_envelope.py` | 15 |
 | `preload_sequence.py` | 7 |
@@ -103,21 +103,23 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_failure_sequence.py` | `_check_state` | 146 | jack-up failure screening | helper | not mapped |
 | `jackup_failure_sequence.py` | `punch_consequence` | 155 | jack-up failure screening | independent | not mapped |
 | `jackup_failure_sequence.py` | `screen_jackup` | 216 | jack-up failure screening | independent | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.ballast` | 257 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.path` | 260 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.compression` | 273 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.holding` | 276 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.leg_moment` | 279 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.chord_demand` | 283 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.brace_demand` | 290 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.add` | 298 | jack-up failure screening | helper | not mapped |
-| `jackup_failure_sequence.py` | `screen_jackup.triggered` | 343 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.ballast` | 265 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.path` | 268 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.compression` | 285 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.holding` | 288 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.leg_moment` | 291 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.chord_demand` | 295 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.brace_demand` | 302 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.add` | 310 | jack-up failure screening | helper | not mapped |
+| `jackup_failure_sequence.py` | `screen_jackup.triggered` | 355 | jack-up failure screening | helper | not mapped |
 | `jackup_inputs.py` | `frozen_inputs` | 19 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `observation_summary` | 30 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `query_public_inputs` | 63 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `gumbel_return_levels` | 95 | input evidence and extremes | independent | not mapped |
-| `jackup_inputs.py` | `frozen_environment` | 130 | input evidence and extremes | helper | not mapped |
-| `jackup_inputs.py` | `frozen_environment.ExtractClient.stream_lines` | 152 | input evidence and extremes | helper | not mapped |
+| `jackup_inputs.py` | `_replayed_annual_maxima` | 130 | input evidence and extremes | helper | not mapped |
+| `jackup_inputs.py` | `_replayed_annual_maxima.ExtractClient.stream_lines` | 149 | input evidence and extremes | helper | not mapped |
+| `jackup_inputs.py` | `frozen_annual_maxima` | 175 | input evidence and extremes | helper | not mapped |
+| `jackup_inputs.py` | `frozen_environment` | 192 | input evidence and extremes | helper | not mapped |
 | `jackup_screening.py` | `_signed_finite` | 22 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.admissible` | 39 | static jack-up equilibrium | helper | not mapped |
 | `jackup_screening.py` | `StaticScreen.failing_checks` | 44 | static jack-up equilibrium | helper | not mapped |

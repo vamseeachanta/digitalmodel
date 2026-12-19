@@ -98,7 +98,10 @@ def run_parametric_sweep(
     rao_db = RAODatabase()
     results: list[SweepResultEntry] = []
 
-    for variation_id, profile in space.generate_profiles(catalog):
+    # generate_profiles yields one profile per combination, in the same order.
+    for hull_params, (variation_id, profile) in zip(
+        space.combinations(), space.generate_profiles(catalog),
+    ):
         t0 = time.monotonic()
         logger.info(
             "Processing %s (L=%.1f B=%.1f T=%.1f)",
@@ -130,13 +133,6 @@ def run_parametric_sweep(
         depth_class = classify_depth(config.water_depth, profile.draft)
 
         # 7. Build result entry
-        hull_params = {
-            k: v for combo in [space.fixed_params]
-            for k, v in combo.items()
-        }
-        # Extract hull params from variation_id
-        hull_params = _extract_hull_params(variation_id, space)
-
         entry = SweepResultEntry(
             variation_id=variation_id,
             hull_params=hull_params,
@@ -262,27 +258,6 @@ def _profile_to_body_config(profile: object, gdf_path: Path) -> object:
         dofs=DOF.all_dofs(),
         center_of_mass=(profile.length_bp / 2.0, 0.0, -profile.draft / 2.0),
     )
-
-
-def _extract_hull_params(
-    variation_id: str, space: object,
-) -> dict[str, float]:
-    """Extract hull parameter dict for a variation by iterating combinations.
-
-    Falls back to parsing the variation_id string if iteration is impractical.
-    """
-    # Parse from variation_id: format is "base__key1=val1_key2=val2"
-    params: dict[str, float] = {}
-    if "__" in variation_id:
-        suffix = variation_id.split("__", 1)[1]
-        for part in suffix.split("_"):
-            if "=" in part:
-                key, val_str = part.split("=", 1)
-                try:
-                    params[key] = float(val_str)
-                except ValueError:
-                    pass
-    return params
 
 
 def _to_rao_db_entry(

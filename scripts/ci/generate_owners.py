@@ -33,7 +33,9 @@ from __future__ import annotations
 import argparse
 import ast
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 import difflib
+import os
 from pathlib import Path
 import re
 import sys
@@ -108,11 +110,41 @@ def module_level(tree: ast.AST):
             pending.extend(ast.iter_child_nodes(node))
 
 
+# Parsed import sets, keyed by (path, package, load_only). generate() fills it in
+# parallel first; parsing every file one by one took about 10 s per PR gate run.
+_PARSED: dict[tuple[Path, str | None, bool], tuple[set[str], set[str]]] = {}
+
+
+def _parse_task(task: tuple[Path, str | None, bool]) -> tuple[set[str], set[str]]:
+    return _imported_names(*task)
+
+
+def prefetch(tasks: list[tuple[Path, str | None, bool]]) -> None:
+    """Parse many files at once over the available cores; results go to _PARSED."""
+    tasks = [task for task in dict.fromkeys(tasks) if task not in _PARSED]
+    workers = min(len(tasks) // 200 + 1, os.cpu_count() or 1)
+    if workers > 1:
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                _PARSED.update(zip(tasks, pool.map(_parse_task, tasks, chunksize=64)))
+            return
+        except (OSError, RuntimeError):
+            pass  # No process pool on this platform: parse lazily instead.
+
+
 def imported_names(path: Path, package: str | None, load_only: bool = False) -> tuple[set[str], set[str]]:
     """Absolute dotted names a file imports, and module-looking names in its strings.
 
     With ``load_only``, imports inside functions are left out: they run when the
     function is called, not when the module is imported."""
+    key = (path, package, load_only)
+    if key not in _PARSED:
+        _PARSED[key] = _imported_names(path, package, load_only)
+    names, strings = _PARSED[key]
+    return set(names), set(strings)
+
+
+def _imported_names(path: Path, package: str | None, load_only: bool = False) -> tuple[set[str], set[str]]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
@@ -189,6 +221,11 @@ def shard_tests(root: Path) -> dict[str, tuple[list[str], list[str]]]:
 def generate(root: Path = ROOT) -> str:
     modules = module_files(root)
     module_units = {name: unit_of(path.relative_to(root).as_posix()) for name, path in modules.items()}
+    tasks = [(path, name if path.name == "__init__.py" else name.rpartition(".")[0], True)
+             for name, path in modules.items()]
+    tasks += [(path, ".".join(path.relative_to(root).with_suffix("").parts[:-1]), False)
+              for path in sorted((root / "tests").rglob("*.py"))]
+    prefetch(tasks)
     graph: dict[str, set[str]] = {}
     for name, path in modules.items():
         package = name if path.name == "__init__.py" else name.rpartition(".")[0]

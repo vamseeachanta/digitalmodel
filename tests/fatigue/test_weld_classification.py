@@ -70,8 +70,46 @@ class TestWeldClassification:
         """Unknown description should still return a result."""
         detail = WeldDetail(description="Some unusual geometry")
         result = classify_weld_detail(detail)
-        assert result.dnv_class  # not empty
-        assert result.confidence in ("high", "medium", "low")
+        assert result.dnv_class == "D"
+        assert result.confidence == "low"
+        assert result.dnv_table == ""
+
+    @pytest.mark.parametrize("description", ["", "plate", "Some unusual geometry"])
+    def test_no_evidence_is_never_base_material(self, description):
+        result = classify_weld_detail(WeldDetail(description=description))
+        assert (result.dnv_class, result.confidence) == ("D", "low")
+
+    @pytest.mark.parametrize(("description", "expected"), [
+        ("T-joint between plates", "F"),
+        ("Tee joint", "F"),
+        ("CHS brace to chord", "T"),
+        ("Tubular T-joint brace-to-chord", "T"),
+        ("cruciform plate joint", "F"),
+        ("cope hole in plate", "E"),
+        ("bracket on plate", "F1"),
+        ("Butt weld with backing strip", "F"),
+        ("Butt-joint with no backing strip", "D"),
+        ("Butt weld at cope hole", "E"),
+        ("Partial penetration butt weld", "W3"),
+        ("Partial penetration fillet weld", "W3"),
+        ("Rolled plate", "B1"),
+        ("Plain plate, no welds", "B1"),
+        ("Rolled plate with welded bracket", "F1"),
+    ])
+    def test_description_only(self, description, expected):
+        assert classify_weld_detail(WeldDetail(description=description)).dnv_class == expected
+
+    def test_backing_strip_overrides_a_better_butt_class(self):
+        detail = WeldDetail(
+            description="Full penetration butt weld on permanent backing strip",
+            joint_type="butt", ground_flush=True, inspected=True,
+        )
+        assert classify_weld_detail(detail).dnv_class == "F"
+
+    def test_partial_penetration_butt_is_root_failure(self):
+        result = classify_weld_detail(WeldDetail(joint_type="butt", full_penetration=False))
+        assert result.dnv_class == "W3"
+        assert "backing" not in result.notes
 
 
 class TestDetailCategoryListing:
@@ -91,3 +129,56 @@ class TestDetailCategoryListing:
     def test_list_has_at_least_14_categories(self):
         cats = list_dnv_detail_categories()
         assert len(cats) >= 14
+
+
+# ── Longitudinal attachment length (#4922) ─────────────────────────────────
+def _gusset(**kwargs):
+    return WeldDetail(
+        description="longitudinal attachment, fillet welded gusset",
+        joint_type="attachment",
+        transverse_load=False,
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    "length, cls",
+    [(50, "E"), (50.1, "F"), (120, "F"), (120.1, "F1"), (300, "F1"), (300.1, "G")],
+)
+def test_attachment_length_sets_the_class(length, cls):
+    result = classify_weld_detail(_gusset(attachment_length_mm=length))
+    assert result.dnv_class == cls
+    assert result.confidence == "high"
+    assert (result.bs_class == "E") is (cls == "E")
+
+
+def test_missing_attachment_length_is_flagged():
+    result = classify_weld_detail(_gusset())
+    assert result.dnv_class == "E"
+    assert result.confidence == "low"
+    assert "length not given" in result.notes
+
+
+def test_length_does_not_change_other_details():
+    base = dict(description="butt weld", joint_type="butt")
+    assert classify_weld_detail(
+        WeldDetail(**base, attachment_length_mm=400)
+    ) == classify_weld_detail(WeldDetail(**base))
+
+
+@pytest.mark.parametrize("length", [0, -1, float("nan"), float("inf")])
+def test_invalid_attachment_length_is_rejected(length):
+    with pytest.raises(ValueError):
+        _gusset(attachment_length_mm=length)
+
+
+def test_connection_assessment_forwards_the_length():
+    from digitalmodel.structural.structural_analysis.connection_scf import (
+        assess_connection,
+    )
+
+    result = assess_connection(
+        "non-load carrying attachment", 50.0, 1.2,
+        joint_type="attachment", transverse_load=False, attachment_length_mm=400,
+    )
+    assert result.sn_class == "G"

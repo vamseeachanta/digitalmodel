@@ -490,7 +490,7 @@ Table 11. All implementation-map rows of the sole counted family, in map order; 
 | [2764](https://github.com/vamseeachanta/digitalmodel/issues/2764) | Durable issued input/output digest manifest beyond C07 tests |
 | [2765](https://github.com/vamseeachanta/digitalmodel/issues/2765) | Independent physical benchmarks beyond analytical hand anchors |
 | [2766](https://github.com/vamseeachanta/digitalmodel/issues/2766) | Canonical family-map reconciliation |
-| [2767](https://github.com/vamseeachanta/digitalmodel/issues/2767) | Review responsibilities, shared lesson and clearance index |
+| [2767](https://github.com/vamseeachanta/digitalmodel/issues/2767) | Review responsibilities, shared lesson and clearance index; the issue is closed as completed and `docs/registry/pipelay-review-clearance.json` exists, with every role assignment still `NOT_EVALUATED` |
 | [1817](https://github.com/vamseeachanta/digitalmodel/issues/1817) | Exact standard edition/clause and standards-output provenance qualification; S-lay expected failure |
 | [2431](https://github.com/vamseeachanta/digitalmodel/issues/2431) | Native installation stages, dynamics and issued-report qualification |
 

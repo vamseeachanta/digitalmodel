@@ -60,6 +60,30 @@ def _multibody_spec() -> DiffractionSpec:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("mode", ["single", "modular"])
+@pytest.mark.parametrize("high_precision", [False, True])
+def test_explicit_period_precision_is_opt_in(tmp_path, mode, high_precision):
+    """Ordinary output keeps four decimals; paired output can retain precision."""
+    from digitalmodel.hydrodynamics.diffraction.orcawave_backend import (
+        OrcaWaveBackend,
+    )
+
+    spec = _ship_spec()
+    periods = [7.5157719, 5.00004, 5.00001]
+    spec.frequencies = spec.frequencies.model_validate(
+        {"input_type": "period", "values": periods}
+    )
+    # Exercise the default constructor as well as the explicit precision option.
+    backend = OrcaWaveBackend(high_precision=True) if high_precision else OrcaWaveBackend()
+    path = getattr(backend, f"generate_{mode}")(spec, tmp_path)
+    expected = sorted(periods) if high_precision else [5.0, 5.0, 7.5158]
+    assert _load_orcawave_yml(path)["PeriodOrFrequency"] == expected
+    if mode == "modular":
+        assert _load_orcawave_yml(tmp_path / "05_frequencies.yml")[
+            "PeriodOrFrequency"
+        ] == expected
+
+
 class TestOrcaWaveBackendSingleMode:
     """Test single .yml file generation from DiffractionSpec."""
 
@@ -795,6 +819,27 @@ class TestControlSurfaceEmission:
         # Enabling the quadratic load control surface is now consistent with
         # a control surface actually defined on the body.
         assert path_dict["QuadraticLoadControlSurface"] is True
+
+    def test_auto_control_surface_include_free_surface_false_emits_no(
+        self, tmp_path: Path
+    ):
+        """#4640: an explicit False reaches the deck; unset stays Yes (above)."""
+        spec = self._spec_with_cs(
+            {
+                "type": "auto",
+                "panel_size": 0.5,
+                "separation": 0.3,
+                "include_free_surface": False,
+            }
+        )
+        body = self._body(spec, tmp_path)
+        assert body["BodyControlSurfaceIncludeFreeSurface"] is False
+        deck = next(tmp_path.glob("*.yml")).read_text()
+        assert "BodyControlSurfaceIncludeFreeSurface: No" in deck
+
+    def test_omitted_type_mesh_file_emits_mesh_surface(self, tmp_path: Path):
+        body = self._body(self._spec_with_cs({"mesh_file": "cs.gdf"}), tmp_path)
+        assert body["BodyControlSurfaceType"] == "Defined by mesh file"
 
 
 # ---------------------------------------------------------------------------

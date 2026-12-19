@@ -6,7 +6,7 @@ This implementation adds parallel processing capabilities to the OrcaFlex post-p
 ## Implementation Summary
 
 ### Files Modified
-- `src/digitalmodel/modules/orcaflex/opp.py` - Main implementation file
+- `src/digitalmodel/solvers/orcaflex/opp.py` - Main implementation file
 
 ### Files Created
 - `.ai/specs/modules/parallel_processing_opp.md` - User story and detailed plan

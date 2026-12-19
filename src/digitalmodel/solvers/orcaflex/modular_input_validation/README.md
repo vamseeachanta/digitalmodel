@@ -195,7 +195,7 @@ See `docs/domains/orcaflex/modular_input_validation_example.py` for comprehensiv
 
 ## Extending the Framework
 
-This validation framework serves as a reference implementation. See `docs/VALIDATION_FRAMEWORK_BEST_PRACTICES.md` for guidance on adapting this pattern to other asset categories:
+This validation framework serves as a reference implementation. See `docs/domains/testing/VALIDATION_FRAMEWORK_BEST_PRACTICES.md` for guidance on adapting this pattern to other asset categories:
 
 - AQWA hydrodynamic analysis
 - Fatigue analysis

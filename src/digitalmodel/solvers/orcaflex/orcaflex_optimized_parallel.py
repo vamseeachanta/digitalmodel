@@ -117,10 +117,13 @@ class OrcaFlexOptimizedParallelAnalysis:
             
             # Check if OrcFxAPI is available
             if not ORCAFLEX_AVAILABLE:
-                # Mock mode for testing
-                time.sleep(0.1)  # Simulate processing
-                result['status'] = 'mock_success'
-                result['output_files'] = ['mock_output.sim']
+                # Issue #2521: an unavailable interface cannot complete a solve,
+                # and a file that was never written is never reported.
+                raise RuntimeError(
+                    'OrcFxAPI is unavailable; native analysis cannot run. '
+                    'Use orcaflex_optimized_parallel_v2 with mock_mode=True '
+                    'for regression artifacts.'
+                )
             else:
                 # Create model
                 model = OrcFxAPI.Model()
@@ -301,7 +304,7 @@ class OrcaFlexOptimizedParallelAnalysis:
         total_duration = (end_time - start_time).total_seconds()
         
         # Calculate summary statistics
-        successful = sum(1 for r in results if r.get('status') in ['success', 'mock_success'])
+        successful = sum(1 for r in results if r.get('status') == 'success')
         failed = sum(1 for r in results if r.get('status') in ['failed', 'exception'])
         
         # Calculate performance metrics

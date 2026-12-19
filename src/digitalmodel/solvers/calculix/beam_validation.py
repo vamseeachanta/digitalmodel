@@ -60,15 +60,15 @@ def validate_beam_sections(elements, element_sets, sections, *,
             raise ValueError(
                 f"{context} requires a beam-only set; found exported type(s): {found}"
             )
-        if shape == "CIRC" and exported != {"B32"}:
+        if shape == "CIRC" and not exported <= {"B32", "B32R"}:
             raise ValueError(
-                f"{context} requires B32; found exported type(s): {found}. "
+                f"{context} requires B32 or B32R; found exported type(s): {found}. "
                 "Issue #1676 policy follows recorded CalculiX v2.21 CIRC/B31 rejection; "
                 "writer documentation baseline is 2.22"
             )
         if shape == "PIPE" and exported != {"B32R"}:
             raise ValueError(
-                f"{context} requires B32R, unsupported by this writer; "
-                f"found exported type(s): {found}. Issue #1676 policy follows the "
+                f"{context} requires B32R; found exported type(s): {found}. "
+                "Use quadratic beams with quadratic_beam_type='B32R'. Issue #1676 policy follows the "
                 "approved review's inference from CalculiX 2.22 section 6.3"
             )

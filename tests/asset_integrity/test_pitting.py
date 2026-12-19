@@ -331,7 +331,10 @@ class TestCoordinatorPitting:
         res = assess_component(_component(), _grid(pits=EIGHT_PITS),
                                force_type="PITTING")
         assert res.assessment_type == "PITTING"
-        assert res.verdict in ("ACCEPT", "MONITOR", "RE_RATE", "REPAIR", "REPLACE")
+        # Nonuniform pit depths: the mean-wall equivalent LTA is not
+        # established, so the coordinator escalates (#3279 A19).
+        assert res.verdict == "ESCALATE"
+        assert "pitting.nonuniform_depth" in res.applicability.flags
         assert 0.0 < res.rsf <= 1.0
         assert res.level2["assessment_type"] == "PITTING"
         assert "equivalent local thin area" in res.level2["assessment_basis"]
@@ -406,9 +409,13 @@ class TestRealFixtureIntegration:
         assert "equivalent local thin area" in res.level2["assessment_basis"]
         # REGRESSION-ANCHOR: at 500 psi the code t_min is small, so the
         # equivalent-LTA thickness ratio caps and the RSF is unity; both
-        # Level 1 screens pass.
+        # Level 1 screens pass.  The scan's pit depths are nonuniform, so the
+        # favourable equivalent-LTA verdict is withheld (#3279 A19).
         assert res.rsf == pytest.approx(1.0, abs=1e-9)
-        assert res.verdict == "ACCEPT"
+        assert res.level2["equivalent_lta_verdict"] == "ACCEPT"
+        assert res.level2["verdict"] == "NOT_EVALUATED"
+        assert "pitting.nonuniform_depth" in res.applicability.flags
+        assert res.verdict == "ESCALATE"
         assert res.level1["pitting_screen"]["verdict"] == "ACCEPT"
         assert res.details["pitting_characterization"]["pit_count"] == 11
 

@@ -713,6 +713,7 @@ tests = [
   "tests/unit/hydrodynamics/test_aqg_diffraction.py",
   "tests/unit/hydrodynamics/test_g4_acceptance.py",
   "tests/unit/hydrodynamics/test_planing_hull.py",
+  "tests/unit/hydrodynamics/test_planing_hull_cfd_benchmark.py",
   "tests/unit/hydrodynamics/test_planing_hull_hydrostatics.py",
   "tests/unit/hydrodynamics/test_rao_analysis.py",
   "tests/unit/hydrodynamics/test_rectangular_drag_elements.py",
@@ -4917,6 +4918,7 @@ tests = [
   "tests/unit/hydrodynamics/test_aqg_diffraction.py",
   "tests/unit/hydrodynamics/test_g4_acceptance.py",
   "tests/unit/hydrodynamics/test_planing_hull.py",
+  "tests/unit/hydrodynamics/test_planing_hull_cfd_benchmark.py",
   "tests/unit/hydrodynamics/test_planing_hull_hydrostatics.py",
   "tests/unit/hydrodynamics/test_rao_analysis.py",
   "tests/unit/hydrodynamics/test_vessel_roll_reduction.py",
@@ -5239,6 +5241,7 @@ tests = [
   "tests/unit/hydrodynamics/test_aqg_diffraction.py",
   "tests/unit/hydrodynamics/test_g4_acceptance.py",
   "tests/unit/hydrodynamics/test_planing_hull.py",
+  "tests/unit/hydrodynamics/test_planing_hull_cfd_benchmark.py",
   "tests/unit/hydrodynamics/test_planing_hull_hydrostatics.py",
   "tests/unit/hydrodynamics/test_rao_analysis.py",
   "tests/unit/hydrodynamics/test_vessel_roll_reduction.py",
@@ -5363,6 +5366,7 @@ tests = [
 [sources."src/digitalmodel/hydrodynamics/planing_hull/"]
 tests = [
   "tests/unit/hydrodynamics/test_planing_hull.py",
+  "tests/unit/hydrodynamics/test_planing_hull_cfd_benchmark.py",
   "tests/unit/hydrodynamics/test_planing_hull_hydrostatics.py",
 ]
 

@@ -237,8 +237,8 @@ def riser_modal_periods(model, n_modes: int = 5, *, line_name: str = "Riser",
                 xm, other = (r, q) if r["share_x"] >= q["share_x"] else (q, r)
                 out.append({**xm, "classification": "transverse (degenerate x/y pair)",
                             "paired_mode_number": other["mode_number"]})
-            i += 2
-            continue
+                i += 2
+                continue
         if r["share_x"] > 0.5:
             out.append({**r, "classification": "transverse x"})
         i += 1

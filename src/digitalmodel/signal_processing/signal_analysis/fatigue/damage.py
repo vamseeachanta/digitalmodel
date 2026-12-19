@@ -4,10 +4,14 @@ Fatigue damage calculation module
 Implements various fatigue damage accumulation methods and S-N curve models.
 """
 
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
+
+from .curves import resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +56,31 @@ class FatigueDamageCalculator:
             Damage results including total damage and life fraction
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
+        if not cycles_df.empty:
+            original_ranges = cycles_df['range']
+            if (
+                pd.api.types.is_datetime64_any_dtype(original_ranges.dtype)
+                or pd.api.types.is_timedelta64_dtype(original_ranges.dtype)
+                or any(isinstance(value, (date, timedelta, np.datetime64, np.timedelta64))
+                       for value in original_ranges)
+            ):
+                raise ValueError("A counted cycle has a datetime or timedelta stress range")
+            if original_ranges.isna().any():
+                raise ValueError("A counted cycle has a missing or invalid stress range")
+            try:
+                ranges = pd.to_numeric(original_ranges, errors="raise")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("A counted cycle needs a numeric stress range") from exc
+            if not np.isfinite(ranges.to_numpy(dtype=float)).all():
+                raise ValueError("A counted cycle needs a finite stress range")
+            cycles_df = cycles_df.assign(range=ranges)
+        if sn_curve.get('curve_id') == 'BS7608:C:air':
+            # The catalogue ID selects the curve type; only a conflicting type is an error.
+            sn_curve = {'type': 'bilinear', **sn_curve}
+            if sn_curve['type'] != 'bilinear':
+                raise ValueError("BS7608:C:air requires a bilinear curve type")
+        if sn_curve.get('type') == 'bilinear':
+            sn_curve = resolve_bilinear_parameters(sn_curve)
         
         # Apply mean stress correction if specified
         if mean_stress_correction:
@@ -216,7 +245,13 @@ class FatigueDamageCalculator:
         """
         curve_type = sn_curve.get('type', 'power_law')
         
-        if curve_type == 'power_law':
+        if sn_curve.get('curve_id') == 'BS7608:C:air':
+            from .curves import SNCurve
+
+            params = {key: value for key, value in sn_curve.items() if key != "type"}
+            N = SNCurve(sn_curve.get("type", "bilinear"), **params).get_allowable_cycles(stress_range)
+
+        elif curve_type == 'power_law':
             # N = A * S^(-m)
             A = sn_curve.get('A', 1e12)
             m = sn_curve.get('m', 3.0)
@@ -351,25 +386,32 @@ class FatigueDamageCalculator:
         return cycles_to_failure
     
     def calculate_equivalent_stress(self, cycles_df: pd.DataFrame,
-                                   reference_cycles: float = 2e6) -> float:
+                                   reference_cycles: float = 2e6,
+                                   m: float = 3.0) -> float:
         """
         Calculate equivalent constant amplitude stress
-        
+
+        S_eq = (sum(n_i * S_i**m) / reference_cycles) ** (1/m), the Miner
+        equivalence for a single-slope S-N curve N = A * S**(-m). It does not
+        apply to a curve with a knee or fatigue limit.
+
         Parameters
         ----------
         cycles_df : pd.DataFrame
             Rainflow cycles
         reference_cycles : float
             Reference number of cycles
-            
+        m : float, default=3.0
+            S-N curve slope; pass the slope used for the damage calculation.
+
         Returns
         -------
         float
             Equivalent stress range
         """
-        # Using inverse power law
-        m = 3.0  # Default slope
-        
+        if m <= 0:
+            raise ValueError(f"S-N slope m must be positive, got {m}")
+
         numerator = 0
         denominator = 0
         

@@ -73,6 +73,7 @@ def test_jacket_platform_cp_design():
         "dnv-rp-b401 2011 Table 10-1",
         "dnv-rp-b401 2011 Table 10-2",
         "dnv-rp-b401 2011 Sec. 6.3 (buried surfaces)",
+        "dnv-rp-b401 2011 Table 10-6",
     ]
     assert result.edition == "2010"
     assert result.standard == "DNV-RP-B401 (October 2010)"
@@ -123,11 +124,11 @@ def test_review_appendix_a2_full_b401_design_loop():
     r_eq = sqrt(200 / (pi * 2 * 2750)) = 0.1076 m;
     R_a = 0.30 / (2 pi 2.0) * (ln(8 / 0.1076) - 1) = 0.0790 ohm;
     I_a = 0.25 / 0.0790 = 3.16 A; N_initial = ceil(1600 / 3.16) = 506.
-    Final (anode consumed to u = 0.90: remaining mass 20 kg, same length):
-    r_f = sqrt(20 / (pi * 2 * 2750)) = 0.03402 m (L >= 4 r_f, long form);
-    R_f = 0.30 / (2 pi 2.0) * (ln(8 / 0.03402) - 1) = 0.10648 ohm;
-    I_f = 0.25 / 0.10648 = 2.348 A; N_final = ceil(1040 / 2.348) = 443.
-    N = max(487, 506, 443) = 506, governing case "initial".
+    Final (anode consumed to u = 0.90: remaining mass 20 kg, 1.8 m per §7.9.4):
+    r_f = sqrt(20 / (pi * 1.8 * 2750)) = 0.03586 m (L >= 4 r_f, long form);
+    R_f = 0.30 / (2 pi 1.8) * (ln(7.2 / 0.03586) - 1) = 0.114118 ohm;
+    I_f = 0.25 / 0.114118 = 2.1907 A; N_final = ceil(1040 / 2.1907) = 475.
+    N = max(487, 506, 475) = 506, governing case "initial".
     """
     zones = [
         StructuralZone(
@@ -156,13 +157,13 @@ def test_review_appendix_a2_full_b401_design_loop():
     assert result.number_of_anodes_initial == math.ceil(1600.0 / (0.25 / 0.07899))
 
     # Final case computed from the depleted geometry in the test itself.
-    r_final = kernel.equivalent_radius_from_mass((1.0 - 0.90) * 200.0, 2.0, 2750.0)
-    assert r_final == pytest.approx(0.03402, abs=1e-5)
-    assert 2.0 >= 4.0 * r_final
-    R_final = kernel.long_slender_standoff(0.30, 2.0, r_final)
-    assert R_final == pytest.approx(0.10648, abs=1e-5)
+    r_final = kernel.equivalent_radius_from_mass((1.0 - 0.90) * 200.0, 1.8, 2750.0)
+    assert r_final == pytest.approx(0.03586, abs=1e-5)
+    assert 1.8 >= 4.0 * r_final
+    R_final = kernel.long_slender_standoff(0.30, 1.8, r_final)
+    assert R_final == pytest.approx(0.114118, abs=1e-5)
     n_final = math.ceil(1040.0 / (0.25 / R_final))
-    assert n_final == 443
+    assert n_final == 475
     assert result.anode_resistance_final_ohm == pytest.approx(R_final, rel=1e-9)
     assert result.number_of_anodes_final == n_final
 
@@ -180,16 +181,16 @@ def test_review_appendix_a2_full_b401_design_loop():
         utilization_factor=0.90,
         seawater_resistivity_ohm_m=0.30,
     )
-    assert (loop.number_of_anodes_mass, loop.number_of_anodes_initial, loop.number_of_anodes_final) == (487, 506, 443)
+    assert (loop.number_of_anodes_mass, loop.number_of_anodes_initial, loop.number_of_anodes_final) == (487, 506, 475)
     assert loop.governing_case == "initial"
 
 
 def test_final_case_governs_when_final_demand_dominates():
     """A structure whose final demand exceeds the depleted output governs on 'final'.
 
-    Same anodes as A2 (I_f = 2.348 A depleted) with initial 1000 A,
+    Same anodes as A2 (I_f = 2.1907 A depleted) with initial 1000 A,
     mean 500 A over 5 yr (M = 12 167 kg, N_mass = 61), final 1040 A:
-    N_initial = ceil(1000 / 3.165) = 316, N_final = ceil(1040 / 2.348) = 443.
+    N_initial = ceil(1000 / 3.165) = 316, N_final = ceil(1040 / 2.1907) = 475.
     """
     loop = standoff_anode_design_loop(
         total_mass_kg=12166.7,
@@ -202,8 +203,8 @@ def test_final_case_governs_when_final_demand_dominates():
     )
     assert loop.number_of_anodes_mass == 61
     assert loop.number_of_anodes_initial == 316
-    assert loop.number_of_anodes_final == 443
-    assert loop.number_of_anodes == 443
+    assert loop.number_of_anodes_final == 475
+    assert loop.number_of_anodes == 475
     assert loop.governing_case == "final"
 
 
@@ -304,7 +305,7 @@ def test_zone_details_carry_provenance():
     row = result.zone_details[0]
     assert row["mean_current_density_A_m2"] == 0.0
     assert row["citations"] == []
-    assert result.citations == []
+    assert result.citations == ["dnv-rp-b401 2011 Table 10-6"]
     assert result.total_mean_current_A == 0.0
 
 
@@ -405,6 +406,74 @@ def test_retrofit_assessment_depleted():
     assert result.is_retrofit_needed
     assert result.additional_anodes_needed > 0
     assert "URGENT" in result.recommendation
+    assert result.potential_status == "FAIL"
+
+
+# Issue #4276 item 41: 1,000 kg installed, 1 A mean, 5 of 25 years elapsed.
+# Consumed 1 x 5 x 8760 / 2000 = 21.9 kg; usable 900 - 21.9 = 878.1 kg;
+# remaining life 878.1 x 2000 / 8760 = 200.48 years, so no anode is needed.
+_RETROFIT_MASS_OK = dict(
+    original_anode_mass_kg=1000.0,
+    elapsed_years=5.0,
+    design_life_years=25.0,
+    mean_current_A=1.0,
+)
+
+
+def test_retrofit_omitted_potential_is_not_evaluated():
+    """No measured potential: no -0.850 V is assumed and no PASS is issued."""
+    result = retrofit_assessment(**_RETROFIT_MASS_OK)
+    assert result.remaining_anode_life_years == pytest.approx(200.48, abs=0.01)
+    assert result.additional_anodes_needed == 0
+    assert result.potential_status == "NOT_EVALUATED"
+    assert not result.is_retrofit_needed
+    assert "Potential not evaluated" in result.recommendation
+    assert "CP system adequate" not in result.recommendation
+
+
+@pytest.mark.parametrize("potential", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("installed_mass_kg", [1000.0, 10.0])
+def test_retrofit_nonfinite_potential_preserves_mass_assessment(potential, installed_mass_kg):
+    inputs = {**_RETROFIT_MASS_OK, "original_anode_mass_kg": installed_mass_kg}
+    result = retrofit_assessment(**inputs, measured_potential_V=potential)
+    assert result.potential_status == "NOT_EVALUATED"
+    assert result == retrofit_assessment(**inputs)
+    assert result.is_retrofit_needed == (installed_mass_kg == 10.0)
+
+
+def test_retrofit_failed_potential_with_sufficient_mass_is_not_a_zero_anode_install():
+    """-0.700 V against -0.800 V with ample mass: report the potential failure,
+    not 'Install 0 retrofit anodes (0 kg)'."""
+    result = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.700)
+    assert result.potential_status == "FAIL"
+    assert result.is_retrofit_needed
+    assert result.additional_anodes_needed == 0
+    assert "URGENT" in result.recommendation
+    assert "Install 0" not in result.recommendation
+    assert "not resolved by additional anode mass" in result.recommendation
+
+
+def test_retrofit_failed_numpy_potential_matches_python_float():
+    """A numpy.float64 potential yields numpy.bool_ from the comparison; the
+    -0.700 V failure shall still flag the retrofit, as for a Python float."""
+    import numpy as np
+
+    expected = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.700)
+    result = retrofit_assessment(
+        **_RETROFIT_MASS_OK, measured_potential_V=np.float64(-0.700)
+    )
+    assert result.potential_status == "FAIL"
+    assert result.is_retrofit_needed is True
+    assert "URGENT" in result.recommendation
+    assert "CP system adequate" not in result.recommendation
+    assert result.model_dump() == expected.model_dump()
+
+
+def test_retrofit_measured_passing_potential():
+    result = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.900)
+    assert result.potential_status == "PASS"
+    assert not result.is_retrofit_needed
+    assert result.recommendation.startswith("CP system adequate.")
 
 
 def test_depth_band_helper_is_used_for_submerged():

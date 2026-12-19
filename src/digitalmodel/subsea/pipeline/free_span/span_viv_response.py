@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 
 from .models import PipeSpanInput
+from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
 
 class SpanVIVAmplitude:
@@ -58,6 +59,8 @@ class SpanVIVAmplitude:
     # ------------------------------------------------------------------
 
     def _Ur(self, fn: float) -> float:
+        SpanNaturalFrequency(self._inp).require_axial_stability()
+        _validate_finite("fn", fn, strictly_positive=True)
         wave_v = self._inp.wave_velocity_ms
         total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
         return total_v / (fn * self._inp.od_m)

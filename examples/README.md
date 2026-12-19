@@ -219,7 +219,7 @@ pip install -r examples/requirements.txt
 
 - **OrcaFlex:** For OrcaFlex model generation
   - Requires OrcaFlex license
-  - See `docs/CALM_BUOY_PROJECT_WORKFLOW.md`
+  - See `docs/domains/mooring/CALM_BUOY_PROJECT_WORKFLOW.md`
 
 ---
 
@@ -295,7 +295,7 @@ python examples/domains/api_standards/apistd2rd_demo.py \
 
 ### Module-Specific
 
-- **CALM Buoy:** `docs/CALM_BUOY_PROJECT_WORKFLOW.md`
+- **CALM Buoy:** `docs/domains/mooring/CALM_BUOY_PROJECT_WORKFLOW.md`
 - **FPSO:** `README_fpso_analysis.md`
 - **Tutorials:** `modules/tutorials/README.md`
 

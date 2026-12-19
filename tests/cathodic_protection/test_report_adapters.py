@@ -220,7 +220,7 @@ def test_anode_bank_report_preserves_unequal_sides_and_names_both_lengths() -> N
     figures = [b for s in spec.sections for b in s.blocks if isinstance(b, FigureBlock)]
     assert len(figures) == 2
     table = _tables(spec)["Protected length and far-end potential"]
-    assert "F103 Eq. (20) length" in table.columns
+    assert "Isolated-bank protected length" in table.columns
     assert "Fixed-load extension length" in table.columns
     assert len(table.rows) == 2
 
@@ -290,7 +290,9 @@ def test_jacket_spec_layout_and_fail_status() -> None:
     assert len(status) == 1
     assert status[0].status == "FAIL"
     assert status[0].governing_case == "final"
-    assert "N_final=173" in status[0].detail
+    # Jacket fixture, DNV-RP-B401 (2010) 7.9.4 end of life (recomputed by hand):
+    # R_f = 0.162322 ohm, I_f = 1.5401 A, N_final = ceil(208 / 1.5401) = 136 (was 173).
+    assert "N_final=136" in status[0].detail
 
     assert [(s.code_id, s.edition, s.provenance) for s in spec.standards] == [
         ("DNV-RP-B401", "May 2021", "verified-2021-tables")
@@ -329,15 +331,15 @@ def test_jacket_tables_carry_the_route_numbers() -> None:
     counts = dict(row[:2] for row in tables["Anode mass and count"].rows)
     assert counts["Anodes by mass (N_mass)"] == 55
     assert counts["Anodes by initial current output (N_initial)"] == 13
-    assert counts["Anodes by final current output (N_final)"] == 173
-    assert counts["Recommended anode count"] == 173
+    assert counts["Anodes by final current output (N_final)"] == 136
+    assert counts["Recommended anode count"] == 136
 
     ri = tables["Anode resistance and current output, 55 anodes, fresh vs depleted"]
     assert [row[0] for row in ri.rows] == [
         "Initial (fresh anode)",
         "Final (depleted anode)",
     ]
-    assert ri.rows[0][2] == 0.16148 and ri.rows[1][2] == 0.20677
+    assert ri.rows[0][2] == 0.16148 and ri.rows[1][2] == 0.162322
     assert ri.rows[0][-1] is True and ri.rows[1][-1] is False
 
     checks = dict(tables["Adequacy checks"].rows)
@@ -365,7 +367,7 @@ def test_jacket_demand_curve_follows_a_plus_bt() -> None:
     assert all(y == 0 for y in traces["atmospheric"]["y"])
     bars = next(f for f in spec.figure_blocks() if f.figure_id == FIG_ANODE_COUNTS)
     assert bars.plotly is not None
-    assert bars.plotly["data"][0]["y"] == [55, 13, 173, 173]
+    assert bars.plotly["data"][0]["y"] == [55, 13, 136, 136]
 
 
 def test_yaml_document_control_is_used_when_present() -> None:
@@ -895,6 +897,41 @@ def test_measured_failure_options_recheck_each_density_based_quantity() -> None:
         assert phrase in text
 
 
+@pytest.mark.parametrize("stored_zero", [False, True], ids=["absent", "legacy-zero"])
+def test_measured_failure_options_without_connected_loads(stored_zero) -> None:
+    """Published zone sources alone retain density-based verification options."""
+    cfg = _run("published_jacket_84m")
+    structure = cfg["inputs"]["structure"]
+    structure["connected_current_allowances"] = []
+    cfg = run_cathodic_protection(cfg)
+    assert cfg["results"]["input_sources"]
+    assert "connected_current_allowance_A" not in cfg["results"]
+    if stored_zero:
+        cfg["results"]["connected_current_allowance_A"] = 0.0
+
+    tables = _tables(anode_design_report(cfg))
+    design = dict(
+        (row[0], row[1])
+        for row in tables["Increase at design: demand and recheck"].rows
+    )
+    basis = structure["verification_evidence"]["higher_density_basis"]["zones"]
+    for phase in ("initial", "mean", "final"):
+        expected = sum(
+            zone["area_m2"]
+            * basis.get(zone["zone"], zone["effective_current_density_A_m2"])[phase]
+            for zone in structure["zones"]
+        )
+        assert float(design[f"{phase.capitalize()} demand"]) == pytest.approx(
+            expected, abs=0.0005
+        )
+    assert design["Published outputs recheck"] == "PASS"
+    retrofit = dict(
+        (row[0], row[1])
+        for row in tables["Retrofit: lower-zone addition and recheck"].rows
+    )
+    assert retrofit["Published outputs all-check recheck"] == "PASS"
+
+
 def test_option_errors_do_not_stop_verification_report(monkeypatch) -> None:
     """A failed advice recheck preserves the report with one missing-data line."""
     from digitalmodel.cathodic_protection import report_adapters as adapters
@@ -1026,8 +1063,11 @@ def test_all_option_counts_capacities_and_mass_values_match_independent_arithmet
     design = [3077.561, 1647.088, 2086.69]
     zone = [15737*(.14-.12),15737*(.07-.06),15737*(.09-.08)]
     radius = math.sqrt(323.4/(math.pi*2.02*2750))
-    model = [.25/(.22/(2*math.pi*2.02)*(math.log(4*2.02/r)-1))
-             for r in [radius,radius*math.sqrt(1-.9)]]
+    # End of life, DNV-RP-B401 (2010) 7.9.4: length 0.9 x 2.02 = 1.818 m,
+    # cylinder of the remaining 0.1 x 323.4 kg.
+    final_radius = math.sqrt(.1*323.4/(math.pi*1.818*2750))
+    model = [.25/(.22/(2*math.pi*size)*(math.log(4*size/r)-1))
+             for size, r in [(2.02, radius), (1.818, final_radius)]]
     for title, demands, hours, retrofit in [
         ("Increase at design: demand and recheck", design,25*8760,False),
         ("Retrofit: lower-zone addition and recheck",zone,(25-518/365)*8760,True),
@@ -1094,8 +1134,9 @@ def test_option_model_capacities_use_unrounded_resistance_outputs() -> None:
 
     cfg = _run("published_jacket_84m")
     radius = math.sqrt(323.4/(math.pi*2.02*2750))
-    outputs = [.25/(.22/(2*math.pi*2.02)*(math.log(4*2.02/r)-1))
-               for r in [radius,radius*math.sqrt(1-.9)]]
+    final_radius = math.sqrt(.1*323.4/(math.pi*1.818*2750))  # B401 (2010) 7.9.4
+    outputs = [.25/(.22/(2*math.pi*size)*(math.log(4*size/r)-1))
+               for size, r in [(2.02, radius), (1.818, final_radius)]]
     tables = _tables(anode_design_report(cfg))
     for title,suffix in [("Increase at design: demand and recheck"," count"),
                          ("Retrofit: lower-zone addition and recheck"," all-check count")]:

@@ -25,7 +25,7 @@ Config schema (YAML basename ``hull_girder_screening``)::
         tanks:                        # more DistributedWeight blocks
           - {name: WBT1, weight_t: 500.0, x_start_m: 10.0, x_end_m: 25.0,
              lcg_m: 17.0}             # lcg_m optional (default mid-extent)
-        point_weights:
+        point_weights:                # declare all three groups; [] = no load
           - {name: crane, weight_t: 50.0, x_m: 60.0, extent_m: 4.0}
       buoyancy:
         method: box                   # box | hydrostatics_table | direct
@@ -41,19 +41,20 @@ Config schema (YAML basename ``hull_girder_screening``)::
         shear_force:                  # still-water (harbour) allowables
           x_m: [0.0, 25.0, 50.0, 75.0, 100.0]
           positive_t: [800.0, 3000.0, 3000.0, 3000.0, 800.0]
-          negative_t: [800.0, 3000.0, 3000.0, 3000.0, 800.0]  # optional
+          negative_t: [800.0, 3000.0, 3000.0, 3000.0, 800.0]
+          # or symmetric: true, when one limit applies to both signs
         bending_moment:
           x_m: [0.0, 50.0, 100.0]
           hogging_t_m: [20000.0, 80000.0, 20000.0]
-          sagging_t_m: [20000.0, 70000.0, 20000.0]            # optional
+          sagging_t_m: [20000.0, 70000.0, 20000.0]
         total_shear_force:            # seagoing (sw + wave) allowables;
           x_m: [0.0, 50.0, 100.0]     # requires the wave_loads block
           positive_t: [2000.0, 5000.0, 2000.0]
-          negative_t: [2000.0, 5000.0, 2000.0]                # optional
+          negative_t: [2000.0, 5000.0, 2000.0]
         total_bending_moment:
           x_m: [0.0, 50.0, 100.0]
           hogging_t_m: [40000.0, 160000.0, 40000.0]
-          sagging_t_m: [40000.0, 150000.0, 40000.0]           # optional
+          sagging_t_m: [40000.0, 150000.0, 40000.0]
       wave_loads:                     # optional; IACS UR S11 rule wave BM/SF
         beam_m: 20.0                  # envelopes (screening; loading manual
         block_coefficient: 0.9        # governs). Cb floored at 0.6 per S11.
@@ -65,7 +66,7 @@ Config schema (YAML basename ``hull_girder_screening``)::
         yield_mpa: 235.0              # or allowable via IACS 175/k
         approved_sm: {deck_m3: 5.5, keel_m3: 6.1, source: "loading manual"}
         # or scantlings:
-        #   depth_m: 8.0
+        #   depth_m: 8.0              # required: deck height above the keel
         #   elements:
         #     - {name: deck, breadth_m: 20.0, thickness_m: 0.02, z_m: 7.99}
         #     - {name: side_p, height_m: 8.0, thickness_m: 0.012, z_m: 4.0}
@@ -84,6 +85,16 @@ are the still-water (harbour) limits and gate the still-water SF/BM alone;
 the ``total_*`` allowables are the seagoing permissible values from the
 approved loading manual and gate ``|still-water + S11 wave|`` per sign.
 
+``screening_status`` is ``pass``, ``fail`` or ``not_evaluated``, with the
+grounds in ``status_reasons``. The whole hull is assessed: every station and
+allowable knot. ``frames`` only selects the rows that are reported. A failed
+check always gives ``fail``. Otherwise the result is ``not_evaluated`` when a
+needed input is missing: an undeclared load group, a still-water SF or BM
+allowable, a total allowable when ``wave_loads`` is set, an allowable curve
+that stops short of the hull ends, the keel section modulus, or a rule length
+outside 90-500 m. The section-modulus check is optional; ``demand_scope`` says
+whether the screened demand includes waves.
+
 Sign convention: x from the aft end; BM > 0 = hogging, BM < 0 = sagging.
 Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 """
@@ -91,6 +102,7 @@ Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -107,6 +119,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     PointWeight,
     SectionElement,
     WaveLoads,
+    assessment_grid,
     build_weight_curve,
     buoyancy_box,
     buoyancy_direct,
@@ -117,6 +130,9 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     still_water_sf_bm,
     total_utilization_at_frames,
     utilization_at_frames,
+)
+from digitalmodel.naval_architecture.hull_girder_strength import (
+    wave_length_applicable,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -136,7 +152,7 @@ def router(cfg: dict) -> dict:
         raise ValueError("hull_girder_screening n_stations must be >= 11")
     x = np.linspace(0.0, length, n_stations)
 
-    distributed, points = _weights(settings)
+    distributed, points, open_items = _weights(settings)
     w_per_m = build_weight_curve(x, distributed, points)
 
     b_per_m, equilibrium = _buoyancy(settings, x, w_per_m)
@@ -165,6 +181,11 @@ def router(cfg: dict) -> dict:
     utilization = utilization_at_frames(
         result, frames, allowable_sf, allowable_bm, utilization_limit=limit
     )
+    # The status is set on the whole hull; ``frames`` only selects table rows.
+    envelope = utilization_at_frames(
+        result, assessment_grid(result, allowable_sf, allowable_bm),
+        allowable_sf, allowable_bm, utilization_limit=limit,
+    )
 
     wave = _wave_loads(settings, x, length)
     if wave is None and (allowable_sf_total or allowable_bm_total):
@@ -180,13 +201,36 @@ def router(cfg: dict) -> dict:
         if wave is not None
         else []
     )
-
-    sm_screens, sm_properties = _section_modulus(settings, result, wave)
-
-    status = _screening_status(result, utilization, total_utilization, sm_screens)
-    summary = _summary(
-        result, utilization, total_utilization, wave, sm_screens, status, limit
+    total_envelope = (
+        total_utilization_at_frames(
+            result, wave,
+            assessment_grid(result, allowable_sf_total, allowable_bm_total),
+            allowable_sf_total, allowable_bm_total, utilization_limit=limit,
+        )
+        if wave is not None
+        else []
     )
+
+    sm_screens, sm_properties, sm_open = _section_modulus(settings, result, wave)
+
+    required = {"shear_force": allowable_sf, "bending_moment": allowable_bm}
+    if wave is not None:
+        required["total_shear_force"] = allowable_sf_total
+        required["total_bending_moment"] = allowable_bm_total
+        if not wave.length_applicable:
+            open_items.append(f"wave_loads: {wave.applicability_note}")
+    open_items += [*_allowable_gaps(required, length), *sm_open]
+
+    governing = {
+        "shear_utilization": _peak(envelope, "shear_utilization"),
+        "bending_utilization": _peak(envelope, "bending_utilization"),
+        "total_shear_utilization": _peak(total_envelope, "shear_utilization"),
+        "total_bending_utilization": _peak(total_envelope, "bending_utilization"),
+    }
+    status, reasons = _screening_status(
+        result, governing, sm_screens, open_items, limit
+    )
+    summary = _summary(result, governing, wave, sm_screens, status, reasons, limit)
 
     stations_rows = [
         {
@@ -236,6 +280,7 @@ def router(cfg: dict) -> dict:
         "n_stations": n_stations,
         "equilibrium": result.equilibrium,
         **summary,
+        "status_reasons": reasons,
         "stations": stations_rows,
         "utilization": utilization_rows,
         "total_utilization": total_utilization_rows,
@@ -269,10 +314,27 @@ def router(cfg: dict) -> dict:
 # --------------------------------------------------------------------------- #
 # Input parsing
 # --------------------------------------------------------------------------- #
-def _weights(settings: dict) -> tuple[list[DistributedWeight], list[PointWeight]]:
+_LOAD_GROUPS = ("lightship", "tanks", "point_weights")
+
+
+def _weights(
+    settings: dict,
+) -> tuple[list[DistributedWeight], list[PointWeight], list[str]]:
+    """Parsed loads, plus a reason for each load group that was not declared."""
     raw = settings.get("weights")
     if not isinstance(raw, dict):
         raise ValueError("hull_girder_screening weights mapping is required")
+    unknown = sorted(set(raw) - set(_LOAD_GROUPS))
+    if unknown:
+        raise ValueError(
+            f"hull_girder_screening weights has unknown groups {unknown}; use "
+            f"{', '.join(_LOAD_GROUPS)}"
+        )
+    undeclared = [
+        f"weights.{group} is not declared; give its loads, or [] for none"
+        for group in _LOAD_GROUPS
+        if raw.get(group) is None
+    ]
     distributed: list[DistributedWeight] = []
     for group in ("lightship", "tanks"):
         for item in raw.get(group) or []:
@@ -296,7 +358,7 @@ def _weights(settings: dict) -> tuple[list[DistributedWeight], list[PointWeight]
     ]
     if not distributed and not points:
         raise ValueError("hull_girder_screening weights are empty")
-    return distributed, points
+    return distributed, points, undeclared
 
 
 def _buoyancy(
@@ -322,7 +384,11 @@ def _buoyancy(
             )
             for s in stations_raw
         ]
-        rho = float(settings.get("water_density_t_m3", RHO_SEAWATER_T_M3))
+        rho = (
+            RHO_SEAWATER_T_M3
+            if settings.get("water_density_t_m3") is None
+            else _positive_float(settings, "water_density_t_m3")
+        )
         return buoyancy_hydrostatics_table(x, w_per_m, stations, rho)
     if method == "direct":
         return buoyancy_direct(
@@ -344,13 +410,49 @@ def _allowable(
         return None
     if not isinstance(raw, dict):
         raise ValueError(f"hull_girder_screening allowables.{key} must be a mapping")
-    x_m = tuple(float(v) for v in raw.get("x_m") or [])
-    positive = tuple(float(v) for v in raw.get(positive_key) or [])
-    negative_raw = raw.get(negative_key)
-    negative = (
-        positive if negative_raw is None else tuple(float(v) for v in negative_raw)
+    symmetric = raw.get("symmetric", False)
+    if type(symmetric) is not bool:
+        raise ValueError(
+            f"hull_girder_screening allowables.{key}.symmetric must be true or false"
+        )
+    sides = {
+        name: tuple(float(v) for v in raw[name])
+        for name in (positive_key, negative_key)
+        if raw.get(name) is not None
+    }
+    if symmetric and len(sides) == 2:
+        raise ValueError(
+            f"hull_girder_screening allowables.{key}: symmetric applies only when "
+            f"one of {positive_key} and {negative_key} is given"
+        )
+    missing = [name for name in (positive_key, negative_key) if name not in sides]
+    if missing and not (symmetric and sides):
+        raise ValueError(
+            f"hull_girder_screening allowables.{key}.{missing[0]} is required; set "
+            "symmetric: true if the source gives one limit for both signs"
+        )
+    given = next(iter(sides.values()))
+    return AllowableCurve(
+        x_m=tuple(float(v) for v in raw.get("x_m") or []),
+        positive=sides.get(positive_key, given),
+        negative=sides.get(negative_key, given),
     )
-    return AllowableCurve(x_m=x_m, positive=positive, negative=negative)
+
+
+def _allowable_gaps(
+    required: dict[str, AllowableCurve | None], length: float
+) -> list[str]:
+    """Reasons the required allowables do not cover the hull."""
+    reasons = []
+    for key, curve in required.items():
+        if curve is None:
+            reasons.append(f"allowables.{key} is not supplied")
+        elif curve.x_m[0] > 1e-9 or curve.x_m[-1] < length - 1e-9:
+            reasons.append(
+                f"allowables.{key} covers {curve.x_m[0]:g} to {curve.x_m[-1]:g} m "
+                f"of the hull, 0 to {length:g} m"
+            )
+    return reasons
 
 
 def _frames(
@@ -389,10 +491,11 @@ def _wave_loads(settings: dict, x, length: float) -> WaveLoads | None:
 
 def _section_modulus(
     settings: dict, result, wave: WaveLoads | None = None
-) -> tuple[list, dict]:
+) -> tuple[list, dict, list[str]]:
+    """Section screens and properties, plus reasons the check is incomplete."""
     raw = settings.get("section_modulus")
     if raw is None:
-        return [], {}
+        return [], {}, []
     if not isinstance(raw, dict):
         raise ValueError("hull_girder_screening section_modulus must be a mapping")
     yield_mpa = _positive_float(raw, "yield_mpa", "section_modulus.yield_mpa")
@@ -409,7 +512,7 @@ def _section_modulus(
         sm_keel = (
             None
             if approved.get("keel_m3") is None
-            else float(approved["keel_m3"])
+            else _positive_float(approved, "keel_m3", "approved_sm.keel_m3")
         )
         source = f"approved: {approved.get('source', 'unspecified')}"
     else:
@@ -428,6 +531,11 @@ def _section_modulus(
     # The SM screen's own wave block wins; otherwise reuse the S11 inputs
     # from the top-level wave_loads block so they are supplied only once.
     wave_cfg = raw.get("wave")
+    if wave_cfg is not None and not wave_cfg:
+        raise ValueError(
+            "hull_girder_screening section_modulus.wave must not be empty; omit "
+            "it to reuse wave_loads"
+        )
     if wave_cfg is None and wave is not None:
         wave_cfg = {
             "length_m": wave.length_m,
@@ -437,12 +545,36 @@ def _section_modulus(
     screens = section_modulus_screen(
         result, sm_deck, sm_keel, yield_mpa, source, wave=wave_cfg
     )
-    return screens, properties
+    open_items = []
+    if sm_keel is None:
+        open_items.append(
+            "section_modulus.approved_sm.keel_m3 is not supplied; only the deck "
+            "was checked"
+        )
+    if raw.get("wave") is not None:  # a reused wave_loads is reported by the router
+        rule_length = float(wave_cfg.get("length_m", result.x_m[-1]))
+        if not wave_length_applicable(rule_length):
+            open_items.append(
+                f"section_modulus wave moment: L = {rule_length:g} m is outside "
+                "the IACS UR S11 range (90-500 m)"
+            )
+    return screens, properties, open_items
 
 
 def _element(item: dict) -> SectionElement:
     name = str(item.get("name", "element"))
     z_m = float(item["z_m"])
+    supplied = [
+        key for key in ("area_m2", "breadth_m", "height_m")
+        if item.get(key) is not None
+    ]
+    if len(supplied) > 1 or (
+        supplied == ["area_m2"] and item.get("thickness_m") is not None
+    ):
+        raise ValueError(
+            f"section element {name!r} must use one geometry: area_m2, "
+            "breadth_m x thickness_m or height_m x thickness_m"
+        )
     if item.get("area_m2") is not None:
         return SectionElement(
             name=name, z_m=z_m, area_m2=float(item["area_m2"]),
@@ -464,31 +596,44 @@ def _element(item: dict) -> SectionElement:
 # --------------------------------------------------------------------------- #
 # Status / summary
 # --------------------------------------------------------------------------- #
-def _screening_status(result, utilization, total_utilization, sm_screens) -> str:
+def _peak(rows, field: str) -> tuple[float, float] | None:
+    """Largest utilisation over ``rows`` and its position, ``(value, x_m)``."""
+    values = [(getattr(row, field), row.x_m) for row in rows]
+    return max((v for v in values if v[0] is not None), default=None)
+
+
+def _screening_status(
+    result, governing, sm_screens, open_items, limit
+) -> tuple[str, list[str]]:
+    """Overall status and its reasons: fail, then not_evaluated, then pass."""
+    failures = []
     if not result.closure_ok:
-        return "fail"
-    if any(row.status == "fail" for row in utilization):
-        return "fail"
-    if any(row.status == "fail" for row in total_utilization):
-        return "fail"
-    if any(not screen.check.passes for screen in sm_screens):
-        return "fail"
-    return "pass"
+        failures.append(
+            "weight and buoyancy do not balance within closure_tolerance"
+        )
+    for name, peak in governing.items():
+        if peak is not None and not peak[0] <= limit:
+            label = name.replace("_", " ")
+            failures.append(
+                f"{label} {peak[0]:.3f} at x = {peak[1]:g} m exceeds {limit:g}"
+            )
+    failures += [
+        f"section modulus: {s.location} stress in {s.condition} exceeds the "
+        f"permissible stress (utilization {s.check.utilization:.3f})"
+        for s in sm_screens
+        if not s.check.passes
+    ]
+    if failures:
+        return "fail", failures + open_items
+    return ("not_evaluated", list(open_items)) if open_items else ("pass", [])
 
 
 def _summary(
-    result, utilization, total_utilization, wave, sm_screens, status, limit
+    result, governing, wave, sm_screens, status, reasons, limit
 ) -> dict[str, Any]:
-    sf_utils = [r.shear_utilization for r in utilization if r.shear_utilization is not None]
-    bm_utils = [r.bending_utilization for r in utilization if r.bending_utilization is not None]
-    total_sf_utils = [
-        r.shear_utilization for r in total_utilization
-        if r.shear_utilization is not None
-    ]
-    total_bm_utils = [
-        r.bending_utilization for r in total_utilization
-        if r.bending_utilization is not None
-    ]
+    peaks: dict[str, float | None] = {}
+    for name, peak in governing.items():
+        peaks[f"max_{name}"], peaks[f"x_max_{name}_m"] = peak or (None, None)
     sm_utils = [s.check.utilization for s in sm_screens]
     wave_summary: dict[str, Any] = {}
     if wave is not None:
@@ -516,16 +661,15 @@ def _summary(
         "closure_moment_fraction": result.closure_moment_fraction,
         "closure_ok": result.closure_ok,
         **wave_summary,
-        "max_shear_utilization": max(sf_utils) if sf_utils else None,
-        "max_bending_utilization": max(bm_utils) if bm_utils else None,
-        "max_total_shear_utilization": (
-            max(total_sf_utils) if total_sf_utils else None
-        ),
-        "max_total_bending_utilization": (
-            max(total_bm_utils) if total_bm_utils else None
-        ),
+        **peaks,
         "max_section_modulus_utilization": max(sm_utils) if sm_utils else None,
         "utilization_limit": limit,
+        "demand_scope": (
+            "still water"
+            if wave is None and all(s.wave_kn_m == 0.0 for s in sm_screens)
+            else "still water and S11 wave"
+        ),
+        "status_reasons": "; ".join(reasons),
         "screening_status": status,
     }
 
@@ -539,8 +683,8 @@ def _positive_float(source: dict, name: str, label: str | None = None) -> float:
     if value is None:
         raise ValueError(f"hull_girder_screening {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"hull_girder_screening {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"hull_girder_screening {label} must be finite and positive")
     return value
 
 

@@ -2,8 +2,17 @@
 
 import logging
 
-from digitalmodel.units import Q_
 from assetutilities.common.update_deep import update_deep_dictionary
+
+
+ROUTED_FAMILIES = (
+    "ASME B31",
+    "API STD 2RD-2013",
+    "API RP 1111-2009",
+    "API RP 16Q",
+    "API TR 5C3",
+    "30 CFR Part 250",
+)
 
 
 class MaterialProperties:
@@ -11,92 +20,56 @@ class MaterialProperties:
         self.cfg = cfg
 
     def evaluate_material_properties(self):
-        if self.cfg["Outer_Pipe"] != None:
+        # Check both pipes before setup or mass evaluation can write to cfg.
+        for pipe_flag in ("Outer_Pipe", "Inner_Pipe"):
+            if self.cfg[pipe_flag] is None:
+                continue
+            for condition in self.cfg["Design"]:
+                for codes in condition["Code"]:
+                    self.temperatureDerating({"Code": codes[pipe_flag]})
+
+        if self.cfg["Outer_Pipe"] is not None:
             self.get_material_properties(pipe_flag="Outer_Pipe")
             self.set_up_temperature_derating(pipe_flag="Outer_Pipe")
             self.evaluate_mass_and_weight_properties(pipe_flag="Outer_Pipe")
-        if self.cfg["Inner_Pipe"] != None:
+        if self.cfg["Inner_Pipe"] is not None:
             self.get_material_properties(pipe_flag="Inner_Pipe")
             self.set_up_temperature_derating(pipe_flag="Inner_Pipe")
             self.evaluate_mass_and_weight_properties(pipe_flag="Inner_Pipe")
 
     def set_up_temperature_derating(self, pipe_flag):
-        """Resolve all codes for this pipe before writing any factors."""
-        resolved = []
-        for design in self.cfg["Design"]:
-            for pipe_codes in design["Code"]:
-                code = pipe_codes[pipe_flag]
+        # Resolve all codes for this pipe before changing any load condition.
+        pending = []
+        for condition in self.cfg["Design"]:
+            for codes in condition["Code"]:
+                code = codes[pipe_flag]
                 result = self.temperatureDerating({"Code": code})
-                resolved.append((design, code, result["temperature_derating"]))
+                pending.append((condition, code, result["temperature_derating"]))
 
-        for design, code, factor in resolved:
+        for condition, code, factor in pending:
             update_deep_dictionary(
-                design,
-                {"Material": {"temperature_derating": {pipe_flag: {code: factor}}}},
+                condition, {"Material": {"temperature_derating": {pipe_flag: {code: factor}}}}
             )
             logging.info(
                 "Material: Temperature derate check performed for %s, per code %s",
-                pipe_flag,
-                code,
+                pipe_flag, code,
             )
 
     def temperatureDerating(self, data):
-        """Set a code factor or adjust the supplied material strengths for Other."""
-        if not isinstance(data["Code"], str):
-            raise ValueError(f"Code {data['Code']!r} must be a string")
-
-        if data["Code"] == "Other":
-            if data["temperature"] > 50 and data["temperature"] <= 100:
-                data["S"] = (
-                    data["S"]
-                    - (25 - 0) / (100 - 50) * (data["temperature"] - 50) * Q_(1, 'MPa').to('psi').magnitude
-                )
-                data["U"] = (
-                    data["U"]
-                    - (25 - 0) / (100 - 50) * (data["temperature"] - 50) * Q_(1, 'MPa').to('psi').magnitude
-                )
-            elif data["temperature"] > 100:
-                data["S"] = (
-                    data["S"]
-                    - (25 + (68 - 25) / (200 - 100) * (data["temperature"] - 100))
-                    * Q_(1, 'MPa').to('psi').magnitude
-                )
-                data["U"] = (
-                    data["U"]
-                    - (25 + (68 - 25) / (200 - 100) * (data["temperature"] - 100))
-                    * Q_(1, 'MPa').to('psi').magnitude
-                )
-
-            return data
-        if "ASME" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        if data["Code"] == "ASME B31.8":
-            data["temperature_derating"] = 1
-            return data
-
-        if "API STD 2RD-2013" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        if "API RP 1111-2009" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        if "API RP 16Q" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        if "API TR 5C3" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        if "30 CFR Part 250" in data["Code"]:
-            data["temperature_derating"] = 1
-            return data
-
-        raise ValueError(f"no temperature de-rating route for Code {data['Code']!r}")
+        code = data["Code"]
+        if not isinstance(code, str):
+            raise ValueError(f"Code {code!r} must be a string")
+        if code == "Other":
+            # No replacement curve is established for this selector (#4349).
+            raise NotImplementedError(
+                "temperature de-rating for Code 'Other' is not implemented because the "
+                "former curve has no documented source; see DNV-OS-F101 (October 2013), "
+                "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
+            )
+        if not any(family in code for family in ROUTED_FAMILIES):
+            raise ValueError(f"no temperature de-rating route for Code {code!r}")
+        data["temperature_derating"] = 1
+        return data
 
     def get_material_properties(self, pipe_flag):
         pass

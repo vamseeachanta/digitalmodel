@@ -11,7 +11,7 @@ To describe the EPICs and features in greater detail
 
 ## Campaign Builder
 
- As an SBA owner, I want … assists in builder multiple campaigns for digital marketing – emails, search ads, image ads, video ads etc., 
+ An SBA owner wants … assists in builder multiple campaigns for digital marketing – emails, search ads, image ads, video ads etc., 
  - should be easy built on phone in a few clicks. 
  - Auto define landing pages, as needed, to assess performance improvement
 
@@ -22,7 +22,7 @@ https://www.veuno.com/category/linkedin-ads/
 
 ## Campaign Launcher
 
- As an SBA owner, I want… guides the user in setting appropriate budgets for various campaigns to meet desired objectives, based on CHI? results. 
+ An SBA owner wants… guides the user in setting appropriate budgets for various campaigns to meet desired objectives, based on CHI? results. 
  - Leverages campaigns in campaign builder to launch the campaigns. 
  - AIML tool
 
@@ -33,11 +33,9 @@ https://www.veuno.com/category/linkedin-ads/
 
 ## Dashboard 
 
-As an SBA owner, I want… 
+An SBA owner wants… 
 should guide the user on various results of campaigns launched, 
 - Historic, current & forecast health trending. Example concept chart:
-
-<img src="Global-GHG-emissions-pathways.png" width=500, height=auto/>
 
 ## Website Service
 

@@ -16,7 +16,7 @@ The migration module provides utilities to convert Excel files (.xlsx, .xls) to 
 
 ## Installation
 
-The migration utilities are included in the `digitalmodel.data` module. Required dependencies:
+The migration utilities are included in the `digitalmodel.data_systems.data` module. Required dependencies:
 
 ```bash
 pip install pandas pyarrow openpyxl pyyaml
@@ -30,27 +30,27 @@ pip install pandas pyarrow openpyxl pyyaml
 
 ```bash
 # Convert all Excel files in data/ directory
-python -m digitalmodel.data.migration convert --source data/ --verify
+python -m digitalmodel.data_systems.data convert --source data/ --verify
 
 # Specify output directory
-python -m digitalmodel.data.migration convert --source data/ --output data/parquet/
+python -m digitalmodel.data_systems.data convert --source data/ --output data/parquet/
 
 # Update catalog.yml automatically
-python -m digitalmodel.data.migration convert --source data/ --update-catalog
+python -m digitalmodel.data_systems.data convert --source data/ --update-catalog
 ```
 
 #### Scan for Excel Files
 
 ```bash
 # Find all Excel files
-python -m digitalmodel.data.migration scan --source data/
+python -m digitalmodel.data_systems.data scan --source data/
 ```
 
 #### Rollback Migration
 
 ```bash
 # Undo migration using manifest
-python -m digitalmodel.data.migration rollback --manifest data/parquet/migration_manifest.json
+python -m digitalmodel.data_systems.data rollback --manifest data/parquet/migration_manifest.json
 ```
 
 ### Python API Usage
@@ -58,7 +58,7 @@ python -m digitalmodel.data.migration rollback --manifest data/parquet/migration
 #### Basic Conversion
 
 ```python
-from digitalmodel.data.migration import convert_excel_to_parquet
+from digitalmodel.data_systems.data.migration import convert_excel_to_parquet
 
 # Convert all Excel files in directory
 report = convert_excel_to_parquet(
@@ -82,7 +82,7 @@ print(report)
 #### Convert Single File
 
 ```python
-from digitalmodel.data.migration import ExcelToParquetConverter
+from digitalmodel.data_systems.data.migration import ExcelToParquetConverter
 
 converter = ExcelToParquetConverter(compression="snappy")
 parquet_files = converter.convert_file(
@@ -98,7 +98,7 @@ parquet_files = converter.convert_file(
 #### Data Integrity Validation
 
 ```python
-from digitalmodel.data.migration import validate_data_integrity
+from digitalmodel.data_systems.data.migration import validate_data_integrity
 
 validation = validate_data_integrity(
     excel_file="data/raw/sales_data.xlsx",
@@ -116,7 +116,7 @@ if validation["success"]:
 #### Load Data with Fallback
 
 ```python
-from digitalmodel.data import load_data
+from digitalmodel.data_systems.data import load_data
 
 # Try Parquet first, fallback to Excel
 df = load_data(
@@ -136,7 +136,7 @@ df = load_data(
 #### Rollback Migration
 
 ```python
-from digitalmodel.data.migration import rollback_migration
+from digitalmodel.data_systems.data.migration import rollback_migration
 
 # Undo migration, delete Parquet files, preserve Excel
 rollback_migration(manifest_path="data/parquet/migration_manifest.json")
@@ -298,7 +298,7 @@ Parquet also provides:
 ### Custom Validation
 
 ```python
-from digitalmodel.data.migration import validate_data_integrity
+from digitalmodel.data_systems.data.migration import validate_data_integrity
 import pandas as pd
 
 def custom_validate(excel_file, parquet_file):
@@ -323,7 +323,7 @@ def custom_validate(excel_file, parquet_file):
 ```python
 from pathlib import Path
 from tqdm import tqdm
-from digitalmodel.data.migration import ExcelToParquetConverter
+from digitalmodel.data_systems.data.migration import ExcelToParquetConverter
 
 converter = ExcelToParquetConverter()
 excel_files = list(Path("data").rglob("*.xlsx"))
@@ -340,7 +340,7 @@ for excel_file in tqdm(excel_files, desc="Converting"):
 See module docstrings for detailed API documentation:
 
 ```python
-from digitalmodel.data import migration
+from digitalmodel.data_systems.data import migration
 help(migration)
 ```
 

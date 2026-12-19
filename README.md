@@ -1,24 +1,24 @@
 # digitalmodel
 
-> *Everyday complex engineering — made deterministically simple.*
+digitalmodel is a Python library of offshore, subsea and marine engineering calculations. Each calculation cites the clause of the code or standard it implements, and the same input gives the same output every time.
 
-> digitalmodel is an engineering calculation library: physical-world analysis mapped clause by clause to
-> industry codes and standards, with validation records, durable example workflows
-> (`docs/registry/workflows.yaml` + `examples/workflows/`) and deterministic, standards-traceable reports
-> (same input, same output, every time).
+**Dedicated to Mark Cerkovnik**, Chief Engineer, mentor and inspiration.
 
-Engineering calculation library for offshore, subsea, and marine analysis. Single source of truth from standard clause to validated code.
+## What it holds
 
-**Dedicated to Mark Cerkovnik** -- Chief Engineer, mentor, and inspiration.
+| Item | Value (19 Dec 2026) |
+|---|---|
+| Python source files under `src/digitalmodel/` | 3,045 |
+| Top-level packages under `src/digitalmodel/` | 93 |
+| Command-line entry points (`[project.scripts]` in `pyproject.toml`) | 23 |
+| Standards moved from gap to done in the capability map | 42 of 455 ([CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md)) |
+| Package version | 2.1.0 |
 
-## Why this exists — the engineering ↔ asset circle
+Code docstrings cite the standard clauses, and YAML manifests let CI check them.
 
-`digitalmodel` and `worldenergydata` are two halves of one loop.
+## Where it fits
 
-- **digitalmodel** holds the engineering analysis code: mooring, riser, fitness-for-service, hydrodynamics, structural, tubulars and installation.
-- **worldenergydata** holds public-source field, well and facility data across the life cycle.
-
-Together they close a circle. Engineering designs an asset; it gets built and operated; operations feed back into engineering (inspection, fitness-for-service, fatigue re-assessment); at end of life it is decommissioned — itself an engineering problem — and the outcomes loop back as empirical priors for the next design. The **life-cycle timeline** is the shared spine: `worldenergydata` supplies each stage's real dates and assets, `digitalmodel` supplies each stage's engineering.
+digitalmodel is the engineering half of a pair. [worldenergydata](https://github.com/vamseeachanta/worldenergydata) holds public field, well and facility data across the asset life cycle; digitalmodel holds the analysis for each stage: design, operation (inspection, fitness-for-service, fatigue re-assessment) and decommissioning.
 
 ```mermaid
 flowchart LR
@@ -29,134 +29,25 @@ flowchart LR
   D -->|lessons ground the next design| E
 ```
 
-The same stage-gate timeline is **fractal** — one grammar that reads coherently from a whole region down to a single wellbore stage:
+Published pages: [worldenergydata field life cycle](https://vamseeachanta.github.io/worldenergydata/lifecycle/) and [digitalmodel engineering capabilities](https://vamseeachanta.github.io/digitalmodel/capabilities/).
 
-```mermaid
-flowchart LR
-  R[Region] --> P[Play] --> F["Field<br/>Acquire→Abandon"] --> W["Well<br/>Spud→P&amp;A"] --> S["Stage<br/>drill · complete · workover"]
-```
+## Key modules
 
-And the two repos meet at that timeline — each asset on a field page can show *what is possible via engineering*:
+| Module | Calculations | Standards | Tests |
+|--------|-------------|-----------|-------|
+| structural/fatigue | S-N curves, rainflow counting, spectral fatigue | DNV-RP-C203, API RP 2A, BS 7608 (221 curves, 17 standards) | 1,012 |
+| cathodic_protection | Anode sizing, coating breakdown, current demand | DNV-RP-B401, DNV-RP-F103, API RP 1632, ISO 15589-2, ABS GN Ships | 3,563 |
+| subsea/on_bottom_stability | Pipeline stability on the seabed | DNV-RP-F109 | 287 |
+| structural/analysis | Wall thickness, member capacity | ASME B31.4, DNV-ST-F101, Eurocode 3 | 219 |
+| asset_integrity | Fitness-for-service assessment | API 579 Level 1/2/3, BS 7910 | 3,085 |
+| hydrodynamics | Wave spectra, RAO processing, diffraction | Mapping not complete | 9,184 (8 collection errors) |
+| solvers/orcaflex | OrcaFlex model generation and post-processing | -- | 5,509 (6 collection errors) |
+| power | Generator controls, microgrid EMS, protection relays | IEEE 1547, NFPA 110, IEEE C37.112 | 296 |
+| gis | CRS transforms, spatial queries, multi-format I/O | -- | 198 |
 
-```mermaid
-flowchart LR
-  subgraph DM["digitalmodel — engineering"]
-    direction TB
-    M1["mooring · riser · FFS"]
-    M2["hydrodynamics · structural"]
-    M3["tubulars · installation"]
-  end
-  subgraph WED["worldenergydata — assets &amp; data"]
-    direction TB
-    A1["field &amp; well registers"]
-    A2["facilities · components"]
-    A3["production · decommissioning"]
-  end
-  DM <-->|"life-cycle timeline"| WED
-```
+Tests: `pytest --collect-only` count of the matching `tests/` folder at commit `6f1065a3` (19 Dec 2026). The table is a selection. [docs/STRUCTURE.md](docs/STRUCTURE.md) lists every folder, and [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md) gives the source, tests and docs of every module. [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml) holds the same routing for scripts.
 
-Live: [worldenergydata field life-cycle](https://vamseeachanta.github.io/worldenergydata/lifecycle/) · [digitalmodel engineering capabilities](https://vamseeachanta.github.io/digitalmodel/capabilities/)
-
-This repo is the **engineering** half of that loop — the solvers that size, analyse and re-assess the assets.
-
-## What This Is
-
-A Python package of engineering calculations where every function traces to an international standard. Library-first: importable calculations with CLI convenience wrappers.
-
-- 30 engineering disciplines (structural, subsea, hydrodynamics, cathodic protection, asset integrity, geotechnical, marine ops, and more)
-- 7,355 public functions across 1,077 source files
-- 42 standards fully implemented, 455 in capability map
-- Dual traceability: code docstrings cite standard clauses + YAML manifests for CI validation
-
-## Installation
-
-### System prerequisites
-
-A few transitive dependencies (notably `lxml`) need native compilation when a pre-built wheel is not available for your platform/Python combination. On Ubuntu/Debian, install the build toolchain and XML headers before `pip install`:
-
-```bash
-sudo apt-get install build-essential python3-dev libxml2-dev libxslt1-dev
-```
-
-Other Linux distros / macOS / Windows: install equivalents of those packages or use a pre-built `lxml` wheel. A follow-up issue tracks bumping `lxml` to a version with broader wheel coverage so this step is no longer required for most users.
-
-```bash
-pip install digitalmodel
-```
-
-Requires Python 3.11+. See [pyproject.toml](pyproject.toml) for full dependency list.
-
-### Install from a public checkout
-
-From the repository root, install with public dependencies; no sibling
-repository is required. assetutilities comes from a pinned commit of its public
-GitHub repository (`[tool.uv.sources]`), because the PyPI release 0.1.0 lacks
-`assetutilities.workflow_api`:
-
-```bash
-uv venv --python 3.11
-uv pip install .
-```
-
-Python 3.11 is the reproduction target; the CI matrices cover 3.11 and 3.12.
-The declared minimum is 3.11, not a guarantee of wheels for every newer Python
-version (the current pinned dependency set fails to install on 3.14).
-
-Developers working on both packages can opt into the editable sibling **after**
-installing digitalmodel:
-
-```bash
-uv pip install -e ../assetutilities
-```
-
-This override applies to the current environment. A later `uv sync` will restore
-the pinned public commit selected by the project.
-
-### Reproduce the cathodic-protection edition study
-
-From a public checkout, one command installs digitalmodel in a uv-managed
-environment and runs the newsletter's F103 comparison:
-
-```bash
-uv run --no-project --python 3.11 --with . python examples/cathodic_protection/run_edition_study.py
-```
-
-The script holds the public 1,500 m pipeline inputs fixed and prints and checks
-**9 anodes (2010) versus 34 (2019)**, including mean current and required mass.
-It uses the package's cited tables; no downloaded standards or ecosystem setup
-is required. See the [edition selection and study basis](src/digitalmodel/cathodic_protection/README.md#edition-study)
-for inputs, allowed edition values and defaults. The post-clone skill setup
-below is optional development tooling and is not required for installation or
-this study.
-
-### Post-clone skill pointers
-
-After cloning, run this one-time setup from the repository root. It requires
-Bash, Python 3.11+ and a `workspace-hub` sibling with the
-`.claude/skills/_internal/{guidelines,meta,workflows}` directories:
-
-```bash
-bash scripts/setup-claude-skills.sh
-```
-
-The command creates three relative symlinks under `.claude/skills/` and writes
-`.ecosystem-propagated` with today's local date in `YYYYMMDD` format. All four
-artifacts stay ignored by Git. Reruns retain matching links, repair stale links
-and refresh the marker. Existing real files or directories at pointer paths
-require manual review; setup checks for conflicts before writing any artifact.
-
-For a different checkout layout, pass `--workspace-hub <checkout>`. Preview
-without writing with `--dry-run`; the older `--apply` option remains supported.
-If the shared skills are absent, setup exits with a clone instruction and leaves
-existing artifacts unchanged. No shared checkout is cloned automatically.
-
-The tracked `.codex/skills` and `.gemini/skills` symlinks deliberately address
-the shared skill root. The ignored Claude links address its three internal
-subdirectories and are regenerated locally; their different tracking policies
-are retained. See the [setup guide and worked example](docs/skills/post-clone-setup.md)
-for expected targets, conflict handling and platform limits.
-
-## Quick Start
+## Quick start
 
 ```python
 from digitalmodel.structural.fatigue import sn_curves
@@ -164,91 +55,96 @@ from digitalmodel.subsea.on_bottom_stability import dnv_rp_f109
 from digitalmodel.cathodic_protection import dnv_rp_b401
 ```
 
-## Key Modules
+The command-line tools are listed under `[project.scripts]` in [pyproject.toml](pyproject.toml), for example `wall-thickness`, `catenary-riser` and `diffraction`.
 
-| Module | What It Does | Standards | Tests |
-|--------|-------------|-----------|-------|
-| structural/fatigue | S-N curves, rainflow counting, spectral fatigue | DNV-RP-C203, API RP 2A, BS 7608 (221 curves, 17 standards) | 808 |
-| cathodic_protection | Anode sizing, coating breakdown, current demand | DNV-RP-B401, API RP 1632, ISO 15589-2 | 72 |
-| subsea/on_bottom_stability | Pipeline stability on seabed | DNV-RP-F109 | 20 |
-| structural/analysis | Wall thickness, member capacity | ASME B31.4, DNV-ST-F101, Eurocode 3 | -- |
-| asset_integrity | Fitness-for-service assessment | API 579 Level 1/2/3, BS 7910 | -- |
-| hydrodynamics | Wave spectra, RAO processing, diffraction | (825 functions, standards mapping in progress) | -- |
-| solvers/orcaflex | OrcaFlex model generation and post-processing | -- | -- |
-| power | Generator controls, microgrid EMS, protection relays | IEEE 1547, NFPA 110, IEEE C37.112 | 210+ |
-| gis | CRS transforms, spatial queries, multi-format I/O | -- | -- |
+## Installation
 
-For repo-wide current-state navigation, see [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md). The canonical machine-readable routing registry is [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml).
+The declared minimum is Python 3.11. CI runs on Python 3.12. The current pinned dependency set does not install on Python 3.14.
 
-## Development Roadmap
+`lxml` builds from source when no wheel exists for the platform and Python version. On Ubuntu or Debian, install the build tools and XML headers first:
 
-See [ROADMAP.md](ROADMAP.md) for tiered development priorities driven by client project demand.
+```bash
+sudo apt-get install build-essential python3-dev libxml2-dev libxslt1-dev
+```
 
-Current Tier 1 priorities:
-- OrcaFlex subsea structural analysis -- advancing to production-grade workflow
-- Cathodic protection maturity -- expanding test coverage and standard coverage
+Install the release from PyPI:
 
-## Documentation
+```bash
+pip install digitalmodel
+```
 
-- [docs/README.md](docs/README.md) -- Canonical documentation entry point and common issue routing
-- [ROADMAP.md](ROADMAP.md) -- Development priorities and tech debt
-- [docs/vision/CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md) -- Ecosystem vision, current state, gap register
-- [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md) -- Canonical repo-wide operator map for source, tests, docs, and issue routing
-- [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml) -- Canonical machine-readable module routing registry
-- [CHANGELOG.md](CHANGELOG.md) -- Release history
-- [Demonstration pack retirement](docs/maintenance/demo-pack-retirement.md) -- Regression scope, report compatibility and a worked scan example
+Or install from a checkout. No sibling repository is needed. `assetutilities` comes from a pinned commit of its public GitHub repository (`[tool.uv.sources]` in `pyproject.toml`), because the PyPI release 0.1.0 lacks `assetutilities.workflow_api`:
 
-## CLI Tools
+```bash
+uv venv --python 3.11
+uv pip install .
+```
 
-digitalmodel registers 27 CLI entry points. Run `digitalmodel --help` for the full list.
+To work on both packages, install the editable sibling after digitalmodel. A later `uv sync` restores the pinned commit.
+
+```bash
+uv pip install -e ../assetutilities
+```
+
+### Reproduce the cathodic-protection edition study
+
+One command installs digitalmodel in a uv-managed environment and runs the DNV-RP-F103 edition comparison:
+
+```bash
+uv run --no-project --python 3.11 --with . python examples/cathodic_protection/run_edition_study.py
+```
+
+The script holds the public 1,500 m pipeline inputs fixed and prints **9 anodes for the 2010 edition and 34 for the 2019 edition**, with mean current and required anode mass. It checks the values against its regression baseline. It uses the package's cited tables, so no standard needs to be downloaded. Inputs, edition values and defaults are in the [edition study basis](src/digitalmodel/cathodic_protection/README.md#edition-study).
 
 ## Testing
 
-Run from the repository root with `uv` installed. The commands below install the
-package and the complete `test` extra, including pytest plugins and collection-time
-dependencies, using the same extra and public-index dependencies as CI.
-`--no-project` uses an isolated cached environment without resolving the project
-or rewriting `uv.lock`; an existing project environment is preserved.
-`--python 3.11` selects the interpreter version used by the domain test gates.
+Run from the repository root with `uv` installed. Each command installs the package and the full `test` extra, with the same extra and public-index dependencies as CI. `--no-project` uses an isolated cached environment and leaves `uv.lock` and any project environment unchanged. `--python 3.11` selects the interpreter of the domain test gates.
 
-Start with the offline-capable documentation contract:
+Start with the documentation contract, which runs offline:
 
 ```bash
 uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
 ```
 
-Dependency installation may access the public package index; the contract tests
-themselves run offline and install nothing. After provisioning, add `--offline`
-to `uv run` to prohibit network access during subsequent runs.
+Installing dependencies may reach the public package index; the tests themselves install nothing. After the first run, add `--offline` to `uv run` to block network access.
 
-Select a bounded test directory separately, for example:
+Run one test folder at a time, for example:
 
 ```bash
 uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
 ```
 
-With `make` available, `make install-test` provisions the isolated cached test
-environment with the same flags. `make test` runs pytest in that environment;
-override its default whole-suite arguments for a bounded run:
+With `make`, `make install-test` builds the same environment and `make test` runs pytest in it. Override the default whole-suite arguments for a bounded run:
 
 ```bash
 make test TEST_ARGS="tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider"
 ```
 
-`--no-sources` selects public-index dependencies rather than repository source
-pins. The existing source-pin comment in `pyproject.toml` records that the
-public-index `assetutilities` release lacks `workflow_api`, which the Git pin
-supplies. Passing the smoke contract establishes the test environment for that
-contract; it does not establish full-domain compatibility or a passing whole
-suite. Other tests may require additional domain data, dependencies or licences.
+`--no-sources` takes dependencies from the public index rather than the repository source pins. The source-pin comment in `pyproject.toml` records that the public `assetutilities` release lacks `workflow_api`, which the Git pin supplies. A pass of the smoke contract shows the test environment works for that contract only. It does not show that every domain passes; some tests need extra domain data, dependencies or licences.
+
+The pull request check runs the tests of the touched modules plus a smoke set (`.github/workflows/pr-fast.yml`). [AGENTS.md](AGENTS.md) gives the command to run it locally. The full suite runs every night on main.
+
+## Documentation
+
+| Page | Contents |
+|---|---|
+| [docs/README.md](docs/README.md) | Documentation entry point and routing by issue type |
+| [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md) | Source, tests, docs and issue routing for every module |
+| [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml) | Machine-readable module routing |
+| [ROADMAP.md](ROADMAP.md) | Development priorities and technical debt |
+| [docs/vision/CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md) | Current state and gap register |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [Demonstration pack retirement](docs/maintenance/demo-pack-retirement.md) | Regression scope, report compatibility and a worked scan example |
+
+Current Tier 1 priorities in the roadmap: OrcaFlex subsea structural analysis towards a production workflow, and wider test and standard coverage for cathodic protection.
 
 ## Contributing
 
-Lead developer: Vamsee Achanta ([email removed])
+Open an issue or a pull request on GitHub. Maintainer: Vamsee Achanta.
 
 ## License
 
-MIT -- see [LICENSE](LICENSE)
+MIT. See [LICENSE](LICENSE).
 
 <!-- repo-architecture:start -->
 ## Capability architecture and provenance

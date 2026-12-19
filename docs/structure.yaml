@@ -6,50 +6,22 @@ entries:
     purpose: Collects repository guidance, skills, hooks and configuration for Claude-assisted development.
   - path: .claude/cli/
     purpose: Implements interactive commands and progress reporting for the agent CLI.
-  - path: .claude/context/
-    purpose: Defines project patterns and team conventions used as agent context.
-  - path: .claude/helpers/
-    purpose: Provides setup and checkpoint scripts for local agent workflows.
   - path: .claude/hooks/
     purpose: Runs pre-task preparation and captures corrections during agent sessions.
-  - path: .claude/instructions/
-    purpose: Describes how to analyze the product, plan work and execute tasks.
   - path: .claude/integration/
     purpose: Provides Python helpers for assembling context, updating prompts and refreshing workflows.
-  - path: .claude/knowledge/
-    purpose: Collects reusable observations drawn from repository changes.
-  - path: .claude/knowledge/patterns/
-    purpose: Records the development patterns identified in a reviewed commit.
   - path: .claude/learning/
     purpose: Configures how agent learnings are captured and reported.
-  - path: .claude/memory/
-    purpose: Retains repository-specific context for use in later sessions.
   - path: .claude/product/
     purpose: Describes the product mission, architecture, technology stack and roadmap.
-  - path: .claude/progress/
-    purpose: Provides the template for recording work progress.
-  - path: .claude/requirements/
-    purpose: Documents the requirements process and user-story format.
-  - path: .claude/resources/
-    purpose: Catalogs agent definitions and templates available for reuse.
   - path: .claude/rules/
     purpose: Defines repository rules for engineering prose, formatting, geometry validation and package releases.
   - path: .claude/skills/
     purpose: Indexes repository skills and provides workflow and engineering instructions.
-  - path: .claude/skills/converted-agents/
-    purpose: Stores skill definitions converted from existing agent descriptions.
   - path: .claude/skills/engineering/
     purpose: Provides engineering skills for solver modeling, CAD, meshing and cathodic protection.
-  - path: .claude/specs/
-    purpose: Directs readers to the central location for repository specifications.
   - path: .claude/standards/
     purpose: Defines conventions for code, data files, tests and repository maintenance.
-  - path: .claude/sub-agents/
-    purpose: Defines the development subagent role.
-  - path: .claude/work-queue/
-    purpose: Retains review evidence for queued work.
-  - path: .claude/work-queue/assets/
-    purpose: Stores a work item's review iteration record.
   - path: .claude/workflows/
     purpose: Describes development workflows and how to document their execution.
   - path: .claude/workflows/implementation/
@@ -68,12 +40,6 @@ entries:
     purpose: Configures the scope of CodeQL analysis.
   - path: .github/workflows/
     purpose: Defines automation for tests, documentation, releases and repository checks.
-  - path: .planning/
-    purpose: Collects issue implementation plans and supporting review evidence.
-  - path: .planning/plan-approved/
-    purpose: Retains issue plans filed under the plan-approved workflow stage.
-  - path: .planning/quick/
-    purpose: Preserves focused review notes and test output for individual changes.
   - path: assets/
     purpose: Supplies vessel specification files, project logos and static resources for web pages.
   - path: assets/data/
@@ -118,6 +84,10 @@ entries:
     purpose: This family groups lookup tables for governing drilling riser utilisation.
   - path: atlases/drilling_riser_operability/229487678a1a/
     purpose: The grid screens static drilling riser utilisation using the 2025 edition of API Standard 2RD.
+  - path: atlases/drilling_riser_operability/23440a4a34b0/
+    purpose: The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the conductor moment sign correction. The values are unchanged.
+  - path: atlases/drilling_riser_operability/5088068026b4/
+    purpose: The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the mooring input checks. The values are unchanged.
   - path: atlases/drilling_riser_operability/bcc370f46b9c/
     purpose: The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD.
   - path: atlases/esp_pump_hydraulics/
@@ -354,10 +324,16 @@ entries:
     purpose: Catalogs riser buoyancy records with their schema and sources.
   - path: data/riser_capability/
     purpose: Defines riser types used for capability screening.
+  - path: data/riser_coatings/
+    purpose: Catalogs riser coatings, insulation and VIV suppression with their schema and sources.
   - path: data/riser_database/
     purpose: Catalogs riser configurations, stackups, interfaces and fatigue design inputs.
   - path: data/riser_database/structure_properties/
     purpose: Stores structural property records for riser components with their schema and sources.
+  - path: data/riser_fleet_study/
+    purpose: Holds the inputs, case results and summaries of the fleet-wide riser screening study.
+  - path: data/riser_joints/
+    purpose: Catalogs riser flex, stress and keel joints with their schema and sources.
   - path: data/riser_tensioners/
     purpose: Catalogs riser tensioner records with their schema and sources.
   - path: data/roll_damping/
@@ -502,6 +478,8 @@ entries:
     purpose: The records trace the consolidation, integration and migration of catenary analysis tools.
   - path: docs/domains/cathodic_protection/
     purpose: Design notes and benchmark reports cover coatings, anode materials and cathodic protection calculations.
+  - path: docs/domains/cfd/
+    purpose: The evaluation note and benchmark inputs cover free-surface flow solvers used beside OpenFOAM.
   - path: docs/domains/charts/
     purpose: Animations and plots visualise hydrodynamic added mass and coupling across frequencies.
   - path: docs/domains/coiled-tubing/
@@ -660,6 +638,8 @@ entries:
     purpose: The notes and figures cover well-test derivatives, stratigraphy and petroleum economics.
   - path: docs/domains/rigging/
     purpose: Illustrations and checklists document sling selection, rigging arrangements and lift points.
+  - path: docs/domains/riser/
+    purpose: Reports the fleet-wide riser screening run of December 2026 with its charts.
   - path: docs/domains/riser_analysis/
     purpose: The index and schematic illustrate a riser stack-up.
   - path: docs/domains/risers/
@@ -1280,6 +1260,8 @@ entries:
     purpose: This example queries pipeline free-span screening results by span, section dimensions, and current speed.
   - path: examples/workflows/free-span-f105/
     purpose: This example screens a pipeline free span for vortex-induced vibration under DNV-RP-F105.
+  - path: examples/workflows/hanging-monopile/
+    purpose: This example couples a monopile hanging from a crane with the sway of its jack-up as the pile is lowered.
   - path: examples/workflows/hull-girder-report-pack/
     purpose: This report example separates calculated still-water hull-girder demand from unresolved strength inputs.
   - path: examples/workflows/hull-resistance/
@@ -1448,6 +1430,8 @@ entries:
     purpose: This example checks sediment motion and an armour criterion around a pipeline.
   - path: examples/workflows/skills/
     purpose: This placeholder reserves a usage example for the digitalmodel.workflows.skills module.
+  - path: examples/workflows/slay-ils-screening/
+    purpose: This example screens pipe strain at the ends of a rigid in-line structure during S-lay.
   - path: examples/workflows/slope-stability/
     purpose: This example defines soil layers, ground geometry, and water properties for a slope stability calculation.
   - path: examples/workflows/sn-curve/
@@ -1648,6 +1632,8 @@ entries:
     purpose: Retains reviewer findings, syntheses and baseline test output for individual issues.
   - path: scripts/riser_capability/
     purpose: Builds riser inventory and capability registers and reports worked configurations.
+  - path: scripts/riser_capability/fleet_brute_force/
+    purpose: Runs the open-source riser screens across the public fleet and writes the report.
   - path: scripts/riser_database/
     purpose: Builds riser database tables from the listed sources.
   - path: scripts/riser_study/
@@ -1748,6 +1734,8 @@ entries:
     purpose: Generates installation pamphlets with calculations and risk references.
   - path: src/digitalmodel/lifting_lug/
     purpose: Evaluates lifting-lug mechanics and welded connections and reports the assessment.
+  - path: src/digitalmodel/marine_operations/
+    purpose: Analyzes single-tug towing, including bollard pull, drift force, configuration options and design checks.
   - path: src/digitalmodel/marine_ops/
     purpose: Groups marine operations, installation, vessel and production analysis workflows.
   - path: src/digitalmodel/materials/
@@ -1796,6 +1784,8 @@ entries:
     purpose: Models stratigraphy and estimates reservoir volumes.
   - path: src/digitalmodel/residual/
     purpose: Fits a bounded correction to numerical predictions and measures residual error.
+  - path: src/digitalmodel/riser/
+    purpose: Calculates effective tension and buckling of a vertical pipe inside a riser or BOP bore.
   - path: src/digitalmodel/riser_bom/
     purpose: Builds and costs a riser bill of materials from configuration data and supplied rates.
   - path: src/digitalmodel/riser_configuration_screen/
@@ -1830,6 +1820,8 @@ entries:
     purpose: Evaluates fatigue for synthetic rope in mooring systems.
   - path: src/digitalmodel/technical_safety/
     purpose: Screens accidental impact loads and fire heat flux against selected criteria.
+  - path: src/digitalmodel/thermal/
+    purpose: Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results.
   - path: src/digitalmodel/tug/
     purpose: Evaluates tug performance, towing loads, fendering and emissions.
   - path: src/digitalmodel/uncertainty/
@@ -1852,6 +1844,8 @@ entries:
     purpose: Provides workflows for well barriers, construction, intervention and tubular design.
   - path: src/digitalmodel/well_access/
     purpose: Compares well-access strategies using intervention rates, resource availability and lifecycle logistics.
+  - path: src/digitalmodel/wind_energy/
+    purpose: Builds a wind farm workflow from atmosphere, wind resource, power curve, costing and installation layers.
   - path: src/digitalmodel/workflow_api/
     purpose: Exposes an in-process interface for running engineering workflows and recording result provenance.
   - path: src/digitalmodel/workflows/
@@ -1936,12 +1930,18 @@ entries:
     purpose: Tests fatigue damage calculations, design curves and references for fatigue methods.
   - path: tests/field_development/
     purpose: Checks field concept selection, architecture, cost models and related interfaces.
+  - path: tests/field_development/data/
+    purpose: Holds LNG export cost references and train inputs for field development tests.
   - path: tests/fire_safety/
     purpose: Tests foam-system sizing and its firefighting criteria library.
   - path: tests/fixtures/
     purpose: Collects reusable engineering test inputs, recorded outputs and reference values.
   - path: tests/fixtures/cathodic_protection/
     purpose: Supplies YAML inputs for cathodic protection workflows across several offshore asset types.
+  - path: tests/fixtures/data_procurement/
+    purpose: Provides example metocean and vessel procurement configurations for tests.
+  - path: tests/fixtures/free_span/
+    purpose: Provides a synthetic jumper modal export for free-span tests.
   - path: tests/fixtures/geotechnical/
     purpose: Provides worked slope-stability spreadsheets with source and license records.
   - path: tests/fixtures/orcaflex/
@@ -1952,6 +1952,8 @@ entries:
     purpose: Pairs native hydrodynamic solver results with spreadsheet references for comparison.
   - path: tests/fixtures/test_vectors/
     purpose: Provides expected numerical values and inputs for engineering calculation tests.
+  - path: tests/fixtures/windio/
+    purpose: Provides a WindIO rotor definition for wind turbine tests.
   - path: tests/floating_wind/
     purpose: Tests floating wind turbine concepts, floater models and economic workflows.
   - path: tests/geotechnical/
@@ -1980,6 +1982,8 @@ entries:
     purpose: Checks diffraction benchmarks against stored reference cases and expected results.
   - path: tests/hydrodynamics/fender_design/
     purpose: Tests fender selection methods, coefficient bases, catalog import and parameter sweeps.
+  - path: tests/hydrodynamics/fixtures/
+    purpose: Provides Lloyd's reference data for hydrodynamics tests.
   - path: tests/hydrodynamics/hull_library/
     purpose: Tests hull geometry generation and exchange between line drawings, surfaces and export files.
   - path: tests/hydrodynamics/parametric_hull_analysis/
@@ -1998,6 +2002,8 @@ entries:
     purpose: Checks the format of tracked TODO annotations.
   - path: tests/infrastructure/
     purpose: Tests shared application services, numerical utilities and runtime behavior.
+  - path: tests/infrastructure/base_solvers/
+    purpose: Tests fatigue and VIV base-solver components, including cycle-rate audits.
   - path: tests/infrastructure/common/
     purpose: Tests shared data and visualization helpers.
   - path: tests/infrastructure/contracts/
@@ -2036,6 +2042,8 @@ entries:
     purpose: Tests artificial lift diagnostics, rod-pump behavior and dynamometer card benchmarks.
   - path: tests/marine_ops/fowt_quasi_static/
     purpose: Tests geometry, mooring, dependencies and reporting in the quasi-static floating wind workflow.
+  - path: tests/marine_ops/fowt_raft/
+    purpose: Tests the floating wind turbine RAFT adapter.
   - path: tests/marine_ops/installation/
     purpose: Tests marine lifting and installation decisions, vessel motions and load distribution.
   - path: tests/marine_ops/marine_analysis/
@@ -2046,6 +2054,8 @@ entries:
     purpose: Tests the reservoir modeling interface used by marine operations.
   - path: tests/marine_ops/vessel_db/
     purpose: Checks vessel capability records, confidence and operational screening decisions.
+  - path: tests/marine_ops/w2w_gangway/
+    purpose: Tests walk-to-work gangway relative motion and operability with a spar scenario fixture.
   - path: tests/materials/
     purpose: Tests material grades, pipe properties and fitness-for-service material lookups.
   - path: tests/metocean/
@@ -2130,6 +2140,8 @@ entries:
     purpose: Tests stratigraphy and reservoir volume calculations.
   - path: tests/residual/
     purpose: Tests numerical residual correction and error measurement.
+  - path: tests/riser/
+    purpose: Tests effective tension and buckling of pipe inside a riser or bore.
   - path: tests/riser_bom/
     purpose: Tests riser bill-of-materials inputs, configuration adapters and cost calculations.
   - path: tests/riser_capability/
@@ -2228,6 +2240,8 @@ entries:
     purpose: Tests finite element workflows for elastic buckling and equivalent stress.
   - path: tests/structural/jacket_topside/
     purpose: Tests jacket and topside member screening, tubular geometry and load scaling.
+  - path: tests/structural/load_path/
+    purpose: Tests load balance and beams on supports.
   - path: tests/structural/offshore_resilience/
     purpose: Tests offshore structural health, installation readiness and lifecycle planning.
   - path: tests/structural/ovality/
@@ -2322,6 +2336,8 @@ entries:
     purpose: Stores failed-run lists and rerun configurations from recovery tests.
   - path: tests/test_wall_thickness_codes/
     purpose: Checks pipe wall thickness and collapse calculations across design codes.
+  - path: tests/thermal/
+    purpose: Tests the lumped thermal-resistance network.
   - path: tests/tug/
     purpose: Tests tug performance calculations, fender geometry and towline inputs.
   - path: tests/uncertainty/
@@ -2344,6 +2360,8 @@ entries:
     purpose: Tests CAD design tables, vessel geometry and visualization tools.
   - path: tests/visualization/design_tools/
     purpose: Tests design tables, CAD geometry, finite element integration and hull hydrostatics.
+  - path: tests/weather_window/
+    purpose: Tests weather windows from marine forecasts.
   - path: tests/web/
     purpose: Tests authentication examples, web application routes and engineering result handling.
   - path: tests/well/
@@ -2360,6 +2378,8 @@ entries:
     purpose: Tests casing design, tubular stress, capacity and design envelopes.
   - path: tests/well_access/
     purpose: Tests well-access screening and calibration data handling.
+  - path: tests/wind_energy/
+    purpose: Tests the wind energy physics layers and workflow.
   - path: tests/workflow_api/
     purpose: Checks the deterministic workflow API against expected results and provenance contracts.
   - path: tests/workflow_api/goldens/

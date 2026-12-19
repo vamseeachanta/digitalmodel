@@ -12,6 +12,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _lazy_orcafle
 ORCAFLEX_API_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_API_AVAILABLE else None
 # Standard library imports
+import copy
 import glob
 from loguru import logger
 import math
@@ -276,7 +277,9 @@ class OrcaflexUtilities:
         return cfg
 
     def sim_file_analysis_and_update(self, cfg):
-        sim_files = cfg.file_management["input_files"]["*.sim"]
+        # #4951: file lists are keyed by bare extension ("sim"), see
+        # get_files_in_directory above; "*.sim" never existed.
+        sim_files = cfg.file_management["input_files"]["sim"]
         sim_status_cfg = []
         update_unfinished_cfg = cfg["file_management"]["update_unfinished"].copy()
         for sim_file in sim_files:

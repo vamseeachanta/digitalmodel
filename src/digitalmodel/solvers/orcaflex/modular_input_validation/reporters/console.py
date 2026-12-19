@@ -187,6 +187,8 @@ class ConsoleReporter:
             logger.error("\n🔴 VALIDATION FAILED")
         elif warned > 0:
             logger.warning("\n🟡 VALIDATION PASSED WITH WARNINGS")
+        elif passed == 0:
+            logger.error("\n🔴 NOTHING WAS VALIDATED")
         else:
             logger.success("\n🟢 VALIDATION PASSED")
 
