@@ -1092,3 +1092,312 @@ boundary(
         pass_fail="PASS",
     ),
 )
+
+
+# Check decisions directly. The looser numerical replay tolerance cannot adjudicate
+# a 1e-9 limit. Each delta is a relative overload on the governing quantity.
+def probe(tool, label, changes, expected, base="ordinary"):
+    CASES[tool][label] = (CASES[tool][base][0] | changes, expected)
+
+
+def edges():
+    pc = collapse(0.019, 0)[1]["collapse_pressure_mpa"]
+    depth = 0.7 * pc * 1e6 / (1025 * 9.81)
+    maop = containment(0.0013, 12)[1]["maop_mpa"]
+    damage = fatigue(86, 34, 48200)[1]["miner_damage_over_design_life"]
+    for label, delta in (
+        ("just_below", -2e-9),
+        ("exact", 0),
+        ("within", 0.5e-9),
+        ("beyond", 2e-9),
+    ):
+        k = 1 + delta
+        ok = label != "beyond"
+        verdict = "PASS" if ok else "FAIL"
+        if delta:
+            for tool, field, x, decision in (
+                (
+                    "pipe_burst",
+                    "net_internal_pressure_mpa",
+                    20.3472 * k,
+                    dict(pass_fail=verdict),
+                ),
+                (
+                    "pipe_combined_loading",
+                    "internal_pressure_mpa",
+                    3 + 25.434 * k,
+                    dict(pass_fail=verdict),
+                ),
+                ("slay_strain", "overbend_radius_m", 23.4 / k, dict(pass_fail=verdict)),
+                (
+                    "stability_weight",
+                    "submerged_weight_n_per_m",
+                    379.6 / k,
+                    dict(is_stable=ok),
+                ),
+                (
+                    "berthing_energy",
+                    "fender_rated_energy_kj",
+                    52.5 / k,
+                    dict(adequate=ok),
+                ),
+                (
+                    "towline_load",
+                    "selected_mbl_t",
+                    99.6 / k,
+                    dict(towline_strong_enough=ok),
+                ),
+            ):
+                probe(tool, label, {field: x}, decision, "equality")
+            # Inclusive domain boundaries. Beyond them the tool must refuse.
+            probe(
+                "corrosion_capacity",
+                label,
+                dict(defect_depth_in=0.1734 * k),
+                dict(d_over_t=0.85 * k) if ok else None,
+                "equality",
+            )
+            probe(
+                "pipe_bending_external_pressure",
+                label,
+                dict(outside_diameter_m=0.224 * k),
+                dict(pass_fail="FAIL") if ok else None,
+                "equality",
+            )
+        probe(
+            "pipe_collapse",
+            label,
+            dict(water_depth_m=depth * k),
+            dict(pass_fail=verdict),
+        )
+        probe(
+            "pipe_pressure_containment_dnv",
+            label,
+            dict(design_pressure_mpa=maop * k),
+            dict(design_pressure_within_maop=ok),
+        )
+        probe(
+            "sn_fatigue_life",
+            label,
+            dict(allowable_damage=damage / k),
+            dict(pass_fail=verdict),
+        )
+        probe(
+            "weather_window",
+            label,
+            dict(required_duration_hours=6 * k),
+            dict(
+                pass_fail=verdict,
+                operation_fits_a_window=ok,
+                workability_pct=37.5 if ok else 0,
+            ),
+        )
+        # No pressure or ovality. 2 * strain / (50 t/D) = k.
+        probe(
+            "pipe_bending_external_pressure",
+            "strain_" + label,
+            dict(
+                ovality_percent=0,
+                external_pressure_mpa=0,
+                bending_strain_percent=25 * 0.019 / D * k,
+            ),
+            dict(pass_fail=verdict),
+        )
+        # 1% is the *inclusive* lower end of ordinary sliding utilisation.
+        # H = L = 4 gives 1.3 (4/0.4 + 4) = 18.2 N/m.
+        probe(
+            "stability_weight",
+            "one_percent_" + label,
+            dict(
+                horizontal_peak_n_per_m=4,
+                lift_peak_n_per_m=4,
+                submerged_weight_n_per_m=1820 * k,
+            ),
+            dict(lateral_utilisation=0.01 / k, is_stable=True if ok else None),
+        )
+
+
+edges()
+
+# Known unit slips and controls. "slip" tests the risk to the user even when
+# both interpretations fall inside the declared ordinary range.
+CASES["pipe_combined_loading"]["control_kn"] = combined(0.019, 10000, 21)
+probe(
+    "pipe_combined_loading",
+    "slip_mn",
+    dict(effective_tension_kn=10),
+    dict(
+        pass_fail="CHECK_UNITS", utilisation=combined(0.019, 10, 21)[1]["utilisation"]
+    ),
+)
+CASES["stability_weight"]["control_newtons"] = static_weight(2000, 558.34)
+probe(
+    "stability_weight",
+    "slip_kn",
+    dict(horizontal_peak_n_per_m=2),
+    dict(is_stable=None, required_weight_n_per_m=119.6),
+    "limit",
+)
+# A target of 80% entered as 0.8%. The reference workability is 10/16.
+for label, target, verdict in (
+    ("control_pct", 80, "FAIL"),
+    ("slip_fraction", 0.8, "CHECK_UNITS"),
+):
+    probe(
+        "weather_window",
+        label,
+        dict(required_workability_pct=target),
+        dict(workability_pct=62.5, pass_fail=verdict),
+    )
+
+# A high-cycle bin in GPa can hide behind a second, correctly entered bin.
+for label, stress, verdict in (
+    ("control_mpa", 100, "FAIL"),
+    ("slip_mixed", 0.1, "CHECK_UNITS"),
+):
+    bins = [
+        dict(stress_range_mpa=stress, cycles=100000),
+        dict(stress_range_mpa=60, cycles=500),
+    ]
+    # Class D, air. Continue the first branch through the 10^7-cycle knee.
+    knee = 10 ** ((12.164 - 7) / 3)
+    annual = sum(
+        b["cycles"]
+        / 1e7
+        * (b["stress_range_mpa"] / knee) ** (3 if b["stress_range_mpa"] >= knee else 5)
+        for b in bins
+    )
+    probe(
+        "sn_fatigue_life",
+        label,
+        dict(thickness_mm=25, stress_histogram=bins),
+        dict(
+            pass_fail=verdict,
+            miner_damage_over_design_life=18 * annual,
+            fatigue_life_years=0.5 / annual,
+        ),
+    )
+probe(
+    "sn_fatigue_life",
+    "warn_gpa",
+    dict(thickness_mm=25, stress_histogram=[dict(stress_range_mpa=0.1, cycles=100000)]),
+    dict(pass_fail="CHECK_UNITS"),
+)
+probe(
+    "weather_window",
+    "warn_feet",
+    dict(hs_limit_m=10),
+    dict(pass_fail="CHECK_UNITS", operation_fits_a_window=None, workability_pct=100),
+)
+probe(
+    "berthing_energy",
+    "warn_joules",
+    dict(fender_rated_energy_kj=225000),
+    dict(adequate=None, berthing_energy_kj=berth(0.13, 225)[1]["berthing_energy_kj"]),
+)
+probe(
+    "towline_load",
+    "warn_kn",
+    dict(selected_mbl_t=2100),
+    dict(towline_strong_enough=None),
+)
+probe(
+    "pipe_combined_loading",
+    "warn_ksi",
+    dict(smys_mpa=60, effective_tension_kn=0),
+    dict(pass_fail="CHECK_UNITS"),
+)
+probe(
+    "pipe_combined_loading",
+    "warn_fail",
+    dict(smys_mpa=60, internal_pressure_mpa=60),
+    dict(pass_fail="FAIL"),
+)
+probe(
+    "pipe_pressure_containment_dnv",
+    "warn_fraction",
+    dict(fabrication_tolerance_pct=0.1, design_pressure_mpa=20),
+    dict(design_pressure_within_maop=None),
+)
+
+# Ordinary engineering scenarios even where a generic range excludes them.
+probe(
+    "weather_window",
+    "control_half_hour",
+    dict(time_step_hours=0.5, required_duration_hours=0.5),
+    dict(operation_fits_a_window=True, pass_fail="PASS", workability_pct=75),
+)
+CASES["pipe_collapse"]["control_shallow"] = collapse(0.019, 5)
+probe(
+    "pipe_wall_thickness",
+    "control_small_bore",
+    dict(outside_diameter_mm=48.3),
+    dict(governing_nominal_thickness_mm=13.6 * 48.3 / (2 * Y * 0.6 * 0.93) + 1.7),
+)
+CASES["sling_tension"]["control_lower"] = sling(1, 30)
+CASES["sling_tension"]["control_upper"] = sling(10000, 30)
+probe(
+    "pipe_combined_loading",
+    "control_zero",
+    dict(external_pressure_mpa=0, effective_tension_kn=0),
+    dict(pass_fail="PASS"),
+)
+
+# Explicitly check warnings separately from withholding and retained failures.
+UNIT_FIELDS = {
+    ("stability_weight", "one_percent_beyond"): "peak loads",
+    ("pipe_combined_loading", "slip_mn"): "effective_tension_kn",
+    ("stability_weight", "slip_kn"): "horizontal_peak_n_per_m",
+    ("weather_window", "slip_fraction"): "required_workability_pct",
+    ("sn_fatigue_life", "slip_mixed"): "stress_range_mpa",
+    ("sn_fatigue_life", "warn_gpa"): "stress_range_mpa",
+    ("weather_window", "warn_feet"): "hs_limit_m",
+    ("berthing_energy", "warn_joules"): "fender_rated_energy_kj",
+    ("towline_load", "warn_kn"): "selected_mbl_t",
+    ("pipe_combined_loading", "warn_ksi"): "smys_mpa",
+    ("pipe_combined_loading", "warn_fail"): "smys_mpa",
+    ("pipe_pressure_containment_dnv", "warn_fraction"): "fabrication_tolerance_pct",
+}
+
+
+# OGOR-A. Check every annual row, including nulls, and the aggregation.
+def records(kind, code, start, volumes):
+    args = dict(
+        lookup_by=kind, code=code, first_year=start, last_year=start + len(volumes) - 1
+    )
+    expected = {}
+    for i, row in enumerate(volumes):
+        prefix = f"annual_production.{i}."
+        expected[prefix + "year"] = start + i
+        expected[prefix + "record_status"] = (
+            "no_record"
+            if row is None
+            else "volumes_reported"
+            if any(row)
+            else "zero_reported"
+        )
+        for j, key in enumerate(("oil_bbl", "gas_mcf", "water_bbl")):
+            expected[prefix + key] = None if row is None else row[j]
+            if row is not None:
+                total = "total." + key
+                expected[total] = expected.get(total, 0) + row[j]
+    if all(row is None for row in volumes):
+        expected.update(
+            {"total." + key: None for key in ("oil_bbl", "gas_mcf", "water_bbl")}
+        )
+    return args, expected
+
+
+bsee = CASES["bsee_production_lookup"]
+zero = (0, 0, 0)
+for label, years in (("limit", [2015]), ("ordinary", [2018, 2019])):
+    totals = [tuple(production(year, year)[1].values()) for year in years]
+    bsee[label][1].update(records("field", "WR627", years[0], totals)[1])
+bsee["no_record"] = records("lease", "G20361", 2019, [None])
+bsee["zero_then_absent"] = records("lease", "G20361", 2018, [zero, None])
+bsee["zero_then_producing"] = records(
+    "field", "WR627", 2015, [zero, (3665204, 364348, 18829)]
+)
+bsee["absent_then_producing"] = records(
+    "lease", "G25251", 2016, [None, (586945, 66749, 4185)]
+)
