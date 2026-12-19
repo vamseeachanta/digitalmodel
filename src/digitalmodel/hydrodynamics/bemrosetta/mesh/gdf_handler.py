@@ -4,7 +4,7 @@ GDF (Geometry Definition Format) is used by WAMIT for defining panel meshes.
 File structure:
 - Line 1: Header comment (optional, starting with #)
 - Line 2: ULEN GRAV (unit length and gravity)
-- Line 3: ISX ISY (symmetry flags: 0=none, 1=xz symmetry)
+- Line 3: ISX ISY (symmetry flags: ISX=1 for the plane x=0, ISY=1 for y=0)
 - Line 4: NPAN (number of panels)
 - Following lines: 4 vertices per panel (X Y Z for each)
 """
@@ -107,14 +107,10 @@ class GDFHandler(BaseMeshHandler):
             raise fail(f"ISX and ISY must be 0 or 1, got {isx} {isy}", line_idx)
         line_idx += 1
 
-        # Determine symmetry plane
-        symmetry_plane = None
-        if isx == 1 and isy == 0:
-            symmetry_plane = 'xz'
-        elif isx == 0 and isy == 1:
-            symmetry_plane = 'yz'
-        elif isx == 1 and isy == 1:
-            symmetry_plane = 'xy'
+        # WAMIT v7.4 User Manual, 6.1: ISX and ISY declare x = 0 and y = 0 as
+        # symmetry planes. The label names the mirrored axes, as read by
+        # mesh_orientation, curvature_screen and write().
+        symmetry_plane = ("x" if isx else "") + ("y" if isy else "") or None
 
         # Read number of panels (line 4)
         try:

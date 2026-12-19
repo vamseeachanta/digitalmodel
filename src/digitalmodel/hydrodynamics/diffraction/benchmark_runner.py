@@ -355,9 +355,9 @@ class BenchmarkRunner:
             """Convert numpy/inf to YAML-safe value."""
             if isinstance(v, (np.floating, np.integer)):
                 v = float(v)
-            if math.isinf(v):
-                return -1.0  # convention: -1 = infinite
-            if math.isnan(v):
+            if v == math.inf:
+                return "infinite"
+            if not math.isfinite(v):
                 return None
             return round(v, 8)
 
@@ -368,15 +368,21 @@ class BenchmarkRunner:
             return [_round_list(row, decimals) for row in arr]
 
         # -- build grid section ----------------------------------------------
-        first_result = next(iter(solver_results.values()))
-        freq_data = first_result.raos.surge.frequencies
-        head_data = first_result.raos.surge.headings
+        def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:
+            freq_data = result.raos.surge.frequencies
+            head_data = result.raos.surge.headings
+            return {
+                "frequencies_rad_s": _round_list(freq_data.values, 6),
+                "periods_s": _round_list(freq_data.periods, 6),
+                "headings_deg": _round_list(head_data.values, 2),
+            }
 
-        grid: Dict[str, Any] = {
-            "frequencies_rad_s": _round_list(freq_data.values, 6),
-            "periods_s": _round_list(freq_data.periods, 6),
-            "headings_deg": _round_list(head_data.values, 2),
-        }
+        # One shared grid only when every solver has it. Otherwise the shared
+        # grid is null and each solver entry carries its own (D1-21).
+        grids = {name: _solver_grid(dr) for name, dr in solver_results.items()}
+        grid: Optional[Dict[str, Any]] = next(iter(grids.values()))
+        if any(other != grid for other in grids.values()):
+            grid = None
 
         # -- build per-solver section ----------------------------------------
         solvers_data: Dict[str, Any] = {}
@@ -420,6 +426,8 @@ class BenchmarkRunner:
                 "damping": damp_matrices,
                 "raw_data_refusals": raw_data_refusals,
             }
+            if grid is None:
+                solvers_data[solver_name]["grid"] = grids[solver_name]
 
         # -- build comparison section ----------------------------------------
         comparison: Dict[str, Any] = {

@@ -2,20 +2,20 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_bemrosetta_module_report.py",
-  "generator_sha256": "877afb41efc8e46badab1fb4230172456325a8a44edbce664045162b708a37cb",
+  "generator_sha256": "acb44de6dd33abe2913d8df7157cf306a33dac441c0ba1e9da2ec8bb08b9378b",
   "sources_at_build": {
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py": "b2ce5e5e2a3e5ffa3d29c79e5937f0089080f8295c8c43b5d8e56839c496c32e",
-    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "4275dd465421e16a6b0be99dfa13ec816b6ed5ef7e211edf3d1250bfcab400f0",
-    "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "960fb55e70bacfc5b842cda51572c7c96244ea98b790ecb431ea30ae034f1acf",
+    "src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py": "94301a9e665615698e1750392702501388acfe9449df597e3243116bd8ae7e10",
+    "src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py": "f18521094be916613ea3884244ab6b5c77cacc55494c7e64c8d038b3e0853a58",
     "src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py": "bb51437a8d52efe73cc70798f60030450e5125accc63c74cc72207b18d325137",
     "src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py": "108e1b70a7b71b296d496a0f453b1e2dc2f1d53c23da9fd70e6b74f25c845898",
     "src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py": "40821af0eb42dfaf710f2125fd96f72de6307476a7bf64e214343c9d5e775bdb",
     "tests/hydrodynamics/diffraction/test_mesh_preflight.py": "a7ac932a8e544cc7e03e557e1ccb810d9bd3e7ebee79a8980207df89de08bb94"
   },
   "artifacts": {
-    "index.html": "032047c68cebc74efe4b9a94541c1b5092a5408ea5555c08db969d6b028a7e0e",
-    "results.json": "23a006491c1faa176be412a0b91e59013b88aafde63e73d7aa5eca64f5ad8d22",
-    "changes.json": "5c36df4c9b47de50b771d328f36723bc5233776e8b5650c3d3a977159fa79db8",
+    "index.html": "1fc51aeed8696f7201720a2ef1f97b4038d40303233122f4fd225f9574e89a26",
+    "results.json": "8f98db5027e1ba77a1b09948b48674bfb4ef827df50a97a7a3cb44e59c211861",
+    "changes.json": "499189b8d33e67763e5511494f660973864f848f6e2301badb8d086050e4a5a4",
     "README.md": "779327f9ebcc1be5e820cccb278cc8892297e3162cbffb7094d7a8b3f3414f03"
   }
 }

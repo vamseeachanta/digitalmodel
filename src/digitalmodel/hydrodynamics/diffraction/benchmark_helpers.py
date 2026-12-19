@@ -12,6 +12,7 @@ copy of that set is how a refusal quality silently stops reading as one.
 from __future__ import annotations
 
 import html
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -250,8 +251,8 @@ def generate_dof_observations(
     max_mag_diff: float,
     max_phase_diff: float,
     unit: str,
-    magnitude_at_max_phase_diff: float = 0.0,
-    peak_magnitude: float = 0.0,
+    magnitude_at_max_phase_diff: Optional[float] = None,
+    peak_magnitude: Optional[float] = None,
     phase_diff_at_visible_heading: bool = True,
     refusal_reason: Optional[str] = None,
 ) -> str:
@@ -261,8 +262,21 @@ def generate_dof_observations(
     When the max phase diff occurs at a hidden heading (filtered
     due to negligible response), the text acknowledges this rather
     than alarming the reader about invisible discrepancies.
+
+    A phase difference above 90 degrees is called insignificant only when both
+    magnitudes are given and finite; None means not evaluated. A non-finite
+    correlation or difference gives "not evaluated" and no agreement text.
     """
     lines: List[str] = []
+
+    if consensus != "REFUSED" and not all(
+        math.isfinite(value)
+        for value in (mag_corr, phase_corr, max_mag_diff, max_phase_diff)
+    ):
+        return (
+            f"<p><strong>Comparison not evaluated</strong> for {dof_name}: a "
+            "correlation or difference is not a finite number.</p>"
+        )
 
     if consensus == "FULL":
         lines.append(
@@ -319,6 +333,15 @@ def generate_dof_observations(
             "occurs at a heading omitted from the plot (negligible "
             "response). Displayed headings show good phase "
             "agreement.</p>"
+        )
+    elif max_phase_diff > 90 and not all(
+        value is not None and math.isfinite(value)
+        for value in (magnitude_at_max_phase_diff, peak_magnitude)
+    ):
+        lines.append(
+            f"<p>Phase difference reaches {max_phase_diff:.1f}&deg;. The "
+            "amplitude at that point is not available, so its significance "
+            "is <strong>not evaluated</strong> -- review recommended.</p>"
         )
     elif max_phase_diff > 90:
         phase_at_negligible = _is_phase_at_negligible_amplitude(
