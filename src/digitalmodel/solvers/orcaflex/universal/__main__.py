@@ -201,6 +201,9 @@ Examples:
         if results.failed > 0:
             print(f"\nWARNING: {results.failed} models failed")
             return 1
+        elif results.successful == 0:
+            print("\nWARNING: No models were processed")
+            return 1
         else:
             print(f"\nSUCCESS: All {results.successful} models processed successfully")
             return 0
