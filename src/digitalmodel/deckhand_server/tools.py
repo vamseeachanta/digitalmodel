@@ -223,6 +223,7 @@ def weather_window(data: models.WeatherWindowInput) -> Outcome:
             "pass_fail": screen["screening_status"].upper(),
             "operation_fits_a_window": screen["operation_fits_window"],
             "workability_pct": screen["workability_pct"],
+            "calm_hours_pct": screen["calm_hours_pct"],
             "record_hours": screen["record_hours"],
             "number_of_windows": screen["num_windows"],
             "number_of_windows_long_enough": screen["num_viable_windows"],
@@ -233,8 +234,10 @@ def weather_window(data: models.WeatherWindowInput) -> Outcome:
         },
         method=(
             "Persistence count: a window is an unbroken run of points with Hs at or "
-            "below the limit. PASS needs one window at least as long as the operation "
-            "and, when given, the workability target."
+            "below the limit. workability_pct counts only hours in windows at least as "
+            "long as the operation; calm_hours_pct counts every hour at or below the "
+            "limit. PASS needs one window at least as long as the operation and, when "
+            "given, the workability target, judged on workability_pct."
         ),
         references=[
             "DNV-OS-H101 / DNV-ST-N001, Marine operations (weather windows)",
@@ -328,14 +331,15 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     )
     assumptions = [
         "Aluminium-based anodes in seawater at ambient temperature.",
-        "Depleted resistance retains the library approximation: a full-length equivalent cylinder "
-        "of the remaining alloy, for every mounting geometry. Anode insert volume is neglected.",
+        f"Depleted resistance: {design.final_geometry_basis}. Anode insert volume is neglected.",
         "Current densities and coating breakdown factors are taken as given; the tool "
         "does not check them against the tables of the edition.",
         "All anodes are electrically continuous with the whole area, and no current "
         "drains to other steel.",
         "Anode spacing and shielding between anodes are not considered.",
     ]
+    if design.final_geometry_warning:
+        warnings.append(design.final_geometry_warning)
     if data.component == "flange":
         assumptions += [
             "Flange: the area given includes both flanges and the exposed bolting. No "
@@ -395,7 +399,9 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
         warnings=warnings,
         validity_range=[
             "Stand-off clearances requiring a proximity correction are refused.",
-            "Flush-mounted depleted geometry is an approximation; no semi-cylinder re-shape is applied.",
+            "Depleted geometry follows DNV-RP-B401 (October 2010, amended April 2011) "
+            "Sec. 7.9.3 to 7.9.6 for every edition; the clause numbers of the 2017 and "
+            "2021 editions were not checked.",
             "Galvanic anodes, stand-off or flush-mounted. Bracelet anodes, pipelines "
             "to DNV-RP-F103, buried steel and impressed current are not covered.",
             "Seawater resistivity 0.1 to 1.0 ohm m; utilisation factor 0.5 to 0.9 "

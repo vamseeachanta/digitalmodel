@@ -36,11 +36,13 @@ Limits worth knowing before relying on a tool:
 - **Flanges.** `cathodic_protection_anode_design` takes `component: "flange"`. The user
   supplies the exposed area of both flanges and their bolting; the tool calculates no
   flange geometry. It does not check flange strength, bolt load or leak tightness.
-- **Anode geometry.** Cathodic-protection sizing retains the library's full-length
-  depleted-cylinder approximation for every mounting geometry. A depleted flush
-  anode is not re-shaped as a semi-cylinder. Stand-off inputs requiring a proximity
-  correction are refused; the tool does not silently return an uncorrected result.
-  Edition-specific qualification of alternative depleted geometry is deferred.
+- **Anode geometry.** Depleted anode geometry follows the library, which applies
+  DNV-RP-B401 (October 2010, amended April 2011) Sec. 7.9.3 to 7.9.6 for every
+  edition: 0.9 L for stand-off and long flush anodes, a semi-cylinder for a long
+  flush anode, and the initial footprint for a short flush anode. The clause numbers
+  of the 2017 and 2021 editions were not checked. Stand-off inputs requiring a
+  proximity correction are refused; the tool does not silently return an
+  uncorrected result.
 - **Decline.** Hyperbolic decline is not offered.
   `ProductionForecast.arps_decline_analysis` returns fixed guesses for it instead of a
   fit. For harmonic decline that function returns a fixed r-squared of 0.8, so the tool

@@ -146,12 +146,17 @@ def test_fatigue_refuses(call, valid_calls, change):
 
 
 def test_weather_window_counts_by_hand(call, valid_calls):
-    """Limit 1.5 m, 3 h steps: windows of 6 h and 12 h; 6 of 8 points are workable."""
+    """Limit 1.5 m, 3 h steps: windows of 6 h and 12 h; 6 of 8 points are calm.
+
+    Only the 12 h window is long enough for the 12 h operation, so 4 of 8 points
+    are workable.
+    """
     arguments = valid_calls["weather_window"]
     result = _result(call, "weather_window", arguments)["result"]
     assert result["pass_fail"] == "PASS"
     assert result["record_hours"] == 24
-    assert result["workability_pct"] == 75
+    assert result["workability_pct"] == 50
+    assert result["calm_hours_pct"] == 75
     assert result["number_of_windows"] == 2
     assert result["number_of_windows_long_enough"] == 1
     assert result["longest_window_hours"] == 12
@@ -218,10 +223,17 @@ def test_anode_design_reproduces_the_repository_hand_case(call, valid_calls):
     assert result["one_anode"]["initial_resistance_ohm"] == pytest.approx(
         resistance, abs=1e-6
     )
+    # Final: DNV-RP-B401 (2010) 7.9.4, L_f = 0.9 L, cylinder of the remaining alloy.
+    final_length = 0.9 * 2.0
+    final_radius = math.sqrt(0.1 * 200 / (math.pi * final_length * 2750))
+    final_resistance = 0.30 / (2 * math.pi * final_length) * (
+        math.log(4 * final_length / final_radius) - 1
+    )
+    assert math.ceil(1040 * final_resistance / 0.25) == 475
     assert result["number_of_anodes_by_case"] == {
         "mass": 487,
         "initial_current": 506,
-        "final_current": 443,
+        "final_current": 475,
     }
     assert (result["number_of_anodes"], result["governing_case"]) == (506, "initial")
 
@@ -248,12 +260,20 @@ def _flange() -> dict:
     }
 
 
-def test_stand_off_final_current_retains_full_length(call, valid_calls):
+def test_stand_off_final_current_uses_the_shortened_depleted_cylinder(call, valid_calls):
+    """DNV-RP-B401 (2010) 7.9.4: L_f = 0.9 L, cylinder of the remaining alloy."""
     name = "cathodic_protection_anode_design"
     args = valid_calls[name] | {"final_current_density_ma_m2": 200}
     result = _result(call, name, args)["result"]
     assert result["current_demand_a"]["final"] == 1600
-    assert (result["number_of_anodes"], result["governing_case"]) == (682, "final")
+    final_length = 0.9 * 2.0
+    remaining_radius = math.sqrt(0.1 * 200 / (math.pi * final_length * 2750))
+    resistance = 0.30 / (2 * math.pi * final_length) * (
+        math.log(4 * final_length / remaining_radius) - 1
+    )
+    assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(resistance, abs=1e-6)
+    assert math.ceil(1600 * resistance / 0.25) == 731
+    assert (result["number_of_anodes"], result["governing_case"]) == (731, "final")
 
 
 def test_stand_off_clearance_refuses_unimplemented_proximity_correction(call, valid_calls):
@@ -268,20 +288,19 @@ def test_stand_off_clearance_refuses_unimplemented_proximity_correction(call, va
     assert "clearance" in _refusal(call, name, args | {"stand_off_clearance_m": 0.14})
 
 
-def test_short_flush_discloses_full_length_depleted_cylinder(call):
+def test_short_flush_final_area_is_the_initial_footprint(call):
+    """DNV-RP-B401 (2010) 7.9.6: a short flush anode keeps its L x W footprint."""
     args = _flange() | {"b401_edition": "2010", "anode_length_m": 0.2, "anode_width_m": 0.2}
     payload = _result(call, "cathodic_protection_anode_design", args)
     result = payload["result"]
     assert result["one_anode"]["initial_resistance_ohm"] == pytest.approx(
         0.315 * 0.25 / math.sqrt(0.12), abs=1e-6
     )
-    remaining_mass = args["anode_net_mass_kg"] * (1 - result["anode_utilisation_factor"])
-    radius = math.sqrt(remaining_mass / (math.pi * args["anode_length_m"] * 2750))
-    final_area = args["anode_length_m"] * 2 * radius
+    final_area = args["anode_length_m"] * args["anode_width_m"]
     assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(
         0.315 * 0.25 / math.sqrt(final_area), abs=1e-6
     )
-    assert any("full-length equivalent cylinder" in note for note in payload["assumptions"])
+    assert any("7.9.6" in note for note in payload["assumptions"])
 
 
 def test_short_flush_utilisation_requires_a_qualified_override(call):
@@ -312,7 +331,7 @@ def test_utilisation_without_basis_preserves_final_governing_count(call, valid_c
     args.pop("anode_utilisation_factor")
     table = _result(call, name, args)
     override = _result(call, name, args | {"anode_utilisation_factor": factor})
-    assert (table["result"]["number_of_anodes"], table["result"]["governing_case"]) == (682, "final")
+    assert (table["result"]["number_of_anodes"], table["result"]["governing_case"]) == (731, "final")
     assert override["result"] == table["result"]
     if factor == table["result"]["anode_utilisation_factor"]:
         assert override["warnings"] == []
@@ -333,8 +352,11 @@ def test_qualified_lower_utilisation_changes_mass_and_depleted_geometry(call, va
     assert lower["result"]["required_total_net_anode_mass_kg"] == pytest.approx(
         table["result"]["required_total_net_anode_mass_kg"] * 0.90 / 0.80, abs=0.01
     )
-    remaining_radius = math.sqrt(0.2 * 200 / (math.pi * 2.0 * 2750))
-    resistance = 0.30 / (2 * math.pi * 2.0) * (math.log(8 / remaining_radius) - 1)
+    final_length = 0.9 * 2.0  # DNV-RP-B401 (2010) 7.9.4
+    remaining_radius = math.sqrt(0.2 * 200 / (math.pi * final_length * 2750))
+    resistance = 0.30 / (2 * math.pi * final_length) * (
+        math.log(4 * final_length / remaining_radius) - 1
+    )
     assert lower["result"]["one_anode"]["final_resistance_ohm"] == pytest.approx(resistance, abs=1e-6)
     assert lower["result"]["number_of_anodes_by_case"]["final_current"] == math.ceil(1600 * resistance / 0.25)
     assert not any("no override basis was supplied" in warning for warning in lower["warnings"])
@@ -353,7 +375,7 @@ def test_anode_schema_explains_override_basis_and_proximity_refusal():
     assert "Anode resistance" in citation
     for reference in (
         "DNV-RP-B401 (2005, with 2008 amendments), Table 10-7",
-        "DNV-RP-B401 (October 2010), Table 10-7",
+        "DNV-RP-B401 (October 2010, amended April 2011), Table 10-7",
         "DNVGL-RP-B401 (June 2017), Table A-7",
         "DNV-RP-B401 (May 2021), Table 8-7",
     ):
@@ -374,9 +396,12 @@ def test_anode_design_for_a_flange(call):
         0.25 / (2 * 0.3), abs=1e-6
     )
     assert result["standard"] == "DNV-RP-B401 (May 2021)"
-    final_width = 2 * math.sqrt(1.5 / (math.pi * 0.5 * 2750))
+    # Final: DNV-RP-B401 (2010) 7.9.5, L_f = 0.9 L, semi-cylinder of the remaining
+    # 1.5 kg, width 2 r_f.
+    final_length = 0.9 * 0.5
+    final_width = 2 * math.sqrt(2 * 1.5 / (math.pi * final_length * 2750))
     assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(
-        0.25 / (0.5 + final_width), abs=1e-6
+        0.25 / (final_length + final_width), abs=1e-6
     )
     flange_notes = [a for a in payload["assumptions"] if a.startswith("Flange:")]
     assert len(flange_notes) == 3
