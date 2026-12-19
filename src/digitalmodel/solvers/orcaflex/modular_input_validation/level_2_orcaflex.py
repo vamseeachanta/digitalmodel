@@ -106,36 +106,34 @@ class Level2OrcaFlexValidator:
         # File loaded successfully
         result.orcaflex_loadable = True
 
-        # Extract model information
+        # Extract model information (stage is read AFTER statics, #4955)
         if model_data:
             result.model_stage = model_data.get('stage', 'Unknown')
             result.analysis_mode = model_data.get('mode', 'Unknown')
-            result.warnings = model_data.get('warnings', [])
+            result.warnings = list(model_data.get('warnings', []))
             result.object_count = model_data.get('object_count', 0)
+            result.static_converged = bool(model_data.get('statics_converged', False))
+            result.static_errors = list(model_data.get('statics_errors', []))
 
-        # Run static analysis if model loaded
-        if result.orcaflex_loadable:
-            analysis_result = self._run_static_analysis(file_path, model_data)
-            result.static_analysis_passed = analysis_result['passed']
-            result.warnings.extend(analysis_result.get('warnings', []))
+        # Run static analysis checks if model loaded
+        analysis_result = self._run_static_analysis(file_path, model_data)
+        result.static_analysis_passed = analysis_result['passed']
+        result.warnings.extend(analysis_result.get('warnings', []))
+        if analysis_result.get('errors'):
+            result.load_errors.extend(analysis_result['errors'])
 
-            if analysis_result.get('errors'):
-                result.load_errors.extend(analysis_result['errors'])
-
-        # Determine overall status
-        if result.orcaflex_loadable and result.static_analysis_passed:
-            if result.warnings:
-                result.status = ValidationStatus.WARN
-                result.comments = f"{len(result.warnings)} warnings found"
-            else:
-                result.status = ValidationStatus.PASS
-                result.comments = "File loaded successfully with no warnings"
-        elif result.orcaflex_loadable and not result.static_analysis_passed:
-            result.status = ValidationStatus.WARN
-            result.comments = "File loaded but static analysis found issues"
-        else:
+        # Determine overall status.  A statics failure is a failure of the
+        # model, not a warning (#4955).
+        if not result.static_analysis_passed:
             result.status = ValidationStatus.FAIL
-            result.comments = "Failed to load file in OrcaFlex"
+            detail = "; ".join(result.static_errors + analysis_result.get('errors', []))
+            result.comments = "Static analysis failed" + (f": {detail}" if detail else "")
+        elif result.warnings:
+            result.status = ValidationStatus.WARN
+            result.comments = f"{len(result.warnings)} warnings found"
+        else:
+            result.status = ValidationStatus.PASS
+            result.comments = "File loaded and statics converged with no warnings"
 
         return result
 
@@ -161,11 +159,15 @@ class Level2OrcaFlexValidator:
             # For modular YAML, we need to load it as a data file
             model.LoadData(str(file_path))
 
-            # Extract model information
+            # Run statics first so the stage reflects the solved model
+            # (#4955: the stage used to be read before statics ran).
+            statics = self._calculate_statics(model)
             model_data = {
                 'stage': self._get_model_stage(model),
                 'mode': self._get_analysis_mode(model),
-                'warnings': self._get_model_warnings(model),
+                'warnings': statics['warnings'],
+                'statics_converged': statics['converged'],
+                'statics_errors': statics['errors'],
                 'object_count': self._count_model_objects(model)
             }
 
@@ -227,44 +229,47 @@ class Level2OrcaFlexValidator:
         except Exception:
             return "Unknown"
 
-    def _get_model_warnings(self, model) -> list:
+    def _calculate_statics(self, model) -> dict:
         """
-        Extract warnings from model.
+        Calculate statics and report whether a static state was reached.
 
         Args:
             model: OrcaFlex model object
 
         Returns:
-            List of warning messages
+            Dictionary with ``converged`` (bool), ``errors`` (statics
+            failures) and ``warnings`` (solver warning messages).
         """
-        warnings = []
+        outcome = {'converged': False, 'errors': [], 'warnings': []}
 
         try:
-            # Try to calculate statics to generate warnings
             model.CalculateStatics()
-
-            # #3838: a solve that did not reach a static state is itself the
-            # finding. This collector returns warnings rather than raising, so
-            # the state is reported as a warning instead of being discarded.
-            from digitalmodel.solvers.orcaflex import run_state
-
-            state = run_state.state_name(model)
-            if state is not None and state not in run_state.STATICS_COMPLETE_STATES:
-                warnings.append(
-                    f"Statics did not converge: model state is {state}"
-                )
-
-            # Get warnings from calculation
-            # Note: OrcaFlex warnings are typically in model.WarningMessages
-            if hasattr(model, 'WarningMessages'):
-                for warning in model.WarningMessages:
-                    warnings.append(str(warning))
-
         except Exception as e:
-            # If statics calculation fails, that's a warning itself
-            warnings.append(f"Statics calculation issue: {str(e)}")
+            outcome['errors'].append(f"Statics calculation failed: {str(e)}")
+            return outcome
 
-        return warnings
+        # #3838 / #4955: a solve that did not reach a static state is a
+        # failure.  The state is confirmed by name, or by the stage mapping
+        # when the API reports a ModelState member that has no name.
+        from digitalmodel.solvers.orcaflex import run_state
+
+        state = run_state.state_name(model)
+        stage = self._get_model_stage(model)
+        if state in run_state.STATICS_COMPLETE_STATES or stage in (
+            "Static State", "Simulation Complete"
+        ):
+            outcome['converged'] = True
+        else:
+            outcome['errors'].append(
+                f"Statics did not reach a static state: model state is "
+                f"{state or stage}"
+            )
+
+        if hasattr(model, 'WarningMessages'):
+            for warning in model.WarningMessages:
+                outcome['warnings'].append(str(warning))
+
+        return outcome
 
     def _count_model_objects(self, model) -> int:
         """
@@ -304,7 +309,7 @@ class Level2OrcaFlexValidator:
             # Static analysis checks
             # 1. Check if model has minimum required objects
             if model_data and model_data.get('object_count', 0) == 0:
-                result['warnings'].append("Model contains no objects")
+                result['errors'].append("Model contains no objects")
                 result['passed'] = False
 
             # 2. Check for stage appropriateness
@@ -312,9 +317,9 @@ class Level2OrcaFlexValidator:
             if stage == 'Unknown':
                 result['warnings'].append("Could not determine model stage")
 
-            # 3. Check for existing warnings from OrcaFlex
-            if model_data and model_data.get('warnings'):
-                result['warnings'].extend(model_data['warnings'])
+            # 3. Statics must have reached a static state (#4955)
+            if not model_data or not model_data.get('statics_converged', False):
+                result['passed'] = False
 
             # If we have critical errors, mark as not passed
             if result['errors']:

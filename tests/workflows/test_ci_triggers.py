@@ -22,6 +22,13 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # the "Domain test aggregate" check.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
+# Main-push workflows whose newer push cancels the older one; manual and scheduled runs never cancel.
+PUSH_CANCELLING = (
+    "quality-gates-by-domain.yml",
+    "parametric-atlas-drift.yml",
+    "docs.yml",
+    "gmsh-meshing-tests.yml",
+)
 MERGE_GUARDED = ("quality-gates-by-domain.yml",)
 
 
@@ -189,11 +196,9 @@ NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.d
 DRAFT_GATED = {
     "pr-fast.yml": {
         "pr-tests": "${{ !github.event.pull_request.draft }}",
-        "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
     },
     "quality-gates.yml": {
         "quality-gates": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
-        "quality-gates-aggregate": f"${{{{ always() && ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
     },
     "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
@@ -249,16 +254,41 @@ def test_branch_pushes_start_no_workflow() -> None:
 
 def test_pull_requests_test_one_interpreter() -> None:
     """Python 3.12 only (owner decision, 17 Dec 2026)."""
-    matrix = load_workflow("quality-gates.yml")["jobs"]["quality-gates"]["strategy"]["matrix"]
-    assert matrix["python-version"] == ["3.12"]
+    for name in pull_request_workflows():
+        for job_id, job in load_workflow(name)["jobs"].items():
+            matrix = job.get("strategy", {}).get("matrix", {}).get("python-version", ["3.12"])
+            assert matrix == ["3.12"], (name, job_id)
+            for step in job.get("steps", []):
+                version = step.get("with", {}).get("python-version", "3.12")
+                assert version in ("3.12", "${{ matrix.python-version }}"), (name, job_id)
 
 
 def test_pr_fast_gate_gives_the_required_test_check() -> None:
-    """Pull requests get "Domain test aggregate" from the fast gate, which needs the test job."""
-    jobs = load_workflow("pr-fast.yml")["jobs"]
-    assert jobs["domain-test-aggregate"]["name"] == "Domain test aggregate"
-    assert jobs["domain-test-aggregate"]["needs"] == "pr-tests"
-    assert jobs["pr-tests"]["runs-on"] == "ubuntu-latest"
+    """The test job is the required check, so a failure, a time-out or a cancel all block it.
+
+    A summary job would queue for a second runner only to repeat the result."""
+    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    assert job["name"] == "Domain test aggregate"
+    assert job["runs-on"] == "ubuntu-latest"
+    assert "continue-on-error" not in job
+    (run,) = [step for step in job["steps"] if "fast_gate.py run" in step.get("run", "")]
+    assert "--enforce" in run["run"]
+    assert not {"if", "continue-on-error"} & set(run)
+
+
+def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
+    """Evidence tests read source at older commits of main; a shallow checkout fails them.
+
+    fast_gate.py sets the ``history`` output when it selects one (tests/scripts/test_fast_gate.py).
+    Git refuses ``--unshallow`` on a full checkout, so the checkout has to stay shallow."""
+    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["fetch-depth"] == 2
+    names = [step["name"] for step in job["steps"]]
+    fetch = job["steps"][names.index("Fetch the history of main")]
+    assert fetch["if"] == "steps.select.outputs.history == 'true'"
+    assert "--unshallow" in fetch["run"]
+    assert names.index("Select test files") < names.index(fetch["name"]) < names.index("Run the selected tests")
 
 
 TOKEN = re.compile(
@@ -447,11 +477,37 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_manual_runs_are_never_cancelled(filename: str) -> None:
+    """Manual runs keep separate groups identified by run ID."""
+    first = concurrency_result(filename, "workflow_dispatch", 101)
+    second = concurrency_result(filename, "workflow_dispatch", 102)
+    assert first == (f"{load_workflow(filename)['name']}-run-101", False)
+    assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_newer_push_cancels_older_push_on_same_ref(filename: str) -> None:
+    """A push run is superseded by a later push to the same branch."""
+    first = concurrency_result(filename, "push", 101)
+    second = concurrency_result(filename, "push", 102)
+    assert first == second
+    assert first == (f"{load_workflow(filename)['name']}-push-refs/heads/main", True)
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
+    """Scheduled runs keep separate groups identified by run ID."""
+    first = concurrency_result(filename, "schedule", 101)
+    second = concurrency_result(filename, "schedule", 102)
+    assert first[0] != second[0] and first[1] is False and second[1] is False
+
+
 @pytest.mark.parametrize(
     "filename,job_id,name",
     (
         ("quality-gates-by-domain.yml", "domain-tests-required", "Domain test aggregate"),
-        ("quality-gates.yml", "quality-gates-aggregate", "Run Quality Gates"),
+        ("quality-gates.yml", "quality-gates", "Run Quality Gates"),
     ),
 )
 def test_required_check_names(filename: str, job_id: str, name: str) -> None:
@@ -787,7 +843,7 @@ def test_no_pull_request_workflow_starts_on_edits_labels_or_reviews() -> None:
 LIGHT_JOBS = (
     ("quality-gates-by-domain.yml", "detect-domains", "Detect touched test domains"),
     ("quality-gates-by-domain.yml", "domain-tests-required", "Domain test aggregate"),
-    ("quality-gates.yml", "quality-gates-aggregate", "Run Quality Gates"),
+    ("quality-gates.yml", "quality-gates", "Run Quality Gates"),
 )
 
 
@@ -1001,3 +1057,10 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     sweep = load_workflow("full-matrix-sweep.yml")
     triggers = sweep["on"] if "on" in sweep else sweep[True]
     assert set(triggers) == {"schedule", "workflow_dispatch"}
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_every_job_has_a_timeout(filename: str) -> None:
+    """A stuck job must free its runner."""
+    for job_id, job in load_workflow(filename)["jobs"].items():
+        assert isinstance(job.get("timeout-minutes"), int), job_id

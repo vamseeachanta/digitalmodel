@@ -32,14 +32,14 @@ class TestComputeGM:
             kg_m=15.0,
             kb_m=10.0,
             waterplane_area_m2=6000.0,
+            waterplane_inertia_m4=800000.0,  # 150 m x 40 m: 150 * 40**3 / 12
         )
-        # BM should be positive → GM > KB - KG = -5
-        assert gm > -5.0
-        assert isinstance(gm, float)
+        # V = 50000 / 1.025 = 48780.49 m3; BM = 800000 / V = 16.4 m; GM = 10 + 16.4 - 15
+        assert gm == pytest.approx(11.4)
 
     def test_zero_displacement(self):
-        """Zero displacement → infinite BM → GM is finite due to math."""
-        with pytest.raises((ZeroDivisionError, ValueError, OverflowError)):
+        """Zero displacement is refused."""
+        with pytest.raises(ValueError, match="displacement_t"):
             compute_gm(
                 displacement_t=0,
                 kg_m=10.0,
@@ -54,9 +54,10 @@ class TestComputeGM:
             kg_m=18.0,
             kb_m=12.0,
             waterplane_area_m2=15000.0,
+            waterplane_inertia_m4=3125000.0,  # 300 m x 50 m: 300 * 50**3 / 12
         )
-        # GM should be reasonable for a ship (0.5-3m typically)
-        assert gm > -10.0  # at least it's finite
+        # V = 195121.95 m3; BM = 16.015625 m; GM = 12 + 16.015625 - 18
+        assert gm == pytest.approx(10.015625)
 
 
 # ---------------------------------------------------------------------------

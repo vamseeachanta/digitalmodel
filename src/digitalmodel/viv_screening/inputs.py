@@ -3,6 +3,7 @@
 import math
 
 from digitalmodel.orcaflex.viv_screening import BeamProperties, VIVScreeningInput
+from digitalmodel.viv_screening import in_line_f105
 
 
 def _mapping(source: dict, name: str) -> dict:
@@ -100,6 +101,42 @@ def _hydrodynamic_diameter(settings: dict, beam: BeamProperties) -> float:
             "viv_screening hydrodynamic_diameter_m must be at least outer_diameter_m"
         )
     return diameter
+
+
+def parse_in_line(settings: dict, viv: VIVScreeningInput):
+    """In-line response model, or None when the case does not declare one.
+
+    The safety class and span type set the DNV-RP-F105 factors, so neither has
+    a default. Without the block an in-line lock-in stays unassessed (T6).
+    """
+    if settings.get("in_line") is None:
+        return None
+    block = _mapping(settings, "in_line")
+    allowed = {"safety_class", "span_type", "turbulence_intensity", "flow_angle_deg"}
+    if unknown := sorted(map(str, set(block) - allowed)):
+        raise ValueError(f"viv_screening in_line has unknown keys: {unknown}")
+    turbulence = angle = None
+    if block.get("turbulence_intensity") is not None:
+        turbulence = _number(block, "turbulence_intensity", allow_equal=True)
+        if turbulence > 1:
+            raise ValueError("viv_screening turbulence_intensity must be at most 1")
+    if block.get("flow_angle_deg") is not None:
+        angle = _number(block, "flow_angle_deg", allow_equal=True)
+        if angle > 90:
+            raise ValueError("viv_screening flow_angle_deg must be at most 90")
+    try:
+        model = in_line_f105.build(
+            block.get("safety_class"), block.get("span_type"),
+            viv.mass_ratio, viv.damping_ratio, turbulence, angle,
+        )
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"viv_screening in_line: {exc}") from exc
+    if settings["dff"] < 1 / model.eta:
+        raise ValueError(
+            f"viv_screening dff {settings['dff']:g} is below 1/eta = {1 / model.eta:g} "
+            f"for safety class {model.safety_class} (DNV-RP-F105 Table 2-2)"
+        )
+    return model
 
 
 def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:

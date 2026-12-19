@@ -64,7 +64,7 @@ class ModularInputValidator:
 
             # If Level 1 fails critically, stop validation
             if result.level_1.status == ValidationStatus.FAIL:
-                result.overall_status = ValidationStatus.FAIL
+                result.overall_status = self._determine_overall_status(result)
                 result.validation_time_seconds = time.time() - start_time
                 return result
 
@@ -310,59 +310,91 @@ class ModularInputValidator:
 
     def _determine_overall_status(self, result: ValidationResult) -> ValidationStatus:
         """
-        Determine overall validation status.
+        Determine overall validation status and record which levels ran.
+
+        PASS is reported only when every level (1, 2 and 3) produced a
+        verdict.  A level that was skipped (by configuration, because
+        OrcaFlex is not available, or because an earlier level failed) or
+        that ended UNKNOWN or INCOMPLETE is listed in
+        ``result.levels_not_checked`` and named in ``result.verdict``; the
+        overall status is then INCOMPLETE, never PASS (#4955).
+
+        Precedence: FAIL > INCOMPLETE > WARN > PASS.
 
         Args:
-            result: ValidationResult to evaluate
+            result: ValidationResult to evaluate (updated in place)
 
         Returns:
             Overall ValidationStatus
         """
-        # If Level 1 failed, overall is FAIL
-        if result.level_1 and result.level_1.status == ValidationStatus.FAIL:
-            return ValidationStatus.FAIL
+        levels = {1: result.level_1, 2: result.level_2, 3: result.level_3}
+        config = getattr(self, "config", None)
+        checked: List[int] = []
+        not_checked: List[int] = []
+        reasons: List[str] = []  # one entry per level, in level order
+        failed = False
+        warned = False
+        level_1_failed = (
+            result.level_1 is not None and result.level_1.status == ValidationStatus.FAIL
+        )
 
-        # If Level 2 failed (and not skipped), overall is FAIL
-        if result.level_2:
-            if result.level_2.status == ValidationStatus.FAIL:
-                return ValidationStatus.FAIL
+        for number, level in levels.items():
+            if level is None:
+                not_checked.append(number)
+                if config is not None and not config.should_run_level(number):
+                    why = "skipped by configuration"
+                elif level_1_failed:
+                    why = "not run because level 1 failed"
+                else:
+                    why = "not run"
+                reasons.append(f"level {number} not checked ({why})")
+                continue
 
-        # If Level 3 failed or has critical issues, overall is FAIL
-        if result.level_3:
-            if (
-                result.level_3.status == ValidationStatus.FAIL
-                or result.level_3.critical_issues > 0
+            status = level.status
+            critical = getattr(level, "critical_issues", 0) or 0
+            if status == ValidationStatus.FAIL or critical > 0:
+                failed = True
+                checked.append(number)
+                reasons.append(f"level {number} fail")
+                continue
+
+            if status in (ValidationStatus.SKIPPED, ValidationStatus.UNKNOWN,
+                          ValidationStatus.INCOMPLETE):
+                not_checked.append(number)
+                detail = (getattr(level, "comments", "") or "").strip()
+                level_notes = list(getattr(level, "not_checked", []) or [])
+                if level_notes:
+                    detail = "; ".join(level_notes)
+                if not detail:
+                    detail = f"status {status.value}"
+                reasons.append(f"level {number} not checked ({detail})")
+                continue
+
+            checked.append(number)
+            if status == ValidationStatus.WARN or (
+                number == 3 and getattr(level, "warnings", 0)
             ):
-                return ValidationStatus.FAIL
+                warned = True
+                reasons.append(f"level {number} warn")
+            else:
+                reasons.append(f"level {number} pass")
 
-        # Check for warnings across all levels
-        has_warnings = False
+        result.levels_checked = checked
+        result.levels_not_checked = not_checked
 
-        if result.level_1 and result.level_1.status == ValidationStatus.WARN:
-            has_warnings = True
+        if failed:
+            overall = ValidationStatus.FAIL
+        elif not checked and not not_checked:
+            overall = ValidationStatus.UNKNOWN
+        elif not_checked:
+            overall = ValidationStatus.INCOMPLETE
+        elif warned:
+            overall = ValidationStatus.WARN
+        else:
+            overall = ValidationStatus.PASS
 
-        if result.level_2 and result.level_2.status == ValidationStatus.WARN:
-            has_warnings = True
-
-        if result.level_3 and result.level_3.warnings > 0:
-            has_warnings = True
-
-        if has_warnings:
-            return ValidationStatus.WARN
-
-        # Check if any level passed
-        has_passed = False
-
-        if result.level_1 and result.level_1.status == ValidationStatus.PASS:
-            has_passed = True
-
-        if result.level_2 and result.level_2.status == ValidationStatus.PASS:
-            has_passed = True
-
-        if result.level_3 and result.level_3.status == ValidationStatus.PASS:
-            has_passed = True
-
-        return ValidationStatus.PASS if has_passed else ValidationStatus.UNKNOWN
+        result.verdict = f"{overall.value.upper()}: " + "; ".join(reasons)
+        return overall
 
     def get_validation_summary(self, results: List[ValidationResult]) -> dict:
         """
@@ -379,6 +411,7 @@ class ModularInputValidator:
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
         skipped = sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED)
+        incomplete = sum(1 for r in results if r.overall_status == ValidationStatus.INCOMPLETE)
 
         total_issues = sum(len(r.issues) for r in results)
         total_critical = sum(
@@ -396,6 +429,7 @@ class ModularInputValidator:
             'warnings': warned,
             'failed': failed,
             'skipped': skipped,
+            'incomplete': incomplete,
             'total_issues': total_issues,
             'critical_issues': total_critical,
             'warning_issues': total_warnings,

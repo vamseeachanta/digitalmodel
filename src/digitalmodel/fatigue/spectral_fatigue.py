@@ -263,6 +263,33 @@ def wirsching_light_damage(
 # Dirlik method
 # ---------------------------------------------------------------------------
 
+# Input guard, not a standard value: a log10(a) above 30 is taken as a raw
+# intercept (for example 1e12 in place of 12), issue #5043.
+_MAX_LOG10_INTERCEPT = 30.0
+# Relative allowance on the moment inequalities for roundoff in computed
+# moments. A spectral line meets both inequalities with equality.
+_MOMENT_RATIO_TOLERANCE = 1e-9
+
+
+def _check_dirlik_inputs(moments: SpectralMoments, sn_intercept: float) -> None:
+    """Raise ValueError for a raw S-N intercept or impossible moments."""
+    if not math.isfinite(sn_intercept) or sn_intercept > _MAX_LOG10_INTERCEPT:
+        raise ValueError(
+            "sn_intercept is log10(a), not a: it must be finite and at most "
+            f"{_MAX_LOG10_INTERCEPT:g}, got {sn_intercept!r}"
+        )
+    m0, m1, m2, m4 = moments.m0, moments.m1, moments.m2, moments.m4
+    if not all(math.isfinite(v) and v > 0 for v in (m0, m1, m2, m4)):
+        raise ValueError("moments must be finite and positive")
+    # Cauchy-Schwarz on m_n = integral omega**n S df with S >= 0. Separate
+    # square roots avoid overflow of products of representable moments.
+    limit = 1.0 + _MOMENT_RATIO_TOLERANCE
+    if m1 / math.sqrt(m0) / math.sqrt(m2) > limit:
+        raise ValueError("inconsistent moments: m1**2 exceeds m0*m2")
+    if m2 / math.sqrt(m0) / math.sqrt(m4) > limit:
+        raise ValueError("inconsistent moments: m2**2 exceeds m0*m4")
+
+
 def dirlik_damage(
     moments: SpectralMoments,
     sn_slope: float,
@@ -278,14 +305,29 @@ def dirlik_damage(
     Parameters
     ----------
     moments : SpectralMoments
+        Finite positive angular-frequency moments of the stress PSD,
+        MPa**2 * (rad/s)**n, with m1**2 <= m0*m2 and m2**2 <= m0*m4.
     sn_slope : float
+        S-N curve slope *m*.
     sn_intercept : float
+        log10 of the S-N intercept *a* for stress ranges in MPa, not *a*
+        itself; at most 30.
     duration : float
+        Seconds. Retained for API compatibility and not used: the returned
+        damage is a rate, so multiply ``damage_rate`` by the exposure time.
 
     Returns
     -------
     SpectralFatigueResult
+        ``damage_rate`` is the Miner damage per second (1/s).
+
+    Raises
+    ------
+    ValueError
+        If ``sn_intercept`` is not finite or exceeds 30, if a moment is not
+        finite and positive, or if the moments break either inequality.
     """
+    _check_dirlik_inputs(moments, sn_intercept)
     m0 = moments.m0
     m1 = moments.m1
     m2 = moments.m2

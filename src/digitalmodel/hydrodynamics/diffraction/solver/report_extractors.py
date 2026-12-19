@@ -59,10 +59,22 @@ import numpy as np
 # Make the import lazy so the module is importable without the DLL; we
 # raise a clear error at call time below if extract_report_data_from_owr
 # is invoked without OrcFxAPI. See workspace-hub #2614 (Cat A).
-try:  # pragma: no cover - exercised only when OrcFxAPI is installed
-    import OrcFxAPI  # type: ignore[import-not-found]
-except ImportError:
-    OrcFxAPI = None  # type: ignore[assignment]
+# The import is attempted on the first call, not at module import
+# (issue #2526). Tests may bind ``OrcFxAPI`` to a fake or to ``None``.
+_UNRESOLVED = object()
+OrcFxAPI: Any = _UNRESOLVED
+
+
+def _orcfxapi() -> Any:
+    """Return the OrcFxAPI module, ``None`` when absent; import on first use."""
+    global OrcFxAPI
+    if OrcFxAPI is _UNRESOLVED:
+        try:  # pragma: no cover - exercised only when OrcFxAPI is installed
+            import OrcFxAPI as _api  # type: ignore[import-not-found]
+        except ImportError:
+            _api = None
+        OrcFxAPI = _api
+    return OrcFxAPI
 
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     complex_phase_degrees,
@@ -164,7 +176,8 @@ def extract_report_data_from_owr(
             ``OrcFxAPI.Diffraction()``); see workspace-hub #2614 for why
             we defer the failure to call time instead of import time.
     """
-    if OrcFxAPI is None:
+    api = _orcfxapi()
+    if api is None:
         raise ModuleNotFoundError(
             "extract_report_data_from_owr requires OrcFxAPI, but it is not "
             "installed on this host. Install OrcaFlex/OrcaWave and the "
@@ -172,7 +185,7 @@ def extract_report_data_from_owr(
             "in this module instead (e.g. build_report_data_from_solver_results "
             "without an owr_path argument)."
         )
-    d = OrcFxAPI.Diffraction()
+    d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
 
     # --- Frequency/heading grids ---

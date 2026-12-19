@@ -4,8 +4,21 @@ from __future__ import annotations
 from dataclasses import asdict
 
 
+#: Accepted ``metocean.load_basis`` values for the F109 workflow (#4277 item 42).
+#: ``peak_amplitudes``: velocity and acceleration are extreme-cycle amplitudes,
+#: so drag(u) + inertia(a) and lift(u) bound the cycle's peak loads.
+#: ``instantaneous``: one simultaneous (u, a) sample; no acceptance follows.
+LOAD_BASES = ("peak_amplitudes", "instantaneous")
+
+
 def run_on_bottom_stability(cfg: dict) -> dict:
-    """Run the existing DNV-RP-F109 simplified on-bottom stability surface."""
+    """Run the existing DNV-RP-F109 simplified on-bottom stability surface.
+
+    The configuration must state ``safety_factor`` (the case-specific
+    gamma; no default is qualified, #4277 item 43) and ``metocean.load_basis``.
+    Only ``peak_amplitudes`` yields stability verdicts; an ``instantaneous``
+    sample reports utilisations with ``None`` verdicts.
+    """
     from digitalmodel.subsea.on_bottom_stability import (
         check_vertical_stability,
         hydrodynamic_loads,
@@ -18,7 +31,22 @@ def run_on_bottom_stability(cfg: dict) -> dict:
     metocean = obs["metocean"]
     hydrodynamic = obs["hydrodynamic"]
     soil = obs["soil"]
-    safety_factor = obs.get("safety_factor", 1.1)
+    if "safety_factor" not in obs:
+        raise ValueError(
+            "on_bottom_stability.safety_factor is required; select the "
+            "case-specific F109 factor explicitly"
+        )
+    safety_factor = obs["safety_factor"]
+    load_basis = metocean.get("load_basis")
+    if load_basis not in LOAD_BASES:
+        raise ValueError(
+            f"on_bottom_stability.metocean.load_basis must be one of {LOAD_BASES}"
+        )
+    if load_basis == "peak_amplitudes" and (
+        metocean["water_velocity_m_s"] < 0 or metocean["water_acceleration_m_s2"] < 0
+    ):
+        raise ValueError("peak amplitudes must be nonnegative")
+    accepted = load_basis == "peak_amplitudes"
 
     weight = submerged_weight(
         od_steel_m=pipe["od_steel_m"],
@@ -64,8 +92,9 @@ def run_on_bottom_stability(cfg: dict) -> dict:
         "required_submerged_weight_N_m": lateral.required_weight_n_per_m,
         "lateral_utilization": lateral.utilization,
         "vertical_utilization": vertical.utilization,
-        "is_laterally_stable": lateral.is_stable,
-        "is_vertically_stable": vertical.is_stable,
+        "load_basis": load_basis,
+        "is_laterally_stable": lateral.is_stable if accepted else None,
+        "is_vertically_stable": vertical.is_stable if accepted else None,
         "standard": lateral.standard,
     }
     return cfg

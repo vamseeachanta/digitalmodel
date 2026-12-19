@@ -40,7 +40,7 @@ def test_minimum_top_tension_with_a_failed_unit_and_fleet_angle():
 
 
 def test_a_rig_with_no_surviving_tensioner_gets_no_verdict():
-    rig = SimpleNamespace(rig_ref="R", n_tensioners=4, n_tensioner_units=4, n_wires=None, tensioner_capacity_kips=200.0)
+    rig = SimpleNamespace(rig_ref="R", n_tensioners=4, n_tensioner_units=4, n_wires=None, tensioner_capacity_kips=200.0, tensioner_capacity_basis="per_unit")
     out = check_rig_capability(1000.0, rig, n_fail=4)
     assert out.verdict == "INSUFFICIENT_DATA" and out.capacity_kn is None and "no surviving" in out.reason
 

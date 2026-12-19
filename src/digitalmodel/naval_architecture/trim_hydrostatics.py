@@ -53,6 +53,7 @@ import math
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+from digitalmodel.naval_architecture._checks import finite, positive
 from digitalmodel.naval_architecture.appendage_submergence import Attitude
 from digitalmodel.naval_architecture.kcs_geometry import (
     enclosed_volume,
@@ -326,8 +327,8 @@ def hydrostatics_at(
     resulting angle differs, and which was used is recorded on the result.
     ``frame`` lets a sweep read the frame once instead of once per row.
     """
-    if draft_m <= 0.0:
-        raise ValueError(f"draft_m must be positive, got {draft_m}")
+    positive(draft_m=draft_m, water_density_t_m3=water_density_t_m3)
+    finite(trim_m=trim_m)
     frame = frame or HullFrame.from_triangles(tris)
     length = frame.length_m if reference_length_m is None else reference_length_m
     angle = trim_angle_rad(trim_m, length)
@@ -336,6 +337,12 @@ def hydrostatics_at(
     attitude_tris = rotate_for_trim(
         tris, angle_rad=angle, x_pivot=frame.x_midship, z_pivot=waterline
     )
+    top_z = max(p[2] for tri in attitude_tris for p in tri)
+    if top_z < waterline:
+        raise ValueError(
+            f"draft_m={draft_m:g} puts the waterline {waterline - top_z:g} m above "
+            "the highest point of the geometry; the hull is fully submerged"
+        )
     lwl, beam_wl = waterplane_extent(attitude_tris, waterline)
     fwd, aft = end_drafts(draft_m, trim_m)
     return FloatingCondition(
