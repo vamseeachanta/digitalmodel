@@ -114,9 +114,22 @@ MIN_RULE_BLOCK_COEFFICIENT = 0.60
 
 
 def rule_block_coefficient(block_coefficient: float) -> float:
-    """Block coefficient floored at 0.60 per IACS UR S11 2.2.1."""
-    if block_coefficient <= 0.0:
-        raise ValueError("block_coefficient must be positive")
+    """Block coefficient floored at 0.60 per IACS UR S11 2.2.1.
+
+    The block coefficient is the displaced volume over ``L * B * T``, so a
+    value above 1.0 cannot describe a hull and is refused, as are boolean,
+    non-finite and non-positive values.
+    """
+    if (isinstance(block_coefficient, bool) or not isfinite(block_coefficient)
+            or block_coefficient <= 0.0):
+        raise ValueError(
+            f"block_coefficient must be finite and positive, got {block_coefficient!r}"
+        )
+    if block_coefficient > 1.0:
+        raise ValueError(
+            f"block_coefficient must not exceed 1.0 (volume / (L*B*T)), "
+            f"got {block_coefficient!r}"
+        )
     return max(block_coefficient, MIN_RULE_BLOCK_COEFFICIENT)
 
 
@@ -152,7 +165,8 @@ class WaveBendingMoment:
 
 
 def wave_bending_moment(length_m: float, beam_m: float,
-                        block_coefficient: float) -> WaveBendingMoment:
+                        block_coefficient: float, *,
+                        require_rule_length: bool = False) -> WaveBendingMoment:
     """IACS UR S11 vertical wave bending moment amidships.
 
     Per UR S11 (Rev.7, 2010) 2.2.1 (amidships, distribution factor M = 1):
@@ -160,14 +174,34 @@ def wave_bending_moment(length_m: float, beam_m: float,
     ``M_sag = -110 * C * L^2 * B * (Cb + 0.7) * 1e-3`` (kN·m), with
     ``Cb >= 0.6`` (rule floor, applied here). Values along the length follow
     from :func:`bending_distribution_factor`.
+
+    Worked case (pinned in ``tests/naval_architecture``): L 200 m, B 32 m,
+    Cb 0.80 gives C 9.75, M_hog 1,896,960 kN·m and M_sag -2,059,200 kN·m.
+
+    Args:
+        length_m: Rule length L (m).
+        beam_m: Moulded breadth B (m).
+        block_coefficient: Block coefficient Cb (-), in (0, 1].
+        require_rule_length: When True, a rule length outside the UR S11
+            range (90-500 m) raises ``ValueError`` naming ``length_m``. When
+            False (default) the moment is returned with
+            ``length_applicable=False``.
+
+    Raises:
+        ValueError: If an input is boolean, non-finite or non-positive, if
+            ``block_coefficient`` exceeds 1.0, or (with
+            ``require_rule_length``) if ``length_m`` is outside 90-500 m.
     """
     for name, value in (("length_m", length_m), ("beam_m", beam_m),
                         ("block_coefficient", block_coefficient)):
-        if not isfinite(value) or value <= 0.0:
-            raise ValueError(f"{name} must be finite and positive")
+        if isinstance(value, bool) or not isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
     # NA-09: outside 90-500 m the result is flagged (length_applicable=False)
     # rather than raised, because the hull-girder screening workflow turns
-    # that condition into a not_evaluated verdict with a reason.
+    # that condition into a not_evaluated verdict with a reason. Callers that
+    # need a rule value only (the MCP tool) pass require_rule_length=True.
+    if require_rule_length:
+        _require_wave_length_applicable(length_m)
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = c * length_m ** 2 * beam_m
@@ -252,8 +286,8 @@ def wave_shear_force(length_m: float, beam_m: float, block_coefficient: float,
     for name, value in (("length_m", length_m), ("beam_m", beam_m),
                         ("block_coefficient", block_coefficient),
                         ("x_over_l", x_over_l)):
-        if not isfinite(value):
-            raise ValueError(f"{name} must be finite")
+        if isinstance(value, bool) or not isfinite(value):
+            raise ValueError(f"{name} must be finite and not boolean, got {value!r}")
     if beam_m <= 0.0:
         raise ValueError("beam_m must be finite and positive")
     _require_wave_length_applicable(length_m)
