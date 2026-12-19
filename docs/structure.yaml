@@ -756,8 +756,6 @@ entries:
     purpose: The deployment guide explains how to record and assess parity between deployments.
   - path: docs/plans/
     purpose: The issue index and individual plans describe proposed repository changes.
-  - path: docs/plans/assets/
-    purpose: The decision pages record the scope and approval questions for the fitness-for-service program.
   - path: docs/plans/evidence/
     purpose: Test failure records, triage notes and review findings support individual implementation plans.
   - path: docs/plans/parametric-refresh/
