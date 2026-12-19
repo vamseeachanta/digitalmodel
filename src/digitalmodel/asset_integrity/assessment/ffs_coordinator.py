@@ -50,6 +50,8 @@ from .measurement_sufficiency import MeasurementSufficiency
 from .pitting import (
     assess_pitting_level2_equivalent_lta,
     characterize_pit_field,
+    crack_examination_action,
+    pit_couple_data,
     screen_pitting_level1,
 )
 from .screening_report import finite_number
@@ -112,6 +114,8 @@ class FFSAssessmentResult:
     # all-clear so existing constructors are unaffected; any raised flag has
     # already turned ``verdict`` into ESCALATE.
     applicability: Applicability = field(default_factory=Applicability)
+    # Actions still open whatever the verdict (e.g. crack examination at pits).
+    required_actions: list = field(default_factory=list)
 
     @property
     def passes(self) -> bool:
@@ -154,6 +158,13 @@ class FFSAssessmentResult:
             # Added only when raised so the indexed 16-key surface (#1066)
             # is unchanged for every in-range assessment.
             payload["applicability"] = self.applicability.to_dict()
+        basis = self.details.get("router", {}).get("routing_basis", {})
+        if basis.get("reference"):
+            # Like the two keys above: present only when there is a paragraph
+            # basis (single pit or isolated pair) or an open action to report.
+            payload["routing_basis"] = basis
+        if self.required_actions:
+            payload["required_actions"] = self.required_actions
         for key, value in payload.items():
             if isinstance(value, float) and math.isnan(value):
                 payload[key] = None
@@ -229,15 +240,18 @@ def assess_component(
         l1 = screener.evaluate(net_mm)
     l1 = {**l1, "fca_in": fca, "t_measured_min_in": t_mm}
 
-    pit_char = None
+    # Pits are characterized on every route: an isolated pit assessed under
+    # Part 5 needs the same crack examination as a pit field.
+    pit_char = characterize_pit_field(
+        df, component.nominal_wt_in, row_spacing_in=row_spacing_in,
+    )
+    has_pits = (atype == "PITTING"
+                or FFSRouter.pitting_morphology(pit_char)["sharp_pits"])
     if atype == "PITTING":
         # API 579-1 Part 6 (tracer): characterize the pit field, apply the
         # conservative closed-form Level 1 screen on top of the code t_min
         # check, and bound Level 2 by an equivalent LTA run through the
         # validated Part 5 engine (see assessment/pitting.py for the basis).
-        pit_char = characterize_pit_field(
-            df, component.nominal_wt_in, row_spacing_in=row_spacing_in,
-        )
         pit_l1 = screen_pitting_level1(
             pit_char, t_min_in=t_min, fca_in=component.fca_in
         )
@@ -311,6 +325,11 @@ def assess_component(
     )
     clearance_withheld += [str(note) for note in (l2.get("not_evaluated") or {}).values()]
 
+    crack_action = crack_examination_action(pit_char) if has_pits else None
+    required_actions = [crack_action] if crack_action else []
+    # The report renders from the decision, so both travel with it.
+    decision["required_actions"] = required_actions
+    decision["routing_basis"] = route["routing_basis"]
     result = FFSAssessmentResult(
         component_id=component.component_id,
         assessment_type=atype,
@@ -332,6 +351,7 @@ def assess_component(
         level2=l2,
         decision=decision,
         applicability=applicability,
+        required_actions=required_actions,
         details={
             "router": route,
             "design_code": component.design_code,
@@ -342,9 +362,10 @@ def assess_component(
                     "pitting_characterization": pit_char.to_dict(),
                     "assessment_basis": l2.get("assessment_basis"),
                 }
-                if pit_char is not None
+                if atype == "PITTING"
                 else {}
             ),
+            **({"pit_couples": pit_couple_data(pit_char)} if has_pits else {}),
         },
     )
     params = CompositeRepairParameters()

@@ -10,9 +10,10 @@ import pandas as pd
 from digitalmodel.asset_integrity.applicability import Applicability, merge
 from .ffs_decision import decide
 from .ffs_report import FFSReport
+from .ffs_router import FFSRouter
 from .pitting import (
     DEFAULT_PIT_THRESHOLD_FRACTION, DEFAULT_RT_MIN, characterize_pit_field,
-    screen_pitting_level1, assess_pitting_level2_equivalent_lta,
+    crack_examination_action, pit_couple_data, screen_pitting_level1, assess_pitting_level2_equivalent_lta,
 )
 from .screening_report import finite_number, store_report
 
@@ -51,7 +52,8 @@ def _levels(char, od, wt, minimum, fca, rsfa, rt_min):
     if char.pit_count == 0:
         note = "No pits identified: use the metal-loss workflow on measured wall."
         return ({"verdict": "not evaluated", "basis": note},
-                {"rsf": None, "verdict": "not evaluated", "assessment_basis": note})
+                {"rsf": None, "verdict": "not evaluated", "assessment_basis": note,
+                 "pit_couples": pit_couple_data(char)})
     l1 = screen_pitting_level1(char, t_min_in=minimum, fca_in=fca, rt_min=rt_min)
     l2 = assess_pitting_level2_equivalent_lta(
         char, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa, fca_in=fca,
@@ -59,6 +61,7 @@ def _levels(char, od, wt, minimum, fca, rsfa, rt_min):
     if l2["verdict"] == "NOT_EVALUATED" and l2.get("equivalent_lta") is None:
         return l1, {"rsf": None, "verdict": "not evaluated",
                     "assessment_basis": l2["assessment_basis"],
+                    "pit_couples": l2["pit_couples"],
                     "applicability": l2["applicability"]}
     l2["assessment_basis"] = (
         "Uniform synthetic pit field represented by an equivalent local thin area "
@@ -136,19 +139,49 @@ def _assess(block):
             decision[key] = None
     if "applicability" in l2:
         l2["applicability"] = l2["applicability"].to_dict()
+    action = crack_examination_action(char)
+    actions = [action] if action else []
+    for item in actions:
+        decision["governing_criterion"] += " " + item["description"]
+    # Same keys as the coordinator's decision.
+    decision["required_actions"] = actions
+    decision["routing_basis"] = FFSRouter.classify(grid, od, wt)["routing_basis"]
     return char, l1, l2, decision
+
+
+def _couple_rows(couples):
+    """Flatten the pit-couple data to the report's quantity/value rows."""
+    rows = {key: value for key, value in couples.items() if key != "couples"}
+    rows["rsf"] = "not evaluated"
+    if rows["min_ligament_in"] is not None:
+        rows["min_ligament_in"] = f"{rows['min_ligament_in']:.3f}"
+    for c in couples["couples"]:
+        rows[f"Pits {c['pit_i']} and {c['pit_j']} (in)"] = (
+            f"spacing {c['spacing_in']:.3f}; ligament {c['ligament_in']:.3f}; "
+            f"diameters {c['diameter_i_in']:.3f} and {c['diameter_j_in']:.3f}; "
+            f"depths {c['depth_i_in']:.3f} and {c['depth_j_in']:.3f}"
+        )
+    return rows
 
 
 def router(cfg):
     """Engine cfg adapter for the committed grid-only offline example."""
     block = cfg["pitting_assessment"]
     char, l1, l2, decision = _assess(block)
+    routing, actions = decision["routing_basis"], decision["required_actions"]
     result = {"characterization": char.to_dict(), "level1": l1,
               "level2": l2, "decision": decision,
               "qualification": "synthetic_formula_anchor_only"}
-    sections = {"Pit characterization": char.to_dict(),
+    sections = {"Required actions": {a["action"]: a["description"] for a in actions}
+                or {"Crack surface examination": "No pits identified in this grid."},
+                "API 579-1 routing of this grid": {
+                    k: v for k, v in routing.items() if v is not None},
+                "Pit characterization": char.to_dict(),
                 "Level 1 closed-form screen (Part 6 philosophy; no charts)": l1,
-                "Level 2 Part 5 equivalent-LTA estimate": l2}
+                "Level 2 Part 5 equivalent-LTA estimate": {
+                    k: v for k, v in l2.items() if k != "pit_couples"},
+                "Pit couples (reported data; no strength credit)":
+                    _couple_rows(l2["pit_couples"])}
     limits = [
         "API 579-1/ASME FFS-1 Part 6 charts and coupled-pit examples: not evaluated.",
         "The equivalent LTA is an assumed representation of uniform synthetic pits; "
@@ -162,7 +195,9 @@ def router(cfg):
         "Grid rows are axial; pit spacing assumes equal axial/circumferential pitch. Circumferential extent check: not evaluated.",
         "Absolute ligament and distance-to-discontinuity checks are not implemented; code-qualified acceptance is not established.",
         "Uniform synthetic pit fields only; readings above nominal WT are rejected, not clipped. "
-        "Pit-pair input is not implemented.",
+        "Pit-pair input is not implemented; pit couples are derived from the grid.",
+        "This workflow always runs the pit-field screen. Where the routing above names "
+        "Part 5, a single pit or isolated pair should be assessed as a local thin area.",
         "Validation record: docs/domains/asset-integrity/pitting-validation-2026-10-09.md",
     ]
     result["report_html"] = FFSReport.generate_screening_html(

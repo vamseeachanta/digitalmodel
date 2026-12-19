@@ -47,6 +47,15 @@ pitting:
    Part 5); the result carries an ``assessment_basis`` note stating exactly
    this.
 
+4. **Pit-couple data (reported only)** — :func:`pit_couple_data` pairs each pit
+   with its nearest neighbour and reports spacing, diameters, depths and the
+   ligament of each couple.  It is grid geometry, carries no RSF and does not
+   change the Level 2 result.
+
+5. **Crack examination action** — :func:`crack_examination_action` states the
+   surface examination that is required wherever pits are found.  A thickness
+   grid cannot detect cracks.
+
 What a full Part 6 implementation would add later: the standard pit-couple
 charts (Level 1) and the pit-couple RSF summation (Level 2), which can credit
 ligament interaction between pit pairs and is therefore typically less
@@ -88,6 +97,24 @@ _ASSESSMENT_BASIS = (
     "standard's coupled-pit charts are NOT transcribed here."
 )
 
+# TODO(#4944): confirm the couple selection and ligament definition against a
+# verified copy of API 579-1/ASME FFS-1 Para. 6.3.3.2, then implement the
+# pit-couple RSF from that copy.  Do not transcribe either from memory.
+_PIT_COUPLE_SELECTION = (
+    "Each pit is coupled with its nearest pit by centre spacing and with the "
+    "pit that leaves the smallest ligament; duplicate couples are removed. "
+    "This is a digitalmodel selection, not a rule quoted from API 579-1."
+)
+_PIT_COUPLE_STATUS = (
+    "Reported data only. The pit-couple RSF of API 579-1/ASME FFS-1 Part 6 "
+    "Level 2 (Para. 6.3.3.2) is not evaluated because no verified copy of its "
+    "equations is available; the equivalent-LTA result governs."
+)
+
+# Number of deepest pits named in the crack-examination action (display only;
+# the action covers every pit).
+_CRACK_EXAM_LISTED_PITS = 3
+
 
 @dataclass
 class PitFieldCharacterization:
@@ -115,6 +142,8 @@ class PitFieldCharacterization:
     row_spacing_in: float          # explicit, index-inferred, or assumed pitch
     pit_sizes_cells: list = field(default_factory=list)
     row_spacing_source: str = "assumed_unit_spacing"
+    # One record per pit, numbered from 1 in grid scan order; see _pit_records.
+    pits: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         """JSON-serialisable summary."""
@@ -147,6 +176,35 @@ def _row_spacing(index: pd.Index, explicit: Optional[float]) -> tuple[float, str
             and (gaps > 0).all() and np.allclose(gaps, gaps[0])):
         return Level2Engine._infer_spacing(index), "index"
     return 1.0, "assumed_unit_spacing"
+
+
+def _pit_records(
+    values: np.ndarray, labels: np.ndarray, centroids: np.ndarray,
+    nominal_wt_in: float, pitch_in: float,
+) -> list[dict]:
+    """Reduce each labelled pit to its centre, diameter and deepest reading.
+
+    The diameter is the larger side of the pit's bounding box at the pit
+    threshold.  An elongated pit therefore takes its long dimension, which
+    gives a smaller ligament than an equal-area circle would.
+    """
+    records = []
+    for number, box in enumerate(ndimage.find_objects(labels), start=1):
+        walls = np.where(labels[box] == number, values[box], np.inf)
+        row, col = np.unravel_index(int(np.argmin(walls)), walls.shape)
+        remaining = float(walls[row, col])
+        records.append({
+            "pit": number,
+            "centre_axial_in": float(centroids[number - 1][0]) * pitch_in,
+            "centre_circ_in": float(centroids[number - 1][1]) * pitch_in,
+            "diameter_in": float(max(walls.shape)) * pitch_in,
+            "depth_in": float(nominal_wt_in) - remaining,
+            "remaining_wall_in": remaining,
+            # zero-based grid position of the deepest reading
+            "deepest_row": int(box[0].start + row),
+            "deepest_col": int(box[1].start + col),
+        })
+    return records
 
 
 def characterize_pit_field(
@@ -267,7 +325,95 @@ def characterize_pit_field(
         row_spacing_in=row_spacing,
         pit_sizes_cells=[int(s) for s in sizes],
         row_spacing_source=spacing_source,
+        pits=_pit_records(values, labels, centroids, nominal_wt_in, row_spacing),
     )
+
+
+# --- Pit couples (reported data) and crack examination ----------------------
+
+def pit_couple_data(characterization: PitFieldCharacterization) -> dict:
+    """Report the representative pit couples and the ligament of each.
+
+    The ligament is the centre-to-centre spacing less half of each pit
+    diameter (geometry only).  A value of zero or less means the two pits
+    touch or overlap at their bounding diameters.  Depths are as measured;
+    FCA is not deducted.  No strength factor is calculated.
+    """
+    c = characterization
+    data = {
+        "status": _PIT_COUPLE_STATUS,
+        "selection": _PIT_COUPLE_SELECTION,
+        "spacing_basis": (
+            f"Axial pitch {c.row_spacing_in} in ({c.row_spacing_source}); "
+            "equal circumferential pitch assumed"
+        ),
+        "rsf": None,
+        "pit_count": c.pit_count,
+        "couple_count": 0,
+        "min_ligament_in": None,
+        "couples": [],
+    }
+    if len(c.pits) < 2:
+        return data
+
+    centres = np.array([(p["centre_axial_in"], p["centre_circ_in"]) for p in c.pits])
+    diameters = np.array([p["diameter_in"] for p in c.pits])
+    spacing = np.sqrt(((centres[:, None, :] - centres[None, :, :]) ** 2).sum(axis=2))
+    ligament = spacing - (diameters[:, None] + diameters[None, :]) / 2.0
+    chosen = set()
+    for distance in (spacing, ligament):
+        masked = distance.copy()
+        np.fill_diagonal(masked, np.inf)
+        chosen |= {(min(i, int(j)), max(i, int(j)))
+                   for i, j in enumerate(masked.argmin(axis=1))}
+
+    for i, j in sorted(chosen):
+        first, second = c.pits[i], c.pits[j]
+        data["couples"].append({
+            "pit_i": first["pit"],
+            "pit_j": second["pit"],
+            "spacing_in": float(spacing[i, j]),
+            "diameter_i_in": first["diameter_in"],
+            "diameter_j_in": second["diameter_in"],
+            "depth_i_in": first["depth_in"],
+            "depth_j_in": second["depth_in"],
+            "ligament_in": float(ligament[i, j]),
+        })
+    data["couple_count"] = len(data["couples"])
+    data["min_ligament_in"] = min(x["ligament_in"] for x in data["couples"])
+    return data
+
+
+def crack_examination_action(
+    characterization: PitFieldCharacterization,
+) -> Optional[dict]:
+    """Return the required crack surface-examination action, None without pits."""
+    c = characterization
+    if not c.pits:
+        return None
+    deepest = sorted(c.pits, key=lambda p: -p["depth_in"])[:_CRACK_EXAM_LISTED_PITS]
+    locations = [
+        {key: p[key] for key in ("pit", "deepest_row", "deepest_col", "depth_in")}
+        for p in deepest
+    ]
+    where = "; ".join(
+        f"pit {p['pit']} at grid row {p['deepest_row']}, column {p['deepest_col']} "
+        f"({p['depth_in']:.3f} in deep)" for p in locations
+    )
+    return {
+        "action": "CRACK_SURFACE_EXAMINATION",
+        "required": True,
+        "status": "OPEN",
+        "description": (
+            "REQUIRED: surface examination for cracks at the pits (e.g. MT or PT), "
+            f"starting at the deepest: {where}. Wall-thickness readings do not "
+            "detect cracks, so no verdict in this assessment means crack-free."
+        ),
+        "locations": locations,
+        # TODO(#4944): cite the governing paragraph once it is read from a
+        # verified copy of API 579-1/ASME FFS-1.
+        "reference": "API 579-1/ASME FFS-1 paragraph not yet confirmed (#4944)",
+    }
 
 
 # --- Level 1 ---------------------------------------------------------------
@@ -389,8 +535,9 @@ def assess_pitting_level2_equivalent_lta(
     Returns:
         The Level 2 result dict (same keys as
         :meth:`Level2Engine.evaluate` for LML) with
-        ``assessment_type='PITTING'``, an ``assessment_basis`` note, and an
-        ``equivalent_lta`` sub-dict describing the bounding region.
+        ``assessment_type='PITTING'``, an ``assessment_basis`` note, an
+        ``equivalent_lta`` sub-dict describing the bounding region, and
+        ``pit_couples`` (:func:`pit_couple_data`, reported beside the result).
     """
     c = characterization
     net_avg, net_min = _net_pit_walls(c, fca_in)
@@ -414,6 +561,7 @@ def assess_pitting_level2_equivalent_lta(
             "rt": float("nan"),
             "assessment_basis": basis,
             "equivalent_lta": None,
+            "pit_couples": pit_couple_data(c),
             "applicability": applicability,
         }
 
@@ -471,6 +619,7 @@ def assess_pitting_level2_equivalent_lta(
         "row_spacing_source": c.row_spacing_source,
         "source_pit_count": c.pit_count,
     }
+    result["pit_couples"] = pit_couple_data(c)
     return result
 
 
@@ -492,7 +641,9 @@ def assess_pitting(
 
     Returns:
         dict with keys ``characterization`` (:class:`PitFieldCharacterization`),
-        ``level1`` (dict), ``level2`` (dict incl. ``assessment_basis``).
+        ``level1`` (dict), ``level2`` (dict incl. ``assessment_basis`` and
+        ``pit_couples``), ``routing`` (the router's ``routing_basis``) and
+        ``required_actions`` (list; crack examination whenever pits exist).
     """
     char = characterize_pit_field(
         grid_df, nominal_wt_in, pit_threshold_fraction=pit_threshold_fraction,
@@ -508,7 +659,13 @@ def assess_pitting(
         fca_in=fca_in,
         rt_min=rt_min,
     )
-    return {"characterization": char, "level1": l1, "level2": l2}
+    from .ffs_router import FFSRouter
+
+    route = FFSRouter.classify(grid_df, nominal_od_in, nominal_wt_in)
+    action = crack_examination_action(char)
+    return {"characterization": char, "level1": l1, "level2": l2,
+            "routing": route["routing_basis"],
+            "required_actions": [action] if action else []}
 
 
 def router(cfg):

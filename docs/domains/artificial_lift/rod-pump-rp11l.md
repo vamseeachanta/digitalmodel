@@ -116,7 +116,7 @@ usable while absolute loads do not, so this surfaces as a warning in
 
 Both live in `tests/marine_ops/artificial_lift/dynacard/test_rod_pump.py`.
 
-**Reed Goodman's well** — Collide "Dynamometer Discussions", July 2026. 4,200 ft
+**Forum well** — Collide "Dynamometer Discussions", July 2026. 4,200 ft
 of 3/4 in steel, 41 in stroke, 6.4 SPM, 1.25 in plunger at 4,300 ft. Digitized
 card at `docs/collide_pe/dynacard-undulations/`. Four clear load undulations
 observed on the upstroke against 4.56 predicted.
