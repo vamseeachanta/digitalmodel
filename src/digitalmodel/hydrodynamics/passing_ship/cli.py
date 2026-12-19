@@ -196,6 +196,17 @@ Examples:
     return parser
 
 
+def _required_calculation_value(calc_cfg, name: str) -> float:
+    """Return a scenario value from the calculation config or raise (PS-06).
+
+    No separation, stagger or speed default is substituted for a missing value.
+    """
+    value = getattr(calc_cfg, name, None)
+    if value is None:
+        raise ValueError(f"calculation.{name} is required in the configuration")
+    return value
+
+
 def process_single(
     config_path: str,
     output_dir: Optional[str] = None,
@@ -248,8 +259,8 @@ def process_single(
                     print(f"  Calculating for stagger distance: {stagger} m")
                 
                 calc_cfg = calculator.calculation_config
-                separation = getattr(calc_cfg, 'lateral_separation', None) or 50.0
-                velocity = getattr(calc_cfg, 'passing_velocity', None)
+                separation = _required_calculation_value(calc_cfg, 'lateral_separation')
+                velocity = _required_calculation_value(calc_cfg, 'passing_velocity')
                 result = calculator.calculate_forces(
                     separation=separation,
                     stagger=stagger,
@@ -262,9 +273,9 @@ def process_single(
         else:
             # Single calculation — use separation/stagger/velocity from config
             calc_cfg = calculator.calculation_config
-            separation = getattr(calc_cfg, 'lateral_separation', None) or 50.0
-            stagger = getattr(calc_cfg, 'stagger_distance', None) or 0.0
-            velocity = getattr(calc_cfg, 'passing_velocity', None)
+            separation = _required_calculation_value(calc_cfg, 'lateral_separation')
+            stagger = _required_calculation_value(calc_cfg, 'stagger_distance')
+            velocity = _required_calculation_value(calc_cfg, 'passing_velocity')
 
             result = calculator.calculate_forces(
                 separation=separation,

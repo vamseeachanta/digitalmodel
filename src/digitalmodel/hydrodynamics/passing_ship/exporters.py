@@ -15,6 +15,30 @@ from datetime import datetime
 import pandas as pd
 
 
+# Calculator keys first, then the legacy exporter keys. A missing component
+# raises instead of being written as a zero load (PS-05).
+_FORCE_KEYS = {
+    'surge': ('surge', 'surge_force'),
+    'sway': ('sway', 'sway_force'),
+    'yaw': ('yaw', 'yaw_moment'),
+}
+
+
+def _force_component(result: Dict[str, Any], component: str) -> float:
+    """Return a required force component from a result dictionary.
+
+    Raises:
+        KeyError: if the result holds none of the accepted keys for the component.
+    """
+    for key in _FORCE_KEYS[component]:
+        if key in result and result[key] is not None:
+            return result[key]
+    raise KeyError(
+        f"passing-ship result has no '{component}' component "
+        f"(expected one of {_FORCE_KEYS[component]}); found keys {sorted(result)}"
+    )
+
+
 class ResultExporter:
     """Handle export of calculation results to various formats."""
     
@@ -184,12 +208,14 @@ class ResultExporter:
             
             for i, result in enumerate(results_list, 1):
                 f.write(f"* Load Case {i}\n")
-                f.write(f"FORC {result.get('surge_force', 0):.6E} ")
-                f.write(f"{result.get('sway_force', 0):.6E} ")
+                f.write(f"FORC {_force_component(result, 'surge'):.6E} ")
+                f.write(f"{_force_component(result, 'sway'):.6E} ")
+                # Heave, roll and pitch are outside the planar Wang model;
+                # zero is written only for those components.
                 f.write(f"{result.get('heave_force', 0):.6E}\n")
                 f.write(f"MOMT {result.get('roll_moment', 0):.6E} ")
                 f.write(f"{result.get('pitch_moment', 0):.6E} ")
-                f.write(f"{result.get('yaw_moment', 0):.6E}\n")
+                f.write(f"{_force_component(result, 'yaw'):.6E}\n")
                 f.write("*\n")
     
     def to_summary_report(self, filepath: Union[str, Path]) -> None:
@@ -214,9 +240,9 @@ class ResultExporter:
                 f.write(f"## Summary of {len(self.results)} Calculations\n\n")
                 
                 # Statistics
-                surge_forces = [r.get('surge_force', 0) for r in self.results]
-                sway_forces = [r.get('sway_force', 0) for r in self.results]
-                yaw_moments = [r.get('yaw_moment', 0) for r in self.results]
+                surge_forces = [_force_component(r, 'surge') for r in self.results]
+                sway_forces = [_force_component(r, 'sway') for r in self.results]
+                yaw_moments = [_force_component(r, 'yaw') for r in self.results]
                 
                 f.write("### Force Statistics\n\n")
                 f.write("| Force Component | Min | Max | Mean | Std Dev |\n")
@@ -271,15 +297,15 @@ class ResultExporter:
         if isinstance(self.results, dict):
             # Single point - create constant time history
             time = [0.0, 1.0]
-            surge = [self.results.get('surge_force', 0)] * 2
-            sway = [self.results.get('sway_force', 0)] * 2
-            yaw = [self.results.get('yaw_moment', 0)] * 2
+            surge = [_force_component(self.results, 'surge')] * 2
+            sway = [_force_component(self.results, 'sway')] * 2
+            yaw = [_force_component(self.results, 'yaw')] * 2
         elif isinstance(self.results, list):
             # Multiple points - use as time series
             time = list(range(len(self.results)))
-            surge = [r.get('surge_force', 0) for r in self.results]
-            sway = [r.get('sway_force', 0) for r in self.results]
-            yaw = [r.get('yaw_moment', 0) for r in self.results]
+            surge = [_force_component(r, 'surge') for r in self.results]
+            sway = [_force_component(r, 'sway') for r in self.results]
+            yaw = [_force_component(r, 'yaw') for r in self.results]
         else:
             time = surge = sway = yaw = []
         
@@ -299,9 +325,9 @@ class ResultExporter:
             result: Result dictionary
         """
         f.write("\n**Forces and Moments:**\n\n")
-        f.write(f"- Surge Force: {result.get('surge_force', 0):.2f} N\n")
-        f.write(f"- Sway Force: {result.get('sway_force', 0):.2f} N\n")
-        f.write(f"- Yaw Moment: {result.get('yaw_moment', 0):.2f} N·m\n")
+        f.write(f"- Surge Force: {_force_component(result, 'surge'):.2f} N\n")
+        f.write(f"- Sway Force: {_force_component(result, 'sway'):.2f} N\n")
+        f.write(f"- Yaw Moment: {_force_component(result, 'yaw'):.2f} N·m\n")
         
         if 'metadata' in result:
             f.write("\n**Configuration:**\n\n")
