@@ -13,6 +13,7 @@ from tests.engine_test_support import isolated_engine
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE_TESTS = (
+    "additional_engine_tests.py",
     "simple_engine_test.py",
     "test_engine.py",
     "test_engine_isolated.py",

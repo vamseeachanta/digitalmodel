@@ -18,6 +18,7 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 <tr><td>#5227</td><td>2026-12-19</td><td>Refresh the pipeline manifest observation after the DNV-RP-F101 calculation-source digest changed (#5227); the report HTML is byte-identical, and evidence status and qualification are unchanged.</td></tr>
 <tr><td>#5301</td><td>2026-12-19</td><td>Refresh the pipeline manifest observation after two calculation-source digests changed (#5301: temperature and grade limits of DNV-RP-F101); the report HTML is byte-identical, and evidence status and qualification are unchanged.</td></tr>
 <tr><td>#3279</td><td>2026-12-19</td><td>Refresh the pipeline manifest observation after the residual fail-open fixes of #3279 changed calculation-source digests; the report HTML is byte-identical, and evidence status and qualification are unchanged.</td></tr>
+<tr><td>#4979</td><td>2026-12-19</td><td>Refresh the diffraction pipeline observation after the LOW fail-open fixes of #4979 changed the benchmark runner (depth text and per-solver grids in hydro_data.yml); the retained unit-box report and its sidecar are byte-identical, and evidence status and qualification are unchanged.</td></tr>
 </tbody></table>
 <h2>Scope and method</h2>
 <p>Observation time: 2026-11-14T05:42:45+00:00. Source revision: <code>d5fe731af6c06b2e20de9e9b513446d253e9d2fd</code>.</p>
@@ -85,7 +86,7 @@ code{overflow-wrap:anywhere}a{overflow-wrap:anywhere}section{margin:2rem 0}
 </ul><details><summary>Reviewed source digests (SHA-256)</summary><ul>
 <li><a href="../benchmarks/unit_box/benchmark_report.html">docs/benchmarks/unit_box/benchmark_report.html</a>: <code>4ea82cd16da672bb42a673866fa76fe0bca8b3aa6871d84ed89e8b252274f70e</code></li>
 <li><a href="../benchmarks/unit_box/benchmark_report.json">docs/benchmarks/unit_box/benchmark_report.json</a>: <code>29cb712e76793365fb53763b25b0b3f069151a8f271d8777e095ef3974b1252d</code></li>
-<li><a href="../../src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py">src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py</a>: <code>126b07b573547cf76777c31d277d9a138bb65b0130f428e711434eab6004ab58</code></li>
+<li><a href="../../src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py">src/digitalmodel/hydrodynamics/diffraction/benchmark_runner.py</a>: <code>381fc179cec452e7b3cb93a739e372802921e238439f7769d9f9fcf151417695</code></li>
 <li><a href="../../tests/hydrodynamics/diffraction/test_unit_box_benchmark.py">tests/hydrodynamics/diffraction/test_unit_box_benchmark.py</a>: <code>0de9c11cf8db9e8fa4a156138b3d916f196cff98f36d01c34a66f9f241082e79</code></li>
 <li><a href="../../tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py">tests/hydrodynamics/diffraction/test_unit_box_report_pipeline_labels.py</a>: <code>43c37403e9b52b2911459ffd2473fdb2dd49dcb449732388a5165bc19325ba55</code></li>
 </ul></details></section>

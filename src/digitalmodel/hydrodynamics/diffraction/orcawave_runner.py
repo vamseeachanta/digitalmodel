@@ -990,9 +990,8 @@ class OrcaWaveRunner:
         Covers ALL mesh references — body meshes plus the damping lid,
         control surface, and free-surface zone meshes — via the shared
         :func:`mesh_packaging.iter_mesh_references` enumeration. Packaging
-        silently skips missing source files (existence is this pre-flight's
-        responsibility, #500), so restricting the check to body meshes let a
-        package ship with dangling auxiliary mesh references (#605).
+        raises on a missing source file; this check confirms the packaged
+        references, including the auxiliary ones (#605).
 
         Returns a list of warning messages (empty if all OK).
         """
