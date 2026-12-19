@@ -6529,7 +6529,7 @@
       },
       "sources": {
         "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
-        "src/digitalmodel/parametric/refresh.py": "b82ddcba8e36ad7c31301b78626be25a1e4a9be22877780a5438abf3ed8be273",
+        "src/digitalmodel/parametric/refresh.py": "bc7f95af54af34b640a47d4ba763c4fc1c9a67251436aba11cbed3a8fd1e15d7",
         "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
         "src/digitalmodel/fatigue/spectral_fatigue.py": "8d5ed41bd890e71c6a195e94e533432bc5cf5fd524da0c8dabbf0bd911e1637c",
@@ -6586,9 +6586,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "367773efe05d1de678eff54c5c65c1eb6e375e9267776efb385303d67b7e8d91",
-        "src/digitalmodel/parametric/refresh.py": "3f49eb16f1992fbf52608a214ceb7f3cb8cb997da9dead148922acbb0094af27",
-        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "docs/registry/workflows.yaml": "f1876bc636525a107aa95fcd40d6129a26f16f9f2ae1c44b3f7652681e1d0d7d",
+        "src/digitalmodel/parametric/refresh.py": "bc7f95af54af34b640a47d4ba763c4fc1c9a67251436aba11cbed3a8fd1e15d7",
+        "src/digitalmodel/parametric/generate.py": "050c2ed4612a1c0f24f46f997b768e3ada76a93ab6dd4d8898f29e3c394d7291",
         "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
         "src/digitalmodel/hydrodynamics/interpolator.py": "0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa",
         "src/digitalmodel/hydrodynamics/models.py": "0d3320c34bfcc3abf2215bd362b0c9d2e89e7158c17682feb920d83ff7159f8a"
