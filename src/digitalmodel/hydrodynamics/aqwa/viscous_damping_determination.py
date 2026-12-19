@@ -6,6 +6,7 @@ import glob
 import html
 import json
 import logging
+import math
 import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
@@ -401,12 +402,35 @@ class ViscousDampingDetermination(AqwaRAOs):
         self, drag_entries: List[Dict[str, Any]], inspection: DATInspectionResult
     ) -> Dict[str, List[Dict[str, float]]]:
         properties = {"heave": [], "roll": [], "pitch": []}
-        cog = inspection.deck_one.cog_coordinates or (0.0, 0.0, 0.0)
+        if not drag_entries:
+            return properties
 
-        for entry in drag_entries:
-            area = float(entry.get("area") or 0.0)
-            cd_normal = float(entry.get("cd_normal") or 0.0)
-            centroid = entry.get("centroid") or (0.0, 0.0, 0.0)
+        # AQ-14: a drag member without a positive finite area and Cd, or
+        # without a centroid, is rejected instead of being given zero area/Cd
+        # (dropped from B33/B44/B55) or a lever arm measured from the origin.
+        cog = inspection.deck_one.cog_coordinates
+        if cog is None or len(cog) != 3 or not all(math.isfinite(float(c)) for c in cog):
+            raise ValueError("Drag properties require a finite CoG from deck 1")
+
+        for index, entry in enumerate(drag_entries):
+            for key in ("area", "cd_normal"):
+                value = entry.get(key)
+                if value is None or not math.isfinite(float(value)) or float(value) <= 0:
+                    raise ValueError(
+                        f"Drag member {index}: '{key}' must be finite and positive, got {value!r}"
+                    )
+            centroid = entry.get("centroid")
+            if (
+                centroid is None
+                or len(centroid) != 3
+                or not all(math.isfinite(float(c)) for c in centroid)
+            ):
+                raise ValueError(
+                    f"Drag member {index}: 'centroid' must be three finite coordinates, "
+                    f"got {centroid!r}"
+                )
+            area = float(entry["area"])
+            cd_normal = float(entry["cd_normal"])
             lever_x = centroid[0] - cog[0]
             lever_y = centroid[1] - cog[1]
             lever_z = centroid[2] - cog[2]

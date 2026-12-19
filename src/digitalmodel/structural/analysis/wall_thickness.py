@@ -290,6 +290,7 @@ class WallThicknessAnalyzer:
         factors: DesignFactors,
         code: DesignCode = DesignCode.DNV_ST_F101,
         edition: Optional[int] = None,
+        zone: str = "pipeline",
     ):
         self.geometry = geometry
         self.material = material
@@ -297,6 +298,10 @@ class WallThicknessAnalyzer:
         self.factors = factors
         self.code = code
         self.edition = edition
+        # Location zone for codes whose burst factor depends on it: "pipeline"
+        # or "riser" (riser and platform piping). Codes without a zone
+        # parameter accept only "pipeline" (#5152).
+        self.zone = zone
         edition_str = f", edition={edition}" if edition else ""
         logger.info(
             f"WallThicknessAnalyzer initialised: code={code.value}{edition_str}, "
@@ -561,51 +566,17 @@ class WallThicknessAnalyzer:
     # ------------------------------------------------------------------
 
     def check_api_burst(self) -> tuple[float, Dict[str, float]]:
-        """API RP 1111 Sec 4.3.1.1 — burst pressure.
+        """API RP 1111 Sec 4.3.1 — burst pressure.
+
+        Delegates to the API RP 1111 strategy, which uses the wall less the
+        corrosion allowance and the zone factor (#5152).
 
         Returns:
             (utilisation, details_dict)
         """
         self.geometry.validate_remaining_wall()
-        D = self.geometry.outer_diameter
-        t = self.geometry.wall_thickness
-        smys = self.material.smys
-        smts = self.material.smts
-
-        d_over_t = D / t
-
-        if d_over_t <= 15:
-            # Thick-wall (Barlow with log)
-            p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
-        else:
-            # Thin-wall
-            p_b = 0.90 * (smys + smts) * t / (D - t)
-
-        # Design factor (API RP 1111 Table 1 — typical 0.72 for hydrotest)
-        f_d = 0.72
-
-        p_b_design = f_d * p_b
-
-        p_net = self.loads.internal_pressure - self.loads.external_pressure
-
-        if p_b_design <= 0:
-            utilisation = float("inf") if p_net > 0 else 0.0
-        else:
-            utilisation = p_net / p_b_design
-
-        details = {
-            "d_over_t": d_over_t,
-            "p_b": p_b,
-            "f_d": f_d,
-            "p_b_design": p_b_design,
-            "p_net": p_net,
-            "utilisation": utilisation,
-        }
-
-        logger.info(
-            f"API burst: p_b={p_b / 1e6:.2f} MPa, f_d={f_d}, util={utilisation:.3f}"
-        )
-        return utilisation, details
+        strategy = self._strategy_for(DesignCode.API_RP_1111)
+        return strategy._check_burst(self.geometry, self.material, self.loads)
 
     def check_api_collapse(self) -> tuple[float, Dict[str, float]]:
         """API RP 1111 Sec 4.3.2 — collapse pressure.
@@ -677,13 +648,23 @@ class WallThicknessAnalyzer:
         if strategy_cls is None:
             raise ValueError(f"No strategy registered for {code}")
 
+        params = signature(strategy_cls).parameters
+        kwargs = {}
+        if "zone" in params:
+            kwargs["zone"] = self.zone
+        elif self.zone != "pipeline":
+            raise ValueError(
+                f"Zone {self.zone!r} is not available for {code.value}; "
+                "only 'pipeline' is implemented for this code"
+            )
+
         if self.edition is None or code != self.code:
-            return strategy_cls()
-        if "edition" in signature(strategy_cls).parameters:
-            return strategy_cls(edition=self.edition)
+            return strategy_cls(**kwargs)
+        if "edition" in params:
+            return strategy_cls(edition=self.edition, **kwargs)
         reference = _CODE_REFERENCES.get(code)
         if reference and reference.edition == str(self.edition):
-            return strategy_cls()
+            return strategy_cls(**kwargs)
         raise ValueError(f"Unsupported edition {self.edition} for {code.value}")
 
     def perform_analysis(self) -> WallThicknessResult:
