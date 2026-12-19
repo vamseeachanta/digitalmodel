@@ -222,7 +222,7 @@ def test_aq07_orcaflex_qtf_export_rejects_missing_components(tmp_path):
         path = converter._export_qtf(tmp_path, "v")
     except ConverterError:
         return
-    rows = list(csv.reader(open(path)))
+    rows = list(csv.reader(open(path, encoding="utf-8")))
     pytest.fail(f"missing QTF components exported as zeros: {rows[2]}")
 
 

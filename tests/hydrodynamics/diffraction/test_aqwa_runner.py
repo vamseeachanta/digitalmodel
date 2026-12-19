@@ -45,7 +45,7 @@ def _writes_lis(proc):
     """
 
     def _run(cmd, *args, cwd=None, **kwargs):
-        Path(cwd, f"{Path(cmd[-1]).stem}.LIS").write_text("")
+        Path(cwd, f"{Path(cmd[-1]).stem}.LIS").write_text("", encoding="utf-8")
         return proc
 
     return _run
