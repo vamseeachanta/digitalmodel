@@ -9,13 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- orcaflex.installation_analysis (#5166): `SlingConfig.safety_factor` defaults to
-  4.0, the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor on static sling load,
-  not 3.0. A value from 3 to 4 needs `safety_factor_justification`; below 3 is
-  refused. The result names the basis of the factor, reports the factor on the
-  static load alone, and marks `tilt_factor` as a project assumption. Slings that
-  passed between 3 and 4 now fail.
-
 - wall thickness (#5152): the API RP 1111 and ASME B31.8 burst routes use the
   wall less the corrosion allowance (`PipeGeometry.t2`), as the other burst
   routes do. They used the nominal wall, so a 3 mm allowance on a 508 x 22.2 mm
@@ -27,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ASME B31.8 refuses `zone="riser"`: its riser factor is not established
   because the B31.8 offshore chapter text is not held. Other codes refuse a
   zone other than `"pipeline"`. `check_api_burst` delegates to the strategy.
+
+- orcaflex.installation_analysis (#5166): `SlingConfig.safety_factor` defaults to
+  4.0, the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor on static sling load,
+  not 3.0. A value from 3 to 4 needs `safety_factor_justification`; below 3 is
+  refused. The result names the basis of the factor, reports the factor on the
+  static load alone, and marks `tilt_factor` as a project assumption. Slings that
+  passed between 3 and 4 now fail.
 
 - hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
   wraps the direction, so 270 degrees gives the same surge size as 90 degrees
