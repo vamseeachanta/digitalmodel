@@ -168,6 +168,7 @@ def test_l02_xlsx_owr_pair_committed():
     assert XLSX.stat().st_size > 10_000, "L02 .xlsx unexpectedly small"
 
 
+@pytest.mark.solver
 def test_l02_xlsx_matches_owr_content(wb):
     orcfx = pytest.importorskip("OrcFxAPI")
     d = orcfx.Diffraction(str(OWR))
