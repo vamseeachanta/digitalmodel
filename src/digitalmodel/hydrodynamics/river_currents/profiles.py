@@ -66,7 +66,8 @@ def power_law_profile(
         Current speed (m/s) at the requested height(s); same shape as input.
 
     Raises:
-        ValueError: If ``total_depth <= 0`` or ``exponent_m <= 0``.
+        ValueError: If ``total_depth <= 0``, ``exponent_m <= 0``, or a height
+            is non-finite or outside ``[0, total_depth]``.
     """
     if total_depth <= 0:
         raise ValueError("total_depth must be > 0")
@@ -74,6 +75,14 @@ def power_law_profile(
         raise ValueError("exponent_m must be > 0")
 
     z = _as_array(height_above_bed)
+    # Heights above the surface or below the bed are outside the profile;
+    # clamping them reported surface or zero speed for an inconsistent depth
+    # (PS-16). Only round-off beyond the end points is clipped.
+    tol = 1e-9 * total_depth
+    if not np.all(np.isfinite(z)) or np.any(z < -tol) or np.any(z > total_depth + tol):
+        raise ValueError(
+            f"height_above_bed must be finite and within [0, {total_depth}] m"
+        )
     z = np.clip(z, 0.0, total_depth)
     speed = surface_velocity * (z / total_depth) ** (1.0 / exponent_m)
     if np.isscalar(height_above_bed):

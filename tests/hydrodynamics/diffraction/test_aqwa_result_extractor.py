@@ -154,7 +154,7 @@ class TestAQWAResultExtractor:
             result = extractor.extract(run_result)
 
         mock_cls.assert_called_once_with(
-            analysis_folder=tmp_path, vessel_name="TestVessel"
+            analysis_folder=tmp_path, vessel_name="TestVessel", lis_file=lis
         )
         mock_converter.convert_to_unified_schema.assert_called_once_with(
             water_depth=100.0
@@ -183,3 +183,47 @@ class TestAQWAResultExtractor:
 
         assert result.success is False
         assert "LIS parse error" in result.error_message
+
+
+# ---------------------------------------------------------------------------
+# Listing names are matched case-insensitively (review of #5002, D1-04)
+# ---------------------------------------------------------------------------
+
+
+def test_upper_case_listing_matches_lower_case_deck(tmp_path: Path) -> None:
+    from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
+        AQWARunConfig,
+        AQWARunner,
+    )
+
+    listing = tmp_path / "VESSEL.LIS"
+    listing.write_text("listing\n", encoding="utf-8")
+    runner = AQWARunner(AQWARunConfig(output_dir=tmp_path))
+    assert runner._capture_lis_file(tmp_path, expected_stem="vessel") == listing
+    mixed = tmp_path / "other.Lis"
+    mixed.write_text("listing\n", encoding="utf-8")
+    assert runner._capture_lis_file(tmp_path, expected_stem="OTHER") == mixed
+
+    run = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=tmp_path, spec_name="vessel"
+    )
+    run.input_file = tmp_path / "vessel.dat"
+    selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(run)
+    assert reason is None
+    assert selected == listing
+
+
+def test_listings_differing_only_in_case_are_refused(tmp_path: Path) -> None:
+    # Second review of #5002, finding 3: with an old VESSEL.LIS and a new
+    # vessel.LIS the extractor must not pick one by name order.
+    (tmp_path / "VESSEL.LIS").write_text("old\n", encoding="utf-8")
+    (tmp_path / "vessel.LIS").write_text("new\n", encoding="utf-8")
+    if len({p.name for p in tmp_path.iterdir()}) < 2:
+        pytest.skip("case-insensitive file system")
+    run = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=tmp_path, spec_name="vessel"
+    )
+    run.input_file = tmp_path / "vessel.dat"
+    selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(run)
+    assert selected is None
+    assert "Ambiguous" in reason

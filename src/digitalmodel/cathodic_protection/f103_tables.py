@@ -33,6 +33,7 @@ Both editions are verified against the text layer of the licensed PDFs
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from enum import Enum
 from typing import Final, NamedTuple
@@ -720,6 +721,8 @@ def fluid_temperature_band(
         Temperature band enum member.
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
+    if not math.isfinite(fluid_temp_c):
+        raise ValueError(f"fluid_temp_c must be a finite number, got {fluid_temp_c!r}")
     for band, upper in _BANDS_BY_EDITION[ed]:
         if upper is None or fluid_temp_c <= upper:
             return band
@@ -1145,12 +1148,17 @@ def _deferred_to_b401(b401: CitedValue, edition: F103Edition, what: str) -> Cite
 
 
 def _check_ambient_for_2010(anode_surface_temperature_c: float) -> None:
+    if not math.isfinite(anode_surface_temperature_c):
+        raise ValueError(
+            "anode_surface_temperature_c must be a finite number, got "
+            f"{anode_surface_temperature_c!r}"
+        )
     if anode_surface_temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
         raise ValueError(
             "DNV-RP-F103 (October 2010) defers to DNV-RP-B401 (2010) Table 10-6, "
             "which tabulates anode design values at seawater ambient temperature "
-            f"(<= {AMBIENT_ANODE_TEMPERATURE_C:g} °C) only; no row for an anode "
-            f"surface temperature of {anode_surface_temperature_c} °C. Use "
+            f"(<= {AMBIENT_ANODE_TEMPERATURE_C:g} °C) only; no row for "
+            f"anode_surface_temperature_c={anode_surface_temperature_c}. Use "
             "edition '2019' (Table 6-3) for anode surface temperatures above "
             f"{AMBIENT_ANODE_TEMPERATURE_C:g} °C."
         )
