@@ -135,6 +135,13 @@ class AQWAResultExtractor:
                 return None, (
                     f"No .LIS file named after input deck '{stem}' in {output_dir}"
                 )
+            if len(named) > 1:
+                # Names differing only in case (an old VESSEL.LIS beside a new
+                # vessel.LIS) cannot be told apart by name; none is chosen.
+                return None, (
+                    f"Ambiguous AQWA output in {output_dir}: "
+                    f"{[p.name for p in named]} all match input deck '{stem}'"
+                )
             return named[0], None
         if len(candidates) > 1:
             return None, (

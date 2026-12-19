@@ -211,3 +211,19 @@ def test_upper_case_listing_matches_lower_case_deck(tmp_path: Path) -> None:
     selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(run)
     assert reason is None
     assert selected == listing
+
+
+def test_listings_differing_only_in_case_are_refused(tmp_path: Path) -> None:
+    # Second review of #5002, finding 3: with an old VESSEL.LIS and a new
+    # vessel.LIS the extractor must not pick one by name order.
+    (tmp_path / "VESSEL.LIS").write_text("old\n", encoding="utf-8")
+    (tmp_path / "vessel.LIS").write_text("new\n", encoding="utf-8")
+    if len({p.name for p in tmp_path.iterdir()}) < 2:
+        pytest.skip("case-insensitive file system")
+    run = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=tmp_path, spec_name="vessel"
+    )
+    run.input_file = tmp_path / "vessel.dat"
+    selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(run)
+    assert selected is None
+    assert "Ambiguous" in reason
