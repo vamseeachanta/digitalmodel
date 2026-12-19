@@ -143,7 +143,13 @@ class CathodicProtection:
             "design_life_years": round(design_life, 3),
             "pipeline_geometry_m": pipeline_geometry,
             "coating_breakdown_factors": coating_breakdown,
+            # The densities are in A/m2 (#4276 item 27); the mA/m2 key is a
+            # deprecated alias for the same dict.
+            "current_densities_A_m2": current_densities,
             "current_densities_mA_m2": current_densities,
+            "deprecated_keys": {
+                "current_densities_mA_m2": "alias of current_densities_A_m2; values are A/m2",
+            },
             "current_demand_A": current_demand,
             "anode_current_capacity_Ah_kg": anode_current_capacity,
             "anode_requirements": anode_requirements,
@@ -253,6 +259,17 @@ class CathodicProtection:
         "bare": (1.0, 0.0),         # No linepipe coating — bare steel
     }
 
+    @staticmethod
+    def _table_key(token, table, field):
+        """Match ``token`` to a table key, ignoring padding and case; reject unknowns."""
+        normalised = str(token).strip().casefold()
+        for key in table:
+            if key.casefold() == normalised:
+                return key
+        raise ValueError(
+            f"{field} {token!r} is not tabulated; expected one of {sorted(table)}"
+        )
+
     def _dnv_coating_breakdown(self, inputs, design_life):
         """
         Calculate time-dependent coating breakdown factors for buried pipelines.
@@ -283,12 +300,12 @@ class CathodicProtection:
             a = float(pipeline["coating_breakdown_a"])
             b = float(pipeline["coating_breakdown_b"])
         else:
-            # Look up constants from F103-2010 Annex 1 Table A.1
-            defaults = self._F103_2010_TABLE_A1.get(coating_type)
-            if defaults is None:
-                # Fall back to FBE if coating type not recognised
-                defaults = self._F103_2010_TABLE_A1["FBE"]
-            a, b = defaults
+            # Look up constants from F103-2010 Annex 1 Table A.1. An
+            # unrecognised token gives no basis for another row (#4276 item 26).
+            coating_type = self._table_key(
+                coating_type, self._F103_2010_TABLE_A1, "pipeline.coating_type"
+            )
+            a, b = self._F103_2010_TABLE_A1[coating_type]
 
         t_f = design_life  # design life in years
 
@@ -373,8 +390,12 @@ class CathodicProtection:
         else:
             temp_band = ">120"
 
-        # Resolve burial condition key; treat unrecognised values as "non_buried"
-        condition_key = burial_condition if burial_condition in self._F103_2010_TABLE_5_1 else "non_buried"
+        # Resolve burial condition key; an unrecognised value selects no row
+        # (#4276 item 26).
+        condition_key = self._table_key(
+            burial_condition, self._F103_2010_TABLE_5_1, "pipeline.burial_condition"
+        )
+        burial_condition = condition_key
         i_cm = self._F103_2010_TABLE_5_1[condition_key][temp_band]
 
         return {
@@ -684,34 +705,45 @@ class CathodicProtection:
         # - CBFf = coating breakdown final fraction (bare steel area fraction)
         # - P = polarization resistance (ohm-m²)
 
-        # Convert coating breakdown factor to fraction (e.g., 1.48 → 0.48)
-        coating_breakdown_final_fraction = coating_breakdown["final_factor"] - 1.0
-
-        numerator_enhanced = (
-            math.pi
-            * outer_diameter_m
-            * longitudinal_resistance_ohm_per_m
-            * coating_breakdown_final_fraction
-            * polarization_resistance_ohm_m2
+        # Withdrawn (#4276 item 29). The expression subtracted 1 from
+        # final_factor, which is already a bare-area fraction (< 1), so it
+        # always collapsed to 0, and its remaining terms have units of ohm m,
+        # not 1/m. No value is reported until a dimensionally consistent
+        # model and an independent nonzero benchmark are selected.
+        attenuation_factor_enhanced_per_m = None
+        attenuation_factor_enhanced_status = (
+            "WITHDRAWN: dimensionally inconsistent and collapsed to zero for "
+            "F103 (2010) bare-fraction breakdown factors (issue #4276 item 29)"
         )
-
-        if numerator_enhanced > 0:
-            attenuation_factor_enhanced_per_m = math.sqrt(numerator_enhanced / 8.0)
-        else:
-            attenuation_factor_enhanced_per_m = 0.0
 
         # Extract anode spacing for potential distribution analysis
         spacing_m = anode_spacing["spacing_m"]
         positions_m = anode_spacing["positions_m"]
         anode_count = anode_spacing["anode_count"]
 
-        # Calculate potential decay at midpoint between anodes (worst case)
-        # Midpoint distance from nearest anode
+        # Calculate potential decay at midpoint between anodes
         midpoint_distance_m = spacing_m / 2.0
+
+        # Governing distance to the nearest anode (#4276 item 31): the larger
+        # of both terminal gaps and half the widest inter-anode gap. A single
+        # anode at 0 m governs at the far end of the line.
+        # Without a pipeline length the line is taken to end at the outer anodes.
+        pipeline_length_m = geometry.get("length_m")
+        if positions_m:
+            ordered = sorted(positions_m)
+            end_m = ordered[-1] if pipeline_length_m is None else pipeline_length_m
+            gaps = [b - a for a, b in zip(ordered, ordered[1:])]
+            governing_distance_m = max(
+                ordered[0], end_m - ordered[-1], max(gaps, default=0.0) / 2.0
+            )
+        elif pipeline_length_m is not None:
+            governing_distance_m = pipeline_length_m
+        else:
+            governing_distance_m = midpoint_distance_m
 
         # Exponential decay factor: e^(-distance/La)
         if attenuation_length_m > 0:
-            decay_exponent = -midpoint_distance_m / attenuation_length_m
+            decay_exponent = -governing_distance_m / attenuation_length_m
             potential_decay_factor = math.exp(decay_exponent)
         else:
             potential_decay_factor = 0.0
@@ -726,7 +758,7 @@ class CathodicProtection:
         )
 
         # Potential along the line: E(x) = Ecorr + (Ea - Ecorr) * exp(-x / La).
-        # Midpoint between anodes is the worst case.
+        # Evaluated at the governing distance (the worst case, #4276 item 31).
         midpoint_potential_V = free_corrosion_potential_V + (
             anode_potential_V - free_corrosion_potential_V
         ) * potential_decay_factor
@@ -768,6 +800,7 @@ class CathodicProtection:
             "attenuation_length_m": round(attenuation_length_m, 3),
             "potential_decay_factor": round(potential_decay_factor, 6),
             "midpoint_distance_m": round(midpoint_distance_m, 3),
+            "governing_distance_m": round(governing_distance_m, 3),
             "protection_reach_m": round(protection_reach_m, 3),
             "protection_reach_potential_m": (
                 None
@@ -788,7 +821,8 @@ class CathodicProtection:
             "positions_analyzed": len(positions_m),
             "anode_count": anode_count,
             "polarization_resistance_ohm_m2": round(polarization_resistance_ohm_m2, 6),
-            "attenuation_factor_enhanced_per_m": round(attenuation_factor_enhanced_per_m, 10),
+            "attenuation_factor_enhanced_per_m": attenuation_factor_enhanced_per_m,
+            "attenuation_factor_enhanced_status": attenuation_factor_enhanced_status,
             "free_corrosion_potential_V": round(free_corrosion_potential_V, 3),
             "anode_potential_V": round(anode_potential_V, 3),
         }

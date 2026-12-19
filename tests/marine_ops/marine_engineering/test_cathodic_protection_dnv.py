@@ -774,9 +774,10 @@ class TestDNVPhase1Enhancements:
         # Verify new parameter present
         assert "attenuation_factor_enhanced_per_m" in attenuation
 
-        # The compatibility output remains zero for F103:2010 coating factors
-        # because final_factor is already a bare-area fraction below 1.0.
-        assert attenuation["attenuation_factor_enhanced_per_m"] == pytest.approx(0.0, abs=1e-12)
+        # Withdrawn (#4276 item 29): final_factor is already a bare-area
+        # fraction below 1.0, so the old expression always collapsed to zero.
+        assert attenuation["attenuation_factor_enhanced_per_m"] is None
+        assert attenuation["attenuation_factor_enhanced_status"].startswith("WITHDRAWN")
 
     def test_backward_compatibility_dnv_2010(self, cp_calculator, contractor_test_config):
         """Test that DNV 2010 attenuation length is still calculated."""
@@ -790,7 +791,7 @@ class TestDNVPhase1Enhancements:
         assert "protection_adequate" in attenuation
 
         assert attenuation["attenuation_length_m"] > 0.0
-        assert attenuation["attenuation_factor_enhanced_per_m"] == pytest.approx(0.0, abs=1e-12)
+        assert attenuation["attenuation_factor_enhanced_per_m"] is None  # withdrawn, #4276 item 29
 
     def test_complete_phase1_workflow(self, cp_calculator, contractor_test_config):
         """Test complete workflow with all Phase 1 enhancements."""
@@ -817,7 +818,7 @@ class TestDNVPhase1Enhancements:
 
         # Verify all calculations completed successfully
         assert attenuation["polarization_resistance_ohm_m2"] == pytest.approx(16.0, abs=1e-6)
-        assert attenuation["attenuation_factor_enhanced_per_m"] == pytest.approx(0.0, abs=1e-12)
+        assert attenuation["attenuation_factor_enhanced_per_m"] is None  # withdrawn, #4276 item 29
 
         # Verify design life preserved
         assert results["design_life_years"] == 25.0
