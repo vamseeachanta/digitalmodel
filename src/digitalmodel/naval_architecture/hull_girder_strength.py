@@ -58,6 +58,15 @@ _KNM_PER_MPA_M3 = 1.0e3
 # ---------------------------------------------------------------------------
 # Wave bending moment — IACS UR S11
 # ---------------------------------------------------------------------------
+#: Rule lengths (m) covered by the implemented UR S11 wave coefficient.
+WAVE_LENGTH_RANGE_M = (90.0, 500.0)
+
+
+def wave_length_applicable(length_m: float) -> bool:
+    """True when ``length_m`` is inside the UR S11 range (90-500 m)."""
+    return WAVE_LENGTH_RANGE_M[0] <= length_m <= WAVE_LENGTH_RANGE_M[1]
+
+
 def wave_coefficient(length_m: float) -> float:
     """IACS UR S11 wave coefficient C for rule length ``length_m`` (m).
 
@@ -255,14 +264,17 @@ def combined_bending_moment(
 def material_factor_k(yield_mpa: float) -> float:
     """IACS material factor ``k`` for a specified minimum yield (MPa).
 
-    Exact for the tabulated yields (235/315/355/390/460); otherwise the
-    nearest tabulated grade is used.
+    Exact for the tabulated yields (235/315/355/390/460). Any other yield takes
+    the highest tabulated grade it reaches, never a stronger one. A yield below
+    the lowest grade has no factor and raises.
     """
-    yi = round(yield_mpa)
-    if yi in _MATERIAL_FACTOR_K:
-        return _MATERIAL_FACTOR_K[yi]
-    nearest = min(_MATERIAL_FACTOR_K, key=lambda y: abs(y - yield_mpa))
-    return _MATERIAL_FACTOR_K[nearest]
+    reached = [grade for grade in _MATERIAL_FACTOR_K if grade <= yield_mpa]
+    if not isfinite(yield_mpa) or not reached:
+        raise ValueError(
+            f"yield_mpa must be finite and at least {min(_MATERIAL_FACTOR_K)} MPa; "
+            f"no material factor is tabulated for {yield_mpa:g}"
+        )
+    return _MATERIAL_FACTOR_K[max(reached)]
 
 
 def permissible_stress(yield_mpa: float) -> float:

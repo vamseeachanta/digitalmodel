@@ -46,9 +46,11 @@ mirrors the governance posture of the loading-computer screening lane.
    practice) then makes the discrete integrals close exactly. The correction
    never masks a bad balance — the gate uses the uncorrected residuals.
 4. **Utilisation vs allowables.** Allowable SF (positive/negative) and BM
-   (hogging/sagging) magnitude curves are linearly interpolated at the
-   reporting frames (default: the allowable-curve knots); utilisation is
-   `|value| / allowable` with pass/fail against a configurable limit.
+   (hogging/sagging) magnitude curves are linearly interpolated; utilisation
+   is `|value| / allowable` against a configurable limit. The pass/fail result
+   and the summary maxima use every station and allowable knot on the hull.
+   The reporting frames (default: the allowable-curve knots) only select the
+   rows of the utilisation tables.
 5. **IACS UR S11 wave loads + total utilisation (optional, `wave_loads`).**
    The closed-form rule wave envelopes per UR S11 (Rev.7, 2010):
    * wave bending moment (2.2.1): `Mwv,hog = +0.19·C·L²·B·Cb`,
@@ -66,15 +68,38 @@ mirrors the governance posture of the loading-computer screening lane.
    BM) against the *seagoing* allowables. The plain `shear_force` /
    `bending_moment` allowables remain the still-water (harbour) screen —
    supply both curve sets from the approved loading manual and both gates
-   apply. Hulls outside the 90–500 m rule range are flagged in the output
-   (`wave_applicability_note`) — screening only.
+   apply. A rule length outside 90–500 m is reported in
+   `wave_applicability_note` and the result is `not_evaluated`.
 6. **Section modulus (optional).** Either a class-approved SM (deck/keel) or
    simple midship scantlings (horizontal/vertical strakes or lumped areas →
-   neutral axis, inertia, SM). Bending stress at the still-water hogging and
+   neutral axis, inertia, SM; `depth_m`, the deck height above the keel, is
+   required). Permissible stress uses the highest tabulated grade the yield
+   reaches; a yield below 235 MPa is refused. Bending stress at the still-water hogging and
    sagging extremes is checked against the IACS permissible `175/k` via the
    validated `hull_girder_strength` module; the IACS UR S11 wave
    bending moment is combined per condition when `wave_loads` (or the SM
    block's own `wave` mapping) is present.
+
+### Screening status
+
+`screening_status` is `pass`, `fail` or `not_evaluated`, and `status_reasons`
+lists the grounds. A failed check always gives `fail`. Otherwise the result is
+`not_evaluated` when an input needed for the conclusion is missing.
+
+| Missing or unsupported input | Result |
+| --- | --- |
+| `lightship`, `tanks` or `point_weights` not declared (`[]` means no load) | `not_evaluated` |
+| Unknown load group, such as a misspelled name | refused |
+| Still-water shear or bending allowable | `not_evaluated` |
+| Total shear or bending allowable when `wave_loads` is set | `not_evaluated` |
+| Allowable curve that stops short of either end of the hull | `not_evaluated` |
+| Allowable for one sign only, without `symmetric: true` | refused |
+| Keel modulus in `approved_sm` | `not_evaluated` |
+| Rule length outside 90–500 m | `not_evaluated` |
+| Yield strength below 235 MPa, or scantlings without `depth_m` | refused |
+
+The section-modulus check stays optional. `demand_scope` in the summary states
+whether the screened demand is still water only or includes the S11 wave loads.
 
 Units: SI marine practice — tonnes, metres, t/m, t (SF), t·m (BM), kN / kN·m
 equivalents with g = 9.81; `x` from the aft end.
@@ -123,6 +148,7 @@ hull_girder_screening:
       - {name: WBT1, weight_t: 500.0, x_start_m: 10.0, x_end_m: 25.0, lcg_m: 17.0}
     point_weights:
       - {name: crane, weight_t: 50.0, x_m: 60.0, extent_m: 4.0}
+    # all three groups must be declared; use [] for no load
   buoyancy:
     method: box           # box | hydrostatics_table | direct
   wave_loads:               # optional; IACS UR S11 rule wave BM/SF envelopes
@@ -133,6 +159,7 @@ hull_girder_screening:
     shear_force:            # still-water (harbour) allowables
       x_m: [0.0, 25.0, 75.0, 100.0]
       positive_t: [800.0, 3000.0, 3000.0, 800.0]
+      symmetric: true       # or give negative_t
     bending_moment:
       x_m: [0.0, 50.0, 100.0]
       hogging_t_m: [20000.0, 80000.0, 20000.0]
@@ -140,9 +167,11 @@ hull_girder_screening:
     total_shear_force:      # seagoing (sw + wave); requires wave_loads
       x_m: [0.0, 50.0, 100.0]
       positive_t: [2500.0, 8000.0, 2500.0]
+      negative_t: [2500.0, 8000.0, 2500.0]
     total_bending_moment:
       x_m: [0.0, 50.0, 100.0]
       hogging_t_m: [50000.0, 250000.0, 50000.0]
+      sagging_t_m: [50000.0, 230000.0, 50000.0]
   frames:
     - {name: "Fr 20", x_m: 25.0}
   section_modulus:
