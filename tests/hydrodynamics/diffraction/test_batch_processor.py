@@ -249,10 +249,10 @@ class TestProcessConfiguration:
     @patch(
         "digitalmodel.hydrodynamics.diffraction.batch_processor.validate_results"
     )
-    def test_validation_fail_sets_status_warning(
+    def test_validation_fail_is_an_error_and_nothing_is_exported(
         self, mock_validate, mock_exporter_cls, tmp_path, mock_diffraction_results
     ):
-        """If validation returns FAIL, result status should be 'warning'."""
+        """A FAIL verdict gives status 'error' and no OrcaFlex file (D1-15)."""
         mock_validate.return_value = {"overall_status": "FAIL"}
         mock_exporter = MagicMock()
         mock_exporter.export_all.return_value = {}
@@ -264,8 +264,9 @@ class TestProcessConfiguration:
         with patch.object(bp, "_process_aqwa", return_value=mock_diffraction_results):
             result = bp.process_configuration(cfg)
 
-        assert result.status == "warning"
+        assert result.status == "error"
         assert result.validation_status == "FAIL"
+        mock_exporter_cls.assert_not_called()
 
     @patch(
         "digitalmodel.hydrodynamics.diffraction.batch_processor.OrcaFlexExporter"

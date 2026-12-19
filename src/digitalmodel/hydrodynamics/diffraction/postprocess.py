@@ -93,6 +93,9 @@ def postprocess_diffraction_run(
     Loads the bundle, re-runs output validation, exports OrcaFlex-ready vessel
     type + coefficient CSVs, renders RAO plots, and writes an index manifest.
 
+    When the validation status is neither PASS nor WARNING, no OrcaFlex file
+    is written and ``index.json`` states the reason in ``exports_withheld``.
+
     Supply the analysis input's ``environment`` to evaluate report GM. Bundles
     do not retain density or gravity; without it GM remains NOT_EVALUATED.
     """
@@ -107,7 +110,13 @@ def postprocess_diffraction_run(
     status = str(report.get("overall_status") or report.get("status") or "UNKNOWN")
 
     # 2) OrcaFlex export: vessel_type.yml + RAO/AddedMass/Damping CSV + Excel + summary.
-    exports = OrcaFlexExporter(results, out).export_all()
+    #    A bundle that did not pass or pass with warnings is not exported.
+    withheld = None
+    exports: Dict[str, Any] = {}
+    if status in ("PASS", "WARNING"):
+        exports = OrcaFlexExporter(results, out).export_all()
+    else:
+        withheld = f"validation status is {status}; OrcaFlex files not written"
 
     # 3) RAO plots (optional dep; skipped cleanly if matplotlib is absent).
     plots = _plot_raos(results, out) if make_plots else []
@@ -128,6 +137,7 @@ def postprocess_diffraction_run(
         "validation_status": status,
         "validation_report": validation_path.name,
         "exports": {k: Path(v).name for k, v in exports.items()},
+        "exports_withheld": withheld,
         "plots": [p.name for p in plots],
         "report": report_path.name if report_path is not None else None,
     }
@@ -291,6 +301,8 @@ def _cli(argv: Any = None) -> int:
         args.bundle_dir, args.out, make_plots=not args.no_plots
     )
     print(f"postprocessed {result.vessel}: validation={result.validation_status}")
+    if not result.exports:
+        print("  no OrcaFlex files written; see exports_withheld in index.json")
     print(
         f"  -> {result.out_dir}  ({len(result.exports)} exports, {len(result.plots)} plots)"
     )

@@ -180,7 +180,7 @@ class TestOrcaFlexConverter:
     def test_orcaflex_converter_convert_calls_validate_input(
         self, tmp_path, mock_diffraction_results_no_raos
     ):
-        """convert should call validate_input and process warnings."""
+        """convert should call validate_input and refuse missing data (AQ-21)."""
         converter = OrcaFlexConverter(output_dir=tmp_path)
 
         with patch.object(
@@ -188,7 +188,8 @@ class TestOrcaFlexConverter:
         ):
             with patch.object(converter, "validate_input") as mock_validate:
                 mock_validate.return_value = ["No RAO data available"]
-                converter.convert(mock_diffraction_results_no_raos)
+                with pytest.raises(ConverterError, match="No RAO data available"):
+                    converter.convert(mock_diffraction_results_no_raos)
 
                 # Verify validate_input was called with the results
                 mock_validate.assert_called_once_with(mock_diffraction_results_no_raos)
@@ -234,7 +235,7 @@ class TestOrcaFlexConverter:
         self, tmp_path, mock_diffraction_results
     ):
         """_build_vessel_yaml should create correct OrcaFlex vessel structure."""
-        converter = OrcaFlexConverter(output_dir=tmp_path)
+        converter = OrcaFlexConverter(output_dir=tmp_path, rao_origin=(0, 0, 0))
         vessel_data = converter._build_vessel_yaml(
             mock_diffraction_results, "TestVessel"
         )
@@ -250,7 +251,7 @@ class TestOrcaFlexConverter:
         self, tmp_path, mock_diffraction_results
     ):
         """_build_vessel_yaml should set WaveDrift to None when no QTF."""
-        converter = OrcaFlexConverter(output_dir=tmp_path)
+        converter = OrcaFlexConverter(output_dir=tmp_path, rao_origin=(0, 0, 0))
         vessel_data = converter._build_vessel_yaml(
             mock_diffraction_results, "TestVessel"
         )
@@ -262,7 +263,7 @@ class TestOrcaFlexConverter:
         self, tmp_path, mock_diffraction_results, sample_qtf_data_model
     ):
         """_build_vessel_yaml should set WaveDrift to Full QTF when QTF provided."""
-        converter = OrcaFlexConverter(output_dir=tmp_path)
+        converter = OrcaFlexConverter(output_dir=tmp_path, rao_origin=(0, 0, 0))
         converter.set_qtf_data(sample_qtf_data_model)
 
         vessel_data = converter._build_vessel_yaml(
@@ -276,7 +277,7 @@ class TestOrcaFlexConverter:
         self, tmp_path, mock_diffraction_results
     ):
         """convert_to_vessel_yaml should write YAML file."""
-        converter = OrcaFlexConverter(output_dir=tmp_path)
+        converter = OrcaFlexConverter(output_dir=tmp_path, rao_origin=(0, 0, 0))
         output_file = tmp_path / "test_vessel.yml"
 
         result_path = converter.convert_to_vessel_yaml(
@@ -416,6 +417,7 @@ class TestOrcaFlexConverterIntegration:
 def mock_diffraction_results():
     """Create mock DiffractionResults for testing."""
     mock = MagicMock(spec=DiffractionResults)
+    mock.phase_convention = "iso_lead"
     mock.vessel_name = "TestVessel"
     mock.raos = MagicMock()
     mock.added_mass = MagicMock()

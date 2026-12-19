@@ -75,7 +75,9 @@ def test_invalid_effective_mass():
 
 
 def test_combine_components_and_percentages():
-    result = AqwaDamping().combine_damping([0.5], {"B33": [2.]}, {"B33": [3.]}, {"B33": [5.]})
+    result = AqwaDamping().combine_damping(
+        [0.5], {"B33": [2.], "B44": [0.], "B55": [0.]},
+        {"B33": [3.], "B44": [0.], "B55": [0.]}, {"B33": [5.]})
     assert result["total"]["B33"].tolist() == [10.]
     assert result["percentages"]["B33"]["viscous"].tolist() == [30.]
 

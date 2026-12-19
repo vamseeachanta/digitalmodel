@@ -15,9 +15,50 @@ from loguru import logger
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
     RAOComponent, HydrodynamicMatrix,
-    FrequencyData, HeadingData, DOF
+    FrequencyData, HeadingData, DOF, require_water_depth
 )
 from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import parse_aqwa_lis_file
+
+
+def _check_frequencies(values, label: str) -> int:
+    """Return the number of frequencies; raise unless finite and positive."""
+    values = np.asarray(values, dtype=float)
+    if values.ndim != 1 or not values.size or not np.all(np.isfinite(values) & (values > 0)):
+        raise ValueError(f"{label} frequencies must be finite and positive")
+    return values.size
+
+
+def _check_rao_data(data: Dict) -> None:
+    """Raise unless all six RAO components fill the stated grid (D1-16)."""
+    n_freqs = _check_frequencies(data["frequencies"], "RAO")
+    headings = np.asarray(data["headings"], dtype=float)
+    if headings.ndim != 1 or not headings.size or not np.all(np.isfinite(headings)):
+        raise ValueError("RAO headings must be finite")
+    for dof in DOF:
+        name = dof.name.lower()
+        if name not in data:
+            raise ValueError(f"RAO data lacks the {name} component")
+        for part in ("magnitude", "phase"):
+            values = np.asarray(data[name][part], dtype=float)
+            if values.shape != (n_freqs, headings.size) or not np.all(np.isfinite(values)):
+                raise ValueError(
+                    f"RAO {name} {part} must be finite with shape "
+                    f"{(n_freqs, headings.size)}, got shape {values.shape}"
+                )
+
+
+def _check_matrix_data(data: Dict, label: str) -> None:
+    """Raise unless there is one finite 6x6 matrix per frequency (D1-16)."""
+    n_freqs = _check_frequencies(data["frequencies"], label)
+    matrices = data["matrices"]
+    if len(matrices) != n_freqs:
+        raise ValueError(
+            f"{len(matrices)} {label} matrices for {n_freqs} frequencies"
+        )
+    for matrix in matrices:
+        values = np.asarray(matrix, dtype=float)
+        if values.shape != (6, 6) or not np.all(np.isfinite(values)):
+            raise ValueError(f"each {label} matrix must be finite and 6x6")
 
 
 class AQWAConverter:
@@ -110,6 +151,8 @@ class AQWAConverter:
             Unified diffraction results
         """
 
+        water_depth = require_water_depth(water_depth)
+
         # Extract data if not provided
         if rao_data is None:
             rao_data = self._extract_rao_data()
@@ -119,6 +162,10 @@ class AQWAConverter:
 
         if damping_data is None:
             damping_data = self._extract_damping_data()
+
+        _check_rao_data(rao_data)
+        _check_matrix_data(added_mass_data, "added mass")
+        _check_matrix_data(damping_data, "damping")
 
         # Build unified schemas
         raos = self._build_rao_set(rao_data, water_depth)
@@ -136,7 +183,11 @@ class AQWAConverter:
             created_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             analysis_date=self._get_analysis_date(),
             source_files=[str(self.lis_file)],
-            notes="Converted from AQWA analysis results",
+            notes=(
+                "Converted from AQWA analysis results. The sign of the sway-roll "
+                "terms M24/M42 of added mass and damping is reversed; this is an "
+                "empirical match to a barge benchmark, not a validated convention."
+            ),
             phase_convention="orcina_lag",
             unit_system="SI",
         )
@@ -182,6 +233,7 @@ class AQWAConverter:
         }
 
         # Fill in the data from parsed RAOs
+        filled = np.zeros((n_freqs, n_headings), dtype=bool)
         for (freq, heading), rao_values in raos.items():
             # Find indices
             freq_idx = np.where(np.isclose(frequencies, freq))[0]
@@ -190,12 +242,21 @@ class AQWAConverter:
             if len(freq_idx) > 0 and len(heading_idx) > 0:
                 fi = freq_idx[0]
                 hi = heading_idx[0]
+                filled[fi, hi] = True
 
                 # Fill in each DOF
                 for dof_name in dof_data.keys():
                     amp, phase = rao_values[dof_name]
                     dof_data[dof_name]['magnitude'][fi, hi] = amp
                     dof_data[dof_name]['phase'][fi, hi] = phase
+
+        if not filled.all():
+            fi, hi = np.argwhere(~filled)[0]
+            raise ValueError(
+                f"{int((~filled).sum())} RAO grid points are missing in "
+                f"{self.lis_file}; the first is {frequencies[fi]:.4f} rad/s, "
+                f"{headings[hi]:g} deg"
+            )
 
         rao_data = {
             'frequencies': frequencies,
@@ -233,8 +294,9 @@ class AQWAConverter:
             if freq in added_mass_matrices:
                 matrices.append(added_mass_matrices[freq])
             else:
-                logger.warning(f"Added mass matrix missing for frequency {freq:.3f} rad/s")
-                matrices.append(np.zeros((6, 6)))
+                raise ValueError(
+                    f"Added mass matrix missing for frequency {freq:.3f} rad/s"
+                )
 
         added_mass_data = {
             'frequencies': frequencies,
@@ -267,8 +329,9 @@ class AQWAConverter:
             if freq in damping_matrices:
                 matrices.append(damping_matrices[freq])
             else:
-                logger.warning(f"Damping matrix missing for frequency {freq:.3f} rad/s")
-                matrices.append(np.zeros((6, 6)))
+                raise ValueError(
+                    f"Damping matrix missing for frequency {freq:.3f} rad/s"
+                )
 
         damping_data = {
             'frequencies': frequencies,

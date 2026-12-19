@@ -28,6 +28,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrodynamicMatrix,
     RAOSet,
     validate_rao_completeness,
+    require_water_depth,
 )
 
 
@@ -246,11 +247,12 @@ class OrcaFlexExporter:
             Path to created vessel type file
         """
         output_file = self.output_dir / f"{self.vessel_name}_vessel_type.yml"
+        depth = require_water_depth(self.results.water_depth)
 
         vessel_type = {
             'VesselType': {
                 'Name': self.vessel_name,
-                'WaterDepth': self.results.water_depth,
+                'WaterDepth': depth if np.isfinite(depth) else 'infinite',
                 'DiffractionSource': self.results.analysis_tool,
                 'CreatedDate': self.results.created_date,
 
