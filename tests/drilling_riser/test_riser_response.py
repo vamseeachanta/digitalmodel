@@ -233,3 +233,20 @@ def test_small_angle_limit_flag():
 def test_bottom_tension_must_be_positive_and_not_above_top(bottom):
     with pytest.raises(ValueError, match="bottom_tension_n"):
         solve_static_response(top_offset_m=0.0, current_load_n_per_m=0.0, bottom_tension_n=bottom, **_BASE)
+
+
+def test_varying_tension_moment_is_zero_at_pinned_ends_and_peak_keeps_its_coordinate():
+    """PR #5294 review: the fine-grid peak must not overwrite an end node.
+
+    Inputs of the string-limit hand check: the peak lies near z = 2 m, between
+    the z = 0 and z = 5 m output nodes.
+    """
+    r = solve_static_response(
+        length_m=1000.0, top_offset_m=20.0, tension_n=3.0e6, bottom_tension_n=1.0e6,
+        ei_nm2=1.0e5, current_load_n_per_m=100.0,
+    )
+    assert r.bending_moment_nm[0] == pytest.approx(0.0, abs=1e-9)
+    assert r.bending_moment_nm[-1] == pytest.approx(0.0, abs=1e-9)
+    assert 0.0 < r.peak_bending_moment_z_m < r.z_m[1]
+    assert r.max_bending_moment_nm == pytest.approx(abs(r.peak_bending_moment_nm))
+    assert r.max_bending_moment_nm > float(np.max(np.abs(r.bending_moment_nm)))

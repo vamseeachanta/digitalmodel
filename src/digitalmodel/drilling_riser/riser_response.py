@@ -107,6 +107,10 @@ class RiserResponse:
     tension_n: Optional[np.ndarray] = None
     #: Angle above which the small-angle model is not valid [deg] (#4860).
     small_angle_limit_deg: float = SMALL_ANGLE_LIMIT_DEG
+    #: Largest |M| of the solution [N.m] and its coordinate z [m], when the
+    #: solver resolves it between the output nodes (varying tension, #4860).
+    peak_bending_moment_nm: Optional[float] = None
+    peak_bending_moment_z_m: Optional[float] = None
 
     @property
     def angle_lower_deg(self) -> float:
@@ -118,7 +122,10 @@ class RiserResponse:
 
     @property
     def max_bending_moment_nm(self) -> float:
-        return float(np.max(np.abs(self.bending_moment_nm)))
+        sampled = float(np.max(np.abs(self.bending_moment_nm)))
+        if self.peak_bending_moment_nm is None:
+            return sampled
+        return max(sampled, abs(self.peak_bending_moment_nm))
 
     @property
     def small_angle_exceeded(self) -> bool:
@@ -316,12 +323,10 @@ def _solve_varying_tension(
     z_fine, y_fine, u_fine = fine[0], fine[1], fine[2]
     z = np.linspace(0.0, L, n_nodes)
     moment_fine = EI * u_fine
-    # report the extreme moment exactly where it occurs on the fine grid
+    # M(z) is interpolated onto the output nodes (zero at the pinned ends); the
+    # fine-grid extreme is reported separately with its own coordinate.
     moment = np.interp(z, z_fine, moment_fine)
     peak = int(np.argmax(np.abs(moment_fine)))
-    nearest = int(np.argmin(np.abs(z - z_fine[peak])))
-    if abs(moment_fine[peak]) > abs(moment[nearest]):
-        moment[nearest] = moment_fine[peak]
 
     return RiserResponse(
         z_m=z,
@@ -332,4 +337,6 @@ def _solve_varying_tension(
         shear_lower_n=float(abs(extrapolate(5))),
         tension_n=tb + q * z,
         small_angle_limit_deg=small_angle_limit_deg,
+        peak_bending_moment_nm=float(moment_fine[peak]),
+        peak_bending_moment_z_m=float(z_fine[peak]),
     )
