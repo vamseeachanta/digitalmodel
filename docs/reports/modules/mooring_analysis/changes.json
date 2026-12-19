@@ -3,5 +3,10 @@
     "change": "Initial module report for the grounded catenary, the scalar line-strength screen and the command line; the design command no longer writes its line length into the shared material catalog.",
     "date": "2026-12-18",
     "revision": "A"
+  },
+  {
+    "change": "The line-strength screen uses the quasi-static factors 2.00 intact and 1.43 damaged, because the designer now selects them for a unit dynamic factor (#5153). Revision A quoted the dynamic factors 1.67 and 1.25. No tension or pass result changed.",
+    "date": "2026-12-19",
+    "revision": "B"
   }
 ]

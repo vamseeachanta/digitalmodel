@@ -15,13 +15,21 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "src/digitalmodel/subsea/mooring_analysis"
-REVIEWED_REVISION = "bb41176db30a370ebfc59edf892e3fd067f7672f"
+REVIEWED_REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
 CHANGES = [{
     "revision": "A", "date": "2026-12-18",
     "change": (
         "Initial module report for the grounded catenary, the scalar line-strength "
         "screen and the command line; the design command no longer writes its line "
         "length into the shared material catalog."
+    ),
+}, {
+    "revision": "B", "date": "2026-12-19",
+    "change": (
+        "The line-strength screen uses the quasi-static factors 2.00 intact and 1.43 "
+        "damaged, because the designer now selects them for a unit dynamic factor "
+        "(#5153). Revision A quoted the dynamic factors 1.67 and 1.25. No tension or "
+        "pass result changed."
     ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
@@ -61,6 +69,14 @@ INVENTORY = {
     "MooringDesigner.calculate_environmental_loads": (
         "EnvironmentalConditions (Hs [m], speeds [m/s], headings [deg]); vessel beam, length, draft [m], windage [m²]; reflection R [-].",
         "EnvironmentalLoads [kN] and resultant heading [deg]. Wave-drift term evaluated with current and wind set to zero.",
+    ),
+    "MooringDesigner.surge_restoring": (
+        "Offset (surge [m], sway [m], yaw [deg]).",
+        "SurgeState: surge force [kN], tangent stiffness [kN/m] at fixed sway and yaw, fairlead tension per line [kN]. Not evaluated here.",
+    ),
+    "MooringDesigner.resolve_analysis_method": (
+        "Dynamic factor [-]; optional method name.",
+        "quasi_static or dynamic, which selects the strength factor; a dynamic method with a unit factor is refused. Evaluated for the unit factor.",
     ),
     "MooringDesigner.analyze_line_tension": (
         "MooringLine (uniform submerged weight, anchor on the bed); offset (surge [m], sway [m], yaw [deg]); dynamic factor [-].",
@@ -201,10 +217,10 @@ def calculate(scratch):
             first = rows[0]
             screens.append({
                 "mbl_kn": mbl, "case": case, "n_results": len(rows),
-                "max_tension_kn": first.max_tension, "safety_factor": first.safety_factor,
-                "utilization": first.utilization, "passes": first.passes,
-                "required_factor": designer.SAFETY_FACTORS[
-                    ConditionType.INTACT if case == "intact" else ConditionType.DAMAGED]["dynamic"],
+                "max_tension_kn": _sig(first.max_tension, 12), "safety_factor": _sig(first.safety_factor, 12),
+                "utilization": _sig(first.utilization, 12), "passes": first.passes,
+                "analysis_method": first.details["analysis_method"],
+                "required_factor": first.details["strength_factor"],
                 "load_increase_factor": first.details.get("load_increase_factor", 1.0),
                 "strength_factor_basis": first.details["strength_factor_basis"],
             })
@@ -222,7 +238,8 @@ def calculate(scratch):
         "inputs": inputs,
         "implemented_g_m_s2": analyzer.g,
         "catenary": asdict(result),
-        "stiffness": asdict(stiffness),
+        "stiffness": {name: _sig(value, 12) if name != "elastic_stiffness" else value
+                      for name, value in asdict(stiffness).items()},
         "fd_geometric_stiffness_kn_m": _sig(fd_k_geom, 8),
         "inverse_horizontal_tension_kn": inverse.horizontal_tension,
         "touchdown": {k: v for k, v in touchdown.items() if k != "min_horizontal_tension"},
@@ -370,13 +387,13 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>[L] gives the catenary y = a(cosh(x/a) − 1) with a = H/w and arc length s = a·sinh(x/a), measured from the horizontal tangent. Eliminating x: (y + a)² − a² = a² sinh² = s², so s² = z² + 2az at the fairlead height z, and x = a·acosh(1 + z/a). The vertical force at the fairlead is the weight of the suspended arc, V = ws, so T = √(H² + V²) and, since cosh = 1 + z/a, T = H cosh(x/a) = H + wz [H]. The grounded model places the tangent point on the seabed; the reach from the anchor is X = L − s + x, valid while s ≤ L [S].</p>
 <p>Stiffness [H]: at fixed z and L, dX/da = acosh(1 + z/a) − 2z/s, and with H = wa the geometric stiffness is k_g = dH/dX = w/(acosh(1 + z/a) − 2z/s). The implementation adds an elastic stiffness k_e = EA/s in series, and gives the inextensible vertical stiffness dV/dz = w(z + a)/s + k_g(z/s)² at fixed X. Lift-off occurs when s = L, giving a_c = (L² − z²)/(2z) [H, S].</p>
-<p>Line-strength screen [S]: tension T_max = T_fairlead × dynamic factor (damaged case: × n/(n − 1) for the remaining lines); ratio MBL/T_max is compared with an implemented scalar factor ({data["screens"][0]["required_factor"]:.2f} intact, {data["screens"][1]["required_factor"]:.2f} damaged, as implemented [S]). The source attributes these values to an ABS guide row for spread and turret systems and leaves CALM/SALM unattributed; this report reproduces no standard text and makes no conformance claim. Wave drift: F = ρgHs²BR²/16 with ρ = 1025 kg/m³ and g = 9.81 m/s² as implemented [S].</p>
+<p>Line-strength screen [S]: tension T_max = T_fairlead × dynamic factor (damaged case: × n/(n − 1) for the remaining lines); ratio MBL/T_max is compared with an implemented scalar factor ({data["screens"][0]["required_factor"]:.2f} intact, {data["screens"][1]["required_factor"]:.2f} damaged, as implemented [S]). The unit dynamic factor of this fixture selects the quasi-static row; a larger factor selects the lower dynamic factors 1.67 and 1.25, and the module does not check that such a factor covers the line dynamics [S]. The source attributes these values to an ABS guide row for spread and turret systems and leaves CALM/SALM unattributed; this report reproduces no standard text and makes no conformance claim. Wave drift: F = ρgHs²BR²/16 with ρ = 1025 kg/m³ and g = 9.81 m/s² as implemented [S].</p>
 <table><thead><tr><th>Public callable / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p>Files outside the review (public names only):</p><ul>{other_inventory()}</ul>
 <h2 id="s5">5. Worked calculation</h2>
 <p>[H] w = 100 × 9.81/1000 = 0.981 kN/m; a = 981/0.981 = 1000 m. s = √(100 × 2100) = √210000 = 458.258 m. x = 1000 × acosh(1.1) = 1000 × ln(1.1 + √0.21) = 443.568 m. T = 981 + 0.981 × 100 = 1079.100 kN; angle = atan(458.258/1000) = 24.620°. Grounded length = 600 − 458.258 = 141.742 m; reach X = 141.742 + 443.568 = 585.311 m.</p>
 <p>[H] k_g = 0.981/(0.443568 − 200/458.258) = 0.981/0.007132 = 137.54 kN/m. k_e = 500000/458.258 = 1091.09 kN/m; series 122.14 kN/m. Vertical: 0.981 × 1100/458.258 + 137.54 × (100/458.258)² = 2.355 + 6.549 = 8.904 kN/m. Lift-off: a_c = (360000 − 10000)/200 = 1750 m, H = 1716.750 kN, reach 1750 × acosh(1.0571429) = 588.826 m, so the 585 m check reach keeps touchdown with a 3.826 m margin.</p>
-<p>[H] Screen with four lines at the 585.311 m reach and unit dynamic factor: intact T = 1079.1 kN; damaged T = 1079.1 × 4/3 = 1438.8 kN. MBL 3000 kN gives 2.780 and 2.085 against 1.67 and 1.25 [S]: both pass. MBL 1700 kN gives 1.575 and 1.182: both fail. Drift: 1025 × 9.81 × 16 × 40/16/1000 = 402.210 kN.</p>
+<p>[H] Screen with four lines at the 585.311 m reach and unit dynamic factor: intact T = 1079.1 kN; damaged T = 1079.1 × 4/3 = 1438.8 kN. MBL 3000 kN gives 2.780 and 2.085 against 2.00 and 1.43 [S]: both pass. MBL 1700 kN gives 1.575 and 1.182: both fail. Drift: 1025 × 9.81 × 16 × 40/16/1000 = 402.210 kN.</p>
 <figure>{figure}<figcaption>Generated profile of the computed grounded catenary, to scale; anchor at left, fairlead at right [H, S].</figcaption></figure>
 <h2 id="s6">6. Checks</h2>
 <p>The dedicated report test recomputes every value in section 5 from the closed forms with Python's math module, without importing implementation constants other than the documented g. Two checks are independent of the closed forms: the geometric stiffness equals a central finite difference of the public reach X(H), and the arc length equals a Simpson quadrature of √(1 + sinh²(t/a)) over the returned projection, which also lands on the span z. Tolerances are roundoff (relative 1e-12) for closed forms and 1e-6 for the numerical cross-checks [T].</p>

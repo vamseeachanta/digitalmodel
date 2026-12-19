@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_mooring_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/mooring_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "bb41176db30a370ebfc59edf892e3fd067f7672f"
+REVISION = "ae8ad2054fa38b4211fb9f009ca659abe693117a"
 
 # Synthetic fixture [H]. g = 9.81 m/s2 is the documented implementation
 # convention, so w = 100 * 9.81 / 1000 = 0.981 kN/m and a = 981 / w = 1000 m.
@@ -92,8 +92,8 @@ def assert_hand_balance(data):
     close(data["anchor_reach_m"], e["reach"], rel=1e-9)
     expected = []
     for mbl in (3000.0, 1700.0):
-        expected.append((mbl, "intact", 4, e["t_top"], 1.67))
-        expected.append((mbl, "damaged", 3, e["t_top"] * 4 / 3, 1.25))
+        expected.append((mbl, "intact", 4, e["t_top"], 2.00))
+        expected.append((mbl, "damaged", 3, e["t_top"] * 4 / 3, 1.43))
     assert len(data["screens"]) == 4
     for row, (mbl, case, n, tension, factor) in zip(data["screens"], expected):
         assert (row["mbl_kn"], row["case"], row["n_results"]) == (mbl, case, n)
@@ -101,6 +101,7 @@ def assert_hand_balance(data):
         close(row["safety_factor"], mbl / tension, rel=1e-9)
         close(row["utilization"], tension / mbl, rel=1e-9)
         assert row["required_factor"] == factor
+        assert row["analysis_method"] == "quasi_static"
         assert row["passes"] is (mbl / tension >= factor)
     assert [r["passes"] for r in data["screens"]] == [True, True, False, False]
     close(data["drift"]["wave_drift_force_kn"], 1025 * 9.81 * 4.0**2 * 40.0 / 16 / 1000)

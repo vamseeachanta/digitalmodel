@@ -44,59 +44,63 @@
   "inverse_horizontal_tension_kn": 980.9999999999999,
   "screens": [
     {
+      "analysis_method": "quasi_static",
       "case": "intact",
       "load_increase_factor": 1.0,
-      "max_tension_kn": 1079.1000000000358,
+      "max_tension_kn": 1079.1,
       "mbl_kn": 3000.0,
       "n_results": 4,
       "passes": true,
-      "required_factor": 1.67,
-      "safety_factor": 2.780094523213697,
+      "required_factor": 2.0,
+      "safety_factor": 2.78009452321,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.35970000000001195
+      "utilization": 0.3597
     },
     {
+      "analysis_method": "quasi_static",
       "case": "damaged",
       "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8000000000477,
+      "max_tension_kn": 1438.8,
       "mbl_kn": 3000.0,
       "n_results": 3,
       "passes": true,
-      "required_factor": 1.25,
-      "safety_factor": 2.0850708924102728,
+      "required_factor": 1.43,
+      "safety_factor": 2.08507089241,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.4796000000000159
+      "utilization": 0.4796
     },
     {
+      "analysis_method": "quasi_static",
       "case": "intact",
       "load_increase_factor": 1.0,
-      "max_tension_kn": 1079.1000000000358,
+      "max_tension_kn": 1079.1,
       "mbl_kn": 1700.0,
       "n_results": 4,
       "passes": false,
-      "required_factor": 1.67,
-      "safety_factor": 1.5753868964877615,
+      "required_factor": 2.0,
+      "safety_factor": 1.57538689649,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.634764705882374
+      "utilization": 0.634764705882
     },
     {
+      "analysis_method": "quasi_static",
       "case": "damaged",
       "load_increase_factor": 1.3333333333333333,
-      "max_tension_kn": 1438.8000000000477,
+      "max_tension_kn": 1438.8,
       "mbl_kn": 1700.0,
       "n_results": 3,
       "passes": false,
-      "required_factor": 1.25,
-      "safety_factor": 1.1815401723658212,
+      "required_factor": 1.43,
+      "safety_factor": 1.18154017237,
       "strength_factor_basis": "Unsourced scalar line-strength check",
-      "utilization": 0.8463529411764986
+      "utilization": 0.846352941176
     }
   ],
   "stiffness": {
     "elastic_stiffness": 1091.089451179962,
-    "geometric_stiffness": 137.5399352241641,
-    "horizontal_stiffness": 122.14291315159836,
-    "vertical_stiffness": 8.90430997849679
+    "geometric_stiffness": 137.539935224,
+    "horizontal_stiffness": 122.142913152,
+    "vertical_stiffness": 8.9043099785
   },
   "touchdown": {
     "has_touchdown": true,
