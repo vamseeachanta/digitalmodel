@@ -13,6 +13,7 @@ pile_capacity:
     description: API RP 2GEO alpha-method pile axial capacity in firm clay
   pile:
     diameter_m: 1.0
+    wall_thickness_m: 0.025  # open-ended: plugged and unplugged tip compared
     embedded_length_m: 30.0
     Nc: 9.0
   soil:

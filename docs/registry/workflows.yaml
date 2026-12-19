@@ -972,6 +972,7 @@ workflows:
     parametric:
       physics: linear
       response: capacity_kN
+      response_kwargs: {tip_condition: open_lower_bound}  # no wall axis: lower bound for any wall
       tolerance: {metric: max_rel_error, threshold: 0.10}
       axes:
         - {name: diameter_m, scale: linear, grid: [0.5, 1.0, 1.5, 2.0, 2.5]}

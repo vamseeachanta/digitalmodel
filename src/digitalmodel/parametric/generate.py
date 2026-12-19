@@ -181,9 +181,12 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
     return float(result.span_utilization)
 
 
-def _pile_capacity_kn(point: dict[str, Any]) -> float:
+def _pile_capacity_kn(
+    point: dict[str, Any], tip_condition: str = "open_lower_bound"
+) -> float:
     """API RP 2GEO alpha-method axial pile capacity (kN) — geometry/soil only;
-    the load case is applied at query time."""
+    the load case is applied at query time. The atlas has no wall axis, so the
+    tip resistance is the lower bound for an open-ended pile of any wall."""
     from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
 
     result = alpha_method_capacity(
@@ -192,6 +195,7 @@ def _pile_capacity_kn(point: dict[str, Any]) -> float:
         Su=float(point["Su_kpa"]),
         sigma_v=float(point["sigma_v_kpa"]),
         Nc=float(point.get("Nc", 9.0)),
+        tip_condition=tip_condition,
     )
     return float(result.total_capacity_kn)
 

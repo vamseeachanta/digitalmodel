@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from digitalmodel.geotechnical.piles import (
     skin_friction_clay,
     end_bearing_clay,
+    tip_resistance,
     STANDARD,
     DEFAULT_NC,
 )
@@ -31,6 +32,7 @@ class PileCapacityResult:
     alpha: float
     unit_skin_friction_kpa: float
     standard: str = STANDARD
+    tip_condition: str = "not stated"  # basis of end_bearing_kn, see piles.tip_resistance
 
 
 def alpha_method_capacity(
@@ -39,10 +41,14 @@ def alpha_method_capacity(
     Su: float,
     sigma_v: float,
     Nc: float = DEFAULT_NC,
+    *,
+    wall_thickness_m: float | None = None,
+    tip_condition: str | None = None,
 ) -> PileCapacityResult:
     """Single-layer alpha method pile capacity per API RP 2GEO Sec. 8.1.3.
 
-    Q = pi * D * L * f + Nc * Su * Ap
+    Q = pi * D * L * f + Qp, with Qp = Nc * Su * Ap for a closed or plugged tip.
+    An open-ended pile takes the lesser of the plugged and unplugged tip (Sec. 8.1.2).
     f = alpha * Su
     alpha = 0.5 * (Su/sigma_v')^(-0.5)  for Su/sigma_v' <= 1.0
     alpha = 0.5 * (Su/sigma_v')^(-0.25) for Su/sigma_v' > 1.0
@@ -53,6 +59,9 @@ def alpha_method_capacity(
         Su: Undrained shear strength (kPa).
         sigma_v: Effective vertical overburden stress (kPa).
         Nc: End bearing capacity factor (default 9.0 per API RP 2GEO).
+        wall_thickness_m: Wall thickness at the tip of an open-ended pile (m).
+        tip_condition: "closed", "plugged" or "open_lower_bound", instead of the
+            wall. One of the two is required, see ``piles.tip_resistance``.
 
     Returns:
         PileCapacityResult with total capacity and breakdown.
@@ -67,10 +76,11 @@ def alpha_method_capacity(
     )
 
     perimeter = math.pi * D
-    tip_area = math.pi * (D / 2.0) ** 2
 
     skin_friction_kn = sf.unit_friction_kpa * perimeter * L
-    end_bearing_kn = eb.unit_bearing_kpa * tip_area
+    end_bearing_kn, tip_basis = tip_resistance(
+        eb.unit_bearing_kpa, D, skin_friction_kn, wall_thickness_m, tip_condition
+    )
 
     return PileCapacityResult(
         total_capacity_kn=skin_friction_kn + end_bearing_kn,
@@ -78,6 +88,7 @@ def alpha_method_capacity(
         end_bearing_kn=end_bearing_kn,
         alpha=sf.alpha,
         unit_skin_friction_kpa=sf.unit_friction_kpa,
+        tip_condition=tip_basis,
     )
 
 
@@ -85,6 +96,9 @@ def alpha_method_capacity_multilayer(
     D: float,
     layers: list[tuple[float, float, float]],
     Nc: float = DEFAULT_NC,
+    *,
+    wall_thickness_m: float | None = None,
+    tip_condition: str | None = None,
 ) -> PileCapacityResult:
     """Multi-layer alpha method pile capacity per API RP 2GEO Sec. 8.1.3.
 
@@ -96,19 +110,21 @@ def alpha_method_capacity_multilayer(
         layers: List of (thickness_m, Su_kpa, sigma_v_kpa) tuples.
                 Layers are ordered top-to-bottom; last entry is the tip layer.
         Nc: End bearing capacity factor (default 9.0).
+        wall_thickness_m: Wall thickness at the tip of an open-ended pile (m).
+        tip_condition: "closed", "plugged" or "open_lower_bound", instead of the
+            wall. One of the two is required, see ``piles.tip_resistance``.
 
     Returns:
         PileCapacityResult with total capacity, skin friction, end bearing,
         plus alpha and unit_skin_friction from the last (tip) layer.
 
     Raises:
-        ValueError: If layers is empty.
+        ValueError: If layers is empty, or the tip is not stated.
     """
     if not layers:
         raise ValueError("layers must not be empty")
 
     perimeter = math.pi * D
-    tip_area = math.pi * (D / 2.0) ** 2
 
     total_skin_friction_kn = 0.0
 
@@ -130,7 +146,9 @@ def alpha_method_capacity_multilayer(
         undrained_shear_strength_kpa=tip_su,
         nc=Nc,
     )
-    end_bearing_kn = eb_tip.unit_bearing_kpa * tip_area
+    end_bearing_kn, tip_basis = tip_resistance(
+        eb_tip.unit_bearing_kpa, D, total_skin_friction_kn, wall_thickness_m, tip_condition
+    )
 
     return PileCapacityResult(
         total_capacity_kn=total_skin_friction_kn + end_bearing_kn,
@@ -138,4 +156,5 @@ def alpha_method_capacity_multilayer(
         end_bearing_kn=end_bearing_kn,
         alpha=sf_tip.alpha,
         unit_skin_friction_kpa=sf_tip.unit_friction_kpa,
+        tip_condition=tip_basis,
     )

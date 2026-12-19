@@ -134,7 +134,7 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/fatigue/damage.py",
         "src/digitalmodel/fatigue/_deterministic.py",
     ],
-    # alpha, unit friction and unit end bearing are computed in piles.py
+    # tip_resistance, alpha, unit friction and unit end bearing are in piles.py
     "pile_capacity": [
         "src/digitalmodel/geotechnical/pile_capacity.py",
         "src/digitalmodel/geotechnical/piles.py",
