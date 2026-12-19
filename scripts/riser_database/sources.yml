@@ -758,12 +758,21 @@ stackup_rows:
 # #1345 conductor_moment_capacity_kn_m / flexjoint_angle_rating_deg columns ship
 # empty until public-safe seeds exist (the latter two land via a paired wed
 # rig-spec sourcing issue; never seed from a wiki-side/client source).
+# tensioner_capacity_basis (#4866) states what tensioner_capacity_kips means:
+# per_unit (one tensioner or line; system = surviving units x value), system
+# (whole-system rating) or unconfirmed (the registry sources disagree or are
+# silent). check_rig_capability returns INSUFFICIENT_DATA for unconfirmed or
+# empty bases. The 6g drillship row is unconfirmed: one registry calculation
+# summary records the row's capacity value as the dynamic tension limit of
+# the whole 16-unit system, two other summaries record it per unit. The
+# generic-market row carries no unit count and no stated basis.
 rig_rows:
   - rig_ref: drillship-6g-16x3600k-dat
     rig_type: drillship
     n_tensioners: "16"
     tensioner_type: direct-acting
     tensioner_capacity_kips: "3600"
+    tensioner_capacity_basis: "unconfirmed"
     tensioner_stroke_ft: ""
     tj_stroke_ft: "60"
     n_tension_wires: ""
@@ -774,6 +783,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: wireline
     tensioner_capacity_kips: ""
+    tensioner_capacity_basis: ""
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: "16"
@@ -784,6 +794,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: direct-acting
     tensioner_capacity_kips: "3500"
+    tensioner_capacity_basis: "unconfirmed"
     tensioner_stroke_ft: "50"
     tj_stroke_ft: "65"
     n_tension_wires: ""
@@ -796,6 +807,7 @@ rig_rows:
     n_tensioners: "6"
     tensioner_type: direct-acting
     tensioner_capacity_kips: "833.3"
+    tensioner_capacity_basis: "per_unit"
     tensioner_stroke_ft: "50"
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -806,6 +818,7 @@ rig_rows:
     n_tensioners: "10"
     tensioner_type: wireline
     tensioner_capacity_kips: "250"
+    tensioner_capacity_basis: "per_unit"
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -816,6 +829,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: ""
     tensioner_capacity_kips: ""
+    tensioner_capacity_basis: ""
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -826,6 +840,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: ""
     tensioner_capacity_kips: ""
+    tensioner_capacity_basis: ""
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -839,6 +854,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: ""
     tensioner_capacity_kips: ""
+    tensioner_capacity_basis: ""
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -849,6 +865,7 @@ rig_rows:
     n_tensioners: ""
     tensioner_type: ""
     tensioner_capacity_kips: ""
+    tensioner_capacity_basis: ""
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
@@ -859,6 +876,7 @@ rig_rows:
     n_tensioners: "12"
     tensioner_type: wireline
     tensioner_capacity_kips: "125"
+    tensioner_capacity_basis: "per_unit"
     tensioner_stroke_ft: ""
     tj_stroke_ft: ""
     n_tension_wires: ""
