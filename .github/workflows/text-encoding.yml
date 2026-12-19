@@ -15,6 +15,7 @@ jobs:
   text-encoding:
     name: Text encoding on changed Python lines
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

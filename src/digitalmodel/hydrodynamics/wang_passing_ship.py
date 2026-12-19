@@ -89,7 +89,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Callable, Optional, Sequence, Union
+from typing import Callable, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -129,10 +129,10 @@ class WangVessel:
     midship_area: float
 
     def __post_init__(self) -> None:
-        if not self.length > 0.0:
-            raise ValueError("WangVessel.length must be positive")
-        if not self.midship_area > 0.0:
-            raise ValueError("WangVessel.midship_area must be positive")
+        if not (self.length > 0.0 and math.isfinite(self.length)):
+            raise ValueError("WangVessel.length must be positive and finite")
+        if not (self.midship_area > 0.0 and math.isfinite(self.midship_area)):
+            raise ValueError("WangVessel.midship_area must be positive and finite")
 
 
 @dataclass(frozen=True)
@@ -232,10 +232,10 @@ def _outer_integral(
 
 
 def _validate_scalars(separation: float, velocity: float, density: float) -> None:
-    if not separation > 0.0:
-        raise ValueError("separation must be positive (centreline to centreline)")
-    if not density > 0.0:
-        raise ValueError("density must be positive")
+    if not (separation > 0.0 and math.isfinite(separation)):
+        raise ValueError("separation must be positive and finite (centreline to centreline)")
+    if not (density > 0.0 and math.isfinite(density)):
+        raise ValueError("density must be positive and finite")
     if not np.isfinite(velocity):
         raise ValueError("velocity must be finite")
 
@@ -252,6 +252,8 @@ def _as_array(stagger: ArrayLike):
     xi = np.atleast_1d(np.asarray(stagger, dtype=float))
     if xi.ndim != 1:
         raise ValueError("stagger must be a scalar or 1-D array")
+    if not np.isfinite(xi).all():
+        raise ValueError("stagger must be finite")
     return xi
 
 
@@ -416,8 +418,24 @@ def wang_passing_forces(
     depth: Optional[float] = None,
     n_images: int = DEFAULT_N_IMAGES,
     n_nodes: int = DEFAULT_QUAD_NODES,
+    beams: Optional[Tuple[float, float]] = None,
 ) -> WangForceResult:
-    """All three components over a stagger sweep (vectorised)."""
+    """All three components over a stagger sweep (vectorised).
+
+    The slender-body method does not use the hull beams, so it cannot see that
+    two hulls overlap. Give ``beams`` (moored, passing) in the length unit of
+    ``separation`` to refuse a separation at or below their mean (HY-17).
+    Without ``beams`` the overlap is not checked.
+    """
+    if beams is not None:
+        moored_beam, passing_beam = beams
+        if not all(b > 0.0 and math.isfinite(b) for b in (moored_beam, passing_beam)):
+            raise ValueError("beams must be positive and finite")
+        if separation <= (moored_beam + passing_beam) / 2.0:
+            raise ValueError(
+                f"separation {separation:g} does not clear the hulls: the mean of the "
+                f"beams is {(moored_beam + passing_beam) / 2.0:g}"
+            )
     xi = _as_array(stagger)
     args = (separation, moored, passing, velocity, density, depth, n_images, n_nodes)
     return WangForceResult(

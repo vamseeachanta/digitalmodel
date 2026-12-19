@@ -11,6 +11,7 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
 def test_response_uses_the_boundary_element_phasor_convention():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     import xarray as xr
     from capytaine.post_pro.impedance import rao_transfer_function
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import DOFS
@@ -53,6 +54,7 @@ def test_gamma_one_spectral_moments_match_closed_form():
 
 
 def test_single_cylinder_heave_added_mass_mesh_convergence():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import cylinder_added_mass
     coarse = cylinder_added_mass(32)
     fine = cylinder_added_mass(48)
@@ -60,6 +62,7 @@ def test_single_cylinder_heave_added_mass_mesh_convergence():
 
 
 def test_low_frequency_finite_depth_radiation_is_computed():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     import capytaine as cpt
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import low_frequency_solver
     mesh = cpt.mesh_vertical_cylinder(radius=5, length=21, center=(0, 0, -9.5),

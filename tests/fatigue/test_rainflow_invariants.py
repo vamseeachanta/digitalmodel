@@ -25,8 +25,11 @@ Test map:
 
 from __future__ import annotations
 
+from importlib.metadata import version
+
 import numpy as np
 import pytest
+from packaging.version import Version
 
 from digitalmodel.fatigue.counting_contract import (
     CONTRACT_EXACT,
@@ -274,6 +277,7 @@ def test_12_two_point_signal(key):
 
 
 @pytest.mark.xfail(
+    Version(version("rainflow")) < Version("3.3.0"),  # 3.3.0 returns the half cycle
     strict=True,
     reason=(
         "Divergence found by this gate, not by the issue: rainflow 3.2.0's "
