@@ -246,6 +246,15 @@ def significant_motion(
     """
     if len(rao_values) != len(wave_spectrum_values):
         raise ValueError("RAO and spectrum arrays must have same length")
+    # NB-14: empty data or a zero step would report zero motion demand.
+    if len(rao_values) == 0:
+        raise ValueError("RAO and spectrum arrays must not be empty")
+    if not (math.isfinite(freq_step_rad) and freq_step_rad > 0):
+        raise ValueError("freq_step_rad must be finite and > 0")
+    if not all(math.isfinite(r) for r in rao_values):
+        raise ValueError("rao_values must be finite")
+    if not all(math.isfinite(v) and v >= 0 for v in wave_spectrum_values):
+        raise ValueError("wave_spectrum_values must be finite and >= 0")
 
     m0 = sum(
         rao**2 * s_w * freq_step_rad

@@ -3,8 +3,10 @@
 Bridges ``MeshPipeline`` (mesh loading) and ``GeometryQualityChecker``
 (quality analysis) into a gate with a calibrated blocking policy:
 
-- ``FAIL`` (fewer than 3 of 5 checks pass) **blocks** solve/package
-  generation — the geometry is unusable.
+- ``FAIL`` (fewer than 3 of 5 checks pass, or a blocking defect: failed
+  normal orientation, or an open edge off the waterline and the x=0/y=0
+  symmetry planes) **blocks** solve/package generation — the geometry is
+  unusable. Non-finite node coordinates raise ``ValueError``.
 - ``WARNING`` is reported but never blocks. Calibration note: legitimate
   diffraction hull meshes are open at the waterline, so the watertightness
   check fails them by design; small meshes also trip the panel-count check.
@@ -233,6 +235,60 @@ def _collect_issues(report: GeometryQualityReport) -> list[str]:
     )
 
 
+def _gdf_orientation_issues(mesh_path: Path) -> tuple[list[str], list[str]]:
+    """Return (blocking, warnings) from the panel winding of a GDF mesh.
+
+    The geometry quality checker tests only consistency of normals with their
+    mean, so a fully inverted mesh scores the same as an outward one (D2-09).
+    The divergence-theorem assessment in ``mesh_orientation`` is applied to
+    the symmetry-expanded mesh. Panels that the assessment identifies as
+    inverted on a single connected, manifold component block the gate.
+    When orientation is not established (several components, non-manifold
+    edges or disagreeing axis volumes) a warning is reported instead.
+    """
+    from digitalmodel.hydrodynamics.diffraction.mesh_orientation import (
+        orientation_report,
+    )
+    from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
+        FLAGS,
+        expand_sector,
+        read_gdf_mesh,
+        validate_symmetry,
+    )
+
+    try:
+        mesh = read_gdf_mesh(mesh_path)
+        declared = next(
+            (k for k, v in FLAGS.items() if v == tuple(mesh.symmetry_flags)),
+            None,
+        )
+        if declared is None:
+            raise ValueError(
+                f"unsupported symmetry flags {mesh.symmetry_flags}")
+        validate_symmetry(mesh.symmetry_flags, declared, mesh.vertices,
+                          mesh.panels)
+        report = orientation_report(expand_sector(mesh))
+    except (ValueError, IndexError) as exc:
+        return [], [
+            f"{mesh_path.name}: panel orientation not established: {exc}"
+        ]
+    if report.outward and not report.inverted_panels:
+        return [], []
+    if (report.inverted_panels and report.components == 1
+            and report.non_manifold_edges == 0):
+        n_panels = len(mesh.panels) * (
+            2 ** sum(int(f) for f in mesh.symmetry_flags))
+        return [
+            f"{mesh_path.name}: {len(report.inverted_panels)} of {n_panels} "
+            f"panels are wound inward ({report.describe()}); normals must "
+            "point out of the body into the fluid"
+        ], []
+    return [], [
+        f"{mesh_path.name}: panel orientation not established: "
+        f"{report.describe()}"
+    ]
+
+
 def run_mesh_quality_gate(
     mesh_path: Path,
     label: str = "mesh",
@@ -303,6 +359,10 @@ def run_mesh_quality_gate(
         )
 
     issues = _collect_issues(report)
+    orient_blocking: list[str] = []
+    orient_warnings: list[str] = []
+    if mesh_path.suffix.lower() == ".gdf":
+        orient_blocking, orient_warnings = _gdf_orientation_issues(mesh_path)
     curv_blocking: list[str] = []
     curv_warnings: list[str] = []
     signature: dict | None = None
@@ -311,6 +371,8 @@ def run_mesh_quality_gate(
             mesh, hull_type=hull_type, lref=lref
         )
 
+    curv_blocking = orient_blocking + curv_blocking
+    curv_warnings = orient_warnings + curv_warnings
     if report.overall_status == "FAIL" or curv_blocking:
         return QualityGateResult(
             label=label,
