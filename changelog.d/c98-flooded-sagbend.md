@@ -1,0 +1,1 @@
+- installation/pipelay: `lay_report` reports the sagbend stress of a flooded load case as NOT EVALUATED, because `ils.criteria.sagbend_stress` models an empty pipe without internal pressure. The flooded case keeps its overbend and top-tension checks.
