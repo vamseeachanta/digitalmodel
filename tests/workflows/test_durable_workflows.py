@@ -1389,8 +1389,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert members["JKT-LEG-01"]["governing_uc"] == pytest.approx(0.416667)
         assert members["TSD-BRACE-01"]["governing_uc"] == pytest.approx(0.574074)
         assert joints["JNT-T-01"]["joint_type"] == "T/Y"
-        assert joints["JNT-T-01"]["unity_check"] == pytest.approx(0.062164331)
-        assert joints["JNT-T-01"]["allowable_vp"] == pytest.approx(17.810291)
+        # API RP 2A-WSD (2007) Sec. 4.3: Qu = 2.8 + 29.6 x 0.5^1.6 = 12.5644,
+        # Pa = 12.5644 x 36 x 1^2 / 1.60 = 282.699 kips, IR = 20 / 282.699.
+        assert joints["JNT-T-01"]["allowable_axial"] == pytest.approx(282.699, rel=1e-5)
+        assert joints["JNT-T-01"]["unity_check"] == pytest.approx(0.0707467, rel=1e-5)
     elif workflow["id"] == "ocimf-tanker-loads":
         loads = cfg["ocimf"]["results"]["loads"]
         wind = loads["wind"]

@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .joint_checks import JointGeometry, JointLoads, punching_shear_uc
+from .joint_checks import ChordLoads, JointGeometry, JointLoads, joint_strength_uc
 from .member_checks import MemberLoads, TubularSection, member_checks
 
 
@@ -39,26 +39,44 @@ def _member_row(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_JOINT_OPTIONS = (
+    "chord_fu",
+    "brace_fy",
+    "classification",
+    "one_third_increase",
+    "nominal_chord_wt",
+    "can_length",
+)
+
+
 def _joint_row(item: dict[str, Any]) -> dict[str, Any]:
-    geometry = JointGeometry(**item["geometry"])
-    loads = JointLoads(**item["loads"])
-    result = punching_shear_uc(
-        geometry,
-        loads,
+    if "chord_utilization" in item:
+        raise ValueError(
+            f"joint {item['id']}: chord_utilization was replaced by chord_loads "
+            "(axial_load, ipb_moment, opb_moment)"
+        )
+    if "chord_loads" not in item:
+        raise ValueError(
+            f"joint {item['id']}: chord_loads is required; state zeros if the chord carries no load"
+        )
+    result = joint_strength_uc(
+        JointGeometry(**item["geometry"]),
+        JointLoads(**item["loads"]),
         chord_fy=item["chord_fy"],
+        chord_loads=ChordLoads(**item["chord_loads"]),
         brace_index=item.get("brace_index", 0),
-        chord_utilization=item.get("chord_utilization", 0.0),
+        **{name: item[name] for name in _JOINT_OPTIONS if name in item},
     )
-    details = dict(result.details)
     return {
         "joint_id": item["id"],
         "status": "PASS" if result.passes else "FAIL",
         "joint_type": result.joint_type.value,
-        "applied_vp": result.applied_vp,
-        "allowable_vp": result.allowable_vp,
+        "allowable_axial": result.allowable_axial,
+        "allowable_ipb_moment": result.allowable_ipb_moment,
+        "allowable_opb_moment": result.allowable_opb_moment,
         "unity_check": result.unity_check,
         "passes": result.passes,
-        "details": details,
+        "details": dict(result.details),
     }
 
 

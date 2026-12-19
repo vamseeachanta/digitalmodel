@@ -15,14 +15,34 @@ The code revision applies to repository citations throughout this pack; section 
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Joint check update, 2026-12-19 (#5140): the joint rows below that describe `punching_shear_uc`, `_qq_factor`, `_applied_punching_shear` and `chord_utilization` describe the withdrawn check at the code pin. That check overstated the axial capacity up to 4.3 times. The current function is `joint_strength_uc`, see section 1.1.
+
 ## 1. Purpose and scope
 
-The public API provides tubular section properties, member tension/compression/bending/interaction checks, joint classification, and simplified punching-shear checks. [src/digitalmodel/structural/jacket_topside/__init__.py:L10-L47]
+The public API provides tubular section properties, member tension/compression/bending/interaction checks, joint classification, and the Sec. 4.3 joint strength check. [src/digitalmodel/structural/jacket_topside/__init__.py:L10-L47]
 The workflow delegates member and joint calculations and writes optional JSON and CSV summaries. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L92-L119]
 A separately imported dented-axial function predicts normalized residual capacity and compares demand; it does not establish engineering acceptance or an API assessment level. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L4-L9] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L90-L111]
 On main the package also contains `damaged_member_screen.py` (offline damaged tubular screening; its docstring states that no API/ISO fitness verdict is established), which this pack's code revision does not cover and which was not reviewed here [src/digitalmodel/structural/jacket_topside/damaged_member_screen.py:L1-L5] (main 205ab782a). The structural domain is registered as stable; this is domain metadata, not a qualification of each calculation. [docs/registry/module-routing.yaml:L400-L405]
 The dented subset excludes applied bending and hydrostatic pressure and requires explicit support, dent and bow-reference conditions. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L149-L158] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L173-L190]
 The member/joint checks are local capacity calculations; the workflow supplies no global structural solution or coordinate transformation. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L77-L90]
+
+### 1.1 Joint strength check (current)
+
+`joint_strength_uc` applies API RP 2A-WSD, 21st edition, with Errata and Supplement 3 (October 2007), Sec. 4.3.
+
+| Item | Source | Behaviour |
+|---|---|---|
+| Capacity Pa, Ma | Eq. 4.3-1a, 4.3-1b | FS = 1.60; 1.20 with `one_third_increase` (Sec. 4.3.4) |
+| Qu | Table 4.3-1 | K, T/Y and X; tension and compression; in-plane and out-of-plane bending |
+| Qf | Eq. 4.3-2, 4.3-3, Table 4.3-2 | From `ChordLoads`, which is required; chord tension is positive |
+| Thickened can | Eq. 4.3-4 | Only when `nominal_chord_wt` and `can_length` are given |
+| Mixed classification | Sec. 4.3.2 | Weighted average from `classification`; required for more than two braces |
+| Interaction ratio | Eq. 4.3-5 | Axial + (in-plane) squared + out-of-plane |
+| Validity range | Sec. 4.3.1 | beta 0.2 to 1.0, gamma 10 to 50, theta 30 to 90 degrees, Fy up to 72 ksi; outside it the check raises `ValueError` |
+
+Table: Joint strength check, clause by clause.
+
+Overlapping joints (Sec. 4.4) and grouted joints (Sec. 4.5) are not implemented; a negative gap is refused. The minimum capacity rule of Sec. 4.2.3 is not checked. Assumptions made from missing inputs are listed in `details["assumptions"]`.
 
 ## 2. Inputs and outputs
 

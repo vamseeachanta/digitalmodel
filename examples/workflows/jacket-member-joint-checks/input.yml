@@ -46,6 +46,10 @@ jacket_checks:
         axial_load: 20.0
         ipb_moment: 0.0
         opb_moment: 0.0
+      chord_loads:
+        axial_load: 0.0
+        ipb_moment: 0.0
+        opb_moment: 0.0
       chord_fy: 36.0
       brace_index: 0
   output:
