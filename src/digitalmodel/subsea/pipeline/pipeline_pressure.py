@@ -792,6 +792,18 @@ _WORKFLOW_NAMES = frozenset({
     "run_sizing_from_yaml",
 })
 
+from typing import TYPE_CHECKING  # noqa: E402
+
+if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
+    from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
+        DF_BURST,
+        WallThicknessSizingWorkflow,
+        api_burst_pressure,
+        api_combined_loading_check,
+        api_internal_pressure_check,
+        run_sizing_from_yaml,
+    )
+
 
 def __getattr__(name: str):
     if name in _WORKFLOW_NAMES:
