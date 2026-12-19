@@ -7,7 +7,7 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
-    "sha256": "1ecb39c1bf52a2b64bc3a71933324cdaf48c63c13b142d5e155f702cc1eb506e",
+    "sha256": "f772dabe9282313d7b9b72f85b3b5c0b48eeaa05954cff7717075763ab9cd9f7",
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
       "m": "gamma_sc * gamma_m * abs(bending_moment) / M_p",
@@ -15,7 +15,7 @@
       "q": "(internal_pressure - external_pressure) / p_c"
     },
     "wall_basis": "t2: nominal wall minus corrosion allowance",
-    "normalisation": "M_p and S_p are the implementation's plastic capacities; p_c is its characteristic collapse pressure",
+    "normalisation": "M_p and S_p are the implementation's plastic capacities; p_c is its characteristic collapse pressure on t2, with the yield strength reduced by alpha_U = 0.96 (revision 4)",
     "domain": "Positive plastic capacities and positive collapse pressure; degenerate branches are not validated"
   },
   "source": {

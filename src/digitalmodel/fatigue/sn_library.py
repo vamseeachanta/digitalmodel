@@ -1,12 +1,13 @@
 """
-Comprehensive S-N Curve Library — 221 curves from 17 international standards
+Comprehensive S-N Curve Library — 222 curves from 17 international standards
 =============================================================================
 
 This module is the **programmatic gateway** to every S-N curve digitalmodel
 ships.  It consolidates fatigue design curves from:
 
   1. DNV-RP-C203 (2021)   — 14 classes × 3 environments = 42 curves
-  2. API RP 2A-WSD (2014)  — 6 curves (X, X', E, ET, K, K2)
+  2. API RP 2A-WSD         — 7 curves (WJ from the 21st edition; X, X', E, ET, K, K2
+                            labelled 2014 and unconfirmed, see _build_api_curves)
   3. BS 7608 (2014)        — 10 classes × 2 environments = 20 curves
   4. IIW (2016)            — 14 FAT classes = 14 curves
   5. Eurocode 3 EN 1993-1-9 — 14 detail categories = 14 curves
@@ -23,7 +24,7 @@ ships.  It consolidates fatigue design curves from:
  16. GL Rules (2012)       — 6 notch classes
  17. JIS B 8266 (2003)     — 6 design curves
 
-Total: **221 curves** (count verified at module load)
+Total: **222 curves** (count verified at module load)
 
 Every curve is stored as an :class:`SNCurveRecord` Pydantic model and is
 queryable via :func:`get_catalog`, :func:`search_curves`, and
@@ -76,6 +77,15 @@ from .weld_code_data import AWS_CATEGORIES
 
 BS7608_BASIS_ROOT = Path(__file__).parent / "basis"
 
+
+_LOG10_3 = math.log10(3.0)
+
+
+class UnconfirmedSNCurveError(ValueError):
+    """Raised when a catalogue curve whose constants are not confirmed by a
+    held, cited source is asked for a value (#4265). The message names the
+    missing source and, where one exists, the confirmed replacement curve."""
+
 class Environment(str, Enum):
     """Fatigue environment categories."""
     AIR = "air"
@@ -123,6 +133,13 @@ class SNCurveRecord(BaseModel):
         Thickness correction exponent *k* (per class for DNV-RP-C203).
     note : str
         Free-text note (e.g. "butt weld, ground flush").
+    source : str
+        Publication and table or clause the constants come from. Filled from
+        :data:`_STANDARD_SOURCES` when a builder gives none.
+    unconfirmed : str | None
+        When set, the constants are not confirmed by a held, cited source;
+        :meth:`cycles` and :func:`get_library_curve` raise
+        :class:`UnconfirmedSNCurveError` with this text.
     """
 
     curve_id: str
@@ -139,6 +156,13 @@ class SNCurveRecord(BaseModel):
     thickness_ref: float = 25.0
     thickness_exponent: float = 0.25
     note: str = ""
+    source: str = ""
+    unconfirmed: Optional[str] = None
+
+    def require_confirmed(self) -> None:
+        """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve."""
+        if self.unconfirmed:
+            raise UnconfirmedSNCurveError(f"{self.curve_id}: {self.unconfirmed}")
 
     # Convenience helpers ------------------------------------------------
 
@@ -193,7 +217,10 @@ class SNCurveRecord(BaseModel):
         DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at the knee stress.
         Other bilinear curves switch at the stated endurance limit. Single-slope
         curves use the first segment throughout.
+
+        Raises :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
         """
+        self.require_confirmed()
         return _bilinear_cycles(
             stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
         )
@@ -218,6 +245,12 @@ def _knee_stress(
 #: 1e7 cycles on the second segment (#2165).
 _KNEE_SWITCH_STANDARDS = frozenset({"DNV-RP-C203"})
 
+#: Individual curves whose knee is defined in cycles (no stated fatigue limit
+#: on the second segment, or one that is not the switch point).
+_KNEE_SWITCH_CURVES = frozenset(
+    {"BS7608:C:air", "BS7608:W1:air", "BS7608:S1:air", "API-RP-2A:WJ:air"}
+)
+
 
 def _switch_stress(
     standard: str,
@@ -240,7 +273,7 @@ def _switch_stress(
     """
     if m2 is None or log_a2 is None:
         return None
-    if standard in _KNEE_SWITCH_STANDARDS or curve_id in {"BS7608:C:air", "BS7608:W1:air", "BS7608:S1:air"}:
+    if standard in _KNEE_SWITCH_STANDARDS or curve_id in _KNEE_SWITCH_CURVES:
         return _knee_stress(log_a1, m1, m2, log_a2, n_knee)
     return endurance_limit
 
@@ -404,21 +437,62 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
     return out
 
 
-def _build_api_curves() -> List[SNCurveRecord]:
-    """API RP 2A-WSD (2014) — 6 S-N curves.
+#: API RP 2A-WSD, 21st edition (December 2000) with Errata and Supplements
+#: 1 to 3, as read in llm-wiki PR #1066 ("Fatigue S-N Curves and Code-to-Code
+#: Variation"), clause 5.5.1, Table 5.5.1-1, p. 58; thickness 5.5.2.
+_API_WSD21_SOURCE = (
+    "API RP 2A-WSD, 21st edition with Supplements 1 to 3, clause 5.5.1, "
+    "Table 5.5.1-1 (curve WJ, tubular joints, hot spot stress); "
+    "clause 5.5.2 (reference thickness 16 mm, exponent 0.25)"
+)
 
-    Section 5.4, Table 5.5-1.  API uses a single-slope log-log relationship
-    for the primary regime and a variable-amplitude fatigue limit.
+#: Why the 2014-labelled API curves refuse to run (#4265).
+_API_2014_UNCONFIRMED = (
+    "API RP 2A-WSD (2014, 22nd edition) Table 5.5-1 is the only stated source "
+    "for these constants and it is not held in readable form, so they cannot "
+    "be confirmed. For welded tubular joints use 'API-RP-2A:WJ:air' "
+    "(21st edition with Supplements 1 to 3, Table 5.5.1-1)."
+)
+
+
+def _build_api_curves() -> List[SNCurveRecord]:
+    """API RP 2A-WSD — 7 S-N curves.
+
+    ``WJ`` (tubular joints, hot spot stress) is from the 21st edition with
+    Supplements 1 to 3, clause 5.5.1, Table 5.5.1-1: log a = 12.48, m = 3 to
+    1e7 cycles, then log a = 16.13, m = 5; no fatigue limit is stated.
+
+    The other six were labelled 2014 edition, Table 5.5-1, which is not held
+    in readable form. ``ET`` was labelled "Tubular joints" with log a = 12.01,
+    m = 3, which is not the WJ curve. These six are kept for traceability and
+    refuse to run (:class:`UnconfirmedSNCurveError`, #4265).
     """
     data = {
         "X":   {"m1": 4.38, "log_a1": 15.01, "endurance": 14.5, "note": "Butt weld ground flush, X-ray inspected"},
         "X'":  {"m1": 3.74, "log_a1": 13.28, "endurance": 10.3, "note": "Butt weld not ground flush"},
         "E":   {"m1": 3.0,  "log_a1": 12.01, "endurance": 31.0, "note": "As-welded attachments"},
-        "ET":  {"m1": 3.0,  "log_a1": 12.01, "endurance": 22.8, "note": "Tubular joints, T-curve"},
+        "ET":  {"m1": 3.0,  "log_a1": 12.01, "endurance": 22.8, "note": "Labelled tubular joints, T-curve; not API curve WJ"},
         "K":   {"m1": 3.0,  "log_a1": 11.61, "endurance": 22.8, "note": "Full pen butt weld on backing strip"},
         "K2":  {"m1": 3.0,  "log_a1": 11.40, "endurance": 14.5, "note": "Partial pen or fillet weld"},
     }
-    out: List[SNCurveRecord] = []
+    out: List[SNCurveRecord] = [
+        SNCurveRecord(
+            curve_id="API-RP-2A:WJ:air",
+            standard="API RP 2A",
+            standard_edition="21st edition with Supplements 1 to 3",
+            curve_class="WJ",
+            environment="air",
+            m1=3.0, log_a1=12.48,
+            m2=5.0, log_a2=16.13,
+            n_transition=1e7,
+            endurance_limit=None,
+            thickness_ref=16.0,
+            thickness_exponent=0.25,
+            note="Tubular joints, hot spot stress range; in air or seawater with CP "
+                 "on the m = 5 segment (clause 5.5.1)",
+            source=_API_WSD21_SOURCE,
+        )
+    ]
     for cls, d in data.items():
         out.append(SNCurveRecord(
             curve_id=f"API-RP-2A:{cls}:air",
@@ -432,6 +506,8 @@ def _build_api_curves() -> List[SNCurveRecord]:
             thickness_ref=16.0,
             thickness_exponent=0.25,
             note=d["note"],
+            source="API RP 2A-WSD (2014), Section 5.4, Table 5.5-1 (as labelled; not held in readable form)",
+            unconfirmed=_API_2014_UNCONFIRMED,
         ))
     return out
 
@@ -459,9 +535,18 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         "W1": {"m1": 3.0, "log_a1": 10.9699, "m2": 5.0, "n_knee": 5e7},
         "S1": {"m1": 5.0, "log_a1": 16.3010, "m2": 7.0, "n_knee": 1e8, "n_limit": 1e8},
     }
-    # Im and Choung (2021), Table 11 excludes shear. Preserve the pre-PR
-    # S1 corrosion parameters separately from the in-air shear curve.
-    corrosion = {"W1": (3.0, 10.4928), "S1": (3.0, 12.18 - 0.3)}
+    # Free corrosion: BS 7608:2014 clause 16.3.4 and Table 20 divide the
+    # Table 18 design life by 3 (log10 3 = 0.4771), single slope (#4265;
+    # llm-wiki PR #1066; class D checked: Table 20 gives 5.07e11). W1 is Im
+    # and Choung (2021), Table 11, which agrees (10.9699 - 0.4771).
+    # S1 (shear): the former 11.88, m = 3 was derived from class D, not from
+    # the S1 air curve, and Table 11 excludes shear; it refuses to run.
+    corrosion = {"W1": (3.0, 10.4928), "S1": (3.0, 11.88)}
+    s1_unconfirmed = (
+        "BS 7608:2014 Table 20 free-corrosion constants for class S1 are not "
+        "held in a cited source; the former values (log a = 11.88, m = 3) were "
+        "derived from class D. Use an S1 curve only with the Table 20 row."
+    )
     out: List[SNCurveRecord] = []
     for cls, p in raw.items():
         sd = _sd(p["log_a1"], p["m1"], p.get("n_limit", ND))
@@ -473,6 +558,14 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             log_n = math.log10(n_knee)
             log_a2 = log_n + (p["m2"] / p["m1"]) * (p["log_a1"] - log_n)
         out.append(SNCurveRecord(
+            source=(
+                "BS 7608:2014+A1:2015, clause 16.2, Table 18 (design curve); clause 16.4"
+                if cls == "C" else
+                "BS 7608:2014+A1:2015, clause 16.2, Table 18; Im and Choung (2021), Table 9"
+                if cls in {"W1", "S1"} else
+                "BS 7608:2014, clause 16.2, Table 18 (design curve, first segment; "
+                "tests/fatigue/test_bs7608_sn_values.py)"
+            ),
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
             standard_edition="2014+A1:2015" if cls == "C" else "2014",
@@ -486,9 +579,11 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
                   "clause 16.4, variable-amplitude loading"
                   if cls == "C" else
                   f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
-                  if cls in {"W1", "S1"} else f"BS 7608 Table 1, Class {cls}"),
+                  if cls in {"W1", "S1"} else f"BS 7608:2014, clause 16.2, Table 18, Class {cls}"),
         ))
-        m_corrosion, log_a_corrosion = corrosion.get(cls, (p["m1"], p["log_a1"] - 0.3))
+        m_corrosion, log_a_corrosion = corrosion.get(
+            cls, (p["m1"], p["log_a1"] - _LOG10_3)
+        )
         out.append(SNCurveRecord(
             curve_id=f"BS7608:{cls}:free_corrosion",
             standard="BS 7608",
@@ -500,7 +595,15 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             n_transition=ND,
             endurance_limit=None,
             note=("Im and Choung (2021), Table 11, Class W1, free corrosion"
-                  if cls == "W1" else f"BS 7608 Table 2, Class {cls}, corrosive environment (single slope)"),
+                  if cls == "W1" else f"BS 7608 Class {cls}, free corrosion (single slope)"),
+            source=(
+                "BS 7608:2014, clause 16.3.4 and Table 20 (free corrosion: Table 18 "
+                "design life divided by 3); Im and Choung (2021), Table 11, class W1"
+                if cls == "W1" else
+                "BS 7608:2014, clause 16.3.4 and Table 20 (free corrosion: Table 18 "
+                "design life divided by 3)"
+            ),
+            unconfirmed=s1_unconfirmed if cls == "S1" else None,
         ))
     return out
 
@@ -1016,7 +1119,7 @@ def _build_jis_curves() -> List[SNCurveRecord]:
 
 _ALL_BUILDERS = [
     _build_dnv_curves,       # 42
-    _build_api_curves,       # 6
+    _build_api_curves,       # 7
     _build_bs7608_curves,    # 20
     _build_iiw_curves,       # 14
     _build_eurocode3_curves, # 14
@@ -1039,6 +1142,37 @@ _CURVE_LIST: Optional[List[SNCurveRecord]] = None
 _CURVE_DICT: Optional[Dict[str, SNCurveRecord]] = None
 
 
+#: Publication and locator per standard, as stated by each builder above,
+#: for records whose builder gives no per-record :attr:`SNCurveRecord.source`.
+#: These are the references the constants claim, not a re-verification.
+_STANDARD_SOURCES: Dict[str, str] = {
+    "DNV-RP-C203": "DNV-RP-C203, October 2011, Tables 2-1, 2-2 and 2-3 (c203_sn_tables)",
+    "API RP 2A": "API RP 2A-WSD, Table 5.5-1",
+    "BS 7608": "BS 7608:2014, clause 16.2, Table 18",
+    "IIW": "IIW-2259-15 (2016), Table 4.1",
+    "Eurocode 3": "EN 1993-1-9:2005, Table 8.1",
+    "NORSOK N-004": "NORSOK N-004 (2013), Annex C",
+    "AWS D1.1": "AWS D1.1 (2020), Table 2.5",
+    "ASME VIII Div 2": "ASME Section VIII, Division 2 (2021), Annex 3-F, Figures 3-F.1 to 3-F.6",
+    "EN 13445": "EN 13445-3 (2021), Section 18, Annex P",
+    "PD 5500": "PD 5500 (2021), Annex C",
+    "ABS Steel Vessel Rules": "ABS Guide for Fatigue Assessment of Offshore Structures, Section 3",
+    "ISO 19902": "ISO 19902 (2020), Tables A.16.7-1 and A.16.7-2; clause A.16.9",
+    "CSA S16": "CSA S16 (2019), Annex K, Table K-1",
+    "HSE OTH 92 390": (
+        "HSE OTH 92/390, Background to new fatigue guidance for steel joints "
+        "and connections in offshore structures (table locator not recorded)"
+    ),
+    "DoE Guidance 1990": "Department of Energy Guidance Notes (1990), Table 18",
+    "GL Rules": "GL IV-2 Rules for Classification and Construction, Section 3, Table 3.3",
+    "JIS B 8266": "JIS B 8266 (2003), Appendix 9",
+}
+
+#: Standards whose table or clause locator is not recorded in the repository.
+#: The guard test pins this set so it can only shrink.
+SOURCE_LOCATOR_NOT_RECORDED = frozenset({"HSE OTH 92 390"})
+
+
 def _ensure_loaded() -> None:
     """Lazy-load all curves on first access."""
     global _CURVE_LIST, _CURVE_DICT
@@ -1047,6 +1181,9 @@ def _ensure_loaded() -> None:
     curves: List[SNCurveRecord] = []
     for builder in _ALL_BUILDERS:
         curves.extend(builder())
+    for c in curves:
+        if not c.source:
+            c.source = _STANDARD_SOURCES[c.standard]
     _CURVE_LIST = curves
     _CURVE_DICT = {c.curve_id: c for c in curves}
 
@@ -1056,7 +1193,7 @@ def _ensure_loaded() -> None:
 # ---------------------------------------------------------------------------
 
 def get_catalog() -> SNCatalog:
-    """Return the full catalogue of 221 S-N curves.
+    """Return the full catalogue of 222 S-N curves.
 
     Returns
     -------
@@ -1068,7 +1205,7 @@ def get_catalog() -> SNCatalog:
     --------
     >>> cat = get_catalog()
     >>> cat.total_count
-    221
+    222
     >>> cat.standards()  # list of 17 standard names
     ['ABS Steel Vessel Rules', 'API RP 2A', ...]
     """
@@ -1093,6 +1230,9 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
     ------
     KeyError
         If the *curve_id* is not found in the library.
+    UnconfirmedSNCurveError
+        If the curve's constants are not confirmed by a held, cited source.
+        The record stays listed in :func:`get_catalog` for traceability.
     """
     _ensure_loaded()
     assert _CURVE_DICT is not None
@@ -1100,7 +1240,9 @@ def get_library_curve(curve_id: str) -> SNCurveRecord:
         raise KeyError(
             f"Unknown curve_id '{curve_id}'. Use get_catalog() to list available curves."
         )
-    return _CURVE_DICT[curve_id]
+    record = _CURVE_DICT[curve_id]
+    record.require_confirmed()
+    return record
 
 
 def search_curves(
@@ -1159,7 +1301,7 @@ def curve_count() -> int:
     Returns
     -------
     int
-        Should be 221.
+        Should be 222.
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
