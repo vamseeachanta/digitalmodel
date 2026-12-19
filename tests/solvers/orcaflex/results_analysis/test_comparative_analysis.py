@@ -175,17 +175,17 @@ class TestAssessPerformance:
         assert service._assess_performance(4.9, 0.19) == "equivalent"
 
     def test_significantly_better(self, service):
-        assert service._assess_performance(15.0, 0.8) == "significantly_better"
+        assert service._assess_performance(15.0, 0.8, "higher") == "significantly_better"
 
     def test_significantly_worse(self, service):
-        assert service._assess_performance(-15.0, 0.8) == "significantly_worse"
+        assert service._assess_performance(-15.0, 0.8, "higher") == "significantly_worse"
 
     def test_better(self, service):
         # percent_diff > 5 but not > 10 or effect_size <= 0.5
-        assert service._assess_performance(7.0, 0.3) == "better"
+        assert service._assess_performance(7.0, 0.3, "higher") == "better"
 
     def test_worse(self, service):
-        assert service._assess_performance(-7.0, 0.3) == "worse"
+        assert service._assess_performance(-7.0, 0.3, "higher") == "worse"
 
     def test_similar_small_effect(self, service):
         # percent_diff between -5 and 5, but effect_size >= 0.2
@@ -196,11 +196,11 @@ class TestAssessPerformance:
 
     def test_significantly_better_exact_boundary(self, service):
         # percent_diff > 10 and effect_size > 0.5
-        assert service._assess_performance(10.1, 0.51) == "significantly_better"
+        assert service._assess_performance(10.1, 0.51, "higher") == "significantly_better"
 
     def test_better_large_diff_small_effect(self, service):
         # percent_diff > 10 but effect_size <= 0.5 -> "better" branch
-        assert service._assess_performance(12.0, 0.3) == "better"
+        assert service._assess_performance(12.0, 0.3, "higher") == "better"
 
 
 # ===========================================================================
@@ -316,7 +316,8 @@ class TestGenerateComparisonRecommendations:
             "B": {"mean": 10.0},
             "C": {"mean": 12.0},
         }
-        result = service._generate_comparison_recommendations(pairwise, None, desc_stats)
+        result = service._generate_comparison_recommendations(
+            pairwise, None, desc_stats, "higher")
         assert any("1 significant" in r for r in result)
         assert any("Best performing" in r for r in result)
         assert any("A" in r for r in result)
@@ -453,22 +454,22 @@ class TestInterpretBenchmarkResult:
         assert "Minor difference" in result
 
     def test_substantially_better(self, service):
-        result = service._interpret_benchmark_result(20.0, 1.0, True)
+        result = service._interpret_benchmark_result(20.0, 1.0, True, "higher")
         assert "substantially" in result
         assert "better than" in result
 
     def test_substantially_worse(self, service):
-        result = service._interpret_benchmark_result(-20.0, 1.0, True)
+        result = service._interpret_benchmark_result(-20.0, 1.0, True, "higher")
         assert "substantially" in result
         assert "worse than" in result
 
     def test_moderately_better(self, service):
-        result = service._interpret_benchmark_result(15.0, 0.6, True)
+        result = service._interpret_benchmark_result(15.0, 0.6, True, "higher")
         assert "moderately" in result
         assert "better than" in result
 
     def test_slightly_worse(self, service):
-        result = service._interpret_benchmark_result(-10.0, 0.3, True)
+        result = service._interpret_benchmark_result(-10.0, 0.3, True, "higher")
         assert "slightly" in result
         assert "worse than" in result
 
@@ -489,10 +490,12 @@ class TestGenerateOverallBenchmarkAssessment:
             "m1": {
                 "percent_difference": 10.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
             "m2": {
                 "percent_difference": 15.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
@@ -507,6 +510,7 @@ class TestGenerateOverallBenchmarkAssessment:
             "m1": {
                 "percent_difference": -10.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
@@ -518,10 +522,12 @@ class TestGenerateOverallBenchmarkAssessment:
             "m1": {
                 "percent_difference": 10.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
             "m2": {
                 "percent_difference": -10.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
@@ -543,6 +549,7 @@ class TestGenerateOverallBenchmarkAssessment:
             "m1": {
                 "percent_difference": 3.0,
                 "statistical_test": {"is_significant": True},
+                "preference": "higher",
             },
         }
         result = service._generate_overall_benchmark_assessment(bench)
@@ -617,7 +624,7 @@ class TestPerformPairwiseComparisons:
         assert results[0].confidence_level == 0.99
 
     def test_zero_std_effect_size(self, service):
-        """When both groups are constant (pooled_std=0), effect_size should be 0."""
+        """When both groups are constant (pooled_std=0), effect_size is undefined."""
         import warnings
         data = {
             "a": np.array([5.0, 5.0, 5.0, 5.0]),
@@ -626,7 +633,8 @@ class TestPerformPairwiseComparisons:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             results = service._perform_pairwise_comparisons(data, "m", 0.95, "parametric")
-        assert results[0].effect_size == 0.0
+        # 0/0: Cohen's d is undefined, reported as not evaluated (#4958)
+        assert results[0].effect_size is None
 
 
 # ===========================================================================
@@ -991,14 +999,15 @@ class TestBenchmarkPerformance:
         )
         assert result["benchmark_name"] == "MyBaseline"
 
-    def test_cohens_d_zero_when_pooled_std_zero(self, service):
+    def test_cohens_d_undefined_when_pooled_std_zero(self, service):
         import warnings
         current = pd.DataFrame({"m": [5.0, 5.0, 5.0]})
         benchmark = pd.DataFrame({"m": [5.0, 5.0, 5.0]})
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             result = service.benchmark_performance(current, benchmark, ["m"])
-        assert result["benchmark_results"]["m"]["effect_size"] == 0.0
+        # 0/0: Cohen's d is undefined, reported as not evaluated (#4958)
+        assert result["benchmark_results"]["m"]["effect_size"] is None
 
     def test_multiple_metrics_benchmark(self, service):
         rng = np.random.RandomState(42)
@@ -1020,10 +1029,9 @@ class TestBenchmarkPerformance:
         rng = np.random.RandomState(42)
         current = pd.DataFrame({"m": rng.normal(30, 2, 100)})
         benchmark = pd.DataFrame({"m": rng.normal(10, 2, 100)})
-        result = service.benchmark_performance(current, benchmark, ["m"])
-        assert result["overall_assessment"]["overall_assessment"] in (
-            "improved", "mixed", "degraded"
-        )
+        result = service.benchmark_performance(
+            current, benchmark, ["m"], preference={"m": "higher"})
+        assert result["overall_assessment"]["overall_assessment"] == "improved"
 
 
 # ===========================================================================

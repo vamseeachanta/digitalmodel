@@ -194,7 +194,7 @@ class FenderForceData:
 @dataclass
 class FenderMetrics:
     """Calculated metrics for fender force analysis."""
-    utilization_rates: Dict[str, float]  # fender_id: utilization %
+    utilization_rates: Dict[str, float]  # fender_id: utilization %, NaN without capacity
     max_forces: Dict[str, float]  # fender_id: max force
     mean_forces: Dict[str, float]  # fender_id: mean force
     critical_fenders: List[str]
@@ -202,8 +202,9 @@ class FenderMetrics:
     contact_percentages: Dict[str, float]
     force_distribution_stats: Dict[str, float]
     overloaded_fenders: List[str]
-    design_margin: Dict[str, float]  # fender_id: remaining capacity %
+    design_margin: Dict[str, float]  # fender_id: remaining capacity %, NaN without capacity
     recommendations: List[str] = field(default_factory=list)
+    unrated_fenders: List[str] = field(default_factory=list)  # no design capacity supplied
 
 
 # =============================================================================

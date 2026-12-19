@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
+  ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
+  or negative-frequency input (previously a negative Hs returned zeros and a
+  NaN Hs returned NaN density). The JONSWAP worked case (Hs 4.0 m, Tp 10.0 s,
+  gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
+  pinned in `tests/orcawave/test_wave_spectrum.py`.
+
+- current_loads (#5003): steady current drag on a vertical circular member.
+  Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
+  and summed. The module gives drag per metre, force and seabed moment over a
+  depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
+  spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
+  carry clause references marked `to verify`.
+
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
   2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and

@@ -223,8 +223,14 @@ def test_jacket_b401_sec7_loop() -> None:
     # M = 85 * 25 * 8760 / (2000 * 0.85) = 10 950 kg -> 55 x 200 kg (mass)
     # Fresh stand-off (rho 0.30, L 1.0, r 0.05): R = 0.30/(2 pi)(ln 80 - 1) = 0.16148 ohm,
     # I_a = 0.25 / 0.16148 = 1.548 A -> N_initial = ceil(20 / 1.548) = 13
-    # Depleted (u 0.85 -> r_f = 0.05 sqrt(0.15) = 0.019365 m): R_f = 0.20677 ohm,
-    # I_a = 1.209 A -> N_final = ceil(208 / 1.209) = 173 -> final governs, FAIL.
+    # Depleted, DNV-RP-B401 (2010) 7.9.3-7.9.4 (recomputed by hand for this
+    # change): V_f = 0.15 x 200 / 2750 = 0.0109091 m3, L_f = 0.9 m,
+    # r_f = sqrt(0.0109091 / (pi 0.9)) = 0.062115 m,
+    # R_f = 0.30 / (2 pi 0.9) (ln(3.6 / 0.062115) - 1) = 0.053052 x 3.059698 = 0.162322 ohm,
+    # I_a = 1.5401 A -> N_final = ceil(208 / 1.5401) = 136 -> final governs, FAIL.
+    # The fixture's 0.05 m radius holds only 21.6 kg of the declared 200 kg, so the
+    # final radius exceeds the fresh radius and a warning is recorded. The earlier
+    # declared-volume rule gave r_f = 0.019365 m, R_f = 0.20677 ohm and 173 anodes.
     results = _run("jacket")["results"]
     assert results["standard"] == "DNV-RP-B401 (May 2021)"
     assert results["edition"] == "2021"
@@ -247,18 +253,21 @@ def test_jacket_b401_sec7_loop() -> None:
     verification = results["current_output_verification"]
     assert verification["driving_voltage_V"] == pytest.approx(0.25)
     assert results["anode_resistance_ohm"] == pytest.approx(0.16148, abs=1e-5)
-    assert verification["anode_resistance_final_ohm"] == pytest.approx(0.20677, abs=1e-5)
-    assert verification["equivalent_radius_final_m"] == pytest.approx(0.05 * math.sqrt(0.15), abs=1e-6)
+    assert verification["anode_resistance_final_ohm"] == pytest.approx(0.162322, abs=1e-6)
+    assert verification["equivalent_radius_final_m"] == pytest.approx(
+        math.sqrt(0.15 * 200 / (2750 * math.pi * 0.9)), abs=1e-6
+    )
+    assert "inconsistent" in verification["final_geometry_warning"]
     assert verification["count_by_mass"] == 55
     assert verification["count_by_initial_current"] == 13
-    assert verification["count_by_final_current"] == 173
-    assert verification["recommended_anode_count"] == 173
+    assert verification["count_by_final_current"] == 136
+    assert verification["recommended_anode_count"] == 136
     assert verification["governing_case"] == "final"
     assert verification["adequate"] is False
     status = results["status"]
     assert status["result"] == STATUS_FAIL
     assert status["governing_case"] == "final"
-    assert "173" in status["reason"]
+    assert "136" in status["reason"]
     assert "dnv-rp-b401 2021-05 Table 8-4" in results["citations"]
 
 
@@ -266,7 +275,10 @@ def test_manifold_b401_sec7_loop() -> None:
     # Arctic (6 C), 0-30 m, Cat III, 25 yr, 850 m2: I_mean = 850 * 0.120 * 0.17 = 17.34 A,
     # I_initial = 850 * 0.250 * 0.02 = 4.25 A, I_final = 850 * 0.170 * 0.32 = 46.24 A,
     # M = 2233.8 kg -> 28 x 80 kg; R (rho 0.33, L 0.6, r 0.045) = 0.26055 ohm -> N_initial 5;
-    # R_f (r_f = 0.045 sqrt(0.15)) = 0.34359 ohm -> N_final 64.
+    # Final, 7.9.4 (recomputed by hand): V_f = 0.15 x 80 / 2750 = 0.0043636 m3,
+    # L_f = 0.54 m, r_f = 0.050717 m, R_f = 0.097261 x (ln(2.16 / 0.050717) - 1)
+    # = 0.26762 ohm, I_a = 0.93414 A -> N_final = ceil(46.24 / 0.93414) = 50
+    # (64 under the earlier declared-volume rule; the 0.045 m radius holds 10.5 of 80 kg).
     cfg = _load("manifold")
     assert "depth_m" not in cfg["inputs"]["structure"]["zones"][0]
     results = run_cathodic_protection(cfg)["results"]
@@ -279,8 +291,8 @@ def test_manifold_b401_sec7_loop() -> None:
     assert results["anode_requirements"]["anode_count"] == 28
     verification = results["current_output_verification"]
     assert verification["count_by_initial_current"] == 5
-    assert verification["count_by_final_current"] == 64
-    assert verification["recommended_anode_count"] == 64
+    assert verification["count_by_final_current"] == 50
+    assert verification["recommended_anode_count"] == 50
     assert results["status"]["result"] == STATUS_FAIL
     assert results["status"]["governing_case"] == "final"
 
@@ -306,7 +318,11 @@ def test_manifold_design_potential_citation_follows_edition(edition: str, citati
 def test_monopile_b401_sec7_loop() -> None:
     # Temperate (8 C), Cat III, 30 yr (f_cm 0.20, f_cf 0.38), 1200 m2: I_mean = 24.0 A,
     # I_initial = 4.8 A, I_final = 1200 * 0.130 * 0.38 = 59.28 A; M = 3710.12 kg -> 25 x 150 kg;
-    # R (rho 0.28, L 0.9, r 0.06) = 0.15322 ohm -> N_initial 3; R_f = 0.20018 ohm -> N_final 48.
+    # R (rho 0.28, L 0.9, r 0.06) = 0.15322 ohm -> N_initial 3.
+    # Final, 7.9.4 (recomputed by hand): V_f = 0.15 x 150 / 2750 = 0.0081818 m3,
+    # L_f = 0.81 m, r_f = 0.056703 m, R_f = 0.055017 x (ln(3.24 / 0.056703) - 1)
+    # = 0.16755 ohm, I_a = 1.4921 A -> N_final = ceil(59.28 / 1.4921) = 40
+    # (48 under the earlier declared-volume rule; the 0.06 m radius holds 28 of 150 kg).
     results = _run("monopile")["results"]
     demand = results["current_demand_A"]
     assert demand["total_initial_A"] == pytest.approx(4.8)
@@ -316,18 +332,18 @@ def test_monopile_b401_sec7_loop() -> None:
     assert results["anode_requirements"]["anode_count"] == 25
     verification = results["current_output_verification"]
     assert verification["count_by_initial_current"] == 3
-    assert verification["count_by_final_current"] == 48
-    assert verification["recommended_anode_count"] == 48
+    assert verification["count_by_final_current"] == 40
+    assert verification["recommended_anode_count"] == 40
     assert results["status"]["result"] == STATUS_FAIL
     assert results["status"]["governing_case"] == "final"
 
 
 def test_jacket_installed_count_override_passes() -> None:
     cfg = _load("jacket")
-    cfg["inputs"]["anode"]["count"] = 173
+    cfg["inputs"]["anode"]["count"] = 136
     results = run_cathodic_protection(cfg)["results"]
     verification = results["current_output_verification"]
-    assert verification["anode_count"] == 173
+    assert verification["anode_count"] == 136
     assert verification["anode_count_source"] == "input"
     assert verification["adequate"] is True
     assert results["status"]["result"] == STATUS_PASS
@@ -345,9 +361,11 @@ def test_b401_mass_based_radius_when_radius_omitted() -> None:
     assert verification["equivalent_radius_initial_m"] == pytest.approx(
         math.sqrt(200.0 / (math.pi * 2750.0)), abs=1e-6
     )
+    # 7.9.4 (recomputed by hand): L_f = 0.9 m, r_f = sqrt(30 / (2750 pi 0.9)) = 0.062115 m.
     assert verification["equivalent_radius_final_m"] == pytest.approx(
-        math.sqrt(0.15 * 200.0 / (math.pi * 2750.0)), abs=1e-6
+        math.sqrt(0.15 * 200.0 / (math.pi * 0.9 * 2750.0)), abs=1e-6
     )
+    assert verification["final_geometry_warning"] is None
 
 
 @pytest.mark.parametrize("flag", [True, False])
@@ -818,6 +836,9 @@ def test_adapter_returns_same_cfg_object() -> None:
     snapshot = copy.deepcopy(cfg["inputs"])
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        # The fixture's 0.06 m radius holds 28 of the declared 150 kg; that
+        # input inconsistency is reported by design (B401 (2010) 7.9.3).
+        warnings.filterwarnings("ignore", message="net mass .* inconsistent", category=UserWarning)
         out = run_cathodic_protection(cfg)
     assert out is cfg
     assert cfg["inputs"] == snapshot

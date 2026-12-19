@@ -22,10 +22,12 @@ a licensed solver. Engineering acceptance remains `NOT_EVALUATED`.
   passing levels starting at the lowest supplied Hs, with every supplied Tp and
   wave direction passing. All levels must have complete evidence.
   No interpolation, extrapolation or probabilistic limit is calculated.
-- Weather persistence reuses
-  `digitalmodel.weather_window.workflow.window_lengths_hours`: Hs ≤ grid limit,
-  spell duration = sample count × sample interval, workability = passing sample
-  count / total sample count × 100 %. This sampled Hs-only exercise assumes
+- Weather persistence reuses `digitalmodel.weather_window.workflow`
+  (`window_lengths_hours`, `window_workability`, `calm_hours_pct`): Hs ≤ grid
+  limit, spell duration = sample count × sample interval. `workability_pct` =
+  hours in spells at least the required duration / record hours × 100 %;
+  `calm_hours_pct` = hours at or below the limit / record hours × 100 %, whatever
+  the spell length. This sampled Hs-only exercise assumes
   persistence over each sample interval. It does not check period, wave direction,
   forecast uncertainty, an operational margin or forecast validity.
 - The wave overlay follows [Orcina, OrcaFlex web help, Environment: Data for
@@ -144,7 +146,8 @@ weather = {
 result = assess_sweep(basis, records, weather)
 assert len(result["cases"]) == 36
 assert result["screened_hs_limit_m"] == 1
-assert result["weather_window"]["workability_pct"] == 75
+assert result["weather_window"]["workability_pct"] == 50
+assert result["weather_window"]["calm_hours_pct"] == 75
 assert result["weather_window"]["num_viable_windows"] == 1
 assert result["engineering_status"] == "NOT_EVALUATED"
 ```
@@ -153,15 +156,16 @@ Independent answer: at Hs = 1.0 m, 80.0 kN ≤ 100.0 kN for all twelve
 period/direction combinations and all phases. At Hs = 2.0 m, 120.0 kN exceeds
 100.0 kN, so the contiguous sampled limit is 1.0 m even though the third
 level passes at 70.0 kN. The weather samples below or equal to 1.0 m form spells
-of 2.0 h and 1.0 h. Three of four samples pass: 75.0 % workability; one spell
-meets the required 2.0 h duration. Native runs attempted/completed: zero;
+of 2.0 h and 1.0 h. Three of four hours are calm: 75.0 % calm hours. Only the
+2.0 h spell meets the required 2.0 h duration, so two of four hours are
+workable: 50.0 % workability. Native runs attempted/completed: zero;
 qualified engineering results: zero.
 
 The JSON CLI writes `assessment.json` and the standard `report.html`, retaining
 input byte digests. The report includes summary, revision history, sourced case
 and phase comparison tables, weather results, evidence identifiers and the way
 forward. Tables use general numeric formatting so small limits remain visible;
-weather workability is displayed to one decimal percent. The input echo and JSON
+weather workability and calm hours are displayed to one decimal percent. The input echo and JSON
 retain the supplied numeric values. Revision 00 is the initial issue; this command
 creates a new report, not a revision-management system for reissued documents.
 

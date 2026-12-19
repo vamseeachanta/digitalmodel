@@ -3,8 +3,10 @@
 ABOUTME: Mooring Analysis Module - Design and analyze mooring systems including
 CALM/SALM buoys, spread mooring, catenary analysis, and safety factor verification.
 
-This module provides comprehensive mooring design capabilities per DNV-OS-E301,
-API RP 2SK, and ABS standards.
+The scalar line-strength factors follow ABS, Guide for Position Mooring
+Systems, April 2022, Section 3/7.7, Table 3 (see designer.py). The module does
+not implement the DNV-OS-E301 method; no DNV compliance is claimed (#4278
+item 15).
 """
 
 __version__ = '1.0.0'

@@ -1,0 +1,78 @@
+[
+ {
+  "case": 0,
+  "sample": {
+   "outer_diameter_m": 0.71827985,
+   "diameter_to_thickness": 39.1953649,
+   "smys_pa": 417156352.0,
+   "weight_ratio": 1.26414422,
+   "top_height_m": 97.934554,
+   "stinger_strain": 0.000725735576,
+   "sagbend_strain": 0.00100960449,
+   "length_to_diameter": 18.1628806,
+   "structure_weight_ratio": 0.105485394,
+   "end_flexibility_ratio": 2.33266284
+  },
+  "hog_position_m": 201.482546,
+  "sag_position_m": 341.621699,
+  "ils_hog_strain": 0.00160612603,
+  "ils_sag_strain": 0.00177489987
+ },
+ {
+  "case": 2,
+  "sample": {
+   "outer_diameter_m": 0.872582067,
+   "diameter_to_thickness": 25.4184906,
+   "smys_pa": 369799658.0,
+   "weight_ratio": 0.737090593,
+   "top_height_m": 458.08301,
+   "stinger_strain": 0.000649153277,
+   "sagbend_strain": 0.00109378641,
+   "length_to_diameter": 24.5343288,
+   "structure_weight_ratio": 0.0613623604,
+   "end_flexibility_ratio": 0.242914445
+  },
+  "hog_position_m": 532.604246,
+  "sag_position_m": 969.037476,
+  "ils_hog_strain": 0.00212331282,
+  "ils_sag_strain": 0.00145613523
+ },
+ {
+  "case": 3,
+  "sample": {
+   "outer_diameter_m": 0.483939085,
+   "diameter_to_thickness": 28.4789802,
+   "smys_pa": 379391470.0,
+   "weight_ratio": 0.726199522,
+   "top_height_m": 63.8829231,
+   "stinger_strain": 0.00067203826,
+   "sagbend_strain": 0.000370822173,
+   "length_to_diameter": 17.2097858,
+   "structure_weight_ratio": 0.0127663888,
+   "end_flexibility_ratio": 0.0746964143
+  },
+  "hog_position_m": 100.513467,
+  "sag_position_m": 301.975232,
+  "ils_hog_strain": 0.00169404886,
+  "ils_sag_strain": 0.000487685174
+ },
+ {
+  "case": 11,
+  "sample": {
+   "outer_diameter_m": 0.268570102,
+   "diameter_to_thickness": 36.0702133,
+   "smys_pa": 445906283.0,
+   "weight_ratio": 0.151400981,
+   "top_height_m": 69.167589,
+   "stinger_strain": 0.00141768807,
+   "sagbend_strain": 0.000601812538,
+   "length_to_diameter": 13.574361,
+   "structure_weight_ratio": 0.0221927895,
+   "end_flexibility_ratio": 0.266340212
+  },
+  "hog_position_m": 26.1296954,
+  "sag_position_m": 172.001593,
+  "ils_hog_strain": 0.00236071643,
+  "ils_sag_strain": 0.000574770659
+ }
+]

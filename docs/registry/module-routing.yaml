@@ -187,6 +187,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/gis/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#gis
+  - module: current_loads
+    entry_point: src/digitalmodel/current_loads/
+    maturity: development
+    owner_wiki: docs/domains/current/README.md
+    key_tests: [tests/current_loads/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
   - module: hydrodynamics
     entry_point: src/digitalmodel/hydrodynamics/
     maturity: production
@@ -1027,3 +1033,9 @@ modules:
     owner_wiki: docs/domains/risers/results-exchange/README.md
     key_tests: [tests/riser_results/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#riser_results
+  - module: marine_operations
+    entry_point: src/digitalmodel/marine_operations/
+    maturity: development
+    owner_wiki: src/digitalmodel/marine_operations/towing/README.md
+    key_tests: [tests/marine_ops/marine_engineering/test_towing.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#marine_operations

@@ -103,6 +103,9 @@ class Level3PhysicalValidator:
         """
         self.config = config or ValidationConfig()
         self.data_loader = CALMBuoyDataLoader(self.config.calm_buoy_data_dir)
+        # Checks that could not run in the last validate() call, with the
+        # reason (#4955).  Copied to Level3Result.not_checked.
+        self.last_not_checked: List[str] = []
 
     def validate(self, file_path: Path) -> Level3Result:
         """
@@ -116,6 +119,7 @@ class Level3PhysicalValidator:
         """
         file_path = Path(file_path)
         result = Level3Result()
+        self.last_not_checked = []
 
         # Check file existence
         if not file_path.exists():
@@ -177,9 +181,15 @@ class Level3PhysicalValidator:
             elif check.severity == Severity.WARNING:
                 result.warnings += 1
 
-        # Determine overall status
+        result.not_checked = list(self.last_not_checked)
+
+        # Determine overall status.  Content that could not be read, or a
+        # parameter that does not match the reference quantity, means the
+        # physical checks are incomplete; that is never a PASS (#4955).
         if result.critical_issues > 0:
             result.status = ValidationStatus.FAIL
+        elif result.not_checked:
+            result.status = ValidationStatus.INCOMPLETE
         elif result.warnings > 0:
             result.status = ValidationStatus.WARN
         elif result.parameters_validated > 0:
@@ -214,10 +224,19 @@ class Level3PhysicalValidator:
             include_path = resolve_include_path(file_path, include_file)
 
             if not include_path.exists():
+                self.last_not_checked.append(
+                    f"include {include_file} not found; its parameters were not checked"
+                )
                 continue
 
-            valid, include_content, _ = load_yaml_file(include_path)
-            if valid and include_content:
+            valid, include_content, include_error = load_yaml_file(include_path)
+            if not valid:
+                self.last_not_checked.append(
+                    f"include {include_file} could not be read ({include_error}); "
+                    "its parameters were not checked"
+                )
+                continue
+            if include_content:
                 # Deep merge - include content adds to/overrides base
                 merged = self._deep_merge_dicts(merged, include_content)
 
@@ -376,9 +395,10 @@ class Level3PhysicalValidator:
                 'Environment.WaveTrains[0].WaveHs',
                 'Environment.WaveHs',
             ],
+            # Tp only.  WaveTz is a zero-crossing period and is never
+            # compared with a Tp range (#4955).
             'operating_tp': [
                 'Environment.WaveTrains[0].WaveTp',
-                'Environment.WaveTrains[0].WaveTz',
                 'Environment.WaveTp',
             ],
             'operating_wind_speed': ['Environment.WindSpeed'],
@@ -398,6 +418,8 @@ class Level3PhysicalValidator:
             actual_value = _extract_first(content, yaml_paths)
 
             if actual_value is None:
+                if param_name == 'operating_tp':
+                    self._note_tz_only(content, param_name)
                 continue
 
             try:
@@ -433,6 +455,18 @@ class Level3PhysicalValidator:
             ))
 
         return checks
+
+    def _note_tz_only(self, content: Dict, check_name: str) -> None:
+        """Record that a Tp check did not run because only WaveTz is given."""
+        tz = _extract_first(content, ['Environment.WaveTrains[0].WaveTz', 'Environment.WaveTz'])
+        if tz is None:
+            return
+        note = (
+            f"{check_name} not checked: the model gives WaveTz = {tz} s, a "
+            "zero-crossing period, and the reference is a peak period Tp"
+        )
+        if note not in self.last_not_checked:
+            self.last_not_checked.append(note)
 
     def _validate_mooring_capacity(
         self,
@@ -566,10 +600,13 @@ class Level3PhysicalValidator:
         ])
         actual_tp = _extract_first(content, [
             'Environment.WaveTrains[0].WaveTp',
-            'Environment.WaveTrains[0].WaveTz',
             'Environment.WaveTp',
         ])
 
+        if actual_tp is None and any(
+            isinstance(c, dict) and c.get('tp') is not None for c in env_conditions.values()
+        ):
+            self._note_tz_only(content, 'project sea-state Tp')
         if actual_hs is None or actual_tp is None:
             return checks
 

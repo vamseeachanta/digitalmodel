@@ -44,7 +44,7 @@ def assert_contributor_environment(command):
     uv_options = command[:index]
     assert "--no-project" in uv_options
     python_index = uv_options.index("--python")
-    assert command[python_index + 1] == "3.11"
+    assert command[python_index + 1] == "3.12"
     return index
 
 
@@ -98,7 +98,9 @@ def test_agent_test_command_uses_complete_test_environment():
     commands = re.findall(r"^test_command: (.+)$", text, re.M)
     assert len(commands) == 1
     assert_test_environment(shlex.split(commands[0]))
-    assert len(text.splitlines()) <= 20
+    # Short by design: front matter, objective, how to pick work, fast check and
+    # repo rules (#5062 added the middle three sections; 34 lines then).
+    assert len(text.splitlines()) <= 40
 
 
 def test_make_test_installs_extra_and_accepts_bounded_arguments():
@@ -134,7 +136,7 @@ def test_make_install_test_supplies_declared_extra():
 @pytest.mark.parametrize("replacement", ["", "--with-editable '.[dev]'"])
 def test_missing_or_dev_only_extra_is_rejected(replacement):
     command = (
-        f"uv run --no-project --python 3.11 --no-sources {replacement} python -m pytest"
+        f"uv run --no-project --python 3.12 --no-sources {replacement} python -m pytest"
     )
     with pytest.raises((AssertionError, ValueError)):
         assert_test_environment(shlex.split(command))
@@ -144,7 +146,7 @@ def test_implicit_source_choice_is_rejected():
     with pytest.raises(AssertionError):
         assert_test_environment(
             shlex.split(
-                "uv run --no-project --python 3.11 "
+                "uv run --no-project --python 3.12 "
                 "--with-editable '.[test]' python -m pytest"
             )
         )
@@ -154,13 +156,13 @@ def test_project_resolution_is_rejected():
     with pytest.raises(AssertionError):
         assert_test_environment(
             shlex.split(
-                "uv run --python 3.11 --no-sources "
+                "uv run --python 3.12 --no-sources "
                 "--with-editable '.[test]' python -m pytest"
             )
         )
 
 
-@pytest.mark.parametrize("python_option", ["", "--python 3.12"])
+@pytest.mark.parametrize("python_option", ["", "--python 3.11"])
 def test_unpinned_or_different_python_is_rejected(python_option):
     with pytest.raises((AssertionError, ValueError)):
         assert_test_environment(
@@ -174,9 +176,9 @@ def test_unpinned_or_different_python_is_rejected(python_option):
 @pytest.mark.parametrize(
     ("uv_options", "pytest_options"),
     [
-        ("--python 3.11 --no-sources", "--no-project"),
-        ("--no-project --no-sources", "--python 3.11"),
-        ("--no-project --python 3.11", "--no-sources"),
+        ("--python 3.12 --no-sources", "--no-project"),
+        ("--no-project --no-sources", "--python 3.12"),
+        ("--no-project --python 3.12", "--no-sources"),
     ],
 )
 def test_uv_options_passed_to_pytest_are_rejected(uv_options, pytest_options):

@@ -117,30 +117,36 @@ class LoadingDecoder:
         }
     }
     
-    # Environmental condition patterns
+    # Environmental condition patterns (#4958). A token starts after a
+    # non-letter, so the "t1" inside "fst1" is not a period and the "h" in
+    # "path2" is not a wave height. Numbers are captured whole, so
+    # "wave_2.5m" gives 2.5 (a greedy ".*" used to leave only "5").
+    _B = r'(?<![a-z])'                       # token start
+    _NUM = r'(\d+(?:\.\d+)?)(?![\d.]*\d)'    # whole number
+    _END = r'(?![a-z0-9])'                   # token end
     ENV_PATTERNS = {
         'wave_height': [
-            r'hs?\s*(\d+(?:\.\d+)?)\s*m',  # Hs 2.5m
-            r'h\s*(\d+(?:\.\d+)?)',        # H 2.5
-            r'wave.*(\d+(?:\.\d+)?)m'      # wave 2.5m
+            _B + r'hs[_\s-]?' + _NUM + r'\s*m?' + _END,    # Hs 2.5m, hs2.5
+            _B + r'h[_\s]?' + _NUM + r'\s*m?' + _END,      # H 2.5
+            _B + r'wave[_\s-]*' + _NUM + r'\s*m' + _END,   # wave 2.5m
         ],
         'wave_period': [
-            r'tp?\s*(\d+(?:\.\d+)?)\s*s',  # Tp 8.0s
-            r't\s*(\d+(?:\.\d+)?)',        # T 8.0
-            r'period.*(\d+(?:\.\d+)?)s'    # period 8.0s
+            _B + r'tp[_\s-]?' + _NUM + r'\s*s?' + _END,    # Tp 8.0s, tp8
+            _B + r't[_\s]?' + _NUM + r'\s*s?' + _END,      # T 8.0
+            _B + r'period[_\s-]*' + _NUM + r'\s*s' + _END, # period 8.0s
         ],
         'wind_speed': [
-            r'w\s*(\d+(?:\.\d+)?)\s*m/?s', # W 15 m/s
-            r'wind.*(\d+(?:\.\d+)?)m'      # wind 15m/s
+            _B + r'w[_\s]?' + _NUM + r'\s*m/?s' + _END,          # W 15 m/s
+            _B + r'wind[_\s-]*' + _NUM + r'\s*m(?:/?s)?' + _END,  # wind 15m/s
         ],
         'current': [
-            r'curr?.*(\d+(?:\.\d+)?)\s*m/?s',  # curr 1.5 m/s
-            r'c\s*(\d+(?:\.\d+)?)'             # C 1.5
+            _B + r'curr?(?:ent)?[_\s-]*' + _NUM + r'\s*m/?s' + _END,  # curr 1.5 m/s
+            _B + r'c[_\s]?' + _NUM + _END,                             # C 1.5
         ],
         'direction': [
-            r'(\d+)\s*deg',                # 180 deg
-            r'dir.*(\d+)',                 # dir 180
-            r'(\d+)°'                      # 180°
+            r'(?<![\d.])(\d+)\s*deg',                # 180 deg
+            _B + r'dir[_\s-]*(\d+)(?![\d.])',        # dir 180
+            r'(?<![\d.])(\d+)°',                     # 180°
         ]
     }
     
@@ -178,7 +184,6 @@ class LoadingDecoder:
         """
         filename = file_path.name.lower()
         directory = file_path.parent.name.lower()
-        full_path = str(file_path).lower()
         
         # Initialize conditions
         water_level = WaterLevel.UNKNOWN
@@ -229,7 +234,9 @@ class LoadingDecoder:
                 break
         
         # Extract environmental conditions
-        environmental = self._extract_environmental_conditions(full_path)
+        # Only the file name and its own directory are decoded; higher path
+        # components (e.g. a checkout or temporary folder) are not (#4958).
+        environmental = self._extract_environmental_conditions(f"{directory}/{filename}")
         if any(getattr(environmental, attr) is not None 
                for attr in ['wave_height', 'wave_period', 'wind_speed', 'current_speed']):
             confidence_scores.append(0.8)
@@ -291,10 +298,13 @@ class LoadingDecoder:
                     break
             
             # Extract directions (simplified - would need more context)
-            direction_matches = []
+            # One number matched by two patterns ("dir 180deg") counts once;
+            # directions are taken in their order in the text.
+            found = {}
             for pattern in self.compiled_env_patterns['direction']:
-                matches = pattern.findall(text)
-                direction_matches.extend([float(m) for m in matches])
+                for m in pattern.finditer(text):
+                    found.setdefault(m.start(1), float(m.group(1)))
+            direction_matches = [found[k] for k in sorted(found)]
             
             # Assign directions heuristically (first found goes to wave)
             if len(direction_matches) > 0:

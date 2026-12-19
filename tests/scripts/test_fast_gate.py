@@ -54,8 +54,9 @@ def test_package_documents_follow_the_detector(monkeypatch, tmp_path):
 
 def test_shard_needs_follow_the_selection(tmp_path):
     result = fast_gate.select(["uv.lock"], OWNERS, DOMAINS, root=tmp_path)
-    assert result["node"] is True  # contracts runs the source-locator formatter
+    assert result["node"] is False  # only the source-locator test needs the formatter
     assert result["gmsh"] is False
+    assert fast_gate.needs({"tests/docs/test_source_locators.py"}, OWNERS)["node"] is True
     assert fast_gate.select(["README.md"], OWNERS, DOMAINS, root=tmp_path)["node"] is False
 
 
@@ -227,9 +228,11 @@ def test_pr_trim_defers_slow_unchanged_files_and_adds_smoke(tmp_path):
     assert trimmed["deferred_slow"] == ["tests/subsea/riser/test_joint.py"]
 
 
-def test_smoke_and_harness_lists_name_existing_files():
-    for name in ("smoke_tests.txt", "ci_harness_tests.txt"):
-        for path in fast_gate.read_list(ROOT / "scripts/ci" / name):
+def test_test_lists_name_existing_files():
+    for name in ("smoke_tests.txt", "ci_harness_tests.txt", "repo_contract_tests.txt", "serial_tests.txt"):
+        paths = fast_gate.read_list(ROOT / "scripts/ci" / name)
+        assert paths and len(paths) == len(set(paths)), name
+        for path in paths:
             assert (ROOT / path).is_file(), f"{name}: {path}"
 
 
@@ -288,3 +291,102 @@ def test_slow_list_names_tests_by_node_id():
     for line in fast_gate.read_list(ROOT / "scripts/ci/slow_tests.txt"):
         path = line.split("::", 1)[0]
         assert "::" in line and (ROOT / path).is_file(), line
+
+
+def select_for(monkeypatch, tmp_path, changed, *options):
+    """Run ``select --pr`` for a list of changed paths, on the committed OWNERS.toml.
+
+    A fresh generation parses every test file, which takes over 10 s."""
+    committed = (ROOT / "tests/OWNERS.toml").read_text(encoding="utf-8")
+    monkeypatch.setattr(fast_gate, "owners_text", lambda root: (committed, True))
+    monkeypatch.setattr(fast_gate, "changed_files", lambda base, head: changed)
+    out = tmp_path / "selection.json"
+    assert fast_gate.main(["select", "--pr", "--base", "b", "--head", "h", "--out", str(out), *options]) == 0
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_every_pull_request_runs_the_smoke_set_and_the_contracts(monkeypatch, tmp_path):
+    result = select_for(monkeypatch, tmp_path, ["README.md"])
+    expected = [path for name in ("smoke_tests.txt", "repo_contract_tests.txt")
+                for path in fast_gate.read_list(ROOT / "scripts/ci" / name)]
+    assert result["selected"] == sorted(expected)
+
+
+def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tmp_path):
+    durations = {"tests/workflows/test_ci_triggers.py": 31.0, "tests/docs/test_implementation_map.py": 60.0}
+    recorded = tmp_path / "durations.json"
+    recorded.write_text(json.dumps(durations))
+    selected = select_for(monkeypatch, tmp_path, [".github/workflows/pr-fast.yml"],
+                          "--durations", str(recorded))["selected"]
+    assert "tests/workflows/test_ci_triggers.py" in selected  # 31 s: over 5, under 45
+    assert "tests/docs/test_implementation_map.py" not in selected
+
+
+GROUP_OWNERS = {"shards": {
+    "subsea": {"tests": ["tests/a.py", "tests/both.py", "tests/watch.py"], "extras": ["test"]},
+    "solver-smoke": {"tests": ["tests/cfd.py"], "extras": ["cfd", "test"]},
+    "marine": {"tests": ["tests/both.py"], "extras": ["fowt", "test"]},
+}}
+
+
+def test_groups_follow_the_extras_of_the_nightly_shards():
+    selected = ["tests/a.py", "tests/both.py", "tests/cfd.py", "tests/new.py", "tests/watch.py"]
+    assert fast_gate.run_groups(selected, GROUP_OWNERS, ["tests/watch.py"]) == [
+        {"extras": ["test"], "serial": False, "tests": ["tests/a.py", "tests/new.py"]},
+        {"extras": ["test"], "serial": True, "tests": ["tests/watch.py"]},
+        {"extras": ["cfd", "test"], "serial": False, "tests": ["tests/cfd.py"]},
+        {"extras": ["fowt", "test"], "serial": False, "tests": ["tests/both.py"]},
+    ]
+
+
+def test_group_commands_install_the_extras_and_keep_files_together():
+    tests = [f"tests/cfd_{i}.py" for i in range(fast_gate.SERIAL_MAX_FILES + 1)]
+    group = {"extras": ["cfd", "test"], "serial": False, "tests": tests}
+    command = fast_gate.pytest_command(group, Path("junit.xml"), "logical", "pkg @ git+url")
+    assert command[:10] == ["uv", "run", "--no-sources", "--extra", "cfd", "--extra", "test",
+                            "--with", "pkg @ git+url", "python"]
+    assert command[-4:] == ["-n", "logical", "--dist", "loadfile"]
+    alone = fast_gate.pytest_command({**group, "serial": True}, Path("junit.xml"), "logical", "")
+    assert alone[0] == sys.executable and "-n" not in alone
+    # A small group runs in one process: worker start-up costs more than it saves.
+    small = {**group, "tests": tests[:fast_gate.SERIAL_MAX_FILES]}
+    assert "-n" not in fast_gate.pytest_command(small, Path("junit.xml"), "logical", "")
+
+
+@pytest.mark.parametrize("codes,verdict", [
+    ([0, 0], "pass"), ([0, 5], "pass"), ([0, 1], "fail"), ([1, 0], "fail"), ([5, 2], "fail"),
+])
+def test_one_failed_group_fails_the_gate(monkeypatch, tmp_path, codes, verdict):
+    groups = [{"extras": ["test"], "serial": False, "tests": ["tests/a.py"]},
+              {"extras": ["test"], "serial": True, "tests": ["tests/watch.py"]}]
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": ["tests/a.py", "tests/watch.py"], "shards": ["subsea"],
+                                     "groups": groups}))
+    left = iter(codes)
+    monkeypatch.setattr(fast_gate.subprocess, "run",
+                        lambda *args, **kwargs: type("Done", (), {"returncode": next(left)}))
+    out = tmp_path / "result.json"
+    code = fast_gate.main(["run", "--enforce", "--selection", str(selection),
+                           "--junit", str(tmp_path / "junit.xml"), "--out", str(out)])
+    record = json.loads(out.read_text())
+    assert (record["verdict"], code) == (verdict, 0 if verdict == "pass" else 1)
+    assert [run["exit_code"] for run in record["runs"]] == codes
+
+
+def test_groups_that_lose_a_selected_file_are_rejected(tmp_path):
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": ["tests/a.py", "tests/b.py"], "shards": [],
+                                     "groups": [{"extras": ["test"], "serial": False, "tests": ["tests/a.py"]}]}))
+    with pytest.raises(ValueError, match="every selected test file"):
+        fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
+                        "--out", str(tmp_path / "result.json")])
+
+
+def test_a_docs_only_pull_request_still_runs_the_contracts(monkeypatch, tmp_path):
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    result = select_for(monkeypatch, tmp_path, ["docs/domains/subsea/notes.md"])
+    contracts = sorted(fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt"))
+    assert result["skip_tests"] is True
+    assert result["selected"] == contracts
+    smoke = set(fast_gate.read_list(ROOT / "scripts/ci/smoke_tests.txt")) - set(contracts)
+    assert not smoke & set(result["selected"])

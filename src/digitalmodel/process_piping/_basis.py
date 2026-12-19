@@ -18,6 +18,24 @@ _RECORDS = {
         "304.1.1; 304.1.2(a), eq. (3a); 304.1.2(b)",
     ),
     "hydro": ("asme-b31-3", "ASME", "2024", "345.4.2, eq. (24); 345.2.1(a)"),
+    "b31_1": (
+        "asme-b31-1",
+        "ASME",
+        "edition not checked",
+        "Straight pipe under internal pressure, minimum wall equation",
+    ),
+    "b31_4": (
+        "asme-b31-4",
+        "ASME",
+        "edition not checked",
+        "Pressure design of steel pipe, t = PD/(2S), S = F E SMYS",
+    ),
+    "b31_8": (
+        "asme-b31-8",
+        "ASME",
+        "edition not checked",
+        "Steel pipe design formula, P = (2St/D) F E T",
+    ),
     "bolting": (
         "asme-pcc-1",
         "ASME",

@@ -125,6 +125,9 @@ def _create_predefined_mesh(cpt, shape: str, params: Dict):
             center=tuple(params.get("center", (0, 0, 0))),
             name=params.get("name", "sphere"),
             resolution=params.get("resolution", (20, 20)),
+            # Rotation-symmetric mesh: Capytaine solves one sector, about an
+            # order of magnitude faster for axisymmetric bodies.
+            axial_symmetry=bool(params.get("axial_symmetry", False)),
         )
     elif shape == "cylinder":
         return cpt.mesh_vertical_cylinder(

@@ -379,7 +379,10 @@ class RAOAnalysis:
         draughts_index = []
         for i in range(0, len(draughts)):
             if draughts[i] in vessel_draughts_available:
-                draughts_index.append(i)
+                # Index into the vessel's own draught list (issue 2672), not
+                # into the requested list: a request for a subset or a
+                # reordering must still return that draught's RAOs.
+                draughts_index.append(vessel_draughts_available.index(draughts[i]))
             else:
                 raise ValueError(
                     f"Draught :'{draughts[i]}' not found for vessel:'{vessel_cfg['Name']}'"

@@ -36,20 +36,74 @@ class TestType(Enum):
     AUTO = "auto"
 
 
+PREFERENCES = ("higher", "lower")
+NO_DIRECTION = "not evaluated: direction of preference not given"
+MIN_CORRELATION_PAIRS = 3
+
+
 @dataclass
 class ComparisonResult:
-    """Container for comparison analysis results"""
+    """Container for comparison analysis results.
+
+    ``effect_size`` is the magnitude of Cohen's d (pooled sample standard
+    deviation), or None when it is undefined. ``p_value`` is the raw test
+    p-value; ``p_value_adjusted`` is Holm-adjusted over the family of pairwise
+    tests for the metric, and ``is_significant`` uses the adjusted value.
+    """
     case_1: str
     case_2: str
     metric: str
     test_statistic: float
     p_value: float
-    effect_size: float
+    effect_size: Optional[float]
     is_significant: bool
     confidence_level: float
     mean_difference: float
     percent_difference: float
     recommendation: str
+    p_value_adjusted: Optional[float] = None
+
+
+def cohens_d(sample_1: np.ndarray, sample_2: np.ndarray) -> Optional[float]:
+    """Signed Cohen's d, ``(mean_1 - mean_2) / s_p``.
+
+    ``s_p = sqrt(((n1-1)*s1**2 + (n2-1)*s2**2) / (n1+n2-2))`` with sample
+    variances (ddof=1). Returns None when it is undefined: fewer than one
+    degree of freedom, or zero pooled standard deviation.
+    """
+    a = np.asarray(sample_1, dtype=float)
+    b = np.asarray(sample_2, dtype=float)
+    n1, n2 = a.size, b.size
+    if n1 + n2 - 2 < 1 or n1 == 0 or n2 == 0:
+        return None
+    ss1 = np.sum((a - a.mean()) ** 2)
+    ss2 = np.sum((b - b.mean()) ** 2)
+    pooled = np.sqrt((ss1 + ss2) / (n1 + n2 - 2))
+    if pooled == 0:
+        return None
+    return float((a.mean() - b.mean()) / pooled)
+
+
+def holm_adjust(p_values: List[float]) -> List[float]:
+    """Holm step-down adjusted p-values; NaN stays NaN and is not counted."""
+    p = [float(v) for v in p_values]
+    finite = [i for i, v in enumerate(p) if not np.isnan(v)]
+    m = len(finite)
+    adjusted = [float('nan')] * len(p)
+    running = 0.0
+    for rank, i in enumerate(sorted(finite, key=lambda j: p[j])):
+        running = max(running, min(1.0, (m - rank) * p[i]))
+        adjusted[i] = running
+    return adjusted
+
+
+def _check_preference(preference: Optional[Dict[str, str]]) -> Dict[str, str]:
+    preference = dict(preference or {})
+    for metric, direction in preference.items():
+        if direction not in PREFERENCES:
+            raise ValueError(
+                f"Preference for {metric} must be 'higher' or 'lower', got {direction!r}")
+    return preference
 
 
 @dataclass
@@ -76,7 +130,8 @@ class ComparativeAnalysisService:
         results_data: Dict[str, pd.DataFrame],
         metrics: List[str],
         confidence_level: float = 0.95,
-        test_type: str = "auto"
+        test_type: str = "auto",
+        preference: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """
         Compare multiple loading conditions across specified metrics
@@ -86,11 +141,14 @@ class ComparativeAnalysisService:
             metrics: List of metric column names to compare
             confidence_level: Statistical significance level
             test_type: Type of statistical test ('parametric', 'non_parametric', 'auto')
+            preference: Optional mapping metric -> 'higher' or 'lower' (which
+                value is better). Without it no best or worst condition is named.
             
         Returns:
             Comprehensive comparison analysis results
         """
         try:
+            preference = _check_preference(preference)
             if len(results_data) < 2:
                 raise ValueError("Need at least 2 loading conditions for comparison")
             
@@ -130,7 +188,8 @@ class ComparativeAnalysisService:
                 
                 # Generate recommendations
                 recommendations = self._generate_comparison_recommendations(
-                    pairwise_results, group_result, descriptive_stats
+                    pairwise_results, group_result, descriptive_stats,
+                    preference.get(metric)
                 )
                 
                 comparison_results[metric] = {
@@ -148,6 +207,7 @@ class ComparativeAnalysisService:
                     'metrics': metrics,
                     'confidence_level': confidence_level,
                     'test_type': test_type,
+                    'preference': preference,
                     'timestamp': datetime.now().isoformat()
                 }
             }
@@ -186,14 +246,16 @@ class ComparativeAnalysisService:
                 env_params.update(case_env.keys())
             env_params = list(env_params)
             
-            # Build environmental matrix
+            # Build environmental matrix; a parameter not given for a case is
+            # missing (NaN), never zero (#4958).
             env_matrix = []
             for case in case_names:
                 case_env = []
                 for param in env_params:
-                    case_env.append(environmental_data[case].get(param, 0.0))
+                    value = environmental_data[case].get(param)
+                    case_env.append(np.nan if value is None else float(value))
                 env_matrix.append(case_env)
-            env_matrix = np.array(env_matrix)
+            env_matrix = np.array(env_matrix, dtype=float)
             
             # Analyze each response metric
             for metric in response_metrics:
@@ -220,21 +282,31 @@ class ComparativeAnalysisService:
                 
                 # Calculate correlations between environmental parameters and responses
                 correlations = {}
+                not_evaluated = {}
                 for i, param in enumerate(env_params):
-                    env_values = valid_env_matrix[:, i]
-                    
-                    # Skip if all values are the same
-                    if np.std(env_values) == 0:
+                    column = valid_env_matrix[:, i]
+                    present = ~np.isnan(column)
+                    env_values = column[present]
+                    resp_values = response_array[present]
+
+                    if env_values.size < MIN_CORRELATION_PAIRS:
+                        not_evaluated[param] = (
+                            f"fewer than {MIN_CORRELATION_PAIRS} cases give both "
+                            f"{param} and {metric} ({env_values.size} given)")
                         continue
-                    
+                    if self._is_constant(env_values):
+                        not_evaluated[param] = f"{param} is constant over the cases given"
+                        continue
                     # A constant response has no defined correlation either.
-                    if self._is_constant(response_array):
+                    if self._is_constant(resp_values):
+                        not_evaluated[param] = f"{metric} is constant over the cases given"
                         continue
 
-                    corr_coef, p_value = stats.pearsonr(env_values, response_array)
+                    corr_coef, p_value = stats.pearsonr(env_values, resp_values)
                     correlations[param] = {
                         'correlation': corr_coef,
                         'p_value': p_value,
+                        'n_pairs': int(env_values.size),
                         'is_significant': p_value < 0.05,
                         'strength': self._interpret_correlation_strength(abs(corr_coef))
                     }
@@ -254,6 +326,7 @@ class ComparativeAnalysisService:
                 
                 sensitivity_results[metric] = {
                     'correlations': correlations,
+                    'not_evaluated': not_evaluated,
                     'significant_parameters': significant_params,
                     'ranked_parameters': [(param, data['correlation']) for param, data in ranked_params],
                     'most_influential': ranked_params[0][0] if ranked_params else None
@@ -275,7 +348,8 @@ class ComparativeAnalysisService:
         current_data: pd.DataFrame,
         benchmark_data: pd.DataFrame,
         metrics: List[str],
-        benchmark_name: str = "Baseline"
+        benchmark_name: str = "Baseline",
+        preference: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """
         Benchmark current performance against baseline/reference data
@@ -285,11 +359,14 @@ class ComparativeAnalysisService:
             benchmark_data: Benchmark/baseline results
             metrics: List of metrics to compare
             benchmark_name: Name of the benchmark case
+            preference: Optional mapping metric -> 'higher' or 'lower'. Without
+                it a difference is reported as higher or lower, not better or worse.
             
         Returns:
             Performance benchmarking results
         """
         try:
+            preference = _check_preference(preference)
             benchmark_results = {}
             
             for metric in metrics:
@@ -328,14 +405,13 @@ class ComparativeAnalysisService:
                 stat, p_value = self._two_sample_t_test(current_values, benchmark_values, metric)
                 is_significant = p_value < 0.05
                 
-                # Effect size (Cohen's d)
-                pooled_std = np.sqrt(((len(current_values) - 1) * current_stats['std']**2 + 
-                                    (len(benchmark_values) - 1) * benchmark_stats['std']**2) / 
-                                   (len(current_values) + len(benchmark_values) - 2))
-                cohens_d = mean_diff / pooled_std if pooled_std != 0 else 0
+                # Effect size (Cohen's d, pooled sample SD); None if undefined
+                effect_size = cohens_d(current_values, benchmark_values)
+                direction = preference.get(metric)
                 
                 # Performance assessment
-                performance_category = self._assess_performance(percent_diff, cohens_d)
+                performance_category = self._assess_performance(
+                    percent_diff, effect_size, direction)
                 
                 benchmark_results[metric] = {
                     'current_statistics': current_stats,
@@ -347,10 +423,11 @@ class ComparativeAnalysisService:
                         'p_value': p_value,
                         'is_significant': is_significant
                     },
-                    'effect_size': cohens_d,
+                    'effect_size': effect_size,
+                    'preference': direction,
                     'performance_category': performance_category,
                     'interpretation': self._interpret_benchmark_result(
-                        percent_diff, cohens_d, is_significant
+                        percent_diff, effect_size, is_significant, direction
                     )
                 }
             
@@ -400,20 +477,14 @@ class ComparativeAnalysisService:
                 stat, p_value = mannwhitneyu(data1, data2, alternative='two-sided')
                 test_name = "Mann-Whitney U"
             
-            # Calculate effect size
+            # Effect size: magnitude of Cohen's d (pooled sample SD)
             mean1, mean2 = np.mean(data1), np.mean(data2)
-            pooled_std = np.sqrt((np.var(data1) + np.var(data2)) / 2)
-            effect_size = abs(mean1 - mean2) / pooled_std if pooled_std != 0 else 0
+            d = cohens_d(data1, data2)
+            effect_size = abs(d) if d is not None else None
             
             # Calculate differences
             mean_diff = mean1 - mean2
             percent_diff = (mean_diff / mean2) * 100 if mean2 != 0 else 0
-            
-            is_significant = p_value < (1 - confidence_level)
-            
-            recommendation = self._generate_pairwise_recommendation(
-                case1, case2, mean_diff, percent_diff, effect_size, is_significant
-            )
             
             results.append(ComparisonResult(
                 case_1=case1,
@@ -422,12 +493,22 @@ class ComparativeAnalysisService:
                 test_statistic=stat,
                 p_value=p_value,
                 effect_size=effect_size,
-                is_significant=is_significant,
+                is_significant=False,
                 confidence_level=confidence_level,
                 mean_difference=mean_diff,
                 percent_difference=percent_diff,
-                recommendation=recommendation
+                recommendation=""
             ))
+
+        # Holm correction over the family of pairwise tests (#4958)
+        alpha = 1 - confidence_level
+        for result, p_adj in zip(results, holm_adjust([r.p_value for r in results])):
+            result.p_value_adjusted = p_adj
+            result.is_significant = bool(p_adj < alpha)
+            result.recommendation = self._generate_pairwise_recommendation(
+                result.case_1, result.case_2, result.mean_difference,
+                result.percent_difference, result.effect_size, result.is_significant
+            )
         
         return results
     
@@ -620,18 +701,34 @@ class ComparativeAnalysisService:
         else:
             return "very_weak"
     
-    def _assess_performance(self, percent_diff: float, effect_size: float) -> str:
-        """Assess performance category based on differences"""
-        if abs(percent_diff) < 5 and abs(effect_size) < 0.2:
+    def _assess_performance(
+        self, percent_diff: float, effect_size: Optional[float],
+        preference: Optional[str] = None,
+    ) -> str:
+        """Assess performance category based on differences.
+
+        ``preference`` ('higher' or 'lower') says which direction is better.
+        Without it the category names the direction only ('higher', 'lower',
+        'significantly_higher', 'significantly_lower'). An undefined effect
+        size counts as no effect.
+        """
+        es = abs(effect_size) if effect_size is not None else 0.0
+        if preference is None:
+            up, down = "higher", "lower"
+        elif preference == "higher":
+            up, down = "better", "worse"
+        else:
+            up, down = "worse", "better"
+        if abs(percent_diff) < 5 and es < 0.2:
             return "equivalent"
-        elif percent_diff > 10 and abs(effect_size) > 0.5:
-            return "significantly_better"
-        elif percent_diff < -10 and abs(effect_size) > 0.5:
-            return "significantly_worse"
+        elif percent_diff > 10 and es > 0.5:
+            return f"significantly_{up}"
+        elif percent_diff < -10 and es > 0.5:
+            return f"significantly_{down}"
         elif percent_diff > 5:
-            return "better"
+            return up
         elif percent_diff < -5:
-            return "worse"
+            return down
         else:
             return "similar"
     
@@ -649,7 +746,10 @@ class ComparativeAnalysisService:
             return f"No statistically significant difference between {case1} and {case2}"
         
         direction = "higher" if mean_diff > 0 else "lower"
-        magnitude = "large" if abs(effect_size) > 0.8 else "moderate" if abs(effect_size) > 0.5 else "small"
+        if effect_size is None:
+            magnitude = "undetermined-size"
+        else:
+            magnitude = "large" if abs(effect_size) > 0.8 else "moderate" if abs(effect_size) > 0.5 else "small"
         
         return f"{case1} shows {magnitude} {direction} values than {case2} ({percent_diff:.1f}% difference)"
     
@@ -657,7 +757,8 @@ class ComparativeAnalysisService:
         self,
         pairwise_results: List[ComparisonResult],
         group_result: Optional[GroupComparisonResult],
-        descriptive_stats: Dict[str, Dict[str, float]]
+        descriptive_stats: Dict[str, Dict[str, float]],
+        preference: Optional[str] = None,
     ) -> List[str]:
         """Generate overall comparison recommendations"""
         recommendations = []
@@ -670,13 +771,16 @@ class ComparativeAnalysisService:
         else:
             recommendations.append(f"Found {len(significant_pairs)} significant pairwise differences")
             
-            # Find best and worst performing conditions
+            # Best and worst only when the caller says which direction is better
             means = {name: stats['mean'] for name, stats in descriptive_stats.items()}
-            best_condition = max(means, key=means.get)
-            worst_condition = min(means, key=means.get)
-            
-            recommendations.append(f"Best performing condition: {best_condition}")
-            recommendations.append(f"Worst performing condition: {worst_condition}")
+            if preference is None:
+                recommendations.append(f"Best and worst condition {NO_DIRECTION}")
+            else:
+                highest = max(means, key=means.get)
+                lowest = min(means, key=means.get)
+                best, worst = (highest, lowest) if preference == "higher" else (lowest, highest)
+                recommendations.append(f"Best performing condition: {best}")
+                recommendations.append(f"Worst performing condition: {worst}")
         
         if group_result and group_result.is_significant:
             recommendations.append("Overall group differences are statistically significant")
@@ -703,9 +807,9 @@ class ComparativeAnalysisService:
                 summary['metrics_with_significant_differences'] += 1
             
             # Calculate variability (average effect size)
-            if pairwise:
-                avg_effect_size = np.mean([r.effect_size for r in pairwise])
-                metric_variabilities[metric] = avg_effect_size
+            sizes = [r.effect_size for r in pairwise if r.effect_size is not None]
+            if sizes:
+                metric_variabilities[metric] = np.mean(sizes)
         
         if metric_variabilities:
             summary['most_variable_metric'] = max(metric_variabilities, key=metric_variabilities.get)
@@ -775,20 +879,35 @@ class ComparativeAnalysisService:
     def _interpret_benchmark_result(
         self,
         percent_diff: float,
-        effect_size: float,
-        is_significant: bool
+        effect_size: Optional[float],
+        is_significant: bool,
+        preference: Optional[str] = None,
     ) -> str:
-        """Interpret benchmark comparison result"""
+        """Interpret benchmark comparison result.
+
+        Better/worse is stated only with a ``preference`` ('higher'/'lower');
+        otherwise the result says higher or lower than the benchmark.
+        """
         if not is_significant:
             return "Performance is statistically equivalent to benchmark"
         
         if abs(percent_diff) < 5:
             return "Minor difference from benchmark (within 5%)"
         
-        direction = "better than" if percent_diff > 0 else "worse than"
-        magnitude = "substantially" if abs(effect_size) > 0.8 else "moderately" if abs(effect_size) > 0.5 else "slightly"
+        higher = percent_diff > 0
+        if preference is None:
+            direction = "higher than" if higher else "lower than"
+        else:
+            direction = "better than" if higher == (preference == "higher") else "worse than"
+        if effect_size is None:
+            magnitude = "measurably"
+        else:
+            magnitude = "substantially" if abs(effect_size) > 0.8 else "moderately" if abs(effect_size) > 0.5 else "slightly"
         
-        return f"Performance is {magnitude} {direction} benchmark ({percent_diff:.1f}% difference)"
+        text = f"Performance is {magnitude} {direction} benchmark ({percent_diff:.1f}% difference)"
+        if preference is None:
+            text += f"; better or worse {NO_DIRECTION}"
+        return text
     
     def _generate_overall_benchmark_assessment(self, benchmark_results: Dict[str, Any]) -> Dict[str, Any]:
         """Generate overall benchmark assessment"""
@@ -799,25 +918,30 @@ class ComparativeAnalysisService:
         
         significant_improvements = []
         significant_degradations = []
+        no_direction = []
         
         for metric, results in benchmark_results.items():
             percent_diff = results['percent_difference']
             is_significant = results['statistical_test']['is_significant']
+            preference = results.get('preference')
             
-            if is_significant:
-                if percent_diff > 5:
+            if is_significant and abs(percent_diff) > 5:
+                if preference is None:
+                    no_direction.append(metric)
+                elif (percent_diff > 0) == (preference == "higher"):
                     better_count += 1
                     significant_improvements.append(metric)
-                elif percent_diff < -5:
+                else:
                     worse_count += 1
                     significant_degradations.append(metric)
-                else:
-                    equivalent_count += 1
             else:
                 equivalent_count += 1
         
-        # Overall assessment
-        if better_count > worse_count:
+        # Overall assessment: a metric that differs without a stated direction
+        # cannot be counted as better or worse.
+        if no_direction:
+            overall = "not evaluated"
+        elif better_count > worse_count:
             overall = "improved"
         elif worse_count > better_count:
             overall = "degraded"
@@ -831,5 +955,6 @@ class ComparativeAnalysisService:
             'worse_metrics': worse_count,
             'equivalent_metrics': equivalent_count,
             'significant_improvements': significant_improvements,
-            'significant_degradations': significant_degradations
+            'significant_degradations': significant_degradations,
+            'differing_metrics_without_direction': no_direction
         }
