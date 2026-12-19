@@ -1960,8 +1960,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
         assert result["verdict"] == "ACCEPT"
         # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
+        # is provisional, so clearance is withheld (#3279 A11)
         assert result["sufficiency_status"] == "TAKE_MORE"
-        assert result["passes"] is True
+        assert result["passes"] is False
         assert result["t_nominal_in"] == pytest.approx(0.5)
         assert result["t_measured_min_in"] == pytest.approx(0.3)
         assert result["folias_factor"] >= 1.0

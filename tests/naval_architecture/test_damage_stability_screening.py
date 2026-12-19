@@ -299,7 +299,7 @@ def test_gz_analysis_constant_wind_arm_hand_value():
 
 def test_gz_analysis_vanishing_angle_caps_range():
     curve = GZCurve(heel_deg=(0.0, 10.0, 20.0, 30.0), gz_m=(0.0, 0.5, 0.2, -0.3))
-    analysis = damage_gz_analysis(curve, 1000.0)
+    analysis = damage_gz_analysis(curve, 1000.0, static_heel_deg=0.0)
     assert analysis.equilibrium_heel_deg == pytest.approx(0.0)
     assert analysis.range_end_deg == pytest.approx(24.0, abs=1e-2)
     assert analysis.range_beyond_equilibrium_deg == pytest.approx(24.0, abs=1e-2)

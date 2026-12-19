@@ -55,7 +55,10 @@ class GridParser:
             DataFrame of absolute wall thickness in inches.
 
         Raises:
-            ValueError: If df is empty, or input_units is not recognised.
+            ValueError: If df is empty, input_units is not recognised, the
+                any measured reading is infinite or negative (#3279 A03).  A zero reading is a
+                through-wall measurement and is retained.  NaN marks an
+                unmeasured cell; it is preserved, never treated as sound wall.
         """
         if df.empty:
             raise ValueError("Cannot parse an empty DataFrame.")
@@ -80,7 +83,37 @@ class GridParser:
         if drop_all_nan_rows:
             result = result.dropna(how="all")
 
+        GridParser.validate_readings(result, require_measured=False)
         return result
+
+    @staticmethod
+    def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
+        """Reject a grid whose measured readings are not finite and nonnegative.
+
+        NaN cells are unmeasured and are allowed (their count is reported by
+        :meth:`unmeasured_count`); infinite or negative readings, and (when
+        ``require_measured``) a grid without any measured cell, raise
+        ``ValueError`` (#3279 A03).  Zero is
+        a through-wall reading, not missing data.
+
+        Returns:
+            The number of measured (non-NaN) cells.
+        """
+        values = df.to_numpy(dtype=float)
+        measured = ~np.isnan(values)
+        if require_measured and not measured.any():
+            raise ValueError("The thickness grid has no measured cell.")
+        readings = values[measured]
+        if not np.isfinite(readings).all():
+            raise ValueError("Thickness grid readings must be finite; infinite values found.")
+        if (readings < 0).any():
+            raise ValueError("Thickness grid readings must be nonnegative; negative values found.")
+        return int(measured.sum())
+
+    @staticmethod
+    def unmeasured_count(df: pd.DataFrame) -> int:
+        """Number of NaN (unmeasured) cells in the grid."""
+        return int(np.isnan(df.to_numpy(dtype=float)).sum())
 
     @staticmethod
     def from_csv(
@@ -170,5 +203,11 @@ class GridParser:
 
     @staticmethod
     def mean_thickness(df: pd.DataFrame) -> float:
-        """Return the area-averaged mean thickness over the grid (inches)."""
-        return float(df.mean(skipna=True).mean())
+        """Return the area-averaged mean over the measured cells (inches).
+
+        Each measured cell has equal weight; a mean of column means is biased
+        when columns hold unequal NaN counts (#3279 A04).
+        """
+        values = df.to_numpy(dtype=float)
+        measured = values[~np.isnan(values)]
+        return float(measured.mean()) if measured.size else float("nan")

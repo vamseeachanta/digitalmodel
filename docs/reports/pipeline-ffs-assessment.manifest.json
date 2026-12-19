@@ -9,6 +9,7 @@
         },
         "axial_limit_psi": 36222.891356045504,
         "component": {
+          "allowable_stress_psi": null,
           "component_id": "Section A, 24 in line",
           "component_type": "pipe",
           "corrosion_rate_in_per_yr": 0.005,
@@ -79,8 +80,10 @@
         "interval_yr": 5.77199028003072,
         "level1": {
           "design_code": "B31.8",
+          "fca_in": 0.0,
           "margin_in": -0.056410256410256376,
           "pressure_wall_comparison": "MINIMUM_BELOW_PRESSURE_WALL",
+          "t_measured_min_in": 0.2,
           "t_min_in": 0.2564102564102564,
           "t_mm_in": 0.2
         },
@@ -94,6 +97,9 @@
           "flaw_length_in": 6.0,
           "folias_factor": 1.8657826892428444,
           "lambda": 2.2735549639085137,
+          "not_evaluated": {
+            "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
+          },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
           "rsf": 0.5896060058646886,
           "rt": 0.4,
@@ -411,6 +417,7 @@
         },
         "axial_limit_psi": 35883.425679840504,
         "component": {
+          "allowable_stress_psi": null,
           "component_id": "Section B, 12.75 in line",
           "component_type": "pipe",
           "corrosion_rate_in_per_yr": 0.005,
@@ -427,7 +434,7 @@
           "fca_in": 0.0,
           "level_reached": 1,
           "remaining_life_yr": 25.945512820512818,
-          "t_measured_avg_in": 0.4894444444444444,
+          "t_measured_avg_in": 0.48944444444444446,
           "t_measured_min_in": 0.3,
           "t_min_in": 0.1702724358974359,
           "t_nominal_in": 0.5
@@ -507,8 +514,10 @@
         "interval_yr": 12.972756410256409,
         "level1": {
           "design_code": "B31.8",
+          "fca_in": 0.0,
           "margin_in": 0.12972756410256409,
           "pressure_wall_comparison": "MINIMUM_MEETS_PRESSURE_WALL",
+          "t_measured_min_in": 0.3,
           "t_min_in": 0.1702724358974359,
           "t_mm_in": 0.3
         },
@@ -522,6 +531,9 @@
           "flaw_length_in": 2.0,
           "folias_factor": 1.2408200445587279,
           "lambda": 1.0603010411540394,
+          "not_evaluated": {
+            "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
+          },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
           "rsf": 0.8854356310284619,
           "rt": 0.6,
@@ -812,14 +824,14 @@
   "builder_sha256_lf": "82acc1d344a0ae3de06a993051bbc164caf8ad806eb3ef1fa9214b647bce5c52",
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "be4a47ed436f8f3d8072c2112792e75ad61c5c281fae59fc03af244fda9694b6",
-    "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "c2db340292f129ea085fc2d6c3f9990de5641d272d16cf496eedd6d107a78a2c",
-    "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "7ccadfa41321d00581db9216ae66d784f0c927e9195b18bc1230c9a10df91041",
-    "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "68dc2e60c87e65799956e0c0fbcadcbfa115ad948e3493222d99d611972216b9",
-    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "ef3c73a838a00e08980f67ca34d94791347efd9abf7ddb32f9481751bfc9f969",
-    "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "84fb0b073f02ee9a0f1be532f977c4054dfb8ab44e6a699b3addd0de774d1d62",
-    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "a8d63aa7825fa24604fb6e2a518c6af8a145f43bb5cd1a811742ec267d84b895",
-    "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "751138e77faf469a0024ea71d0e72689e7ed57dd262eb796de5de3806919f22e",
-    "src/digitalmodel/asset_integrity/assessment/pitting.py": "b8b519584b7a6ec40e2b29a94bbf031fa0c7c6f91d87a9d0c2bf7d1e9f9cff77",
+    "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "666f7eea354913bd7835fb302bec04b3661aabdc60782af99695e3c04d4943b4",
+    "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "495ec266e9ce1bc1f27542f7c674ce02072fbae596937a98bfc1469147be6b51",
+    "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "fe9fe1e164bbabcc1dcf31d581a4065f1dc35af4e114b087b5d077e3815dc18e",
+    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "4f2c4ebd2240296a228f156b34d5eb37467654153929995a04021afebaf6f934",
+    "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "46573fd768ff0df226a036badd84177a0ec2163182922ead4d750b6ca7838572",
+    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "156041c7e50a20ebe8a0506c404e908df03617b772b14f06f11b855788e6c038",
+    "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "b71fea9b2103dda7a7a0f1194d41388097c617a8f92fe9247cf2847c26b9d098",
+    "src/digitalmodel/asset_integrity/assessment/pitting.py": "1c8528b17a4dfa903256f6125fec0d7a1e68b822d2d46190ac215576115a1a9b",
     "src/digitalmodel/asset_integrity/circumferential_defect.py": "d78abb6bb79fcda69b4679423a503153301fe9c2cd32f2891ebfe0b5dd339410",
     "src/digitalmodel/asset_integrity/composite_repair.py": "ef1c56bdc387bea91574a23f3c13753b23f8f12ce4e8c5b476f5a30166e9db4a",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "4c8a45a6a0f05e4a777e705e95ae71e98d2ecb044fce866409b13c700bf371bd",

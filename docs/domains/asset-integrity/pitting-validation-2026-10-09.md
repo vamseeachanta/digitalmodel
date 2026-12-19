@@ -62,7 +62,8 @@ A bound on actual pitting failure mechanisms and published-case qualification
 are not established. The result shall not be treated as a qualified Part 6
 coupled-pit assessment or measured-component acceptance. Nonuniform pitted-cell
 depths are gated to ESCALATE; their mean estimate is reference only.
-Pit-pair input is not implemented. The result field `qualification` is
+Pit-pair input is not implemented. Pit couples derived from the grid are
+reported for information (#4944); they carry no strength factor. The result field `qualification` is
 `synthetic_formula_anchor_only`.
 
 Inputs shall have OD > 2 WT, 0 < t_min <= WT, finite rectangular remaining-wall

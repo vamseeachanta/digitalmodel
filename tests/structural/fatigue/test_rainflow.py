@@ -28,8 +28,8 @@ from digitalmodel.structural.fatigue.rainflow import (
     RainflowBatch,
     rainflow_count,
     rainflow_with_means,
-    _find_turning_points_numba,
-    _rainflow_counting_numba,
+    _turning_points,
+    _count_turning_points,
 )
 
 
@@ -135,23 +135,23 @@ class TestCycleStatistics:
 # ===========================================================================
 
 class TestTurningPoints:
-    """Tests for _find_turning_points_numba."""
+    """Tests for _turning_points."""
 
     def test_simple_peaks_and_valleys(self):
         data = np.array([0.0, 5.0, 2.0, 8.0, 1.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         assert 5.0 in tp
         assert 2.0 in tp
         assert 8.0 in tp
 
     def test_single_peak(self):
         data = np.array([0.0, 10.0, 0.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         np.testing.assert_array_equal(tp, [0.0, 10.0, 0.0])
 
     def test_monotonic_increasing_no_interior_turning_points(self):
         data = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         # Only endpoints should remain
         assert tp[0] == 1.0
         assert tp[-1] == 5.0
@@ -159,37 +159,36 @@ class TestTurningPoints:
 
     def test_monotonic_decreasing(self):
         data = np.array([5.0, 4.0, 3.0, 2.0, 1.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         assert tp[0] == 5.0
         assert tp[-1] == 1.0
         assert len(tp) == 2
 
     def test_constant_signal(self):
         data = np.array([5.0, 5.0, 5.0, 5.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         # All same value: first==second, last==second-to-last => no points added
         assert len(tp) == 0
 
     def test_two_points(self):
         data = np.array([3.0, 7.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         # n < 3 => returns copy
         np.testing.assert_array_equal(tp, [3.0, 7.0])
 
     def test_one_point(self):
         data = np.array([42.0])
-        tp = _find_turning_points_numba(data)
+        tp = _turning_points(data)
         np.testing.assert_array_equal(tp, [42.0])
 
     def test_plateau_at_peak(self):
         data = np.array([0.0, 5.0, 5.0, 0.0])
-        tp = _find_turning_points_numba(data)
-        # First and last different from neighbors => included
-        assert tp[0] == 0.0
-        assert tp[-1] == 0.0
+        tp = _turning_points(data)
+        # The held peak is one turning point; losing it would hide the cycle
+        np.testing.assert_array_equal(tp, [0.0, 5.0, 0.0])
 
     def test_large_sine_turning_points(self, sine_signal):
-        tp = _find_turning_points_numba(sine_signal)
+        tp = _turning_points(sine_signal)
         # 10 complete cycles => ~10 peaks + 10 valleys = ~20 interior turning points + endpoints
         assert len(tp) >= 19
 
@@ -199,29 +198,29 @@ class TestTurningPoints:
 # ===========================================================================
 
 class TestRainflowCounting:
-    """Tests for _rainflow_counting_numba."""
+    """Tests for _count_turning_points."""
 
     def test_empty_input(self):
         tp = np.array([])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         assert len(ranges) == 0
         assert len(counts) == 0
 
     def test_single_point(self):
         tp = np.array([5.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         assert len(ranges) == 0
 
     def test_two_points_gives_half_cycle(self):
         tp = np.array([0.0, 10.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         assert len(ranges) == 1
         assert ranges[0] == pytest.approx(10.0)
         assert counts[0] == pytest.approx(0.5)
 
     def test_three_points_all_half_cycles(self):
         tp = np.array([0.0, 10.0, 0.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         # Three points on the stack, no extraction (need >=4 for full cycle)
         # Residual: 2 half-cycles
         total = np.sum(counts)
@@ -230,21 +229,21 @@ class TestRainflowCounting:
     def test_four_points_extracts_full_cycle(self):
         # ASTM example: points form X <= Y condition with 4 on stack
         tp = np.array([0.0, 10.0, 4.0, 12.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         # Should extract one full cycle (range=6, from 10->4) then residuals
         full_mask = counts == 1.0
         assert np.any(full_mask), "Expected at least one full cycle"
 
     def test_counts_are_half_or_full(self):
         tp = np.array([0.0, 10.0, -5.0, 8.0, -3.0, 6.0, -1.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         for c in counts:
             assert c in (0.5, 1.0), f"Unexpected count value: {c}"
 
     def test_symmetric_signal_ranges(self):
         # Symmetric triangular wave: up-down-up-down
         tp = np.array([0.0, 10.0, 0.0, 10.0, 0.0])
-        ranges, counts = _rainflow_counting_numba(tp)
+        ranges, _, counts = _count_turning_points(tp)
         # All ranges should be 10
         np.testing.assert_array_less(np.abs(ranges - 10.0), 1e-10)
 

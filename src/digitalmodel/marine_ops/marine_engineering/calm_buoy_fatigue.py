@@ -28,6 +28,8 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+
 # ---------------------------------------------------------------------------
 # S-N Curve
 # ---------------------------------------------------------------------------
@@ -196,8 +198,8 @@ class OrcaFlexTensionReader:
 class RainflowFatigue:
     """ASTM E1049 rainflow cycle counting for tension time histories.
 
-    Implements the classic 4-point (stack-based) algorithm.  Half-cycles
-    from incomplete sequences are counted with weight 0.5.
+    Uses the shared structural kernel.  Half-cycles from incomplete
+    sequences are counted with weight 0.5.
     """
 
     def count_cycles(
@@ -231,19 +233,7 @@ class RainflowFatigue:
     @staticmethod
     def _extract_reversals(data: np.ndarray) -> np.ndarray:
         """Return peaks and valleys of the time series."""
-        if len(data) < 3:
-            return data.copy()
-
-        rev: list = [data[0]]
-        for i in range(1, len(data) - 1):
-            if (data[i] > data[i - 1] and data[i] > data[i + 1]) or (
-                data[i] < data[i - 1] and data[i] < data[i + 1]
-            ):
-                if data[i] != rev[-1]:
-                    rev.append(data[i])
-        if data[-1] != rev[-1]:
-            rev.append(data[-1])
-        return np.array(rev, dtype=float)
+        return np.array(extract_reversals(data)[0], dtype=float)
 
     @staticmethod
     def _rainflow_algorithm(
@@ -253,30 +243,10 @@ class RainflowFatigue:
 
         Returns list of (range, count) pairs where count is 0.5 or 1.0.
         """
-        cycles: list = []
-        stack: list = []
-
-        for val in reversals:
-            stack.append(float(val))
-            while len(stack) >= 3:
-                x_range = abs(stack[-2] - stack[-1])
-                y_range = abs(stack[-3] - stack[-2])
-                if x_range >= y_range:
-                    if len(stack) == 3:
-                        cycles.append((y_range, 0.5))
-                        stack.pop(-2)
-                        break
-                    else:
-                        cycles.append((y_range, 1.0))
-                        del stack[-3:-1]
-                else:
-                    break
-
-        # Residual half-cycles
-        for i in range(len(stack) - 1):
-            cycles.append((abs(stack[i] - stack[i + 1]), 0.5))
-
-        return cycles
+        return [
+            (cycle.range_value, cycle.count)
+            for cycle in count_reversals(reversals, range(len(reversals)))
+        ]
 
     @staticmethod
     def _aggregate(
@@ -389,11 +359,8 @@ class ScatterDiagramFatigue:
             ValueError: If probabilities do not sum to approximately 1.0.
             KeyError: If a (Hs, Tp) bin from the scatter is absent from
                 tension_per_seastate.
-            NonConservativeCountingError: always, pending issue #3839. Damage
-                here is accumulated from RainflowFatigue.count_cycles, which
-                extracts a maximum tension range below the history's
-                peak-to-valley span (50.0 of a 100.0 span on a pure sine).
-                Counting remains callable for diagnostics; damage does not.
+            NonConservativeCountingError: always. The reason is the
+                ``damage_hold`` of the ``calm_buoy`` counting path (#3839).
         """
         from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
 
@@ -558,7 +525,7 @@ def compute_fatigue_life(
 
     Raises:
         ValueError: If neither tension_csv nor scatter_diagram is provided.
-        NonConservativeCountingError: always, pending issue #3839 — see
+        NonConservativeCountingError: always — see
             ScatterDiagramFatigue.compute.
     """
     from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
