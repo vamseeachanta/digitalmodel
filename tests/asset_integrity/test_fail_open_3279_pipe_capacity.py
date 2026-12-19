@@ -237,3 +237,29 @@ def test_a83_mismatched_evaluated_wall_refused():
     _record(pc, 0, 1.0, 1000.0, thickness=0.5)
     with pytest.raises(ValueError, match="wall"):
         _record(pc, 1, 0.1, 5000.0, thickness=0.4)
+
+
+def test_a83_reevaluation_drops_earlier_design_conditions(monkeypatch):
+    """A rerun with fewer conditions cannot be governed by a removed one."""
+    pressures = {}
+
+    def fake_internal(self, pipe_flag, code, index):
+        _record(self, index, 0.1, pressures[index])
+
+    monkeypatch.setattr(PipeCapacity, "internal_pressure", fake_internal)
+    condition = {"Code": [{PIPE: "ASME B31.8"}],
+                 "Load Condition": {PIPE: "internal_pressure"}}
+    cfg = {"Design": [condition, deepcopy(condition)]}
+    pc = PipeCapacity(cfg)
+    pressures.update({0: 1000.0, 1: 500.0})
+    pc.evaluate_load_conditions(PIPE)
+
+    cfg["Design"] = [condition]
+    pressures[0] = 1200.0
+    pc.evaluate_load_conditions(PIPE)
+
+    result = cfg["Result"][PIPE]["internal_pressure"]["ASME B31.8"]
+    tag = "Zero Corrosion Allowance"
+    assert set(result["by_design_condition"]) == {0}
+    assert result["Design_WT_Max_Pressure"][tag] == 1200.0
+    assert result["governing_design_condition"][tag]["Design_WT_Max_Pressure"] == 0

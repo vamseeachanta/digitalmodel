@@ -55,6 +55,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
     def evaluate_load_conditions(self, pipe_flag):
         self.validate_load_conditions(pipe_flag)
+        self.reset_pressure_results(pipe_flag)
         for load_condition_index in range(0, len(self.cfg['Design'])):
             for code_index in range(
                     0, len(self.cfg['Design'][load_condition_index]['Code'])):
@@ -172,6 +173,17 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             load_condition,
             custom_tag='With Corrosion Allowance',
             load_condition_index=load_condition_index)
+
+    def reset_pressure_results(self, pipe_flag):
+        """Drop pressure results of an earlier run for this pipe (#3279 A83).
+
+        Governing values are formed only from the design conditions of the
+        current evaluation; a removed condition or code cannot govern.
+        """
+        pipe_results = self.cfg.get('Result', {}).get(pipe_flag)
+        if isinstance(pipe_results, dict):
+            for load_condition in SUPPORTED_LOAD_CONDITIONS:
+                pipe_results.pop(load_condition, None)
 
     def update_pressure_results(self, minimum_thickness, pipe_flag, pressure,
                                 specification_code, thickness, load_condition,
