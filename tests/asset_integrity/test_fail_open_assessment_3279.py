@@ -438,3 +438,19 @@ def test_a26_critical_depth_inherits_the_guards():
 def test_a26_valid_flaw_still_assessed():
     result = assess_crack_like_flaw(**_FLAW, k_mat=100.0)
     assert math.isfinite(result.margin) and result.margin > 0
+
+
+@pytest.mark.parametrize("supplied, embedded", [
+    (Applicability(ok=False), None),
+    (Applicability(ok=False, flags=["scope"]), None),
+    (None, {"ok": False, "flags": ["unsupported"]}),
+    (None, {"ok": False}),
+])
+def test_a24_raised_record_without_notes_is_not_dropped(supplied, embedded):
+    decision = {"verdict": "ESCALATE", "rsf": 1.0, "rsf_a": 0.9}
+    if embedded is not None:
+        decision["applicability"] = embedded
+    html = _report(decision, applicability=supplied)
+    assert "applicability-flags" in html
+    level2 = html.split("4. Level 2 Assessment")[1].split("</table>")[0]
+    assert "<strong>ACCEPT</strong>" not in level2

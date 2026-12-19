@@ -109,26 +109,37 @@ def _check_action(decision: Mapping[str, Any]) -> None:
 def _combined_applicability(
     supplied: Optional[Applicability], embedded: Any,
 ) -> Optional[Applicability]:
-    """Union of the supplied record and the one embedded in the decision."""
+    """Union of the supplied record and the one embedded in the decision.
+
+    A raised record stays raised even without flags or notes: ``ok`` is the
+    conjunction of the inputs and every flag is kept whether or not it has a
+    note (#3279 A24).
+    """
     records = [supplied]
     if isinstance(embedded, Applicability):
         records.append(embedded)
     elif isinstance(embedded, Mapping):
-        flags = list(embedded.get("flags", []) or [])
-        notes = list(embedded.get("notes", []) or [])
-        if not embedded.get("ok", True) and not flags:
-            flags, notes = ["applicability.not_ok"], ["Decision applicability is not ok."]
-        records.append(Applicability(ok=not flags, flags=flags, notes=notes))
+        records.append(Applicability(
+            ok=bool(embedded.get("ok", True)),
+            flags=list(embedded.get("flags", []) or []),
+            notes=list(embedded.get("notes", []) or []),
+        ))
     present = [r for r in records if r is not None]
     if not present:
         return None
     flags: list = []
     notes: list = []
     for record in present:
-        for flag, note in zip(record.flags, record.notes):
-            if flag not in flags:
-                flags.append(flag)
-                notes.append(note)
+        record_flags = list(record.flags)
+        if not record.ok and not record_flags:
+            record_flags = ["applicability.not_ok"]
+        record_notes = list(record.notes)
+        for index, flag in enumerate(record_flags):
+            if flag in flags:
+                continue
+            flags.append(flag)
+            notes.append(str(record_notes[index]) if index < len(record_notes)
+                         else f"{flag} raised (no note supplied).")
     return Applicability(ok=not flags, flags=flags, notes=notes)
 
 
