@@ -55,6 +55,7 @@ The placement rule is repo-vs-bulk-artifact-store. Source, tests, small curated 
 | [Support artifacts in metadata-only codes sweeps](runbooks/codes-sweep-support-artifacts.md) | Handling matrix, Wave 1 and 2 examples and report checks ([#1784](https://github.com/vamseeachanta/digitalmodel/issues/1784)) |
 | [Codex exec standard input](runbooks/codex-exec-stdin.md) | Disconnect inherited input when only a prompt argument is given, or supply finite stdin on purpose |
 | [Detached commands over SSH](runbooks/ssh-detached-launch.md) | Stream redirection, Linux session separation and completion checks |
+| [Long jobs on a Windows host](runbooks/windows-job-dispatch.md) | Start, check and collect a job through Task Scheduler |
 
 ## Knowledge pack review evidence
 

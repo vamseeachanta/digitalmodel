@@ -51,8 +51,8 @@ from digitalmodel.citations.schema import CitationResolutionError
 
 WIKI_REPO_URL = os.environ.get("DIGITALMODEL_WIKI_URL") or None
 ROUTING_RULE_URL = (
-    "https://github.com/vamseeachanta/workspace-hub/blob/main/"
-    ".claude/rules/codes-standards-data-routing.md"
+    "https://github.com/vamseeachanta/digitalmodel/blob/main/"
+    "docs/standards/calc-output-citation.md"
 )
 
 RESOLVER_UNCONFIGURED_PREFIX = "resolver_unconfigured:"
@@ -201,7 +201,7 @@ def resolve_wiki_base(*, override: Optional[Path] = None) -> Path:
             '    git clone "$DIGITALMODEL_WIKI_URL" knowledge-base\n'
             "    export LLM_WIKI_PATH=$(pwd)/knowledge-base\n\n"
             "For an existing checkout, set LLM_WIKI_PATH to its directory.\n\n"
-            "See: " + ROUTING_RULE_URL + " §4"
+            "See: " + ROUTING_RULE_URL
         ),
     )
 
