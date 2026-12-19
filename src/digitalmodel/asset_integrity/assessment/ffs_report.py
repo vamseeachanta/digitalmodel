@@ -333,6 +333,19 @@ class FFSReport:
         t_mm = float(grid_df.min(skipna=True).min())
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
 
+        # A favourable verdict cannot stand beside a raised validity record;
+        # decide() never pairs them, so the badge is withheld (#3279 A24).
+        if (verdict in (Verdict.ACCEPT.value, Verdict.MONITOR.value)
+                and applicability is not None and not applicability.ok):
+            criterion = (
+                f"Decision verdict {verdict_label} withheld: applicability "
+                f"flag(s) [{', '.join(applicability.flags)}] raised; a fitness "
+                "verdict is not established; engineering review required."
+                + (f" {criterion}" if criterion else "")
+            )
+            verdict = "NOT_EVALUATED"
+            verdict_label = "NOT EVALUATED"
+
         verdict_color = _VERDICT_COLORS.get(verdict, _DEFAULT_COLOR)
 
         sections = [
@@ -652,10 +665,14 @@ class FFSReport:
     ) -> str:
         margin = t_mm - t_min
         # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
-        # when supplied; the raw wall comparison cannot override it (#3279 A24).
-        passed = t_mm >= t_min and level1_verdict in (None, "ACCEPT")
-        verdict = "ACCEPT" if passed else "FAIL"
-        color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
+        # when supplied; the raw wall comparison cannot override it, and an
+        # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
+        if level1_verdict is None:
+            verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
+        else:
+            passed = t_mm >= t_min and level1_verdict == "ACCEPT"
+            verdict = "ACCEPT" if passed else "FAIL"
+            color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
         return (
             "<div class='section'>\n"
             "<h2>3. Level 1 Assessment (API 579 Part 4/5 §4.3 / §5.3)</h2>\n"
