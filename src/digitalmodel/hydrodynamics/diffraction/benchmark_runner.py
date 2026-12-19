@@ -599,13 +599,18 @@ class BenchmarkRunner:
 
         # --- 1. Build DiffractionReportData ---------------------------------
         # Look for an .owr path in solver_metadata
+        # The .owr's water density (kg/m3) and gravity (m/s2) come from the
+        # same metadata entry; without them GM is reported NOT_EVALUATED
+        # rather than computed with an assumed environment (#2550).
         owr_path: Optional[Path] = None
+        owr_meta: Dict[str, Any] = {}
         if solver_metadata:
             for meta in solver_metadata.values():
                 for key in ("results_file", "owr_path"):
                     candidate = meta.get(key)
                     if candidate and str(candidate).endswith(".owr"):
                         owr_path = Path(candidate)
+                        owr_meta = meta
                         break
                 if owr_path:
                     break
@@ -615,6 +620,8 @@ class BenchmarkRunner:
                 solver_results,
                 owr_path=owr_path,
                 vessel_name=report.vessel_name,
+                water_density=owr_meta.get("water_density"),
+                gravity=owr_meta.get("gravity"),
             )
         else:
             from digitalmodel.hydrodynamics.diffraction.report_generator import (
