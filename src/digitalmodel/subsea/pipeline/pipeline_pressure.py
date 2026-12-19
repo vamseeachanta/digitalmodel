@@ -297,13 +297,18 @@ def dnv_pressure_containment_check(
     t_nom: float,
     mat: PipeMaterial,
     safety_class: str = "normal",
+    p_e: float = 0.0,
     **kwargs: float,
 ) -> dict[str, object]:
-    """Check local incidental pressure against allowable burst resistance.
+    """Check the local incidental pressure against the containment limit.
 
-    Condition (DNV-ST-F101 Section 5.4.2.1)::
+    Condition (DNV-OS-F101, October 2013, Sec. 5 D201, Eq. 5.6, first term)::
 
-        p_li <= p_b(t1) / gamma_inc
+        p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC)
+
+    The mill and system pressure test terms of Eq. 5.6 are not evaluated.
+    ``gamma_inc`` is not a resistance factor: the caller applies it to a
+    design pressure to obtain ``p_li``.
 
     Args:
         p_li:          Local incidental pressure [MPa].
@@ -311,24 +316,37 @@ def dnv_pressure_containment_check(
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
+        p_e:           External pressure credited against ``p_li`` [MPa],
+                       finite and nonnegative. Default 0.0 gives no credit.
         **kwargs:      Forwarded to :func:`dnv_burst_resistance`
                        (``t_fab_neg``, ``t_corr``, ``temp_derating``).
 
     Returns:
         Dict with keys:
         - ``pass`` (bool): True when criterion is satisfied.
-        - ``utilization`` (float): p_li / p_b_allowable.
+        - ``utilization`` (float): (p_li - p_e) / p_b_allowable, not below 0.
         - ``p_b`` (float): Burst resistance [MPa].
-        - ``p_b_allowable`` (float): p_b / gamma_inc [MPa].
+        - ``p_b_allowable`` (float): p_b / (gamma_m * gamma_SC) [MPa], the
+          limit on the net incidental pressure.
+
+    Raises:
+        ValueError: If safety_class is invalid, or a pressure is not finite
+            or p_e is negative.
     """
     _validate_safety_class(safety_class)
+    if not math.isfinite(p_li):
+        raise ValueError(f"p_li must be finite, got {p_li}")
+    if not math.isfinite(p_e) or p_e < 0.0:
+        raise ValueError(f"p_e must be finite and nonnegative, got {p_e}")
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / GAMMA_INC
-    utilization = p_li / p_b_allowable if p_b_allowable > 0.0 else float("inf")
+    p_b_allowable = p_b / (GAMMA_M * GAMMA_SC[safety_class])
+    p_net = max(p_li - p_e, 0.0)
+    utilization = p_net / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        # A wall sized exactly to the limit must pass its own check.
+        "pass": utilization <= 1.0 or math.isclose(utilization, 1.0, rel_tol=1e-9),
         "utilization": utilization,
         "p_b": p_b,
         "p_b_allowable": p_b_allowable,

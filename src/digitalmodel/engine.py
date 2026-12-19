@@ -79,6 +79,23 @@ def _configure_accepts_root_folder() -> bool:
 _CONFIGURE_HAS_ROOT_FOLDER = _configure_accepts_root_folder()
 
 
+def _with_overwrite_default(cfg):
+    """Return ``cfg`` with ``default.config.overwrite.output`` present.
+
+    ``configure_embed`` of assetutilities v0.2.1 reads that key without a default,
+    so an in-memory cfg that leaves it out raised ``KeyError: 'config'``. A missing
+    key means no overwrite. A value the caller gives is kept, and the caller's cfg
+    is not changed.
+    """
+    if not isinstance(cfg, dict):
+        return cfg
+    default = dict(cfg.get("default") or {})
+    config = dict(default.get("config") or {})
+    config["overwrite"] = {"output": False, **(config.get("overwrite") or {})}
+    default["config"] = config
+    return {**cfg, "default": default}
+
+
 def _running_under_pytest() -> bool:
     return (
         "PYTEST_CURRENT_TEST" in os.environ
@@ -164,7 +181,7 @@ def engine(
                 "the installed assetutilities does not provide it — upgrade it."
             )
         cfg_base = embed_app_manager.configure_embed(
-            cfg, basename, root_folder, log_to_file=log_to_file
+            _with_overwrite_default(cfg), basename, root_folder, log_to_file=log_to_file
         )
         # DELIBERATELY skip the _config_dir_path/_config_file_path re-copy that the
         # default path does below -- re-copying the original cfg's input-file dir

@@ -1,9 +1,9 @@
 {
   "buckle_arrestor_sizing": {
-    "additional_wall_mm": 8.025,
+    "additional_wall_mm": 8.325,
     "arrestor_length_m": 0.648,
-    "arrestor_wall_mm": 25.5,
-    "crossover_pressure_mpa": 15.238,
+    "arrestor_wall_mm": 25.8,
+    "crossover_pressure_mpa": 15.095,
     "governing_code": "DNV-ST-F101",
     "length_basis": "2.0D screening length for integral arrestor section",
     "pipe_wall_mm": 17.475,

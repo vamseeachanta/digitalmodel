@@ -75,8 +75,13 @@ def _evaluated(name, code, passed, **values) -> dict:
             "status": "PASS" if passed else "FAIL", **values}
 
 
-def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None) -> dict:
-    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``."""
+def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None,
+                     downflooding_not_limiting=None) -> dict:
+    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``.
+
+    Give the downflooding angle, or the reason no opening limits the curve.
+    Without either, a curve that meets the criteria is NOT_EVALUATED.
+    """
     invalid = _validate_inputs(_IMO_INTACT_NAME, "IMO-IS-2008",
                                angles_deg=angles_deg, gz_m=gz_m, gm_m=gm_m)
     if invalid is not None:
@@ -91,8 +96,15 @@ def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None) -> 
         return _not_evaluated(
             _IMO_INTACT_NAME, "IMO-IS-2008",
             f"angles_deg must start at 0 and cover at least {limit:g} degrees")
-    r = check_imo_intact_stability(
-        angles_deg, gz_m, gm_m, downflooding_angle_deg=downflooding_angle_deg)
+    try:
+        r = check_imo_intact_stability(
+            angles_deg, gz_m, gm_m, downflooding_angle_deg=downflooding_angle_deg,
+            downflooding_not_limiting=downflooding_not_limiting)
+    except ValueError as exc:
+        return _not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", str(exc))
+    if r["status"] == "not_evaluated":
+        return {**_not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["reason"]),
+                "details": r["criteria"]}
     return _evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["overall_pass"],
                       details=r["criteria"])
 

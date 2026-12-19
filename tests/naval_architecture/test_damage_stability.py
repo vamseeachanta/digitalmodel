@@ -116,6 +116,7 @@ class TestIMOIntactStability:
             ddg51_gz_curve["angles_deg"],
             ddg51_gz_curve["gz_m"],
             ddg51_gz_curve["gm_m"],
+            downflooding_not_limiting="test curve, no openings",
         )
         assert result["overall_pass"] is True
         assert all(c["pass"] for c in result["criteria"])
@@ -205,7 +206,9 @@ def test_imo_2_2_2_righting_arm_may_reach_threshold_after_30_degrees():
     """A value of 0.19 m at 30° and 0.20 m at 35° satisfies §2.2.2."""
     angles = [0, 10, 20, 30, 35, 40]
     gz = [0, 0.11, 0.16, 0.19, 0.20, 0.18]
-    report = check_imo_intact_stability(angles, gz, 0.15)
+    report = check_imo_intact_stability(
+        angles, gz, 0.15, downflooding_not_limiting="test curve, no openings"
+    )
     assert report["overall_pass"] is True
     assert report["criteria"][3]["value"] == 0.20
     assert "35" in report["criteria"][3]["name"]
@@ -220,7 +223,9 @@ def test_imo_2_2_1_interpolates_downflooding_and_excludes_later_levers():
     """At 35° the final trapezoid is 5° wide with mean arm 0.1875 m."""
     angles = [0, 10, 20, 30, 40]
     gz = [0, 0.10, 0.18, 0.18, 0.21]
-    assert check_imo_intact_stability(angles, gz, 0.15)["overall_pass"]
+    assert check_imo_intact_stability(
+        angles, gz, 0.15, downflooding_not_limiting="test curve, no openings"
+    )["overall_pass"]
     report = check_imo_intact_stability(angles, gz, 0.15, downflooding_angle_deg=35)
     assert not report["overall_pass"]
     rows = report["criteria"]
@@ -242,7 +247,8 @@ def test_imo_preserves_tabulated_threshold_on_descending_branch():
     # Floating-point interpolation of the exact 30° sample can lose one
     # unit in the last place when subtracting the 25° ordinate.
     report = check_imo_intact_stability(
-        [0, 25, 30, 40], [0, 0.8, 0.2, 0.18], gm_m=0.15
+        [0, 25, 30, 40], [0, 0.8, 0.2, 0.18], gm_m=0.15,
+        downflooding_not_limiting="test curve, no openings",
     )
     assert report["overall_pass"]
     assert report["criteria"][3]["value"] == 0.2

@@ -32,7 +32,14 @@ import numpy as np
 import yaml
 
 from . import atmosphere, resource
-from .costing import capital_cost, lcoe_discounted, lcoe_fcr, string_cable_length_km
+from .costing import (
+    capital_cost,
+    lcoe_discounted,
+    lcoe_fcr,
+    offshore_substation,
+    port_months,
+    string_cable_length_km,
+)
 from .installation import Operation, fill_short_gaps, simulate_operation
 from .monopile import SupportInputs, WindLoadInputs, arany_wind_cases, size_monopile
 from .power_curve import DATA_DIR, HOURS_PER_YEAR, PowerCurve
@@ -62,13 +69,50 @@ def load_config(path=None) -> dict:
     return yaml.safe_load(Path(path or REFERENCE_CONFIG).read_text(encoding="utf-8"))
 
 
+REFERENCE_BASIS = "reference"
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(base[k], v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return out
+
+
+def cost_bases(config: dict | None = None) -> list[str]:
+    """Names of the cost bases a case offers; ``reference`` is always first."""
+    cfg = config or load_config()
+    return [REFERENCE_BASIS] + [k for k in cfg.get("cost_bases", {}) if k != REFERENCE_BASIS]
+
+
+def apply_cost_basis(config: dict, basis: str | None) -> dict:
+    """Return the case with the named cost basis merged in.
+
+    ``reference`` (the default) returns the case unchanged. Any other name
+    must be a key of ``cost_bases`` in the case; its ``rates``,
+    ``installation`` and other sections are merged over the case.
+    """
+    if basis in (None, REFERENCE_BASIS):
+        return config
+    bases = config.get("cost_bases", {})
+    if basis not in bases:
+        raise ValueError(f"unknown cost basis {basis!r}; choose from {cost_bases(config)}")
+    over = {k: v for k, v in bases[basis].items() if k not in ("description", "sources")}
+    return _merge(config, over)
+
+
 def _r(x, n=3):
     return float(round(float(x), n))
 
 
-def run(config: dict | None = None) -> dict[str, Any]:
-    """Run the whole chain; returns a JSON-serialisable result."""
-    cfg = config or load_config()
+def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, Any]:
+    """Run the whole chain; returns a JSON-serialisable result.
+
+    ``cost_basis`` selects a named basis from ``cost_bases`` in the case
+    (see :func:`apply_cost_basis`). The default, ``reference``, gives the
+    published reference results unchanged.
+    """
+    cfg = apply_cost_basis(config or load_config(), cost_basis)
     site, tur, farm, loss = cfg["site"], cfg["turbine"], cfg["farm"], cfg["losses"]
     met = load_metocean(site["metocean_file"])
 
@@ -169,14 +213,22 @@ def run(config: dict | None = None) -> dict[str, Any]:
          "tp_mass_t": fd["tp_mass_t"], "array_km": arr["length_km"],
          "export_km": site["export_route_km"], "export_circuits": export_circuits,
          "vessel_days": vessel_days}
-    cost = capital_cost(q, cfg["rates"])
+    rates = cfg["rates"]
+    substation = None
+    if "substation_design" in rates:
+        substation = offshore_substation(cap_mw, rates["substation_design"])
+        q["substation_lines"] = substation["lines"]
+    port_ops = cfg["installation"].get("port_operations")
+    if port_ops:
+        q["port_months"] = port_months(campaign, port_ops)
+    cost = capital_cost(q, rates)
     fin = cfg["finance"]
     net_mwh_per_mw = net_mwh / cap_mw
     lcoe = lcoe_fcr(cost["total_usd_per_kw"], fin["opex_usd_per_kw_yr"], net_mwh_per_mw, fin["fcr_real"])
     lcoe_dcf = lcoe_discounted(cost["total_usd_per_kw"], fin["opex_usd_per_kw_yr"], net_cf,
                                curve.rated_kw / 1000.0, n, fin["wacc_real"], fin["life_years"])
 
-    return {
+    out = {
         "case": cfg.get("name", "wind farm"),
         "inputs_source": cfg.get("sources", {}),
         "site": {"water_depth_m": site["water_depth_m"], "export_route_km": site["export_route_km"],
@@ -218,6 +270,17 @@ def run(config: dict | None = None) -> dict[str, Any]:
         "lcoe": {"fcr_usd_per_mwh": _r(lcoe, 1), "dcf_crosscheck_usd_per_mwh": _r(lcoe_dcf, 1),
                  "opex_usd_per_kw_yr": fin["opex_usd_per_kw_yr"], "fcr_real": fin["fcr_real"]},
     }
+    if cost_basis not in (None, REFERENCE_BASIS):  # the reference output stays as published
+        basis = cfg["cost_bases"][cost_basis]
+        out["cost_basis"] = {"name": cost_basis, "description": basis.get("description", ""),
+                             "sources": basis.get("sources", {})}
+        if substation is not None:
+            out["electrical"]["offshore_substation"] = {k: v for k, v in substation.items()
+                                                        if k != "lines"}
+        if port_ops:
+            out["installation"]["port_operations"] = list(port_ops)
+            out["installation"]["port_months"] = _r(q["port_months"], 3)
+    return out
 
 
 SENSITIVITIES = {
@@ -277,9 +340,11 @@ def main(argv=None) -> int:
     p.add_argument("--config", help="YAML case file (default: packaged reference case)")
     p.add_argument("--out", help="write the JSON result here")
     p.add_argument("--sensitivities", help="also run the one-at-a-time cases; write JSON here")
+    p.add_argument("--cost-basis", default=REFERENCE_BASIS,
+                   help="named cost basis from the case file (default: reference)")
     a = p.parse_args(argv)
     cfg = load_config(a.config)
-    res = run(cfg)
+    res = run(cfg, cost_basis=a.cost_basis)
     if a.sensitivities:
         Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1), encoding="utf-8")
     text = json.dumps(res, indent=1, default=float)
@@ -288,5 +353,6 @@ def main(argv=None) -> int:
     e, c = res["energy"], res["cost"]
     print(f"{res['case']}: {res['farm']['capacity_mw']:.0f} MW, net CF {100 * e['net_cf']:.1f}%, "
           f"wake loss {e['wakes'][e['main_wake_model']]['wake_loss_pct']:.1f}%, "
-          f"capex {c['total_usd_per_kw']:,.0f} USD/kW, LCOE {res['lcoe']['fcr_usd_per_mwh']:.0f} USD/MWh")
+          f"capex {c['total_usd_per_kw']:,.0f} USD/kW, LCOE {res['lcoe']['fcr_usd_per_mwh']:.0f} USD/MWh, "
+          f"cost basis {a.cost_basis} ({100 * c['bottom_up_share']:.1f}% from quantities)")
     return 0
