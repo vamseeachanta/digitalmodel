@@ -14,7 +14,7 @@ tables:
   rig_riser_interface:
     file: rig_riser_interface.csv
     rows: 10
-    sha256: c162858f0350dae58409c24c1d6083378e1f9ba3d5aaccfe163ff1fab6590506
+    sha256: 811b25d6716d631eac2e8d4514d80891d51feb2f81cf01fe2fbc6e0d9e36e896
   riser_stackup:
     file: riser_stackup.csv
     rows: 84

@@ -31,7 +31,11 @@ def on_bottom_input():
                 "rho_contents": 0.0,
                 "rho_seawater": 1025.0,
             },
-            "metocean": {"water_velocity_m_s": 1.5, "water_acceleration_m_s2": 0.0},
+            "metocean": {
+                "water_velocity_m_s": 1.5,
+                "water_acceleration_m_s2": 0.0,
+                "load_basis": "instantaneous",
+            },
             "hydrodynamic": {"cd": 0.7, "cm": 1.0, "cl": 0.9},
             "soil": {"friction_coefficient": 0.5},
             "safety_factor": 1.0,
@@ -65,12 +69,16 @@ def test_on_bottom_workflow_result_keys_and_independent_drag(on_bottom_input):
         "required_submerged_weight_N_m",
         "lateral_utilization",
         "vertical_utilization",
+        "load_basis",
         "is_laterally_stable",
         "is_vertically_stable",
         "standard",
     }
     assert result["drag_load_N_m"] == pytest.approx(261.2, rel=0.01)
     assert result["drag_load_N_m"] == pytest.approx(261.44803125, abs=1e-8)
+    # One instantaneous sample yields no stability verdict (#4277 item 42).
+    assert result["is_laterally_stable"] is None
+    assert result["is_vertically_stable"] is None
 
 
 @pytest.mark.parametrize("missing", ["on_bottom_stability", "pipe"])

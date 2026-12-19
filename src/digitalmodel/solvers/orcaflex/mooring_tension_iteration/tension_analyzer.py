@@ -68,7 +68,34 @@ class TensionAnalyzer:
         self.history: List[TensionSnapshot] = []
         self.current_tensions: Dict[str, float] = {}
         self.target_tensions: Dict[str, float] = {}
-        
+        # Convergence criterion, set from the configuration by set_tolerance.
+        self.tolerance = 1.0  # % of target tension
+        self.min_tolerance_kn = 0.1  # kN
+
+    def set_tolerance(self, tolerance: float, min_tolerance_kn: float) -> None:
+        """
+        Set the convergence criterion used by every check in this analyzer.
+
+        A line has converged when |T - T_target| / T_target * 100 <= tolerance
+        or |T - T_target| <= min_tolerance_kn.
+
+        Args:
+            tolerance: Percentage of target tension (%)
+            min_tolerance_kn: Absolute tension tolerance (kN)
+        """
+        self.tolerance = float(tolerance)
+        self.min_tolerance_kn = float(min_tolerance_kn)
+
+    def line_converged(self, current: float, target: float,
+                       tolerance: Optional[float] = None,
+                       min_tolerance_kn: Optional[float] = None) -> bool:
+        """Single convergence rule: percentage or absolute tolerance (kN)."""
+        tolerance = self.tolerance if tolerance is None else tolerance
+        min_tolerance_kn = self.min_tolerance_kn if min_tolerance_kn is None else min_tolerance_kn
+        error = abs(current - target)
+        error_pct = (error / target) * 100 if target != 0 else float('inf')
+        return error_pct <= tolerance or error <= min_tolerance_kn
+
     def set_target_tensions(self, targets: Dict[str, float]) -> None:
         """
         Set target tensions for mooring lines.
@@ -130,8 +157,7 @@ class TensionAnalyzer:
             error = current - target
             error_pct = (error / target) * 100 if target != 0 else float('inf')
             
-            # Check convergence (default 1% tolerance)
-            converged = abs(error_pct) <= 1.0
+            converged = self.line_converged(current, target)
             
             data = TensionData(
                 line_name=line_name,
@@ -147,14 +173,14 @@ class TensionAnalyzer:
         return analysis_results
     
     def check_convergence(self,
-                         tolerance: float = 1.0,
-                         min_tolerance_kn: float = 0.1) -> Tuple[bool, float]:
+                         tolerance: Optional[float] = None,
+                         min_tolerance_kn: Optional[float] = None) -> Tuple[bool, float]:
         """
         Check if all lines have converged within tolerance.
         
         Args:
-            tolerance: Percentage tolerance for convergence
-            min_tolerance_kn: Minimum absolute tolerance in kN
+            tolerance: Percentage tolerance; defaults to the stored criterion
+            min_tolerance_kn: Absolute tolerance in kN; defaults to the stored criterion
             
         Returns:
             Tuple of (converged, max_error_percentage)
@@ -175,8 +201,7 @@ class TensionAnalyzer:
             error = abs(current - target)
             error_pct = (error / target) * 100 if target != 0 else float('inf')
             
-            # Check both percentage and absolute tolerance
-            if error_pct > tolerance and error > min_tolerance_kn:
+            if not self.line_converged(current, target, tolerance, min_tolerance_kn):
                 all_converged = False
                 
             max_error = max(max_error, error_pct)
@@ -331,7 +356,7 @@ class TensionAnalyzer:
                 'Target_Tension_kN': target,
                 'Error_kN': error,
                 'Error_Percentage': error_pct,
-                'Converged': abs(error_pct) <= 1.0
+                'Converged': self.line_converged(current, target)
             })
         
         df = pd.DataFrame(data)

@@ -1,0 +1,106 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.0,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 8,
+  "worst_samples": [
+    {
+      "point": {
+        "actual_span_length_m": 9.25,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 0.9216858766405467,
+      "actual": 0.9216858766405467,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 11.75,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.170790167624478,
+      "actual": 1.170790167624478,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 14.25,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.4198944586084097,
+      "actual": 1.4198944586084097,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 16.75,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.6689987495923413,
+      "actual": 1.6689987495923413,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.5
+      },
+      "predicted": 1.2953423131164439,
+      "actual": 1.2953423131164439,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.7
+      },
+      "predicted": 1.2953423131164439,
+      "actual": 1.2953423131164439,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.9
+      },
+      "predicted": 1.2953423131164439,
+      "actual": 1.2953423131164439,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 1.1
+      },
+      "predicted": 1.2953423131164439,
+      "actual": 1.2953423131164439,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "actual_span_length_m": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current_velocity_ms": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "densification_log": []
+}

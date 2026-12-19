@@ -40,13 +40,41 @@ the optional S-N curve to F1 in seawater with cathodic protection. Custom
 cross-flow lock-in ranges are rejected because the reused amplitude relation
 supports only reduced velocities from 4 to 8.
 
+### In-line fatigue
+
+An in-line lock-in cannot pass unless the input declares how it is assessed:
+
+```yaml
+viv_screening:
+  in_line:
+    safety_class: normal        # low, normal or high
+    span_type: well_defined     # very_well_defined, well_defined or not_well_defined
+    turbulence_intensity: 0.05  # optional, with flow_angle_deg
+    flow_angle_deg: 90
+```
+
+The screen then uses the in-line response model of DNV-RP-F105 (February 2006),
+Sec. 4.3: amplitude by 4.3.5, flow reduction by 4.3.6 and stress range by 4.3.3,
+with the safety factors of Tables 2-2 and 2-3. The life is the lower of the
+in-line and cross-flow lives (2.4.8). `dff` must be at least 1/eta for the class.
+Without the two optional flow inputs the reduction factors are 1.0, their upper
+bound.
+
+Figure 4-5 of the same document gives a cross-flow response between design
+reduced velocities of 2 and 16. This workflow does not model that response, so a
+case with a mode in that range can return `fail` or `escalate`, not `pass`. The
+committed example does not declare the block, so its results do not change.
+
+A mode with a reduced velocity between 3.5 and 4.0 is outside both lock-in bands
+used here, but inside both DNV-RP-F105 responses. It escalates.
+
 The applicability checks require detailed SHEAR7/VIVANA-class analysis when
 modal stress is missing, a cross-flow amplitude ratio exceeds 0.8, three or more
 unique modes are locked, the last checked frequency is below the maximum-current
 shedding frequency, or the maximum-current Reynolds number lies outside 300 to
 10 million. Escalation suppresses damage and life values in every result output.
-A non-escalating `pass` is a screening comparison only; in-line fatigue and a
-sheared-current response remain outside this damage estimate.
+A non-escalating `pass` is a screening comparison only; a sheared-current
+response remains outside this damage estimate.
 
 The methods reference DNV-RP-C205 (2019), Section 9 and its simplified Figure 9-3
 amplitude relation; DNV-RP-F105 (2017), Section 4 for natural frequency; and

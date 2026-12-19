@@ -1,13 +1,38 @@
-"""Causality checker using Kramers-Kronig relations.
+"""Causality indicator using the Kramers-Kronig (Ogilvie) relation.
 
-Validates that hydrodynamic coefficients satisfy causality through
-the Kramers-Kronig relations which connect the real and imaginary
-parts of a causal linear response function.
+For a causal radiation problem the added mass A(w) and the radiation
+damping B(w) follow from one retardation function K(t) (Ogilvie 1964):
+
+    A(w) = A(inf) - (1/w) * integral_0^inf K(t) sin(w t) dt
+    B(w) = integral_0^inf K(t) cos(w t) dt
+
+Eliminating K(t) gives the Kramers-Kronig relation used here:
+
+    A(w) - A(inf) = (2/pi) * P.V. integral_0^inf B(w') / (w'^2 - w^2) dw'
+
+Source: T. F. Ogilvie, "Recent progress toward the understanding and
+prediction of ship motions", Proc. 5th Symposium on Naval Hydrodynamics,
+Bergen, 1964, section on the time-domain representation of the radiation
+force (page locator not verified against a copy in this repository).
+
+Treatment of the finite frequency range. B(w) is linear between tabulated
+frequencies and the principal value over the tabulated range is integrated
+exactly. Outside the range B is extended as a constant B(w_min) down to w = 0
+and as B(w_max) (w_max / w)^2 above w_max. These tail shapes are modelling
+choices, not properties of the data. A(inf) is not taken from the data; it is
+fitted as the mean offset between A(w) and the integral. The end frequencies
+are excluded from the comparison because the tail integrals are singular there.
+
+The result is a rough indicator. On an exactly causal pair whose damping is
+not small at the ends of the grid, the error depends on the unknown tails:
+with K(t) = exp(-0.3 t) (cos 0.6 t + 0.5 sin 0.6 t) the indicator reads 0.007
+on a 0.05-5 rad/s grid of 100 points and 0.15 on a 0.3-1.5 rad/s grid of 13
+points, against a 0.10 tolerance.
+Exceedances are therefore reported as warnings, not errors.
 """
 
 from typing import Optional
 import numpy as np
-from scipy import integrate
 from loguru import logger
 
 from digitalmodel.hydrodynamics.diffraction import (
@@ -17,20 +42,99 @@ from digitalmodel.hydrodynamics.diffraction import (
 )
 from ..core.interfaces import ValidatorInterface, ValidationReport
 
+#: Minimum number of tabulated frequencies: two interior points are needed
+#: once the end frequencies are excluded and A(inf) is fitted.
+MIN_KK_FREQUENCIES = 4
+
+ROUGH_INDICATOR_NOTE = (
+    "rough indicator: the Kramers-Kronig integral is truncated to the "
+    "tabulated frequency range with assumed tails"
+)
+
+
+def _pv_segment_sum(w: np.ndarray, b: np.ndarray, c: float) -> float:
+    """P.V. integral over [w0, wN] of B(w') / (w' - c) for piecewise-linear B."""
+    total = 0.0
+    for k in range(len(w) - 1):
+        wa, wb = w[k], w[k + 1]
+        slope = (b[k + 1] - b[k]) / (wb - wa)
+        b_at_c = b[k] + slope * (c - wa)
+        # integral of (B(c) + slope (w' - c)) / (w' - c); a log term at an end
+        # equal to c cancels with the adjacent segment (B is continuous).
+        log_b = np.log(abs(wb - c)) if wb != c else 0.0
+        log_a = np.log(abs(wa - c)) if wa != c else 0.0
+        total += b_at_c * (log_b - log_a) + slope * (wb - wa)
+    return total
+
+
+def kramers_kronig_added_mass(
+    frequencies: np.ndarray, damping: np.ndarray
+) -> np.ndarray:
+    """(2/pi) P.V. integral of B(w') / (w'^2 - w^2) at the interior frequencies.
+
+    ``frequencies`` must be strictly increasing and non-negative. Returns an
+    array of the interior values (end frequencies excluded), including the
+    assumed tails described in the module docstring.
+    """
+    w = np.asarray(frequencies, dtype=float)
+    b = np.asarray(damping, dtype=float)
+    w0, wn = w[0], w[-1]
+    out = np.empty(len(w) - 2)
+    for m, x in enumerate(w[1:-1]):
+        # 1 / (w'^2 - x^2) = (1 / 2x) (1 / (w' - x) - 1 / (w' + x))
+        grid = (_pv_segment_sum(w, b, x) - _pv_segment_sum(w, b, -x)) / (2.0 * x)
+        low = b[0] / (2.0 * x) * np.log(abs((w0 - x) / (w0 + x))) if w0 > 0 else 0.0
+        high = b[-1] * wn ** 2 / x ** 2 * (
+            np.log((wn + x) / (wn - x)) / (2.0 * x) - 1.0 / wn
+        )
+        out[m] = (2.0 / np.pi) * (grid + low + high)
+    return out
+
+
+def kramers_kronig_error(
+    frequencies: np.ndarray,
+    added_mass: np.ndarray,
+    damping: np.ndarray,
+    scale: float = 0.0,
+) -> Optional[float]:
+    """Relative Kramers-Kronig residual of one A(w), B(w) pair.
+
+    The residual A(w) - KK(w), less its mean (the fitted A(inf)), is divided
+    by the larger of the variation of A, the variation of KK and ``scale``.
+    Returns NaN for non-finite input and None when the grid is too short or
+    has negative or repeated frequencies.
+    """
+    w = np.asarray(frequencies, dtype=float)
+    a = np.asarray(added_mass, dtype=float)
+    b = np.asarray(damping, dtype=float)
+    if not (np.all(np.isfinite(w)) and np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
+        return float("nan")
+    order = np.argsort(w, kind="stable")
+    w, a, b = w[order], a[order], b[order]
+    if len(w) < MIN_KK_FREQUENCIES or w[0] < 0 or np.any(np.diff(w) <= 0):
+        return None
+    kk = kramers_kronig_added_mass(w, b)
+    residual = a[1:-1] - kk
+    residual = residual - residual.mean()
+    norm = max(float(np.ptp(a[1:-1])), float(np.ptp(kk)), float(scale))
+    if norm <= 0.0:
+        return 0.0
+    return float(np.max(np.abs(residual)) / norm)
+
 
 class CausalityChecker(ValidatorInterface):
-    """Validate causality using Kramers-Kronig relations.
+    """Causality indicator from the Kramers-Kronig (Ogilvie) relation.
 
-    The Kramers-Kronig relations connect the real and imaginary parts
-    of a causal linear response function. For hydrodynamics:
-    - Added mass A(w) and damping B(w) are related through:
-      A(w) - A(inf) = (2/pi) * P.V. integral of [B(w')/w'] dw'
-
-    Violation indicates numerical errors or non-physical data.
+    See the module docstring for the relation, its source and the treatment
+    of the finite frequency range. Missing, mismatched or non-finite
+    coefficients are errors. An exceedance of ``tolerance``, or a grid too
+    short to evaluate, is a warning: the indicator is rough (review finding 3
+    on AQ-01).
 
     Attributes:
         tolerance: Maximum acceptable relative error for K-K relation.
-        n_integration_points: Number of points for numerical integration.
+        n_integration_points: Retained for API compatibility; the integral
+            is evaluated exactly on the tabulated grid.
     """
 
     def __init__(
@@ -42,7 +146,7 @@ class CausalityChecker(ValidatorInterface):
 
         Args:
             tolerance: Maximum acceptable relative K-K error (default 10%).
-            n_integration_points: Points for numerical integration.
+            n_integration_points: Retained for API compatibility (unused).
         """
         self.tolerance = tolerance
         self.n_integration_points = n_integration_points
@@ -58,33 +162,73 @@ class CausalityChecker(ValidatorInterface):
         """
         report = ValidationReport()
 
+        # AQ-01: a causality check that cannot be evaluated is not a pass.
         if results.added_mass is None or results.damping is None:
-            report.add_warning(
-                "Both added mass and damping required for causality check"
+            report.add_error(
+                "Causality not evaluated: both added mass and damping are "
+                "required for the Kramers-Kronig check"
             )
             return report
+
+        am_matrices = list(getattr(results.added_mass, "matrices", None) or [])
+        dp_matrices = list(getattr(results.damping, "matrices", None) or [])
+
+        am_freqs = np.array([m.frequency for m in am_matrices], dtype=float)
+        dp_freqs = np.array([m.frequency for m in dp_matrices], dtype=float)
+        if am_freqs.shape != dp_freqs.shape or not np.allclose(
+            am_freqs, dp_freqs, rtol=1e-6, atol=0.0
+        ):
+            report.add_error(
+                "Causality not evaluated: added-mass and damping frequency "
+                "grids do not match"
+            )
+            return report
+        if len(am_freqs) < MIN_KK_FREQUENCIES:
+            report.add_warning(
+                "Kramers-Kronig indicator not evaluated: at least "
+                f"{MIN_KK_FREQUENCIES} frequencies of added mass and damping are "
+                f"required (got {len(am_freqs)})"
+            )
+            return report
+        a_all = np.array([m.matrix for m in am_matrices], dtype=float)
+        scale = 1e-6 * max(
+            (float(np.ptp(a_all[:, k, k])) for k in range(6)), default=0.0
+        ) if np.all(np.isfinite(a_all)) else 0.0
 
         # Check Kramers-Kronig for each DOF pair
         dof_names = ["surge", "sway", "heave", "roll", "pitch", "yaw"]
 
         for i in range(6):
             for j in range(6):
+                dof_pair = f"{dof_names[i]}-{dof_names[j]}"
                 kk_error = self._check_kramers_kronig(
                     results.added_mass,
                     results.damping,
                     i,
                     j,
+                    scale=scale,
                 )
 
-                if kk_error is not None:
-                    dof_pair = f"{dof_names[i]}-{dof_names[j]}"
-                    report.set_metric(f"kk_error_{dof_pair}", kk_error)
+                if kk_error is None:
+                    report.add_error(
+                        f"Kramers-Kronig check not evaluated for {dof_pair}: "
+                        "frequencies are negative or repeated"
+                    )
+                    continue
 
-                    if kk_error > self.tolerance:
-                        report.add_warning(
-                            f"Kramers-Kronig violation for {dof_pair}: "
-                            f"error={kk_error:.2%}"
-                        )
+                report.set_metric(f"kk_error_{dof_pair}", kk_error)
+
+                if not np.isfinite(kk_error):
+                    report.add_error(
+                        f"Kramers-Kronig error for {dof_pair} is non-finite "
+                        f"({kk_error}); coefficients contain NaN/Inf"
+                    )
+                elif kk_error > self.tolerance:
+                    report.add_warning(
+                        f"Kramers-Kronig indicator for {dof_pair}: "
+                        f"error={kk_error:.2%} exceeds tolerance "
+                        f"{self.tolerance:.2%} ({ROUGH_INDICATOR_NOTE})"
+                    )
 
         return report
 
@@ -106,69 +250,20 @@ class CausalityChecker(ValidatorInterface):
         damping: DampingSet,
         i: int,
         j: int,
+        scale: float = 0.0,
     ) -> Optional[float]:
-        """Check Kramers-Kronig relation for component (i, j).
+        """Relative Kramers-Kronig residual for component (i, j).
 
-        The K-K relation states that for a causal response function:
-        Re[H(w)] - Re[H(inf)] = (2/pi) * P.V. integral of [Im[H(w')]/w'] dw'
-
-        For hydrodynamics, added mass A(w) corresponds to the real part
-        and damping B(w) to the imaginary part of the response.
-
-        Args:
-            added_mass: Added mass coefficient set.
-            damping: Damping coefficient set.
-            i: Row index (0-5 for 6 DOFs).
-            j: Column index (0-5 for 6 DOFs).
-
-        Returns:
-            Relative error as float, or None if calculation fails.
+        Returns NaN for non-finite coefficients and None when the frequency
+        grid cannot be evaluated (see ``kramers_kronig_error``).
         """
-        # Extract frequency-dependent values
-        frequencies = np.array([m.frequency for m in added_mass.matrices])
-
-        if len(frequencies) < 3:
-            return None
-
-        a_values = np.array([m.matrix[i, j] for m in added_mass.matrices])
-        b_values = np.array([m.matrix[i, j] for m in damping.matrices])
-
-        # Estimate A(infinity) from high frequency behavior
-        # As w -> inf, added mass approaches a constant (infinite freq added mass)
-        a_inf = a_values[-1]
-
-        # Simplified Kramers-Kronig check:
-        # Compare trend of added mass with integral of damping
-        #
-        # For a proper check, we would compute:
-        # A(w) - A(inf) = (2/pi) * P.V. integral of [B(w')/w'] dw'
-        #
-        # Simplified: check that damping integral correlates with added mass variation
-
+        frequencies = np.array([m.frequency for m in added_mass.matrices], dtype=float)
+        a_values = np.array([m.matrix[i, j] for m in added_mass.matrices], dtype=float)
+        b_values = np.array([m.matrix[i, j] for m in damping.matrices], dtype=float)
         try:
-            # Integrate B(w)/w
-            # Add small epsilon to avoid division by zero at w=0
-            integrand = b_values / np.maximum(frequencies, 1e-6)
-            integral = integrate.cumulative_trapezoid(
-                integrand,
-                frequencies,
-                initial=0,
-            )
-            kk_estimate = (2 / np.pi) * integral
-
-            # Compare with actual added mass variation
-            a_variation = a_values - a_inf
-
-            # Calculate relative error
-            max_variation = np.max(np.abs(a_variation))
-            if max_variation > 1e-10:
-                error = np.mean(np.abs(kk_estimate - a_variation)) / max_variation
-                return float(error)
-
-            return 0.0
-
-        except Exception as e:
-            logger.warning(f"Kramers-Kronig check failed for ({i},{j}): {e}")
+            return kramers_kronig_error(frequencies, a_values, b_values, scale)
+        except (ValueError, FloatingPointError) as exc:
+            logger.warning(f"Kramers-Kronig check failed for ({i},{j}): {exc}")
             return None
 
 

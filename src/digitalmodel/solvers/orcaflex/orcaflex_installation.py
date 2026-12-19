@@ -105,7 +105,7 @@ class OrcInstallation:
     def update_lines_for_installation(
         self, cfg_str, model_file, ref_model_file, delta_elevation, orc_object
     ):
-        if orc_object in cfg_str or len(cfg_str[orc_object]) > 0:
+        if orc_object in cfg_str and len(cfg_str[orc_object]) > 0:
             for line in cfg_str[orc_object]:
                 line_dict = OrderedDict({})
                 for line_item_key in line:
@@ -138,23 +138,19 @@ class OrcInstallation:
                             "Key not found in line item. Programming/library updates required."
                         )
 
-                model_file.update({orc_object: {line["name"]: line_dict}})
+                model_file.setdefault(orc_object, {})[line["name"]] = line_dict
 
     def update_elevation_for_orc_object(
         self, cfg_str, model_file, ref_elevation_file, delta_elevation, orc_object
     ):
-        if orc_object in cfg_str or len(cfg_str[orc_object]) > 0:
+        if orc_object in cfg_str and len(cfg_str[orc_object]) > 0:
             for buoy in cfg_str[orc_object]:
                 reference_elevation = round(
                     ref_elevation_file[orc_object][buoy]["InitialZ"], 1
                 )
-                model_file.update(
-                    {
-                        orc_object: {
-                            buoy: {"InitialZ": reference_elevation + delta_elevation}
-                        }
-                    }
-                )
+                model_file.setdefault(orc_object, {})[buoy] = {
+                    "InitialZ": reference_elevation + delta_elevation
+                }
 
     def create_installation_depth_model(self, cfg=None):
         if cfg is None:

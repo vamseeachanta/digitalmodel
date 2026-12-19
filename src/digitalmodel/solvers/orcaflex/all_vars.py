@@ -37,7 +37,8 @@ class AllVars:
             file_name = sim_files[fileIndex]
 
             var_data_dict = self.get_var_data_by_model(cfg, file_name)
-            var_data_all_files.append(var_data_dict)
+            if var_data_dict is not None:
+                var_data_all_files.append(var_data_dict)
 
         return var_data_all_files
 
@@ -45,7 +46,10 @@ class AllVars:
         model_dict = ou.get_model_and_metadata(file_name=file_name)
         model = model_dict["model"]
 
-        if model is not None:
+        var_data_dict = None
+        if model is None:
+            logger.error(f"No model could be loaded from {file_name}")
+        else:
             base_name = os.path.basename(file_name)
             file_label, _ = os.path.splitext(base_name)
             object_dict = of_objects.get_model_objects(model)

@@ -63,17 +63,25 @@ class CapytaineSolver:
         """Validate input parameters before solving."""
         errors = []
 
+        # AQ-16: NaN compares False, so each check requires the value to be
+        # finite (depth may be +inf for deep water) as well as positive.
         wc = self.wave_conditions
-        if len(wc.omega_array) == 0:
+        omegas = np.asarray(wc.omega_array, dtype=float)
+        if len(omegas) == 0:
             errors.append("No wave frequencies specified")
-        if np.any(wc.omega_array <= 0):
-            errors.append("All frequencies must be positive")
-        if wc.water_depth <= 0:
+        if not np.all(np.isfinite(omegas)) or np.any(omegas <= 0):
+            errors.append("All frequencies must be finite and positive")
+        depth = float(wc.water_depth)
+        if np.isnan(depth) or depth <= 0:
             errors.append("Water depth must be positive (use np.inf for deep water)")
-        if wc.rho <= 0:
-            errors.append("Water density must be positive")
+        if not np.isfinite(wc.rho) or wc.rho <= 0:
+            errors.append("Water density must be finite and positive")
+        if not np.isfinite(wc.g) or wc.g <= 0:
+            errors.append("Gravitational acceleration must be finite and positive")
         if len(wc.headings) == 0:
             errors.append("At least one wave heading required")
+        elif not np.all(np.isfinite(np.asarray(wc.headings, dtype=float))):
+            errors.append("Wave headings must be finite")
 
         bc = self.body_config
         if bc.mesh.path is None and bc.mesh.predefined_shape is None:
@@ -191,14 +199,17 @@ class CapytaineSolver:
         wc = self.wave_conditions
         dof_names = [d.value for d in self.body_config.dofs]
 
-        test_matrix = xr.Dataset(coords={
+        coords = {
             "omega": wc.omega_array,
             "wave_direction": wc.headings,
             "radiating_dof": dof_names,
             "water_depth": [wc.water_depth],
             "rho": [wc.rho],
             "g": [wc.g],
-        })
+        }
+        if self.solver_config.kochin_theta is not None:
+            coords["theta"] = np.asarray(self.solver_config.kochin_theta, dtype=float)
+        test_matrix = xr.Dataset(coords=coords)
 
         n_problems = len(wc.omega_array) * (len(wc.headings) + len(dof_names))
         logger.info(
@@ -211,9 +222,34 @@ class CapytaineSolver:
             self._body,
             hydrostatics=hydrostatics,
             n_jobs=self.solver_config.n_jobs,
+            keep_details=self.solver_config.keep_details,
         )
+        if hydrostatics:
+            dataset = self._fill_missing_hydrostatics(dataset)
 
         logger.info("BEM solve complete. Dataset variables: %s", list(dataset.data_vars))
+        return dataset
+
+    def _fill_missing_hydrostatics(self, dataset: xr.Dataset) -> xr.Dataset:
+        """Attach the body's own stiffness and inertia when fill_dataset skipped them.
+
+        Capytaine 3.1.0 wraps the body in a one-body Multibody to build the
+        hydrostatics dataset; for a RotationSymmetricMesh that join raises
+        (``set.intersection()`` with no argument) and Capytaine logs a warning
+        and drops both matrices. ``_compute_and_attach_hydrostatics`` has
+        already computed them on the body directly, which works for that mesh.
+        """
+        body = self._body
+        for name in ("hydrostatic_stiffness", "inertia_matrix"):
+            if name in dataset:
+                continue
+            value = getattr(body, name, None)
+            if isinstance(value, xr.DataArray):
+                dataset[name] = value.sel(
+                    influenced_dof=list(dataset.coords["radiating_dof"].values),
+                    radiating_dof=list(dataset.coords["radiating_dof"].values),
+                )
+                logger.info("Attached %s from the body (Capytaine skipped it)", name)
         return dataset
 
     def _extract_results(self) -> BEMResult:
@@ -260,6 +296,11 @@ class CapytaineSolver:
     def dataset(self) -> Optional[xr.Dataset]:
         """Access the raw xarray dataset after solving."""
         return self._dataset
+
+    @property
+    def bem_solver(self):
+        """Access the Capytaine BEMSolver used for the solve."""
+        return self._solver
 
     @property
     def body(self):

@@ -234,9 +234,12 @@ class OrcaFlexAPI(OrcaFlexAPIBase):
             self.OrcFxAPI = OrcFxAPI
             self.model = None
             logger.info("Initialized OrcaFlex API")
-        except ImportError:
-            logger.warning("OrcaFlex API not available, using mock implementation")
-            raise ImportError("OrcaFlex API not available. Use MockOrcaFlexAPI for testing.")
+        except ImportError as exc:
+            raise ImportError(
+                "OrcaFlex API (OrcFxAPI) is not available; mooring tension "
+                "iteration needs the licensed solver. Pass use_mock=True only "
+                "for software tests: the mock tensions are not engineering results."
+            ) from exc
     
     def create_model(self) -> Any:
         """Create a new OrcaFlex model."""
@@ -347,17 +350,19 @@ class OrcaFlexAPI(OrcaFlexAPIBase):
             line = self.model[line_name]
             
             # Get effective tension at end A
-            tensions[line_name] = line.StaticResult('Effective Tension', 
-                                                   OrcFxAPI.oeEndA)
-            
+            # #4952: OrcFxAPI is imported in __init__ and held on self; a bare
+            # module name here raised NameError on every solver run.
+            tensions[line_name] = line.StaticResult('Effective Tension',
+                                                   self.OrcFxAPI.oeEndA)
+
             # Get position of end A
-            x = line.StaticResult('X', OrcFxAPI.oeEndA)
-            y = line.StaticResult('Y', OrcFxAPI.oeEndA)
-            z = line.StaticResult('Z', OrcFxAPI.oeEndA)
+            x = line.StaticResult('X', self.OrcFxAPI.oeEndA)
+            y = line.StaticResult('Y', self.OrcFxAPI.oeEndA)
+            z = line.StaticResult('Z', self.OrcFxAPI.oeEndA)
             positions[line_name] = (x, y, z)
         
         return StaticResult(
-            converged=True,  # Check actual convergence status
+            converged=True,  # check_statics above raises unless statics completed
             iterations=self.model.StaticsIterationCount,
             tensions=tensions,
             positions=positions
@@ -376,7 +381,9 @@ class OrcaFlexModelInterface:
     """
     High-level interface for OrcaFlex model manipulation.
     
-    Automatically selects between real and mock API based on availability.
+    Uses the licensed OrcaFlex API. The mock API is used only when
+    ``use_mock=True`` is passed: its tensions come from a simplified sag
+    formula with an artificial variation and are not engineering results.
     """
     
     def __init__(self, use_mock: bool = False):
@@ -384,7 +391,10 @@ class OrcaFlexModelInterface:
         Initialize the interface.
         
         Args:
-            use_mock: Force use of mock API for testing
+            use_mock: Use the mock API (software tests only)
+
+        Raises:
+            ImportError: OrcFxAPI is unavailable and use_mock is False
         """
         self.api: Optional[OrcaFlexAPIBase] = None
         self.use_mock = use_mock
@@ -395,12 +405,9 @@ class OrcaFlexModelInterface:
         if self.use_mock:
             self.api = MockOrcaFlexAPI()
         else:
-            try:
-                self.api = OrcaFlexAPI()
-            except ImportError:
-                logger.warning("OrcaFlex not available, using mock API")
-                self.api = MockOrcaFlexAPI()
-                self.use_mock = True
+            # #4952: no silent fallback to the mock. Returning mock tensions
+            # when the solver is missing would look like a converged result.
+            self.api = OrcaFlexAPI()
     
     def load_model(self, filepath: str) -> None:
         """Load an OrcaFlex model."""

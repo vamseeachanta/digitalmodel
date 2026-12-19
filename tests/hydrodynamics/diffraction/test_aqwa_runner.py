@@ -37,6 +37,20 @@ def _load_spec(path: Path) -> DiffractionSpec:
     return DiffractionSpec.from_yaml(path)
 
 
+def _writes_lis(proc):
+    """subprocess.run side effect: write ``<deck stem>.LIS`` and return *proc*.
+
+    A zero exit code without a current listing is a FAILED run (D1-03), so
+    mocked successful solver calls produce the listing AQWA would write.
+    """
+
+    def _run(cmd, *args, cwd=None, **kwargs):
+        Path(cwd, f"{Path(cmd[-1]).stem}.LIS").write_text("", encoding="utf-8")
+        return proc
+
+    return _run
+
+
 # ---------------------------------------------------------------------------
 # TestAQWARunStatus
 # ---------------------------------------------------------------------------
@@ -287,7 +301,9 @@ class TestAQWARunnerExecute:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result) as mock_run:
+            with patch(
+                "subprocess.run", side_effect=_writes_lis(mock_result)
+            ) as mock_run:
                 result = runner.execute()
                 mock_run.assert_called_once()
                 # Verify /nowind flag is in the command args
@@ -449,7 +465,7 @@ class TestAQWARunnerRun:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result):
+            with patch("subprocess.run", side_effect=_writes_lis(mock_result)):
                 result = runner.run(spec)
                 assert result.status == AQWARunStatus.COMPLETED
                 assert result.input_file.exists()
@@ -665,7 +681,7 @@ def _run_solver_success(runner):
     mock_proc.stdout = "AQWA completed"
     mock_proc.stderr = ""
     with patch.object(runner, "_detect_executable", return_value=Path("aqwa.exe")), \
-            patch("subprocess.run", return_value=mock_proc):
+            patch("subprocess.run", side_effect=_writes_lis(mock_proc)):
         return runner.execute()
 
 
@@ -766,3 +782,126 @@ class TestAQWAStrictMode:
 
         assert result.validation_verdict == "FAIL"
         assert result.status == AQWARunStatus.COMPLETED
+
+
+# ---------------------------------------------------------------------------
+# Mesh copy collisions (#5004)
+# ---------------------------------------------------------------------------
+
+
+def _two_body_spec_with_meshes(
+    fpso_turret_spec_path: Path, root: Path, mesh_a: str, mesh_b: str
+) -> tuple[DiffractionSpec, Path]:
+    """Write the FPSO-turret fixture to *root* with body meshes *mesh_a*/*mesh_b*.
+
+    Mesh paths are relative to *root*, where the spec file is written.
+    """
+    import yaml
+
+    data = yaml.safe_load(fpso_turret_spec_path.read_text(encoding="utf-8"))
+    data["bodies"][0]["vessel"]["geometry"]["mesh_file"] = mesh_a
+    data["bodies"][1]["vessel"]["geometry"]["mesh_file"] = mesh_b
+    spec_path = root / "spec.yml"
+    spec_path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    return _load_spec(spec_path), spec_path
+
+
+def _sample_gdf(fpso_turret_spec_path: Path) -> bytes:
+    spec = _load_spec(fpso_turret_spec_path)
+    rel = spec.get_bodies()[0].vessel.geometry.mesh_file
+    return (fpso_turret_spec_path.parent / rel).resolve().read_bytes()
+
+
+class TestAQWAMeshCopyCollisions5004:
+    """Body meshes sharing a basename are all kept in the output directory."""
+
+    def test_same_basename_different_folders_keeps_both(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        gdf = _sample_gdf(fpso_turret_spec_path)
+        content_a = gdf
+        content_b = gdf + b"\n"  # distinct bytes, same geometry
+        for folder, content in (("hull_a", content_a), ("hull_b", content_b)):
+            (tmp_path / folder).mkdir()
+            (tmp_path / folder / "mesh.gdf").write_bytes(content)
+        spec, spec_path = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "hull_a/mesh.gdf", "hull_b/mesh.gdf"
+        )
+        out = tmp_path / "out"
+        runner = AQWARunner(
+            AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
+        )
+        result = runner.prepare(spec, spec_path=spec_path)
+
+        assert [p.name for p in result.mesh_files] == ["mesh.gdf", "mesh_2.gdf"]
+        assert (out / "mesh.gdf").read_bytes() == content_a
+        assert (out / "mesh_2.gdf").read_bytes() == content_b
+        assert result.error_message is None
+
+    def test_same_source_for_two_bodies_is_copied_once(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        (tmp_path / "hull").mkdir()
+        (tmp_path / "hull" / "mesh.gdf").write_bytes(
+            _sample_gdf(fpso_turret_spec_path)
+        )
+        spec, spec_path = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "hull/mesh.gdf", "hull/mesh.gdf"
+        )
+        out = tmp_path / "out"
+        runner = AQWARunner(
+            AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
+        )
+        result = runner.prepare(spec, spec_path=spec_path)
+
+        assert result.mesh_files == [out / "mesh.gdf", out / "mesh.gdf"]
+        assert sorted(p.name for p in out.glob("*.gdf")) == ["mesh.gdf"]
+        assert result.error_message is None
+
+    def test_source_inside_output_dir_is_not_overwritten(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        gdf = _sample_gdf(fpso_turret_spec_path)
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "mesh.gdf").write_bytes(gdf)
+        (tmp_path / "other").mkdir()
+        (tmp_path / "other" / "mesh.gdf").write_bytes(gdf + b"\n")
+        # The body listed first references the outside mesh; it must not be
+        # copied over the second body's source, which is already in ``out``.
+        spec, spec_path = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "other/mesh.gdf", "out/mesh.gdf"
+        )
+        runner = AQWARunner(
+            AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
+        )
+        result = runner.prepare(spec, spec_path=spec_path)
+
+        assert (out / "mesh.gdf").read_bytes() == gdf
+        assert (out / "mesh_2.gdf").read_bytes() == gdf + b"\n"
+        assert [p.name for p in result.mesh_files] == ["mesh_2.gdf", "mesh.gdf"]
+        assert result.error_message is None
+
+    def test_validation_checks_claimed_names(
+        self, fpso_turret_spec_path, tmp_path
+    ):
+        gdf = _sample_gdf(fpso_turret_spec_path)
+        for folder, content in (("hull_a", gdf), ("hull_b", gdf + b"\n")):
+            (tmp_path / folder).mkdir()
+            (tmp_path / folder / "mesh.gdf").write_bytes(content)
+        spec, spec_path = _two_body_spec_with_meshes(
+            fpso_turret_spec_path, tmp_path, "hull_a/mesh.gdf", "hull_b/mesh.gdf"
+        )
+        out = tmp_path / "out"
+        runner = AQWARunner(
+            AQWARunConfig(output_dir=out, dry_run=True, copy_mesh_files=True)
+        )
+        runner.prepare(spec, spec_path=spec_path)
+        (out / "mesh_2.gdf").unlink()
+
+        # On main the check looked only for ``mesh.gdf`` and passed here.
+        warnings = runner._validate_mesh_references(spec, out, spec_dir=tmp_path)
+
+        assert len(warnings) == 1
+        assert "mesh_2.gdf" in warnings[0]
+        assert "Turret" in warnings[0]

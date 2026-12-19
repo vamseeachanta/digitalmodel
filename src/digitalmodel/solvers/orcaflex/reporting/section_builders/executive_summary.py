@@ -52,12 +52,22 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
     has_any_conflict = any(c.has_conflict for c in checks)
     conflict_warning = ""
     if has_any_conflict:
-        conflict_warning = '<div class="badge badge-warning">⚠️ CONFLICT DETECTED IN CHECKS</div>'
+        n_conflict = report.design_checks.conflict_count
+        conflict_warning = (
+            f'<div class="badge badge-warning">⚠️ CONFLICT DETECTED IN {n_conflict} '
+            f'CHECK{"S" if n_conflict != 1 else ""}: OVERALL VERDICT IS FAIL</div>'
+        )
 
     # Build recommendations list
     recs_list = "".join([f"<li>{_escape(r)}</li>" for r in report.recommendations]) if report.recommendations else "<li>No specific recommendations at this time.</li>"
     
     compliance_text = "COMPLIANT" if report.overall_pass is True else ("NON-COMPLIANT" if report.overall_pass is False else "NOT EVALUATED")
+    conflict_sentence = ""
+    if has_any_conflict:
+        conflict_sentence = (
+            " At least one check has a supplied verdict that contradicts its utilisation;"
+            " the report does not show an overall pass while such a conflict exists."
+        )
 
     body_html = f"""
     <div class="grid">
@@ -84,7 +94,7 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
     
     <div id="exec-verdict">
         <h3>Verdict & Recommendations</h3>
-        <p>The analysis indicates that the structure is <strong>{compliance_text}</strong> with the stated design codes.</p>
+        <p>The analysis indicates that the structure is <strong>{compliance_text}</strong> with the stated design codes.{conflict_sentence}</p>
         <ul>
             {recs_list}
         </ul>

@@ -28,6 +28,7 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
+import logging
 import os
 import platform
 import shutil
@@ -47,8 +48,14 @@ from digitalmodel.hydrodynamics.diffraction.export_contract import (
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import write_preflight_reports
 from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
+    _DestinationNames,
+    resolve_mesh_path,
+)
 from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.diffraction.assumption_ledger import (
@@ -213,6 +220,10 @@ _STANDARD_PATHS: list[str] = (
     list(WINDOWS_AQWA_CANDIDATES) if platform.system() == "Windows" else []
 )
 
+# Filesystem timestamp resolution allowance when comparing a captured .LIS
+# modification time with the solver start time (D1-04).
+_MTIME_TOLERANCE_S = 2.0
+
 
 # ---------------------------------------------------------------------------
 # Runner
@@ -335,7 +346,9 @@ class AQWARunner:
             self._result.mesh_files = mesh_files
 
         # Validate mesh references
-        warnings = self._validate_mesh_references(spec, output_dir)
+        warnings = self._validate_mesh_references(
+            spec, output_dir, spec_dir=spec_dir
+        )
         if warnings:
             self._result.error_message = "; ".join(warnings)
 
@@ -370,6 +383,7 @@ class AQWARunner:
             return self._result
 
         self._result.status = AQWARunStatus.RUNNING
+        solver_started_at = time.time()
         return_code, stdout, stderr = self._invoke_solver(
             executable=exe,
             input_file=self._result.input_file,
@@ -385,8 +399,15 @@ class AQWARunner:
         self._result.return_code = return_code
         self._result.duration_seconds = elapsed
 
-        # Capture output files first (needed for error detection)
-        self._result.lis_file = self._capture_lis_file(self._result.output_dir)
+        # Capture output files first (needed for error detection). D1-04:
+        # only ``<input stem>.LIS`` written after solver start is accepted, so
+        # a stale listing in a reused output directory is never captured.
+        input_file = self._result.input_file
+        self._result.lis_file = self._capture_lis_file(
+            self._result.output_dir,
+            expected_stem=input_file.stem if input_file is not None else None,
+            not_before=solver_started_at,
+        )
         self._result.ah1_file = self._capture_ah1_file(self._result.output_dir)
         self._result.log_file = self._capture_log(self._result.output_dir)
 
@@ -399,6 +420,16 @@ class AQWARunner:
         aqwa_error = self._detect_aqwa_error(
             stdout, stderr, return_code, lis_content
         )
+        if aqwa_error is None and self._result.lis_file is None:
+            # D1-03: a zero exit code without a current .LIS listing is not a
+            # completed analysis; there are no results to extract or validate.
+            expected = (
+                f"{input_file.stem}.LIS" if input_file is not None else "*.LIS"
+            )
+            aqwa_error = (
+                f"AQWA produced no current {expected} in "
+                f"{self._result.output_dir} (exit code {return_code})"
+            )
 
         if aqwa_error is None:
             self._result.status = AQWARunStatus.COMPLETED
@@ -439,10 +470,20 @@ class AQWARunner:
         extraction = extractor.extract(self._result)
 
         if not extraction.success or extraction.results is None:
-            self._mark_validation_skipped(
+            reason = (
                 "AQWA result extraction failed; no diffraction results to "
                 f"validate ({extraction.error_message or 'unknown error'})"
             )
+            self._mark_validation_skipped(reason)
+            # D1-03: strict mode treats a run without extractable results as a
+            # failure; a SKIPPED verdict is not a validated outcome.
+            if (
+                self._config.validation_strict
+                and self._result.status == AQWARunStatus.COMPLETED
+            ):
+                self._result.status = AQWARunStatus.FAILED
+                self._result.return_code = -2
+                self._result.error_message = f"Strict validation failed: {reason}"
             return
 
         self._result.diffraction_results = extraction.results
@@ -572,6 +613,48 @@ class AQWARunner:
         """
         return self._backend.generate_single(spec, output_dir, spec_dir=spec_dir)
 
+    def _planned_mesh_destinations(
+        self,
+        spec: DiffractionSpec,
+        output_dir: Path,
+        spec_dir: Path | None = None,
+    ) -> list[tuple[str, Path, Path]]:
+        """Plan a collision-free output path for every body mesh (#5004).
+
+        Returns ``(body_name, source, destination)`` per body, in body order.
+        Destination names are claimed through the shared
+        ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
+        distinct sources sharing a basename get deterministic ``_2``, ``_3``
+        suffixes, and repeat references to the same source reuse its name.
+        A source that already sits in *output_dir* keeps its own name, so
+        no other body's mesh can be copied over it.
+
+        The AQWA deck carries the panel geometry inline (``AQWABackend``
+        reads each mesh from its source path), so the copied files are
+        packaged references and a suffixed name does not change the deck.
+        """
+        output_resolved = output_dir.resolve()
+        bodies = spec.get_bodies()
+        sources: list[tuple[str, Path]] = []
+        for body in bodies:
+            mesh_source = resolve_mesh_path(
+                body.vessel.geometry.mesh_file, spec_dir
+            )
+            sources.append((body.vessel.name, mesh_source))
+
+        names = _DestinationNames()
+        # Reserve the names of sources already in the output directory first.
+        for _, source in sources:
+            source_resolved = source.resolve()
+            if source_resolved.parent == output_resolved:
+                names.claim(source.name, source_resolved)
+
+        planned: list[tuple[str, Path, Path]] = []
+        for body_name, source in sources:
+            dest = output_dir / names.claim(source.name, source.resolve())
+            planned.append((body_name, source, dest))
+        return planned
+
     def _copy_mesh_files(
         self,
         spec: DiffractionSpec,
@@ -581,46 +664,56 @@ class AQWARunner:
         """Copy mesh files referenced in the spec to the output directory.
 
         Resolves mesh paths relative to *spec_dir* (the directory containing
-        the spec YAML file) when the mesh path is relative.
+        the spec YAML file) when the mesh path is relative. Destination names
+        come from :meth:`_planned_mesh_destinations`, so two bodies whose
+        meshes share a basename in different folders are both kept (#5004).
 
         Returns list of destination paths.
         """
         copied: list[Path] = []
-        bodies = spec.get_bodies()
-
-        for body in bodies:
-            mesh_file_str = body.vessel.geometry.mesh_file
-            mesh_source = Path(mesh_file_str)
-
-            if not mesh_source.is_absolute() and spec_dir is not None:
-                mesh_source = (spec_dir / mesh_file_str).resolve()
-
+        for body_name, mesh_source, dest in self._planned_mesh_destinations(
+            spec, output_dir, spec_dir=spec_dir
+        ):
             if mesh_source.exists():
-                dest = output_dir / mesh_source.name
                 if not dest.exists() or not dest.samefile(mesh_source):
                     shutil.copy2(mesh_source, dest)
+                if dest.name != mesh_source.name:
+                    logger.info(
+                        "Mesh '%s' for body '%s' packaged as '%s' "
+                        "(basename shared with another body's mesh)",
+                        mesh_source,
+                        body_name,
+                        dest.name,
+                    )
                 copied.append(dest)
 
         return copied
 
     def _validate_mesh_references(
-        self, spec: DiffractionSpec, output_dir: Path
+        self,
+        spec: DiffractionSpec,
+        output_dir: Path,
+        spec_dir: Path | None = None,
     ) -> list[str]:
         """Check that mesh files referenced in the spec exist in output_dir.
+
+        Checks the claimed destination names from
+        :meth:`_planned_mesh_destinations`, the same names the copy step
+        writes (#5004).
 
         Returns a list of warning messages (empty if all OK).
         """
         warnings: list[str] = []
-        bodies = spec.get_bodies()
+        if not self._config.copy_mesh_files:
+            return warnings
 
-        for body in bodies:
-            mesh_name = Path(body.vessel.geometry.mesh_file).name
-            expected = output_dir / mesh_name
-
-            if self._config.copy_mesh_files and not expected.exists():
+        for body_name, _, expected in self._planned_mesh_destinations(
+            spec, output_dir, spec_dir=spec_dir
+        ):
+            if not expected.exists():
                 warnings.append(
-                    f"Mesh file '{mesh_name}' for body "
-                    f"'{body.vessel.name}' not found in {output_dir}"
+                    f"Mesh file '{expected.name}' for body "
+                    f"'{body_name}' not found in {output_dir}"
                 )
 
         return warnings
@@ -731,18 +824,42 @@ class AQWARunner:
 
         return None
 
-    def _capture_lis_file(self, output_dir: Path) -> Path | None:
+    def _capture_lis_file(
+        self,
+        output_dir: Path,
+        *,
+        expected_stem: str | None = None,
+        not_before: float | None = None,
+    ) -> Path | None:
         """Find and return the path to the AQWA .LIS output file, if present.
 
         AQWA writes solver results to a ``.LIS`` file in the working directory.
         Searches for both upper- and lower-case extensions.
+
+        With *expected_stem*, only ``<expected_stem>.LIS`` (either case) is
+        accepted. With *not_before* (``time.time()`` value), a file whose
+        modification time precedes it is treated as stale and ignored.
         """
-        lis_patterns = ["*.LIS", "*.lis"]
-        for pattern in lis_patterns:
-            files = sorted(output_dir.glob(pattern))
-            if files:
-                return files[-1]
-        return None
+        # Listing names are compared case-insensitively: AQWA may write
+        # VESSEL.LIS for a deck named vessel.dat, and Linux file systems are
+        # case-sensitive.
+        listings = sorted(
+            p
+            for p in (output_dir.iterdir() if output_dir.is_dir() else ())
+            if p.is_file() and p.suffix.casefold() == ".lis"
+        )
+        if expected_stem is not None:
+            for candidate in listings:
+                if candidate.stem.casefold() != expected_stem.casefold():
+                    continue
+                if (
+                    not_before is not None
+                    and candidate.stat().st_mtime < not_before - _MTIME_TOLERANCE_S
+                ):
+                    continue
+                return candidate
+            return None
+        return listings[-1] if listings else None
 
     def _capture_ah1_file(self, output_dir: Path) -> Path | None:
         """Search for .AH1 output file in the output directory."""

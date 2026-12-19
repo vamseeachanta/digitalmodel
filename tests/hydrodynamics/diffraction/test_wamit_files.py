@@ -29,8 +29,10 @@ from digitalmodel.hydrodynamics.diffraction.wamit_files import (
     WAMIT_FILE_TYPES,
     WamitData,
     from_capytaine,
+    motion_rao,
     read_wamit,
     read_wamit_file,
+    select_frequencies,
     to_diffraction_results,
     write_wamit,
 )
@@ -371,3 +373,63 @@ def test_no_orcfxapi_needed(tmp_path):
     out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().endswith("ok")
+
+
+# ---------------------------------------------------------------------------
+# RAOs from coefficients, frequency selection, mean-drift mapping
+# ---------------------------------------------------------------------------
+
+
+def test_motion_rao_matches_single_dof_heave(sphere):
+    """Uncoupled heave: xi3 = X3 / (C33 - omega^2 (m + A33) + i omega B33)."""
+    mass = 1000.0 * SPHERE_VOLUME
+    rao = motion_rao(sphere, np.diag([mass] * 3 + [mass * 6.25] * 3))
+    w = sphere.omegas
+    expected = sphere.excitation[:, 0, 2] / (
+        sphere.hydrostatic_stiffness[2, 2]
+        - w**2 * (mass + sphere.added_mass[:, 2, 2])
+        + 1j * w * sphere.damping[:, 2, 2]
+    )
+    # Heave couples to the other modes only through WAMIT's ~1e-6 numerical
+    # off-diagonal terms.
+    np.testing.assert_allclose(rao[:, 0, 2], expected, rtol=1e-5)
+    low = np.argmin(w)
+    assert abs(rao[low, 0, 2]) == pytest.approx(1.0, rel=0.02)  # long waves: heave follows the surface
+
+
+def test_motion_rao_round_trips_through_dot4(sphere, tmp_path):
+    data = select_frequencies(sphere)
+    data.rao = motion_rao(data, np.eye(6) * 1e5 + np.diag([0, 0, 0, 1e6, 1e6, 1e6]))
+    write_wamit(data, tmp_path / "s", file_types=["4"])
+    back = read_wamit_file(tmp_path / "s.4", rho=1000.0, g=9.81, length=1.0)
+    np.testing.assert_allclose(back.rao, data.rao, rtol=1e-14)
+
+
+def test_select_frequencies(sphere):
+    band = select_frequencies(sphere, 1.05, 2.05)
+    np.testing.assert_allclose(np.sort(band.omegas), np.arange(1.1, 2.01, 0.1), rtol=1e-6)
+    assert band.added_mass.shape == (10, 6, 6)
+    assert band.excitation.shape == (10, 1, 6)
+    assert band.added_mass_infinite_frequency is sphere.added_mass_infinite_frequency
+    with pytest.raises(ValueError):
+        select_frequencies(sphere, 100.0, 200.0)
+
+
+def test_from_capytaine_mean_drift_fills_dot8_and_dot9():
+    omegas = np.array([0.5, 1.0])
+    bem = SimpleNamespace(
+        dof_names=["Surge", "Heave"], omegas=omegas, headings=np.array([0.0]),
+        rho=1025.0, g=9.81, body_name="b", added_mass=None, radiation_damping=None,
+        excitation_force=None, hydrostatic_stiffness=None,
+    )
+    far = np.full((2, 1, 6), np.nan + 0j)
+    far[:, 0, 0] = [10.0, 20.0]
+    near = np.zeros((2, 1, 6), dtype=complex)
+    near[:, 0, 0] = [11.0, 19.0]
+    drift = SimpleNamespace(omegas=omegas, headings=np.array([0.0]), far_field=far, near_field=near)
+    d = from_capytaine(bem, length=1.0, mean_drift=drift)
+    assert d.mean_drift_momentum[1, 0, 0] == 20.0 and np.isnan(d.mean_drift_momentum[0, 0, 2])
+    assert d.mean_drift_pressure[0, 0, 0] == 11.0
+    bad = SimpleNamespace(omegas=omegas * 2, headings=np.array([0.0]), far_field=far, near_field=None)
+    with pytest.raises(ValueError, match="frequencies"):
+        from_capytaine(bem, length=1.0, mean_drift=bad)

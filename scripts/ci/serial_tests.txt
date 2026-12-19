@@ -1,0 +1,6 @@
+# Test files the pull request gate runs alone, after the parallel ones
+# (scripts/ci/fast_gate.py run). Each takes a snapshot of a folder under
+# examples/ and fails when anything in it changes; other test files run those
+# examples in place and write their logs and results there.
+tests/asset_integrity/test_pipeline_defect_screen.py
+tests/workflows/test_durable_workflows.py

@@ -20,11 +20,26 @@ on:
   # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   push:
     branches: [main, develop]
+    # The atlas build basis: workflow sources, registry, input templates (examples/),
+    # specs and fixtures under tests/ and scripts/, and the committed atlases.
+    paths:
+      - "src/**"
+      - "atlases/**"
+      - "examples/**"
+      - "tests/**"
+      - "scripts/**"
+      - "data/**"
+      - "docs/registry/**"
+      - "docs/standards/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/parametric-atlas-drift.yml"
+  workflow_dispatch:
 
 concurrency:
   # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -36,11 +51,10 @@ jobs:
     # A title or description edit ("edited" without a base change) runs no job. The job then
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
-    # Pushes and same-repository pull requests run on our own runners; hosted runners are
-    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
-    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
-    # same-repository pull requests back to GitHub-hosted runners.
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    # GitHub-hosted: one job per main push, no local data or licence (licensed-solver drift is
+    # only reported). On the busy self-hosted pool it queued for hours behind the domain shards.
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
     steps:
       - &atlas-checkout
         name: Checkout code
@@ -143,6 +157,7 @@ jobs:
     # A title or description edit ("edited" without a base change) runs no job. The job then
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code with full history

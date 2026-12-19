@@ -36,7 +36,11 @@ Comprehensive mooring system design and analysis for offshore floating structure
   - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
-  - Wave drift forces (Newman approximation)
+  - Mean wave drift force `rho g Hs² B R² / 16` for a long-crested irregular sea on a
+    wall-sided body, with the reflection coefficient `R` an input (`wave_drift_reflection`,
+    default 1.0 = full-reflection bound; Faltinsen 1990, Ch. 5). Before #4864 the tool used
+    `0.5 rho g Hs² B`, 8 times this bound. A diffraction drift coefficient is needed for
+    any value below the bound.
   - Current forces (drag-based)
   - Wind forces (API/OCIMF methods)
 
@@ -342,6 +346,14 @@ For detailed dynamic analysis, export to OrcaFlex and run time-domain simulation
 
 ### 2. Safety Factors
 - Take the safety factors from the standard that governs the project
+- `MooringDesigner` uses the ABS Guide for Position Mooring Systems (April 2022),
+  Section 3/7.7, Table 3 (DEC): 2.00 / 1.43 for a quasi-static analysis and
+  1.67 / 1.25 for a dynamic analysis (intact / one broken line). API RP 2SK
+  (2005) Sec. 7.2, Table 5 gives the same rows as 50 % / 70 % and 60 % / 80 % of MBS.
+  The designer solves a static catenary, so `dynamic_factor=1.0` selects the
+  quasi-static row; pass `analysis_method="quasi_static"` or `"dynamic"` to state
+  the method. `analysis_method="dynamic"` with `dynamic_factor=1.0` is refused.
+  Each result reports `analysis_method` and `strength_factor` in `details` (#5153).
 - Consider project-specific requirements
 - Document any deviations from standards
 - Account for manufacturing tolerances

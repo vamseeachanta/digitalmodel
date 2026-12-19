@@ -298,6 +298,28 @@ Default exclusions:
 - `*.tmp`
 - `*.bak`
 
+Default exclusions are matched against the file name only, so a model in a
+folder such as `campaign_old/` or `backup_runs/` is still found. Patterns
+passed with `--exclude` or `exclude_patterns` match the file name or the path
+relative to the search directory. Every file left out is logged at WARNING
+with its reason and listed in `RunResults.excluded` (#4957).
+
+### One solve for both paths
+
+The parallel path (more than one model) and the sequential path call the same
+function, `batch_processor.solve_model`, so `analysis_type` and
+`simulation_time` have the same effect on both. A `simulation_time` that cannot
+be written to the model is an error for that model; the model is not run with
+its own duration instead. Both paths record every result on the status
+reporter, so the saved report counts and lists every model.
+
+`RunResults.status` is `success` only when at least one model ran and none
+failed; otherwise it is `failed` or `no_models`.
+
+Open item (#4957): `simulation_time` is written to `General.StageDuration[0]`.
+Whether that is the build-up stage rather than the main simulation stage is
+not established; a licensed check is needed.
+
 ## 🚨 Error Handling
 
 The runner provides comprehensive error handling:

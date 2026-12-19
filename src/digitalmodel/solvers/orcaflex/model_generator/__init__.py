@@ -371,10 +371,18 @@ class OrcaFlexModelGenerator:
             result['checks_performed'].append('vessel')
             vessel = model['Vessel']
 
+            # An empty or non-mapping vessel defines nothing (#4955)
+            if not isinstance(vessel, dict) or not vessel:
+                result['errors'].append(
+                    "Vessel is empty or not a mapping: it defines no properties"
+                )
+                result['is_valid'] = False
+                vessel = {}
+
             # Check required vessel properties
             required_props = ['LOA', 'Breadth', 'Draught', 'Displacement']
             for prop in required_props:
-                if prop not in vessel:
+                if vessel and prop not in vessel:
                     result['warnings'].append(f"Vessel missing recommended property: {prop}")
 
         # Validate line if present
@@ -393,9 +401,17 @@ class OrcaFlexModelGenerator:
             result['checks_performed'].append('environment')
             env = model['Environment']
 
-            # Check for wave parameters
-            if 'Hs' in env and env['Hs'] > 20.0:
-                result['warnings'].append(f"Significant wave height ({env['Hs']}m) is very high")
+            # Check for wave parameters.  A non-numeric Hs is an error, not
+            # a TypeError (#4955).
+            if isinstance(env, dict) and 'Hs' in env:
+                hs = env['Hs']
+                if isinstance(hs, bool) or not isinstance(hs, (int, float)):
+                    result['errors'].append(
+                        f"Environment Hs must be a number in metres, got {hs!r}"
+                    )
+                    result['is_valid'] = False
+                elif hs > 20.0:
+                    result['warnings'].append(f"Significant wave height ({hs}m) is very high")
 
         return result
 
@@ -436,7 +452,7 @@ class OrcaFlexModelGenerator:
         if len(csv_files) == 0:
             # Create new custom.csv file
             csv_path = category_path / "custom.csv"
-            df = pd.DataFrame([properties])
+            df = pd.DataFrame([{"ComponentID": component_id, **properties}])
         else:
             # Add to existing file
             csv_path = csv_files[0]
@@ -448,7 +464,8 @@ class OrcaFlexModelGenerator:
                 raise ValueError(f"Component '{component_id}' already exists")
 
             # Append new component
-            df = pd.concat([df, pd.DataFrame([properties])], ignore_index=True)
+            row = {**properties, id_col: component_id}
+            df = pd.concat([df, pd.DataFrame([row])], ignore_index=True)
 
         # Save updated CSV
         df.to_csv(csv_path, index=False)

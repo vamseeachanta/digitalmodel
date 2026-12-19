@@ -193,63 +193,68 @@ class LinePropertyManager:
         
         return K
     
-    def calculate_length_updates_ea(self, 
+    def calculate_length_updates_ea(self,
                                    tension_errors: Dict[str, float]) -> Dict[str, List[float]]:
         """
-        Calculate length updates using EA-based method (from existing mooring.py).
-        
+        Calculate length updates from the elastic line relation.
+
+        A taut line between fixed end points carries T = EA (Ls - L0) / L0, so
+        dT/dL0 = -EA Ls / L0**2, about -EA / L0. The first-order update for a
+        tension error e = T_current - T_target is
+
+            dL0 = +L0 e / EA
+
+        A line that is too tight (e > 0) is lengthened; a slack line (e < 0)
+        is shortened. This is the sign used by ``mooring.py``
+        ``evaluate_line_length_next_iteration``.
+
+        Units: tension error in kN, EA in kN, lengths in m.
+
         Args:
-            tension_errors: Dictionary of line names to tension errors (current - target)
-            
+            tension_errors: Line name to tension error (current - target), kN
+
         Returns:
-            Dictionary of line names to updated section lengths
+            Line name to updated section lengths, m
         """
         updated_lengths = {}
-        
+
         for line_name, error in tension_errors.items():
             if line_name not in self.current_state:
                 continue
-                
+
             state = self.current_state[line_name]
             prop = self.line_properties.get(line_name)
-            
+
             if not prop:
                 logger.warning(f"No properties for line {line_name}")
                 continue
-            
-            # Calculate length adjustment using EA
-            # Delta_L = (L / EA) * Delta_T
-            # This is based on the existing mooring.py approach
+
+            strain_change = error / prop.EA  # dimensionless, + lengthens
             sections = state.sections.copy()
             new_sections = []
-            
-            for i, length in enumerate(sections):
+
+            for length in sections:
                 if length is None:
-                    # Variable section - will be calculated from total
+                    # Variable section - calculated from the total below
                     new_sections.append(None)
                 else:
-                    # Fixed section - adjust proportionally
-                    delta_length = (length / prop.EA) * error
-                    new_length = length - delta_length  # Negative because we subtract error
-                    new_sections.append(max(0.1, new_length))  # Minimum 0.1m
-            
+                    new_sections.append(max(0.1, length * (1.0 + strain_change)))
+
             # Handle variable section
             if None in new_sections:
-                # Calculate total required length
-                total_target = state.total_length - (state.total_length / prop.EA) * error
+                total_target = state.total_length * (1.0 + strain_change)
                 fixed_length = sum(s for s in new_sections if s is not None)
                 variable_length = max(0.1, total_target - fixed_length)
-                
-                # Assign to variable section
+
                 for i, s in enumerate(new_sections):
                     if s is None:
                         new_sections[i] = variable_length
                         break
-            
+
             updated_lengths[line_name] = new_sections
-        
+
         return updated_lengths
-    
+
     def apply_safety_limits(self, 
                            length_updates: Dict[str, float],
                            max_change_factor: float = 0.1) -> Dict[str, float]:

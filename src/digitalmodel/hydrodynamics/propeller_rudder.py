@@ -102,7 +102,7 @@ def soding_forces(
 
     F_surge = F_drag
     F_sway = -F_lift * math.cos(gamma)
-    F_yaw = -F_lift * math.cos(gamma) * rudder.x_R
+    F_yaw = -rudder.x_R * F_sway  # rudder is aft of CG: N = x * Y with x = -x_R
 
     return RudderForces(F_surge, F_sway, F_yaw, method="soding")
 
@@ -250,7 +250,7 @@ def ad_flat_plate_forces(
 
     F_surge = -F_drag  # drag opposes forward motion
     F_sway = -F_lift * math.cos(gamma)
-    F_yaw = -F_lift * math.cos(gamma) * rudder.x_R
+    F_yaw = -rudder.x_R * F_sway  # rudder is aft of CG: N = x * Y with x = -x_R
 
     return RudderForces(F_surge, F_sway, F_yaw, method="actuator_disk_flat_plate")
 

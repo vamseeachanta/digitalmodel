@@ -98,7 +98,10 @@ def environmental_force_n(
     condition: EnvironmentalConditions, config: dict
 ) -> tuple[float, dict]:
     """Total environmental force on the vessel [N], reusing the public
-    Newman/flat-plate/wind model in ``mooring_analysis.designer`` (kN → N).
+    wave-drift/flat-plate/wind model in ``mooring_analysis.designer`` (kN → N).
+    The mean wave drift is ``rho g Hs² B R² / 16`` with the reflection
+    coefficient ``R`` from ``config["vessel"]["wave_drift_reflection"]``
+    (default 1.0, the full-reflection bound; #4864).
 
     Returns ``(f_env_n, components_kn)``. Raises on a non-positive force (a units
     slip must never silently read as 'station held')."""
@@ -119,7 +122,11 @@ def environmental_force_n(
             vessel=vessel,
         )
     )
-    loads = designer.calculate_environmental_loads(condition, vessel)
+    loads = designer.calculate_environmental_loads(
+        condition,
+        vessel,
+        wave_drift_reflection=float(v.get("wave_drift_reflection", 1.0)),
+    )
     f_env_n = float(loads.total_force) * 1000.0  # kN -> N (SI boundary)
     if not (f_env_n > 0):
         raise ValueError(f"environmental force must be > 0 N, got {f_env_n}")

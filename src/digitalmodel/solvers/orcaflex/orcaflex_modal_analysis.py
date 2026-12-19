@@ -66,7 +66,9 @@ class OrcModalAnalysis:
                 for row_i in range(0, len(selected_modes_dof_df)):
                     all_file_summary_df.loc[len(all_file_summary_df.index)] = [
                         file["Label"]
-                    ] + all_file_summary_df.iloc[row_i].tolist()
+                    ] + selected_modes_dof_df.iloc[row_i][
+                        self.modes_summary_df_columns
+                    ].tolist()
             file_name = (
                 self.cfg.Analysis["result_folder"]
                 + "Data\\"
@@ -236,7 +238,7 @@ class OrcModalAnalysis:
 
             if abs(mode_dof_max) > abs(mode_dof_min):
                 shapeWrtGlobal = ObjectName_mode_df.shapeWrtGlobal.loc[dof_idxmax]
-                node = ObjectName_mode_df.node.loc[dof_idxmin]
+                node = ObjectName_mode_df.node.loc[dof_idxmax]
 
             else:
                 shapeWrtGlobal = ObjectName_mode_df.shapeWrtGlobal.loc[dof_idxmin]
@@ -250,7 +252,8 @@ class OrcModalAnalysis:
         abs_max_dof = max(np.absolute(list(max_dof_values.values())))
 
         for dof in dofs:
-            dof_percent = abs(max_dof_values[dof]) / max_dof_sum_square * 100
+            # Share of the summed squares, so the percentages add up to 100
+            dof_percent = max_dof_values[dof] ** 2 / max_dof_sum_square * 100
             max_dof_percentage.update({dof: round(dof_percent, 1)})
 
         dofs_analysis = self.cfg["default"]["Analysis"]["Analyze"]["modal"][

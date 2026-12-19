@@ -50,10 +50,14 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.codes import DNV_RP_C201, IACS_CSR
+
 from .buckling import ColumnBucklingAnalyzer, PlateBucklingAnalyzer
 from .models import MaterialProperties, PlateGeometry
 
-CODE_REFERENCE = "DNV-RP-C201 / IACS CSR"
+# The module does not state which CSR edition its forms were checked against, so
+# only the CSR designation is carried.
+CODE_REFERENCE = f"{DNV_RP_C201.label} / {IACS_CSR.standard}"
 
 # The per-corrugation section properties (Z, I) are rigorously validated closed
 # forms (IACS CSR Pt 1 Ch 3). The buckling *screens* reuse the validated

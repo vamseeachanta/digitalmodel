@@ -14,6 +14,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.naval_architecture._checks import finite, positive
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -94,7 +95,11 @@ def vertical_cg_after_weight_change(
     KG_new = (W1*KG1 + w*kg) / (W1 + w)
     Use negative weight_lt for removal.
     """
+    positive(displacement_lt=displacement_lt)
+    finite(initial_kg_ft=initial_kg_ft, weight_lt=weight_lt, weight_kg_ft=weight_kg_ft)
     new_disp = displacement_lt + weight_lt
+    if new_disp <= 0.0:
+        raise ValueError(f"weight_lt={weight_lt} removes the whole displacement")
     return (
         displacement_lt * initial_kg_ft + weight_lt * weight_kg_ft
     ) / new_disp
@@ -127,5 +132,16 @@ def gm_from_inclining_experiment(
     """Calculate GM from inclining experiment data.
 
     GM = (w * d) / (W * tan(phi))
+
+    ``distance_ft`` and ``tan_phi`` may both be negative for a shift to the
+    other side. Opposite signs, or a zero, raise ValueError: they mean a sign
+    error or a negative GM, which an inclining experiment cannot measure.
     """
+    positive(weight_moved_lt=weight_moved_lt, displacement_lt=displacement_lt)
+    finite(distance_ft=distance_ft, tan_phi=tan_phi)
+    if distance_ft * tan_phi <= 0.0:
+        raise ValueError(
+            "distance_ft and tan_phi must be nonzero and have the same sign, got "
+            f"{distance_ft} and {tan_phi}"
+        )
     return (weight_moved_lt * distance_ft) / (displacement_lt * tan_phi)

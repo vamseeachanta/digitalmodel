@@ -19,6 +19,39 @@ from .damage import miner_damage
 from .sn_curves import get_sn_curve
 
 
+def _checked_series(time_series) -> np.ndarray:
+    """Return ``time_series`` as a 1-D float array or raise ValueError naming it."""
+    raw = np.asarray(time_series)
+    if raw.dtype == bool:
+        raise ValueError("time_series must hold numbers, not booleans")
+    # A list such as [0.0, True] or an object array coerces True to 1.0, so
+    # look at the entries themselves unless the container is already numeric.
+    numeric_container = isinstance(time_series, (np.ndarray, pd.Series)) and (
+        raw.dtype.kind in "iufc"
+    )
+    if not numeric_container:
+        entries = np.asarray(time_series, dtype=object).ravel()
+        if any(isinstance(v, (bool, np.bool_)) for v in entries):
+            raise ValueError("time_series must hold numbers, not booleans")
+    if raw.dtype.kind == "c":
+        raise ValueError("time_series must hold real numbers, not complex values")
+    if raw.dtype.kind not in "iuf":
+        try:
+            raw = raw.astype(float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"time_series must hold real numbers: {exc}") from None
+    values = raw.astype(float)
+    if values.ndim != 1:
+        raise ValueError(
+            f"time_series must be a 1-D sequence (got {values.ndim} dimensions)"
+        )
+    if np.isnan(values).any():
+        raise ValueError("time_series must not contain NaN values")
+    if not np.isfinite(values).all():
+        raise ValueError("time_series must not contain infinite values")
+    return values
+
+
 def rainflow_count(
     time_series: np.ndarray | pd.Series,
     time: np.ndarray | pd.Series | None = None,
@@ -26,26 +59,46 @@ def rainflow_count(
     """
     Perform rainflow cycle counting on a stress time series.
 
-    Uses pyLife's FourPointDetector for closed hysteresis loop detection.
-    Residual turning points are counted as half-cycles (0.5).
+    Implements ASTM E1049-85 (Reapproved 2017), Sec. 5.4.4 "Rainflow
+    Counting". Closed hysteresis loops are found with pyLife's
+    FourPointDetector, which gives the same full cycles as the three-point
+    procedure of Sec. 5.4.4; the residual reversals left at the end of the
+    history are counted as half-cycles (0.5), as Sec. 5.4.4 counts the
+    remaining ranges. For the Fig. 6 history of the standard,
+    [-2, 1, -3, 5, -1, 3, -4, 4, -2], the counts are range 3: 0.5, 4: 1.5,
+    6: 0.5, 8: 1.0 and 9: 0.5 cycles (the table in Sec. 5.4.4).
 
     Parameters
     ----------
     time_series : array-like
-        1-D array of stress values (e.g. MPa). Must not contain NaN.
+        1-D sequence of stress or load values in any consistent unit
+        (e.g. MPa). Every value must be a finite real number; booleans,
+        NaN, infinity, non-numeric entries and arrays of more than one
+        dimension are refused with a ValueError naming ``time_series``.
     time : array-like, optional
         Corresponding time array. Stored for reference but not used
-        in counting.
+        in counting. When given it must be 1-D and the same length as
+        ``time_series``.
 
     Returns
     -------
     pd.DataFrame
-        Columns: 'stress_range', 'mean_stress', 'cycles'.
-        Each row is one counted cycle (1.0) or half-cycle (0.5).
+        Columns: 'stress_range', 'mean_stress', 'cycles', in the unit of
+        the input. Each row is one counted cycle (1.0) or half-cycle (0.5).
+
+    Raises
+    ------
+    ValueError
+        If ``time_series`` or ``time`` is outside the input contract above.
     """
-    signal = pd.Series(np.asarray(time_series, dtype=float))
-    if signal.isna().any():
-        raise ValueError("time_series must not contain NaN values")
+    signal = pd.Series(_checked_series(time_series))
+    if time is not None:
+        times = np.asarray(time)
+        if times.ndim != 1 or times.shape[0] != signal.shape[0]:
+            raise ValueError(
+                "time must be 1-D and the same length as time_series "
+                f"(got shape {times.shape}, time_series has {signal.shape[0]} values)"
+            )
 
     recorder = LoopValueRecorder()
     detector = FourPointDetector(recorder)
@@ -90,7 +143,8 @@ def stress_histogram(
         'stress_range' and 'cycles'.
     bin_edges : array-like, optional
         Explicit bin edges. If *None*, ``n_bins`` equally spaced bins
-        are generated spanning the data range.
+        are generated spanning the data range. Explicit edges must cover
+        every stress range.
     n_bins : int
         Number of bins when ``bin_edges`` is not provided (default 20).
 
@@ -99,6 +153,12 @@ def stress_histogram(
     pd.DataFrame
         Columns: 'stress_range' (bin centre) and 'cycles' (weighted sum).
         Compatible with :func:`~digitalmodel.fatigue.damage.miner_damage`.
+
+    Raises
+    ------
+    ValueError
+        If explicit ``bin_edges`` leave out any cycle; dropping cycles would
+        understate the damage.
     """
     if cycle_counts.empty:
         return pd.DataFrame(columns=["stress_range", "cycles"])
@@ -113,6 +173,13 @@ def stress_histogram(
         if np.isclose(lo, hi):
             hi = lo + 1.0
         bin_edges = np.linspace(lo, hi, n_bins + 1)
+    else:
+        bin_edges = np.asarray(bin_edges, dtype=float)
+        if ranges.min() < bin_edges[0] or ranges.max() > bin_edges[-1]:
+            raise ValueError(
+                f"bin_edges [{bin_edges[0]:g}, {bin_edges[-1]:g}] do not cover the "
+                f"stress ranges [{ranges.min():g}, {ranges.max():g}]"
+            )
 
     # Weighted histogram: sum cycle counts per bin
     counts, edges = np.histogram(ranges, bins=bin_edges, weights=weights)
@@ -146,7 +213,9 @@ def fatigue_life(
     Parameters
     ----------
     time_series : array-like
-        1-D stress time history (MPa).
+        1-D stress time history (MPa). The series is taken as one year of
+        loading: ``years_to_failure`` is ``1 / damage`` with no duration
+        scaling. Scale the result for any other record length.
     sn_curve_name : str
         DNV-RP-C203 curve name, e.g. 'D', 'F', 'B1'.
     environment : str

@@ -135,6 +135,9 @@ Examples:
         )
         
         # Exit with appropriate code
+        if results['total'] == 0:
+            logger.error("No model matched, so nothing was run.")
+            sys.exit(1)
         if results['failed'] > 0:
             sys.exit(1)
         else:

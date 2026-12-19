@@ -1,0 +1,165 @@
+{
+  "checks": {
+    "burst": {
+      "governing_depth_ft": 0.0,
+      "load_case": "injection down casing (screen-out)",
+      "max_load": 8000.0,
+      "min_design_factor": 1.815,
+      "mode": "burst",
+      "passes": true,
+      "rating": 14520.0,
+      "required_design_factor": 1.25
+    },
+    "collapse": {
+      "governing_depth_ft": 10000.0,
+      "load_case": "mud to surface",
+      "max_load": 5200.0,
+      "min_design_factor": 2.796153846153846,
+      "mode": "collapse",
+      "passes": true,
+      "rating": 14540.0,
+      "required_design_factor": 1.1
+    },
+    "tension": {
+      "governing_depth_ft": 0.0,
+      "load_case": "buoyed weight + adders",
+      "max_load": 194831.80428134557,
+      "min_design_factor": 3.7416889028409983,
+      "mode": "tension",
+      "passes": true,
+      "rating": 729000.0,
+      "required_design_factor": 1.4
+    },
+    "triaxial": {
+      "governing_depth_ft": 0.0,
+      "load_case": "tubing leak (SITP on packer fluid)",
+      "max_load": 30029.641257828316,
+      "min_design_factor": 3.6630474222306773,
+      "mode": "triaxial",
+      "passes": true,
+      "rating": 110000,
+      "required_design_factor": 1.25
+    }
+  },
+  "frac_triaxial": {
+    "governing_depth_ft": 10000.0,
+    "load_case": "injection down casing (screen-out)",
+    "max_load": 47228.00963855421,
+    "min_design_factor": 2.3291263138517353,
+    "mode": "triaxial",
+    "passes": true,
+    "rating": 110000,
+    "required_design_factor": 1.25
+  },
+  "inputs": {
+    "depth_reference": "true vertical depth below the wellhead; synthetic",
+    "frac_fluid_ppg": 8.6,
+    "frac_surface_pressure_psi": 8000.0,
+    "gas_gradient_psi_ft": 0.1,
+    "grade": "P110",
+    "mix_water_ppg": 8.4,
+    "mud_ppg": 10.0,
+    "od_in": 5.5,
+    "outer_shoe_ft": 8000.0,
+    "packer_fluid_ppg": 8.6,
+    "pore_ppg": 9.0,
+    "reservoir_pressure_psi": 6000.0,
+    "td_ft": 10000.0,
+    "toc_ft": 4000.0,
+    "weight_ppf": 23.0
+  },
+  "max_frac_surface_pressure_psi": 11616.0,
+  "product": {
+    "body_yield_lbf": 729258.6880759622,
+    "buoyancy_factor": 0.8470948012232415,
+    "burst_psi": 14525.0,
+    "burst_rated_psi": 14520.0,
+    "collapse_constants": {
+      "A": 3.1806924079999996,
+      "B": 0.0819029,
+      "C": 2851.828059,
+      "F": 2.065811472110975,
+      "G": 0.05319469119164131
+    },
+    "collapse_psi": 14538.599927399995,
+    "collapse_regime": "plastic",
+    "d_over_t": 13.253012048192772,
+    "drift_in": 4.545,
+    "id_in": 4.67,
+    "metal_area_in2": 6.629624437054202,
+    "min_yield_psi": 110000,
+    "wall_in": 0.415
+  },
+  "profiles": [
+    {
+      "depth_ft": 0.0,
+      "evacuation_external_psi": 0.0,
+      "external_psi": 0.0,
+      "frac_internal_psi": 8000.0,
+      "leak_internal_psi": 5000.0
+    },
+    {
+      "depth_ft": 4000.0,
+      "evacuation_external_psi": 2080.0,
+      "external_psi": 2080.0,
+      "frac_internal_psi": 9788.8,
+      "leak_internal_psi": 6788.8
+    },
+    {
+      "depth_ft": 8000.0,
+      "evacuation_external_psi": 4160.0,
+      "external_psi": 3827.2,
+      "frac_internal_psi": 11577.6,
+      "leak_internal_psi": 8577.6
+    },
+    {
+      "depth_ft": 10000.0,
+      "evacuation_external_psi": 5200.0,
+      "external_psi": 4763.2,
+      "frac_internal_psi": 12472.0,
+      "leak_internal_psi": 9472.0
+    }
+  ],
+  "vme_envelope_probe": [
+    [
+      -729258.6880759622,
+      0.0
+    ],
+    [
+      -567201.2018368596,
+      6288.293430709619
+    ],
+    [
+      -405143.7155977568,
+      10752.646120559733
+    ],
+    [
+      -243086.22935865403,
+      14197.92099734258
+    ],
+    [
+      -81028.74311955133,
+      16873.96452280697
+    ],
+    [
+      81028.74311955133,
+      -16873.96452280697
+    ],
+    [
+      243086.2293586542,
+      -14197.920997342575
+    ],
+    [
+      405143.7155977569,
+      -10752.646120559732
+    ],
+    [
+      567201.2018368596,
+      -6288.293430709619
+    ],
+    [
+      729258.6880759622,
+      0.0
+    ]
+  ]
+}
