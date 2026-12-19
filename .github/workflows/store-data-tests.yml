@@ -26,7 +26,10 @@ jobs:
   content-store:
     # Draft pull requests wait: the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    # GitHub-hosted (public repository: no minute charge). The tests build disposable
+    # stores in tmp_path and read no local data, so a self-hosted runner adds only its queue.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

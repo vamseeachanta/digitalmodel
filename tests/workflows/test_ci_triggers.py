@@ -865,7 +865,6 @@ PR_HOSTED_RUNS_ON = (
 
 @pytest.mark.parametrize("filename,job_id", (
     ("quality-gates-by-domain.yml", "ci-harness-tests"),
-    ("parametric-atlas-drift.yml", "atlas-drift"),
 ))
 def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: str, job_id: str) -> None:
     """Hosted runners are capped at about 20 concurrent jobs; our runners sat idle.
@@ -1064,3 +1063,53 @@ def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():
         assert isinstance(job.get("timeout-minutes"), int), job_id
+
+
+# Owner, 19 Dec 2026: the repository is public, so GitHub-hosted minutes are free. A job
+# that needs no local data, licence or ARM/X64 runner image runs there; the self-hosted
+# pool also carries agent jobs and queued these for hours.
+HOSTED_JOBS = (
+    ("store-data-tests.yml", "content-store"),
+    ("docs.yml", "docs"),
+    ("parametric-atlas-drift.yml", "atlas-drift"),
+    ("parametric-atlas-drift.yml", "parametric-tests"),
+    ("pages.yml", "build"),
+    ("pages.yml", "deploy"),
+    ("capability-card-links.yml", "card-links"),
+    ("pr-fast.yml", "pr-tests"),
+    ("quality-gates.yml", "quality-gates"),
+    ("text-encoding.yml", "text-encoding"),
+    ("repo-structure.yml", "repo-structure"),
+)
+
+
+@pytest.mark.parametrize("filename,job_id", HOSTED_JOBS)
+def test_jobs_without_local_needs_run_on_hosted_runners(filename: str, job_id: str) -> None:
+    assert load_workflow(filename)["jobs"][job_id]["runs-on"] == "ubuntu-latest"
+
+
+def test_every_pull_request_workflow_runs_hosted_only() -> None:
+    """No pull request check waits for the self-hosted pool."""
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        workflow = load_workflow(path.name)
+        triggers = workflow["on"] if "on" in workflow else workflow[True]
+        if "pull_request" not in triggers:
+            continue
+        for job_id, job in workflow["jobs"].items():
+            runs_on = str(job["runs-on"])
+            if runs_on == "${{ matrix.os }}":
+                assert set(job["strategy"]["matrix"]["os"]) == {"ubuntu-latest"}, (path.name, job_id)
+            else:
+                assert "self-hosted" not in runs_on, (path.name, job_id)
+
+
+RELEASE_WORKFLOWS = ("publish.yml",)  # release controls are reviewed separately (.claude/rules)
+
+
+def test_every_job_in_every_workflow_has_a_timeout() -> None:
+    """A hung job fails at its limit instead of holding a runner for hours."""
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        if path.name in RELEASE_WORKFLOWS:
+            continue
+        for job_id, job in load_workflow(path.name)["jobs"].items():
+            assert isinstance(job.get("timeout-minutes"), int), (path.name, job_id)

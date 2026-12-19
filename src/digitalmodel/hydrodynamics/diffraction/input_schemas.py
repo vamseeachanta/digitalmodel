@@ -187,6 +187,10 @@ class VesselGeometry(BaseModel):
         return v
 
 
+_INERTIA_PRINCIPAL_KEYS = ("Ixx", "Iyy", "Izz")
+_INERTIA_TENSOR_KEYS = _INERTIA_PRINCIPAL_KEYS + ("Ixy", "Ixz", "Iyz")
+
+
 class VesselInertia(BaseModel):
     """Vessel mass and inertia properties.
 
@@ -245,6 +249,40 @@ class VesselInertia(BaseModel):
             raise ValueError(
                 "centre_of_gravity must have exactly 3 values [x, y, z]"
             )
+        return v
+
+    @field_validator("inertia_tensor")
+    @classmethod
+    def validate_inertia_tensor(
+        cls, v: Optional[dict[str, float]]
+    ) -> Optional[dict[str, float]]:
+        """Require known component names, finite values and positive moments.
+
+        D1-10: a misspelled or missing principal moment would otherwise be
+        written to the solver deck as zero. Products of inertia (Ixy, Ixz,
+        Iyz) are optional and default to zero.
+        """
+        if v is None:
+            return v
+        unknown = sorted(set(v) - set(_INERTIA_TENSOR_KEYS))
+        if unknown:
+            raise ValueError(
+                f"inertia_tensor has unknown component(s) {unknown}; "
+                f"allowed: {list(_INERTIA_TENSOR_KEYS)}"
+            )
+        missing = [k for k in _INERTIA_PRINCIPAL_KEYS if k not in v]
+        if missing:
+            raise ValueError(
+                f"inertia_tensor is missing principal moment(s) {missing}"
+            )
+        for key, value in v.items():
+            if not math.isfinite(value):
+                raise ValueError(f"inertia_tensor[{key!r}] must be finite")
+        for key in _INERTIA_PRINCIPAL_KEYS:
+            if v[key] <= 0:
+                raise ValueError(
+                    f"inertia_tensor[{key!r}] must be > 0; got {v[key]}"
+                )
         return v
 
     @field_validator("radii_of_gyration")

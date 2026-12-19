@@ -75,9 +75,21 @@ def convert(
         # Validate if requested
         if validate:
             click.echo("Validating coefficients...")
-            # Note: validate_coefficients expects DiffractionResults
-            # For AQWAParseResult, we skip detailed validation for now
-            click.echo(click.style("Coefficient validation skipped (raw parse result)", fg="yellow"))
+            # AQ-03: --validate (the default) runs the coefficient checks and
+            # blocks the conversion on any error.
+            val_errors, val_warnings = _collect_coefficient_findings(results, strict=False)
+            for warning in val_warnings:
+                click.echo(f"  ! {warning}")
+            if val_errors:
+                click.echo(click.style("Coefficient validation failed:", fg="red"), err=True)
+                for error in val_errors:
+                    click.echo(f"  x {error}", err=True)
+                click.echo(
+                    "Conversion aborted; pass --no-validate to convert without validation.",
+                    err=True,
+                )
+                sys.exit(1)
+            click.echo(click.style("Coefficient validation passed", fg="green"))
 
         # Set output directory
         output_dir = output_dir or input_file.parent / "orcaflex_output"
@@ -298,6 +310,10 @@ def validate(input_file: Path, strict: bool, causality: bool):
     """
     from .parsers import AQWAParser
     import numpy as np
+    from .validators.causality_checker import (
+        MIN_KK_FREQUENCIES,
+        ROUGH_INDICATOR_NOTE,
+    )
 
     try:
         parser = AQWAParser()
@@ -305,63 +321,37 @@ def validate(input_file: Path, strict: bool, causality: bool):
 
         click.echo(f"Validating {input_file.name}...")
 
-        errors = []
-        warnings = []
-
         # Basic validation of parsed data
         click.echo("\nChecking data integrity...")
-
-        # Check added mass matrices
-        if results.added_mass:
-            for freq, matrix in results.added_mass.items():
-                # Check symmetry
-                if not np.allclose(matrix, matrix.T, rtol=0.01):
-                    warnings.append(f"Added mass matrix not symmetric at freq={freq:.3f}")
-
-                # Check for NaN/Inf
-                if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
-                    errors.append(f"NaN/Inf in added mass at freq={freq:.3f}")
-
-                # Check diagonal positivity (strict mode)
-                if strict:
-                    diag = np.diag(matrix)
-                    if np.any(diag < -1e-6):
-                        errors.append(f"Negative added mass diagonal at freq={freq:.3f}")
-
-        # Check damping matrices
-        if results.damping:
-            for freq, matrix in results.damping.items():
-                # Check symmetry
-                if not np.allclose(matrix, matrix.T, rtol=0.01):
-                    warnings.append(f"Damping matrix not symmetric at freq={freq:.3f}")
-
-                # Check for NaN/Inf
-                if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
-                    errors.append(f"NaN/Inf in damping at freq={freq:.3f}")
-
-                # Check diagonal positivity (strict mode)
-                if strict:
-                    diag = np.diag(matrix)
-                    if np.any(diag < -1e-6):
-                        warnings.append(f"Negative damping at freq={freq:.3f}")
-
-        # Check RAOs
-        if results.raos:
-            for (freq, heading), rao_data in results.raos.items():
-                for dof, (amp, phase) in rao_data.items():
-                    if np.isnan(amp) or np.isinf(amp):
-                        errors.append(f"NaN/Inf in {dof} RAO magnitude at freq={freq:.3f}")
-                    if amp < 0:
-                        warnings.append(f"Negative {dof} RAO magnitude at freq={freq:.3f}")
+        errors, warnings = _collect_coefficient_findings(results, strict=strict)
 
         # Causality check (Kramers-Kronig)
-        if causality and results.added_mass and results.damping:
+        if causality:
             click.echo("\nChecking causality (Kramers-Kronig)...")
-            kk_results = _check_kramers_kronig(results)
-            for key, error in kk_results.items():
-                if error is not None and error > 0.1:
-                    warnings.append(f"K-K violation for {key}: error={error:.2%}")
-                    click.echo(f"  {key}: error={error:.2%}")
+            if not results.added_mass or not results.damping:
+                errors.append("K-K check not evaluated: added mass and damping are required")
+            else:
+                kk_results = _check_kramers_kronig(results)
+                if not kk_results:
+                    warnings.append(
+                        "K-K indicator not evaluated: at least "
+                        f"{MIN_KK_FREQUENCIES} frequencies are required"
+                    )
+                for key, error in kk_results.items():
+                    # Review finding 3: the K-K relation on a truncated grid is
+                    # a rough indicator, so an exceedance is a warning.
+                    # Non-finite coefficients are already integrity errors.
+                    if error is None or not np.isfinite(error):
+                        errors.append(f"K-K check not evaluated for {key}")
+                        click.echo(f"  {key}: not evaluated")
+                    elif error > 0.1:
+                        warnings.append(
+                            f"K-K indicator for {key}: error={error:.2%} "
+                            f"exceeds 10% ({ROUGH_INDICATOR_NOTE})"
+                        )
+                        click.echo(f"  {key}: error={error:.2%}")
+                    else:
+                        click.echo(f"  {key}: error={error:.2%}")
 
         # Report results
         if errors:
@@ -389,10 +379,70 @@ def validate(input_file: Path, strict: bool, causality: bool):
         sys.exit(1)
 
 
-def _check_kramers_kronig(results) -> dict:
-    """Simplified Kramers-Kronig check on parsed results."""
+def _collect_coefficient_findings(results, strict: bool) -> tuple[list[str], list[str]]:
+    """Return (errors, warnings) for parsed AQWA coefficients.
+
+    Sign checks run in every mode (AQ-03): negative radiation-damping
+    diagonals and negative RAO amplitudes are errors. A negative added-mass
+    diagonal is a warning by default (it can occur physically, e.g. near
+    moonpool resonance) and an error under ``strict``. Missing added mass or
+    damping is an error, because nothing was validated.
+    """
     import numpy as np
-    from scipy import integrate
+
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    def _neg_threshold(matrix) -> float:
+        finite = np.abs(matrix[np.isfinite(matrix)])
+        return 0.01 * float(finite.max()) if finite.size else 0.0
+
+    if not results.added_mass:
+        errors.append("No added mass data parsed; coefficients not evaluated")
+    else:
+        for freq, matrix in results.added_mass.items():
+            if not np.allclose(matrix, matrix.T, rtol=0.01):
+                warnings.append(f"Added mass matrix not symmetric at freq={freq:.3f}")
+            if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
+                errors.append(f"NaN/Inf in added mass at freq={freq:.3f}")
+            if np.any(np.diag(matrix) < -_neg_threshold(matrix)):
+                msg = f"Negative added mass diagonal at freq={freq:.3f}"
+                (errors if strict else warnings).append(msg)
+
+    if not results.damping:
+        errors.append("No damping data parsed; coefficients not evaluated")
+    else:
+        for freq, matrix in results.damping.items():
+            if not np.allclose(matrix, matrix.T, rtol=0.01):
+                warnings.append(f"Damping matrix not symmetric at freq={freq:.3f}")
+            if np.any(np.isnan(matrix)) or np.any(np.isinf(matrix)):
+                errors.append(f"NaN/Inf in damping at freq={freq:.3f}")
+            if np.any(np.diag(matrix) < -_neg_threshold(matrix)):
+                errors.append(f"Negative radiation damping diagonal at freq={freq:.3f}")
+
+    if results.raos:
+        for (freq, heading), rao_data in results.raos.items():
+            for dof, (amp, phase) in rao_data.items():
+                if np.isnan(amp) or np.isinf(amp):
+                    errors.append(f"NaN/Inf in {dof} RAO magnitude at freq={freq:.3f}")
+                elif amp < 0:
+                    errors.append(f"Negative {dof} RAO magnitude at freq={freq:.3f}")
+
+    return errors, warnings
+
+
+def _check_kramers_kronig(results) -> dict:
+    """Kramers-Kronig indicator for the diagonal terms of parsed results.
+
+    Uses ``kramers_kronig_error`` from the causality checker (Ogilvie
+    relation with the stated treatment of the finite frequency range).
+    Returns an empty dict when fewer than ``MIN_KK_FREQUENCIES`` are parsed.
+    """
+    import numpy as np
+    from .validators.causality_checker import (
+        MIN_KK_FREQUENCIES,
+        kramers_kronig_error,
+    )
 
     kk_results = {}
 
@@ -400,35 +450,22 @@ def _check_kramers_kronig(results) -> dict:
         return kk_results
 
     frequencies = np.array(sorted(results.added_mass.keys()))
-    if len(frequencies) < 3:
+    if len(frequencies) < MIN_KK_FREQUENCIES:
         return kk_results
 
-    # Check diagonal terms
+    a_all = np.array([results.added_mass[f] for f in frequencies], dtype=float)
+    scale = 0.0
+    if np.all(np.isfinite(a_all)):
+        scale = 1e-6 * max(float(np.ptp(a_all[:, k, k])) for k in range(6))
+
     for i in range(6):
         a_values = np.array([results.added_mass[f][i, i] for f in frequencies])
         b_values = np.array([results.damping[f][i, i] for f in frequencies])
-
-        # Estimate A(infinity)
-        a_inf = a_values[-1]
-
         try:
-            # Integrate B(w)/w
-            integrand = b_values / np.maximum(frequencies, 1e-6)
-            integral = integrate.cumulative_trapezoid(integrand, frequencies, initial=0)
-            kk_estimate = (2 / np.pi) * integral
-
-            # Compare with actual added mass variation
-            a_variation = a_values - a_inf
-
-            # Calculate relative error
-            max_variation = np.max(np.abs(a_variation))
-            if max_variation > 1e-10:
-                error = np.mean(np.abs(kk_estimate - a_variation)) / max_variation
-                kk_results[f"DOF{i+1}-{i+1}"] = float(error)
-            else:
-                kk_results[f"DOF{i+1}-{i+1}"] = 0.0
-
-        except Exception:
+            kk_results[f"DOF{i+1}-{i+1}"] = kramers_kronig_error(
+                frequencies, a_values, b_values, scale
+            )
+        except (KeyError, ValueError, FloatingPointError):
             kk_results[f"DOF{i+1}-{i+1}"] = None
 
     return kk_results

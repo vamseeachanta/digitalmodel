@@ -158,7 +158,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcaflex/parallel_runner.py",
-          "sha256": "0610038357e2493621d27cd8c13d9c6598cf3b8266dc95bba195589e913b28f2"
+          "sha256": "f158e8609d379c8ee5b5747eefdbecca93bbea6f20009184c413dfa143cb9225"
         }
       ],
       "observations": {
@@ -175,7 +175,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/openfoam/runner.py",
-          "sha256": "e9762f9609f2bafca3ed5f117e5f0b4e4deb2248cbd0b84ae82b0caea3467cb5"
+          "sha256": "77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f"
         }
       ],
       "observations": {

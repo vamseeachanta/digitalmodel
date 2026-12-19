@@ -20,6 +20,7 @@ Reference: OrcaWave 11.x YAML format (see docs/domains/orcawave/examples).
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -246,6 +247,22 @@ def _build_inertia_tensor(body_spec: BodySpec) -> list[list[float]]:
 
     if inertia.inertia_tensor is not None:
         t = inertia.inertia_tensor
+        # D2-12: a partial tensor would put zero pitch/yaw inertia into the
+        # solver deck. Diagonal moments are required, finite and positive;
+        # absent products of inertia are taken as zero (principal axes).
+        for key in ("Ixx", "Iyy", "Izz"):
+            value = t.get(key)
+            if value is None or not math.isfinite(float(value)) or float(value) <= 0:
+                raise ValueError(
+                    f"Inertia tensor of body {body_spec.vessel.name!r} needs a "
+                    f"finite positive {key} (kg.m^2); got {value!r}"
+                )
+        for key in ("Ixy", "Ixz", "Iyz"):
+            if key in t and not math.isfinite(float(t[key])):
+                raise ValueError(
+                    f"Inertia tensor of body {body_spec.vessel.name!r} has a "
+                    f"non-finite {key}: {t[key]!r}"
+                )
         # Convert from kg.m^2 to t.m^2
         ixx = inertia_kg_m2_to_t_m2(t.get("Ixx", 0.0))
         iyy = inertia_kg_m2_to_t_m2(t.get("Iyy", 0.0))
