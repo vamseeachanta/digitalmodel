@@ -6,8 +6,9 @@ Pure functions and dataclasses for:
 
 1. **Hydrostatic-table interface**: a draft-indexed table (displacement, KM,
    LCB, LCF, MTC, TPC) supplied by the user (from GHS, a curves-of-form
-   sheet, or a published example) — geometry-based hydrostatics is a later
-   slice.
+   sheet, or a published example), or computed from a closed hull mesh by
+   :mod:`digitalmodel.naval_architecture.heeled_hydrostatics`, which also
+   produces the KN cross curves at free trim (#4925).
 2. **Loading-condition builder**: lightship + tank/cargo weight items ->
    displacement, KG and LCG, with a free-surface correction from per-tank
    free-surface moments (FSM) or rectangular tank dimensions
@@ -45,7 +46,7 @@ positive by the stern.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from digitalmodel.naval_architecture.damage_stability import (
     gz_area_under_curve,
@@ -108,6 +109,14 @@ class HydroRow:
             raise ValueError("hydrostatic row: displacement_t must be > 0")
         if self.km_m <= 0.0:
             raise ValueError("hydrostatic row: km_m must be > 0")
+        for name in ("lcb_m", "lcf_m", "mct_t_m_per_cm", "tpc_t_per_cm"):
+            value = getattr(self, name)
+            if value is not None and not math.isfinite(value):
+                raise ValueError(f"hydrostatic row: {name} must be finite")
+        for name in ("mct_t_m_per_cm", "tpc_t_per_cm"):
+            value = getattr(self, name)
+            if value is not None and value <= 0.0:
+                raise ValueError(f"hydrostatic row: {name} must be > 0")
 
 
 @dataclass(frozen=True)
@@ -208,12 +217,18 @@ def rectangular_fsm_t_m(
     return density_t_m3 * length_m * breadth_m**3 / 12.0
 
 
+#: What a weight item holds, as far as its free surface is concerned.
+ITEM_CONTENTS = ("solid", "pressed_full", "slack")
+
+
 @dataclass(frozen=True)
 class WeightItem:
     """One loading-condition weight item (lightship, tank, cargo, hook load).
 
     ``fsm_t_m`` is the free-surface moment of the item when it is a slack
-    tank (t*m); zero for solid weights and pressed-full/empty tanks.
+    tank (t*m); zero for solid weights and pressed-full tanks. ``contents``
+    (one of :data:`ITEM_CONTENTS`) records why the moment is zero or not. The
+    workflow does not pass a condition whose items leave this unstated.
     """
 
     name: str
@@ -221,6 +236,7 @@ class WeightItem:
     vcg_m: float
     lcg_m: float
     fsm_t_m: float = 0.0
+    contents: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("weight_t", "vcg_m", "lcg_m", "fsm_t_m"):
@@ -230,6 +246,19 @@ class WeightItem:
             raise ValueError(f"weight item '{self.name}': weight_t must be > 0")
         if self.fsm_t_m < 0.0:
             raise ValueError(f"weight item '{self.name}': fsm_t_m must be >= 0")
+        if self.contents is None:
+            return
+        if self.contents not in ITEM_CONTENTS:
+            raise ValueError(
+                f"weight item '{self.name}': contents must be one of "
+                f"{', '.join(ITEM_CONTENTS)}"
+            )
+        if (self.contents == "slack") != (self.fsm_t_m > 0.0):
+            raise ValueError(
+                f"weight item '{self.name}': contents {self.contents} does not "
+                f"match fsm_t_m = {self.fsm_t_m:g}; only a slack tank has a "
+                "free-surface moment"
+            )
 
 
 @dataclass(frozen=True)
@@ -299,6 +328,8 @@ def solve_equilibrium(
     The mean draft from the table is taken as the draft at the LCF
     (standard hydrostatic-table convention).
     """
+    if lbp_m is not None and not (math.isfinite(lbp_m) and lbp_m > 0.0):
+        raise ValueError("lbp_m must be finite and > 0")
     props = table.at_displacement(condition.displacement_t)
     gm_solid = props.km_m - condition.kg_m
     gm_fluid = props.km_m - condition.kg_fluid_m
@@ -312,8 +343,6 @@ def solve_equilibrium(
         )
         trim_m = trim_cm / 100.0
         if lbp_m is not None and props.lcf_m is not None:
-            if lbp_m <= 0.0:
-                raise ValueError("lbp_m must be > 0")
             draft_aft = props.draft_m + trim_m * (props.lcf_m / lbp_m)
             draft_fwd = props.draft_m - trim_m * (1.0 - props.lcf_m / lbp_m)
 
@@ -333,10 +362,18 @@ def solve_equilibrium(
 
 # -- GZ curve -------------------------------------------------------------------
 
+#: Rounding allowance on the righting arm at 0 deg heel [m].
+_UPRIGHT_GZ_TOLERANCE_M = 1e-6
+
 
 @dataclass(frozen=True)
 class GZCurve:
-    """Righting-arm curve; lookups and areas require covered, finite angles."""
+    """Righting-arm curve; lookups and areas require covered, finite angles.
+
+    Heel is positive toward the heeled side, so the arm at 0 deg is zero, or
+    negative for an off-centre weight. A positive arm there is refused: it
+    would put the equilibrium at upright whatever the heeling moment.
+    """
 
     heel_deg: tuple[float, ...]
     gz_m: tuple[float, ...]
@@ -354,6 +391,11 @@ class GZCurve:
             raise ValueError("GZ curve heel angles must be strictly increasing")
         if self.heel_deg[0] != 0.0:
             raise ValueError("GZ curve must start at 0 deg heel")
+        if self.gz_m[0] > _UPRIGHT_GZ_TOLERANCE_M:
+            raise ValueError(
+                f"GZ curve: gz_m[0] = {self.gz_m[0]:g} m, a positive righting arm "
+                "at 0 deg heel; measure heel positive toward the heeled side"
+            )
 
     def gz_at(self, heel_deg: float) -> float:
         self._require_covered_angle(heel_deg)
@@ -466,6 +508,8 @@ def _evaluate(
     comparison: str,
     citation: Citation,
 ) -> CriterionResult:
+    if not math.isfinite(required) or (value is not None and not math.isfinite(value)):
+        raise ValueError(f"criterion '{key}': value and limit must be finite")
     if value is None:
         passed = False
     elif comparison == ">=":
@@ -495,12 +539,21 @@ def _require_supplied_angle(name: str, angle_deg: float | None) -> None:
 # -- IMO IS Code 2008 Part A intact criteria ---------------------------------------
 
 
+_IMO_2008_CITATION = Citation(
+    standard="IMO IS Code 2008 (Res. MSC.267(85))",
+    edition="2008",
+    clause="Part A 2.2.1-2.2.4",
+    note="general intact criteria — verify against the governing edition",
+)
+
+
 @dataclass(frozen=True)
 class ImoIntactCriteria:
     """IMO IS Code 2008 Part A 2.2 intact-criteria thresholds, cited.
 
-    Defaults carry the published IS Code 2008 (Res. MSC.267(85)) values;
-    override values and citations from config for other flag/edition sets.
+    Defaults carry the published IS Code 2008 (Res. MSC.267(85)) values. For
+    another flag or edition, override the values and give their own citation;
+    a changed value under the default citation is refused.
     """
 
     area_0_30_min_m_rad: float = 0.055
@@ -509,16 +562,10 @@ class ImoIntactCriteria:
     gz_30_min_m: float = 0.20
     angle_max_gz_min_deg: float = 25.0
     gm0_min_m: float = 0.15
-    citation: Citation = field(
-        default_factory=lambda: Citation(
-            standard="IMO IS Code 2008 (Res. MSC.267(85))",
-            edition="2008",
-            clause="Part A 2.2.1-2.2.4",
-            note="general intact criteria — verify against the governing edition",
-        )
-    )
+    citation: Citation = _IMO_2008_CITATION
 
     def __post_init__(self) -> None:
+        changed = []
         for name in (
             "area_0_30_min_m_rad",
             "area_0_40_min_m_rad",
@@ -530,6 +577,13 @@ class ImoIntactCriteria:
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0.0:
                 raise ValueError(f"intact criteria: {name} must be finite and > 0")
+            if value != getattr(type(self), name):
+                changed.append(name)
+        if changed and self.citation == _IMO_2008_CITATION:
+            raise ValueError(
+                f"intact criteria: {', '.join(changed)} differ from the cited IMO "
+                "IS Code 2008 values; give the citation they come from"
+            )
 
 
 def imo_intact_criteria(
@@ -631,8 +685,9 @@ class WeatherCriterion:
 
     def __post_init__(self) -> None:
         for name in ("wind_pressure_t_m2", "windage_area_m2", "windage_lever_m"):
-            if getattr(self, name) <= 0.0:
-                raise ValueError(f"weather criterion: {name} must be > 0")
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"weather criterion: {name} must be > 0 and finite")
         if not 0.0 < self.max_heel_deg < 90.0:
             raise ValueError("weather criterion: max_heel_deg must be in (0, 90)")
 
@@ -644,8 +699,8 @@ def weather_criterion_cfr_170_170(
     deck_edge_immersion_deg: float | None = None,
 ) -> CriterionResult:
     """46 CFR 170.170 weather criterion: GM (fluid) >= P*A*H / (W*tan(T))."""
-    if displacement_t <= 0.0:
-        raise ValueError("weather criterion: displacement_t must be > 0")
+    if not math.isfinite(displacement_t) or displacement_t <= 0.0:
+        raise ValueError("weather criterion: displacement_t must be > 0 and finite")
     _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
     heel = weather.max_heel_deg
     if deck_edge_immersion_deg is not None:
@@ -684,9 +739,9 @@ class CraneHeelingCase:
     heeling_moment_t_m: float
 
     def __post_init__(self) -> None:
-        if self.heeling_moment_t_m <= 0.0:
+        if not math.isfinite(self.heeling_moment_t_m) or self.heeling_moment_t_m <= 0.0:
             raise ValueError(
-                f"crane case '{self.name}': heeling_moment_t_m must be > 0"
+                f"crane case '{self.name}': heeling_moment_t_m must be > 0 and finite"
             )
 
     @classmethod
@@ -713,10 +768,11 @@ class LiftingCriteria:
     """46 CFR 173.005-series style lifting criteria — thresholds cited.
 
     ``max_equilibrium_heel_deg``: static heel under the lift must not
-    exceed this angle (and never the deck-edge immersion angle when one
-    is supplied). ``residual_area_ratio_min``: ratio of the residual
+    exceed this angle, nor the deck-edge immersion or downflooding angle
+    when supplied. ``residual_area_ratio_min``: ratio of the residual
     righting energy (area between GZ and the heeling arm from the
-    equilibrium heel to the residual-range limit) to the heeling energy
+    equilibrium heel to the residual-range limit, or to the first loss of
+    net righting arm if that is sooner) to the heeling energy
     (area under the heeling arm to the equilibrium heel).
     """
 
@@ -809,19 +865,27 @@ def lifting_check(
 ) -> LiftingResult:
     """Evaluate a crane-heel load case against the cited lifting criteria.
 
-    The residual range runs from the equilibrium heel to the least of the
-    configured limit, the downflooding angle and the tabulated GZ range.
+    The equilibrium heel must not exceed the criterion, the deck-edge or the
+    downflooding angle. The residual range runs from the equilibrium heel to
+    the least of the configured limit, the downflooding angle, the tabulated GZ
+    range and the first angle where the net righting arm is lost.
     """
-    if displacement_t <= 0.0:
-        raise ValueError("lifting check: displacement_t must be > 0")
+    if not math.isfinite(displacement_t) or displacement_t <= 0.0:
+        raise ValueError("lifting check: displacement_t must be > 0 and finite")
     _require_supplied_angle("downflooding_angle_deg", downflooding_angle_deg)
     _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
     eq = equilibrium_heel_deg(curve, case, displacement_t)
     cite = criteria.citation
 
-    heel_limit = criteria.max_equilibrium_heel_deg
-    if deck_edge_immersion_deg is not None:
-        heel_limit = min(heel_limit, deck_edge_immersion_deg)
+    heel_limit = min(
+        angle
+        for angle in (
+            criteria.max_equilibrium_heel_deg,
+            deck_edge_immersion_deg,
+            downflooding_angle_deg,
+        )
+        if angle is not None
+    )
 
     results = [
         _evaluate(
@@ -849,20 +913,29 @@ def lifting_check(
                 ),
             )
             if residual_to > eq:
+                lost_at = _first_down_crossing(
+                    lambda phi: curve.gz_at(phi)
+                    - case.heeling_arm_m(displacement_t, phi),
+                    eq,
+                    residual_to,
+                    knots=curve.heel_deg,
+                )
+                if lost_at is not None:
+                    residual_to = lost_at
                 residual_area = _net_area_m_rad(
                     curve, case, displacement_t, eq, residual_to
                 )
                 heeling_area = _arm_area_m_rad(case, displacement_t, 0.0, eq)
-                ratio = (
-                    residual_area / heeling_area if heeling_area > 0.0 else math.inf
-                )
+                # No heeling energy means no defined ratio: it stays None and fails.
+                ratio = residual_area / heeling_area if heeling_area > 0.0 else None
             else:
                 residual_area, heeling_area, ratio = 0.0, None, 0.0
         results.append(
             _evaluate(
                 "lifting_residual_area_ratio",
-                "Residual righting energy / heeling energy ratio",
-                None if ratio is None else (ratio if ratio != math.inf else 1e9),
+                "Residual righting energy / heeling energy ratio"
+                + ("" if ratio is not None else " (not defined)"),
+                ratio,
                 criteria.residual_area_ratio_min,
                 "-",
                 ">=",
@@ -881,6 +954,35 @@ def lifting_check(
         residual_area_ratio=ratio,
         criteria=tuple(results),
     )
+
+
+def _first_down_crossing(
+    net, from_deg: float, to_deg: float, steps: int = 2000,
+    knots: tuple[float, ...] = (),
+) -> float | None:
+    """First heel after ``from_deg`` where the net arm drops below 0.
+
+    ``knots`` adds the table angles to the search, so a dip narrower than one
+    step is found.
+    """
+    start = from_deg + 1e-4  # bracket width of the equilibrium search
+    points = {from_deg + (to_deg - from_deg) * i / steps for i in range(1, steps)}
+    points.update(phi for phi in knots if start < phi < to_deg)
+    prev = from_deg
+    for phi in [*sorted(points), to_deg]:
+        if net(phi) < 0.0:
+            lo, hi = prev, phi  # net >= 0 at lo, < 0 at hi
+            for _ in range(60):
+                if hi - lo < 1e-4:
+                    break
+                mid = 0.5 * (lo + hi)
+                if net(mid) < 0.0:
+                    hi = mid
+                else:
+                    lo = mid
+            return 0.5 * (lo + hi)
+        prev = phi
+    return None
 
 
 def _net_area_m_rad(
@@ -944,6 +1046,7 @@ def max_kg_screening(
     downflooding_angle_deg: float | None = None,
     deck_edge_immersion_deg: float | None = None,
     tolerance_m: float = 1e-4,
+    include_imo: bool = True,
 ) -> list[KgLimit]:
     """Limiting fluid KG per criterion at one displacement (KG-limit row).
 
@@ -952,6 +1055,8 @@ def max_kg_screening(
     rising KG for the intact set screened here). ``kg_limit_m`` is None
     when the criterion fails even at KG = 0; ``limited_by_km`` marks
     criteria that still pass at KG = KM (not limiting below KM).
+    ``include_imo=False`` leaves out the IMO intact set, to match a screen
+    that does not apply it.
     """
     if km_m <= 0.0:
         raise ValueError("max KG screening: km_m must be > 0")
@@ -960,8 +1065,10 @@ def max_kg_screening(
 
     def criteria_at(kg: float) -> list[CriterionResult]:
         curve = gz_from_kn(heel_deg, kn_m, kg)
-        results = imo_intact_criteria(
-            curve, km_m - kg, imo, downflooding_angle_deg
+        results = (
+            imo_intact_criteria(curve, km_m - kg, imo, downflooding_angle_deg)
+            if include_imo
+            else []
         )
         if weather is not None:
             results.append(
@@ -983,6 +1090,8 @@ def max_kg_screening(
         return results
 
     base = criteria_at(0.0)
+    if not base:
+        raise ValueError("max KG screening: no criteria to limit the KG")
     limits: list[KgLimit] = []
     for idx, criterion in enumerate(base):
         if not criterion.passed:

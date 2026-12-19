@@ -119,7 +119,7 @@
           "checks": {
             "collapse": 40.248686,
             "combined_loading": 30.754708,
-            "pressure_containment": 2.164176,
+            "pressure_containment": 2.484559,
             "propagation_buckling": 115.716031
           },
           "code_label": "DNV-ST-F101"
@@ -146,7 +146,7 @@
           "checks": {
             "collapse": 9.863592,
             "combined_loading": 7.536939,
-            "pressure_containment": 1.339619,
+            "pressure_containment": 1.457233,
             "propagation_buckling": 35.370916
           },
           "code_label": "DNV-ST-F101"
@@ -173,7 +173,7 @@
           "checks": {
             "collapse": 5.589319,
             "combined_loading": 4.270894,
-            "pressure_containment": 1.101493,
+            "pressure_containment": 1.180316,
             "propagation_buckling": 21.855173
           },
           "code_label": "DNV-ST-F101"
@@ -200,7 +200,7 @@
           "checks": {
             "collapse": 4.546691,
             "combined_loading": 3.474204,
-            "pressure_containment": 1.025407,
+            "pressure_containment": 1.093571,
             "propagation_buckling": 18.334136
           },
           "code_label": "DNV-ST-F101"
@@ -225,7 +225,7 @@
           "checks": {
             "collapse": 4.001098,
             "combined_loading": 3.057307,
-            "pressure_containment": 0.98081,
+            "pressure_containment": 1.043107,
             "propagation_buckling": 16.440503
           },
           "code_label": "DNV-ST-F101"
@@ -252,7 +252,7 @@
           "checks": {
             "collapse": 3.714599,
             "combined_loading": 2.838389,
-            "pressure_containment": 0.955729,
+            "pressure_containment": 1.01485,
             "propagation_buckling": 15.429519
           },
           "code_label": "DNV-ST-F101"
@@ -277,7 +277,7 @@
           "checks": {
             "collapse": 3.076704,
             "combined_loading": 2.350962,
-            "pressure_containment": 0.894761,
+            "pressure_containment": 0.946526,
             "propagation_buckling": 13.130479
           },
           "code_label": "DNV-ST-F101"
@@ -302,7 +302,7 @@
           "checks": {
             "collapse": 2.579609,
             "combined_loading": 1.971123,
-            "pressure_containment": 0.840965,
+            "pressure_containment": 0.886668,
             "propagation_buckling": 11.283874
           },
           "code_label": "DNV-ST-F101"
@@ -327,7 +327,7 @@
           "checks": {
             "collapse": 2.186677,
             "combined_loading": 1.670877,
-            "pressure_containment": 0.793147,
+            "pressure_containment": 0.833792,
             "propagation_buckling": 9.781361
           },
           "code_label": "DNV-ST-F101"
@@ -352,7 +352,7 @@
           "checks": {
             "collapse": 1.872207,
             "combined_loading": 1.430585,
-            "pressure_containment": 0.750362,
+            "pressure_containment": 0.786746,
             "propagation_buckling": 8.544694
           },
           "code_label": "DNV-ST-F101"
@@ -377,7 +377,7 @@
           "checks": {
             "collapse": 1.764082,
             "combined_loading": 1.347965,
-            "pressure_containment": 0.734483,
+            "pressure_containment": 0.769348,
             "propagation_buckling": 8.111034
           },
           "code_label": "DNV-ST-F101"
@@ -404,7 +404,7 @@
           "checks": {
             "collapse": 1.617812,
             "combined_loading": 1.236198,
-            "pressure_containment": 0.711856,
+            "pressure_containment": 0.744615,
             "propagation_buckling": 7.516325
           },
           "code_label": "DNV-ST-F101"
@@ -429,7 +429,7 @@
           "checks": {
             "collapse": 1.410117,
             "combined_loading": 1.077494,
-            "pressure_containment": 0.677017,
+            "pressure_containment": 0.706667,
             "propagation_buckling": 6.653226
           },
           "code_label": "DNV-ST-F101"
@@ -454,7 +454,7 @@
           "checks": {
             "collapse": 1.239244,
             "combined_loading": 0.946927,
-            "pressure_containment": 0.645345,
+            "pressure_containment": 0.672309,
             "propagation_buckling": 5.922756
           },
           "code_label": "DNV-ST-F101"
@@ -479,7 +479,7 @@
           "checks": {
             "collapse": 1.158201,
             "combined_loading": 0.885001,
-            "pressure_containment": 0.629123,
+            "pressure_containment": 0.654762,
             "propagation_buckling": 5.568192
           },
           "code_label": "DNV-ST-F101"
@@ -506,7 +506,7 @@
           "checks": {
             "collapse": 1.097801,
             "combined_loading": 0.838848,
-            "pressure_containment": 0.616427,
+            "pressure_containment": 0.641054,
             "propagation_buckling": 5.299818
           },
           "code_label": "DNV-ST-F101"
@@ -531,7 +531,7 @@
           "checks": {
             "collapse": 0.980189,
             "combined_loading": 0.748979,
-            "pressure_containment": 0.589919,
+            "pressure_containment": 0.6125,
             "propagation_buckling": 4.764885
           },
           "code_label": "DNV-ST-F101"
@@ -556,7 +556,7 @@
           "checks": {
             "collapse": 0.88211,
             "combined_loading": 0.674036,
-            "pressure_containment": 0.565532,
+            "pressure_containment": 0.586311,
             "propagation_buckling": 4.302595
           },
           "code_label": "DNV-ST-F101"
@@ -581,7 +581,7 @@
           "checks": {
             "collapse": 0.800209,
             "combined_loading": 0.611453,
-            "pressure_containment": 0.54302,
+            "pressure_containment": 0.562206,
             "propagation_buckling": 3.900741
           },
           "code_label": "DNV-ST-F101"
@@ -606,7 +606,7 @@
           "checks": {
             "collapse": 0.731798,
             "combined_loading": 0.559179,
-            "pressure_containment": 0.522176,
+            "pressure_containment": 0.539945,
             "propagation_buckling": 3.549532
           },
           "code_label": "DNV-ST-F101"
@@ -631,7 +631,7 @@
           "checks": {
             "collapse": 0.674649,
             "combined_loading": 0.515511,
-            "pressure_containment": 0.502821,
+            "pressure_containment": 0.519324,
             "propagation_buckling": 3.241048
           },
           "code_label": "DNV-ST-F101"
@@ -656,7 +656,7 @@
           "checks": {
             "collapse": 0.629046,
             "combined_loading": 0.480665,
-            "pressure_containment": 0.485673,
+            "pressure_containment": 0.501094,
             "propagation_buckling": 2.981667
           },
           "code_label": "DNV-ST-F101"
@@ -683,7 +683,7 @@
           "checks": {
             "collapse": 0.626852,
             "combined_loading": 0.478988,
-            "pressure_containment": 0.484801,
+            "pressure_containment": 0.500169,
             "propagation_buckling": 2.968831
           },
           "code_label": "DNV-ST-F101"
@@ -708,7 +708,7 @@
           "checks": {
             "collapse": 0.586731,
             "combined_loading": 0.448331,
-            "pressure_containment": 0.467982,
+            "pressure_containment": 0.482328,
             "propagation_buckling": 2.727579
           },
           "code_label": "DNV-ST-F101"
@@ -733,7 +733,7 @@
           "checks": {
             "collapse": 0.552824,
             "combined_loading": 0.422423,
-            "pressure_containment": 0.452249,
+            "pressure_containment": 0.465671,
             "propagation_buckling": 2.512906
           },
           "code_label": "DNV-ST-F101"
@@ -758,7 +758,7 @@
           "checks": {
             "collapse": 0.523891,
             "combined_loading": 0.400314,
-            "pressure_containment": 0.437498,
+            "pressure_containment": 0.450083,
             "propagation_buckling": 2.321163
           },
           "code_label": "DNV-ST-F101"
@@ -783,7 +783,7 @@
           "checks": {
             "collapse": 0.498911,
             "combined_loading": 0.381226,
-            "pressure_containment": 0.423642,
+            "pressure_containment": 0.435466,
             "propagation_buckling": 2.149293
           },
           "code_label": "DNV-ST-F101"
@@ -808,7 +808,7 @@
           "checks": {
             "collapse": 0.477076,
             "combined_loading": 0.364542,
-            "pressure_containment": 0.4106,
+            "pressure_containment": 0.421731,
             "propagation_buckling": 1.994726
           },
           "code_label": "DNV-ST-F101"
@@ -833,7 +833,7 @@
           "checks": {
             "collapse": 0.457759,
             "combined_loading": 0.349781,
-            "pressure_containment": 0.398304,
+            "pressure_containment": 0.4088,
             "propagation_buckling": 1.855284
           },
           "code_label": "DNV-ST-F101"
@@ -858,7 +858,7 @@
           "checks": {
             "collapse": 0.440478,
             "combined_loading": 0.336577,
-            "pressure_containment": 0.386691,
+            "pressure_containment": 0.396605,
             "propagation_buckling": 1.729117
           },
           "code_label": "DNV-ST-F101"
@@ -883,7 +883,7 @@
           "checks": {
             "collapse": 0.426721,
             "combined_loading": 0.326065,
-            "pressure_containment": 0.377036,
+            "pressure_containment": 0.386478,
             "propagation_buckling": 1.62825
           },
           "code_label": "DNV-ST-F101"
@@ -910,7 +910,7 @@
           "checks": {
             "collapse": 0.424866,
             "combined_loading": 0.324647,
-            "pressure_containment": 0.375706,
+            "pressure_containment": 0.385085,
             "propagation_buckling": 1.614642
           },
           "code_label": "DNV-ST-F101"
@@ -935,7 +935,7 @@
           "checks": {
             "collapse": 0.41064,
             "combined_loading": 0.313777,
-            "pressure_containment": 0.365299,
+            "pressure_containment": 0.374185,
             "propagation_buckling": 1.510503
           },
           "code_label": "DNV-ST-F101"
@@ -960,7 +960,7 @@
           "checks": {
             "collapse": 0.397583,
             "combined_loading": 0.3038,
-            "pressure_containment": 0.355425,
+            "pressure_containment": 0.363857,
             "propagation_buckling": 1.41553
           },
           "code_label": "DNV-ST-F101"
@@ -985,7 +985,7 @@
           "checks": {
             "collapse": 0.385523,
             "combined_loading": 0.294585,
-            "pressure_containment": 0.346046,
+            "pressure_containment": 0.354056,
             "propagation_buckling": 1.328711
           },
           "code_label": "DNV-ST-F101"
@@ -1010,7 +1010,7 @@
           "checks": {
             "collapse": 0.374325,
             "combined_loading": 0.286028,
-            "pressure_containment": 0.337124,
+            "pressure_containment": 0.344744,
             "propagation_buckling": 1.249168
           },
           "code_label": "DNV-ST-F101"
@@ -1035,7 +1035,7 @@
           "checks": {
             "collapse": 0.363878,
             "combined_loading": 0.278045,
-            "pressure_containment": 0.328626,
+            "pressure_containment": 0.335884,
             "propagation_buckling": 1.176135
           },
           "code_label": "DNV-ST-F101"
@@ -1060,7 +1060,7 @@
           "checks": {
             "collapse": 0.354095,
             "combined_loading": 0.27057,
-            "pressure_containment": 0.320524,
+            "pressure_containment": 0.327445,
             "propagation_buckling": 1.108943
           },
           "code_label": "DNV-ST-F101"
@@ -1085,7 +1085,7 @@
           "checks": {
             "collapse": 0.344901,
             "combined_loading": 0.263545,
-            "pressure_containment": 0.31279,
+            "pressure_containment": 0.319397,
             "propagation_buckling": 1.047005
           },
           "code_label": "DNV-ST-F101"
@@ -1110,7 +1110,7 @@
           "checks": {
             "collapse": 0.337928,
             "combined_loading": 0.258217,
-            "pressure_containment": 0.306852,
+            "pressure_containment": 0.313223,
             "propagation_buckling": 1.000888
           },
           "code_label": "DNV-ST-F101"
@@ -1137,7 +1137,7 @@
           "checks": {
             "collapse": 0.336235,
             "combined_loading": 0.256923,
-            "pressure_containment": 0.3054,
+            "pressure_containment": 0.311714,
             "propagation_buckling": 0.989804
           },
           "code_label": "DNV-ST-F101"
@@ -1162,7 +1162,7 @@
           "checks": {
             "collapse": 0.328045,
             "combined_loading": 0.250665,
-            "pressure_containment": 0.298331,
+            "pressure_containment": 0.304371,
             "propagation_buckling": 0.936884
           },
           "code_label": "DNV-ST-F101"
@@ -1187,7 +1187,7 @@
           "checks": {
             "collapse": 0.320286,
             "combined_loading": 0.244736,
-            "pressure_containment": 0.291563,
+            "pressure_containment": 0.297347,
             "propagation_buckling": 0.887842
           },
           "code_label": "DNV-ST-F101"
@@ -1212,7 +1212,7 @@
           "checks": {
             "collapse": 0.312921,
             "combined_loading": 0.239109,
-            "pressure_containment": 0.285077,
+            "pressure_containment": 0.29062,
             "propagation_buckling": 0.842321
           },
           "code_label": "DNV-ST-F101"
@@ -1237,7 +1237,7 @@
           "checks": {
             "collapse": 0.305917,
             "combined_loading": 0.233756,
-            "pressure_containment": 0.278856,
+            "pressure_containment": 0.284173,
             "propagation_buckling": 0.800001
           },
           "code_label": "DNV-ST-F101"
@@ -1262,7 +1262,7 @@
           "checks": {
             "collapse": 0.299243,
             "combined_loading": 0.228657,
-            "pressure_containment": 0.272884,
+            "pressure_containment": 0.277988,
             "propagation_buckling": 0.760599
           },
           "code_label": "DNV-ST-F101"
@@ -1287,7 +1287,7 @@
           "checks": {
             "collapse": 0.292876,
             "combined_loading": 0.223791,
-            "pressure_containment": 0.267145,
+            "pressure_containment": 0.27205,
             "propagation_buckling": 0.723861
           },
           "code_label": "DNV-ST-F101"
@@ -1312,7 +1312,7 @@
           "checks": {
             "collapse": 0.291945,
             "combined_loading": 0.22308,
-            "pressure_containment": 0.266304,
+            "pressure_containment": 0.27118,
             "propagation_buckling": 0.718566
           },
           "code_label": "DNV-ST-F101"
@@ -1339,7 +1339,7 @@
           "checks": {
             "collapse": 0.286791,
             "combined_loading": 0.219142,
-            "pressure_containment": 0.261628,
+            "pressure_containment": 0.266344,
             "propagation_buckling": 0.68956
           },
           "code_label": "DNV-ST-F101"
@@ -1364,7 +1364,7 @@
           "checks": {
             "collapse": 0.280968,
             "combined_loading": 0.214693,
-            "pressure_containment": 0.256319,
+            "pressure_containment": 0.260857,
             "propagation_buckling": 0.657493
           },
           "code_label": "DNV-ST-F101"
@@ -1389,7 +1389,7 @@
           "checks": {
             "collapse": 0.275391,
             "combined_loading": 0.210431,
-            "pressure_containment": 0.251206,
+            "pressure_containment": 0.255577,
             "propagation_buckling": 0.627475
           },
           "code_label": "DNV-ST-F101"
@@ -1414,7 +1414,7 @@
           "checks": {
             "collapse": 0.270041,
             "combined_loading": 0.206343,
-            "pressure_containment": 0.246279,
+            "pressure_containment": 0.250491,
             "propagation_buckling": 0.599341
           },
           "code_label": "DNV-ST-F101"
@@ -1439,7 +1439,7 @@
           "checks": {
             "collapse": 0.264905,
             "combined_loading": 0.202419,
-            "pressure_containment": 0.241529,
+            "pressure_containment": 0.24559,
             "propagation_buckling": 0.572942
           },
           "code_label": "DNV-ST-F101"
@@ -1464,7 +1464,7 @@
           "checks": {
             "collapse": 0.259969,
             "combined_loading": 0.198647,
-            "pressure_containment": 0.236944,
+            "pressure_containment": 0.240864,
             "propagation_buckling": 0.548142
           },
           "code_label": "DNV-ST-F101"
@@ -1489,7 +1489,7 @@
           "checks": {
             "collapse": 0.255221,
             "combined_loading": 0.195019,
-            "pressure_containment": 0.232518,
+            "pressure_containment": 0.236303,
             "propagation_buckling": 0.52482
           },
           "code_label": "DNV-ST-F101"
@@ -1514,7 +1514,7 @@
           "checks": {
             "collapse": 0.250649,
             "combined_loading": 0.191525,
-            "pressure_containment": 0.228242,
+            "pressure_containment": 0.231899,
             "propagation_buckling": 0.502864
           },
           "code_label": "DNV-ST-F101"
@@ -1539,7 +1539,7 @@
           "checks": {
             "collapse": 0.246244,
             "combined_loading": 0.188159,
-            "pressure_containment": 0.224109,
+            "pressure_containment": 0.227643,
             "propagation_buckling": 0.482172
           },
           "code_label": "DNV-ST-F101"
@@ -1564,7 +1564,7 @@
           "checks": {
             "collapse": 0.243465,
             "combined_loading": 0.186036,
-            "pressure_containment": 0.221495,
+            "pressure_containment": 0.224954,
             "propagation_buckling": 0.469357
           },
           "code_label": "DNV-ST-F101"
@@ -1591,7 +1591,7 @@
           "checks": {
             "collapse": 0.241996,
             "combined_loading": 0.184913,
-            "pressure_containment": 0.220111,
+            "pressure_containment": 0.22353,
             "propagation_buckling": 0.462654
           },
           "code_label": "DNV-ST-F101"
@@ -1616,7 +1616,7 @@
           "checks": {
             "collapse": 0.237896,
             "combined_loading": 0.18178,
-            "pressure_containment": 0.216242,
+            "pressure_containment": 0.219551,
             "propagation_buckling": 0.444223
           },
           "code_label": "DNV-ST-F101"
@@ -1641,7 +1641,7 @@
           "checks": {
             "collapse": 0.233936,
             "combined_loading": 0.178755,
-            "pressure_containment": 0.212496,
+            "pressure_containment": 0.2157,
             "propagation_buckling": 0.426805
           },
           "code_label": "DNV-ST-F101"
@@ -1666,7 +1666,7 @@
           "checks": {
             "collapse": 0.23011,
             "combined_loading": 0.175831,
-            "pressure_containment": 0.208867,
+            "pressure_containment": 0.211971,
             "propagation_buckling": 0.410327
           },
           "code_label": "DNV-ST-F101"

@@ -254,19 +254,24 @@ class OrcaflexModelComponents:
                 ]["Wave"]["WaveTrains"][0]["WaveType"]
                 == "Dean Stream"
             ):
+                train = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
+                    self.loading_index
+                ]["Wave"]["WaveTrains"][0]
                 model.update({"SimulationTimeOrigin": 0})
                 model.update(
                     {
                         "WaveTrains": [
                             {
-                                "Name": "Wave1",
+                                "Name": train.get("Name", "Wave1"),
                                 "WaveType": "Dean Stream",
-                                "WaveDirection": 180,
-                                "WaveHeight": 7,
-                                "WavePeriod": 8,
-                                "WaveOrigin": [0, 0],
-                                "WaveTimeOrigin": 0,
-                                "WaveStreamFunctionOrder": 5,
+                                "WaveDirection": train["WaveDirection"],
+                                "WaveHeight": train["WaveHeight"],
+                                "WavePeriod": train["WavePeriod"],
+                                "WaveOrigin": train.get("WaveOrigin", [0, 0]),
+                                "WaveTimeOrigin": train.get("WaveTimeOrigin", 0),
+                                "WaveStreamFunctionOrder": train.get(
+                                    "WaveStreamFunctionOrder", 5
+                                ),
                             }
                         ]
                     }
@@ -861,6 +866,11 @@ class OrcaflexModelComponents:
             "No.of Tensioners"
         ].iloc[0]
         if type == "tensioner":
+            if self.riser_model.no_of_tensioners != 6:
+                raise NotImplementedError(
+                    "Hang-off positions are defined for 6 tensioners only, got "
+                    f"{self.riser_model.no_of_tensioners}"
+                )
             if self.riser_model.no_of_tensioners == 6:
                 self.tensioner_vessel_hang_off_locations.append(
                     [

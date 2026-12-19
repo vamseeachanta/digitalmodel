@@ -13,9 +13,89 @@ Reference: BS 7910:2019, Section 8 — Assessment of flaws by fracture mechanics
 """
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+
+#: 1 MPa*sqrt(m) in N/mm^1.5.
+N_MM15_PER_MPA_SQRT_M = math.sqrt(1000.0)
+
+
+@dataclass(frozen=True)
+class Bs7910Law:
+    """Fatigue crack growth law ``da/dN = A dK^m`` with one or two stages.
+
+    Constants are in the BS 7910 units (mm/cycle, N/mm^1.5). ``stages`` holds
+    (A, m) per stage, lower stage first. Growth below the threshold is not
+    covered: no threshold is applied.
+    """
+
+    stages: tuple
+    level: str
+    r_range: str
+    environment: str
+    source: str
+
+    @property
+    def transition_dk(self):
+        """Intersection of the two stages (N/mm^1.5), or None for one stage."""
+        if len(self.stages) == 1:
+            return None
+        (a1, m1), (a2, m2) = self.stages
+        return (a2 / a1) ** (1.0 / (m1 - m2))
+
+    def rate(self, delta_k):
+        """Growth rate (m/cycle) at ``delta_k`` (MPa*sqrt(m))."""
+        dk = np.asarray(delta_k, dtype=float) * N_MM15_PER_MPA_SQRT_M
+        if np.any(~np.isfinite(dk)) or np.any(dk <= 0):
+            raise ValueError("delta_k must be positive and finite")
+        a, m = self.stages[0]
+        rate = a * dk**m
+        if len(self.stages) == 2:
+            a2, m2 = self.stages[1]
+            rate = np.where(dk > self.transition_dk, a2 * dk**m2, rate)
+        rate = rate * 1e-3
+        return float(rate) if rate.ndim == 0 else rate
+
+    def paris_constants(self):
+        """(C, m) in m/cycle and MPa*sqrt(m), as :func:`paris_law_life` takes.
+
+        Single-stage laws only.
+        """
+        if len(self.stages) != 1:
+            raise ValueError("a two-stage law has no single pair of Paris constants")
+        a, m = self.stages[0]
+        return a * 1e-3 * N_MM15_PER_MPA_SQRT_M**m, m
+
+
+_DEVINE = (
+    "BS 7910 as quoted by Devine et al. (2026), Fatigue Fract Eng Mater Struct, "
+    "https://strathprints.strath.ac.uk/97396/"
+)
+_TWI = (
+    "BS 7910 as quoted by Johnston (TWI), Fatigue crack growth rate of modern "
+    "grade S355 steel, Table 1"
+)
+
+#: BS 7910 steel laws whose constants were checked against an open publication.
+#: The standard itself was not consulted; its other rows are not included.
+BS7910_LAWS = {
+    "air_simplified_upper": Bs7910Law(
+        ((5.21e-13, 3.0),), "mean + 2 SD", "R < 0.5", "air", _DEVINE + " Table 3"
+    ),
+    "air_two_stage_upper": Bs7910Law(
+        ((4.37e-26, 8.16), (6.77e-13, 2.88)),
+        "mean + 2 SD", "R < 0.5", "air", _DEVINE + " Table 4",
+    ),
+    "air_two_stage_mean_high_r": Bs7910Law(
+        ((4.80e-18, 5.10), (5.86e-13, 2.88)), "mean", "R >= 0.5", "air", _TWI
+    ),
+    "seawater_free_corrosion_mean_high_r": Bs7910Law(
+        ((5.37e-14, 3.42), (5.67e-7, 1.11)),
+        "mean", "R >= 0.5", "seawater, free corrosion", _TWI,
+    ),
+}
 
 
 def stress_intensity_factor(stress_range, crack_size, geometry="through_thickness", Y=1.12):

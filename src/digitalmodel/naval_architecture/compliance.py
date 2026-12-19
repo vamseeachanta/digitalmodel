@@ -8,6 +8,10 @@ from numbers import Real
 from digitalmodel.naval_architecture.damage_stability import (
     check_imo_intact_stability,
 )
+from digitalmodel.naval_architecture.imo_weather_criterion import (
+    imo_weather_criterion,
+    not_evaluated as weather_not_evaluated,
+)
 
 _FREEBOARD_COEFF = 0.025  # ICLL 1966 simplified Type B
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
@@ -75,7 +79,7 @@ def _evaluated(name, code, passed, **values) -> dict:
 
 
 def check_imo_intact(angles_deg, gz_m, gm_m) -> dict:
-    """Screen the six Part A 2.2 criteria; the weather criterion is excluded."""
+    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``."""
     invalid = _validate_inputs(_IMO_INTACT_NAME, "IMO-IS-2008",
                                angles_deg=angles_deg, gz_m=gz_m, gm_m=gm_m)
     if invalid is not None:
@@ -83,6 +87,34 @@ def check_imo_intact(angles_deg, gz_m, gm_m) -> dict:
     r = check_imo_intact_stability(angles_deg, gz_m, gm_m)
     return _evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["overall_pass"],
                       details=r["criteria"])
+
+
+_WEATHER_KEYS = (
+    "windage_area_m2", "windage_lever_m", "kg_m", "deck_edge_immersion_deg",
+    "downflooding_angle_deg", "bilge", "bilge_keel_area_m2", "roll_period_s",
+    "wind_pressure_pa", "wind_pressure_basis",
+)
+
+
+def check_imo_weather(angles_deg, gz_m, gm_m, lwl_m, beam_m, draft_m,
+                      displacement_tonnes, cb, weather) -> dict:
+    """IMO IS Code 2008 Part A 2.3 severe wind and rolling criterion.
+
+    ``weather`` holds the windage and roll inputs (``_WEATHER_KEYS``); the hull
+    and GZ inputs are shared with the other checks. Missing data is
+    NOT_EVALUATED (see ``imo_weather_criterion``).
+    """
+    if not isinstance(weather, dict):
+        return weather_not_evaluated("Missing or invalid inputs: imo_weather")
+    unknown = sorted(set(weather) - set(_WEATHER_KEYS))
+    if unknown:
+        return weather_not_evaluated("Unknown imo_weather keys: " + ", ".join(unknown))
+    inputs = {key: weather.get(key) for key in _WEATHER_KEYS}
+    inputs["wind_pressure_pa"] = weather.get("wind_pressure_pa", 504.0)
+    return imo_weather_criterion(
+        heel_deg=angles_deg, gz_m=gz_m, gm_m=gm_m, lwl_m=lwl_m, beam_m=beam_m,
+        draft_m=draft_m, displacement_t=displacement_tonnes,
+        block_coefficient=cb, **inputs)
 
 
 def check_min_freeboard(freeboard_m: float, lwl_m: float) -> dict:
@@ -193,12 +225,15 @@ def run_compliance_checks(vessel: dict) -> dict:
     is true only when every intended check was evaluated and passed. ``failed``
     excludes unevaluated checks, counted separately as ``not_evaluated``.
 
-    IMO stability covers Part A 2.2 only, excluding the Part A 2.3 weather
-    criterion. These are legacy preliminary screens; their approximate rule coefficients
+    IMO stability covers Part A 2.2 and the Part A 2.3 weather criterion; the
+    weather inputs are read from ``vessel["imo_weather"]``. These are legacy preliminary screens; their approximate rule coefficients
     are unchanged and do not establish class or statutory compliance.
     """
     specifications = (
         (check_imo_intact, ("angles_deg", "gz_m", "gm_m")),
+        (check_imo_weather, ("angles_deg", "gz_m", "gm_m", "lwl_m", "beam_m",
+                             "draft_m", "displacement_tonnes", "cb",
+                             "imo_weather")),
         (check_min_freeboard, ("freeboard_m", "lwl_m")),
         (check_beam_draft_ratio, ("beam_m", "draft_m")),
         (check_length_beam_ratio, ("lwl_m", "beam_m")),
@@ -221,7 +256,7 @@ def run_compliance_checks(vessel: dict) -> dict:
     else:
         status = "PASS"
     return {
-        "name": "Preliminary compliance screens (IMO Part A 2.2 only)",
+        "name": "Preliminary compliance screens (IMO Part A 2.2 and 2.3)",
         "overall_pass": status == "PASS",
         "status": status,
         "checks": checks,

@@ -173,8 +173,10 @@ class FileSizeOptimizer:
             logger.info(f"Thread optimization: {reason}")
             return (optimal, reason)
         
-        # Analyze files
-        stats = self.analyze_files(file_paths)
+        # Small YML inputs in a mixed list must not pull the median size down
+        stats = self.analyze_files(
+            [f for f in file_paths if not str(f).lower().endswith('.yml')]
+        )
         
         if stats['count'] == 0:
             return (min_allowed, "No valid files found - using minimum threads")

@@ -1,0 +1,328 @@
+{
+ "forced_coarse": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "forced",
+   "grid": "coarse",
+   "transient": true,
+   "end": 110,
+   "dt": 0.015,
+   "averaged_from": 60,
+   "cells_around": 128,
+   "radial_cells": 32,
+   "refinement": 2,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 330.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 9984,
+    "water": 3072,
+    "copper": 512
+   },
+   "cells_total": 13568,
+   "steps": 7333,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.0,
+    "blockMesh 1": 0.8,
+    "blockMesh 2": 0.7,
+    "solver": 1491.1
+   },
+   "us_per_cell_step": 14.987,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "forced_fine": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "forced",
+   "grid": "fine",
+   "transient": true,
+   "end": 85.0,
+   "dt": 0.006666666666666666,
+   "averaged_from": 45.0,
+   "cells_around": 288,
+   "radial_cells": 72,
+   "refinement": 4.5,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 330.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 3,
+   "partition": "hierarchical",
+   "partition_md5": "0e55aebe6d508c8b01d09bc6c4bde264",
+   "cells": {
+    "air": 50544,
+    "water": 15552,
+    "copper": 2592
+   },
+   "cells_total": 68688,
+   "steps": 12750,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.8,
+    "blockMesh 1": 0.9,
+    "blockMesh 2": 0.5,
+    "decomposePar": 1.5,
+    "solver": 4828.1
+   },
+   "us_per_cell_step": 5.513,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "forced_medium": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "forced",
+   "grid": "medium",
+   "transient": true,
+   "end": 110,
+   "dt": 0.01,
+   "averaged_from": 60,
+   "cells_around": 192,
+   "radial_cells": 48,
+   "refinement": 3,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 330.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 22464,
+    "water": 6912,
+    "copper": 1152
+   },
+   "cells_total": 30528,
+   "steps": 11000,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.2,
+    "blockMesh 1": 0.9,
+    "blockMesh 2": 0.8,
+    "solver": 4049.5
+   },
+   "us_per_cell_step": 12.059,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "forced_published": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "forced",
+   "grid": "published",
+   "transient": true,
+   "end": 110,
+   "dt": 0.01,
+   "averaged_from": 60,
+   "cells_around": 139,
+   "radial_cells": null,
+   "refinement": null,
+   "convection": "first-order upwind",
+   "T_water_K": 330.0,
+   "T_air_K": 300.0,
+   "source": "Zenodo 7635861, CC BY 4.0"
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 32020,
+    "water": 1450,
+    "copper": 695
+   },
+   "cells_total": 34165,
+   "steps": 11000,
+   "finished": true,
+   "wall_s": {
+    "solver": 4143.4
+   },
+   "us_per_cell_step": 11.025,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "free_coarse": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "free",
+   "grid": "coarse",
+   "transient": true,
+   "end": 45,
+   "dt": 0.01,
+   "averaged_from": 30,
+   "cells_around": 128,
+   "radial_cells": 32,
+   "refinement": 2,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 315.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 9984,
+    "water": 3072,
+    "copper": 512
+   },
+   "cells_total": 13568,
+   "steps": 4500,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 0.8,
+    "blockMesh 1": 0.7,
+    "blockMesh 2": 0.5,
+    "solver": 364.7
+   },
+   "us_per_cell_step": 5.973,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "free_fine": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "free",
+   "grid": "fine",
+   "transient": true,
+   "end": 45,
+   "dt": 0.0044444444444444444,
+   "averaged_from": 30,
+   "cells_around": 288,
+   "radial_cells": 72,
+   "refinement": 4.5,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 315.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 2,
+   "partition": "hierarchical",
+   "partition_md5": "9588126d9f436f9cd4b64929fee3dbfc",
+   "cells": {
+    "air": 50544,
+    "water": 15552,
+    "copper": 2592
+   },
+   "cells_total": 68688,
+   "steps": 10125,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.0,
+    "blockMesh 1": 0.7,
+    "blockMesh 2": 0.4,
+    "decomposePar": 0.8,
+    "solver": 4286.5
+   },
+   "us_per_cell_step": 6.163,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "free_medium": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "free",
+   "grid": "medium",
+   "transient": true,
+   "end": 45,
+   "dt": 0.006666666666666667,
+   "averaged_from": 30,
+   "cells_around": 192,
+   "radial_cells": 48,
+   "refinement": 3,
+   "convection": "second-order linear-upwind",
+   "T_water_K": 315.0,
+   "T_air_K": 300.0
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 22464,
+    "water": 6912,
+    "copper": 1152
+   },
+   "cells_total": 30528,
+   "steps": 6750,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.1,
+    "blockMesh 1": 0.9,
+    "blockMesh 2": 0.7,
+    "solver": 2128.8
+   },
+   "us_per_cell_step": 10.331,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "free_published": {
+  "setup": {
+   "case": "HT-02",
+   "mode": "free",
+   "grid": "published",
+   "transient": true,
+   "end": 45,
+   "dt": 0.006666666666666667,
+   "averaged_from": 30,
+   "cells_around": 139,
+   "radial_cells": null,
+   "refinement": null,
+   "convection": "first-order upwind",
+   "T_water_K": 315.0,
+   "T_air_K": 300.0,
+   "source": "Zenodo 7635861, CC BY 4.0"
+  },
+  "manifest": {
+   "solver": "chtMultiRegionFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 1,
+   "partition": "none (serial)",
+   "partition_md5": null,
+   "cells": {
+    "air": 32020,
+    "water": 1450,
+    "copper": 695
+   },
+   "cells_total": 34165,
+   "steps": 6750,
+   "finished": true,
+   "wall_s": {
+    "solver": 1951.3
+   },
+   "us_per_cell_step": 8.461,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ }
+}

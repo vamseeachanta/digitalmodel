@@ -1374,7 +1374,7 @@ The core interfaces, quarantine, independent static checks, legacy calculator an
 
 The main-path documentation includes the package README, domain README, durable workflow registry, generic static coverage note and canonicalization handoff.
 
-- [docs/domains/subsea/catenary_riser/README.md:L1-L17].
+- [docs/domains/subsea/catenary_riser/README.md:L1-L10].
 - [docs/domains/risers/scr-slwr-coverage-2026-10.md:L1-L289].
 - [docs/session-handoffs/2026-10-12-catenary-canonicalization.md:L1-L32].
 - [docs/registry/workflows.yaml:L1-L1351].
@@ -1435,7 +1435,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/testing/CLI_TESTING_PHASE2_SESSION_SUMMARY.md:L1-L501].
 - [docs/domains/orcaflex/templates/USAGE_GUIDE.md:L1-L929].
 - [docs/domains/project-docs/MODULE_IMPLEMENTATION_PHASE4.md:L1-L318].
-- [docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md:L1-L682].
+- [docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md:L1-L679].
 - [docs/domains/project-docs/MODULE_IMPLEMENTATION_RECOMMENDATIONS.md:L1-L389].
 - [docs/domains/project-docs/MODULE_RECOMMENDATIONS_PHASE3.md:L1-L529].
 - [docs/domains/testing/coverage_analysis_report.md:L1-L200].
@@ -1447,7 +1447,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/orcaflex/SEMANTIC_DIFF_TAXONOMY.md:L1-L455].
 - [docs/domains/orcaflex/MODULAR_GENERATOR_METHODS.md:L1-L585].
 - [docs/domains/SPEC_AUDIT_REPORT.md:L1-L185].
-- [docs/domains/subsea/catenary_riser/README.md:L1-L17].
+- [docs/domains/subsea/catenary_riser/README.md:L1-L10].
 - [docs/domains/orcaflex/templates/README.md:L1-L213].
 - [docs/domains/orcaflex/SEMANTIC_EQUIVALENCE_CLAIM_BOUNDARY.md:L1-L240].
 - [docs/domains/orcaflex/ORCAFLEX_MODULE_COMPLETION.md:L1-L424].

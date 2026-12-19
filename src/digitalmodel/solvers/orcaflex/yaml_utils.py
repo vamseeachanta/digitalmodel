@@ -130,7 +130,9 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
                     in_header = False
             yaml_lines.append(line)
 
-    data = yaml.load('\n'.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    # The lines keep their newlines; joining with another one would add blank
+    # lines inside block scalars.
+    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
     return data, header_lines
 
 

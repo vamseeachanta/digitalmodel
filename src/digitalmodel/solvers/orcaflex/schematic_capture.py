@@ -195,9 +195,10 @@ def gdf_to_mesh3d(gdf_path: str | Path, color: str = "coral") -> "go.Mesh3d | No
 
     verts = np.vstack(panels)
     n = len(panels)
-    i_idx = list(range(0, 4 * n, 4))
-    j_idx = list(range(1, 4 * n, 4))
-    k_idx = list(range(2, 4 * n, 4))
+    # Two triangles per quad panel: corners 0-1-2 and 0-2-3
+    i_idx = list(range(0, 4 * n, 4)) * 2
+    j_idx = list(range(1, 4 * n, 4)) + list(range(2, 4 * n, 4))
+    k_idx = list(range(2, 4 * n, 4)) + list(range(3, 4 * n, 4))
     return go.Mesh3d(
         x=verts[:, 0],
         y=verts[:, 1],

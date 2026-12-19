@@ -552,6 +552,7 @@ class ModelValidator:
                     result['statics_converged'] = True
                 except Exception as e:
                     result['statics_converged'] = False
+                    result['valid'] = False
                     result['errors'].append(f'Static analysis failed: {e}')
 
         except Exception as e:

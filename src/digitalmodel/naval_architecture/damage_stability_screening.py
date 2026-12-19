@@ -12,7 +12,9 @@ Pure functions and dataclasses for:
    static heel, optionally a damaged GZ/KN table). The direct path is the
    practical screening route: a licensed tool (e.g. GHS) supplies the
    damaged hydrostatics per job; this module screens them against cited
-   criteria. **No geometry flooding computation is attempted here.**
+   criteria. Geometric flooding by lost buoyancy (from hull and
+   compartment meshes) lives in :mod:`compartment_flooding`, which feeds
+   :func:`evaluate_damage_case` with method ``"lost_buoyancy"``.
 2. **Post-damage equilibrium (added-weight)** — floodwater enters the
    loading condition as weight items (reusing the slice-1 loading-
    condition builder), so displacement, KG, LCG, trim and the fluid GM
@@ -67,6 +69,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     LoadingCondition,
     WeightItem,
     _evaluate,
+    _first_down_crossing,
     build_loading_condition,
     solve_equilibrium,
 )
@@ -96,7 +99,9 @@ class FloodedCompartment:
     floodwater centroid from centreline (magnitude drives the static
     heel). ``fsm_t_m`` is the floodwater free-surface moment (t*m) —
     mandatory (non-zero) when ``free_communication`` is set, because a
-    compartment open to the sea always has a free surface.
+    compartment open to the sea always has a free surface. The last three
+    have no default: centred flooding and a pressed-full compartment are
+    stated as 0.0 and ``False``, not assumed.
     """
 
     name: str
@@ -104,11 +109,21 @@ class FloodedCompartment:
     permeability: float
     vcg_m: float
     lcg_m: float
-    tcg_m: float = 0.0
-    fsm_t_m: float = 0.0
-    free_communication: bool = False
+    tcg_m: float
+    fsm_t_m: float
+    free_communication: bool
 
     def __post_init__(self) -> None:
+        for name in ("volume_m3", "permeability", "vcg_m", "lcg_m", "tcg_m", "fsm_t_m"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(
+                    f"flooded compartment '{self.name}': {name} must be finite"
+                )
+        if type(self.free_communication) is not bool:
+            raise ValueError(
+                f"flooded compartment '{self.name}': free_communication must be "
+                "true or false"
+            )
         if self.volume_m3 <= 0.0:
             raise ValueError(
                 f"flooded compartment '{self.name}': volume_m3 must be > 0"
@@ -267,7 +282,8 @@ class DamageGZAnalysis:
     """Damaged-GZ curve analysis (equilibrium, range, residual areas).
 
     ``equilibrium_heel_deg`` is None when the heeling arm exceeds GZ over
-    the whole tabulated range (no static equilibrium — hard fail).
+    the whole tabulated range (no static equilibrium — hard fail), or when
+    there is neither a heeling arm nor a supplied heel.
     ``range_end_deg`` is the least of the vanishing angle, the
     downflooding/margin-line limit and the tabulated range.
     """
@@ -297,7 +313,10 @@ def damage_gz_analysis(
     the static equilibrium is the first up-crossing of ``GZ - HA``
     (bisected to 1e-4 deg); without one, ``static_heel_deg`` (e.g. the
     licensed-tool equilibrium for a direct damaged condition) anchors the
-    range/area analysis (default upright).
+    range/area analysis. With neither, the equilibrium is unknown and the
+    analysis reports none; upright is not assumed. A supplied heel that the arm
+    does not account for (no flooding moment) is kept when it exceeds the
+    crossing, so adding wind cannot reduce the heel.
 
     Range of stability beyond equilibrium runs to the first down-crossing
     of the net arm (vanishing angle), capped at ``limit_angle_deg``
@@ -337,15 +356,17 @@ def damage_gz_analysis(
     def net(phi: float) -> float:
         return curve.gz_at(phi) - arm(phi)
 
+    if static_heel_deg is not None and not 0.0 <= static_heel_deg <= span:
+        raise ValueError(
+            f"damage GZ analysis: static heel {static_heel_deg:g} deg outside the "
+            f"tabulated GZ range [0, {span:g}]"
+        )
     if has_arm:
         eq = _first_up_crossing(net, span, steps)
+        if eq is not None and static_heel_deg is not None and moment_arm_0 == 0.0:
+            eq = max(eq, float(static_heel_deg))
     else:
-        eq = 0.0 if static_heel_deg is None else float(static_heel_deg)
-        if eq < 0.0 or eq > span:
-            raise ValueError(
-                f"damage GZ analysis: static heel {eq:g} deg outside the "
-                f"tabulated GZ range [0, {span:g}]"
-            )
+        eq = None if static_heel_deg is None else float(static_heel_deg)
 
     if eq is None:
         return DamageGZAnalysis(
@@ -364,7 +385,7 @@ def damage_gz_analysis(
         range_deg = 0.0
         residual = 0.0
     else:
-        vanish = _first_down_crossing(net, eq, cap, steps)
+        vanish = _first_down_crossing(net, eq, cap, steps, curve.heel_deg)
         range_end = cap if vanish is None else vanish
         range_deg = range_end - eq
         residual = _positive_net_area_m_rad(net, eq, range_end)
@@ -375,7 +396,7 @@ def damage_gz_analysis(
         heeling_area = moment_arm_0 * math.sin(math.radians(eq)) + wind * math.radians(
             eq
         )
-        ratio = residual / heeling_area if heeling_area > 0.0 else math.inf
+        ratio = residual / heeling_area if heeling_area > 0.0 else None
 
     return DamageGZAnalysis(
         equilibrium_heel_deg=eq,
@@ -402,26 +423,6 @@ def _first_up_crossing(net, span: float, steps: int) -> float | None:
                     break
                 mid = 0.5 * (lo + hi)
                 if net(mid) >= 0.0:
-                    hi = mid
-                else:
-                    lo = mid
-            return 0.5 * (lo + hi)
-        prev = phi
-    return None
-
-
-def _first_down_crossing(net, from_deg: float, to_deg: float, steps: int) -> float | None:
-    """First heel after ``from_deg`` where the net arm drops below 0."""
-    prev = from_deg
-    for i in range(1, steps + 1):
-        phi = to_deg if i == steps else from_deg + (to_deg - from_deg) * i / steps
-        if net(phi) < 0.0:
-            lo, hi = prev, phi  # net >= 0 at lo, < 0 at hi
-            for _ in range(60):
-                if hi - lo < 1e-4:
-                    break
-                mid = 0.5 * (lo + hi)
-                if net(mid) < 0.0:
                     hi = mid
                 else:
                     lo = mid
@@ -507,7 +508,7 @@ class DamageCaseResult:
     """One evaluated damage case (report_pack-ready)."""
 
     case_name: str
-    method: str  # "added_weight" or "direct"
+    method: str  # "added_weight", "direct" or "lost_buoyancy"
     displacement_t: float
     gm_fluid_m: float
     heel_deg: float | None
@@ -518,10 +519,21 @@ class DamageCaseResult:
     heeling_area_m_rad: float | None
     area_ratio: float | None
     criteria: tuple[CriterionResult, ...]
+    #: Physical failures, whichever thresholds are configured.
+    failures: tuple[str, ...] = ()
+    #: Inputs missing for a conclusion.
+    open_items: tuple[str, ...] = ()
 
     @property
     def passed(self) -> bool:
-        return all(c.passed for c in self.criteria)
+        return self.status == "pass"
+
+    @property
+    def status(self) -> str:
+        """``fail``, then ``not_evaluated``, then ``pass``."""
+        if self.failures or not all(c.passed for c in self.criteria):
+            return "fail"
+        return "not_evaluated" if self.open_items else "pass"
 
 
 def evaluate_damage_case(
@@ -538,7 +550,11 @@ def evaluate_damage_case(
 
     ``heel_deg`` is the static post-damage heel (added-weight small-angle
     value or the supplied damaged-condition heel); when a GZ analysis
-    with a heeling arm is present its curve equilibrium supersedes it.
+    with a heeling arm is present its curve equilibrium supersedes the
+    added-weight value, and a supplied direct heel is kept if it is larger.
+    Whatever thresholds are set, the case fails when the fluid GM is not
+    positive, when there is no static equilibrium, or when the equilibrium is
+    beyond ``limit_angle_deg``; an unknown heel leaves it ``not_evaluated``.
     ``limit_angle_deg`` is the least immersion angle input (downflooding
     opening / margin line). A criterion whose input is missing entirely
     (e.g. a range threshold without GZ data) raises — a screening run
@@ -546,14 +562,41 @@ def evaluate_damage_case(
     *value* is indeterminate (no static equilibrium, non-positive GM)
     fails.
     """
-    if method not in ("added_weight", "direct"):
-        raise ValueError("damage case method must be 'added_weight' or 'direct'")
-    if displacement_t <= 0.0:
-        raise ValueError("damage case: displacement_t must be > 0")
+    if method not in ("added_weight", "direct", "lost_buoyancy"):
+        raise ValueError(
+            "damage case method must be 'added_weight', 'direct' or 'lost_buoyancy'"
+        )
+    if not math.isfinite(displacement_t) or displacement_t <= 0.0:
+        raise ValueError("damage case: displacement_t must be > 0 and finite")
+    for label, value in (
+        ("gm_fluid_m", math.nan if gm_fluid_m is None else gm_fluid_m),
+        ("heel_deg", heel_deg),
+        ("limit_angle_deg", limit_angle_deg),
+    ):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"damage case '{name}': {label} must be finite")
 
     heel = heel_deg
     if analysis is not None and analysis.has_heeling_arm:
         heel = analysis.equilibrium_heel_deg
+        if method == "direct" and heel is not None and heel_deg is not None:
+            heel = max(heel, heel_deg)
+
+    failures: list[str] = []
+    open_items: list[str] = []
+    if gm_fluid_m <= 0.0:
+        failures.append(f"fluid GM after flooding is {gm_fluid_m:.3f} m, not positive")
+    if heel_deg is None and gm_fluid_m > 0.0:
+        # A wind arm alone gives a crossing, but not the heel from the damage.
+        open_items.append("damaged heel is not supplied, so equilibrium is unknown")
+    if heel is None:
+        if analysis is not None and analysis.has_heeling_arm:
+            failures.append("no static equilibrium under the heeling arm")
+    elif limit_angle_deg is not None and heel > limit_angle_deg:
+        failures.append(
+            f"equilibrium heel {heel:.2f} deg is beyond the downflooding or "
+            f"margin-line angle {limit_angle_deg:g} deg"
+        )
 
     cite = criteria.citation
     results: list[CriterionResult] = []
@@ -655,7 +698,7 @@ def evaluate_damage_case(
             _evaluate(
                 "damage_area_ratio",
                 "Residual righting energy / heeling energy ratio",
-                None if ratio is None else (ratio if ratio != math.inf else 1e9),
+                ratio,
                 criteria.min_area_ratio,
                 "-",
                 ">=",
@@ -682,4 +725,6 @@ def evaluate_damage_case(
         ),
         area_ratio=None if analysis is None else analysis.area_ratio,
         criteria=tuple(results),
+        failures=tuple(failures),
+        open_items=tuple(open_items),
     )

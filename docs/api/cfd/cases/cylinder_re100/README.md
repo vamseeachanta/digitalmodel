@@ -44,9 +44,26 @@ blockMesh
 pimpleFoam                          # transient to t=160; shedding saturates ~t=120 (~10–15 min)
 
 # post-process: mean Cd + Strouhal (zero-crossing) + force-history figure
-uv run python analyze_cyl.py . ./cyl_results
+head -n 5 postProcessing/forceCoeffs/0/coefficient.dat   # read the solver's column order
+uv run python analyze_cyl.py . ./cyl_results --columns <map>
 ```
+
+The column map is required. The `forceCoeffs` column order differs between OpenFOAM releases and
+function-object settings, so the reader does not infer it from comment lines (issue #4350; four
+review rounds of header inference each misread a different file). Write the map from the header
+the solver wrote, in one of two forms:
+
+- names for every column, for example `--columns time,cm,cd,cl`; only `time`, `cd` and `cl` are
+  read, and any other name marks a column to skip;
+- role indices from zero, for example `--columns time=0,cd=1,cl=4`.
+
+The same map can sit in the case directory as `force_columns.json`, holding a JSON list of names or
+an object of role indices; `docs/api/cfd/report_build/upgrade_reports.py` reads it from there. A
+missing map, a name list whose length differs from the row width, a repeated or missing role, an
+index outside the row, or a non-finite time, `Cd` or `Cl` value stops the run with an error. No map
+is checked in for this case because its solver output is not stored in the repository.
 
 `analyze_cyl.py` reads the `forceCoeffs` history, takes the mean `Cd` over the saturated window
 (t=120–160) and the Strouhal number from the lift up-crossings (a raw FFT bin is too coarse — see
-the report), and writes `results.json` + `force_history.png`.
+the report), and writes `results.json` + `force_history.png` to the output directory (default
+`<case>/cyl_results`).

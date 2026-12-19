@@ -1,0 +1,183 @@
+"""Code bases for current drag on a circular member, and the reference-case spread.
+
+Each basis pairs a profile rule with a drag coefficient taken from the register
+(``data/current_basis_register.yml``). Clause references there are marked
+``to verify`` until read against the document.
+
+Reference case (issue #5003): vertical cylinder, D = 1 m, surface current
+1.0 m/s, water depth 100 m, member from surface to seabed.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Callable
+
+from digitalmodel.current_loads.loads import MemberLoad, member_load
+from digitalmodel.current_loads.profiles import (
+    CurrentProfile,
+    PowerLawProfile,
+    linear_shear_profile,
+    slab_profile,
+)
+from digitalmodel.current_loads.sources import load_register
+
+REFERENCE_CASE = {"diameter": 1.0, "surface_speed": 1.0, "water_depth": 100.0}
+
+
+def dnv_cd_steady(roughness_ratio: float) -> float:
+    """DNV-RP-C205 steady-flow drag coefficient of a circular cylinder, C_DS(Delta).
+
+    Delta = k/D. Post-critical Reynolds number. Register keys ``dnv.cd.steady_*``.
+    """
+    reg = load_register()
+    if roughness_ratio < 0 or not math.isfinite(roughness_ratio):
+        raise ValueError("roughness_ratio must be finite and >= 0")
+    smooth = float(reg["dnv.cd.steady_smooth"].require())
+    rough = float(reg["dnv.cd.steady_rough"].require())
+    if roughness_ratio < 1e-4:
+        return smooth
+    if roughness_ratio > 1e-2:
+        return rough
+    return (29.0 + 4.0 * math.log10(roughness_ratio)) / 20.0
+
+
+ProfileRule = Callable[[float, float], CurrentProfile]
+
+
+def _power_1_7(vs: float, d: float) -> CurrentProfile:
+    alpha = float(load_register()["dnv.profile.tidal_exponent"].require())
+    return PowerLawProfile(vs, d, alpha, label="power law 1/7")
+
+
+def _dnv_wind(vs: float, d: float) -> CurrentProfile:
+    d0 = float(load_register()["dnv.profile.wind_current_reference_depth"].require())
+    p = linear_shear_profile(vs, d, 0.0, d0)
+    return p
+
+
+def _slab(vs: float, d: float) -> CurrentProfile:
+    return slab_profile(vs, d)
+
+
+PROFILE_RULES: dict[str, ProfileRule] = {
+    "slab": _slab,
+    "power_1_7": _power_1_7,
+    "linear_shear": lambda vs, d: linear_shear_profile(vs, d, 0.0, None),
+    "dnv_wind_linear_d0": _dnv_wind,
+}
+
+
+@dataclass(frozen=True)
+class CodeBasis:
+    code: str
+    profile: str  # key of PROFILE_RULES
+    profile_basis: str  # register key for the profile rule
+    surface: str  # smooth / rough / input
+    cd: float
+    cd_basis: str  # register key or "input"
+    note: str = ""
+    component_only: bool = False  # one current component, not a total; left out of the spread
+
+    def statuses(self) -> list[str]:
+        reg = load_register()
+        keys = [k for k in (self.profile_basis, self.cd_basis) if k in reg]
+        return sorted({reg[k].clause_status for k in keys})
+
+
+def reference_bases(cd_2sk: float = 0.65) -> list[CodeBasis]:
+    """Bases for the reference case.
+
+    API RP 2SK holds no circular-member Cd in the register, so its row uses the
+    caller's ``cd_2sk`` (default 0.65, the smooth value of the other codes).
+    """
+    reg = load_register()
+    v = lambda k: float(reg[k].require())  # noqa: E731
+    return [
+        CodeBasis("DNV-RP-C205", "power_1_7", "dnv.profile.tidal_exponent", "smooth",
+                  v("dnv.cd.steady_smooth"), "dnv.cd.steady_smooth", "tidal current"),
+        CodeBasis("DNV-RP-C205", "power_1_7", "dnv.profile.tidal_exponent", "rough",
+                  v("dnv.cd.steady_rough"), "dnv.cd.steady_rough", "tidal current"),
+        CodeBasis("DNV-RP-C205", "dnv_wind_linear_d0", "dnv.profile.wind_current_reference_depth", "smooth",
+                  v("dnv.cd.steady_smooth"), "dnv.cd.steady_smooth", "wind-generated component only, zero below d0 = 50 m",
+                  component_only=True),
+        CodeBasis("DNV-RP-C205", "dnv_wind_linear_d0", "dnv.profile.wind_current_reference_depth", "rough",
+                  v("dnv.cd.steady_rough"), "dnv.cd.steady_rough", "wind-generated component only, zero below d0 = 50 m",
+                  component_only=True),
+        CodeBasis("API RP 2A-WSD / ISO 19901-1 + 19902", "slab", "api2a.profile.rule", "smooth",
+                  v("api2a.cd.smooth"), "api2a.cd.smooth", "site-specific profile; slab chosen"),
+        CodeBasis("API RP 2A-WSD / ISO 19901-1 + 19902", "slab", "api2a.profile.rule", "rough",
+                  v("api2a.cd.rough"), "api2a.cd.rough", "site-specific profile; slab chosen"),
+        CodeBasis("API RP 2A-WSD / ISO 19901-1 + 19902", "power_1_7", "iso19901.profile.rule", "smooth",
+                  v("iso19902.cd.smooth"), "iso19902.cd.smooth", "site-specific profile; 1/7 power law chosen"),
+        CodeBasis("API RP 2A-WSD / ISO 19901-1 + 19902", "power_1_7", "iso19901.profile.rule", "rough",
+                  v("iso19902.cd.rough"), "iso19902.cd.rough", "site-specific profile; 1/7 power law chosen"),
+        CodeBasis("API RP 2SK", "slab", "api2sk.profile.rule", "input", float(cd_2sk), "input",
+                  "site-specific profile; slab chosen; Cd not held in register, caller input"),
+    ]
+
+
+@dataclass(frozen=True)
+class SpreadRow:
+    basis: CodeBasis
+    load: MemberLoad
+    f_surface: float  # N/m at s = 0
+
+
+def evaluate(basis: CodeBasis, diameter: float, surface_speed: float, water_depth: float) -> SpreadRow:
+    profile = PROFILE_RULES[basis.profile](surface_speed, water_depth)
+    load = member_load(profile, diameter, basis.cd)
+    f0 = 0.5 * load.rho * basis.cd * diameter * profile.speed(0.0) ** 2
+    return SpreadRow(basis, load, f0)
+
+
+def reference_spread(cd_2sk: float = 0.65, **case: float) -> list[SpreadRow]:
+    params = {**REFERENCE_CASE, **case}
+    return [evaluate(b, params["diameter"], params["surface_speed"], params["water_depth"])
+            for b in reference_bases(cd_2sk)]
+
+
+def spread_summary(rows: list[SpreadRow]) -> dict[str, float]:
+    """Max/min over total-current rows (component-only rows excluded)."""
+    rows = [r for r in rows if not r.basis.component_only]
+    forces = [r.load.force for r in rows]
+    moments = [r.load.moment_seabed for r in rows]
+    return {
+        "force_min": min(forces),
+        "force_max": max(forces),
+        "force_ratio": max(forces) / min(forces),
+        "moment_min": min(moments),
+        "moment_max": max(moments),
+        "moment_ratio": max(moments) / min(moments),
+    }
+
+
+def spread_table_markdown(rows: list[SpreadRow]) -> str:
+    lines = [
+        "| Code | Profile | Surface | Cd | f at surface (N/m) | Total force (kN) | Moment about seabed (kN m) | Lever above seabed (m) | Clause status |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in rows:
+        b, ld = r.basis, r.load
+        lines.append(
+            f"| {b.code} | {b.profile} | {b.surface} | {b.cd:.2f} | {r.f_surface:.1f} | "
+            f"{ld.force / 1e3:.2f} | {ld.moment_seabed / 1e3:.1f} | {ld.lever_above_seabed:.2f} | "
+            f"{', '.join(b.statuses()) or 'input'}{' (component only)' if b.component_only else ''} |"
+        )
+    return "\n".join(lines)
+
+
+def spread_by_step(rows: list[SpreadRow]) -> dict[str, dict[str, float]]:
+    """Ratio caused by each step with the other held fixed (total-current rows only).
+
+    ``profile``: slab over 1/7 power law at the same Cd.
+    ``cd``: rough over smooth Cd with the same profile.
+    """
+    key = {(r.basis.profile, r.basis.surface): r.load for r in rows if not r.basis.component_only}
+    slab, power = key[("slab", "smooth")], key[("power_1_7", "smooth")]
+    rough, smooth = key[("slab", "rough")], key[("slab", "smooth")]
+    return {
+        "profile": {"force": slab.force / power.force, "moment": slab.moment_seabed / power.moment_seabed},
+        "cd": {"force": rough.force / smooth.force, "moment": rough.moment_seabed / smooth.moment_seabed},
+    }

@@ -71,6 +71,9 @@ viv_screening:
   design_life_years: 20  # yr, assumed example
   dff: 3  # 1, assumed example
   n_modes: {case['n_modes']}  # count, assumed for final Vr_hi < 1 at the lowest tension
+  sn_curve:  # explicit selection required (#3283 V10)
+    curve: F1  # assumed example detail category
+    environment: seawater_cp  # assumed example, cathodic protection
   structure:
     length_m: {length}  # m, assumed straight span for #3952
     outer_diameter_m: {od:g}  # m, cited geometry
