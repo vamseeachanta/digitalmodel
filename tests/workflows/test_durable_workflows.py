@@ -1297,7 +1297,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # w=2.0601 kN/m; T=343.153 kN, MBL=12200 kN, DAF=1.
         assert summary["min_safety_factor"] == pytest.approx(35.55)
         assert summary["max_utilization"] == pytest.approx(0.028)
-        assert result["environmental_loads"]["total_force"] == pytest.approx(2280.94225)
+        # Hand calculation, all loads at 0 deg (Hs=3 m, B=42 m, L=250 m, T=16 m):
+        # drift 1.025*9.81*3^2*42/16 = 237.55528 kN (full-reflection bound, #5009),
+        # current 0.5*1.025*250*16*0.3^2 = 184.5 kN,
+        # wind 0.5*0.001225*5000*8^2 = 196.0 kN; total 618.05528 kN.
+        assert result["environmental_loads"]["total_force"] == pytest.approx(618.05528125)
 
         summary_path = Path(cfg["outputs"]["summary_json"])
         # FPSOMooringWorkflow writes output.summary_json relative to the cwd.
