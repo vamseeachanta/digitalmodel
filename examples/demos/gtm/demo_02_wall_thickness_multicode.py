@@ -211,14 +211,6 @@ SMYS = 448e6  # Pa
 SMTS = 531e6  # Pa
 CORROSION_ALLOWANCE = 0.001  # m (1 mm)
 
-# Lifecycle phase names for Chart 1
-PHASE_DISPLAY_NAMES = [
-    "Installation",
-    "Hydrotest",
-    "Operation",
-    "Shutdown",
-]
-
 # Baseline-defining result schema (BD-1): every per-case record — both the live (PASS)
 # path and the normalized failure path — emits EXACTLY these 14 keys, in this order.
 FROZEN_RESULT_KEYS = (
@@ -455,11 +447,20 @@ def build_chart_1_lifecycle(
 
     if cached_lifecycle is not None:
         # Reconstruct all_pipe_data from cache
+        # The phase names are those the results hold, in the order they were run.
+        phases = list(dict.fromkeys(
+            phase
+            for code_map in cached_lifecycle.values()
+            for phase_utils in code_map.values()
+            for phase in phase_utils
+        ))
+        if not phases:
+            raise ValueError("cached lifecycle_phases holds no phase results; recompute with --force")
         all_pipe_data = {}
         for pipe_name, code_map in cached_lifecycle.items():
             all_pipe_data[pipe_name] = {
                 "phase_data": code_map,
-                "phases": PHASE_DISPLAY_NAMES,
+                "phases": phases,
             }
     else:
         pe = external_pressure_pa(config=config)
@@ -554,10 +555,8 @@ def build_chart_1_lifecycle(
 
         for code_name in code_names_list:
             utils = pd_data.get(code_name, {})
-            y_vals = [utils.get(pn, 0.0) for pn in phase_names]
-
-            # Color each bar by utilisation
-            bar_colors = [utilisation_color(u) for u in y_vals]
+            # A phase without a result is a gap. Zero would read as a passed check.
+            y_vals = [utils.get(pn) for pn in phase_names]
 
             fig.add_trace(go.Bar(
                 x=phase_names,

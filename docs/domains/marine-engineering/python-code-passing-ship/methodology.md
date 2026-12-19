@@ -55,7 +55,13 @@ sway is even in stagger. Force scales with U².
 
 ## Finite-depth correction
 
-When `water_depth` is set, `calculator.py` multiplies each infinite-depth result by
+A finite `water_depth` raises `NotImplementedError` unless the caller sets
+`accept_placeholder_depth_factor`. The factor has no source and understates the shallow-water increase:
+for two 200 m hulls of 288 m² midship area at 60 m separation and h/T = 1.2 it raises sway by 10 %, where Wang's image sum raises it
+by more than a factor of four (`tests/hydrodynamics/passing_ship/test_finite_depth_refusal.py`). For a finite depth use
+`digitalmodel.hydrodynamics.wang_passing_ship.wang_passing_forces(depth=...)`.
+
+When the placeholder is accepted, `calculator.py` multiplies each infinite-depth result by
 `finite_depth_correction(h, T, L, y, mode)` with `T` the mean of the two drafts, `L` the moored length and
 `y` the separation:
 
@@ -85,7 +91,7 @@ see [wang-passing-ship-forces.md](../../hydrodynamics/wang-passing-ship-forces.m
 
 - Calculates passing-ship interaction only: no wave-making, viscous, bank or overtaking effects.
 - The speed is constant; a current only shifts `U` to `U − current`.
-- The depth correction is approximate (above).
+- The depth factor is an uncited placeholder and is refused by default (above).
 - `num_points`, `integration_tolerance`, `max_iterations` and `depth_modes` in `CalculationConfig` do not
   affect the result today.
 

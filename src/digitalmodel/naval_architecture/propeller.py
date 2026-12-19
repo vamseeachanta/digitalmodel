@@ -321,6 +321,9 @@ def _q234_physics_estimate(beta_deg: float, ct0: float, cq0: float,
     - Q4 (270-360): backing with ahead rotation, CT*>0, CQ*>0
 
     Approximated as sinusoidal variation with amplitude scaled to Q1 bollard.
+    The coefficients of the sinusoids have no source, the sign of the result
+    does not follow the list above over the whole of each quadrant (CT* is
+    negative at 270 deg, for example), and the curve is not continuous with Q1.
     """
     beta_rad = math.radians(beta_deg)
     amp = abs(ct0) if coeff == "ct" else abs(cq0)
@@ -339,7 +342,9 @@ class FourQuadrantPropeller:
     Q1 (0° to β at KT = 0): Wageningen polynomial converted to CT*/CQ*.
     Q1 beyond KT = 0 (over-advanced, below 90°): no model without Fourier
     coefficients; ``ct_star``/``cq_star`` raise ValueError (NB-08).
-    Q2–Q4 (90°–360°): physics-based sinusoidal estimate scaled to Q1 bollard.
+    Q2–Q4 (90°–360°): NotImplementedError without Fourier coefficients, unless
+    ``allow_unsourced_estimate`` is True. The estimate is a sinusoid scaled to
+    Q1 bollard whose coefficients have no source (NB-08).
 
     For exact Q2-Q4 data, load MARIN Fourier coefficients via load_fourier().
 
@@ -347,9 +352,12 @@ class FourQuadrantPropeller:
         Z: Number of blades
         AE_A0: Expanded area ratio
         PD: Pitch-diameter ratio
+        allow_unsourced_estimate: True accepts the sinusoidal Q2-Q4 estimate
     """
 
-    def __init__(self, Z: int, AE_A0: float, PD: float):
+    def __init__(self, Z: int, AE_A0: float, PD: float, *,
+                 allow_unsourced_estimate: bool = False):
+        self.allow_unsourced_estimate = allow_unsourced_estimate
         _validate_bseries_geometry(PD, AE_A0, Z)
         self.Z = Z
         self.AE_A0 = AE_A0
@@ -373,6 +381,13 @@ class FourQuadrantPropeller:
                 f"beta={beta_deg:.2f} deg is beyond the B-series polynomial "
                 f"range (KT = 0 at beta={self._q1_beta_max:.2f} deg); load "
                 "Fourier coefficients for over-advanced 1st-quadrant operation"
+            )
+        if beta_deg >= _Q1_BETA_MAX and self.allow_unsourced_estimate is not True:
+            raise NotImplementedError(
+                f"beta={beta_deg:.2f} deg is in quadrants 2-4, which are not "
+                "evaluated without four-quadrant data: call load_fourier(), or "
+                "set allow_unsourced_estimate=True to accept a sinusoidal "
+                "estimate whose coefficients have no source"
             )
         return beta_deg
 
@@ -460,16 +475,22 @@ def _fourier_eval(A: list[float], B: list[float], beta_deg: float) -> float:
 def four_quadrant_thrust(
     V_A: float, n: float, D: float, rho: float,
     Z: int, AE_A0: float, PD: float,
+    *, allow_unsourced_estimate: bool = False,
 ) -> float:
-    """Compute propeller thrust (N) at any operating point."""
-    prop = FourQuadrantPropeller(Z=Z, AE_A0=AE_A0, PD=PD)
+    """Compute propeller thrust (N); see FourQuadrantPropeller for its limits."""
+    prop = FourQuadrantPropeller(
+        Z=Z, AE_A0=AE_A0, PD=PD, allow_unsourced_estimate=allow_unsourced_estimate
+    )
     return prop.thrust(V_A, n, D, rho)
 
 
 def four_quadrant_torque(
     V_A: float, n: float, D: float, rho: float,
     Z: int, AE_A0: float, PD: float,
+    *, allow_unsourced_estimate: bool = False,
 ) -> float:
-    """Compute propeller torque (N·m) at any operating point."""
-    prop = FourQuadrantPropeller(Z=Z, AE_A0=AE_A0, PD=PD)
+    """Compute propeller torque (N·m); see FourQuadrantPropeller for its limits."""
+    prop = FourQuadrantPropeller(
+        Z=Z, AE_A0=AE_A0, PD=PD, allow_unsourced_estimate=allow_unsourced_estimate
+    )
     return prop.torque(V_A, n, D, rho)

@@ -68,6 +68,8 @@ def run_passing_ship_sweep(
 
     For each hull variant and each (separation, speed, water_depth) triple,
     computes peak surge, sway, and yaw forces from a time history sweep.
+    A finite water depth is not evaluated and gives NaN peaks, with the reason
+    logged, unless ``config.accept_placeholder_depth_factor`` is set (PS-04).
 
     Parameters
     ----------
@@ -87,6 +89,7 @@ def run_passing_ship_sweep(
         PassingShipCalculator,
     )
     from digitalmodel.hydrodynamics.passing_ship.configuration import (
+        CalculationConfig,
         EnvironmentalConfig,
     )
     from digitalmodel.hydrodynamics.passing_ship.force_time_history import (
@@ -119,6 +122,9 @@ def run_passing_ship_sweep(
                 moored_vessel=moored,
                 passing_vessel=passing_vessel,
                 environment=env,
+                calculation_config=CalculationConfig(
+                    accept_placeholder_depth_factor=config.accept_placeholder_depth_factor,
+                ),
             )
 
             # Generate time history for peak extraction
