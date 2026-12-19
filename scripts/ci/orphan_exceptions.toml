@@ -5,6 +5,7 @@
 issue = 2083
 reason = "The subsea row in tests/DOMAINS.md owns these files. The tests-subsea command omits them. Enrollment was deferred in the review of PR #2622."
 paths = [
+    "tests/riser_database/test_capacity_basis.py",
     "tests/riser_database/test_checkout_eol.py",
     "tests/riser_database/test_citations.py",
     "tests/riser_database/test_code_check_factor.py",
@@ -274,6 +275,7 @@ paths = [
     "tests/validation/test_vector_coverage_audit.py",
     "tests/verification/test_verify_orcaflex_campaign.py",
     "tests/weather_window/test_forecast_window.py",
+    "tests/weather_window/test_workability.py",
     "tests/well_access/test_wed_calibration.py",
     "tests/well_access/test_well_access.py",
     "tests/wind_energy/test_physics_layers.py",
