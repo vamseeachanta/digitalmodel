@@ -237,6 +237,11 @@ class OrcaFlexPostProcess:
 
     def post_process_router(self, cfg):
 
+        # #1631 D5a: this used to print and return cfg unchanged, which the
+        # engine and the licensed lane both read as a successful run that
+        # simply produced nothing.
+        ou.require_orcaflex_or_raise("OrcaFlex post-processing")
+
         postprocess_cfg = cfg["orcaflex"]["postprocess"]
         if (postprocess_cfg.get("cummulative_histograms") or {}).get("flag", False):
             # #4951: the flag used to be accepted and nothing was computed.
@@ -245,11 +250,6 @@ class OrcaFlexPostProcess:
                 "post-processing does not compute cumulative histograms. Set its "
                 "flag to False"
             )
-
-        # #1631 D5a: this used to print and return cfg unchanged, which the
-        # engine and the licensed lane both read as a successful run that
-        # simply produced nothing.
-        ou.require_orcaflex_or_raise("OrcaFlex post-processing")
 
         cfg = self.get_cfg_with_master_data(cfg)
 
