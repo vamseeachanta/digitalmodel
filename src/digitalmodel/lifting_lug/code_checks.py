@@ -208,9 +208,9 @@ def dnv_273_load_factors(
     ]
 
 
-# 7.3.2: sling MBL over the resultant sling force of 3.5.4. The held extraction
-# prints the inequality with its digits reversed ("0.2"), as it prints the 1.4 of
-# 3.5.4 as "4.1"; 2.0 is read with the same reversal.
+# 7.3.2: sling MBL over the resultant sling force of 3.5.4. The held copy of this
+# inequality is legible only with its digits reversed, as for the 1.4 of 3.5.4;
+# the factor 2.0 is read on that basis.
 _DNV_273_SLING_MBL_FACTOR = {"2011-05": 2.0}
 
 
