@@ -5080,12 +5080,12 @@
       }
     },
     {
-      "manifest": "atlases/rao_tabulation/7a4e06c37ad8/manifest.yaml",
+      "manifest": "atlases/rao_tabulation/3caf709cd104/manifest.yaml",
       "workflow_id": "rao-tabulation",
-      "recorded_code_version": "770e8e44",
+      "recorded_code_version": "73872d3d",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "7a4e06c37ad898dbf805808c2df615af7db31692c2d019851a3c3a19a330cd42",
+      "content_fingerprint": "3caf709cd104e30d038eb57332b7b8a68a5ff6e667b5f18ab1ca03875e3ccef8",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -5128,13 +5128,13 @@
         "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
         "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
         "src/digitalmodel/hydrodynamics/interpolator.py": "0de03e734cbd54d7037713fe21060cd6f6ff54c6a9a5b28b91ae64ddd79cb3fa",
-        "src/digitalmodel/hydrodynamics/models.py": "5bcd6ef03b2d9e9ee8ae4acb3edbe049d766cc72015540d00671bff4a856d291"
+        "src/digitalmodel/hydrodynamics/models.py": "cadaf3046a874b3a680af4f17f33c44499960ef58e21097791a0056fdda6b445"
       },
       "artifacts": {
-        "atlases/rao_tabulation/7a4e06c37ad8/grid.parquet": "0e5e03bdf89ccd318effe8702a46fd4d4fd889f57ba7394e77fc0087c75f2173",
-        "atlases/rao_tabulation/7a4e06c37ad8/manifest.yaml": "3e5866039ce21ba68c45537fe23fc0f8387e120cca972a6983922dbecba1952a",
-        "atlases/rao_tabulation/7a4e06c37ad8/surrogate.json": "e33848d36054e96346a898d81a5fd7b4612179548fc70bebc585e0bb8eefe393",
-        "atlases/rao_tabulation/7a4e06c37ad8/validation.json": "dec6a3c140e143577de33746583d9c162dfbf7b9c7d91e51b787be31acbaae37"
+        "atlases/rao_tabulation/3caf709cd104/grid.parquet": "0e5e03bdf89ccd318effe8702a46fd4d4fd889f57ba7394e77fc0087c75f2173",
+        "atlases/rao_tabulation/3caf709cd104/manifest.yaml": "09273adb9e902d02a4e259ed9d3248849ff2eff1aa415da9866482eebe5cbe04",
+        "atlases/rao_tabulation/3caf709cd104/surrogate.json": "948bc37d823ae302977307615c1dd55e8ae57f216727f3e4915bd0693cc99950",
+        "atlases/rao_tabulation/3caf709cd104/validation.json": "dec6a3c140e143577de33746583d9c162dfbf7b9c7d91e51b787be31acbaae37"
       }
     }
   ]
