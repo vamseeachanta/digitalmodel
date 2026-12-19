@@ -17,6 +17,10 @@ from digitalmodel.drilling_riser import generic_campaign as campaign
 ROOT = Path(__file__).resolve().parents[2]
 
 
+# libyaml reads the 24 generated and 24 committed models about ten times faster.
+FAST_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 class GenericCampaignTests(unittest.TestCase):
     def test_tension_acceptance_warning_is_carried_with_prepared_inputs(self):
         table = campaign.case_table(ROOT)
@@ -178,11 +182,11 @@ class GenericCampaignTests(unittest.TestCase):
             self.assertEqual(set(hashes(root / 'first')), set(hashes(committed)))
             for relative in hashes(committed):
                 self.assertEqual(
-                    yaml.safe_load((root / 'first' / relative).read_text(encoding='utf-8')),
-                    yaml.safe_load((committed / relative).read_text(encoding='utf-8')))
+                    yaml.load((root / 'first' / relative).read_text(encoding='utf-8'), Loader=FAST_LOADER),
+                    yaml.load((committed / relative).read_text(encoding='utf-8'), Loader=FAST_LOADER))
             for case in table['cases']:
                 folder = root / 'first' / case['id']
-                data = yaml.safe_load((folder / 'includes/20_generic_objects.yml').read_text(encoding='utf-8'))
+                data = yaml.load((folder / 'includes/20_generic_objects.yml').read_text(encoding='utf-8'), Loader=FAST_LOADER)
                 vessel = data['Vessels'][0]
                 self.assertAlmostEqual(vessel['InitialPosition'][0], -case['offset_m']['value'])
                 self.assertEqual(vessel['InitialPosition'][1:], [0, 0])
@@ -190,7 +194,7 @@ class GenericCampaignTests(unittest.TestCase):
                 self.assertEqual(vessel['SuperimposedMotion'], 'None')
                 self.assertFalse(any(k.startswith('PrescribedMotion') for k in vessel))
                 self.assertIn(campaign.METHOD, (folder / 'master.yml').read_text(encoding='utf-8'))
-                environment = yaml.safe_load((folder / 'includes/03_environment.yml').read_text(encoding='utf-8'))
+                environment = yaml.load((folder / 'includes/03_environment.yml').read_text(encoding='utf-8'), Loader=FAST_LOADER)
                 for wave in environment['Environment']['WaveTrains']:
                     self.assertEqual(wave['WaveHeight'], 0)
                     self.assertEqual(wave['WaveType'], 'Airy')

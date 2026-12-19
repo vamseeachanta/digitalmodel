@@ -29,9 +29,15 @@ def map_document():
     return yaml.load(MAP_PATH.read_text(encoding="utf-8"), Loader=_MODULE.InventorySafeLoader)
 
 
-def test_implementation_map_references(map_document):
-    assert check_map(map_document, ROOT) == []
-    stale = _MODULE.map_staleness(map_document, ROOT)
+@pytest.fixture(scope="module")
+def sources():
+    """Parse each source file of this checkout once for the module."""
+    return _MODULE.Sources(ROOT)
+
+
+def test_implementation_map_references(map_document, sources):
+    assert check_map(map_document, ROOT, sources) == []
+    stale = _MODULE.map_staleness(map_document, ROOT, sources)
     if stale:
         import logging
         logging.getLogger(__name__).warning(
@@ -170,11 +176,11 @@ def test_inventory_yaml_loader_preserves_safe_values_and_aliases(text):
     assert yaml.safe_load("first: retained\nfirst: replaced\n") == {"first": "replaced"}
 
 
-def test_missing_path_is_reported(map_document):
+def test_missing_path_is_reported(map_document, sources):
     doc = copy.deepcopy(map_document)
     missing = "src/implementation_map_missing_probe.py"
     doc["families"][0]["implementations"][0]["path"] = missing
-    problems = check_map(doc, ROOT)
+    problems = check_map(doc, ROOT, sources)
     assert any(missing in problem for problem in problems), problems
 
 

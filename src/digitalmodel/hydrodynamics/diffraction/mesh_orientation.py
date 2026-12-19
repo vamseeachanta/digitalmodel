@@ -147,7 +147,7 @@ def _panel_triangles(
     v0 = pts[0]
     out = []
     for k in range(1, len(idx) - 1):
-        vec = np.cross(pts[k] - v0, pts[k + 1] - v0) / 2.0
+        vec = _cross3(pts[k] - v0, pts[k + 1] - v0) / 2.0
         out.append((vec, (v0 + pts[k] + pts[k + 1]) / 3.0))
     return out
 
@@ -641,3 +641,12 @@ def format_report(name: str, report: OrientationReport) -> str:
     """One-line human-readable verdict, for CLI and quality-gate output."""
     verdict = "PASS" if report.ok else "FAIL"
     return f"[{verdict}] {name}: {report.describe()}"
+
+
+def _cross3(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """np.cross of two 3-vectors: same operations in the same order, far less overhead."""
+    if a.dtype != np.float64 or b.dtype != np.float64:
+        return np.cross(a, b)
+    ax, ay, az = a.tolist()
+    bx, by, bz = b.tolist()
+    return np.array([ay*bz - az*by, az*bx - ax*bz, ax*by - ay*bx])
