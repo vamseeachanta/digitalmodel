@@ -124,7 +124,8 @@ def rudder_stock_torque(
 
     ``stock_to_center_of_pressure_arm_m`` is the user-supplied perpendicular
     force-line moment arm from the rudder stock axis to the resultant normal
-    force line of action. Positive hydrodynamic torque follows the existing
+    force line of action. It must be > 0: a zero arm would report no steering-gear
+    demand at any angle. Positive hydrodynamic torque follows the existing
     signed ``rudder_normal_force`` scalar and a positive arm. The holding torque
     is the equal/opposite counteracting torque.
     """
@@ -134,7 +135,7 @@ def rudder_stock_torque(
     rudder_area_m2 = _validate_positive("rudder_area_m2", rudder_area_m2)
     rudder_span_m = _validate_positive("rudder_span_m", rudder_span_m)
     rudder_angle_deg = _validate_finite("rudder_angle_deg", rudder_angle_deg)
-    stock_to_center_of_pressure_arm_m = _validate_nonnegative(
+    stock_to_center_of_pressure_arm_m = _validate_positive(
         "stock_to_center_of_pressure_arm_m", stock_to_center_of_pressure_arm_m
     )
 
@@ -307,7 +308,7 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
         vessel=dict(payload.get("vessel", {})),
         rudder_area_m2=_validate_positive("rudder.area_m2", rudder["area_m2"]),
         rudder_span_m=_validate_positive("rudder.span_m", rudder["span_m"]),
-        stock_to_center_of_pressure_arm_m=_validate_nonnegative(
+        stock_to_center_of_pressure_arm_m=_validate_positive(
             "stock.stock_to_center_of_pressure_arm_m",
             stock["stock_to_center_of_pressure_arm_m"],
         ),

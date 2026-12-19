@@ -1259,7 +1259,7 @@ workflows:
     runtime: offline
   - id: lifting-lug-design
     basename: lifting_lug
-    title: Lifting lug / padeye strength screening (bearing, net tension, shear tear-out; AISC / DNV-ST-0378)
+    title: Lifting lug / padeye strength screening (AISC ASD, DNVGL-ST-N001 or DNV 2.7-3)
     input: examples/workflows/lifting-lug-design/input.yml
     outputs:
       - examples/workflows/lifting-lug-design/results/input.yml

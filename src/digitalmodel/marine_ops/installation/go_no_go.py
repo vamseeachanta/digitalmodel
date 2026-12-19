@@ -1,16 +1,25 @@
 """Go/No-Go decision logic for subsea jumper installation.
 
-Implements DNV-compliant pass/fail criteria for jumper lift operations:
-  - Crane utilisation check (static and dynamic)
-  - Sling WLL safety margins
-  - Dynamic amplification factor verification
-  - Minimum bend radius compliance
-  - Total lift vs vessel capacity
-  - Combined load path analysis
+Pass/fail criteria for a jumper lift:
+  - Crane utilisation, static (project limit) and dynamic (factor on the load)
+  - Sling safety factor on the static sling load
+  - Dynamic factor range (project limits)
+  - Minimum bend radius (project jumper specification)
+  - Splash-zone Hs (project weather limit)
+  - Vessel deck payload, spreader bar and sling stiffness (project limits)
 
-References:
-    DNV-RP-H103 (2011) -- Modelling and Analysis of Marine Operations
-    DNV-ST-N001 (2021) -- Marine Operations and Marine Warranty
+Code references (each criterion names its clause, or says it is a project
+limit with no code clause behind it):
+    API Spec 2C, 5th edition (1995), Sec. 3.1.2(a) and 3.2: the dynamic
+        rated load is the design load divided by the dynamic coefficient.
+    API RP 2A-WSD, 21st edition (2007 errata), Sec. 2.4.2.c: lift factors
+        multiply the static load. Sec. 2.4.2.f: sling safety factor 4 on
+        the static load in the most loaded sling (3 in carefully controlled
+        conditions).
+
+The DNV-RP-H103 (April 2011) section numbers formerly quoted here did not
+match that text (Sec. 5.4 is heave compensation, 5.5 fibre rope properties,
+5.1 an introduction, 4.2 static weight) and were removed (#5143).
 """
 from __future__ import annotations
 
@@ -84,36 +93,116 @@ def _check_criterion(name, value, limit, unit, *,
     )
 
 
+PROJECT_LIMIT = "Project limit (no code clause)"
+
+_DYNAMIC_REF = (
+    "API Spec 2C 5th ed. (1995) Sec. 3.1.2(a), 3.2; "
+    "API RP 2A-WSD 21st ed. Sec. 2.4.2.c (factor on the static load)"
+)
+_SLING_REF = (
+    "API RP 2A-WSD 21st ed. Sec. 2.4.2.f (4 on the static load in the most "
+    "loaded sling; 3 in carefully controlled conditions)"
+)
+
+
+def _lookup(source, *names):
+    """Return the first attribute or key of ``source`` found in ``names``."""
+    if source is None:
+        return None
+    for name in names:
+        if isinstance(source, dict):
+            if source.get(name) is not None:
+                return source[name]
+        elif getattr(source, name, None) is not None:
+            return getattr(source, name)
+    return None
+
+
+def _total_weight_te(results: Dict) -> float:
+    """Total static lift weight (t) from the analysis results, or refuse."""
+    wc = results.get("weight_check_insulated", results.get("weight_check"))
+    weight_kg = _lookup(
+        wc, "grand_total_kg", "grand_total", "grand_total_wi_insul_kg"
+    )
+    if weight_kg is None:
+        raise ValueError(
+            "Go/No-Go refused: the results carry no total lift weight "
+            "(weight_check grand_total_kg); a lift cannot be cleared without it"
+        )
+    weight_te = float(weight_kg) / 1000.0
+    if not weight_te > 0.0:
+        raise ValueError(
+            f"Go/No-Go refused: total lift weight must be positive, got "
+            f"{weight_te} t"
+        )
+    return weight_te
+
+
+def _job_value(name, given, results, config_keys, crane=None, crane_keys=()):
+    """Resolve a job input: explicit argument, job config, crane data, else refuse."""
+    if given is not None:
+        value = given
+    else:
+        value = _lookup(results.get("config"), *config_keys)
+        if value is None and crane is not None:
+            value = _lookup(crane, *crane_keys)
+    if value is None:
+        raise ValueError(
+            f"Go/No-Go refused: {name} is not given and the results carry no "
+            f"job value for it"
+        )
+    value = float(value)
+    if not value > 0.0:
+        raise ValueError(f"Go/No-Go refused: {name} must be positive, got {value}")
+    return value
+
+
 def evaluate_go_no_go(
     jumper_name: str,
     results: Dict,
     *,
     conditions: Optional[Dict] = None,
     crane_swl_uc_limit: float = 0.70,
-    sling_wll_margin_limit: float = 1.5,
+    sling_wll_margin_limit: float = 4.0,
     daf_min: float = 1.1,
     daf_max: float = 1.3,
     min_bend_radius_factor: float = 4.0,
     splash_zone_hs_limit_m: float = 1.0,
     total_lift_capacity_margin: float = 0.0,
+    sz_crane_swl_te: Optional[float] = None,
+    dz_crane_swl_te: Optional[float] = None,
+    dynamic_factor: Optional[float] = None,
+    sling_mbl_te: Optional[float] = None,
+    sling_static_load_te: Optional[float] = None,
 ) -> GoNoGoDecision:
     """Evaluate Go/No-Go decision for a jumper installation.
 
-    Implements DNV-RP-H103 / DNV-ST-N001 compliant decision criteria
-    (see issue #472 criteria table).
+    Dynamic crane utilisation is ``static load x dynamic factor / SWL``: the
+    factor multiplies the load (API RP 2A-WSD Sec. 2.4.2.c), equivalent to
+    dividing the crane rating by the dynamic coefficient (API Spec 2C
+    Sec. 3.1.2(a)). Before #5143 the factor raised the crane capacity, which
+    understated the dynamic utilisation by the factor squared (1.69 at 1.3).
+
+    Job inputs (crane SWLs, dynamic factor, sling breaking load) come from the
+    explicit argument when given, else from ``results["config"]`` (the
+    JumperConfig of the analysed job), else from ``results["cranes"]``. When
+    none of these carries a value the evaluation refuses with ``ValueError``.
+    A missing or non-positive total lift weight also refuses. A missing
+    splash-zone Hs gives a FAIL on that criterion (overall NO_GO), not a pass.
 
     Args:
         jumper_name: Name of jumper for the decision report.
         results: Output dict from run_jumper_analysis().
-        conditions: Optional dict of operational/metocean conditions for the
-            planned weather window. Recognised keys:
-              - ``hs_m`` (float): significant wave height in the splash zone (m).
-            When omitted, the splash-zone Hs check uses a benign default
-            (0.0 m) so existing callers remain unaffected (backward compatible).
-        crane_swl_uc_limit: Max allowable crane utilisation ratio (lift/SWL).
-        sling_wll_margin_limit: Min allowable sling WLL ratio.
-        daf_min: Min dynamic amplification factor allowed.
-        daf_max: Max dynamic amplification factor allowed.
+        conditions: Operational/metocean conditions for the planned weather
+            window. Recognised keys: ``hs_m`` (float), splash-zone significant
+            wave height (m). Without it the splash-zone criterion FAILs.
+        crane_swl_uc_limit: Max static crane utilisation (lift/SWL). Project
+            limit; no code clause.
+        sling_wll_margin_limit: Min sling safety factor, MBL / static load in
+            the most loaded sling. Default 4.0 per API RP 2A-WSD Sec. 2.4.2.f;
+            pass 3.0 only for carefully controlled conditions (same clause).
+        daf_min: Min dynamic factor allowed. Project limit.
+        daf_max: Max dynamic factor allowed. Project limit.
         min_bend_radius_factor: Minimum bend radius as multiplier of pipe OD.
             Issue #472 tabulates ``>= 50 x OD`` (the flexible-pipe / umbilical
             marine-warranty convention). That rule does NOT apply to rigid
@@ -122,33 +211,49 @@ def evaluate_go_no_go(
             The default here (4.0 x OD) reflects rigid-pipe practice so the
             check is not spuriously failed for a rigid jumper; pass
             ``min_bend_radius_factor=50.0`` for flexible product.
-        splash_zone_hs_limit_m: Max allowable splash-zone significant wave
-            height (DNV-ST-N001; issue #472: ``< 1.0 m``).
+        splash_zone_hs_limit_m: Max splash-zone Hs (m). Project weather limit
+            from issue #472 (``< 1.0 m``).
         total_lift_capacity_margin: Extra margin on total lift vs vessel capacity.
+        sz_crane_swl_te: SZ crane SWL at the lift radius (t).
+        dz_crane_swl_te: DZ crane SWL at the lift radius (t).
+        dynamic_factor: Dynamic factor applied to the static load, both cranes.
+        sling_mbl_te: Minimum breaking load of the most loaded sling (t).
+        sling_static_load_te: Static load in the most loaded sling (t).
+            Defaults to the total lift weight, the upper bound with the whole
+            load on one sling.
 
     Returns:
         GoNoGoDecision with all criteria evaluated.
+
+    Raises:
+        ValueError: missing or non-positive lift weight, crane SWL, dynamic
+            factor or sling breaking load.
     """
     criteria: List[CriterionResult] = []
     conditions = conditions or {}
 
-    # Extract data from results dict (handles multiple format variants)
-    cranes = results.get("crane", {})
-    wc = results.get("weight_check_insulated", results.get("weight_check", {}))
     ga = results.get("pipe_geometry", results.get("ga", {}))
     pipe = results.get("pipe_properties", results.get("pipe", {}))
+    cranes = results.get("cranes") or results.get("crane") or {}
+    sz_crane = _lookup(cranes, "SZ")
+    dz_crane = _lookup(cranes, "DZ")
 
-    # Get total lift weight
-    if isinstance(wc, dict):
-        total_weight_kg = wc.get("grand_total_kg", wc.get("grand_total", 0))
-    elif hasattr(wc, "grand_total_wi_insul_kg"):
-        total_weight_kg = wc.grand_total_wi_insul_kg
-    elif hasattr(wc, "grand_total_kg"):
-        total_weight_kg = wc.grand_total_kg
-    else:
-        total_weight_kg = 46_032  # Fallback to GoM tieback baseline
+    total_weight_te = _total_weight_te(results)
 
-    total_weight_te = total_weight_kg / 1000.0
+    sz_swl = _job_value("SZ crane SWL", sz_crane_swl_te, results,
+                        ("crane_sz_swl_te",), sz_crane, ("swl_te",))
+    dz_swl = _job_value("DZ crane SWL", dz_crane_swl_te, results,
+                        ("crane_dz_swl_te",), dz_crane, ("swl_te",))
+    daf = _job_value("dynamic factor", dynamic_factor, results,
+                     ("ddf",), sz_crane, ("ddf",))
+    sling_mbl = _job_value("sling breaking load", sling_mbl_te, results,
+                           ("sling_mbl_te",))
+    config = results.get("config")
+    sling_elongation = float(_lookup(config, "sling_elongation") or 0.045)
+    spreader_ft = _lookup(config, "spreader_bar_length_ft")
+    spreader_bar_length_m = (
+        float(spreader_ft) * 0.3048 if spreader_ft is not None else 33.528
+    )
 
     # Pipe properties (BarePipeProperties dataclass exposes lowercase od_m /
     # bend_radius_m — checking uppercase "OD_m" here previously made the
@@ -170,86 +275,98 @@ def evaluate_go_no_go(
     else:
         total_length_m = 71.64
 
-    # Crane configs (from workbook data)
-    sz_swl = 77.5      # Te at 18m radius
-    dz_swl = 100.0     # Te at 12m radius
-    daf = 1.3          # Dynamic Design Factor
+    dynamic_load_te = total_weight_te * daf
 
-    # 1. Crane SWL Utilisation (per DNV-RP-H103, Section 5)
+    # 1. Crane SWL utilisation, static (project limit)
     sz_uc = total_weight_te / sz_swl
     criteria.append(_check_criterion(
         name="Crane SWL utilisation (SZ)",
         value=sz_uc, limit=crane_swl_uc_limit, unit="ratio",
         above_is_safe=False,
         description=f"Total lift {total_weight_te:.1f} Te / SZ SWL {sz_swl:.1f} Te = {sz_uc:.3f}",
-        reference="DNV-RP-H103 Section 5.4.1",
+        reference=PROJECT_LIMIT,
     ))
 
-    # 2. Crane Dynamic Capacity Utilisation
-    sz_dynamic_cap = sz_swl * daf  # 77.5 * 1.3 = 100.75 Te
-    sz_dyn_uc = total_weight_te / sz_dynamic_cap
+    # 2. Crane dynamic utilisation: factor on the load, not on the capacity
+    sz_dyn_uc = dynamic_load_te / sz_swl
     criteria.append(_check_criterion(
         name="Crane dynamic capacity utilisation (SZ)",
         value=sz_dyn_uc, limit=1.0, unit="ratio",
         above_is_safe=False,
-        description=f"Total lift {total_weight_te:.1f} Te / dynamic capacity {sz_dynamic_cap:.2f} Te = {sz_dyn_uc:.3f}",
-        reference="DNV-RP-H103 Section 5.4.2",
+        description=(
+            f"Total lift {total_weight_te:.1f} Te x dynamic factor {daf:.2f} = "
+            f"{dynamic_load_te:.2f} Te / SZ SWL {sz_swl:.1f} Te = {sz_dyn_uc:.3f}"
+        ),
+        reference=_DYNAMIC_REF,
     ))
 
-    # 3. DZ Crane Utilisation
+    # 3. DZ crane utilisation, static and dynamic
     dz_uc = total_weight_te / dz_swl
-    dz_dynamic_cap = dz_swl * daf  # 130 Te
-    dz_dyn_uc = total_weight_te / dz_dynamic_cap
+    dz_dyn_uc = dynamic_load_te / dz_swl
     criteria.append(_check_criterion(
         name="Crane SWL utilisation (DZ)",
         value=dz_uc, limit=crane_swl_uc_limit, unit="ratio",
         above_is_safe=False,
         description=f"Total lift {total_weight_te:.1f} Te / DZ SWL {dz_swl:.1f} Te = {dz_uc:.3f}",
-        reference="DNV-RP-H103 Section 5.4.1",
+        reference=PROJECT_LIMIT,
     ))
 
     criteria.append(_check_criterion(
         name="Crane dynamic capacity utilisation (DZ)",
         value=dz_dyn_uc, limit=1.0, unit="ratio",
         above_is_safe=False,
-        description=f"Total lift {total_weight_te:.1f} Te / dynamic capacity {dz_dynamic_cap:.1f} Te = {dz_dyn_uc:.3f}",
-        reference="DNV-RP-H103 Section 5.4.2",
+        description=(
+            f"Total lift {total_weight_te:.1f} Te x dynamic factor {daf:.2f} = "
+            f"{dynamic_load_te:.2f} Te / DZ SWL {dz_swl:.1f} Te = {dz_dyn_uc:.3f}"
+        ),
+        reference=_DYNAMIC_REF,
     ))
 
-    # 4. Sling WLL Safety Margin (MBL / total load)
-    sling_mbl_te = 1200.0  # MBL from rigging data
-    sling_load_total_te = total_weight_te  # Full load on sling system
-    sling_safety = sling_mbl_te / sling_load_total_te
-    
+    # 4. Sling safety factor on the static load in the most loaded sling
+    sling_load_te = (
+        float(sling_static_load_te) if sling_static_load_te is not None
+        else total_weight_te
+    )
+    if not sling_load_te > 0.0:
+        raise ValueError(
+            f"Go/No-Go refused: static sling load must be positive, got {sling_load_te} t"
+        )
+    sling_safety = sling_mbl / sling_load_te
+    load_basis = (
+        "most loaded sling" if sling_static_load_te is not None
+        else "total lift, all on one sling"
+    )
     criteria.append(_check_criterion(
-        name="Sling WLL safety margin",
+        name="Sling safety factor (MBL / static sling load)",
         value=sling_safety, limit=sling_wll_margin_limit, unit="ratio",
         above_is_safe=True,
-        description=f"Sling MBL {sling_mbl_te:.0f} Te / total load {sling_load_total_te:.1f} Te = {sling_safety:.2f}",
-        reference="DNV-RP-H103 Section 5.5",
+        description=(
+            f"Sling MBL {sling_mbl:.0f} Te / static load {sling_load_te:.1f} Te "
+            f"({load_basis}) = {sling_safety:.2f}"
+        ),
+        reference=_SLING_REF,
     ))
 
-    # 5. Sling Stiffness Adequacy (EA >> load as force)
-    sling_elongation = 0.045
-    sling_ea_kn = sling_mbl_te / sling_elongation * 9.81  # kN
+    # 5. Sling stiffness adequacy (EA >> load as force)
+    sling_ea_kn = sling_mbl / sling_elongation * 9.81  # kN
     sling_load_kn = total_weight_te * 9.81  # Total load as force in kN
-    sling_ea_adequacy = sling_ea_kn / sling_load_kn if sling_load_kn > 0 else 999
+    sling_ea_adequacy = sling_ea_kn / sling_load_kn
 
     criteria.append(_check_criterion(
         name="Sling stiffness adequacy (EA/Load)",
         value=sling_ea_adequacy, limit=100, unit="ratio",
         above_is_safe=True,
         description=f"Sling EA {sling_ea_kn:.0f} kN / load {sling_load_kn:.1f} kN = {sling_ea_adequacy:.1f}",
-        reference="DNV-RP-H103 Section 5.5.2",
+        reference=PROJECT_LIMIT,
     ))
 
-    # 6. DAF Range Check
+    # 6. Dynamic factor range (project limits on the job input)
     criteria.append(_check_criterion(
         name="DAF minimum",
         value=daf, limit=daf_min, unit="ratio",
         above_is_safe=True,
         description=f"DAF = {daf:.2f} (must be >= {daf_min})",
-        reference="DNV-RP-H103 Section 4.2",
+        reference=PROJECT_LIMIT,
     ))
 
     criteria.append(_check_criterion(
@@ -257,20 +374,19 @@ def evaluate_go_no_go(
         value=daf, limit=daf_max, unit="ratio",
         above_is_safe=False,
         description=f"DAF = {daf:.2f} (must be <= {daf_max})",
-        reference="DNV-RP-H103 Section 4.2",
+        reference=PROJECT_LIMIT,
     ))
 
     # 7. Minimum Bend Radius
-    # DNV minimum bend radius for jumper pipe: 50 inch = 1.270 m
-    # The actual bend radius (50") must meet the minimum (50").
+    # Jumper specification minimum bend radius: 50 inch = 1.270 m
     min_bend_radius_m = 1.270  # 50 inch converted
-    
+
     criteria.append(_check_criterion(
         name="Minimum bend radius compliance",
         value=bend_radius_m, limit=min_bend_radius_m, unit="m",
         above_is_safe=True,
         description=f"Bend radius {bend_radius_m:.4f} m vs minimum 1.270 m (50 in)",
-        reference="DNV-ST-N001 Section 5, GoM tieback jumper specification",
+        reference="Project limit: GoM tieback jumper specification (50 in)",
     ))
 
     # 7b. Minimum Bend Radius as multiple of OD (issue #472: >= 50 x OD)
@@ -286,21 +402,36 @@ def evaluate_go_no_go(
             f"{mbr_factor_actual:.2f}x OD (min {min_bend_radius_factor:.1f}x OD; "
             f"issue #472 cites 50x OD for flexible product)"
         ),
-        reference="DNV-RP-H103 / Jumper spec (issue #472: >= 50 x OD flexible)",
+        reference="Project limit: jumper spec (issue #472: >= 50 x OD flexible)",
     ))
 
-    # 7c. Splash-zone significant wave height (DNV-ST-N001; issue #472: < 1.0 m)
-    splash_zone_hs_m = float(conditions.get("hs_m", 0.0))
-    criteria.append(_check_criterion(
-        name="Splash zone Hs",
-        value=splash_zone_hs_m, limit=splash_zone_hs_limit_m, unit="m",
-        above_is_safe=False, warning_factor=0.9,
-        description=(
-            f"Planned splash-zone Hs {splash_zone_hs_m:.2f} m vs limit "
-            f"{splash_zone_hs_limit_m:.2f} m"
-        ),
-        reference="DNV-ST-N001 (marine operations weather limit)",
-    ))
+    # 7c. Splash-zone significant wave height (project limit; issue #472)
+    hs_ref = "Project weather limit (issue #472: < 1.0 m)"
+    if conditions.get("hs_m") is None:
+        criteria.append(CriterionResult(
+            name="Splash zone Hs",
+            state=CriterionState.FAIL,
+            value=float("nan"), limit=splash_zone_hs_limit_m, unit="m",
+            margin=float("nan"),
+            description=(
+                "No splash-zone Hs given (conditions['hs_m']); the lift "
+                "cannot be cleared without the weather window"
+            ),
+            reference=hs_ref,
+        ))
+        splash_zone_hs_m = float("nan")
+    else:
+        splash_zone_hs_m = float(conditions["hs_m"])
+        criteria.append(_check_criterion(
+            name="Splash zone Hs",
+            value=splash_zone_hs_m, limit=splash_zone_hs_limit_m, unit="m",
+            above_is_safe=False, warning_factor=0.9,
+            description=(
+                f"Planned splash-zone Hs {splash_zone_hs_m:.2f} m vs limit "
+                f"{splash_zone_hs_limit_m:.2f} m"
+            ),
+            reference=hs_ref,
+        ))
 
     # 8. Vessel Deck Payload Utilisation
     vessel_deck_capacity_te = 14_000.0  # SSCV-A deck capacity
@@ -311,7 +442,7 @@ def evaluate_go_no_go(
         value=deck_utilisation, limit=0.20, unit="ratio",
         above_is_safe=False,
         description=f"Total lift {total_weight_te:.1f} Te / vessel deck cap {vessel_deck_capacity_te:.0f} Te = {deck_utilisation:.4f}",
-        reference="DNV-RP-H103 Section 5.1",
+        reference=PROJECT_LIMIT,
     ))
 
     # 9. Total Lift Weight Positive
@@ -324,7 +455,6 @@ def evaluate_go_no_go(
     ))
 
     # 10. Spreader Bar Adequacy
-    spreader_bar_length_m = 33.528  # 110 ft from GoM tieback rigging data
     spreader_ratio = spreader_bar_length_m / total_length_m if total_length_m > 0 else 0
 
     criteria.append(_check_criterion(
@@ -332,7 +462,7 @@ def evaluate_go_no_go(
         value=spreader_ratio, limit=0.30, unit="ratio",
         above_is_safe=True,
         description=f"Spreader bar {spreader_bar_length_m:.1f} m / jumper length {total_length_m:.2f} m = {spreader_ratio:.3f}",
-        reference="Lift engineering practice",
+        reference=PROJECT_LIMIT,
     ))
 
     # Determine overall state
@@ -359,10 +489,10 @@ def evaluate_go_no_go(
     if fail_count > 0:
         summary += f", {fail_count} FAIL"
     summary += f"\n  Total lift weight: {total_weight_te:.2f} Te"
-    summary += f"\n  SZ crane UC: {sz_uc:.3f} (limit: {crane_swl_uc_limit})"
-    summary += f"\n  DZ crane UC: {dz_uc:.3f} (limit: {crane_swl_uc_limit})"
+    summary += f"\n  SZ crane UC: {sz_uc:.3f} static, {sz_dyn_uc:.3f} dynamic (limits: {crane_swl_uc_limit}, 1.0)"
+    summary += f"\n  DZ crane UC: {dz_uc:.3f} static, {dz_dyn_uc:.3f} dynamic (limits: {crane_swl_uc_limit}, 1.0)"
     summary += f"\n  Bend radius: {bend_radius_m:.4f} m (required: 1.270 m)"
-    summary += f"\n  Sling safety margin: {sling_safety:.2f}x (min: {sling_wll_margin_limit}x)"
+    summary += f"\n  Sling safety factor: {sling_safety:.2f}x (min: {sling_wll_margin_limit}x)"
     summary += f"\n  Splash-zone Hs: {splash_zone_hs_m:.2f} m (limit: {splash_zone_hs_limit_m} m)"
     summary += f"\n  Spreader bar ratio: {spreader_ratio:.3f} (min: 0.30)"
 
