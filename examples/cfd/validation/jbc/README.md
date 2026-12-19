@@ -50,6 +50,8 @@ The set-up is derived from the v2606 `multiphase/interFoam/RAS/DTCHull` tutorial
 | Hull surface | snappyHexMesh level 1 on top of the hull zone (cell size h0/32); deck at level 0 | |
 | Prism layers | first layer 2.83 mm on every grid (wall-function y+ ≈ 60 at the first-cell centre, ITTC-57 friction); expansion 1.3; the number of layers is chosen so the last layer is about half the hull cell | constant near-wall spacing across the grid family, per ITTC 7.5-03-01-01 |
 
+| Wave damping | vertical-velocity sink (coded `vectorCodedSource`) for x < -1.0 Lpp, x > 1.75 Lpp and y < -0.8 Lpp; quadratic ramp to λ = 30 U/Lpp at the boundary | v2606 has no `verticalDamping` fvOption. Without it the LTS run sloshed at domain scale: probes off the hull swung 13 to 18 mm and C_T half-range was 25 to 50 % |
+
 Table 1. Mesh rules.
 
 To apply the rules to another hull:

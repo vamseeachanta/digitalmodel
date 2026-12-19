@@ -5,9 +5,9 @@
 #
 # Environment:
 #   NP            MPI ranks (default 16)
-#   END_TIME      LTS iterations per grid (default 4000)
-#   WARM_FINE     1: map the medium grid's final fields onto the fine grid (default 1)
-#   FINE_END_TIME iterations for a warm-started fine grid (default 3000)
+#   END_TIME      LTS iterations per grid (default 5000)
+#   WARM          1: start medium from the coarse and fine from the medium final fields (default 1)
+#   WARM_END_TIME iterations for a warm-started grid (default 3500)
 #   PY_OCP        python with cadquery-ocp and numpy (default: uv run --with cadquery-ocp --with numpy python)
 #   PY_POST       python with numpy and matplotlib (default: uv run --with numpy --with matplotlib python)
 #
@@ -21,7 +21,7 @@ REPO="$(cd "$HERE/../../../.." && pwd)"
 WORK="${1:?usage: Allrun <work dir> [grid ...]}"; shift || true
 GRIDS=("${@:-coarse medium}")
 read -r -a GRIDS <<< "${GRIDS[*]}"
-NP="${NP:-16}"; END_TIME="${END_TIME:-4000}"; WARM_FINE="${WARM_FINE:-1}"; FINE_END_TIME="${FINE_END_TIME:-3000}"
+NP="${NP:-16}"; END_TIME="${END_TIME:-5000}"; WARM="${WARM:-1}"; WARM_END_TIME="${WARM_END_TIME:-3500}"
 PY_OCP="${PY_OCP:-uv run --no-project --with cadquery-ocp --with numpy python}"
 PY_POST="${PY_POST:-uv run --no-project --with numpy --with matplotlib python}"
 URL=https://t2015.nmri.go.jp/file/Geometry_IGES_files/jbc/JBC_IGES.zip
@@ -39,8 +39,9 @@ fi
 for g in "${GRIDS[@]}"; do
   [ -d "runs/jbc-$g" ] && { echo "runs/jbc-$g exists, skipped"; continue; }
   extra=(); n="$END_TIME"
-  if [ "$g" = fine ] && [ "$WARM_FINE" = 1 ] && [ -f runs/jbc-medium/final.tar.zst ]; then
-    extra=(--warm runs/jbc-medium/final.tar.zst); n="$FINE_END_TIME"
+  case "$g" in medium) src=coarse ;; fine) src=medium ;; *) src="" ;; esac
+  if [ "$WARM" = 1 ] && [ -n "$src" ] && [ -f "runs/jbc-$src/final.tar.zst" ]; then
+    extra=(--warm "runs/jbc-$src/final.tar.zst"); n="$WARM_END_TIME"
   fi
   rm -rf "cases/$g"
   python3 -I "$HERE/jbc_case.py" --stl geom/hull.stl --grid "$g" --out "cases/$g" --np "$NP" \

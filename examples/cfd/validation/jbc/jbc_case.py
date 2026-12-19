@@ -61,6 +61,10 @@ MESH_RULES = {
     "yplus_target": 60.0,            # wall functions; first-cell centre
     "layer_expansion": 1.3,
     "last_layer_frac": 0.5,          # last layer thickness / hull surface cell
+    # Vertical-velocity damping zones (coded fvOption): outlet x < x_out, inlet x > x_in, side y < y_side.
+    # Quadratic ramp from 0 at the zone edge to lambda at the boundary; lambda in units of U/Lpp.
+    # The tutorial set-up has none, and an undamped LTS run sloshed at domain scale.
+    "damping": {"x_out_lpp": -1.0, "x_in_lpp": 1.75, "y_side_lpp": -0.8, "lambda_U_over_L": 30.0},
 }
 
 GRIDS = {"coarse": -1, "medium": 0, "fine": 1}
@@ -336,6 +340,55 @@ wallDist {{ method meshWave; }}
     fvs = tut.read_text()
     fvs = fvs.replace("nNonOrthogonalCorrectors 0;", "nNonOrthogonalCorrectors 1;")
     (out / "system/fvSolution").write_text(fvs)
+    dmp = rules.get("damping")
+    if dmp:
+        d = {k: [v * L for v in vals] for k, vals in rules["domain_lpp"].items()}
+        lam = dmp["lambda_U_over_L"] * U / L
+        (out / "system/fvOptions").write_text(f"""{HEADER('fvOptions')}
+verticalDamping
+{{
+    type vectorCodedSource;
+    active true;
+    name verticalDamping;
+    vectorCodedSourceCoeffs
+    {{
+        selectionMode all;
+        fields (U);
+        codeInclude #{{ #}};
+        codeCorrect #{{ #}};
+        codeConstrain #{{ #}};
+        codeAddSupRho
+        #{{
+            // Explicit vertical-momentum sink -lambda(x, y) rho w e_z. The coefficient is capped at
+            // 0.5/dt_local (LTS rDeltaT) for stability. The matrix diagonal is left alone so the
+            // pressure-velocity coupling is unchanged (an implicit diagonal sink choked the outflow).
+            const vectorField& C = mesh_.C();
+            const scalarField& V = mesh_.V();
+            const vectorField& Uc = eqn.psi().primitiveField();
+            const scalarField* rDt = nullptr;
+            if (mesh_.foundObject<volScalarField>("rDeltaT"))
+            {{
+                rDt = &mesh_.lookupObject<volScalarField>("rDeltaT").primitiveField();
+            }}
+            vectorField& src = eqn.source();
+            const scalar xo = {dmp['x_out_lpp']*L:.6g}, xmin = {d['x'][0]:.6g};
+            const scalar xi = {dmp['x_in_lpp']*L:.6g}, xmax = {d['x'][1]:.6g};
+            const scalar ys = {dmp['y_side_lpp']*L:.6g}, ymin = {d['y'][0]:.6g};
+            forAll(C, i)
+            {{
+                scalar s = max((xo - C[i].x())/(xo - xmin), (C[i].x() - xi)/(xmax - xi));
+                s = max(s, (ys - C[i].y())/(ys - ymin));
+                if (s <= 0) continue;
+                s = min(s, scalar(1));
+                scalar lam = {lam:.6g}*sqr(s);
+                if (rDt) lam = min(lam, 0.5*(*rDt)[i]);
+                // eqn += f V with f = -lam rho w e_z  ->  source -= f V
+                src[i] += vector(0, 0, lam*rho[i]*Uc[i].z()*V[i]);
+            }}
+        #}};
+    }}
+}}
+""")
     (out / "system/setFieldsDict").write_text(f"""{HEADER('setFieldsDict')}
 defaultFieldValues ( volScalarFieldValue alpha.water 0 );
 regions
