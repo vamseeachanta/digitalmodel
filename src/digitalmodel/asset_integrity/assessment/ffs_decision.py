@@ -50,7 +50,8 @@ its inputs internally.
 
 References:
   API 579-1/ASME FFS-1 2021 §2.4.2, Figure 2.1
-  ASME PCC-2-2022 (repair methods)
+  ASME PCC-2-2026 (repair methods; edition updated from 2022 under #4924,
+  public summaries only, standard text not held)
   API RP 2SK (mooring), IACS UR Z (hull renewal), API RP 2SIM (jackets)
 """
 
