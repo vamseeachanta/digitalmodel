@@ -248,7 +248,11 @@ class TestReportEditionDisplay:
             edition=2015,
         )
 
-        assert "4th Edition" in html
+        # The repository's issuer-catalogue record identifies the September
+        # 2015 issue as the 5th edition (docs/standards/
+        # subsea-pipelines-inventory.yaml, API RP 1111; #4277 item 9).
+        assert "5th Edition" in html
+        assert "4th Edition" not in html
         assert "2015" in html
 
     def test_mt_report_without_edition_still_works(self):

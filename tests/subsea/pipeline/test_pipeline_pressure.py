@@ -80,6 +80,21 @@ def std_geom() -> PipeGeometry:
     return PipeGeometry(OD=0.3239, WT=0.01905)
 
 
+def _hand_f_cb(mat: PipeMaterial, temp_derating: float = 0.0) -> float:
+    """f_cb = min(f_y, f_u / 1.15), f_y and f_u de-rated and multiplied by alpha_U = 0.96."""
+    return min((mat.SMYS - temp_derating) * 0.96, (mat.SMTS - temp_derating) * 0.96 / 1.15)
+
+
+def _hand_burst(t1: float, D: float, mat: PipeMaterial, temp_derating: float = 0.0) -> float:
+    """DNV-ST-F101 Section 5 burst form (issue #4636 item 1), written out independently."""
+    return 2.0 * t1 / (D - t1) * _hand_f_cb(mat, temp_derating) * 2.0 / math.sqrt(3.0)
+
+
+def _hand_bare_wall(p_req: float, D: float, mat: PipeMaterial) -> float:
+    """t1 that gives _hand_burst(t1) == p_req: t1 = p_req D / (4 f_cb / sqrt(3) + p_req)."""
+    return p_req * D / (4.0 * _hand_f_cb(mat) / math.sqrt(3.0) + p_req)
+
+
 # ---------------------------------------------------------------------------
 # Module-level constants
 # ---------------------------------------------------------------------------
@@ -209,7 +224,8 @@ class TestPipeMaterial:
 class TestDnvWallThickness:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    t_bare = (gamma_inc * p_d - p_e) * D * gamma_SC * gamma_m / (2 * SMYS * alpha_U)
+    p_req  = (gamma_inc * p_d - p_e) * gamma_m * gamma_SC
+    t_bare = p_req * D / (4 / sqrt(3) * f_cb + p_req), the inverse of the burst form
     t_min  = (t_bare + t_corr) / (1 - fab_tol_pct/100)
     """
 
@@ -222,15 +238,15 @@ class TestDnvWallThickness:
     def test_formula_no_allowances(self, x65):
         """Bare formula without corrosion or fabrication tolerance.
 
-        t_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC / (2 * SMYS * alpha_U)
+        t_bare = p_req * D / (4 / sqrt(3) * f_cb + p_req),
+        p_req = (gamma_inc * p_d - p_e) * gamma_m * gamma_SC
         """
         p_d = 20.0
         p_e = 0.0
         D = 0.3239
-        SMYS = x65.SMYS
         gsc = GAMMA_SC["normal"]
 
-        expected = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc / (2.0 * SMYS * ALPHA_U)
+        expected = _hand_bare_wall((p_d * GAMMA_INC - p_e) * GAMMA_M * gsc, D, x65)
         result = dnv_wall_thickness(
             p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
             t_corr=0.0, fab_tol_pct=0.0,
@@ -304,8 +320,7 @@ class TestDnvWallThickness:
     ):
         # Substitute directly into the existing sizing equation, with no calls
         # to another sizing or resistance function for the reference value.
-        bare = 20.0 * 0.5 * GAMMA_INC * GAMMA_M * GAMMA_SC["normal"]
-        bare /= 2.0 * x65.SMYS * ALPHA_U
+        bare = _hand_bare_wall(20.0 * GAMMA_INC * GAMMA_M * GAMMA_SC["normal"], 0.5, x65)
         expected = (bare + t_corr) / (1.0 - tolerance / 100.0)
         result = dnv_wall_thickness(
             20.0, 0.0, 0.5, x65, t_corr=t_corr, fab_tol_pct=tolerance,
@@ -323,8 +338,7 @@ class TestDnvWallThickness:
     def test_external_pressure_credited_once_per_eq_5_6(self, x65, p_d, p_e):
         # DNV-ST-F101 Eq. 5.6: p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC),
         # p_li = gamma_inc * p_d. p_e is not multiplied by gamma_inc.
-        bare = (GAMMA_INC * p_d - p_e) * 0.5 * GAMMA_M * GAMMA_SC["normal"]
-        bare /= 2.0 * x65.SMYS * ALPHA_U
+        bare = _hand_bare_wall((GAMMA_INC * p_d - p_e) * GAMMA_M * GAMMA_SC["normal"], 0.5, x65)
         result = dnv_wall_thickness(p_d, p_e, 0.5, x65, t_corr=0.0, fab_tol_pct=0.0)
         assert bare > 0.0
         assert result == pytest.approx(bare)
@@ -339,6 +353,16 @@ class TestDnvWallThickness:
         )
         t1 = t_nom * (1.0 - tolerance / 100.0) - t_corr
         assert t1 == pytest.approx(bare)
+
+    @pytest.mark.parametrize("safety_class", ["low", "normal", "high"])
+    def test_sized_wall_burst_meets_eq_5_6_demand(self, x65, safety_class):
+        # Round trip (#4636): the burst resistance of the sized wall equals the
+        # factored demand (gamma_inc p_d - p_e) gamma_m gamma_SC.
+        t_nom = dnv_wall_thickness(20.0, 3.0, 0.3239, x65, safety_class=safety_class,
+                                   t_corr=0.002, fab_tol_pct=12.5)
+        demand = (20.0 * GAMMA_INC - 3.0) * GAMMA_M * GAMMA_SC[safety_class]
+        p_b = dnv_burst_resistance(0.3239, t_nom, x65, t_fab_neg=12.5, t_corr=0.002)
+        assert p_b == pytest.approx(demand, rel=1e-12)
 
     def test_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):
@@ -370,9 +394,9 @@ class TestDnvWallThickness:
 # ---------------------------------------------------------------------------
 
 class TestDnvBurstResistance:
-    """Burst resistance p_b per DNV-ST-F101 Eq. (5.4).
+    """Pressure-containment burst resistance, DNV-ST-F101 Section 5 (#4636 item 1).
 
-    p_b(t1) = 2 * (t1/D) * min(SMYS, 0.9*SMTS) * f_cb
+    p_b(t1) = 2 t1 / (D - t1) * f_cb * 2 / sqrt(3), f_cb = min(f_y, f_u / 1.15)
     """
 
     def test_returns_positive_value(self, std_geom, x65):
@@ -384,14 +408,32 @@ class TestDnvBurstResistance:
     def test_formula_no_deductions(self, x65):
         OD = 0.3239
         WT = 0.01905
-        smys_t = min(x65.SMYS, 0.9 * x65.SMTS)
-        expected = 2.0 * (WT / OD) * smys_t
+        expected = _hand_burst(WT, OD, x65)
 
         result = dnv_burst_resistance(
             D=OD, t_nom=WT, mat=x65,
             t_fab_neg=0.0, t_corr=0.0, temp_derating=0.0,
         )
         assert result == pytest.approx(expected, rel=1e-6)
+
+    def test_hand_value_x65_12_inch(self, x65):
+        # f_cb = min(448 x 0.96, 531 x 0.96 / 1.15) = 430.08 MPa;
+        # p_b = 2 x 0.01905 / (0.3239 - 0.01905) x 430.08 x 2 / sqrt(3) = 62.0665 MPa.
+        # The previous form 2 (t/D) min(SMYS, 0.9 SMTS) gave 52.6977 MPa.
+        assert dnv_burst_resistance(0.3239, 0.01905, x65) == pytest.approx(62.0665, rel=1e-5)
+
+    def test_tensile_strength_governs_f_cb(self):
+        # SMTS / 1.15 < SMYS: f_cb = 500 x 0.96 / 1.15 = 417.391 MPa.
+        mat = PipeMaterial(name="high-Y/T", SMYS=450.0, SMTS=500.0)
+        expected = 2.0 * 0.02 / (0.5 - 0.02) * (500.0 * 0.96 / 1.15) * 2.0 / math.sqrt(3.0)
+        assert dnv_burst_resistance(0.5, 0.02, mat) == pytest.approx(expected, rel=1e-12)
+
+    def test_allowances_and_derating_follow_t1_and_f_cb(self, x65):
+        t1 = 0.01905 * (1.0 - 0.125) - 0.003
+        expected = _hand_burst(t1, 0.3239, x65, temp_derating=30.0)
+        result = dnv_burst_resistance(0.3239, 0.01905, x65, t_fab_neg=12.5,
+                                      t_corr=0.003, temp_derating=30.0)
+        assert result == pytest.approx(expected, rel=1e-12)
 
     def test_fabrication_tolerance_reduces_p_b(self, x65):
         p_no_tol = dnv_burst_resistance(
@@ -1053,8 +1095,7 @@ class TestWallThicknessSizingWorkflow:
         mat = MATERIAL_LIBRARY[cfg["material"]]
         effective_wall = result["t_min_m"] * (1.0 - tolerance / 100.0)
         effective_wall -= cfg["corrosion_allowance_m"]
-        strength = min(mat.SMYS, 0.9 * mat.SMTS)
-        expected_burst = 2.0 * effective_wall / cfg["outer_diameter_m"] * strength
+        expected_burst = _hand_burst(effective_wall, cfg["outer_diameter_m"], mat)
         expected_utilization = cfg["design_pressure_MPa"] * GAMMA_INC**2 / expected_burst
         reported = result["dnv_pressure_containment"]
         assert reported["p_b"] == pytest.approx(expected_burst)
@@ -1066,22 +1107,22 @@ class TestWallThicknessSizingWorkflow:
         self, sizing_config, corrosion, tolerance,
     ):
         cfg = sizing_config["pipeline"]
-        cfg.update(outer_diameter_m=0.5, corrosion_allowance_m=0.0, fab_tol_pct=0.0)
+        # 30 MPa at 700 m: burst governs and the bare wall fails the module's
+        # containment check, so a negative allowance would credit it to a pass.
+        cfg.update(outer_diameter_m=0.5, corrosion_allowance_m=0.0, fab_tol_pct=0.0,
+                   design_pressure_MPa=30.0, depth_m=700.0)
         reference = WallThicknessSizingWorkflow(sizing_config).run()
         mat = MATERIAL_LIBRARY[cfg["material"]]
-        strength = min(mat.SMYS, 0.9 * mat.SMTS)
         wall = reference["t_min_m"]
         demand = cfg["design_pressure_MPa"] * GAMMA_INC**2
-        bare_utilization = demand / (2.0 * wall / cfg["outer_diameter_m"] * strength)
+        bare_utilization = demand / _hand_burst(wall, cfg["outer_diameter_m"], mat)
         assert reference["dnv_pressure_containment"]["utilization"] == pytest.approx(
             bare_utilization,
         )
         assert bare_utilization > 1.0
         assert reference["dnv_pressure_containment"]["pass"] is False
         credited_wall = wall * (1.0 - tolerance / 100.0) - corrosion
-        credited_utilization = demand / (
-            2.0 * credited_wall / cfg["outer_diameter_m"] * strength
-        )
+        credited_utilization = demand / _hand_burst(credited_wall, cfg["outer_diameter_m"], mat)
         assert credited_utilization < 1.0
         cfg.update(corrosion_allowance_m=corrosion, fab_tol_pct=tolerance)
         with pytest.raises(ValueError, match="t_corr|corrosion_allowance_m|fab_tol_pct"):
@@ -1121,8 +1162,7 @@ class TestWallThicknessSizingWorkflow:
         mat = MATERIAL_LIBRARY[cfg["material"]]
         effective_wall = result["t_min_m"] * (1.0 - float(tolerance) / 100.0)
         effective_wall -= float(corrosion)
-        expected_burst = 2.0 * effective_wall / cfg["outer_diameter_m"]
-        expected_burst *= min(mat.SMYS, 0.9 * mat.SMTS)
+        expected_burst = _hand_burst(effective_wall, cfg["outer_diameter_m"], mat)
         assert result["dnv_pressure_containment"]["p_b"] == pytest.approx(expected_burst)
 
     def test_workflow_resolves_material_from_library(self, sizing_config):

@@ -350,14 +350,14 @@ def test_dnv_long_pipeline_100km():
 
 
 # ---------------------------------------------------------------------------
-# Test 9 — Zinc anode material (ε = 780 Ah/kg)
+# Test 9 — Zinc anode material, buried (ε = 700 Ah/kg)
 # ---------------------------------------------------------------------------
 
 def test_dnv_zinc_anode_material():
     """
-    Zinc anodes: electrochemical capacity = 780 Ah/kg.
-    Because zinc has ~2.6x less capacity than aluminium (2000 Ah/kg),
-    zinc requires more mass for the same charge demand.
+    Buried zinc anodes: DNV-RP-B401 (2010) Table 10-6, sediments, 700 Ah/kg
+    against 1,500 Ah/kg for Al-Zn-In (#4276 item 28; formerly a fixed
+    780 / 2,000 Ah/kg seawater pair regardless of burial).
     """
     cp = CathodicProtection()
     cfg_zinc = _dnv_cfg(anode_material="zinc")
@@ -369,10 +369,11 @@ def test_dnv_zinc_anode_material():
     r_zinc = cfg_zinc["results"]["anode_requirements"]
     r_al   = cfg_al["results"]["anode_requirements"]
 
-    # Verify zinc capacity is 780 Ah/kg
-    assert math.isclose(r_zinc["anode_capacity_Ah_kg"], 780.0, rel_tol=1e-9), (
-        f"Expected 780 Ah/kg for zinc, got {r_zinc['anode_capacity_Ah_kg']}"
+    # Verify zinc capacity is 700 Ah/kg (sediments)
+    assert math.isclose(r_zinc["anode_capacity_Ah_kg"], 700.0, rel_tol=1e-9), (
+        f"Expected 700 Ah/kg for buried zinc, got {r_zinc['anode_capacity_Ah_kg']}"
     )
+    assert math.isclose(r_al["anode_capacity_Ah_kg"], 1500.0, rel_tol=1e-9)
 
     # Zinc requires more mass than aluminium for same charge demand
     assert r_zinc["total_anode_mass_kg"] > r_al["total_anode_mass_kg"], (
@@ -380,9 +381,9 @@ def test_dnv_zinc_anode_material():
         f"({r_al['total_anode_mass_kg']:.2f})"
     )
 
-    # Ratio should be approximately 2000/780 ≈ 2.564
+    # Ratio should be approximately 1500/700 ≈ 2.143
     mass_ratio = r_zinc["total_anode_mass_kg"] / r_al["total_anode_mass_kg"]
-    expected_ratio = 2000.0 / 780.0
+    expected_ratio = 1500.0 / 700.0
     assert math.isclose(mass_ratio, expected_ratio, rel_tol=0.01), (
         f"Mass ratio zinc/al = {mass_ratio:.3f}, expected ~{expected_ratio:.3f}"
     )

@@ -334,9 +334,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["code"] == ("DNV-ST-F201" if f201 else "API-STD-2RD")
         assert len(result["cases"]) == 4
         assert result["governing_case"] == "survival_1000yr"
-        assert result["governing_check"] == "combined"
+        # F201 survival containment, t1 = 0.022225 x 0.875 - 0.003 = 0.016447 m
+        # (#4277 item 2); f_cb = min(0.96 x 552, 0.96 x 621 / 1.15) = 518.4 MPa;
+        # p_b = 2 t1/(D - t1) x 2/sqrt(3) x f_cb = 38.0887 MPa;
+        # u = 26 MPa / (38.0887 / (1.15 x 1.138)) = 0.89334, above combined 0.87458.
+        assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8745815315359612 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(
@@ -1699,9 +1703,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert full["rudder_angle_deg"] == pytest.approx(35.0)
         assert full["F_surge_N"] == pytest.approx(-23199.667135705)
         assert full["F_sway_N"] == pytest.approx(-73579.943704159)
-        assert full["F_yaw_Nm"] == pytest.approx(-3678997.185207926)
-        # F_yaw == F_sway * lever arm (x_R = 50 m) for the vertical rudder
-        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * 50.0)
+        assert full["F_yaw_Nm"] == pytest.approx(3678997.185207926)
+        # F_yaw == -x_R * F_sway for a rudder 50 m aft of the CG
+        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * -50.0)
 
         # Force magnitude grows monotonically with rudder deflection.
         sway_mag = [abs(row["F_sway_N"]) for row in rows]
@@ -1846,7 +1850,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["weather_window"]["result"]
         # 56 steps x 3 h = 168 h record; 41 steps below the 2.0 m limit
         assert result["record_hours"] == pytest.approx(168.0)
-        assert result["workability_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        # calm hours count every below-limit step; workability counts only
+        # hours in windows of at least 48 h, and no window is that long
+        assert result["calm_hours_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        assert result["workability_pct"] == pytest.approx(0.0)
         # four windows: 36, 30, 24, 33 h -> longest 36 h, mean 30.8 h
         assert result["longest_window_hours"] == pytest.approx(36.0)
         assert result["num_windows"] == 4
@@ -1855,8 +1862,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["num_viable_windows"] == 0
         assert result["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
-        # workability (73%) clears the 50% requirement -> the fail is window-fit
-        assert result["workability_pct"] >= result["required_workability_pct"]
+        # calm hours (73%) clear the 50% requirement, but the target is judged
+        # on usable-window workability (0%), which fails it as well
+        assert result["calm_hours_pct"] >= result["required_workability_pct"]
+        assert result["workability_pct"] < result["required_workability_pct"]
     elif workflow["id"] == "esp-pump-hydraulics":
         result = cfg["esp_pump_hydraulics"]["result"]
         # TDH = net lift + friction + discharge head
@@ -2700,8 +2709,10 @@ def test_weather_window_persistence_and_fit_closed_form():
     res = assess_weather_window(
         series, hs_limit=limit, required_duration_hours=9.0, time_step_hours=dt
     )
-    # workability = 5 below-limit steps / 7 total
-    assert res["workability_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    # calm hours = 5 below-limit steps / 7 total; workability counts only the
+    # 9 h window that meets the 9 h requirement = 3 steps / 7 total
+    assert res["calm_hours_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    assert res["workability_pct"] == pytest.approx(100.0 * 3.0 / 7.0)
     assert res["longest_window_hours"] == pytest.approx(9.0)
     assert res["num_viable_windows"] == 1  # only the 9 h window meets 9 h
     assert res["operation_fits_window"] is True

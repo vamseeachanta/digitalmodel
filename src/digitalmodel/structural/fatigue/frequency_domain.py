@@ -421,7 +421,8 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
     """
     Tovo-Benasciutti method for frequency domain fatigue
 
-    BT2 for unrestricted single-slope curves; legacy blend for other curves.
+    BT2 for single-slope curves without a cycle cap or fatigue limit. Other
+    curves raise ``ValueError``; BT2 has no qualified form for them.
     """
 
     def __init__(self):
@@ -459,80 +460,14 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
                             'narrowband_damage': damage_nb, 'model': 'BT2'},
             )
 
-        # Compatibility path for curves outside the qualified BT2 single-slope law.
-        # Get S-N curve slope
-        if hasattr(sn_curve, 'm'):
-            m = sn_curve.m
-        else:
-            m = 3.0
-
-        # Spectral parameters
-        alpha1 = moments.lambda1 / np.sqrt(moments.m0 * moments.m2) if moments.m2 > 0 else 1.0
-
-        # Bandwidth parameter
-        alpha075 = (moments.m1 ** 2) / (moments.m0 * moments.m2) if moments.m2 > 0 else 1.0
-
-        # Expected rates
-        nu = self._calculate_zero_crossing_rate(moments)
-
-        # RMS stress
-        sigma = np.sqrt(moments.m0)
-
-        # Narrow-band damage rate
-        stress_range_nb = 2 * sigma
-        N_allowable_nb = sn_curve.get_allowable_cycles(stress_range_nb)
-
-        if np.isfinite(N_allowable_nb) and N_allowable_nb > 0:
-            damage_rate_nb = nu / N_allowable_nb
-        else:
-            damage_rate_nb = 0.0
-
-        # Wirsching-Light correction factor
-        a = 0.926 - 0.033 * m
-        b = 1.587 * m - 2.323
-
-        if alpha075 > 0:
-            correction_wl = a + (1 - a) * (alpha075 ** b)
-        else:
-            correction_wl = 1.0
-
-        damage_rate_wl = correction_wl * damage_rate_nb
-
-        # Tovo-Benasciutti weighting factor
-        if alpha075 < 1.0:
-            w = (alpha075 - alpha1) / (1 - alpha1) if alpha1 < 1.0 else 0.0
-        else:
-            w = 1.0
-
-        w = max(0.0, min(1.0, w))  # Ensure 0 <= w <= 1
-
-        # Combined damage rate
-        damage_rate = w * damage_rate_wl + (1 - w) * damage_rate_nb
-
-        fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
-
-        equivalent_stress, attainable = _equivalent_range(sn_curve, nu, damage_rate)
-        # Capped single-slope callers expect a positive display range even when
-        # the legacy blend implies a life greater than the curve's cycle cap.
-        if not attainable and not _capped_single_slope(sn_curve):
-            equivalent_stress = np.nan
-
-        return FrequencyDomainResult(
-            method=self.name,
-            damage_rate=damage_rate,
-            expected_cycles_per_second=nu,
-            fatigue_life=fatigue_life,
-            equivalent_stress=equivalent_stress,
-            spectral_moments=moments,
-            parameters={
-                'weighting_factor': w,
-                'model': 'legacy Wirsching-Light blend',
-                'equivalent_stress_attainable': attainable,
-                'alpha075': alpha075,
-                'correction_factor': correction_wl,
-                'narrowband_damage': damage_rate_nb,
-                'wirsching_light_damage': damage_rate_wl
-            }
+        # BT2 has no qualified form for a cycle cap, endurance limit or second
+        # slope. The former blend counted every cycle at 2*sqrt(m0), which
+        # understated damage by 3.3x on the Metals Table 1 rectangle (#4275 item 5).
+        raise ValueError(
+            "Tovo-Benasciutti BT2 is qualified only for a single-slope S-N curve "
+            "without a cycle cap or fatigue limit (cutoff_cycles=inf, "
+            "fatigue_limit=0); use DirlikMethod or NarrowBandMethod, which "
+            "integrate this curve over the range distribution"
         )
 
 
@@ -551,18 +486,25 @@ class SingleMomentMethod(FrequencyDomainBase):
                              psd: PSDArray,
                              sn_curve: SNCurveBase) -> FrequencyDomainResult:
         """Calculate damage rate using single moment method"""
-        if not _unrestricted_power_law(sn_curve):
-            # Preserve the public exception for curves outside the analytical law.
-            raise KeyError("m4: Single-Moment requires an uncapped single-slope curve "
-                           "without a fatigue limit")
         # The result carries full spectral diagnostics; damage uses only m0 and m2.
         moments = self._calculate_spectral_moments(frequency, psd)
         nu = self._calculate_zero_crossing_rate(moments)
         stress_range_factor = 2 * np.sqrt(2 * moments.m0)
-        gamma_factor = gamma(1 + sn_curve.m / 2)
-        mean_range_m = stress_range_factor ** sn_curve.m * gamma_factor
-        effective_stress = mean_range_m ** (1 / sn_curve.m)
-        damage_rate = nu * mean_range_m / sn_curve.A
+        parameters = {'stress_range_factor': stress_range_factor}
+        if _unrestricted_power_law(sn_curve):
+            gamma_factor = gamma(1 + sn_curve.m / 2)
+            mean_range_m = stress_range_factor ** sn_curve.m * gamma_factor
+            effective_stress = mean_range_m ** (1 / sn_curve.m)
+            damage_rate = nu * mean_range_m / sn_curve.A
+            parameters['gamma_factor'] = gamma_factor
+        else:
+            # Same Rayleigh range density, integrated against 1/N(range) for a
+            # cycle cap, fatigue limit or knee (#4275 item 11).
+            damage_rate = (nu * _range_damage(sn_curve, 2 * np.sqrt(moments.m0))
+                           if nu > 0 else 0.0)
+            effective_stress, attainable = _equivalent_range(sn_curve, nu, damage_rate)
+            if not attainable and not _capped_single_slope(sn_curve):
+                effective_stress = np.nan
 
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
@@ -573,10 +515,7 @@ class SingleMomentMethod(FrequencyDomainBase):
             fatigue_life=fatigue_life,
             equivalent_stress=effective_stress,
             spectral_moments=moments,
-            parameters={
-                'gamma_factor': gamma_factor,
-                'stress_range_factor': stress_range_factor
-            }
+            parameters=parameters
         )
 
 

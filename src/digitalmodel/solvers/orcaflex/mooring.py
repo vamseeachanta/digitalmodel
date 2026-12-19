@@ -17,6 +17,11 @@ from assetutilities.common.utilities import is_file_valid_func
 from loguru import logger
 
 from digitalmodel.solvers.orcaflex.all_vars import AllVars
+from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import (
+    KN_TO_N,
+    TONNE_TO_KG,
+    natural_period,
+)
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.orcaflex_preprocess import OrcaflexPreProcess
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
@@ -109,6 +114,7 @@ class Mooring:
 
             # Collect results as they complete
             results = []
+            failures = []
             for future in as_completed(futures):
                 fileIndex = futures[future]
                 try:
@@ -117,11 +123,19 @@ class Mooring:
                     logger.info(f"Completed analysis for {result['file_name']}")
                 except Exception as e:
                     logger.error(f"Error processing file index {fileIndex}: {str(e)}")
+                    failures.append((sim_files[fileIndex], e))
 
         # Log summary
         logger.info(
             f"Completed parallel processing of {len(results)}/{len(sim_files)} files"
         )
+        # #4952: a failed file previously left no trace beyond the log line.
+        if failures:
+            detail = "; ".join(f"{name}: {type(err).__name__}: {err}" for name, err in failures)
+            raise RuntimeError(
+                f"Mooring pretension analysis failed for {len(failures)} of "
+                f"{len(sim_files)} files: {detail}"
+            ) from failures[0][1]
 
         return cfg
 
@@ -199,7 +213,8 @@ class Mooring:
         
         # Calculate 3D mooring stiffness matrix
         stiffness_results = self.calculate_mooring_stiffness_3d(
-            target_pre_tension_df, cfg, file_meta_data
+            target_pre_tension_df, cfg, file_meta_data,
+            mass_properties=group.get("vessel_mass_properties"),
         )
         
         output_dict = {
@@ -433,32 +448,76 @@ class Mooring:
         return fender_force_df
 
     def evaluate_compression_next_iteration(self, group, fender_force_df):
-        total_force = -fender_force_df["current_fender_force"].sum()
-        total_target_force = group["target_fender_force"]["resultant_force"]
-        fender_force_df["new_fender_force"] = (
-            total_target_force / total_force * fender_force_df["current_fender_force"]
-        )
-        for index, row in fender_force_df.iterrows():
-            fender_properties = row["fender_properties"]
-            fender_properties_df = pd.DataFrame(
-                fender_properties, columns=["compression", "force"]
+        """
+        Vessel shift that brings the fender resultant to its target.
+
+        All fenders bear on one contact vessel, so a rigid vessel shift
+        changes every fender compression by the same amount d. The shift
+        solves
+
+            sum_i F_i(c_i + d) = R
+
+        where F_i is fender i's force-compression curve (force in kN,
+        compression in m), c_i its current compression and R the target
+        resultant (kN). For linear curves F_i = k_i c this gives
+        d = (R - sum k_i c_i) / sum k_i. Any number of fenders is handled
+        (#4952: the previous version read the fourth fender only).
+
+        Returns:
+            delta_compression = c_i - (c_i + d) = -d, m. The vessel Y for the
+            next iteration is Y - delta_compression.
+        """
+        target = float(group["target_fender_force"]["resultant_force"])
+        curves = []
+        for _, row in fender_force_df.iterrows():
+            curve = pd.DataFrame(row["fender_properties"], columns=["compression", "force"])
+            curve = curve.sort_values("compression")
+            compression = curve["compression"].to_numpy(dtype=float)
+            force = curve["force"].to_numpy(dtype=float)
+            if np.any(np.diff(force) < 0):
+                raise ValueError(
+                    f"fender {row['ObjectName']}: force-compression curve must be "
+                    "non-decreasing in compression"
+                )
+            curves.append((compression, force, float(row["compression"])))
+
+        def resultant(shift):
+            return sum(
+                np.interp(c + shift, comp, force) for comp, force, c in curves
             )
-            new_fender_force = row["new_fender_force"]
-            new_compression = np.interp(
-                -new_fender_force,
-                fender_properties_df["force"],
-                fender_properties_df["compression"],
+
+        # Shifts that keep every fender inside its tabulated curve.
+        low = max(comp[0] - c for comp, _, c in curves)
+        high = min(comp[-1] - c for comp, _, c in curves)
+        if not low <= high:
+            raise ValueError("fender curves have no common range for a rigid vessel shift")
+        r_low, r_high = resultant(low), resultant(high)
+        if not r_low <= target <= r_high:
+            raise ValueError(
+                f"Target fender resultant {target} kN is outside the {r_low:.4g} to "
+                f"{r_high:.4g} kN reachable within the tabulated fender curves"
             )
+        # The resultant is piecewise linear in the shift with breakpoints at
+        # each curve point; solve exactly on the bracketing segment.
+        breaks = np.unique(np.concatenate(
+            [[low, high]] + [comp - c for comp, _, c in curves]
+        ))
+        breaks = breaks[(breaks >= low) & (breaks <= high)]
+        values = np.array([resultant(x) for x in breaks])
+        j = int(np.searchsorted(values, target, side="left"))
+        if j == 0 or values[j] == target:
+            shift = float(breaks[j])
+        else:
+            x0, x1, r0, r1 = breaks[j - 1], breaks[j], values[j - 1], values[j]
+            shift = float(x0 + (target - r0) * (x1 - x0) / (r1 - r0))
+
+        for index, (comp, force, c) in zip(fender_force_df.index, curves):
+            new_compression = c + shift
             fender_force_df.at[index, "new_compression"] = new_compression
-            fender_force_df.at[index, "new_fender_force"] = new_fender_force
-            fender_force_df.at[index, "delta_compression"] = (
-                new_compression - row["compression"]
-            )
-        delta_compression = (
-            fender_force_df["compression"].iloc[3]
-            - fender_force_df["new_compression"].iloc[3]
-        )
-        return delta_compression
+            # Same sign convention as the constraint GY force: compressive negative.
+            fender_force_df.at[index, "new_fender_force"] = -np.interp(new_compression, comp, force)
+            fender_force_df.at[index, "delta_compression"] = shift
+        return -shift
 
     def get_tension_criteria(self, cfg, group, target_pre_tension_df):
         tolerance = group["target_pretension"]["tolerance"]
@@ -493,14 +552,13 @@ class Mooring:
     def get_iteration_flag(
         self, cfg, group, force_balance_analysis_dict, current_iteration
     ):
-        iteration_flag = False
+        """
+        True when another iteration is needed: the tension criterion failed
+        and fewer than the maximum number of iterations have run (#4952).
+        """
         max_iterations = group["target_pretension"]["iterations"]
-        if current_iteration <= max_iterations:
-            iteration_flag = True
-        if force_balance_analysis_dict["tension_criteria_pass_flag"] == False:
-            iteration_flag = True
-
-        return iteration_flag
+        criterion_failed = not force_balance_analysis_dict["tension_criteria_pass_flag"]
+        return bool(criterion_failed and current_iteration < max_iterations)
 
     def prepare_includefile_for_all_lines(
         self, cfg, file_meta_data, target_pre_tension_df
@@ -677,7 +735,9 @@ class Mooring:
 
         return fender_force_df
     
-    def calculate_mooring_stiffness_3d(self, target_pre_tension_df, cfg=None, file_meta_data=None):
+    def calculate_mooring_stiffness_3d(
+        self, target_pre_tension_df, cfg=None, file_meta_data=None, mass_properties=None
+    ):
         """
         Calculate the axial contribution to the 3D mooring stiffness matrix.
 
@@ -693,6 +753,16 @@ class Mooring:
                 - end_Gx_force, end_Gy_force, end_Gz_force
             cfg: Optional configuration dictionary for saving outputs
             file_meta_data: Optional file metadata for naming outputs
+            mass_properties: Optional vessel mass for the natural periods,
+                ``{"mass": t, "added_mass": {"surge": t, "sway": t, "heave": t}}``
+                (group key ``vessel_mass_properties``). Without it the periods
+                are NaN: they are not established without the vessel mass and
+                added mass (#4952; a 10 000 t mass with no added mass was
+                assumed before).
+
+        Units: EA in kN, lengths in m, forces in kN, stiffness in kN/m,
+        mass in tonnes, periods in s. Periods use
+        ``natural_periods.natural_period``, T = 2 pi sqrt((m + ma) / k).
             
         Returns:
             dict: Contains stiffness_df (line details) and summary_dict (system totals)
@@ -875,17 +945,34 @@ class Mooring:
         K_xz_total = df['k_xz'].sum(skipna=False)
         K_yz_total = df['k_yz'].sum(skipna=False)
         
-        # Estimate natural periods (assuming typical LNGC mass ~10000 tonnes)
-        M_vessel = 10000  # tonnes
+        # Uncoupled translational periods from the single shared definition.
+        if mass_properties:
+            mass_t = float(mass_properties["mass"])
+            added_t = mass_properties["added_mass"]
 
-        def period(stiffness):
-            if pd.isna(stiffness):
+            def period(stiffness_kn_per_m, dof):
+                return natural_period(
+                    mass_t * TONNE_TO_KG,
+                    float(added_t[dof]) * TONNE_TO_KG,
+                    float(stiffness_kn_per_m) * KN_TO_N,
+                )
+
+            period_basis = (
+                "uncoupled, axial stiffness only; T = 2 pi sqrt((m + ma) / k), "
+                f"m = {mass_t:g} t"
+            )
+        else:
+            def period(stiffness_kn_per_m, dof):
                 return np.nan
-            return 2 * np.pi * np.sqrt(M_vessel / stiffness) if stiffness > 0 else np.inf
 
-        T_surge = period(K_xx_total)
-        T_sway = period(K_yy_total)
-        T_heave = period(K_zz_total)
+            period_basis = (
+                "not established: vessel mass and added mass not supplied "
+                "(group key vessel_mass_properties)"
+            )
+
+        T_surge = period(K_xx_total, "surge")
+        T_sway = period(K_yy_total, "sway")
+        T_heave = period(K_zz_total, "heave")
         
         # Create summary dictionary with directional stiffness information
         summary_dict = {
@@ -902,7 +989,8 @@ class Mooring:
             'K_yz_total': K_yz_total,
             'T_surge': T_surge,
             'T_sway': T_sway,
-            'T_heave': T_heave
+            'T_heave': T_heave,
+            'period_basis': period_basis,
         }
         
         # Prepare stiffness dataframe for output with directional info

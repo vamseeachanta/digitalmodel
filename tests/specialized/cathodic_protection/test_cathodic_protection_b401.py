@@ -604,7 +604,7 @@ class TestB401Integration:
         cfg = b401_base_config
         cfg["inputs"]["design_data"]["edition"] = "DNV_rp_b401_2011"
         cp_calculator.router(cfg)
-        assert cfg["results"]["standard"] == "DNV-RP-B401 (October 2010)"
+        assert cfg["results"]["standard"] == "DNV-RP-B401 (October 2010, amended April 2011)"
         assert cfg["results"]["edition"] == "2010"
         assert cfg["results"]["provenance"] == "verified-2010-tables"
         # Tables 10-1/10-2/10-4/10-6 are identical across editions

@@ -1,5 +1,5 @@
 {
-  "revision": "5",
+  "revision": "6",
   "history": [
     {
       "revision": "0",
@@ -30,8 +30,13 @@
       "revision": "5",
       "date": "2026-12-04",
       "change": "API STD 2RD Method 1 reports unbounded utilisation when pressure alone exceeds the interaction limit."
+    },
+    {
+      "revision": "6",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: September 2015 issue labelled 5th edition and direct calls reject a section with no remaining wall (#4277 items 9, 18); comparison values unchanged."
     }
   ],
-  "criteria_sha256": "10a5cb9d54f740b56126a5daee02c655486d555b6d65ca91b30d9ac4a1fb002e",
-  "criteria_recorded_at": "2026-12-05T16:47:55Z"
+  "criteria_sha256": "bbf0cc83820533ba142034edac3bc229f87e3e54ec8c920bfb121725922f4da0",
+  "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

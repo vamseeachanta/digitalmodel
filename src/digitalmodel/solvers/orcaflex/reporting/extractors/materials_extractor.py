@@ -7,13 +7,17 @@ except ImportError:
     ofx = None
 
 from ..models.materials import MaterialData, LineTypeData
+from .model_units import compound, model_units
 
 
 def extract_materials(line: 'ofx.OrcaFlexLineObject') -> MaterialData:
     """Extracts line-type (material) properties from an OrcaFlex line.
 
-    Reads the first line type associated with the line.  Properties that are
-    not defined in the model (e.g. no inner diameter) fall back to ``0.0``.
+    Reads the line types associated with the line.  Properties that are not
+    defined in the model (e.g. no inner diameter) are ``None`` (missing), not
+    zero.  OrcaFlex gives mass per unit length, not a material density, in
+    the model's units: it is stored as ``mass_per_length`` with
+    ``mass_per_length_units`` read from the model.
 
     Args:
         line: An OrcaFlex line object.
@@ -71,9 +75,11 @@ def _collect_line_types(line: object) -> list:
         lt_names = [lt_names]
 
     model = _safe_attr(line, "model")
-    for lt_name in set(lt_names):  # deduplicate within this line
+    units = model_units(model)
+    mass_units = compound(units["mass"], denominator=units["length"])
+    for lt_name in sorted(set(lt_names)):  # deduplicate within this line
         lt_obj = _find_line_type(model, lt_name)
-        results.append(_build_line_type_data(lt_name, lt_obj))
+        results.append(_build_line_type_data(lt_name, lt_obj, mass_units))
     return results
 
 
@@ -87,22 +93,26 @@ def _find_line_type(model: object, name: str):
         return None
 
 
-def _build_line_type_data(name: str, lt_obj: object) -> LineTypeData:
+def _build_line_type_data(
+    name: str, lt_obj: object, mass_per_length_units: str = "unknown"
+) -> LineTypeData:
     """Build a LineTypeData from a line type OrcaFlex object (may be None)."""
-    od = _safe_float(lt_obj, "OD") or 0.0
-    id_ = _safe_float(lt_obj, "ID") or 0.0
-    wt = (od - id_) / 2.0 if od and id_ else 0.0
-    density = _safe_float(lt_obj, "MassPerUnitLength") or 0.0
+    od = _safe_float(lt_obj, "OD")
+    id_ = _safe_float(lt_obj, "ID")
+    wt = (od - id_) / 2.0 if od is not None and id_ is not None else None
+    mass_per_length = _safe_float(lt_obj, "MassPerUnitLength")
 
     return LineTypeData(
         name=name,
         od=od,
         id=id_,
         wt=wt,
-        density_kg_m3=density,
+        density_kg_m3=None,  # OrcaFlex line types give mass per length, not density
         ea_kn=_safe_float(lt_obj, "EA"),
         ei_knm2=_safe_float(lt_obj, "EIx"),
-        mass_per_m_kg_m=_safe_float(lt_obj, "MassPerUnitLength"),
+        mass_per_m_kg_m=mass_per_length if mass_per_length_units == "kg/m" else None,
+        mass_per_length=mass_per_length,
+        mass_per_length_units=mass_per_length_units if mass_per_length is not None else None,
     )
 
 
