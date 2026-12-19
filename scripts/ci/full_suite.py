@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument("pytest_args", nargs="*", help="extra pytest arguments, after --")
     refresh = commands.add_parser("refresh", help="rewrite the nightly-only list and the file times")
     refresh.add_argument("junit", nargs="+", type=Path)
-    refresh.add_argument("--limit", type=float, default=0.2, help="seconds per test")
+    refresh.add_argument("--limit", type=float, default=0.05, help="seconds per test")
     refresh.add_argument("--add", action="store_true", help="keep the entries already listed")
     args = parser.parse_args(argv)
     return {"run": command_run, "refresh": command_refresh}[args.command](args)
