@@ -1,0 +1,313 @@
+"""Regression tests for #4955: a model that was only partly checked must not pass.
+
+No licensed solver is used; OrcFxAPI is replaced by stand-in objects.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from loguru import logger
+
+from digitalmodel.solvers.orcaflex.modular_input_validation.config import ValidationConfig
+from digitalmodel.solvers.orcaflex.modular_input_validation.level_1_yaml import (
+    Level1YAMLValidator,
+)
+from digitalmodel.solvers.orcaflex.modular_input_validation.level_3_physical import (
+    Level3PhysicalValidator,
+)
+from digitalmodel.solvers.orcaflex.modular_input_validation.models import (
+    Level1Result,
+    Level2Result,
+    Level3Result,
+    OrcaFlexAvailability,
+    ValidationResult,
+    ValidationStatus,
+)
+from digitalmodel.solvers.orcaflex.modular_input_validation.validator import (
+    ModularInputValidator,
+)
+
+
+def _config(tmp_path: Path, **kwargs) -> ValidationConfig:
+    return ValidationConfig(
+        reports_dir=tmp_path / "reports",
+        results_dir=tmp_path / "results",
+        generate_reports=False,
+        **kwargs,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Level 2: statics failure
+# ---------------------------------------------------------------------------
+
+
+class _ModelState:
+    Reset = 0
+    CalculatingStatics = 1
+    InStaticState = 2
+    RunningSimulation = 3
+    SimulationStopped = 4
+
+
+def _stand_in_orcfxapi(monkeypatch, calculate_statics, state_after=None):
+    model = SimpleNamespace(state=_ModelState.Reset, objects=[1, 2], general=SimpleNamespace())
+
+    def load(path):
+        return None
+
+    def calc():
+        calculate_statics()
+        if state_after is not None:
+            model.state = state_after
+
+    model.LoadData = load
+    model.CalculateStatics = calc
+    module = SimpleNamespace(Model=lambda: model, ModelState=_ModelState, Version=lambda: "stand-in")
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", module)
+    return model
+
+
+def _level2(monkeypatch, tmp_path, calculate_statics, state_after=None):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.level_2_orcaflex import (
+        Level2OrcaFlexValidator,
+    )
+
+    _stand_in_orcfxapi(monkeypatch, calculate_statics, state_after)
+    path = tmp_path / "m.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\n")
+    return Level2OrcaFlexValidator().validate(path)
+
+
+def test_statics_exception_fails_level_2(monkeypatch, tmp_path):
+    def diverge():
+        raise RuntimeError("Statics failed to converge")
+
+    result = _level2(monkeypatch, tmp_path, diverge)
+    assert result.status == ValidationStatus.FAIL
+    assert result.static_analysis_passed is False
+    assert result.static_converged is False
+    assert any("Statics failed to converge" in e for e in result.static_errors)
+
+
+def test_stage_is_read_after_statics(monkeypatch, tmp_path):
+    result = _level2(monkeypatch, tmp_path, lambda: None, state_after=_ModelState.InStaticState)
+    assert result.model_stage == "Static State"
+    assert result.static_converged is True
+    assert result.status == ValidationStatus.PASS
+
+
+def test_statics_ending_outside_a_static_state_fails(monkeypatch, tmp_path):
+    result = _level2(monkeypatch, tmp_path, lambda: None, state_after=_ModelState.Reset)
+    assert result.status == ValidationStatus.FAIL
+    assert result.static_analysis_passed is False
+
+
+# ---------------------------------------------------------------------------
+# Orchestrator: skipped levels cannot give PASS
+# ---------------------------------------------------------------------------
+
+
+def test_level_1_alone_is_not_a_pass(tmp_path):
+    path = tmp_path / "ok.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\n")
+    result = ModularInputValidator(_config(tmp_path, skip_levels=[2, 3])).validate_file(path)
+    assert result.overall_status == ValidationStatus.INCOMPLETE
+    assert result.levels_checked == [1]
+    assert set(result.levels_not_checked) == {2, 3}
+    assert "level 1" in result.verdict.lower()
+    assert "level 2" in result.verdict.lower() and "level 3" in result.verdict.lower()
+    assert "skipped by configuration" in result.verdict
+
+
+def test_level_2_skipped_without_orcaflex_is_named(tmp_path):
+    validator = ModularInputValidator(_config(tmp_path))
+    result = ValidationResult(
+        file_path=tmp_path / "m.yml",
+        level_1=Level1Result(yaml_valid=True, file_exists=True, includes_resolved=True,
+                             status=ValidationStatus.PASS),
+        level_2=Level2Result(orcaflex_available=OrcaFlexAvailability.NO,
+                             status=ValidationStatus.SKIPPED,
+                             comments="OrcaFlex not available - skipping API validation"),
+        level_3=Level3Result(status=ValidationStatus.PASS, parameters_validated=3),
+    )
+    status = validator._determine_overall_status(result)
+    assert status == ValidationStatus.INCOMPLETE
+    assert result.levels_not_checked == [2]
+    assert "OrcaFlex not available" in result.verdict
+
+
+def test_unknown_level_counts_as_not_checked(tmp_path):
+    validator = ModularInputValidator(_config(tmp_path))
+    result = ValidationResult(
+        file_path=tmp_path / "m.yml",
+        level_1=Level1Result(yaml_valid=True, file_exists=True, includes_resolved=True,
+                             status=ValidationStatus.PASS),
+        level_2=Level2Result(orcaflex_available=OrcaFlexAvailability.YES,
+                             status=ValidationStatus.PASS),
+        level_3=Level3Result(status=ValidationStatus.UNKNOWN),
+    )
+    assert validator._determine_overall_status(result) == ValidationStatus.INCOMPLETE
+    assert result.levels_not_checked == [3]
+
+
+def test_all_levels_passing_is_a_pass(tmp_path):
+    validator = ModularInputValidator(_config(tmp_path))
+    result = ValidationResult(
+        file_path=tmp_path / "m.yml",
+        level_1=Level1Result(yaml_valid=True, file_exists=True, includes_resolved=True,
+                             status=ValidationStatus.PASS),
+        level_2=Level2Result(orcaflex_available=OrcaFlexAvailability.YES,
+                             status=ValidationStatus.PASS),
+        level_3=Level3Result(status=ValidationStatus.PASS, parameters_validated=2),
+    )
+    assert validator._determine_overall_status(result) == ValidationStatus.PASS
+    assert result.levels_not_checked == []
+
+
+def test_summary_does_not_count_incomplete_as_passed(tmp_path):
+    validator = ModularInputValidator(_config(tmp_path))
+    results = [ValidationResult(file_path=tmp_path / "m.yml",
+                                overall_status=ValidationStatus.INCOMPLETE)]
+    summary = validator.get_validation_summary(results)
+    assert summary["passed"] == 0
+    assert summary["incomplete"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Level 1: includes are parsed, nested includes followed, cycles found
+# ---------------------------------------------------------------------------
+
+
+def test_syntax_error_in_include_fails_level_1(tmp_path):
+    (tmp_path / "base.yml").write_text("General: {StageDuration: [10, 100]}\nincludefile: inc.yml\n")
+    (tmp_path / "inc.yml").write_text("Environment: {WaveHs: 2\n")
+    result = Level1YAMLValidator().validate(tmp_path / "base.yml")
+    assert result.status == ValidationStatus.FAIL
+    assert any("inc.yml" in e for e in result.syntax_errors)
+
+
+def test_missing_nested_include_fails_level_1(tmp_path):
+    (tmp_path / "base.yml").write_text("General: {StageDuration: [10, 100]}\nincludefile: inc.yml\n")
+    (tmp_path / "inc.yml").write_text("Environment:\n  includefile: deeper.yml\n")
+    result = Level1YAMLValidator().validate(tmp_path / "base.yml")
+    assert result.status == ValidationStatus.FAIL
+    assert "deeper.yml" in result.missing_includes
+    assert result.total_modules == 2
+
+
+def test_circular_include_is_found_and_fails_level_1(tmp_path):
+    (tmp_path / "a.yml").write_text("General: {StageDuration: [10]}\nincludefile: b.yml\n")
+    (tmp_path / "b.yml").write_text("Environment:\n  includefile: a.yml\n")
+    validator = Level1YAMLValidator()
+    cycles = validator.detect_circular_dependencies(validator.build_dependency_graph(tmp_path / "a.yml"))
+    assert len(cycles) == 1
+    result = validator.validate(tmp_path / "a.yml")
+    assert result.status == ValidationStatus.FAIL
+    assert any("Circular include" in e for e in result.syntax_errors)
+
+
+def test_valid_nested_includes_pass_level_1(tmp_path):
+    (tmp_path / "base.yml").write_text("General: {StageDuration: [10]}\nincludefile: inc.yml\n")
+    (tmp_path / "inc.yml").write_text("Environment:\n  includefile: deeper.yml\n")
+    (tmp_path / "deeper.yml").write_text("WaterDepth: 100\n")
+    result = Level1YAMLValidator().validate(tmp_path / "base.yml")
+    assert result.status == ValidationStatus.PASS
+    assert result.total_modules == 2
+
+
+# ---------------------------------------------------------------------------
+# Level 3: broken includes and wave period type
+# ---------------------------------------------------------------------------
+
+
+def test_level_3_reports_a_broken_include(tmp_path):
+    (tmp_path / "base.yml").write_text("General: {StageDuration: [10]}\nincludefile: inc.yml\n")
+    (tmp_path / "inc.yml").write_text("Environment: {WaveHs: 2\n")
+    result = Level3PhysicalValidator(_config(tmp_path)).validate(tmp_path / "base.yml")
+    assert result.status != ValidationStatus.PASS
+    assert any("inc.yml" in item for item in result.not_checked)
+
+
+def test_level_3_reports_a_missing_include(tmp_path):
+    (tmp_path / "base.yml").write_text("General: {StageDuration: [10]}\nincludefile: gone.yml\n")
+    result = Level3PhysicalValidator(_config(tmp_path)).validate(tmp_path / "base.yml")
+    assert result.status != ValidationStatus.PASS
+    assert any("gone.yml" in item for item in result.not_checked)
+
+
+def test_wave_tz_is_not_compared_with_a_tp_range(tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.data_loader import ParameterRange
+
+    validator = Level3PhysicalValidator(_config(tmp_path))
+    ranges = {
+        "operating_tp": ParameterRange(
+            parameter="operating_tp", min_value=8.0, max_value=12.0,
+            reference_basis="test", notes="",
+        )
+    }
+    content = {"Environment": {"WaveTrains": [{"WaveHs": 2.0, "WaveTz": 7.0}]}}
+    checks = validator._validate_metocean(content, ranges)
+    assert [c.parameter for c in checks] == []
+    assert any("WaveTz" in note for note in validator.last_not_checked)
+
+
+# ---------------------------------------------------------------------------
+# model_generator.validate
+# ---------------------------------------------------------------------------
+
+
+def _generator():
+    from digitalmodel.solvers.orcaflex.model_generator import OrcaFlexModelGenerator
+
+    return OrcaFlexModelGenerator.__new__(OrcaFlexModelGenerator)
+
+
+def test_empty_vessel_is_not_valid():
+    result = _generator().validate({"Vessel": {}})
+    assert result["is_valid"] is False
+    assert any("Vessel" in e for e in result["errors"])
+
+
+def test_text_hs_is_an_error_not_a_type_error():
+    result = _generator().validate({"Line": {"OD": 0.3, "Mass": 1, "EI": 1, "EA": 1},
+                                    "Environment": {"Hs": "high"}})
+    assert result["is_valid"] is False
+    assert any("Hs" in e for e in result["errors"])
+
+
+# ---------------------------------------------------------------------------
+# Console reporter keeps the host program's log handlers
+# ---------------------------------------------------------------------------
+
+
+def test_console_reporter_keeps_host_handlers(tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.reporters.console import (
+        ConsoleReporter,
+    )
+
+    seen = []
+    handler_id = logger.add(lambda message: seen.append(str(message)), level="INFO")
+    try:
+        ConsoleReporter(enable_color=False)
+        logger.info("host message after reporter setup")
+        assert any("host message after reporter setup" in m for m in seen)
+    finally:
+        logger.remove(handler_id)
+
+
+def test_cli_does_not_exit_zero_when_levels_were_not_checked(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.cli import main as cli_main
+
+    path = tmp_path / "ok.yml"
+    path.write_text("General: {StageDuration: [10, 100]}\n")
+    monkeypatch.chdir(tmp_path)
+    rc = cli_main([
+        str(path), "--no-orcaflex", "--skip-level", "3", "--no-reports",
+        "--reports-dir", str(tmp_path / "reports"), "--data-dir", str(tmp_path / "data"),
+    ])
+    assert rc == 2

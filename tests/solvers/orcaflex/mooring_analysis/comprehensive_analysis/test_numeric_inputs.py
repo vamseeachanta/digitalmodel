@@ -61,5 +61,10 @@ def test_known_capacity_must_be_positive(fender_data, value, error):
 def test_fender_converts_declared_capacity_and_preserves_missing_capacity(fender_data):
     analyzer = FenderForcesAnalyzer(warning_utilization=np.array(0.8))
     metrics = analyzer.calculate_utilization(fender_data, {"F1": np.float64(2500)})
-    assert metrics.utilization_rates == {"F1": 100, "F2": 0, "F3": 0, "F4": 0}
+    assert metrics.utilization_rates["F1"] == 100
+    # #4952: without a capacity the utilisation is not established (NaN), not 0 %.
+    assert set(metrics.utilization_rates) == {"F1", "F2", "F3", "F4"}
+    assert all(np.isnan(metrics.utilization_rates[f]) for f in ("F2", "F3", "F4"))
+    assert all(np.isnan(metrics.design_margin[f]) for f in ("F2", "F3", "F4"))
+    assert metrics.unrated_fenders == ["F2", "F3", "F4"]
     assert metrics.overloaded_fenders == ["F1"]

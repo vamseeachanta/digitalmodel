@@ -194,9 +194,27 @@ class WaveParameters:
 
     @property
     def zero_crossing_period(self) -> float:
-        """Approximate zero-crossing period (s)"""
-        # For JONSWAP: Tz ≈ 0.711 * Tp
-        return 0.711 * self.peak_period
+        """Zero-crossing period Tz = 2*pi*sqrt(m0/m2) of the selected shape (s).
+
+        JONSWAP integrates its full shape (digitalmodel._jonswap); PM and
+        Bretschneider use the closed form Tp*(5*pi/4)**(-1/4). ISSC follows
+        WaveSpectra.issc, S(f) ~ f**-5*exp(-0.44*(T1*f)**-4) with T1 = 0.772*Tp,
+        giving Tz = T1*(0.44*pi)**(-1/4). Ochi-Hubble and custom spectra are
+        not determined by Tp and gamma, so they raise ``ValueError``.
+        """
+        from digitalmodel._jonswap import PM_TZ_TO_TP, zero_crossing_to_peak_period
+
+        kind = self.spectrum_type
+        if kind == WaveSpectrumType.JONSWAP:
+            return self.peak_period * zero_crossing_to_peak_period(self.gamma)
+        if kind in (WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.BRETSCHNEIDER):
+            return self.peak_period * PM_TZ_TO_TP
+        if kind == WaveSpectrumType.ISSC:
+            return 0.772 * self.peak_period * (0.44 * np.pi) ** -0.25
+        raise ValueError(
+            f"The zero-crossing period of a {kind.value} spectrum is not "
+            "determined by the peak period and gamma"
+        )
 
     def frequency_array(self) -> np.ndarray:
         """Generate frequency array for spectrum"""
@@ -208,7 +226,8 @@ class WaveParameters:
             'spectrum_type': self.spectrum_type.value,
             'Hs_m': self.significant_height,
             'Tp_s': self.peak_period,
-            'Tz_s': self.zero_crossing_period,
+            'Tz_s': (self.zero_crossing_period if self.spectrum_type not in
+                     (WaveSpectrumType.OCHI_HUBBLE, WaveSpectrumType.CUSTOM) else None),
             'gamma': self.gamma,
             'peak_frequency_rad_s': self.peak_frequency,
             'frequency_range': {

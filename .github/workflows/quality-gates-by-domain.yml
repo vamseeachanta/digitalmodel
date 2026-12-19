@@ -31,8 +31,8 @@ name: Quality Gates by Domain
 
 concurrency:
   # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   actions: read
@@ -52,6 +52,7 @@ jobs:
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     # Light job on a hosted runner: it only selects shards, and on the self-hosted pool it queued behind them.
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.detect.outputs.matrix }}
@@ -220,6 +221,7 @@ jobs:
     # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
     # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
     # same-repository pull requests back to GitHub-hosted runners.
+    timeout-minutes: 30
     runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
@@ -351,6 +353,7 @@ jobs:
     # self-hosted runners lack (#4588).
     # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
     # which is present on the X64 runners, so they go to X64.
+    timeout-minutes: 45
     runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
@@ -589,6 +592,7 @@ jobs:
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     # Light job on a hosted runner: it reads the results of the jobs above.
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Report scope of this result

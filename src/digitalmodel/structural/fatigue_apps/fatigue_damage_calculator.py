@@ -22,6 +22,7 @@ from math import log10
 from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.fatigue import c203_sn_tables as _c203
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,20 @@ _ABS_CURVES = {
     'ABS_F_CP': _abs_curve("ABS F in Seawater with CP", 2.52e11, 9.97e14, 1.01e6),
 }
 
+def _dnv_curve(name, curve_class, *, cathodic_protection):
+    """DNV-RP-C203 (October 2011) Table 2-1 (air) or 2-2 (seawater with CP)."""
+    p = _c203.BILINEAR[curve_class]
+    return SNCurveParameters(
+        name,
+        p.log_a1_cp if cathodic_protection else p.log_a1_air,
+        p.m1,
+        p.log_a2,
+        p.m2,
+        _c203.N_KNEE_SEAWATER_CP if cathodic_protection else _c203.N_KNEE_AIR,
+        "MPa",
+    )
+
+
 class FatigueDamageCalculator:
     """
     Calculates fatigue damage using S-N curves and Miner's rule
@@ -103,21 +118,10 @@ class FatigueDamageCalculator:
 
     CURVES = {
         **_ABS_CURVES,
-        'DNV_D_AIR': SNCurveParameters(
-            name="DNV D in Air",
-            log_a1=12.164,
-            m1=3.0,
-            log_a2=15.606,
-            m2=5.0,
-            threshold=1e7,
-            stress_units="MPa"
-        ),
-        'DNV_C_SEAWATER': SNCurveParameters(
-            name="DNV C in Seawater with CP",
-            log_a1=11.972,
-            m1=3.0,
-            stress_units="MPa"
-        )
+        # DNV-RP-C203 (October 2011) Tables 2-1 and 2-2, from the shared
+        # table module (#4265 item 3).
+        'DNV_D_AIR': _dnv_curve("DNV D in Air", "D", cathodic_protection=False),
+        'DNV_C_SEAWATER': _dnv_curve("DNV C in Seawater with CP", "C", cathodic_protection=True),
     }
     
     def __init__(self, sn_curve: Optional[SNCurveParameters] = None,
