@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "0f1faf9db950560f41dd5f3191a86c29265dd10e37a60adfde49d84635b02be5",
-    "index.html": "4d8af49e119888cdf77edde2fc076a703d72262086b64059b5b45bf15e2f0fad",
+    "index.html": "e517c66011cf154ab1e6ac3f2779db414037032c5d8a6525fe713d42b377da82",
     "results.json": "98a666879ad4e9f5e1ee2121e967467e84f70d8fa2a5ecaa7ba9acc49774c463"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -13,7 +13,7 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_structural_analysis_module_report.py": "f8c6e4a255ff7b38dacdbd50ee5e4f46a77f864e195e2851bee9656bd6b101d8",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "a72e4b98c109ee6d1a322984289a372901a27c8845929ac12a7b784a098c8173",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "3ee4bbf4044fa7dc02fd6449b8bd0e7f85c9d8e1d483d6f96e6239f409def8fc",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",

@@ -4303,13 +4303,13 @@ families:
     body_sha256: 82aa8fd9b08859ec4de13a5c970e59c0850b0b0a9897860052fadc500dfed3e2
   - path: src/digitalmodel/subsea/pipeline/global_buckling/hobbs_lateral.py
     symbol: effective_driving_force
-    line: 294
+    line: 296
     kind: function
     what: *a4cbd82cf2b
     signals: *afc7b7db995
     relation: independent
     module: subsea/pipeline
-    file_sha256: 84f6ba422e22a2be0efdfee36dd200dce0a5afc54771a824f6e3dbb1accee41d
+    file_sha256: 166edf1a74c5057b21e0cc95cc6342d45b2868c110f67f1d7c1f4588e345c403
     body_sha256: e679402b4d290e3336883dc1c4b6a5924a6faf62183e60a0b12e770a0471ae5c
   - path: &acb28ccb541 src/digitalmodel/subsea/riser/riser_case_screening.py
     symbol: RiserLoadCase.to_loads
@@ -6800,13 +6800,13 @@ families:
     body_sha256: 52e8528bf24228757aa50d36b6b982e34bb4d30fe4d0bb3ec6668344b60240ae
   - path: src/digitalmodel/parametric/query.py
     symbol: _write_result
-    line: 339
+    line: 340
     kind: writer
     what: *ae08252f3a6
     signals: *aeef24b049b
     relation: independent
     module: parametric/query.py
-    file_sha256: 5561cd463af3b7db4285b8d24f81cbd1da2a5ae4e933eaabe3c72bd7ff9ecf96
+    file_sha256: 063e6cccda6870c551616d892bc1132aee529d7903c1f92b449fddc2efafe42a
     body_sha256: efc68fe20aadd207789413a655319678a630ab0c101e261b6e7c095624af3880
   - path: &ac40d73cf52 src/digitalmodel/parametrics/pilots.py
     symbol: orcawave_depth_sweep.runner
@@ -21572,13 +21572,13 @@ families:
     body_sha256: 6a9566d079c7eebac082c1f8f91c16e931fb9a9559a104f5c3b41d636094032b
   - path: src/digitalmodel/cathodic_protection/b401_component_connectivity.py
     symbol: components
-    line: 14
+    line: 15
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: cathodic_protection/b401_component_connectivity.py
-    file_sha256: 8a597a1d5aa4bdf7d8c607ff49a68bbda9ecd6a9d9661d8d2fb063cedd4a22f4
+    file_sha256: bb6ad56ac05ed46142b673e7a2ae31cfd73efcefd297051d57c6802457fe9488
     body_sha256: 0e1e8ada3e09843c6f283ed7793dc6b773b61200021ac3cb60342ffaf7e6e579
   - path: &a646e0b315f src/digitalmodel/cathodic_protection/b401_component_report.py
     symbol: _component_rows
@@ -26735,75 +26735,75 @@ families:
   implementations:
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: rectangular_tank_periods
-    line: 113
+    line: 115
     kind: function
     what: Evaluates antisymmetric linear modal periods for a rectangular tank.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 9bc443eac9bf02168ad896a10babbc175c418cfe8370befb7e193056424d9d58
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: cylindrical_tank_periods
-    line: 135
+    line: 137
     kind: function
     what: Evaluates lateral cylindrical-tank modal periods using stored derivative roots.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: dfb9598698a3bad192fc96231c3fe33b9ce737c945203fff2818a9d39e05435b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: api650_convective_period
-    line: 157
+    line: 159
     kind: function
     what: Evaluates the existing simplified cylindrical convective-period expression.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 1ae9c3db46f1bd89c202cbb283d4950401dd000ae8817c2204e2daca1118391b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 193
+    line: 195
     kind: function
     what: Estimates oval-tank periods using equivalent free-surface geometry.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 79d927c3a55d600a8ddbb71080f526f55bfecfd2ef2dfd4a46311611b2b635d6
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: horizontal_cylinder_periods
-    line: 230
+    line: 232
     kind: function
     what: Adapts oval geometry to a horizontal circular cylinder.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 822a8af083bac4c4aa504a7ac74e2c5f540bee7e59afa223fcd3fd2a1c7cd6ed
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: resonance_check
-    line: 243
+    line: 245
     kind: function
     what: Compares natural and excitation periods using a supplied relative tolerance.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 22d40b0fd7dfb6fa8e91aaf00386b4f9a2e92e1737e0f358b64dc118ae2ce5c7
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: screen_tank
-    line: 276
+    line: 278
     kind: function
     what: Combines selected analytical periods and resonance flags.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: d6d9d5cd5da6999cc05515256692a438804bcc5c689d09016e50e5ce4af6d1b6
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: router
-    line: 324
+    line: 326
     kind: function
     what: Routes configuration to analytical sloshing geometry and screening helpers.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    file_sha256: 06407733577b00884e27b732dfd9647c379cc4818927f2c81e397583aeba4c92
     body_sha256: 56d24974fb29eb86c502c8cd58f2e95ea84bac6091000bdad1076a49c02bf029
   identical_groups: []
   search_audit:
@@ -26911,21 +26911,21 @@ families:
     body_sha256: 86e83a80f1e1e616a438fa3447781cf54c4745ccd2e1dcc1e1e9f37ec4065402
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: drag_anchor_capacity
-    line: 168
+    line: 170
     kind: function
     what: Applies the US Navy handbook power law by anchor model and soil.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 1a8aeb87226b9012d154470eba07131fe724fe60f95daa80df1001571fa78c6a
+    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
     body_sha256: e6675b95d898c8783bb49d40da4850171f7cfc79e28d483cc8fa5959bae8b1f6
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: suction_anchor_capacity
-    line: 258
+    line: 260
     kind: function
     what: Returns the weaker of two caisson uplift mechanisms.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 1a8aeb87226b9012d154470eba07131fe724fe60f95daa80df1001571fa78c6a
+    file_sha256: 65e32ed177c9e9adbdcb63f1c34661035a9621652f50221bac3fb4aa59a809e8
     body_sha256: e3a88df37e46efed9751b8ae2c10d7adef41c809381560f979a2bc8713d9c13e
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
@@ -26947,93 +26947,93 @@ families:
     body_sha256: 0667baef3862a20792461b5a1b6754b367be9b981f79b3a6dabad354869a9f58
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: stress_reduction_factor
-    line: 58
+    line: 60
     kind: function
     what: Evaluates the existing depth-dependent stress-reduction approximation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: f0e62f98ef021cb16202b68bb71fa96d524be9840da4ee009d95dff1078a728b
+    file_sha256: ea9ade6f7b8a525f39f784a0f18ac3517877deb7fde48f92d209f02ded803fc1
     body_sha256: 4dfe4f3cbc206540e9225aab2a6f7f01bd69751febba422f88a822e174e8392d
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: magnitude_scaling_factor
-    line: 71
+    line: 73
     kind: function
     what: Evaluates the existing earthquake magnitude adjustment.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: f0e62f98ef021cb16202b68bb71fa96d524be9840da4ee009d95dff1078a728b
+    file_sha256: ea9ade6f7b8a525f39f784a0f18ac3517877deb7fde48f92d209f02ded803fc1
     body_sha256: eb76f827d4d3bb716e526f1b59ec2b330e4afd159057918b673a5caca3154926
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_stress_ratio
-    line: 78
+    line: 80
     kind: function
     what: Calculates earthquake-induced cyclic stress ratio.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: f0e62f98ef021cb16202b68bb71fa96d524be9840da4ee009d95dff1078a728b
+    file_sha256: ea9ade6f7b8a525f39f784a0f18ac3517877deb7fde48f92d209f02ded803fc1
     body_sha256: 96c32f314542f66d4b970bd4267cf617dc548991c3347e5477e68669178942a9
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: cyclic_resistance_ratio_75
-    line: 87
+    line: 89
     kind: function
     what: Evaluates the stored penetration-resistance correlation.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: f0e62f98ef021cb16202b68bb71fa96d524be9840da4ee009d95dff1078a728b
+    file_sha256: ea9ade6f7b8a525f39f784a0f18ac3517877deb7fde48f92d209f02ded803fc1
     body_sha256: 0a72cd807e6d2fc7cd22b745e1ab6aa1f5ada18463247746a33a3cb52379239e
   - path: src/digitalmodel/geotechnical/liquefaction.py
     symbol: assess_liquefaction
-    line: 101
+    line: 103
     kind: function
     what: Screens soil layers using cyclic resistance and demand.
     relation: independent
     module: geotechnical/liquefaction.py
-    file_sha256: f0e62f98ef021cb16202b68bb71fa96d524be9840da4ee009d95dff1078a728b
-    body_sha256: 242015203dca77ee3c2f3e6b577e14ac60194e6022d8108f01083d3fccd369c9
+    file_sha256: ea9ade6f7b8a525f39f784a0f18ac3517877deb7fde48f92d209f02ded803fc1
+    body_sha256: bca8929c1272335d597d9347cdddf6fca1ac4f799e3e6f5920e640b672de8a3a
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: AnchorCapacityWorkflow.router
-    line: 49
+    line: 51
     kind: function
     what: Routes anchor-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
+    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
     body_sha256: fd547dfdd35ea83dc0cd63c31fd2cf30597f013560b12df870f90125b04a7491
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: PileCapacityWorkflow.router
-    line: 119
+    line: 121
     kind: function
     what: Routes pile-capacity configuration to pure calculators.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
+    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
     body_sha256: 74fa2ae179af3378fb270a127e1f5190521c3f5d3227f753b60a3e1de57279c4
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: MudmatBearingCapacityWorkflow.router
-    line: 219
+    line: 221
     kind: function
     what: Routes foundation-capacity configuration to the mudmat calculator.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
-    body_sha256: 52ad16d9b119d4e5828cab15e65e649ce7539e04ec3528090cf8d38286f1a0e8
+    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
+    body_sha256: 0672ad6dba8789d8b8147f7aa1a6e1dad54291e90fcb51ff27a09ad0fb693717
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: LiquefactionWorkflow.router
-    line: 314
+    line: 316
     kind: function
     what: Routes soil-layer configuration to liquefaction screening.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
+    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
     body_sha256: 60079031f10d394116eebaa26f5953b8312483132bab33b6cca6e6fd64ea43b8
   - path: src/digitalmodel/geotechnical/workflow.py
     symbol: GeotechnicalWorkflow.router
-    line: 52
+    line: 53
     kind: function
     what: Dispatches the general geotechnical configuration route.
     relation: delegate
     module: geotechnical/workflow.py
-    file_sha256: 20a7bc6edd4e4a1da1bff576138ef8dd20c973fb2f555ddcf73a03ff58259b67
+    file_sha256: d5c8eb716ad54553cdf23d5a8bb4f2e261d4af7f82f38d58a76c6c860fdbaf21
     body_sha256: 4fc2bf956b6dc6df23d612e6e14a16b634c82809356cf70ae4d4a5d15449b8dd
   - path: src/digitalmodel/geotechnical/slope_stability.py
     symbol: analyze_profile
@@ -27082,59 +27082,59 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: critical_sediment_motion
-    line: 121
+    line: 122
     kind: function
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not
       predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
+    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
     body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: pipeline_scour_depth
-    line: 256
+    line: 257
     kind: function
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
+    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
     body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth
-    line: 320
+    line: 321
     kind: function
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
+    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth_hec18
-    line: 357
+    line: 358
     kind: function
     what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to
       steady-current screening.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
+    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
     body_sha256: a0d679251ff184ae8331326472b4ee3fcc7a5659123236957374cd58124b4ff5
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: rock_armour_thickness
-    line: 443
+    line: 444
     kind: function
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
-    body_sha256: 2fdd2faace4d0846a10a42bbc7f8a8f42b8d50c6557d387bbdf530fb570d5fc4
+    file_sha256: e991c3e6a8f55ad03006a115ae7e75a500e406a664187084d783640f592f8d78
+    body_sha256: e4845f9e5d77acce8d253d4d1ec3ea4a73e6a556d87492c9310668a597e9e4c4
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
-    line: 183
+    line: 185
     kind: function
     what: Routes configuration to pipeline and monopile scour calculators and records results.
     relation: delegate
     module: geotechnical/cfg_workflows.py
-    file_sha256: 40944db7ef07f74dbf4be91b7a4be3bb95159e6dbb1a399c919b21fb147b58a0
+    file_sha256: 14badfb7fecb77ad0ac68493c215b897238a4089aea25c7005d578a206b4bbf2
     body_sha256: 327c48b3d1dca144be65f4fb3ee8b343e68f5cd3ff31d4133a1f56924ef345f3
   identical_groups: []
   search_audit:

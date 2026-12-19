@@ -21,7 +21,7 @@ from digitalmodel.power.protection import relay_coordination as relay
 
 
 SOURCE_REVISION = "2aa19e88306d9b4294e49a2b7849b07ae036b205"
-SOURCE_SHA256 = "b8df96cb8c7aba8040a1ce4902e57aaa6aee9957e874fc6256c74798cc0f9b57"
+SOURCE_SHA256 = "062343ce8fda1d8d3da9aabc57a2b8d6768742cba2a99ad09f5b52f8675c4ed5"
 
 
 def settings(item):
