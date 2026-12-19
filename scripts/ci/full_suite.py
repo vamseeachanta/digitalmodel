@@ -102,7 +102,8 @@ def command_run(args: argparse.Namespace) -> int:
     nightly_only = [] if args.all else read_list(NIGHTLY_ONLY)
     seconds = json.loads(SECONDS.read_text(encoding="utf-8")) if SECONDS.is_file() else {}
     serial = [name for name in read_list(SERIAL) if (ROOT / name).is_file()]
-    shares = split([name for name in test_files() if name not in serial], seconds, args.workers)
+    skipped = {*serial, *nightly_only}  # a file listed whole need not be collected
+    shares = split([name for name in test_files() if name not in skipped], seconds, args.workers)
     runs = {f"process-{i + 1}": start(f"process-{i + 1}", share, nightly_only, args.pytest_args)
             for i, share in enumerate(shares) if share}
     codes = {label: process.wait() for label, process in runs.items()}
