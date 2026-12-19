@@ -124,7 +124,7 @@ functions:
   - path: digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_single_defect
     tool: corrosion_capacity
     tool_file: mcp-server/tools/corrosion-capacity.js
-    parameters: [D, t, d, L, smts_psi, maop_psi, usage_factor, modelling_factor, operational_usage_factor]
+    parameters: [D, t, d, L, smts_psi, maop_psi, usage_factor, modelling_factor, operational_usage_factor, temperature_c, smts_derating_psi]
     output: capacity_pressure_psi
     expected: 1334.1940092246919
     source: website parity, corrosion_capacity "X52 single defect, hand calculation"
@@ -176,3 +176,35 @@ functions:
     output: tension_per_leg
     expected: 50.0
     source: website parity, sling_tension "vertical legs share the load equally"
+
+  - path: digitalmodel.subsea.pipeline.pipeline_pressure_workflow.api_internal_pressure_check
+    tool: pipe_burst
+    tool_file: mcp-server/tools/pipe-burst.js
+    parameters: [p_i, p_e, D, t, mat, df_burst, pressure_basis]
+    output: p_allowable
+    expected: 25.89513795918368
+    source: hand, design pressure limit 0.80 x 0.90 x p_b with p_b = 0.90 x 979.06 x 0.0127 / 0.31115 MPa (API RP 1111, 2009, 4.3.1)
+
+  - path: digitalmodel.subsea.pipeline.api_rp_1111_installation.slay_bending_check
+    tool: slay_strain
+    tool_file: mcp-server/tools/slay-strain.js
+    parameters: [D, R_sagbend, R_overbend, t, SMYS, sagbend_depth, overbend_depth, ovality, manufacturing, strain_amplification, bending_safety_factor, rho_sw]
+    output: sagbend_allowable_strain
+    expected: 0.001706801886519544
+    source: hand, 0.0125 x (1/1.1 - 3.016575 / (0.7 x 6.775747)) / 2 for X65, D/t = 40, 300 m (API RP 1111, 2009, 4.3.2.2)
+
+  - path: digitalmodel.subsea.pipeline.pipeline_pressure.dnv_maop
+    tool: pipe_pressure_containment_dnv
+    tool_file: mcp-server/tools/pipe-pressure-containment-dnv.js
+    parameters: [D, t_nom, mat, safety_class, kwargs]
+    output: return
+    expected: 29.46945366519321
+    source: hand, class low, 40.163497 / (1.1 x 1.15 x 1.046 x 1.03) MPa (DNV-OS-F101, October 2013, Table 5-3 note 2)
+
+  - path: digitalmodel.subsea.pipeline.pipeline_pressure.api_arrestor_limit
+    tool: propagating_buckle
+    tool_file: mcp-server/tools/propagating-buckle.js
+    parameters: [D, t, SMYS, rho_sw, g]
+    output: water_depth
+    expected: 360.2840320061017
+    source: hand, 0.80 x 24 x 448.16 x 25.5^-2.4 x 1e6 / (1025 x 9.81) m (API RP 1111, 2009, Equation (18))
