@@ -1,4 +1,4 @@
-"""Wind-load module and cross-code variation study (issue #4974, phase 1).
+"""Wind-load module and cross-code variation study (issue #4974).
 
 * :mod:`.averaging`  averaging-period conversion by several models
   (Froya-type offshore, Durst-type gust curve) with the spread between them;
@@ -6,6 +6,9 @@
 * :mod:`.loads`      velocity pressure and force ``F = C q A``;
 * :mod:`.vortex`     circular-cylinder vortex-shedding check;
 * :mod:`.comparison` one structure, several bases, max/min spread;
+* :mod:`.coefficients`, :mod:`.gust`, :mod:`.crosswind` code coefficients,
+  along-wind gust factors and cross-wind response, all from the register;
+* :mod:`.benchmarks` four structures through several codes, spread by step;
 * :mod:`.sources`    sourced values and the register of code numbers.
 
 No code coefficient is built in. Each comes from the register

@@ -7,12 +7,10 @@ Implemented here:
 * force on a member ``F = C * q * A`` with the shape (force) coefficient ``C``
   and the projected area ``A`` normal to the wind as inputs.
 
-DNV-RP-C205 presents its wind load in this form in its section "Wind loads".
-The clause number and any additional factors (direction, solidity, shielding)
-are not implemented: the document was not available when this module was
-written, and no clause is cited from memory. Code factor chains from purchased
-codes (exposure, gust-effect, importance, directionality) are not implemented;
-they enter as ``factors``, each with its own source.
+DNV-RP-C205 (October 2010) presents its wind load in this form in 5.2.1 and
+5.3.1. Code factors (gust effect, shielding) enter as ``factors``, each with its
+own source; :mod:`digitalmodel.wind.coefficients` and
+:mod:`digitalmodel.wind.gust` evaluate the ones used by the benchmarks.
 """
 
 from __future__ import annotations

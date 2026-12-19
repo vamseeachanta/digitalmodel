@@ -13,9 +13,8 @@ Froya-type offshore model (:class:`FroyaTypeModel`)
         C       = c0 * (1 + c1 * U0) ** c2
         I_U(z)  = i0 * (1 + i1 * U0) * (z / z_ref) ** (-i2)
 
-    The conversion depends on the speed and the height. The functional form
-    shall be checked against the clause cited in the register before the
-    coefficients are entered.
+    The conversion depends on the speed and the height. The form is that of
+    DNV-RP-C205 (October 2010) 2.3.2.12 and API Bulletin 2INT-MET 4.1.1.
 
 Durst-type gust curve (:class:`GustCurveModel`)
     A tabulated curve of ``U_t / U_ref`` against averaging time ``t``,

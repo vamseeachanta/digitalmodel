@@ -2,7 +2,7 @@
 
 The USWTDB API map visualisation example notebook (about 8 MB) is kept outside this repository in the data store under digitalmodel/docs/domains/wind/, with its size and checksum in the store manifest.
 
-## Wind-load module (`src/digitalmodel/wind/`, issue #4974 phase 1)
+## Wind-load module (`src/digitalmodel/wind/`, issue #4974)
 
 The package converts a design wind between averaging periods, moves it between
 heights, turns it into a pressure and a force, checks a circular cylinder for
@@ -22,14 +22,13 @@ the document. An entry with no value, or with an unconfirmed locator, raises
 `MissingCodeValue` naming where the number is to be read. The loader rejects a
 value entered against an unconfirmed locator.
 
-**State at creation (19 Dec 2026).** The source documents (DNV-RP-C205 from
-the DNV download site, and the other documents listed in the register) could
-not be retrieved in the session that wrote the package, because the session's
-network policy blocked those hosts. Every register value is therefore `null`
-and every locator is `unconfirmed`: section titles are given, clause, table and
-equation numbers are not. The code values are not established until each
-entry is transcribed from its document. Until then every code number is a
-caller input.
+**State.** Phase 1 entered no value, because its session could not reach the
+documents. Phase 2 entered values from the public copies of DNV-RP-C205 (October
+2010), EN 1991-1-4:2005+A1:2010, ASCE 7-02, API Bulletin 2INT-MET (2007), API RP
+2A-WSD (21st edition) and UFC 4-159-03 (2020). Each entry gives its clause or table
+and page. These are not all current editions; the register names the copy that was
+read. Entries for ISO 19901-1, API RP 2MET and the original Durst paper stay `null`,
+because the documents are not held.
 
 ### Method
 
@@ -38,7 +37,7 @@ map to seconds. Two model families are implemented:
 
 | Model | Class | Depends on speed | Depends on height | Register keys |
 |---|---|---|---|---|
-| Froya-type offshore profile (DNV-RP-C205, ISO 19901-1, API RP 2MET) | `FroyaTypeModel` | yes | yes | `froya.dnv.*`, `froya.iso.coefficients`, `froya.api.coefficients` |
+| Froya-type offshore profile (DNV-RP-C205, ISO 19901-1, API RP 2MET) | `FroyaTypeModel` | yes | yes | `froya.dnv.*`, `froya.api2int.coefficients`, `froya.iso.coefficients`, `froya.api.coefficients` |
 | Durst-type gust curve (onshore) | `GustCurveModel` | no | no | `durst.curve`, `durst.asce7.curve` |
 
 Table: averaging-period conversion models and the register keys that hold their numbers.
@@ -53,8 +52,8 @@ I_U(z)  = i0 (1 + i1 U0) (z/z_ref)^(-i2)
 ```
 
 A conversion from period `t1` to `t2` solves for `U0` by bisection and
-re-evaluates at `t2`. The form shall be checked against the cited clause when
-the coefficients are transcribed. The gust curve is a table of
+re-evaluates at `t2`. The form matches DNV-RP-C205 2.3.2.12 and API Bulletin 2INT-MET
+4.1.1. The gust curve is a table of
 `U_t / U_ref` against `t`, interpolated linearly in `ln t`, with no
 extrapolation outside the tabulated range. `compare_conversions` converts one
 speed by every model and reports the max/min spread for each target period.
@@ -67,10 +66,10 @@ terrain or category with `item=`.
 
 **Pressure and force.** Velocity pressure `q = 0.5 rho U^2` (Bernoulli) and
 `F = (product of code factors) C q A`, with air density, force coefficient,
-area and factors as inputs. DNV-RP-C205 gives its wind load in this form in its
-section "Wind loads"; the clause number is not cited because the document was
-not available. Factor chains from purchased codes (exposure, gust effect,
-importance, directionality) are not implemented; they enter as named factors.
+area and factors as inputs. DNV-RP-C205 gives its wind load in this form in 5.2.1
+and 5.3.1. Code factors enter as named factors. Force coefficients and height
+profiles of the codes are in `coefficients.py`; the along-wind gust response
+factors (EN 1991-1-4 Annex B, ASCE 7-02 6.5.8) are in `gust.py`.
 
 **Vortex shedding (circular cylinder).**
 
@@ -91,6 +90,9 @@ offshore stability-parameter form `4 pi m_e zeta / (rho D^2)`.
 The existing `digitalmodel.orcaflex.viv_screening.strouhal_number` is not
 reused: its fixed Strouhal values carry no locator that could be confirmed.
 
+**Cross-wind response.** `crosswind.py` gives the amplitude and base loads of a
+cantilevered stack at vortex resonance by both approaches of EN 1991-1-4 Annex E.
+
 **Comparison runner.** `compare_bases(bases, design, structure)` applies each
 `WindBasis` (averaging period and model, profile, air density, force
 coefficient, factors, Strouhal number, lock-in band, Scruton limit) to one
@@ -101,19 +103,23 @@ term); compute pressure and force; run the vortex check. The returned table
 gives, for each column, the minimum, the maximum, the rows that hold them and
 the max/min ratio; `to_markdown()` prints it.
 
+### Benchmark structures (phase 2)
+
+[benchmark-structures.md](benchmark-structures.md) runs a steel stack, a pipe-rack
+bay, a moored ship and a jacket topsides block through several bases. It gives
+the force per basis, the max/min spread and the step that causes most of it.
+Code: `benchmarks.py` and `benchmark_report.py`.
+
 ### Tests
 
-No public worked example was retrievable for this change. Every test is a hand
-calculation written out in `tests/wind/test_wind_phase1.py`, using illustrative
-coefficients that are labelled as such and are not code values. When a register
-entry is transcribed, a test reproducing a worked example or a hand calculation
-from the same clause is recommended in the same change.
+`tests/wind/test_wind_phase1.py` holds hand calculations with illustrative
+coefficients. `tests/wind/test_wind_benchmarks.py` reproduces printed examples of ASCE 7-02,
+EN 1991-1-4 Annex D and UFC 4-159-03, adds hand calculations with the register
+values, and checks that the tables on the benchmark page match the code.
 
 ### Next steps
 
-1. Transcribe the register entries from DNV-RP-C205 (free download from DNV),
-   recording the edition and the clause, table and equation numbers.
-2. Add the ISO 19901-1, API RP 2MET, ASCE/SEI 7 and EN 1991-1-4 entries from
-   licensed copies.
-3. Later phases of #4974: benchmark structures across every applicable code,
-   a record of each job's wind basis, and the spread study.
+1. Add ISO 19901-1, API RP 2MET and the current ASCE/SEI 7 and DNV-RP-C205
+   editions from licensed copies.
+2. Add a turbine tower (IEC 61400-1) as the fifth benchmark structure.
+3. Record the wind basis of each job and study the spread between jobs.

@@ -186,8 +186,8 @@ def test_missing_value_raises_with_locator():
     reg = load_register()
     missing = reg.missing()
     assert missing
-    with pytest.raises(MissingCodeValue, match="DNV-RP-C205"):
-        reg["vortex.dnv.strouhal"].require()
+    with pytest.raises(MissingCodeValue, match="ISO 19901-1"):
+        reg["froya.iso.coefficients"].require()
 
 
 def test_value_with_unconfirmed_locator_is_rejected():
@@ -245,6 +245,6 @@ def test_basis_using_untranscribed_register_value_stops():
     stack = CylinderStructure(name="s", diameter=1.0, height=10.0, projected_area=1.0,
                               natural_frequency=1.0, mass_per_length=100.0, log_decrement=0.05)
     basis = WindBasis(name="dnv", period="1 h", conversion=GustCurveModel("c", ILLUSTRATIVE_CURVE),
-                      rho=reg["loads.dnv.air_density"], force_coefficient=1.0)
+                      rho=reg["froya.iso.coefficients"], force_coefficient=1.0)
     with pytest.raises(MissingCodeValue):
         compare_bases([basis], DesignWind(30.0, "1 h", 10.0), stack)

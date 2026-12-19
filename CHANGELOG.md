@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- wind (#4974): four benchmark structures (steel stack, pipe-rack bay, moored ship,
+  jacket topsides) run through EN 1991-1-4, ASCE 7-02, DNV-RP-C205, API RP 2A-WSD
+  and UFC 4-159-03, with the force per basis and the step behind the spread
+  (`docs/domains/wind/benchmark-structures.md`). The register of code values now
+  holds numbers read from public copies. New: along-wind gust factors
+  (EN Annex B, ASCE 6.5.8) and cross-wind response (EN Annex E).
+
 - ffs (#4944): the API 579-1 router returns a `routing_basis` and sends a single
   pit or an isolated pair to Part 5 citing Para. 6.2.5.1(f). Pitting Level 2
   reports `pit_couples` (spacing, diameters, depths, ligament) beside the
