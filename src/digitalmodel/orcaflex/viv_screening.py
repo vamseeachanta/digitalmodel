@@ -24,6 +24,12 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
+    CF_LOCK_IN_VR_HIGH_MASS_RATIO,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_VR,
+)
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -91,11 +97,9 @@ def strouhal_number(reynolds: float) -> float:
 # estimate_response_amplitude; these endpoints are not a verified standard limit.
 CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 
-# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7. The clause gives no
-# mass ratio that divides them. This module screens risers and pipelines in water, which
-# the clause names as low mass ratio.
-CF_LOCK_IN_VR_LOW_MASS_RATIO = (3.0, 16.0)   # risers, pipelines
-CF_LOCK_IN_VR_HIGH_MASS_RATIO = (4.0, 8.0)   # wind exposed structures
+# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7, defined once in
+# ``digitalmodel.viv_lock_in_bands`` (#5287). This module screens risers and pipelines in
+# water, which the clause names as low mass ratio.
 
 
 class VIVScreeningInput(BaseModel):
@@ -205,7 +209,7 @@ class VIVScreeningInput(BaseModel):
         _finite_argument("reduced_velocity", vr)
 
         cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
-        il_lock_in = 1.0 <= vr <= 3.5
+        il_lock_in = IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
 
         shedding = self.shedding_details
         result = {

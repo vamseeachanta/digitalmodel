@@ -58,8 +58,8 @@
   "viv_screening_criteria": {
     "crossflow_viv": {
       "onset_reduced_velocity": 3.0,
-      "lock_in_reduced_velocity_range": [4.0, 8.0],
-      "_note": "V_R = U / (f_n * D). Onset at V_R ~ 3.0 per DNV-RP-F105 Sec 4.3. Lock-in range 4-8."
+      "lock_in_reduced_velocity_range": [3.0, 16.0],
+      "_note": "V_R = U / (f_n * D). Onset at V_R ~ 3.0 per DNV-RP-F105 Sec 4.3. Lock-in range 3-16, DNV-RP-C205 (2010) Sec. 9.1.7 low mass ratio (#5287). Descriptive only; demo 1 uses the F105 Sec. 2.3 screens."
     },
     "inline_viv": {
       "onset_reduced_velocity": 1.0,

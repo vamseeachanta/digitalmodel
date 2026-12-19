@@ -41,9 +41,9 @@
       2.4,
       2.5
     ],
-    "vr_min": 4.0,
-    "vr_max": 8.0,
-    "standard": "DNV-RP-C205 reduced-velocity lock-in"
+    "vr_min": 3.0,
+    "vr_max": 16.0,
+    "standard": "DNV-RP-C205 (2010) Sec. 9.1.7 cross-flow lock-in, low mass ratio"
   },
   "series": {
     "Drilling riser joint": [
@@ -51,151 +51,151 @@
         "v": 0.1,
         "vr": 0.629,
         "status": "safe",
-        "sf": 6.36
+        "sf": 4.77
       },
       {
         "v": 0.2,
         "vr": 1.258,
         "status": "safe",
-        "sf": 3.18
+        "sf": 2.385
       },
       {
         "v": 0.3,
         "vr": 1.887,
         "status": "safe",
-        "sf": 2.12
+        "sf": 1.59
       },
       {
         "v": 0.4,
         "vr": 2.516,
-        "status": "safe",
-        "sf": 1.59
+        "status": "marginal",
+        "sf": 1.193
       },
       {
         "v": 0.5,
         "vr": 3.145,
-        "status": "marginal",
-        "sf": 1.272
+        "status": "lock-in",
+        "sf": 0.954
       },
       {
         "v": 0.6,
         "vr": 3.774,
-        "status": "marginal",
-        "sf": 1.06
+        "status": "lock-in",
+        "sf": 0.795
       },
       {
         "v": 0.7,
         "vr": 4.403,
         "status": "lock-in",
-        "sf": 0.909
+        "sf": 0.681
       },
       {
         "v": 0.8,
         "vr": 5.031,
         "status": "lock-in",
-        "sf": 0.795
+        "sf": 0.596
       },
       {
         "v": 0.9,
         "vr": 5.66,
         "status": "lock-in",
-        "sf": 0.708
+        "sf": 0.53
       },
       {
         "v": 1.0,
         "vr": 6.289,
         "status": "lock-in",
-        "sf": 0.786
+        "sf": 0.477
       },
       {
         "v": 1.1,
         "vr": 6.918,
         "status": "lock-in",
-        "sf": 0.865
+        "sf": 0.434
       },
       {
         "v": 1.2,
         "vr": 7.547,
         "status": "lock-in",
-        "sf": 0.943
+        "sf": 0.472
       },
       {
         "v": 1.3,
         "vr": 8.176,
-        "status": "marginal",
-        "sf": 1.022
+        "status": "lock-in",
+        "sf": 0.511
       },
       {
         "v": 1.4,
         "vr": 8.805,
-        "status": "marginal",
-        "sf": 1.101
+        "status": "lock-in",
+        "sf": 0.55
       },
       {
         "v": 1.5,
         "vr": 9.434,
-        "status": "safe",
-        "sf": 1.179
+        "status": "lock-in",
+        "sf": 0.59
       },
       {
         "v": 1.6,
         "vr": 10.063,
-        "status": "safe",
-        "sf": 1.258
+        "status": "lock-in",
+        "sf": 0.629
       },
       {
         "v": 1.7,
         "vr": 10.692,
-        "status": "safe",
-        "sf": 1.336
+        "status": "lock-in",
+        "sf": 0.668
       },
       {
         "v": 1.8,
         "vr": 11.321,
-        "status": "safe",
-        "sf": 1.415
+        "status": "lock-in",
+        "sf": 0.708
       },
       {
         "v": 1.9,
         "vr": 11.95,
-        "status": "safe",
-        "sf": 1.494
+        "status": "lock-in",
+        "sf": 0.747
       },
       {
         "v": 2.0,
         "vr": 12.579,
-        "status": "safe",
-        "sf": 1.572
+        "status": "lock-in",
+        "sf": 0.786
       },
       {
         "v": 2.1,
         "vr": 13.208,
-        "status": "safe",
-        "sf": 1.651
+        "status": "lock-in",
+        "sf": 0.825
       },
       {
         "v": 2.2,
         "vr": 13.836,
-        "status": "safe",
-        "sf": 1.73
+        "status": "lock-in",
+        "sf": 0.865
       },
       {
         "v": 2.3,
         "vr": 14.465,
-        "status": "safe",
-        "sf": 1.808
+        "status": "lock-in",
+        "sf": 0.904
       },
       {
         "v": 2.4,
         "vr": 15.094,
-        "status": "safe",
-        "sf": 1.887
+        "status": "lock-in",
+        "sf": 0.943
       },
       {
         "v": 2.5,
         "vr": 15.723,
-        "status": "safe",
-        "sf": 1.965
+        "status": "lock-in",
+        "sf": 0.983
       }
     ],
     "Free-spanning pipeline": [
@@ -203,151 +203,151 @@
         "v": 0.1,
         "vr": 0.391,
         "status": "safe",
-        "sf": 10.24
+        "sf": 7.68
       },
       {
         "v": 0.2,
         "vr": 0.781,
         "status": "safe",
-        "sf": 5.12
+        "sf": 3.84
       },
       {
         "v": 0.3,
         "vr": 1.172,
         "status": "safe",
-        "sf": 3.413
+        "sf": 2.56
       },
       {
         "v": 0.4,
         "vr": 1.562,
         "status": "safe",
-        "sf": 2.56
+        "sf": 1.92
       },
       {
         "v": 0.5,
         "vr": 1.953,
         "status": "safe",
-        "sf": 2.048
+        "sf": 1.536
       },
       {
         "v": 0.6,
         "vr": 2.344,
-        "status": "safe",
-        "sf": 1.707
-      },
-      {
-        "v": 0.7,
-        "vr": 2.734,
-        "status": "safe",
-        "sf": 1.463
-      },
-      {
-        "v": 0.8,
-        "vr": 3.125,
         "status": "marginal",
         "sf": 1.28
       },
       {
+        "v": 0.7,
+        "vr": 2.734,
+        "status": "marginal",
+        "sf": 1.097
+      },
+      {
+        "v": 0.8,
+        "vr": 3.125,
+        "status": "lock-in",
+        "sf": 0.96
+      },
+      {
         "v": 0.9,
         "vr": 3.516,
-        "status": "marginal",
-        "sf": 1.138
+        "status": "lock-in",
+        "sf": 0.853
       },
       {
         "v": 1.0,
         "vr": 3.906,
-        "status": "marginal",
-        "sf": 1.024
+        "status": "lock-in",
+        "sf": 0.768
       },
       {
         "v": 1.1,
         "vr": 4.297,
         "status": "lock-in",
-        "sf": 0.931
+        "sf": 0.698
       },
       {
         "v": 1.2,
         "vr": 4.688,
         "status": "lock-in",
-        "sf": 0.853
+        "sf": 0.64
       },
       {
         "v": 1.3,
         "vr": 5.078,
         "status": "lock-in",
-        "sf": 0.788
+        "sf": 0.591
       },
       {
         "v": 1.4,
         "vr": 5.469,
         "status": "lock-in",
-        "sf": 0.731
+        "sf": 0.549
       },
       {
         "v": 1.5,
         "vr": 5.859,
         "status": "lock-in",
-        "sf": 0.732
+        "sf": 0.512
       },
       {
         "v": 1.6,
         "vr": 6.25,
         "status": "lock-in",
-        "sf": 0.781
+        "sf": 0.48
       },
       {
         "v": 1.7,
         "vr": 6.641,
         "status": "lock-in",
-        "sf": 0.83
+        "sf": 0.452
       },
       {
         "v": 1.8,
         "vr": 7.031,
         "status": "lock-in",
-        "sf": 0.879
+        "sf": 0.439
       },
       {
         "v": 1.9,
         "vr": 7.422,
         "status": "lock-in",
-        "sf": 0.928
+        "sf": 0.464
       },
       {
         "v": 2.0,
         "vr": 7.812,
         "status": "lock-in",
-        "sf": 0.977
+        "sf": 0.488
       },
       {
         "v": 2.1,
         "vr": 8.203,
-        "status": "marginal",
-        "sf": 1.025
+        "status": "lock-in",
+        "sf": 0.513
       },
       {
         "v": 2.2,
         "vr": 8.594,
-        "status": "marginal",
-        "sf": 1.074
+        "status": "lock-in",
+        "sf": 0.537
       },
       {
         "v": 2.3,
         "vr": 8.984,
-        "status": "marginal",
-        "sf": 1.123
+        "status": "lock-in",
+        "sf": 0.562
       },
       {
         "v": 2.4,
         "vr": 9.375,
-        "status": "safe",
-        "sf": 1.172
+        "status": "lock-in",
+        "sf": 0.586
       },
       {
         "v": 2.5,
         "vr": 9.766,
-        "status": "safe",
-        "sf": 1.221
+        "status": "lock-in",
+        "sf": 0.61
       }
     ],
     "Well conductor": [
@@ -355,151 +355,151 @@
         "v": 0.1,
         "vr": 0.12,
         "status": "safe",
-        "sf": 33.44
+        "sf": 25.08
       },
       {
         "v": 0.2,
         "vr": 0.239,
         "status": "safe",
-        "sf": 16.72
+        "sf": 12.54
       },
       {
         "v": 0.3,
         "vr": 0.359,
         "status": "safe",
-        "sf": 11.147
+        "sf": 8.36
       },
       {
         "v": 0.4,
         "vr": 0.478,
         "status": "safe",
-        "sf": 8.36
+        "sf": 6.27
       },
       {
         "v": 0.5,
         "vr": 0.598,
         "status": "safe",
-        "sf": 6.688
+        "sf": 5.016
       },
       {
         "v": 0.6,
         "vr": 0.718,
         "status": "safe",
-        "sf": 5.573
+        "sf": 4.18
       },
       {
         "v": 0.7,
         "vr": 0.837,
         "status": "safe",
-        "sf": 4.777
+        "sf": 3.583
       },
       {
         "v": 0.8,
         "vr": 0.957,
         "status": "safe",
-        "sf": 4.18
+        "sf": 3.135
       },
       {
         "v": 0.9,
         "vr": 1.077,
         "status": "safe",
-        "sf": 3.716
+        "sf": 2.787
       },
       {
         "v": 1.0,
         "vr": 1.196,
         "status": "safe",
-        "sf": 3.344
+        "sf": 2.508
       },
       {
         "v": 1.1,
         "vr": 1.316,
         "status": "safe",
-        "sf": 3.04
+        "sf": 2.28
       },
       {
         "v": 1.2,
         "vr": 1.435,
         "status": "safe",
-        "sf": 2.787
+        "sf": 2.09
       },
       {
         "v": 1.3,
         "vr": 1.555,
         "status": "safe",
-        "sf": 2.572
+        "sf": 1.929
       },
       {
         "v": 1.4,
         "vr": 1.675,
         "status": "safe",
-        "sf": 2.389
+        "sf": 1.791
       },
       {
         "v": 1.5,
         "vr": 1.794,
         "status": "safe",
-        "sf": 2.229
+        "sf": 1.672
       },
       {
         "v": 1.6,
         "vr": 1.914,
         "status": "safe",
-        "sf": 2.09
+        "sf": 1.567
       },
       {
         "v": 1.7,
         "vr": 2.033,
-        "status": "safe",
-        "sf": 1.967
+        "status": "marginal",
+        "sf": 1.475
       },
       {
         "v": 1.8,
         "vr": 2.153,
-        "status": "safe",
-        "sf": 1.858
+        "status": "marginal",
+        "sf": 1.393
       },
       {
         "v": 1.9,
         "vr": 2.273,
-        "status": "safe",
-        "sf": 1.76
+        "status": "marginal",
+        "sf": 1.32
       },
       {
         "v": 2.0,
         "vr": 2.392,
-        "status": "safe",
-        "sf": 1.672
+        "status": "marginal",
+        "sf": 1.254
       },
       {
         "v": 2.1,
         "vr": 2.512,
-        "status": "safe",
-        "sf": 1.592
+        "status": "marginal",
+        "sf": 1.194
       },
       {
         "v": 2.2,
         "vr": 2.632,
-        "status": "safe",
-        "sf": 1.52
+        "status": "marginal",
+        "sf": 1.14
       },
       {
         "v": 2.3,
         "vr": 2.751,
-        "status": "safe",
-        "sf": 1.454
+        "status": "marginal",
+        "sf": 1.09
       },
       {
         "v": 2.4,
         "vr": 2.871,
-        "status": "safe",
-        "sf": 1.393
+        "status": "marginal",
+        "sf": 1.045
       },
       {
         "v": 2.5,
         "vr": 2.99,
-        "status": "safe",
-        "sf": 1.338
+        "status": "marginal",
+        "sf": 1.003
       }
     ]
   }
