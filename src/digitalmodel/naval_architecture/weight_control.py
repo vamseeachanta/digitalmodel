@@ -578,10 +578,14 @@ def lightship_items(
     """Margined lightship as stability-screen weight items (TCG dropped)."""
     if not by_group:
         t = result.total
-        return [WeightItem(name, t.margined_t, t.vcg_m, t.lcg_m)]
+        return [WeightItem(name, t.margined_t, t.vcg_m, t.lcg_m, contents="solid")]
     return [
         WeightItem(
-            f"{name} {result.scheme} {g.group} {g.name}", g.margined_t, g.vcg_m, g.lcg_m
+            f"{name} {result.scheme} {g.group} {g.name}",
+            g.margined_t,
+            g.vcg_m,
+            g.lcg_m,
+            contents="solid",
         )
         for g in result.groups
     ]
@@ -603,7 +607,11 @@ def to_loading_condition(
 
 def loading_condition_config(condition: LoadingCondition) -> dict[str, Any]:
     """The ``loading_condition`` mapping of a ``vessel_stability_screening``
-    config for this condition."""
+    config for this condition.
+
+    Lightship items are exported as solid. A deadweight item needs ``contents``
+    or a free-surface moment; without either the screen is not evaluated.
+    """
     items = []
     for item in condition.items:
         row: dict[str, Any] = {
@@ -614,6 +622,8 @@ def loading_condition_config(condition: LoadingCondition) -> dict[str, Any]:
         }
         if item.fsm_t_m:
             row["fsm_t_m"] = item.fsm_t_m
+        if item.contents is not None:
+            row["contents"] = item.contents
         items.append(row)
     return {"name": condition.name, "items": items}
 

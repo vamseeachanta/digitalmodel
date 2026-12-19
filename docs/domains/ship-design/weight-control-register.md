@@ -38,7 +38,7 @@ The lightship check compares the bare register (no margins) by default, since ma
 
 ## Export
 
-`to_loading_condition(rollup, name, deadweight)` builds a `LoadingCondition` from the margined lightship (one item, or one item per group with `by_group=True`) plus deadweight `WeightItem`s, which carry any free-surface moments. `loading_condition_config(condition)` returns the `loading_condition` mapping of a `vessel_stability_screening` config. The stability screen is upright and reads no TCG; list from the total TCG is checked separately.
+`to_loading_condition(rollup, name, deadweight)` builds a `LoadingCondition` from the margined lightship (one item, or one item per group with `by_group=True`) plus deadweight `WeightItem`s, which carry any free-surface moments. The lightship is exported as solid; each deadweight item needs `contents` or a free-surface moment, otherwise the stability screen returns `not_evaluated`. `loading_condition_config(condition)` returns the `loading_condition` mapping of a `vessel_stability_screening` config. The stability screen is upright and reads no TCG; list from the total TCG is checked separately.
 
 ## Validation
 

@@ -233,9 +233,9 @@ def test_lightship_comparison_balanced_register_has_no_centre():
 # -- round trip: register -> loading condition -> stability screen ------------
 
 DEADWEIGHT = [
-    WeightItem("cargo", 3000.0, 6.0, 52.0),
+    WeightItem("cargo", 3000.0, 6.0, 52.0, contents="solid"),
     WeightItem("fuel", 1000.0, 2.0, 40.0, fsm_t_m=410.0),
-    WeightItem("ballast", 200.0, 1.0, 50.0),
+    WeightItem("ballast", 200.0, 1.0, 50.0, contents="pressed_full"),
 ]
 
 
@@ -295,7 +295,8 @@ def test_round_trip_register_to_stability_screen(tmp_path, by_group):
             "basename": "vessel_stability_screening",
             "_config_dir_path": str(tmp_path),
             "vessel_stability_screening": {
-                "vessel": {"name": "synthetic box barge", "lbp_m": 100.0},
+                "vessel": {"name": "synthetic box barge", "lbp_m": 100.0,
+                           "downflooding_angle_deg": 40.0},
                 "hydrostatics": {"table": _hydro_rows()},
                 "loading_condition": loading_condition_config(condition),
                 "gz": {"heel_deg": list(HEELS), "kn_m": _kn(HEELS)},

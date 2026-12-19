@@ -1,8 +1,8 @@
 """Revision 2 — incorporates data added to the Collide thread after the first pass.
 
 New inputs
-  Reed Goodman:  "4200' of 3/4" steel rods"          -> untapered string, Fc = 1.0
-  Walter Phillips: peaks must be EQUALLY spaced in time; digitizing a card
+  Well operator: "4200' of 3/4" steel rods"          -> untapered string, Fc = 1.0
+  Forum comment:   peaks must be EQUALLY spaced in time; digitizing a card
                    cannot resolve time reliably. Slide (O. Lynn Rowlan, 2016 SRPW,
                    "Over Travel Occurs on Up and Down Stroke", #13):
                    Natural frequency adjusted for taper = 45.88 SPM

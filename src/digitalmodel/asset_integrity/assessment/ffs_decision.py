@@ -235,11 +235,17 @@ def remaining_life(t_mm: "ureg.Quantity", t_min: "ureg.Quantity",
                    rate: "ureg.Quantity") -> float:
     """Linear remaining-life projection, unit-aware.  Returns years.
 
-    ``float('inf')`` when the rate is zero; ``0.0`` when t_mm <= t_min.
+    ``float('inf')`` when the rate is an explicit zero (qualified unlimited
+    life); ``0.0`` when t_mm <= t_min.  Non-finite or negative thicknesses and
+    a non-finite or negative rate raise ``ValueError`` (#3279 A14).
     """
     t_mm = _require(t_mm, "[length]", "t_mm")
     t_min = _require(t_min, "[length]", "t_min")
     rate = _require(rate, "[length]/[time]", "corrosion rate")
+    for name, value in (("t_mm", t_mm), ("t_min", t_min), ("corrosion rate", rate)):
+        magnitude = float(value.magnitude)
+        if not math.isfinite(magnitude) or magnitude < 0.0:
+            raise ValueError(f"{name} must be finite and nonnegative; got {magnitude!r}")
     if t_mm <= t_min:
         return 0.0
     if rate.magnitude == 0.0:
@@ -393,22 +399,40 @@ def decide(
             margin_allowable=m_a,
             remaining_life_yr=life,
             governing_criterion=criterion,
-            derated=(derating.value if derating is not None
+            derated=(derating.value if derating is not None and app.ok
                      and verdict != Verdict.ESCALATE else None),
             applicability=app,
         )
 
-    # Outside a method's calibrated range: no numeric verdict (#1094).
+    # Outside a method's calibrated range: no numeric verdict (#1094).  A
+    # measured margin already below the de-rating floor is a known rejection;
+    # it is retained instead of being replaced by ESCALATE (#3279 A15).  A
+    # zero or non-finite margin is the placeholder adapters pass on this
+    # branch and is not treated as a measured rejection.
     if not app.ok:
         flags = ", ".join(app.flags)
         notes = "; ".join(app.notes)
+        measured = (math.isfinite(m) and m > 0.0 and math.isfinite(m_a) and m_a > 0.0)
+        if measured:
+            _validate_criteria(m_a, b, life)
+        if measured and m < b.derate_floor:
+            return _make(
+                Verdict.REPLACE,
+                f"{lbl}={m:.3f} is below the de-rating floor "
+                f"{lbl}_floor={b.derate_floor:.2f}; the rejection is retained. "
+                f"Applicability flag(s) [{flags}] mark other checks as not "
+                f"evaluated: {notes}.",
+            )
+        failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={m_a:.2f}); "
+                   "no rating is established." if measured and m < m_a else "")
         return _make(
             Verdict.ESCALATE,
             f"Applicability flag(s) raised [{flags}]: {notes}.  Margin "
             f"{lbl}={m:.3f} is reported for reference only; a Level 3 / "
-            "engineering review is required before a fitness verdict.",
+            "engineering review is required before a fitness verdict." + failing,
         )
 
+    _validate_criteria(m_a, b, life)
     if not math.isfinite(m):
         return _make(
             Verdict.ESCALATE,
@@ -418,6 +442,10 @@ def decide(
 
     if screening_pass is None:
         screening_pass = m >= m_a and life > 0.0
+    else:
+        # A caller's pass flag cannot override a numerically failed margin
+        # (#3279 A13); the REPLACE / DERATE branches below then apply.
+        screening_pass = bool(screening_pass) and m >= m_a
 
     if screening_pass:
         if m < m_a + b.monitor_band:
@@ -459,6 +487,29 @@ def decide(
             "is short.  Repair recommended.",
         )
     return _make(Verdict.DERATE, f"Screening FAIL; {lbl} acceptable.  {note}")
+
+
+def _validate_criteria(m_a: float, b: DecisionBands, life: float) -> None:
+    """Reject an allowable, band set or life that cannot support a comparison.
+
+    The allowable must be finite and positive; bands must be finite with
+    ``0 <= derate_floor <= margin_allowable`` and nonnegative monitor band and
+    repair life.  Life may be NaN or -inf (both unknown) or +inf (qualified
+    unlimited) but not a finite negative value (#3279 A14).
+    """
+    if not math.isfinite(m_a) or m_a <= 0.0:
+        raise ValueError(f"margin_allowable must be finite and positive; got {m_a!r}")
+    for name in ("monitor_band", "derate_floor", "repair_life_yr"):
+        value = getattr(b, name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"DecisionBands.{name} must be finite and nonnegative; got {value!r}")
+    if b.derate_floor > m_a:
+        raise ValueError(
+            f"DecisionBands.derate_floor={b.derate_floor} exceeds margin_allowable={m_a}"
+        )
+    if math.isfinite(life) and life < 0.0:
+        raise ValueError(f"remaining_life_yr must be nonnegative, unknown (NaN) or +inf; got {life!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -605,6 +656,7 @@ class FFSDecision:
         out = d.to_dict()
         out["verdict"] = d.action
         out["corrosion_rate_in_per_yr"] = corrosion_rate_in_per_yr
+        out["level1_verdict"] = level1_verdict
         out["level2_verdict"] = level2_verdict
         if finite_walls:
             comparator = ">=" if t_mm_in >= t_min_in else "<"

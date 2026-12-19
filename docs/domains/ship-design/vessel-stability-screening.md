@@ -47,7 +47,9 @@ are baked in).
    to displacement, KG and LCG. Free-surface correction is the standard
    virtual rise `FSC = sum(FSM_i) / W` from per-tank free-surface moments,
    given directly (t·m) or as rectangular tank dimensions
-   (`FSM = rho·l·b³/12`); `KG_fluid = KG + FSC`.
+   (`FSM = rho·l·b³/12`); `KG_fluid = KG + FSC`. Every item states its free
+   surface: `contents` (`solid`, `pressed_full` or `slack`), `fsm_t_m` or
+   `free_surface`.
 3. **Equilibrium estimate.** Mean draft at the condition displacement;
    `GM = KM − KG` (solid and fluid); trim (positive by the stern) from
    `trim_cm = W·(LCB − LCG)/MCT1cm`, distributed about the LCF to end
@@ -68,18 +70,19 @@ are baked in).
      input.
    * Lifting/crane heel (46 CFR 173.005-series style): heeling arm
      `HA(phi) = HM·cos(phi)/W` from a hook load × transverse outreach (or
-     a direct heeling moment); static equilibrium heel at the first
+     a direct heeling moment, not both); static equilibrium heel at the first
      GZ/HA intersection (bisection); criteria are a cited maximum
-     equilibrium heel (capped by deck-edge immersion) and an optional
-     residual-righting-energy / heeling-energy ratio over the residual
-     range (to the least of the configured limit, downflooding angle and
-     the tabulated GZ range). A lift whose heeling arm exceeds GZ over the
+     equilibrium heel (capped by the deck-edge and downflooding angles) and an
+     optional residual-righting-energy / heeling-energy ratio over the residual
+     range (to the least of the configured limit, downflooding angle, the
+     tabulated GZ range and the first loss of net righting arm). A lift whose heeling arm exceeds GZ over the
      whole range has no static equilibrium and fails hard.
 6. **Max-KG screening.** For each criterion, bisect the fluid KG on
    [0, KM] for the largest value that still passes at the condition
    displacement → KG-limit table with the governing (lowest) criterion.
    Criteria that still pass at KG = KM are flagged `limited_by_km`;
-   criteria failing even at KG = 0 report no limit.
+   criteria failing even at KG = 0 report no limit. A requested limit that
+   does not exist, or that the condition exceeds, fails the screen.
 7. **Damage cases (slice 2).** Two input paths per case:
    * **Added-weight** — flooded compartments (volume × permeability,
      floodwater centroid VCG/LCG/TCG, floodwater FSM given directly or as
@@ -102,7 +105,8 @@ are baked in).
    (`GZ = KN − KG′_fluid·sin(phi)`). The heeling arm is the flooding
    transverse moment (cosine arm) plus an optional constant wind arm from
    `wind_heeling_moment_t_m`; the curve equilibrium (first up-crossing of
-   `GZ − HA`, bisected) supersedes the small-angle heel. Range of positive
+   `GZ − HA`, bisected) supersedes the small-angle heel; a heel supplied for a
+   direct case is kept when it is larger. Range of positive
    stability runs from equilibrium to the vanishing angle, capped at the
    least of the downflooding angle (per-case or vessel-level) and the
    margin-line immersion angle. Cited survival criteria (**all
@@ -110,7 +114,9 @@ are baked in).
    static heel, min damaged GM, min margin to downflooding/margin line,
    min range beyond equilibrium, min residual righting area, min
    residual-to-heeling area ratio (typical sources: 46 CFR Part 174 per
-   the applicable class; IMO MODU Code 2009, Res. A.1023(26)). A
+   the applicable class; IMO MODU Code 2009, Res. A.1023(26)). Limits in a
+   case's own `criteria` replace the shared limits they name; the other shared
+   limits still apply, with their own citation. A
    configured criterion whose input is missing raises; an indeterminate
    value (no static equilibrium, negative GM, equilibrium beyond the
    downflooding angle) fails.
@@ -123,15 +129,36 @@ Loading-condition, equilibrium, GZ-curve (with heeling-arm columns when a
 lift is configured), criteria (with a citation column), KG-limit,
 damage-case and damage-criteria (per case, cited) and one-row summary CSVs
 — all report_pack-ready — plus the same content in the returned config;
-`screening_status` is stamped pass/fail across the intact criteria and
+`screening_status` covers the intact criteria, a requested max-KG limit and
 every damage case.
+
+### Screening status
+
+`screening_status` is `pass`, `fail` or `not_evaluated`, and `status_reasons`
+lists the grounds. A failed check always gives `fail`, as does a fluid GM or an
+initial righting arm that is not positive, whichever criteria are configured.
+
+| Missing or unsupported input | Result | To resolve |
+| --- | --- | --- |
+| Free surface of a loading item | `not_evaluated` | `contents`, `fsm_t_m` or `free_surface` |
+| GZ or KN data for the IMO intact criteria | `not_evaluated` | supply it, or exclude the criteria with a reason |
+| `imo_intact.enabled: false` without a reason | `not_evaluated` | add `reason` |
+| Downflooding angle, for the IMO, lifting or damage checks | `not_evaluated` | the angle, or `downflooding_not_limiting` with the reason |
+| Deck-edge angle, for the weather or lifting checks | `not_evaluated` | the angle, or `deck_edge_not_limiting` with the reason |
+| Damaged heel of a direct case | `not_evaluated`; a range or area limit fails | `condition.heel_deg` |
+| `tcg_m`, free surface or `free_communication` of a flooded compartment | refused | state each one; 0 and `false` are valid |
+| Changed IMO threshold without its own citation | refused | add `citation` |
+| Positive righting arm at 0° heel | refused | measure heel positive toward the heeled side |
+
+Reasons given for an exclusion appear in `excluded_checks`. Missing trim data
+does not change the status; `trim_status` states what was not evaluated.
 
 ## Validation
 
 `tests/naval_architecture/test_vessel_stability_screening.py` (+ the
 workflow tests) pin the implementation to a synthetic box-barge golden
 fixture in the standard published closed forms (Barrass & Derrett box-barge
-hydrostatics/trim; PNA Vol. I; wall-sided GZ formula) — synthetic fixtures
+hydrostatics/trim; PNA Volume 1; wall-sided GZ formula) — synthetic fixtures
 only, no client-derived values:
 
 * Box barge 100 m × 20 m, W = 8200 t → T = 4.0 m, KM = 10.3333 m,
