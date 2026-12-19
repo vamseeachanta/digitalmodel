@@ -42,7 +42,6 @@
 - **loguru**: Logging made simple
 - **sympy**: Symbolic mathematics
 - **webcolors**: Color name/value conversions
-- **imgkit**: HTML to image conversion
 - **tabulate**: Pretty-print tabular data
 
 ## Development Dependencies

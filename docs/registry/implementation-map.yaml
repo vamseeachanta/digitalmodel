@@ -32032,14 +32032,6 @@ rejected_candidates:
   line: 1539
   reason: *a0957e52299
   families: *ae21016381d
-- path: src/digitalmodel/solvers/orcaflex/post_results/OrcaFlexAnalysis_Fatigue.py
-  symbol:
-  reason: *a060311478d
-  families: [*a4a6997f7bf, *a71442a175b]
-- path: src/digitalmodel/solvers/orcaflex/post_results/plotCustomFatigue.py
-  symbol:
-  reason: *a0957e52299
-  families: [*a71442a175b]
 - path: *ad64a8ce63e
   symbol: LoadVessel.aqwa_groups
   line: 18
