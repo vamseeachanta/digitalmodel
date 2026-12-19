@@ -4,7 +4,6 @@
 """Prevent personal references in tracked text without disclosing the word."""
 
 import codecs
-import functools
 import hashlib
 import os
 import re
@@ -20,14 +19,17 @@ PERSONAL_NAME_DIGEST = (
 RULE = "personal-name-hygiene"
 
 
-@functools.lru_cache(maxsize=1 << 16)
 def word_digest(word):
-    """Hash one case-folded word; common words recur across the tracked tree."""
+    """Hash one case-folded word."""
     return hashlib.sha256(word.casefold().encode("utf-8")).hexdigest()
 
 
-def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST):
-    """Match case-insensitive whole words in ordinary and BOM-marked text."""
+def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST, cleared=None):
+    """Match case-insensitive whole words in ordinary and BOM-marked text.
+
+    ``cleared`` collects words that did not match the same digest, so a scan of
+    many files hashes each distinct word once. A matching word never enters it.
+    """
     for marker, encoding in (
         (codecs.BOM_UTF32_LE, "utf-32"),
         (codecs.BOM_UTF32_BE, "utf-32"),
@@ -41,9 +43,14 @@ def contains_personal_name(data, forbidden_digest=PERSONAL_NAME_DIGEST):
         if b"\0" in data:
             return False
         text = data.decode("utf-8", errors="replace")
-    return any(
-        word_digest(word) == forbidden_digest for word in set(re.findall(r"\w+", text))
-    )
+    words = set(re.findall(r"\w+", text))
+    if cleared is not None:
+        words -= cleared
+    if any(word_digest(word) == forbidden_digest for word in words):
+        return True
+    if cleared is not None:
+        cleared |= words
+    return False
 
 
 def redacted_path(relative, forbidden_digest=PERSONAL_NAME_DIGEST):
@@ -81,6 +88,7 @@ def test_tracked_text_contains_no_personal_name():
     if result.returncode:
         pytest.fail(f".: {RULE}-enumeration", pytrace=False)
     failures = []
+    cleared = set()
     for entry in result.stdout.split(b"\0"):
         if not entry:
             continue
@@ -100,7 +108,7 @@ def test_tracked_text_contains_no_personal_name():
         except OSError:
             failures.append(f"{display}: {RULE}-unreadable")
             continue
-        if contains_personal_name(data):
+        if contains_personal_name(data, cleared=cleared):
             failures.append(f"{display}: {RULE}")
     if failures:
         pytest.fail("\n".join(failures), pytrace=False)
@@ -142,6 +150,17 @@ def test_tracked_text_contains_no_personal_name():
 def test_personal_name_word_matching(data, expected):
     digest = hashlib.sha256(b"redacted").hexdigest()
     assert contains_personal_name(data, digest) is expected
+
+
+def test_cleared_words_never_hide_a_match():
+    """Repeated scans share cleared words, and every file with the word fails."""
+    digest = hashlib.sha256(b"redacted").hexdigest()
+    cleared = set()
+    assert contains_personal_name(b"plain words", digest, cleared) is False
+    assert cleared == {"plain", "words"}
+    for _ in range(2):
+        assert contains_personal_name(b"plain Redacted words", digest, cleared) is True
+    assert "Redacted" not in cleared
 
 
 def test_symlink_ancestor_does_not_read_external_content(tmp_path, monkeypatch):

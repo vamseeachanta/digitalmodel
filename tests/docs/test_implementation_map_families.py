@@ -71,11 +71,17 @@ def document():
     return yaml.safe_load((ROOT / "docs/registry/implementation-map.yaml").read_text())
 
 
+@pytest.fixture(scope="module")
+def sources():
+    """Parse each source file of this checkout once for the module."""
+    return GENERATOR.Sources(ROOT)
+
+
 @pytest.mark.parametrize("family_id", MEMBERS)
-def test_supplemental_family_is_required(document, family_id):
+def test_supplemental_family_is_required(document, sources, family_id):
     doc = copy.deepcopy(document)
     doc["families"] = [f for f in doc["families"] if f["id"] != family_id]
-    assert f"missing or empty family: {family_id}" in GENERATOR.check_map(doc, ROOT)
+    assert f"missing or empty family: {family_id}" in GENERATOR.check_map(doc, ROOT, sources)
 
 
 @pytest.mark.parametrize("family_id,path,symbol", [
