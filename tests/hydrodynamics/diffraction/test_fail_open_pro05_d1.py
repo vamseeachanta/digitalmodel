@@ -330,8 +330,12 @@ def test_d1_08_blocking_geometry_defects_fail_overall_status():
     assert _report(nodes, mixed).overall_status == "FAIL"
 
     # One interior panel removed from the x = 1 face: a hole, not a waterline.
+    # Review finding 2: reported as a possible hole, at warning level, because
+    # a planar opening (seabed plane, section cut) looks the same to the check.
     hole_nodes, hole_panels = _box(drop={(0, 1, 1, 1)})
-    assert _report(hole_nodes, hole_panels).overall_status == "FAIL"
+    hole_report = _report(hole_nodes, hole_panels)
+    assert hole_report.overall_status == "WARNING"
+    assert any("possible hole" in i for i in hole_report.watertight_issues)
 
     bad = nodes.copy()
     bad[0] = np.nan

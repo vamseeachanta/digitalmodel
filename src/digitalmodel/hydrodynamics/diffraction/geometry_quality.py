@@ -547,19 +547,24 @@ class GeometryQualityChecker:
 
         # D1-08: blocking defects set FAIL whatever the pass count. Openings
         # at the waterline or on x=0/y=0 symmetry planes are expected for a
-        # wetted surface and remain non-blocking; any other open edge is a hole.
+        # wetted surface. Other open edges are reported as a possible hole
+        # but do not block (review finding 2): reference meshes in this
+        # repository are legitimately open elsewhere (seabed plane of a
+        # bottom-mounted body, section cuts of sectional bodies, panel edges
+        # that do not share vertices), which edge matching cannot tell from
+        # a hole.
         undirected, _ = _edge_topology(panels)
         _, holes = _boundary_planes(
             nodes, [e for e, count in undirected.items() if count == 1]
         )
         blocking = []
         if holes:
-            msg = (
+            report.watertight_issues.append(
                 f"{holes} open edge(s) lie off the waterline plane and the "
-                "x=0/y=0 symmetry planes (hole in surface)"
+                "x=0/y=0 symmetry planes (possible hole in surface; not "
+                "blocking: a seabed plane, section cut or non-matching panel "
+                "edges also give this)"
             )
-            report.watertight_issues.append(msg)
-            blocking.append(msg)
         if not report.normals_consistent:
             blocking.append("normal orientation check failed")
 

@@ -259,3 +259,50 @@ def test_r3_short_grid_is_rough_indicator_warning_not_error():
     a, b = _causal_pair(w, 0.5)
     err = kramers_kronig_error(w, a, b)
     assert 0.1 < err < 0.2
+
+
+# ------------------------------------------------------------------ R2
+
+import contextlib
+import io
+from pathlib import Path
+
+from digitalmodel.hydrodynamics.diffraction.geometry_quality import (
+    GeometryQualityChecker,
+)
+
+_REPO = Path(__file__).resolve().parents[2]
+_ORCAWAVE = _REPO / "docs" / "domains" / "orcawave"
+
+# The reference meshes that went from WARNING on main to FAIL at 88abfd639.
+_REFERENCE_MESHES = [
+    "L00_validation_wamit/2.7/OrcaWave v11.0 files/PyramidZC08.gdf",
+    "L00_validation_wamit/2.7/Wamit v7.3 files/PyramidZC08.gdf",
+    "L00_validation_wamit/2.7/benchmark/spec_orcawave/pyramid_zc08.gdf",
+    "L00_validation_wamit/2.9/OrcaWave v11.0 files/OWBody.gdf",
+    "L00_validation_wamit/2.9/Wamit v7.3 files/no damping lid/test02.gdf",
+    "L00_validation_wamit/2.9/Wamit v7.3 files/with damping lid/test02a.gdf",
+    "L00_validation_wamit/2.9/benchmark/spec_orcawave/val_moonpool_body.gdf",
+    "L00_validation_wamit/3.1/OrcaWave v11.0 files/BMC.gdf",
+    "L00_validation_wamit/3.1/Wamit v6.4S files/bmc.gdf",
+    "L00_validation_wamit/3.1/benchmark/BMC.gdf",
+    "L00_validation_wamit/3.1/benchmark/spec_orcawave/val_bmc.gdf",
+    "examples/L01_default_vessel/L01 Vessel mesh.gdf",
+    "examples/L04 Sectional bodies/L04 Pontoon.gdf",
+    "examples/L05 Panel pressures/L05 Pontoon.gdf",
+]
+
+
+@pytest.mark.parametrize("rel", _REFERENCE_MESHES)
+def test_r2_reference_meshes_open_off_plane_do_not_block(rel):
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+    path = _ORCAWAVE / rel
+    mesh = MeshPipeline().load(path)
+    with contextlib.redirect_stdout(io.StringIO()):
+        report = GeometryQualityChecker().generate_report(
+            str(path), mesh.vertices, mesh.panels
+        )
+    assert report.overall_status == "WARNING"
+    # The opening is still reported, not hidden.
+    assert any("possible hole" in i for i in report.watertight_issues)
