@@ -5,7 +5,7 @@
 # on GitHub-hosted runners is the full check of main. Its last job keeps one
 # issue, "main health: nightly full run failed", up to date
 # (scripts/ci/nightly_health_issue.sh). The JUnit results it uploads also feed
-# scripts/ci/test_durations.py, which the PR gate uses to leave slow files here.
+# scripts/ci/measure_durations.py, which the PR gate uses to leave slow files here.
 #
 # `Quality Gates by Domain` dispatches only the shards a change touches, so an
 # untouched-but-broken shard reports nothing rather than red and `main` can show

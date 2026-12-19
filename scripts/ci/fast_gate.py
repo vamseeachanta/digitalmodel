@@ -26,11 +26,20 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
             * an unchanged test file that took longer than ``--slow-seconds``
               in the last full run (``scripts/ci/test_durations.json``) is
               left to the nightly full run;
-            * the smoke set (``scripts/ci/smoke_tests.txt``) is always added.
+            * a CI change adds the CI harness tests
+              (``scripts/ci/ci_harness_tests.txt``), under a higher time limit;
+            * the smoke set (``scripts/ci/smoke_tests.txt``) and the
+              repository-wide contract tests
+              (``scripts/ci/repo_contract_tests.txt``) are always added. The
+              contracts read the whole tree, so any change can break them and
+              no import points from the change to the test.
 
-``run``     runs the selected files in one pytest process (``--workers`` spreads
-            them over pytest-xdist workers) and records the outcome and the
-            time it took.
+``run``     runs the selected files and records the outcome and the time it
+            took. Files are grouped by the extras their nightly shard installs,
+            so a test sees the packages it sees at night, and each group is one
+            pytest process (``--workers`` spreads whole files over pytest-xdist
+            workers). Files in ``scripts/ci/serial_tests.txt`` watch folders
+            that other tests write to; they run alone after the others.
 
 ``agree``   records the fast gate's verdict beside the domain matrix's verdict
             for the same head, as JSON and as a job summary.
@@ -56,6 +65,8 @@ import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+# The one test that needs the Node formatter (SOURCE_LOCATORS_PRETTIER).
+NODE_TESTS = {"tests/docs/test_source_locators.py"}
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
@@ -153,20 +164,38 @@ def needs(selected: set[str], owners: dict) -> dict:
         "selected": sorted(selected),
         "shards": involved,
         "extras": extras,
-        "node": "contracts" in involved,
+        "node": bool(NODE_TESTS & selected),
         "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
     }
 
 
+def run_groups(selected: list[str], owners: dict, serial: list[str]) -> list[dict]:
+    """Split the selection into pytest processes: one per set of extras, then the serial files.
+
+    A file in two shards takes the larger set, where fewer of its tests skip."""
+    extras_of: dict[str, tuple[str, ...]] = {}
+    for entry in owners["shards"].values():
+        extras = tuple(sorted({"test", *entry.get("extras", [])}))
+        for path in entry["tests"]:
+            if len(extras) > len(extras_of.get(path, ())):
+                extras_of[path] = extras
+    groups: dict[tuple, list[str]] = {}
+    for path in sorted(selected):
+        extras = extras_of.get(path, ("test",))
+        groups.setdefault((len(extras), extras, path in serial), []).append(path)
+    return [{"extras": list(extras), "serial": alone, "tests": tests}
+            for (_, extras, alone), tests in sorted(groups.items())]
+
+
 def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
-                smoke: list[str], slow_seconds: float, root: Path = ROOT) -> dict:
-    """Leave slow unchanged test files to the nightly run and add the smoke set."""
+                always: list[str], slow_seconds: float, root: Path = ROOT) -> dict:
+    """Leave slow unchanged test files to the nightly run and add the files every run needs."""
     touched = {detector.normalize_root(path) for path in changed}
     selected = set(result["selected"])
     deferred = sorted(path for path in selected
                       if durations.get(path, 0.0) > slow_seconds and path not in touched)
     selected.difference_update(deferred)
-    selected.update(path for path in smoke if (root / path).is_file())
+    selected.update(path for path in always if (root / path).is_file())
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
@@ -222,18 +251,18 @@ def command_select(args: argparse.Namespace) -> int:
     owners = load_owners(text)
     result = select(changed, owners, domains, pr=args.pr)
     if args.pr:
-        if any(detector.normalize_root(path).startswith(CI_PATHS) for path in changed):
-            # A CI change runs the CI harness tests (slow ones still wait for the nightly run).
-            harness = [path for path in read_list(args.harness) if (ROOT / path).is_file()]
-            result["selected"] = sorted(set(result["selected"]) | set(harness))
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
-        result = trim_for_pr(result, changed, owners, durations, read_list(args.smoke), args.slow_seconds)
-    result.update(base=args.base, head=args.head, owners_current=current)
+        always = [*read_list(args.smoke), *read_list(args.contracts)]
+        if any(detector.normalize_root(path).startswith(CI_PATHS) for path in changed):
+            always += [path for path in read_list(args.harness)
+                       if durations.get(path, 0.0) <= args.harness_slow_seconds]
+        result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
+    result.update(base=args.base, head=args.head, owners_current=current,
+                  groups=run_groups(result["selected"], owners, read_list(args.serial)))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
         "count": len(result["selected"]),
-        "extras": ",".join(["test", *[e for e in result["extras"] if e != "test"]]),
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
         "history": str(needs_history(result["selected"])).lower(),
@@ -269,18 +298,43 @@ def verdict_of(exit_code: int | None, selected: int) -> str:
     return "fail"
 
 
+def pytest_command(group: dict, junit: Path, workers: str, uv_with: str) -> list[str]:
+    """One pytest process. ``uv_with`` runs it through uv with the group's extras installed."""
+    launcher = [sys.executable]
+    if uv_with:
+        extras = [part for extra in group["extras"] for part in ("--extra", extra)]
+        launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
+    command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
+               "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
+    # Worker start-up (a few seconds) costs more than it saves on a small selection.
+    if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
+        # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
+        command += ["-n", workers, "--dist", "loadfile"]
+    return command
+
+
 def command_run(args: argparse.Namespace) -> int:
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
     files = selection["selected"]
+    groups = selection.get("groups") or ([{"extras": ["test"], "serial": False, "tests": files}] if files else [])
+    if sorted(path for group in groups for path in group["tests"]) != sorted(files):
+        raise ValueError("the groups do not hold every selected test file exactly once")
     started = time.monotonic()
-    code = None
-    if files:
-        command = [sys.executable, "-m", "pytest", *files, "-rfE", "-p", "no:randomly", "-p", "no:sugar",
-                   "--no-header", "-q", "--tb=line", f"--junitxml={args.junit}", "-o", "junit_family=xunit2"]
-        # Worker start-up (a few seconds) costs more than it saves on a small selection.
-        if args.workers and len(files) > SERIAL_MAX_FILES:
-            command += ["-n", args.workers]
-        code = subprocess.run(command, cwd=ROOT).returncode
+    runs = []
+    counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    for number, group in enumerate(groups):
+        junit = args.junit.with_name(f"{args.junit.stem}-{number}{args.junit.suffix}") if number else args.junit
+        label = f"{', '.join(group['extras'])}{' (serial)' if group['serial'] else ''}"
+        print(f"fast gate: {len(group['tests'])} test files with extras {label}", flush=True)
+        began = time.monotonic()
+        code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with), cwd=ROOT).returncode
+        runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
+                     "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
+        for key, value in junit_counts(junit).items():
+            counts[key] += value
+    # The first exit code that is not a pass; a pass only when every group passed.
+    codes = [run["exit_code"] for run in runs]
+    code = next((c for c in codes if verdict_of(c, 1) != "pass"), codes[0] if codes else None)
     seconds = round(time.monotonic() - started, 1)
     result = {
         "selected_count": len(files),
@@ -288,7 +342,8 @@ def command_run(args: argparse.Namespace) -> int:
         "exit_code": code,
         "duration_seconds": seconds,
         "verdict": verdict_of(code, len(files)),
-        "junit": junit_counts(args.junit),
+        "junit": counts,
+        "runs": runs,
     }
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"fast gate: {result['verdict']} in {seconds} s over {len(files)} test files")
@@ -393,12 +448,18 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--durations", type=Path, default=ROOT / "scripts/ci/test_durations.json")
     chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
     chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")
+    chooser.add_argument("--contracts", type=Path, default=ROOT / "scripts/ci/repo_contract_tests.txt")
+    chooser.add_argument("--serial", type=Path, default=ROOT / "scripts/ci/serial_tests.txt")
     chooser.add_argument("--slow-seconds", type=float, default=5.0)
+    chooser.add_argument("--harness-slow-seconds", type=float, default=45.0,
+                         help="limit for the CI harness tests that a CI change runs")
     runner = commands.add_parser("run")
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
     runner.add_argument("--out", type=Path, required=True)
-    runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. auto")
+    runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. logical")
+    runner.add_argument("--uv-with", default="",
+                        help="run each group through uv with its extras and this extra requirement")
     runner.add_argument("--enforce", action="store_true", help="exit 1 when the selected tests fail")
     judge = commands.add_parser("agree")
     judge.add_argument("--selection", type=Path)
