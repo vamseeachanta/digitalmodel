@@ -5,6 +5,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from digitalmodel.marine_ops.installation.jumper_lift import compute_crane_dynamic_utilisation
 from digitalmodel.solvers.orcaflex.reporting import OrcaFlexAnalysisReport, generate_orcaflex_report
 
 if TYPE_CHECKING:
@@ -32,6 +33,12 @@ def build_installation_report(output: "PipelineOutput") -> OrcaFlexAnalysisRepor
         "cog_insulated", "cranes",
     )}
     weight = payload["weight_check"]
+    lift_te = weight["grand_total_kg"] / 1000.0
+    for name, crane in results["cranes"].items():
+        # Dynamic factor on the load, not on the crane SWL (#5226).
+        payload["cranes"][name]["lift_te"] = lift_te
+        payload["cranes"][name]["dynamic_utilisation"] = compute_crane_dynamic_utilisation(
+            crane, lift_te)
     payload["weight_items"] = {
         **weight["kit_weights_kg"], "Buoyancy modules": weight["total_buoy_kg"],
         "Strakes": weight["total_strake_kg"], "Clamps": weight["total_clamp_kg"],
