@@ -312,6 +312,7 @@ exclude = ["tests*", "docs*"]
 [tool.setuptools.package-data]
 digitalmodel = [
     "py.typed",
+    "mcp_public/specs/*.json",
     "structural/pipe_capacity/custom/DNV_OS_F101/DNV-OS-F101.ini",
     "process_piping/basis/wikis/*.md",
     "fatigue/basis/wikis/*.md",

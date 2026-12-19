@@ -1,0 +1,461 @@
+{
+ "about": "Captured 2026-12-16 from the live Node server https://www.aceengineer.com/api/mcp (tools/call). refusals: exact refusal text for invalid arguments. hashes: input_hash returned for each argument set. The Python server must return the same text and hashes.",
+ "refusals": [
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.001,
+    "wall_thickness_m": 2,
+    "smys_mpa": 448,
+    "smts_mpa": 530,
+    "extra": 1
+   },
+   "text": "Input refused. unknown field: use only the fields in the tool's schema; outside_diameter_m: must be at least 0.01; wall_thickness_m: must be at most 0.25"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": "a"
+   },
+   "text": "Input refused. wall_thickness_m: field required; smys_mpa: field required; smts_mpa: field required; outside_diameter_m: must be a number"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "submerged_weight_n_per_m": 0,
+    "horizontal_peak_n_per_m": -1,
+    "lift_peak_n_per_m": 100000000.0,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_basis": "x"
+   },
+   "text": "Input refused. submerged_weight_n_per_m: must be greater than 0; horizontal_peak_n_per_m: must be at least 0; lift_peak_n_per_m: must be at most 10000000; passive_resistance_basis: must be one of \"initial_penetration\", \"prior_loading\""
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": [],
+   "text": "Input refused. arguments must be a JSON object"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "submerged_weight_n_per_m": 600,
+    "horizontal_peak_n_per_m": 200,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 0,
+    "passive_resistance_basis": "prior_loading"
+   },
+   "text": "Input refused. passive_resistance_basis requires positive passive_resistance_n_per_m"
+  }
+ ],
+ "hashes": [
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.32384999999999997,
+    "smts_mpa": 530.9,
+    "smys_mpa": 448.16,
+    "wall_thickness_m": 0.0127
+   },
+   "input_hash": "sha256:8ef199e20bddd61a3b2dfa8b0eaae49a12fd6d8040b288f3388d028d0da58d37"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.32384999999999997,
+    "smts_mpa": 530.9,
+    "smys_mpa": 448.16,
+    "wall_thickness_m": 0.0254
+   },
+   "input_hash": "sha256:e432674654ed0451c734c319fe4bee96f391afa797a821f71be425ad8cc20b0a"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.46874999999999994,
+    "smts_mpa": 530.9,
+    "smys_mpa": 448.16,
+    "wall_thickness_m": 0.03125
+   },
+   "input_hash": "sha256:7b4f4eb2ac258960dc0d57de4c839c0b40048fdc34b2e0eae89a589de854e794"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.46875,
+    "smts_mpa": 530.9,
+    "smys_mpa": 448.16,
+    "wall_thickness_m": 0.03125
+   },
+   "input_hash": "sha256:0f555459cb6396c6e1899f0caf73a3512d1c2cc0bf235078fc48b7e895b642db"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.46875000000000006,
+    "smts_mpa": 530.9,
+    "smys_mpa": 448.16,
+    "wall_thickness_m": 0.03125
+   },
+   "input_hash": "sha256:8025566f7ec33899b09abd0354fb1aa115a27439538d945d6489a3e21900731a"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 0,
+    "outside_diameter_m": 0.32385,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0127,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:0b35a7737ef522708a164521960c0fc1f9105e38ff6b1b9eea70b7e96e29c4b9"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 1025,
+    "outside_diameter_m": 0.32385,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0127,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:e5ce223fd1f6cacc078d2703529911aab84ef05fa901f138b85a22f86aa0a97d"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 800,
+    "outside_diameter_m": 0.32385,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0127,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:1c97debeb0af2f424c6c914ea178c4c04fe1322deb544795000f3fdcfec65369"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 0,
+    "coating_thickness_m": 0,
+    "contents_density_kg_m3": 800,
+    "outside_diameter_m": 0.32385,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0127,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:c484cd2ba4793472366ba726c5d74657ffbed6f7fa614b1bfb7bac2c6acf57f1"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 800,
+    "outside_diameter_m": 0.5,
+    "steel_density_kg_m3": 7800,
+    "wall_thickness_m": 0.02,
+    "water_density_kg_m3": 1000
+   },
+   "input_hash": "sha256:6fd6d787fb8612af71c241aad4ab103d79f30f7df060aa3b214893111c4162bd"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 900,
+    "coating_thickness_m": 0.003,
+    "contents_density_kg_m3": 0,
+    "outside_diameter_m": 0.61,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.01,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:7edaaa2cced664f8c92707e95099deafaddc18f103b741ce18eeba1c9faedd60"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.1838,
+    "smts_mpa": 494.6834,
+    "smys_mpa": 392.9861,
+    "wall_thickness_m": 0.0103
+   },
+   "input_hash": "sha256:1101b7a7faea649497d5214ca9866a68e798ca5c6455d5f0b887a4b4c8302cc1"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 1.107,
+    "smts_mpa": 467.0215,
+    "smys_mpa": 366.7948,
+    "wall_thickness_m": 0.0941
+   },
+   "input_hash": "sha256:30adf7247270631355f0990965f2dcfd847abe5087cae1b7b5e50de2a65608c8"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.168,
+    "smts_mpa": 303.1601,
+    "smys_mpa": 217.7386,
+    "wall_thickness_m": 0.0256
+   },
+   "input_hash": "sha256:f16cd3586f4c5bf217f5e2be7cd492718e89ca00dfd73576935f4481cdd8e37b"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.4393,
+    "smts_mpa": 481.9572,
+    "smys_mpa": 343.897,
+    "wall_thickness_m": 0.0731
+   },
+   "input_hash": "sha256:35234913102f5ab039679e9e4bb7a39efec97deea9ec454079370c5521a80617"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.1359,
+    "smts_mpa": 427.6646,
+    "smys_mpa": 350.9195,
+    "wall_thickness_m": 0.0166
+   },
+   "input_hash": "sha256:6aa926f8d48cd41b1939083547e7ee446507a6bc7251cda4f4065f867e4a046f"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.252,
+    "smts_mpa": 323.0751,
+    "smys_mpa": 246.1329,
+    "wall_thickness_m": 0.0275
+   },
+   "input_hash": "sha256:3cbaac9ea7c982c1716e2e2e7d5cb451a80bababc9a97a48a693d8d81e27a364"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.3126,
+    "smts_mpa": 616.4809,
+    "smys_mpa": 503.396,
+    "wall_thickness_m": 0.0377
+   },
+   "input_hash": "sha256:8cfd927a10be9437deb547260046bd4d79d050276991ee46efd4c6484202b250"
+  },
+  {
+   "tool": "pipe_burst",
+   "arguments": {
+    "outside_diameter_m": 0.9303,
+    "smts_mpa": 286.36429999999996,
+    "smys_mpa": 236.4046,
+    "wall_thickness_m": 0.0131
+   },
+   "input_hash": "sha256:abeb2c43f8167671ba1139a255861e892ad8d35a1eb62041fae5512c431331dc"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2591.3308,
+    "coating_thickness_m": 0.0122,
+    "contents_density_kg_m3": 842.3213,
+    "outside_diameter_m": 0.337,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0379,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:ed3e20cbe5b574e70d6dee012f07393fadb2a34ff7763d73c038b853056dc824"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 1819.5188,
+    "coating_thickness_m": 0.0205,
+    "contents_density_kg_m3": 841.1916,
+    "outside_diameter_m": 0.1493,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0072,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:ab794718a510761e2c0f7533239cbb3ef67bc0b6e057a2e19b7ddd31432ada7f"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 935.7518,
+    "coating_thickness_m": 0.0195,
+    "contents_density_kg_m3": 984.8118,
+    "outside_diameter_m": 1.1141,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0361,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:c73df8a647ea79558ea0fd8108576d25df6e2173e697ec494234018937c0465a"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2640.1342,
+    "coating_thickness_m": 0.0565,
+    "contents_density_kg_m3": 397.2562,
+    "outside_diameter_m": 0.5896,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0558,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:232e3c6e8cb6547765cc2dbd23607cae27ba2b983dc155de45dfb04107f29020"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 914.7225,
+    "coating_thickness_m": 0.0474,
+    "contents_density_kg_m3": 698.0512,
+    "outside_diameter_m": 0.338,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0389,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:b4b33b483eecde50e06e7fb8d4f2653755fa48cc8168d684b4ba0ffacef03bd6"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 1198.1683,
+    "coating_thickness_m": 0.024,
+    "contents_density_kg_m3": 625.7014,
+    "outside_diameter_m": 0.8746,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0555,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:88110778ea0b6471c5662a7896d0b6a7b9101886052aa6c1bafa13a0f106b405"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 2846.0708,
+    "coating_thickness_m": 0.0012,
+    "contents_density_kg_m3": 528.9377,
+    "outside_diameter_m": 0.6607,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0974,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:ff2a11d5d09a013767d9d591ffe031b0531df7942e11cf90572897c152a0f9c2"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "arguments": {
+    "coating_density_kg_m3": 1270.1705,
+    "coating_thickness_m": 0.0966,
+    "contents_density_kg_m3": 229.135,
+    "outside_diameter_m": 0.2222,
+    "steel_density_kg_m3": 7850,
+    "wall_thickness_m": 0.0346,
+    "water_density_kg_m3": 1025
+   },
+   "input_hash": "sha256:1eab550792762ccf14db4def4877c4dedd9bbbf6b581e74179fe152d902d2322"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.5372,
+    "horizontal_peak_n_per_m": 729.8267,
+    "lift_peak_n_per_m": 375.8758,
+    "mu_soil": 0.4035,
+    "submerged_weight_n_per_m": 1777.2867
+   },
+   "input_hash": "sha256:5bc0adf52a115a2fdd57c8f7e24fe4064db56c45515db53fe3f0f58febb09c6d"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.136,
+    "horizontal_peak_n_per_m": 1449.7683,
+    "lift_peak_n_per_m": 371.3394,
+    "mu_soil": 0.2941,
+    "submerged_weight_n_per_m": 1539.4233
+   },
+   "input_hash": "sha256:5760feb95acee6cefaedf1ba8a6d4ab331a2aec2a5f3ba564de687e83e33d611"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.4565,
+    "horizontal_peak_n_per_m": 270.2481,
+    "lift_peak_n_per_m": 526.6462,
+    "mu_soil": 0.4098,
+    "submerged_weight_n_per_m": 2859.4208
+   },
+   "input_hash": "sha256:b45142f919257bcf8e1698aaef7b589505227de2d0d4de79ae24c7a5f99707f0"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.1415,
+    "horizontal_peak_n_per_m": 616.1961,
+    "lift_peak_n_per_m": 73.6851,
+    "mu_soil": 0.2584,
+    "passive_resistance_basis": "prior_loading",
+    "passive_resistance_n_per_m": 228.4214,
+    "submerged_weight_n_per_m": 2988.2796
+   },
+   "input_hash": "sha256:1a1a6abce3fa769bf3dd4f80ed011026861f45398c63640213b95aeb4d9b6553"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.1185,
+    "horizontal_peak_n_per_m": 811.1995,
+    "lift_peak_n_per_m": 158.366,
+    "mu_soil": 0.9333,
+    "submerged_weight_n_per_m": 2074.4234
+   },
+   "input_hash": "sha256:4581077c3bdfef03e140c578ec5be20371ae2793a7a5ec8fe4dffa4b70b6d69d"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.154,
+    "horizontal_peak_n_per_m": 252.2782,
+    "lift_peak_n_per_m": 461.6806,
+    "mu_soil": 0.6627,
+    "passive_resistance_basis": "prior_loading",
+    "passive_resistance_n_per_m": 346.2673,
+    "submerged_weight_n_per_m": 1087.1497
+   },
+   "input_hash": "sha256:0aecd4f1b1e4cb4e3276ebed0db6945db99550810a3030b7ba9d721a62d07ec9"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.1279,
+    "horizontal_peak_n_per_m": 1032.4505,
+    "lift_peak_n_per_m": 576.8855,
+    "mu_soil": 0.906,
+    "submerged_weight_n_per_m": 2207.6551
+   },
+   "input_hash": "sha256:adc5ef356898ec373c16239ee059806f528cdcc7f6f9b8926f73142f50de1739"
+  },
+  {
+   "tool": "stability_weight",
+   "arguments": {
+    "gamma_sc": 1.3228,
+    "horizontal_peak_n_per_m": 616.4677,
+    "lift_peak_n_per_m": 285.6043,
+    "mu_soil": 0.96,
+    "passive_resistance_basis": "prior_loading",
+    "passive_resistance_n_per_m": 141.2434,
+    "submerged_weight_n_per_m": 1408.7226
+   },
+   "input_hash": "sha256:e287d581409d5df8e51016696178de6e0c901ab3247a9f3f2059edfeb3e8c003"
+  }
+ ]
+}

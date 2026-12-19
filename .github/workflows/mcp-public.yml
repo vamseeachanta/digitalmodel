@@ -1,0 +1,84 @@
+name: Public MCP server
+
+# Tests the public MCP tools on every pull request that touches them, and on a
+# merge to main builds the image and deploys it to Cloud Run. The deploy job is
+# skipped until the owner sets the repository variables GCP_PROJECT_ID,
+# GCP_REGION, GCP_WIF_PROVIDER and GCP_DEPLOY_SA (workload identity, no key)
+# and creates the Artifact Registry repository "mcp" in that region.
+# Cloud Run deploy: https://cloud.google.com/run/docs/deploying
+
+on:
+  pull_request:
+    paths:
+      - "src/digitalmodel/mcp_public/**"
+      - "src/digitalmodel/subsea/**"
+      - "tests/mcp_public/**"
+      - "config/deploy/mcp-public/**"
+      - ".github/workflows/mcp-public.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: MCP golden and protocol tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - name: Install the locked set, the server packages and digitalmodel (as the image does)
+        run: |
+          uv venv .venv
+          uv export --frozen --no-dev --no-emit-project --no-hashes --format requirements-txt -o "$RUNNER_TEMP/locked.txt"
+          uv pip install -r "$RUNNER_TEMP/locked.txt" -r config/deploy/mcp-public/requirements.txt \
+            --override config/deploy/mcp-public/overrides.txt pytest httpx
+          uv pip install --no-deps .
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Golden cases, Node parity and both protocol eras
+        run: python -m pytest tests/mcp_public -q -p no:cacheprovider
+
+  deploy:
+    name: Deploy to Cloud Run
+    needs: test
+    if: ${{ github.event_name == 'push' && vars.GCP_PROJECT_ID != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Build, push and deploy
+        env:
+          IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/mcp/aceengineer-mcp:${{ github.sha }}
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -f config/deploy/mcp-public/Dockerfile --build-arg GIT_COMMIT_SHA="${{ github.sha }}" -t "$IMAGE" .
+          docker push "$IMAGE"
+          gcloud run deploy aceengineer-mcp \
+            --project "${{ vars.GCP_PROJECT_ID }}" --region "${{ vars.GCP_REGION }}" \
+            --image "$IMAGE" --allow-unauthenticated \
+            --cpu 1 --memory 1Gi --concurrency 20 --min-instances 0 --max-instances 3 \
+            --timeout 30 --cpu-boost
+      - name: Smoke test the new revision (tools/list)
+        run: |
+          URL=$(gcloud run services describe aceengineer-mcp --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')
+          curl -fsS "$URL/api/mcp" -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' -H 'mcp-protocol-version: 2025-11-25' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 -c \
+            'import json,sys; tools=[t["name"] for t in json.load(sys.stdin)["result"]["tools"]]; print(tools); assert tools'

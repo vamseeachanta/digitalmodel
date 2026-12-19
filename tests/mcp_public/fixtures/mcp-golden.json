@@ -1,0 +1,3649 @@
+{
+ "about": "The digitalmodel_main_commit and generated date are defaults. Per-tool sources, overrides and independent reference calculations are recorded in review_basis. Compare numbers, result fields, warnings and references; do not regenerate expected numbers from the JS implementation.",
+ "digitalmodel_main_commit": "3302a9e0a777bee494591d21110e04ae5467fb0e",
+ "generated": "2026-12-11",
+ "notice": "Screening result. Verify with a qualified engineer before use.",
+ "cases": [
+  {
+   "tool": "sn_fatigue_life",
+   "label": "reference case, F in air at 25 mm",
+   "arguments": {
+    "detail_class": "F",
+    "environment": "air",
+    "thickness_mm": 25,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 90,
+      "cycles": 10000
+     }
+    ],
+    "histogram_period_years": 1,
+    "design_life_years": 25,
+    "allowable_damage": 1
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "PASS",
+     "miner_damage_over_design_life": 0.2544881338024444,
+     "allowable_damage": 1,
+     "fatigue_life_years": 98.23640743661215,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 3,
+      "log10_a1": 11.855,
+      "m2": 5,
+      "log10_a2": 15.091,
+      "slope_change_cycles": 10000000,
+      "thickness_exponent_k": 0.25,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 90,
+       "thickness_corrected_stress_range_mpa": 90,
+       "cycles": 10000,
+       "allowable_cycles": 982364.0743661216,
+       "damage_per_histogram_period": 0.010179525352097776
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-1 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "D with CP at 40 mm, bins both sides of the knee",
+   "arguments": {
+    "detail_class": "D",
+    "environment": "seawater_cp",
+    "thickness_mm": 40,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 120,
+      "cycles": 2000
+     },
+     {
+      "stress_range_mpa": 80,
+      "cycles": 20000
+     },
+     {
+      "stress_range_mpa": 45,
+      "cycles": 300000
+     },
+     {
+      "stress_range_mpa": 20,
+      "cycles": 4000000
+     },
+     {
+      "stress_range_mpa": 8,
+      "cycles": 10000000
+     }
+    ],
+    "histogram_period_years": 1,
+    "design_life_years": 25,
+    "allowable_damage": 0.333
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "miner_damage_over_design_life": 1.4592732108612194,
+     "allowable_damage": 0.333,
+     "fatigue_life_years": 5.7048946955497355,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 3,
+      "log10_a1": 11.764,
+      "m2": 5,
+      "log10_a2": 15.606,
+      "slope_change_cycles": 1000000,
+      "thickness_exponent_k": 0.2,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 120,
+       "thickness_corrected_stress_range_mpa": 131.82726519673415,
+       "cycles": 2000,
+       "allowable_cycles": 253503.68238675708,
+       "damage_per_histogram_period": 0.007889431747775191
+      },
+      {
+       "stress_range_mpa": 80,
+       "thickness_corrected_stress_range_mpa": 87.88484346448942,
+       "cycles": 20000,
+       "allowable_cycles": 855574.9280553053,
+       "damage_per_histogram_period": 0.023376094067482048
+      },
+      {
+       "stress_range_mpa": 45,
+       "thickness_corrected_stress_range_mpa": 49.4352244487753,
+       "cycles": 300000,
+       "allowable_cycles": 13692543.052798292,
+       "damage_per_histogram_period": 0.021909735747640404
+      },
+      {
+       "stress_range_mpa": 20,
+       "thickness_corrected_stress_range_mpa": 21.971210866122355,
+       "cycles": 4000000,
+       "allowable_cycles": 789581030.0045764,
+       "damage_per_histogram_period": 0.005065977838875911
+      },
+      {
+       "stress_range_mpa": 8,
+       "thickness_corrected_stress_range_mpa": 8.788484346448943,
+       "cycles": 10000000,
+       "allowable_cycles": 77107522461.38443,
+       "damage_per_histogram_period": 0.0001296890326752233
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-2 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "E free corrosion at 50 mm, half-year histogram",
+   "arguments": {
+    "detail_class": "E",
+    "environment": "free_corrosion",
+    "thickness_mm": 50,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 60,
+      "cycles": 10000
+     },
+     {
+      "stress_range_mpa": 30,
+      "cycles": 200000
+     },
+     {
+      "stress_range_mpa": 10,
+      "cycles": 0
+     }
+    ],
+    "histogram_period_years": 0.5,
+    "design_life_years": 20,
+    "allowable_damage": 0.5
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "miner_damage_over_design_life": 1.3433828022214003,
+     "allowable_damage": 0.5,
+     "fatigue_life_years": 7.44389460953656,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 3,
+      "log10_a1": 11.533,
+      "m2": null,
+      "log10_a2": null,
+      "slope_change_cycles": null,
+      "thickness_exponent_k": 0.2,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 60,
+       "thickness_corrected_stress_range_mpa": 68.92190129982211,
+       "cycles": 10000,
+       "allowable_cycles": 1042145.2453351184,
+       "damage_per_histogram_period": 0.009595591444438573
+      },
+      {
+       "stress_range_mpa": 30,
+       "thickness_corrected_stress_range_mpa": 34.460950649911055,
+       "cycles": 200000,
+       "allowable_cycles": 8337161.962680947,
+       "damage_per_histogram_period": 0.023988978611096435
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-3 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "W3 in air, a bin between 1e4 and 1e5 allowable cycles",
+   "arguments": {
+    "detail_class": "W3",
+    "environment": "air",
+    "thickness_mm": 12,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 150,
+      "cycles": 100
+     },
+     {
+      "stress_range_mpa": 40,
+      "cycles": 50000
+     }
+    ],
+    "histogram_period_years": 1,
+    "design_life_years": 30,
+    "allowable_damage": 1
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "miner_damage_over_design_life": 1.137149862683409,
+     "allowable_damage": 1,
+     "fatigue_life_years": 26.381747018996233,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 3,
+      "log10_a1": 10.97,
+      "m2": 5,
+      "log10_a2": 13.617,
+      "slope_change_cycles": 10000000,
+      "thickness_exponent_k": 0.25,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 150,
+       "thickness_corrected_stress_range_mpa": 150,
+       "cycles": 100,
+       "allowable_cycles": 27651.97928287383,
+       "damage_per_histogram_period": 0.0036163776551769193
+      },
+      {
+       "stress_range_mpa": 40,
+       "thickness_corrected_stress_range_mpa": 40,
+       "cycles": 50000,
+       "allowable_cycles": 1458209.8449952998,
+       "damage_per_histogram_period": 0.03428861776760338
+      }
+     ]
+    },
+    "warnings": [
+     "A stress range gives fewer than 1e5 allowable cycles. The low-cycle cap of DNV-RP-C203 in that range is not applied, so its damage may be understated."
+    ],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-1 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "B1 at 60 mm (k = 0), FAIL",
+   "arguments": {
+    "detail_class": "B1",
+    "environment": "air",
+    "thickness_mm": 60,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 200,
+      "cycles": 500000
+     },
+     {
+      "stress_range_mpa": 90,
+      "cycles": 5000000
+     }
+    ],
+    "histogram_period_years": 1,
+    "design_life_years": 25,
+    "allowable_damage": 1
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "miner_damage_over_design_life": 20.54746740431722,
+     "allowable_damage": 1,
+     "fatigue_life_years": 1.2166949584622415,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 4,
+      "log10_a1": 15.117,
+      "m2": 5,
+      "log10_a2": 17.146,
+      "slope_change_cycles": 10000000,
+      "thickness_exponent_k": 0,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 200,
+       "thickness_corrected_stress_range_mpa": 200,
+       "cycles": 500000,
+       "allowable_cycles": 818238.7018746311,
+       "damage_per_histogram_period": 0.6110686268621512
+      },
+      {
+       "stress_range_mpa": 90,
+       "thickness_corrected_stress_range_mpa": 90,
+       "cycles": 5000000,
+       "allowable_cycles": 23715782.176380906,
+       "damage_per_histogram_period": 0.21083006931053766
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-1 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "C2 with CP at 30 mm",
+   "arguments": {
+    "detail_class": "C2",
+    "environment": "seawater_cp",
+    "thickness_mm": 30,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 67.7,
+      "cycles": 22193
+     },
+     {
+      "stress_range_mpa": 36.4,
+      "cycles": 163972
+     },
+     {
+      "stress_range_mpa": 39.8,
+      "cycles": 67109
+     },
+     {
+      "stress_range_mpa": 77.7,
+      "cycles": 110314
+     },
+     {
+      "stress_range_mpa": 109.2,
+      "cycles": 166730
+     },
+     {
+      "stress_range_mpa": 15.8,
+      "cycles": 151576
+     },
+     {
+      "stress_range_mpa": 107.7,
+      "cycles": 38045
+     },
+     {
+      "stress_range_mpa": 106.9,
+      "cycles": 118832
+     },
+     {
+      "stress_range_mpa": 30.6,
+      "cycles": 73707
+     },
+     {
+      "stress_range_mpa": 40,
+      "cycles": 40227
+     },
+     {
+      "stress_range_mpa": 40.9,
+      "cycles": 10392
+     },
+     {
+      "stress_range_mpa": 86.3,
+      "cycles": 67623
+     }
+    ],
+    "histogram_period_years": 2,
+    "design_life_years": 40,
+    "allowable_damage": 0.1
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "miner_damage_over_design_life": 13.495957409399676,
+     "allowable_damage": 0.1,
+     "fatigue_life_years": 0.29638504914175834,
+     "fatigue_life_basis": "time for Miner damage to reach allowable_damage",
+     "sn_curve": {
+      "m1": 3,
+      "log10_a1": 11.901,
+      "m2": 5,
+      "log10_a2": 15.835,
+      "slope_change_cycles": 1000000,
+      "thickness_exponent_k": 0.15,
+      "reference_thickness_mm": 25
+     },
+     "bins": [
+      {
+       "stress_range_mpa": 67.7,
+       "thickness_corrected_stress_range_mpa": 69.57702508118588,
+       "cycles": 22193,
+       "allowable_cycles": 4194408.473257092,
+       "damage_per_histogram_period": 0.00529109173355413
+      },
+      {
+       "stress_range_mpa": 36.4,
+       "thickness_corrected_stress_range_mpa": 37.40921289446331,
+       "cycles": 163972,
+       "allowable_cycles": 93348457.75869788,
+       "damage_per_histogram_period": 0.0017565582114260658
+      },
+      {
+       "stress_range_mpa": 39.8,
+       "thickness_corrected_stress_range_mpa": 40.90348003295713,
+       "cycles": 67109,
+       "allowable_cycles": 59730851.38582824,
+       "damage_per_histogram_period": 0.0011235232454081896
+      },
+      {
+       "stress_range_mpa": 77.7,
+       "thickness_corrected_stress_range_mpa": 79.85428137087361,
+       "cycles": 110314,
+       "allowable_cycles": 2106245.408410391,
+       "damage_per_histogram_period": 0.05237471358252376
+      },
+      {
+       "stress_range_mpa": 109.2,
+       "thickness_corrected_stress_range_mpa": 112.22763868338993,
+       "cycles": 166730,
+       "allowable_cycles": 563249.122985484,
+       "damage_per_histogram_period": 0.2960146641973501
+      },
+      {
+       "stress_range_mpa": 15.8,
+       "thickness_corrected_stress_range_mpa": 16.2380649377066,
+       "cycles": 151576,
+       "allowable_cycles": 6057991096.256094,
+       "damage_per_histogram_period": 2.502083571791244e-05
+      },
+      {
+       "stress_range_mpa": 107.7,
+       "thickness_corrected_stress_range_mpa": 110.68605023993676,
+       "cycles": 38045,
+       "allowable_cycles": 587112.5033820001,
+       "damage_per_histogram_period": 0.06480018698434416
+      },
+      {
+       "stress_range_mpa": 106.9,
+       "thickness_corrected_stress_range_mpa": 109.86386973676176,
+       "cycles": 118832,
+       "allowable_cycles": 600392.5901073057,
+       "damage_per_histogram_period": 0.19792382843825845
+      },
+      {
+       "stress_range_mpa": 30.6,
+       "thickness_corrected_stress_range_mpa": 31.44840424644443,
+       "cycles": 73707,
+       "allowable_cycles": 222334538.37476844,
+       "damage_per_histogram_period": 0.00033151394533115246
+      },
+      {
+       "stress_range_mpa": 40,
+       "thickness_corrected_stress_range_mpa": 41.10902515875089,
+       "cycles": 40227,
+       "allowable_cycles": 58252438.33693695,
+       "damage_per_histogram_period": 0.0006905633677911246
+      },
+      {
+       "stress_range_mpa": 40.9,
+       "thickness_corrected_stress_range_mpa": 42.03397822482278,
+       "cycles": 10392,
+       "allowable_cycles": 52119174.13911158,
+       "damage_per_histogram_period": 0.00019938919162960364
+      },
+      {
+       "stress_range_mpa": 86.3,
+       "thickness_corrected_stress_range_mpa": 88.69272178000503,
+       "cycles": 67623,
+       "allowable_cycles": 1246120.6325804405,
+       "damage_per_histogram_period": 0.05426681673664909
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-C203 (2011) Table 2-2 (S-N curve)",
+     "DNV-RP-C203 (2011) Sec. 2.4 (S-N curves and thickness effect)"
+    ]
+   }
+  },
+  {
+   "tool": "sn_fatigue_life",
+   "label": "refused: G at 400 MPa is low-cycle",
+   "arguments": {
+    "detail_class": "G",
+    "environment": "air",
+    "thickness_mm": 20,
+    "stress_histogram": [
+     {
+      "stress_range_mpa": 400,
+      "cycles": 10
+     }
+    ],
+    "histogram_period_years": 1,
+    "design_life_years": 25,
+    "allowable_damage": 1
+   },
+   "refused": "Input refused. a stress range gives fewer than 1e4 allowable cycles; low-cycle fatigue is outside this S-N screen"
+  },
+  {
+   "tool": "weather_window",
+   "label": "reference case",
+   "arguments": {
+    "hs_series_m": [
+     1,
+     1,
+     2.5,
+     1,
+     1.5,
+     1,
+     1,
+     3
+    ],
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 12
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "PASS",
+     "operation_fits_a_window": true,
+     "workability_pct": 50.0,
+     "record_hours": 24,
+     "number_of_windows": 2,
+     "number_of_windows_long_enough": 1,
+     "longest_window_hours": 12,
+     "mean_window_hours": 9,
+     "p10_window_hours": 6.6,
+     "p90_window_hours": 11.4
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-ST-N001 (June 2016), Marine operations and marine warranty, Sec. 2.6.7.1 (usual duration limits)"
+    ]
+   }
+  },
+  {
+   "tool": "weather_window",
+   "label": "hourly 240 points with a workability target",
+   "arguments": {
+    "hs_series_m": [
+     2.19,
+     1.41,
+     1.31,
+     0.68,
+     1.33,
+     2.4,
+     2.7,
+     1.65,
+     2.45,
+     2.64,
+     0.83,
+     0.39,
+     1.23,
+     0.5,
+     1.41,
+     3.18,
+     1.88,
+     0.61,
+     2.61,
+     0.86,
+     2.61,
+     0.8,
+     2.74,
+     1.17,
+     0.36,
+     2.62,
+     1.06,
+     1.25,
+     1.1,
+     2.94,
+     0.56,
+     2.46,
+     0.65,
+     1.59,
+     2.87,
+     2.73,
+     0.68,
+     3.02,
+     1.39,
+     2.15,
+     1.49,
+     0.44,
+     0.46,
+     0.43,
+     1.57,
+     1.73,
+     2.79,
+     1.52,
+     0.56,
+     1.28,
+     1.71,
+     1.29,
+     0.83,
+     0.71,
+     1.78,
+     2.43,
+     1.41,
+     2.95,
+     2.65,
+     0.75,
+     2.69,
+     1.3,
+     1.57,
+     1.28,
+     1.12,
+     1.11,
+     1.94,
+     2.74,
+     1.02,
+     3.01,
+     1.8,
+     2.98,
+     2.37,
+     2.47,
+     1.91,
+     1.53,
+     0.57,
+     1.61,
+     1.65,
+     2.66,
+     0.35,
+     0.9,
+     1.95,
+     0.91,
+     1.59,
+     1.36,
+     0.99,
+     1.72,
+     2.79,
+     2.56,
+     1.73,
+     1.15,
+     2.98,
+     0.74,
+     2.71,
+     0.47,
+     1.67,
+     1.34,
+     2.6,
+     2.97,
+     0.63,
+     1.08,
+     1.61,
+     1.87,
+     1.23,
+     3.17,
+     1.34,
+     2.45,
+     1.45,
+     3.19,
+     0.46,
+     0.45,
+     0.52,
+     0.78,
+     2.48,
+     3,
+     0.77,
+     0.69,
+     1.06,
+     2.86,
+     0.4,
+     3.12,
+     2.6,
+     0.82,
+     1.35,
+     2.11,
+     2.22,
+     1.48,
+     2.8,
+     0.64,
+     1.94,
+     1.93,
+     1.67,
+     3.14,
+     1.66,
+     2.93,
+     2.44,
+     2.7,
+     2.44,
+     1.17,
+     2.66,
+     2.17,
+     1.94,
+     1.02,
+     2.8,
+     2.15,
+     1.24,
+     1.34,
+     1.02,
+     0.93,
+     2.99,
+     1.59,
+     1.3,
+     0.38,
+     2.56,
+     3.11,
+     1.07,
+     1.79,
+     1.52,
+     0.57,
+     1.65,
+     3.1,
+     1.68,
+     3.14,
+     1.51,
+     1.91,
+     3.06,
+     2.23,
+     1.22,
+     1.15,
+     1.91,
+     0.61,
+     0.7,
+     1.44,
+     0.38,
+     2.39,
+     2.65,
+     0.35,
+     0.82,
+     0.48,
+     3.12,
+     2.74,
+     2.23,
+     3,
+     0.47,
+     1.63,
+     0.62,
+     1.87,
+     0.63,
+     0.44,
+     2.29,
+     0.44,
+     0.72,
+     1.11,
+     2.35,
+     0.6,
+     1.4,
+     3.1,
+     1.42,
+     2.28,
+     1.05,
+     1.38,
+     1.1,
+     2.92,
+     1.81,
+     2.33,
+     1.97,
+     0.33,
+     0.9,
+     2.23,
+     2.62,
+     1.26,
+     3.01,
+     2.36,
+     3.2,
+     1.21,
+     1.16,
+     2.46,
+     0.44,
+     1.72,
+     2.38,
+     2.96,
+     0.68,
+     1.54,
+     2.05,
+     1.47,
+     0.44,
+     1.98,
+     0.71,
+     2.18,
+     1.28,
+     0.42,
+     2.04,
+     0.4,
+     3.06,
+     0.7,
+     1.61,
+     1.71,
+     1.53,
+     2.87
+    ],
+    "time_step_hours": 1,
+    "hs_limit_m": 1.8,
+    "required_duration_hours": 6,
+    "required_workability_pct": 60
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "operation_fits_a_window": true,
+     "workability_pct": 5.833333333333333,
+     "record_hours": 240,
+     "number_of_windows": 63,
+     "number_of_windows_long_enough": 2,
+     "longest_window_hours": 8,
+     "mean_window_hours": 2.2,
+     "p10_window_hours": 1,
+     "p90_window_hours": 4
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-ST-N001 (June 2016), Marine operations and marine warranty, Sec. 2.6.7.1 (usual duration limits)"
+    ]
+   }
+  },
+  {
+   "tool": "weather_window",
+   "label": "3-hourly 300 points, FAIL on duration",
+   "arguments": {
+    "hs_series_m": [
+     1.08,
+     3.66,
+     1.73,
+     3.96,
+     1.19,
+     1.82,
+     0.64,
+     0.81,
+     3.54,
+     2.86,
+     3.62,
+     2.58,
+     1.99,
+     0.99,
+     3.03,
+     3.09,
+     1.63,
+     3.83,
+     0.85,
+     2.02,
+     3.98,
+     0.76,
+     3.17,
+     3.64,
+     1.86,
+     1.86,
+     1.68,
+     0.58,
+     1,
+     2.33,
+     0.52,
+     3.41,
+     3.81,
+     2.33,
+     1.89,
+     3.52,
+     0.51,
+     3.63,
+     1.88,
+     3.36,
+     0.88,
+     1.23,
+     0.72,
+     1.68,
+     1.41,
+     3.12,
+     2.14,
+     1.28,
+     1.63,
+     1.89,
+     2.38,
+     3.9,
+     2.84,
+     1.48,
+     3.08,
+     3.82,
+     1.61,
+     1.58,
+     3.15,
+     0.72,
+     2.12,
+     1.15,
+     3.73,
+     1.41,
+     3.84,
+     3.94,
+     2.5,
+     2.96,
+     2.68,
+     3.6,
+     0.79,
+     3.91,
+     3.82,
+     1.15,
+     3.32,
+     1.02,
+     0.67,
+     0.94,
+     2.61,
+     0.69,
+     2.05,
+     2.96,
+     1.17,
+     2.62,
+     2.46,
+     3.9,
+     0.75,
+     2.38,
+     2.17,
+     0.57,
+     1.12,
+     1.72,
+     3.38,
+     1,
+     0.61,
+     3.54,
+     1.7,
+     1.73,
+     2.61,
+     1.31,
+     0.88,
+     3.19,
+     2.54,
+     2.63,
+     3.22,
+     0.73,
+     1.48,
+     2.56,
+     3.85,
+     2.15,
+     3.66,
+     2.2,
+     0.73,
+     2.19,
+     1.9,
+     2.19,
+     2.96,
+     3.52,
+     2.6,
+     3.56,
+     4,
+     0.59,
+     3.52,
+     1.73,
+     3.56,
+     1.85,
+     3.87,
+     2.55,
+     3.04,
+     3.24,
+     2.05,
+     0.54,
+     2.15,
+     2.46,
+     0.82,
+     0.86,
+     2.08,
+     1.94,
+     3.52,
+     0.67,
+     0.92,
+     2.5,
+     3.55,
+     0.92,
+     0.63,
+     2.05,
+     3.03,
+     2.53,
+     0.84,
+     1.44,
+     3.57,
+     2.32,
+     2.14,
+     3.77,
+     1.56,
+     1.88,
+     1.33,
+     2.25,
+     0.8,
+     2.89,
+     1.14,
+     2.36,
+     1.39,
+     2.07,
+     2.95,
+     3.54,
+     2.31,
+     1.16,
+     1.53,
+     3.55,
+     1.03,
+     3.22,
+     2.74,
+     3.33,
+     3.05,
+     3.63,
+     2.88,
+     1.84,
+     3.77,
+     3.07,
+     3,
+     0.82,
+     1.11,
+     1.82,
+     3.82,
+     2.06,
+     1.22,
+     2.74,
+     2.23,
+     2.83,
+     2.15,
+     3.19,
+     1.44,
+     3.81,
+     1.99,
+     3.29,
+     3.13,
+     3.62,
+     2.24,
+     3.8,
+     0.86,
+     1.17,
+     3.87,
+     3.5,
+     2.57,
+     1.04,
+     1.92,
+     0.83,
+     3.23,
+     1.18,
+     0.61,
+     2.64,
+     2.22,
+     3.4,
+     2.21,
+     2.93,
+     3.88,
+     1.71,
+     2.23,
+     0.86,
+     1.23,
+     2.77,
+     3.72,
+     3.32,
+     0.52,
+     2.13,
+     2.47,
+     1.02,
+     2.41,
+     2.01,
+     1.84,
+     3.24,
+     1,
+     1.23,
+     1.66,
+     1.29,
+     0.54,
+     1.14,
+     2.48,
+     1.74,
+     2.57,
+     3.52,
+     1.29,
+     3.06,
+     1.69,
+     2.52,
+     2.34,
+     0.72,
+     2.32,
+     2.33,
+     1.61,
+     2.7,
+     3.66,
+     3.38,
+     3.8,
+     0.82,
+     3.6,
+     2.67,
+     2.21,
+     2.04,
+     3.93,
+     3.55,
+     1.34,
+     2.15,
+     0.99,
+     3.49,
+     2.28,
+     2.77,
+     3.69,
+     0.68,
+     2.52,
+     2.75,
+     3.43,
+     2.16,
+     3.85,
+     2.09,
+     0.97,
+     0.57,
+     3,
+     1.94,
+     0.77,
+     3.85,
+     0.62,
+     3.71,
+     0.74,
+     0.99,
+     3.23,
+     1.47,
+     3.52,
+     0.65,
+     1.37,
+     2.1,
+     3.68,
+     1.2,
+     3.52,
+     0.91,
+     1.56,
+     1.05,
+     3.9,
+     3.12
+    ],
+    "time_step_hours": 3,
+    "hs_limit_m": 1.5,
+    "required_duration_hours": 48
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "operation_fits_a_window": false,
+     "workability_pct": 0.0,
+     "record_hours": 900,
+     "number_of_windows": 66,
+     "number_of_windows_long_enough": 0,
+     "longest_window_hours": 9,
+     "mean_window_hours": 4.1,
+     "p10_window_hours": 3,
+     "p90_window_hours": 6
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-ST-N001 (June 2016), Marine operations and marine warranty, Sec. 2.6.7.1 (usual duration limits)"
+    ]
+   }
+  },
+  {
+   "tool": "weather_window",
+   "label": "no calm point",
+   "arguments": {
+    "hs_series_m": [
+     2,
+     2.1,
+     2.2,
+     2.3
+    ],
+    "time_step_hours": 0.5,
+    "hs_limit_m": 1,
+    "required_duration_hours": 1
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "operation_fits_a_window": false,
+     "workability_pct": 0.0,
+     "record_hours": 2,
+     "number_of_windows": 0,
+     "number_of_windows_long_enough": 0,
+     "longest_window_hours": 0,
+     "mean_window_hours": 0,
+     "p10_window_hours": 0,
+     "p90_window_hours": 0
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-ST-N001 (June 2016), Marine operations and marine warranty, Sec. 2.6.7.1 (usual duration limits)"
+    ]
+   }
+  },
+  {
+   "tool": "weather_window",
+   "label": "half-hour steps, ties in the statistics",
+   "arguments": {
+    "hs_series_m": [
+     0.5,
+     2,
+     0.5,
+     0.5,
+     2,
+     0.5,
+     0.5,
+     0.5,
+     2,
+     0.5,
+     2,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "time_step_hours": 0.5,
+    "hs_limit_m": 1,
+    "required_duration_hours": 1.5,
+    "required_workability_pct": 50
+   },
+   "outcome": {
+    "result": {
+     "pass_fail": "FAIL",
+     "operation_fits_a_window": true,
+     "workability_pct": 46.666666666666664,
+     "record_hours": 7.5,
+     "number_of_windows": 5,
+     "number_of_windows_long_enough": 2,
+     "longest_window_hours": 2,
+     "mean_window_hours": 1.1,
+     "p10_window_hours": 0.5,
+     "p90_window_hours": 1.8
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-ST-N001 (June 2016), Marine operations and marine warranty, Sec. 2.6.7.1 (usual duration limits)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "reference case, stand-off, 2010",
+   "arguments": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 8000,
+    "initial_current_density_ma_m2": 200,
+    "mean_current_density_ma_m2": 100,
+    "final_current_density_ma_m2": 130,
+    "initial_coating_breakdown_factor": 1,
+    "mean_coating_breakdown_factor": 1,
+    "final_coating_breakdown_factor": 1,
+    "design_life_years": 25,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 200,
+    "anode_length_m": 2,
+    "anode_equivalent_radius_m": 0.1076,
+    "anode_utilisation_factor": 0.9
+   },
+   "outcome": {
+    "result": {
+     "number_of_anodes": 506,
+     "governing_case": "initial",
+     "number_of_anodes_by_case": {
+      "mass": 487,
+      "initial_current": 506,
+      "final_current": 475
+     },
+     "required_total_net_anode_mass_kg": 97333.33,
+     "installed_net_anode_mass_kg": 101200,
+     "current_demand_a": {
+      "initial": 1600,
+      "mean": 800,
+      "final": 1040
+     },
+     "one_anode": {
+      "initial_resistance_ohm": 0.078991,
+      "initial_current_output_a": 3.1649,
+      "final_resistance_ohm": 0.114118,
+      "final_current_output_a": 2.1907
+     },
+     "anode_capacity_ah_per_kg": 2000,
+     "design_driving_voltage_v": 0.25,
+     "standard": "DNV-RP-B401 (October 2010, amended April 2011)"
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.7 to 7.9 (mass, count and resistance)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.9.3 to 7.9.6 (depleted geometry for all selections)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Table 10-6 and Sec. 5.4.1 (ambient seawater design values)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Tables 10-7 and 10-8 (resistance and utilisation)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "coated structure, 2021, initial breakdown 0",
+   "arguments": {
+    "component": "structure",
+    "b401_edition": "2021",
+    "surface_area_m2": 12500.5,
+    "initial_current_density_ma_m2": 200,
+    "mean_current_density_ma_m2": 100,
+    "final_current_density_ma_m2": 130,
+    "initial_coating_breakdown_factor": 0,
+    "mean_coating_breakdown_factor": 0.05,
+    "final_coating_breakdown_factor": 0.12,
+    "design_life_years": 30,
+    "seawater_resistivity_ohm_m": 0.25,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 310,
+    "anode_length_m": 2.5,
+    "anode_equivalent_radius_m": 0.12,
+    "anode_utilisation_factor": 0.9
+   },
+   "outcome": {
+    "result": {
+     "number_of_anodes": 61,
+     "governing_case": "final",
+     "number_of_anodes_by_case": {
+      "mass": 30,
+      "initial_current": 0,
+      "final_current": 61
+     },
+     "required_total_net_anode_mass_kg": 9125.37,
+     "installed_net_anode_mass_kg": 18910,
+     "current_demand_a": {
+      "initial": 0,
+      "mean": 62.5025,
+      "final": 195.0078
+     },
+     "one_anode": {
+      "initial_resistance_ohm": 0.054476,
+      "initial_current_output_a": 4.5891,
+      "final_resistance_ohm": 0.078123,
+      "final_current_output_a": 3.2001
+     },
+     "anode_capacity_ah_per_kg": 2000,
+     "design_driving_voltage_v": 0.25,
+     "standard": "DNV-RP-B401 (May 2021)"
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-B401 (May 2021), Sec. 4.7 to 4.9 (mass, count and resistance)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.9.3 to 7.9.6 (depleted geometry for all selections)",
+     "DNV-RP-B401 (May 2021), Table 8-6 and Sec. 2.4.2 (ambient seawater design values)",
+     "DNV-RP-B401 (May 2021), Tables 8-7 and 8-8 (resistance and utilisation)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "short stand-off anode (L < 4r)",
+   "arguments": {
+    "component": "structure",
+    "b401_edition": "2017",
+    "surface_area_m2": 150,
+    "initial_current_density_ma_m2": 200,
+    "mean_current_density_ma_m2": 100,
+    "final_current_density_ma_m2": 130,
+    "initial_coating_breakdown_factor": 1,
+    "mean_coating_breakdown_factor": 1,
+    "final_coating_breakdown_factor": 1,
+    "design_life_years": 25,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 60,
+    "anode_length_m": 0.3,
+    "anode_equivalent_radius_m": 0.2,
+    "anode_utilisation_factor": 0.8
+   },
+   "outcome": {
+    "result": {
+     "number_of_anodes": 35,
+     "governing_case": "mass",
+     "number_of_anodes_by_case": {
+      "mass": 35,
+      "initial_current": 21,
+      "final_current": 26
+     },
+     "required_total_net_anode_mass_kg": 2053.12,
+     "installed_net_anode_mass_kg": 2100,
+     "current_demand_a": {
+      "initial": 30,
+      "mean": 15,
+      "final": 19.5
+     },
+     "one_anode": {
+      "initial_resistance_ohm": 0.174702,
+      "initial_current_output_a": 1.431,
+      "final_resistance_ohm": 0.325438,
+      "final_current_output_a": 0.7682
+     },
+     "anode_capacity_ah_per_kg": 2000,
+     "design_driving_voltage_v": 0.25,
+     "standard": "DNVGL-RP-B401 (June 2017)"
+    },
+    "warnings": [],
+    "references": [
+     "DNVGL-RP-B401 (June 2017), Sec. 7.7 to 7.9 (mass, count and resistance)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.9.3 to 7.9.6 (depleted geometry for all selections)",
+     "DNVGL-RP-B401 (June 2017), Table A-6 and Sec. 5.4.1 (ambient seawater design values)",
+     "DNVGL-RP-B401 (June 2017), Tables A-7 and A-8 (resistance and utilisation)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "long flush-mounted anode",
+   "arguments": {
+    "component": "structure",
+    "b401_edition": "2005",
+    "surface_area_m2": 900,
+    "initial_current_density_ma_m2": 200,
+    "mean_current_density_ma_m2": 100,
+    "final_current_density_ma_m2": 130,
+    "initial_coating_breakdown_factor": 0.02,
+    "mean_coating_breakdown_factor": 0.1,
+    "final_coating_breakdown_factor": 0.2,
+    "design_life_years": 25,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 25,
+    "anode_length_m": 1.2,
+    "anode_utilisation_factor": 0.85,
+    "anode_width_m": 0.15,
+    "anode_thickness_m": 0.06
+   },
+   "outcome": {
+    "result": {
+     "number_of_anodes": 47,
+     "governing_case": "mass",
+     "number_of_anodes_by_case": {
+      "mass": 47,
+      "initial_current": 4,
+      "final_current": 25
+     },
+     "required_total_net_anode_mass_kg": 1159.41,
+     "installed_net_anode_mass_kg": 1175,
+     "current_demand_a": {
+      "initial": 3.6,
+      "mean": 9,
+      "final": 23.4
+     },
+     "one_anode": {
+      "initial_resistance_ohm": 0.222222,
+      "initial_current_output_a": 1.125,
+      "final_resistance_ohm": 0.263921,
+      "final_current_output_a": 0.9473
+     },
+     "anode_capacity_ah_per_kg": 2000,
+     "design_driving_voltage_v": 0.25,
+     "standard": "DNV-RP-B401 (2005, with 2008 amendments)"
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-B401 (2005, with 2008 amendments), Sec. 7.7 to 7.9 (mass, count and resistance)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.9.3 to 7.9.6 (depleted geometry for all selections)",
+     "DNV-RP-B401 (2005, with 2008 amendments), Table 10-6 and Sec. 5.4.1 (ambient seawater design values)",
+     "DNV-RP-B401 (2005, with 2008 amendments), Tables 10-7 and 10-8 (resistance and utilisation)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "short flush-mounted anode on a flange",
+   "arguments": {
+    "component": "flange",
+    "b401_edition": "2010",
+    "surface_area_m2": 3.2,
+    "initial_current_density_ma_m2": 150,
+    "mean_current_density_ma_m2": 70,
+    "final_current_density_ma_m2": 90,
+    "initial_coating_breakdown_factor": 1,
+    "mean_coating_breakdown_factor": 1,
+    "final_coating_breakdown_factor": 1,
+    "design_life_years": 20,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "flush_mount",
+    "anode_net_mass_kg": 10,
+    "anode_length_m": 0.5,
+    "anode_utilisation_factor": 0.8,
+    "anode_width_m": 0.2,
+    "anode_thickness_m": 0.05
+   },
+   "outcome": {
+    "result": {
+     "number_of_anodes": 3,
+     "governing_case": "mass",
+     "number_of_anodes_by_case": {
+      "mass": 3,
+      "initial_current": 1,
+      "final_current": 1
+     },
+     "required_total_net_anode_mass_kg": 24.53,
+     "installed_net_anode_mass_kg": 30,
+     "current_demand_a": {
+      "initial": 0.48,
+      "mean": 0.224,
+      "final": 0.288
+     },
+     "one_anode": {
+      "initial_resistance_ohm": 0.229196,
+      "initial_current_output_a": 1.0908,
+      "final_resistance_ohm": 0.298835,
+      "final_current_output_a": 0.8366
+     },
+     "anode_capacity_ah_per_kg": 2000,
+     "design_driving_voltage_v": 0.25,
+     "standard": "DNV-RP-B401 (October 2010, amended April 2011)"
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.7 to 7.9 (mass, count and resistance)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Sec. 7.9.3 to 7.9.6 (depleted geometry for all selections)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Table 10-6 and Sec. 5.4.1 (ambient seawater design values)",
+     "DNV-RP-B401 (October 2010, amended April 2011), Tables 10-7 and 10-8 (resistance and utilisation)"
+    ]
+   }
+  },
+  {
+   "tool": "cathodic_protection_anode_design",
+   "label": "refused: more alloy than the stand-off holds",
+   "arguments": {
+    "component": "structure",
+    "b401_edition": "2010",
+    "surface_area_m2": 8000,
+    "initial_current_density_ma_m2": 200,
+    "mean_current_density_ma_m2": 100,
+    "final_current_density_ma_m2": 130,
+    "initial_coating_breakdown_factor": 1,
+    "mean_coating_breakdown_factor": 1,
+    "final_coating_breakdown_factor": 1,
+    "design_life_years": 25,
+    "seawater_resistivity_ohm_m": 0.3,
+    "anode_type": "stand_off",
+    "anode_net_mass_kg": 500,
+    "anode_length_m": 2,
+    "anode_equivalent_radius_m": 0.05,
+    "anode_utilisation_factor": 0.9
+   },
+   "refused": "Input refused. anode_net_mass_kg is more aluminium alloy than the anode dimensions hold"
+  },
+  {
+   "tool": "decline_and_eur",
+   "label": "reference case, exponential",
+   "arguments": {
+    "first_month": "2020-01",
+    "monthly_oil_rate_bopd": [
+     1000,
+     970,
+     940.9,
+     912.673,
+     885.2928099999999,
+     858.7340256999998,
+     832.9720049289998,
+     807.9828447811298,
+     783.7433594376959,
+     760.2310586545651,
+     737.4241268949281,
+     715.3014030880802,
+     693.8423609954377,
+     673.0270901655746,
+     652.8362774606073,
+     633.2511891367891,
+     614.2536534626854,
+     595.8260438588048,
+     577.9512625430408,
+     560.6127246667495,
+     543.794342926747,
+     527.4805126389446,
+     511.65609725977623,
+     496.3064143419829
+    ],
+    "model": "exponential",
+    "economic_limit_bopd": 50,
+    "max_forecast_months": 600
+   },
+   "outcome": {
+    "result": {
+     "model": "exponential",
+     "initial_rate_qi_bopd": 999.8937358137962,
+     "nominal_decline_di_per_year": 0.3655192529141515,
+     "b_exponent": 0,
+     "r_squared": 0.9999918341972287,
+     "r_squared_basis": "on the logarithm of the rates",
+     "eur_bbl": 964970.5120089991,
+     "produced_in_history_bbl": 526332.6872355072,
+     "remaining_bbl": 438637.82477349194,
+     "economic_limit_reached": true,
+     "months_to_economic_limit": 75,
+     "forecast": [
+      {
+       "forecast_month": 12,
+       "oil_rate_bopd": 344.3130209166117,
+       "cumulative_forecast_oil_bbl": 149519.91894154914
+      },
+      {
+       "forecast_month": 24,
+       "oil_rate_bopd": 238.89686586851715,
+       "cumulative_forecast_oil_bbl": 253262.26340752194
+      },
+      {
+       "forecast_month": 36,
+       "oil_rate_bopd": 165.75531291226514,
+       "cumulative_forecast_oil_bbl": 325242.4658546881
+      },
+      {
+       "forecast_month": 48,
+       "oil_rate_bopd": 115.0070498361598,
+       "cumulative_forecast_oil_bbl": 375184.94181284803
+      },
+      {
+       "forecast_month": 60,
+       "oil_rate_bopd": 79.79606372567883,
+       "cumulative_forecast_oil_bbl": 409836.84358628624
+      },
+      {
+       "forecast_month": 72,
+       "oil_rate_bopd": 55.36540407899932,
+       "cumulative_forecast_oil_bbl": 433879.5902358908
+      },
+      {
+       "forecast_month": 75,
+       "oil_rate_bopd": 50.530398736166696,
+       "cumulative_forecast_oil_bbl": 438637.82477349194
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "Arps, J.J., Analysis of Decline Curves, Trans. AIME 160, 1945"
+    ]
+   }
+  },
+  {
+   "tool": "decline_and_eur",
+   "label": "harmonic, noisy, with shut-in months",
+   "arguments": {
+    "first_month": "2019-11",
+    "monthly_oil_rate_bopd": [
+     2469.9,
+     2327.9,
+     2196.8,
+     2191.3,
+     2123.8,
+     0,
+     2023.3,
+     1913.5,
+     1907.5,
+     1762.2,
+     1676.3,
+     1695.2,
+     1600.1,
+     0,
+     1581.8,
+     1492.5,
+     1437.5,
+     1437.8,
+     1440.7,
+     1378,
+     1369.6,
+     1264,
+     1220.1,
+     1222.8,
+     1248.3,
+     1221.7,
+     1118.3,
+     1125.7,
+     1182.3,
+     1059.8,
+     1063.4,
+     1083.9,
+     1039.3,
+     1005.1,
+     967.4,
+     959
+    ],
+    "model": "harmonic",
+    "economic_limit_bopd": 120,
+    "max_forecast_months": 360
+   },
+   "outcome": {
+    "result": {
+     "model": "harmonic",
+     "initial_rate_qi_bopd": 2497.2270326448956,
+     "nominal_decline_di_per_year": 0.5329308009962409,
+     "b_exponent": 1,
+     "r_squared": null,
+     "r_squared_basis": "not available: the library computes no r-squared for this model",
+     "eur_bbl": 4926548.254626686,
+     "produced_in_history_bbl": 1546718.5,
+     "remaining_bbl": 3379829.7546266853,
+     "economic_limit_reached": false,
+     "months_to_economic_limit": null,
+     "forecast": [
+      {
+       "forecast_month": 12,
+       "oil_rate_bopd": 808.867645002658,
+       "cumulative_forecast_oil_bbl": 321759.1992696659
+      },
+      {
+       "forecast_month": 24,
+       "oil_rate_bopd": 689.7953977914219,
+       "cumulative_forecast_oil_bbl": 592495.1739722673
+      },
+      {
+       "forecast_month": 36,
+       "oil_rate_bopd": 601.2815955288283,
+       "cumulative_forecast_oil_bbl": 826196.6790095057
+      },
+      {
+       "forecast_month": 48,
+       "oil_rate_bopd": 532.9003914429946,
+       "cumulative_forecast_oil_bbl": 1031787.1717074256
+      },
+      {
+       "forecast_month": 60,
+       "oil_rate_bopd": 478.48439215850004,
+       "cumulative_forecast_oil_bbl": 1215308.994355711
+      },
+      {
+       "forecast_month": 72,
+       "oil_rate_bopd": 434.15188798798425,
+       "cumulative_forecast_oil_bbl": 1381044.0211183315
+      },
+      {
+       "forecast_month": 84,
+       "oil_rate_bopd": 397.3377748252141,
+       "cumulative_forecast_oil_bbl": 1532137.413629616
+      },
+      {
+       "forecast_month": 96,
+       "oil_rate_bopd": 366.278977012808,
+       "cumulative_forecast_oil_bbl": 1670967.4634712297
+      },
+      {
+       "forecast_month": 108,
+       "oil_rate_bopd": 339.7237115961567,
+       "cumulative_forecast_oil_bbl": 1799376.2693020382
+      },
+      {
+       "forecast_month": 120,
+       "oil_rate_bopd": 316.7586735333513,
+       "cumulative_forecast_oil_bbl": 1918819.7125029212
+      },
+      {
+       "forecast_month": 132,
+       "oil_rate_bopd": 296.70187551781515,
+       "cumulative_forecast_oil_bbl": 2030468.4065746388
+      },
+      {
+       "forecast_month": 144,
+       "oil_rate_bopd": 279.0337750569733,
+       "cumulative_forecast_oil_bbl": 2135277.677360987
+      },
+      {
+       "forecast_month": 156,
+       "oil_rate_bopd": 263.3516261675092,
+       "cumulative_forecast_oil_bbl": 2234037.3188040294
+      },
+      {
+       "forecast_month": 168,
+       "oil_rate_bopd": 249.33840504074053,
+       "cumulative_forecast_oil_bbl": 2327407.7565083383
+      },
+      {
+       "forecast_month": 180,
+       "oil_rate_bopd": 236.74115546381552,
+       "cumulative_forecast_oil_bbl": 2415946.844925222
+      },
+      {
+       "forecast_month": 192,
+       "oil_rate_bopd": 225.35558283201632,
+       "cumulative_forecast_oil_bbl": 2500130.066417063
+      },
+      {
+       "forecast_month": 204,
+       "oil_rate_bopd": 215.01488968699317,
+       "cumulative_forecast_oil_bbl": 2580365.990580727
+      },
+      {
+       "forecast_month": 216,
+       "oil_rate_bopd": 205.58155016286426,
+       "cumulative_forecast_oil_bbl": 2657008.2688389905
+      },
+      {
+       "forecast_month": 228,
+       "oil_rate_bopd": 196.94115870422252,
+       "cumulative_forecast_oil_bbl": 2730365.0562751666
+      },
+      {
+       "forecast_month": 240,
+       "oil_rate_bopd": 188.99776741272962,
+       "cumulative_forecast_oil_bbl": 2800706.495766435
+      },
+      {
+       "forecast_month": 252,
+       "oil_rate_bopd": 181.67030802250588,
+       "cumulative_forecast_oil_bbl": 2868270.7237930647
+      },
+      {
+       "forecast_month": 264,
+       "oil_rate_bopd": 174.88981513261135,
+       "cumulative_forecast_oil_bbl": 2933268.7350586043
+      },
+      {
+       "forecast_month": 276,
+       "oil_rate_bopd": 168.5972488910231,
+       "cumulative_forecast_oil_bbl": 2995888.3566325973
+      },
+      {
+       "forecast_month": 288,
+       "oil_rate_bopd": 162.7417713950894,
+       "cumulative_forecast_oil_bbl": 3056297.5203311956
+      },
+      {
+       "forecast_month": 300,
+       "oil_rate_bopd": 157.279370206021,
+       "cumulative_forecast_oil_bbl": 3114646.97697927
+      },
+      {
+       "forecast_month": 312,
+       "oil_rate_bopd": 152.17175007014447,
+       "cumulative_forecast_oil_bbl": 3171072.563023443
+      },
+      {
+       "forecast_month": 324,
+       "oil_rate_bopd": 147.38543379484798,
+       "cumulative_forecast_oil_bbl": 3225697.1052684155
+      },
+      {
+       "forecast_month": 336,
+       "oil_rate_bopd": 142.89102763313238,
+       "cumulative_forecast_oil_bbl": 3278632.0309272343
+      },
+      {
+       "forecast_month": 348,
+       "oil_rate_bopd": 138.66261709996425,
+       "cumulative_forecast_oil_bbl": 3329978.7360572466
+      },
+      {
+       "forecast_month": 360,
+       "oil_rate_bopd": 134.67726697893278,
+       "cumulative_forecast_oil_bbl": 3379829.7546266853
+      }
+     ]
+    },
+    "warnings": [
+     "The forecast ends at max_forecast_months, above the economic limit. The EUR stops there and is not the recovery at the economic limit.",
+     "Months with a zero rate were left out of the fit."
+    ],
+    "references": [
+     "Arps, J.J., Analysis of Decline Curves, Trans. AIME 160, 1945"
+    ]
+   }
+  },
+  {
+   "tool": "decline_and_eur",
+   "label": "exponential, stops at max_forecast_months",
+   "arguments": {
+    "first_month": "2023-06",
+    "monthly_oil_rate_bopd": [
+     800,
+     792.0398669993344,
+     784.1589386454042,
+     776.3564268388066,
+     768.6315513218585,
+     760.9835396005712,
+     753.4116268673989,
+     745.9150559247586,
+     738.4930771093086,
+     731.1449482169826,
+     723.8699344287676,
+     716.6673082372225
+    ],
+    "model": "exponential",
+    "economic_limit_bopd": 10,
+    "max_forecast_months": 24
+   },
+   "outcome": {
+    "result": {
+     "model": "exponential",
+     "initial_rate_qi_bopd": 800.0261061470962,
+     "nominal_decline_di_per_year": 0.1197656537833967,
+     "b_exponent": 0,
+     "r_squared": 0.9999818424001304,
+     "r_squared_basis": "on the logarithm of the rates",
+     "eur_bbl": 740644.3195802872,
+     "produced_in_history_bbl": 277303.64444481605,
+     "remaining_bbl": 463340.6751354712,
+     "economic_limit_reached": false,
+     "months_to_economic_limit": null,
+     "forecast": [
+      {
+       "forecast_month": 12,
+       "oil_rate_bopd": 635.9331981073315,
+       "cumulative_forecast_oil_bbl": 245526.85330862546
+      },
+      {
+       "forecast_month": 24,
+       "oil_rate_bopd": 564.1543417339127,
+       "cumulative_forecast_oil_bbl": 463340.6751354712
+      }
+     ]
+    },
+    "warnings": [
+     "The forecast ends at max_forecast_months, above the economic limit. The EUR stops there and is not the recovery at the economic limit."
+    ],
+    "references": [
+     "Arps, J.J., Analysis of Decline Curves, Trans. AIME 160, 1945"
+    ]
+   }
+  },
+  {
+   "tool": "decline_and_eur",
+   "label": "exponential across a leap year",
+   "arguments": {
+    "first_month": "2023-11",
+    "monthly_oil_rate_bopd": [
+     5137.25,
+     4924.93,
+     4642.78,
+     4377.62,
+     4439.4,
+     4105.84,
+     4053.97,
+     3841.46,
+     3776.42,
+     3737.04,
+     3585.76,
+     3389.92,
+     3309.16,
+     3194.39,
+     3129.37,
+     2939.89,
+     2883.03,
+     2793.44
+    ],
+    "model": "exponential",
+    "economic_limit_bopd": 200,
+    "max_forecast_months": 480
+   },
+   "outcome": {
+    "result": {
+     "model": "exponential",
+     "initial_rate_qi_bopd": 5009.016033772594,
+     "nominal_decline_di_per_year": 0.4158210937174976,
+     "b_exponent": 0,
+     "r_squared": 0.9924635667306299,
+     "r_squared_basis": "on the logarithm of the rates",
+     "eur_bbl": 4296512.564562155,
+     "produced_in_history_bbl": 2075763.95,
+     "remaining_bbl": 2220748.6145621547,
+     "economic_limit_reached": true,
+     "months_to_economic_limit": 75,
+     "forecast": [
+      {
+       "forecast_month": 12,
+       "oil_rate_bopd": 1833.7050157377546,
+       "cumulative_forecast_oil_bbl": 816191.7543226052
+      },
+      {
+       "forecast_month": 24,
+       "oil_rate_bopd": 1209.875455729174,
+       "cumulative_forecast_oil_bbl": 1354713.6879206104
+      },
+      {
+       "forecast_month": 36,
+       "oil_rate_bopd": 798.2737713060932,
+       "cumulative_forecast_oil_bbl": 1710029.5452914352
+      },
+      {
+       "forecast_month": 48,
+       "oil_rate_bopd": 526.699678828675,
+       "cumulative_forecast_oil_bbl": 1944466.3446538304
+      },
+      {
+       "forecast_month": 60,
+       "oil_rate_bopd": 347.515553748361,
+       "cumulative_forecast_oil_bbl": 2099147.346796451
+      },
+      {
+       "forecast_month": 72,
+       "oil_rate_bopd": 229.29017227730856,
+       "cumulative_forecast_oil_bbl": 2201205.609359831
+      },
+      {
+       "forecast_month": 75,
+       "oil_rate_bopd": 206.6513463057157,
+       "cumulative_forecast_oil_bbl": 2220748.6145621547
+      }
+     ]
+    },
+    "warnings": [],
+    "references": [
+     "Arps, J.J., Analysis of Decline Curves, Trans. AIME 160, 1945"
+    ]
+   }
+  },
+  {
+   "tool": "decline_and_eur",
+   "label": "refused: rates rise",
+   "arguments": {
+    "first_month": "2021-01",
+    "monthly_oil_rate_bopd": [
+     100,
+     110,
+     120,
+     130,
+     140,
+     150,
+     160
+    ],
+    "model": "exponential",
+    "economic_limit_bopd": 5,
+    "max_forecast_months": 60
+   },
+   "refused": "Input refused. the fitted rate does not decline, so it never reaches an economic limit"
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "reference case, field GC478 2023 to 2024",
+   "arguments": {
+    "lookup_by": "field",
+    "code": "GC478",
+    "first_year": 2023,
+    "last_year": 2024
+   },
+   "outcome": {
+    "result": {
+     "lookup_by": "field",
+     "code": "GC478",
+     "annual_production": [
+      {
+       "year": 2023,
+       "oil_bbl": 11513211,
+       "gas_mcf": 7581768,
+       "water_bbl": 451867,
+       "months_covered": 12
+      },
+      {
+       "year": 2024,
+       "oil_bbl": 10010908,
+       "gas_mcf": 6516887,
+       "water_bbl": 693499,
+       "months_covered": 12
+      }
+     ],
+     "total": {
+      "oil_bbl": 21524119,
+      "gas_mcf": 14098655,
+      "water_bbl": 1145366
+     },
+     "source": {
+      "publisher": "Bureau of Safety and Environmental Enforcement (BSEE), US Department of the Interior",
+      "licence": "US federal government public data",
+      "files": [
+       {
+        "year": 2023,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2023delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:25Z",
+        "sha256": "2fe009536793135af0d4f3122be4485ccc24ecf25c87562d97906557673edf51"
+       },
+       {
+        "year": 2024,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:26Z",
+        "sha256": "7aa113ca35279aa24c10972d1f682fe0f08b875b37e243dd78eefd5121ce6ef7"
+       }
+      ]
+     }
+    },
+    "warnings": [],
+    "references": [
+     "BSEE Data Center, OGOR-A production data, https://www.data.bsee.gov/"
+    ]
+   }
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "field GC478 2024 only (the worked example)",
+   "arguments": {
+    "lookup_by": "field",
+    "code": "GC478",
+    "first_year": 2024,
+    "last_year": 2024
+   },
+   "outcome": {
+    "result": {
+     "lookup_by": "field",
+     "code": "GC478",
+     "annual_production": [
+      {
+       "year": 2024,
+       "oil_bbl": 10010908,
+       "gas_mcf": 6516887,
+       "water_bbl": 693499,
+       "months_covered": 12
+      }
+     ],
+     "total": {
+      "oil_bbl": 10010908,
+      "gas_mcf": 6516887,
+      "water_bbl": 693499
+     },
+     "source": {
+      "publisher": "Bureau of Safety and Environmental Enforcement (BSEE), US Department of the Interior",
+      "licence": "US federal government public data",
+      "files": [
+       {
+        "year": 2024,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:26Z",
+        "sha256": "7aa113ca35279aa24c10972d1f682fe0f08b875b37e243dd78eefd5121ce6ef7"
+       }
+      ]
+     }
+    },
+    "warnings": [],
+    "references": [
+     "BSEE Data Center, OGOR-A production data, https://www.data.bsee.gov/"
+    ]
+   }
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "field MC807 across the whole file",
+   "arguments": {
+    "lookup_by": "field",
+    "code": "MC807",
+    "first_year": 2005,
+    "last_year": 2026
+   },
+   "outcome": {
+    "result": {
+     "lookup_by": "field",
+     "code": "MC807",
+     "annual_production": [
+      {
+       "year": 2005,
+       "oil_bbl": 62150402,
+       "gas_mcf": 85408863,
+       "water_bbl": 4970299,
+       "months_covered": 12
+      },
+      {
+       "year": 2006,
+       "oil_bbl": 61607851,
+       "gas_mcf": 83862372,
+       "water_bbl": 6912637,
+       "months_covered": 12
+      },
+      {
+       "year": 2007,
+       "oil_bbl": 75245026,
+       "gas_mcf": 98111150,
+       "water_bbl": 9532771,
+       "months_covered": 12
+      },
+      {
+       "year": 2008,
+       "oil_bbl": 61957357,
+       "gas_mcf": 77529741,
+       "water_bbl": 8127765,
+       "months_covered": 12
+      },
+      {
+       "year": 2009,
+       "oil_bbl": 66837699,
+       "gas_mcf": 79107520,
+       "water_bbl": 8881329,
+       "months_covered": 12
+      },
+      {
+       "year": 2010,
+       "oil_bbl": 55937525,
+       "gas_mcf": 69608533,
+       "water_bbl": 8153738,
+       "months_covered": 12
+      },
+      {
+       "year": 2011,
+       "oil_bbl": 50228674,
+       "gas_mcf": 62502313,
+       "water_bbl": 9203089,
+       "months_covered": 12
+      },
+      {
+       "year": 2012,
+       "oil_bbl": 40705468,
+       "gas_mcf": 49234738,
+       "water_bbl": 9681045,
+       "months_covered": 12
+      },
+      {
+       "year": 2013,
+       "oil_bbl": 39031215,
+       "gas_mcf": 48703569,
+       "water_bbl": 8907122,
+       "months_covered": 12
+      },
+      {
+       "year": 2014,
+       "oil_bbl": 49797488,
+       "gas_mcf": 60782544,
+       "water_bbl": 7157613,
+       "months_covered": 12
+      },
+      {
+       "year": 2015,
+       "oil_bbl": 50812122,
+       "gas_mcf": 62520653,
+       "water_bbl": 7112360,
+       "months_covered": 12
+      },
+      {
+       "year": 2016,
+       "oil_bbl": 57293342,
+       "gas_mcf": 79243202,
+       "water_bbl": 10436027,
+       "months_covered": 12
+      },
+      {
+       "year": 2017,
+       "oil_bbl": 70384371,
+       "gas_mcf": 92636377,
+       "water_bbl": 12941472,
+       "months_covered": 12
+      },
+      {
+       "year": 2018,
+       "oil_bbl": 74430051,
+       "gas_mcf": 87706267,
+       "water_bbl": 11760229,
+       "months_covered": 12
+      },
+      {
+       "year": 2019,
+       "oil_bbl": 76637255,
+       "gas_mcf": 92949932,
+       "water_bbl": 16399072,
+       "months_covered": 12
+      },
+      {
+       "year": 2020,
+       "oil_bbl": 59069548,
+       "gas_mcf": 75406969,
+       "water_bbl": 16830830,
+       "months_covered": 12
+      },
+      {
+       "year": 2021,
+       "oil_bbl": 48342951,
+       "gas_mcf": 62263200,
+       "water_bbl": 15676959,
+       "months_covered": 12
+      },
+      {
+       "year": 2022,
+       "oil_bbl": 60518691,
+       "gas_mcf": 73351887,
+       "water_bbl": 20987708,
+       "months_covered": 12
+      },
+      {
+       "year": 2023,
+       "oil_bbl": 66795101,
+       "gas_mcf": 78379080,
+       "water_bbl": 29341198,
+       "months_covered": 12
+      },
+      {
+       "year": 2024,
+       "oil_bbl": 59182316,
+       "gas_mcf": 69351941,
+       "water_bbl": 32921706,
+       "months_covered": 12
+      },
+      {
+       "year": 2025,
+       "oil_bbl": 57189433,
+       "gas_mcf": 67095955,
+       "water_bbl": 31409145,
+       "months_covered": 12
+      },
+      {
+       "year": 2026,
+       "oil_bbl": 48843300,
+       "gas_mcf": 57404929,
+       "water_bbl": 26145868,
+       "months_covered": 9
+      }
+     ],
+     "total": {
+      "oil_bbl": 1292997186,
+      "gas_mcf": 1613161735,
+      "water_bbl": 313489982
+     },
+     "source": {
+      "publisher": "Bureau of Safety and Environmental Enforcement (BSEE), US Department of the Interior",
+      "licence": "US federal government public data",
+      "files": [
+       {
+        "year": 2005,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2005delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:49Z",
+        "sha256": "dde7408adfaa0a050851a86306db33516a8e484d9540d80e92ed678e242a74e4"
+       },
+       {
+        "year": 2006,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2006delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:51Z",
+        "sha256": "c37ba12045f3c83a09bc8fe24be7f6b19e4b15f9d65b6226ac379527f0457795"
+       },
+       {
+        "year": 2007,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2007delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:53Z",
+        "sha256": "0b695d97359be53b8529014c449eb389a35a8ee1d480d9f0de3be431fdf5669f"
+       },
+       {
+        "year": 2008,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2008delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:54Z",
+        "sha256": "bace68c4d7580219e1d6cadd95846a3e05eace0c11f9b1d8a46c77f4092701de"
+       },
+       {
+        "year": 2009,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2009delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:57Z",
+        "sha256": "7b4577e8e361569e3e7bc2cb9ff50e596bcc9d395c80dabf667dbd6798ed3b00"
+       },
+       {
+        "year": 2010,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2010delimit.zip",
+        "retrieved_utc": "2026-11-25T03:51:59Z",
+        "sha256": "02725b8066898d448d6cd05bd70b78c1dd93007b88e83f935b1f4392de6b36d7"
+       },
+       {
+        "year": 2011,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2011delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:01Z",
+        "sha256": "b856d33cf82842f33fd0a1d203fc01009fed98b1e38d294811e391d854756148"
+       },
+       {
+        "year": 2012,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2012delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:02Z",
+        "sha256": "c7ce2e9214b93ca60aea9c53a675e89622e1249a34164cbdab2ff2c2e3da90a3"
+       },
+       {
+        "year": 2013,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2013delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:05Z",
+        "sha256": "c8e7aa351c793b8bbff315ef7a83d8ba3a8680a399a11da5b5defedf75b902f1"
+       },
+       {
+        "year": 2014,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2014delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:07Z",
+        "sha256": "1792ae0518390563d99e499212024c458ad5031747164d66e47934c4f17940c6"
+       },
+       {
+        "year": 2015,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2015delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:09Z",
+        "sha256": "ac5cff42c494029e6b534ceb86ec6d7a5f7e2378eec1fc286eec127bc1a11651"
+       },
+       {
+        "year": 2016,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2016delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:11Z",
+        "sha256": "a55205533bbc77590ef61ad046ae02f6dd5805db30f0d9a3a5827b043fff7d76"
+       },
+       {
+        "year": 2017,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2017delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:13Z",
+        "sha256": "747cdc105fc38a2a45bcd5b6531b57df4df047126d8e95ad4de49e467b1e675e"
+       },
+       {
+        "year": 2018,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2018delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:15Z",
+        "sha256": "003d6b276ba997148daa54d92117d9de67af72fd4ceb6b28f7f842131794ccc0"
+       },
+       {
+        "year": 2019,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2019delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:17Z",
+        "sha256": "074d113ef23a066f4f4c80001584082c1e3936d350c4b57389460c19c8c82b43"
+       },
+       {
+        "year": 2020,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2020delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:19Z",
+        "sha256": "0275ccb21a7833a92391711830617be98aa8ac254e99198afc5f50e925b45fad"
+       },
+       {
+        "year": 2021,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2021delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:21Z",
+        "sha256": "076a38e433eac74830ffb524da7b6da1c4ff7823f54630075f0879c088f15f41"
+       },
+       {
+        "year": 2022,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2022delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:23Z",
+        "sha256": "cfced4c6fdea540240a4699dfa8a0c23d0952e008b23c34119364329844eda25"
+       },
+       {
+        "year": 2023,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2023delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:25Z",
+        "sha256": "2fe009536793135af0d4f3122be4485ccc24ecf25c87562d97906557673edf51"
+       },
+       {
+        "year": 2024,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:26Z",
+        "sha256": "7aa113ca35279aa24c10972d1f682fe0f08b875b37e243dd78eefd5121ce6ef7"
+       },
+       {
+        "year": 2025,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:28Z",
+        "sha256": "95b376d8f15982ad646e71c1a03e04ced90722858714dee193ce595b5d4a5663"
+       },
+       {
+        "year": 2026,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogoradelimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:29Z",
+        "sha256": "4000c89cc5d07055d2a28b2b1b9578682e51a7169f2af59fd205ee6dec3cdba1"
+       }
+      ]
+     }
+    },
+    "warnings": [
+     "2026 is a part year: 9 months are on file."
+    ],
+    "references": [
+     "BSEE Data Center, OGOR-A production data, https://www.data.bsee.gov/"
+    ]
+   }
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "lease G35662",
+   "arguments": {
+    "lookup_by": "lease",
+    "code": "G35662",
+    "first_year": 2020,
+    "last_year": 2026
+   },
+   "outcome": {
+    "result": {
+     "lookup_by": "lease",
+     "code": "G35662",
+     "annual_production": [
+      {
+       "year": 2020,
+       "oil_bbl": null,
+       "gas_mcf": null,
+       "water_bbl": null,
+       "months_covered": 12
+      },
+      {
+       "year": 2021,
+       "oil_bbl": null,
+       "gas_mcf": null,
+       "water_bbl": null,
+       "months_covered": 12
+      },
+      {
+       "year": 2022,
+       "oil_bbl": 5707181,
+       "gas_mcf": 3952799,
+       "water_bbl": 123305,
+       "months_covered": 12
+      },
+      {
+       "year": 2023,
+       "oil_bbl": 11513211,
+       "gas_mcf": 7581768,
+       "water_bbl": 451867,
+       "months_covered": 12
+      },
+      {
+       "year": 2024,
+       "oil_bbl": 10010908,
+       "gas_mcf": 6516887,
+       "water_bbl": 693499,
+       "months_covered": 12
+      },
+      {
+       "year": 2025,
+       "oil_bbl": 11682825,
+       "gas_mcf": 8542238,
+       "water_bbl": 694904,
+       "months_covered": 12
+      },
+      {
+       "year": 2026,
+       "oil_bbl": 6466054,
+       "gas_mcf": 4615488,
+       "water_bbl": 421698,
+       "months_covered": 9
+      }
+     ],
+     "total": {
+      "oil_bbl": 45380179,
+      "gas_mcf": 31209180,
+      "water_bbl": 2385273
+     },
+     "source": {
+      "publisher": "Bureau of Safety and Environmental Enforcement (BSEE), US Department of the Interior",
+      "licence": "US federal government public data",
+      "files": [
+       {
+        "year": 2020,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2020delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:19Z",
+        "sha256": "0275ccb21a7833a92391711830617be98aa8ac254e99198afc5f50e925b45fad"
+       },
+       {
+        "year": 2021,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2021delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:21Z",
+        "sha256": "076a38e433eac74830ffb524da7b6da1c4ff7823f54630075f0879c088f15f41"
+       },
+       {
+        "year": 2022,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2022delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:23Z",
+        "sha256": "cfced4c6fdea540240a4699dfa8a0c23d0952e008b23c34119364329844eda25"
+       },
+       {
+        "year": 2023,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2023delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:25Z",
+        "sha256": "2fe009536793135af0d4f3122be4485ccc24ecf25c87562d97906557673edf51"
+       },
+       {
+        "year": 2024,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:26Z",
+        "sha256": "7aa113ca35279aa24c10972d1f682fe0f08b875b37e243dd78eefd5121ce6ef7"
+       },
+       {
+        "year": 2025,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:28Z",
+        "sha256": "95b376d8f15982ad646e71c1a03e04ced90722858714dee193ce595b5d4a5663"
+       },
+       {
+        "year": 2026,
+        "source_url": "https://www.data.bsee.gov/Production/Files/ogoradelimit.zip",
+        "retrieved_utc": "2026-11-25T03:52:29Z",
+        "sha256": "4000c89cc5d07055d2a28b2b1b9578682e51a7169f2af59fd205ee6dec3cdba1"
+       }
+      ]
+     }
+    },
+    "warnings": [
+     "2026 is a part year: 9 months are on file.",
+     "No records for this code in 2020, 2021. Totals cover only years with records."
+    ],
+    "references": [
+     "BSEE Data Center, OGOR-A production data, https://www.data.bsee.gov/"
+    ]
+   }
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "refused: year before the file",
+   "arguments": {
+    "lookup_by": "field",
+    "code": "GC478",
+    "first_year": 1990,
+    "last_year": 2000
+   },
+   "refused": "Input refused. first_year: must be at least 2005; last_year: must be at least 2005"
+  },
+  {
+   "tool": "bsee_production_lookup",
+   "label": "refused: unknown code",
+   "arguments": {
+    "lookup_by": "field",
+    "code": "ZZ999",
+    "first_year": 2020,
+    "last_year": 2021
+   },
+   "refused": "Input refused. no production is on file for this field code from 2005 to 2026; check the code and lookup_by"
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "X65, 12.75 in OD, 0.5 in wall",
+   "arguments": {
+    "outside_diameter_m": 0.32384999999999997,
+    "wall_thickness_m": 0.0127,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "outcome": {
+    "result": {
+     "burst_pressure_mpa": 35.96546938775511,
+     "d_over_t": 25.5,
+     "form": "thin_wall"
+    },
+    "warnings": [],
+    "references": [
+     "API RP 1111 Section 4.3.1 (burst pressure, as implemented by digitalmodel api_burst_pressure)"
+    ]
+   }
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "X65, 12.75 in OD, 1 in wall",
+   "arguments": {
+    "outside_diameter_m": 0.32384999999999997,
+    "wall_thickness_m": 0.0254,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "outcome": {
+    "result": {
+     "burst_pressure_mpa": 75.17367841686267,
+     "d_over_t": 12.75,
+     "form": "thick_wall"
+    },
+    "warnings": [],
+    "references": [
+     "API RP 1111 Section 4.3.1 (burst pressure, as implemented by digitalmodel api_burst_pressure)"
+    ]
+   }
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "just below D/t = 15",
+   "arguments": {
+    "outside_diameter_m": 0.46874999999999994,
+    "wall_thickness_m": 0.03125,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "outcome": {
+    "result": {
+     "burst_pressure_mpa": 63.04694038867698,
+     "d_over_t": 14.999999999999998,
+     "form": "thick_wall"
+    },
+    "warnings": [],
+    "references": [
+     "API RP 1111 Section 4.3.1 (burst pressure, as implemented by digitalmodel api_burst_pressure)"
+    ]
+   }
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "exactly D/t = 15",
+   "arguments": {
+    "outside_diameter_m": 0.46875,
+    "wall_thickness_m": 0.03125,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "outcome": {
+    "result": {
+     "burst_pressure_mpa": 63.046940388676894,
+     "d_over_t": 15.0,
+     "form": "thick_wall"
+    },
+    "warnings": [],
+    "references": [
+     "API RP 1111 Section 4.3.1 (burst pressure, as implemented by digitalmodel api_burst_pressure)"
+    ]
+   }
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "just above D/t = 15",
+   "arguments": {
+    "outside_diameter_m": 0.46875000000000006,
+    "wall_thickness_m": 0.03125,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "outcome": {
+    "result": {
+     "burst_pressure_mpa": 62.93957142857142,
+     "d_over_t": 15.000000000000002,
+     "form": "thin_wall"
+    },
+    "warnings": [],
+    "references": [
+     "API RP 1111 Section 4.3.1 (burst pressure, as implemented by digitalmodel api_burst_pressure)"
+    ]
+   }
+  },
+  {
+   "tool": "pipe_burst",
+   "label": "refused: zero inside diameter",
+   "arguments": {
+    "outside_diameter_m": 0.0625,
+    "wall_thickness_m": 0.03125,
+    "smys_mpa": 448.16,
+    "smts_mpa": 530.9
+   },
+   "refused": "Input refused. outside_diameter_m must exceed twice wall_thickness_m"
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "empty, single coating",
+   "arguments": {
+    "outside_diameter_m": 0.32385,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850,
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 0,
+    "water_density_kg_m3": 1025
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": 744.4844047975608,
+     "coated_diameter_m": 0.40385000000000004,
+     "steel_mass_kg_per_m": 97.45251591742627,
+     "coating_mass_kg_per_m": 109.73457475283004,
+     "contents_mass_kg_per_m": 0.0,
+     "displaced_water_mass_kg_per_m": 131.29673340241118
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "flooded with seawater, single coating",
+   "arguments": {
+    "outside_diameter_m": 0.32385,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850,
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 1025,
+    "water_density_kg_m3": 1025
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": 1447.9225590251865,
+     "coated_diameter_m": 0.40385000000000004,
+     "steel_mass_kg_per_m": 97.45251591742627,
+     "coating_mass_kg_per_m": 109.73457475283004,
+     "contents_mass_kg_per_m": 71.70623386622074,
+     "displaced_water_mass_kg_per_m": 131.29673340241118
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "operating with oil, single coating",
+   "arguments": {
+    "outside_diameter_m": 0.32385,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850,
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.04,
+    "contents_density_kg_m3": 800,
+    "water_density_kg_m3": 1025
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": 1293.5093056581466,
+     "coated_diameter_m": 0.40385000000000004,
+     "steel_mass_kg_per_m": 97.45251591742627,
+     "coating_mass_kg_per_m": 109.73457475283004,
+     "contents_mass_kg_per_m": 55.96584106631863,
+     "displaced_water_mass_kg_per_m": 131.29673340241118
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "bare pipe with oil",
+   "arguments": {
+    "outside_diameter_m": 0.32385,
+    "wall_thickness_m": 0.0127,
+    "steel_density_kg_m3": 7850,
+    "coating_density_kg_m3": 0,
+    "coating_thickness_m": 0,
+    "contents_density_kg_m3": 800,
+    "water_density_kg_m3": 1025
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": 676.7667034926317,
+     "coated_diameter_m": 0.32385,
+     "steel_mass_kg_per_m": 97.45251591742627,
+     "coating_mass_kg_per_m": 0.0,
+     "contents_mass_kg_per_m": 55.96584106631863,
+     "displaced_water_mass_kg_per_m": 84.43092543505668
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "digitalmodel test_weight_geometry_and_reference_gravity",
+   "arguments": {
+    "outside_diameter_m": 0.5,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7800,
+    "coating_density_kg_m3": 2400,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 800,
+    "water_density_kg_m3": 1000
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": 2872.3330304359183,
+     "coated_diameter_m": 0.6,
+     "steel_mass_kg_per_m": 235.24245790080374,
+     "coating_mass_kg_per_m": 207.34511513692638,
+     "contents_mass_kg_per_m": 132.95220109992005,
+     "displaced_water_mass_kg_per_m": 282.7433388230814
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "buoyant empty pipe",
+   "arguments": {
+    "outside_diameter_m": 0.61,
+    "wall_thickness_m": 0.01,
+    "steel_density_kg_m3": 7850,
+    "coating_density_kg_m3": 900,
+    "coating_thickness_m": 0.003,
+    "contents_density_kg_m3": 0,
+    "water_density_kg_m3": 1025
+   },
+   "outcome": {
+    "result": {
+     "submerged_weight_n_per_m": -1494.12168972155,
+     "coated_diameter_m": 0.616,
+     "steel_mass_kg_per_m": 147.96901398407925,
+     "coating_mass_kg_per_m": 5.199650000956466,
+     "contents_mass_kg_per_m": 0.0,
+     "displaced_water_mass_kg_per_m": 305.4746466273957
+    },
+    "warnings": [
+     "Buoyancy exceeds the weight of the pipe, coating and contents. The net force is upward."
+    ],
+    "references": [
+     "DNV-RP-F109 clauses 1.5 and 2.3 (submerged weight, as implemented by digitalmodel submerged_weight_per_meter)"
+    ]
+   }
+  },
+  {
+   "tool": "submerged_pipe_weight",
+   "label": "refused: coating with zero density",
+   "arguments": {
+    "outside_diameter_m": 0.5,
+    "wall_thickness_m": 0.02,
+    "steel_density_kg_m3": 7800,
+    "coating_density_kg_m3": 0,
+    "coating_thickness_m": 0.05,
+    "contents_density_kg_m3": 800,
+    "water_density_kg_m3": 1000
+   },
+   "refused": "Input refused. coating_density_kg_m3 must be positive when coating_thickness_m is positive"
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "digitalmodel closed form A, 60 degree fairlead angle",
+   "arguments": {
+    "H": 981,
+    "height": 100,
+    "length": 500,
+    "weight": 1000
+   },
+   "outcome": {
+    "result": {
+     "horizontal_tension_kn": 981.0,
+     "fairlead_tension_kn": 1962.0,
+     "touchdown_tension_kn": 981.0,
+     "arc_length_m": 173.20508075688772,
+     "horizontal_distance_m": 131.69578969248167,
+     "fairlead_angle_deg": 59.99999999999999,
+     "catenary_parameter_m": 100.0,
+     "grounded_length_m": 326.7949192431123,
+     "vertical_height_m": 100.0
+    },
+    "warnings": [],
+    "references": [
+     "Physics LibreTexts §19.3, The Catenary (General Physics I: Classical Mechanics)"
+    ]
+   }
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "digitalmodel closed form B, 150 m suspended",
+   "arguments": {
+    "H": 1962,
+    "height": 50,
+    "length": 500,
+    "weight": 1000
+   },
+   "outcome": {
+    "result": {
+     "horizontal_tension_kn": 1962.0,
+     "fairlead_tension_kn": 2452.5,
+     "touchdown_tension_kn": 1962.0,
+     "arc_length_m": 150.0,
+     "horizontal_distance_m": 138.62943611198907,
+     "fairlead_angle_deg": 36.86989764584402,
+     "catenary_parameter_m": 200.0,
+     "grounded_length_m": 350.0,
+     "vertical_height_m": 50.0
+    },
+    "warnings": [],
+    "references": [
+     "Physics LibreTexts §19.3, The Catenary (General Physics I: Classical Mechanics)"
+    ]
+   }
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "line length equals the suspended arc",
+   "arguments": {
+    "H": 1962,
+    "height": 50,
+    "length": 150,
+    "weight": 1000
+   },
+   "outcome": {
+    "result": {
+     "horizontal_tension_kn": 1962.0,
+     "fairlead_tension_kn": 2452.5,
+     "touchdown_tension_kn": 1962.0,
+     "arc_length_m": 150.0,
+     "horizontal_distance_m": 138.62943611198907,
+     "fairlead_angle_deg": 36.86989764584402,
+     "catenary_parameter_m": 200.0,
+     "grounded_length_m": 0.0,
+     "vertical_height_m": 50.0
+    },
+    "warnings": [],
+    "references": [
+     "Physics LibreTexts §19.3, The Catenary (General Physics I: Classical Mechanics)"
+    ]
+   }
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "100 kg/m submerged weight",
+   "arguments": {
+    "H": 500,
+    "height": 100,
+    "length": 500,
+    "weight": 100
+   },
+   "outcome": {
+    "result": {
+     "horizontal_tension_kn": 500.0,
+     "fairlead_tension_kn": 598.1,
+     "touchdown_tension_kn": 500.0,
+     "arc_length_m": 334.56957301061556,
+     "horizontal_distance_m": 314.2731006090764,
+     "fairlead_angle_deg": 33.2819159998745,
+     "catenary_parameter_m": 509.683995922528,
+     "grounded_length_m": 165.43042698938444,
+     "vertical_height_m": 100.0
+    },
+    "warnings": [],
+    "references": [
+     "Physics LibreTexts §19.3, The Catenary (General Physics I: Classical Mechanics)"
+    ]
+   }
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "lower weight limit of 1e-6 kN/m",
+   "arguments": {
+    "H": 0.001,
+    "height": 1,
+    "length": 50,
+    "weight": 0.00010193679918450561
+   },
+   "outcome": {
+    "result": {
+     "horizontal_tension_kn": 0.001,
+     "fairlead_tension_kn": 0.001001,
+     "touchdown_tension_kn": 0.001,
+     "arc_length_m": 44.73253849269008,
+     "horizontal_distance_m": 44.71763360830685,
+     "fairlead_angle_deg": 2.5612782006111927,
+     "catenary_parameter_m": 1000.0000000000001,
+     "grounded_length_m": 5.267461507309918,
+     "vertical_height_m": 1.0
+    },
+    "warnings": [],
+    "references": [
+     "Physics LibreTexts §19.3, The Catenary (General Physics I: Classical Mechanics)"
+    ]
+   }
+  },
+  {
+   "tool": "mooring_catenary",
+   "label": "refused: line just shorter than the suspended arc",
+   "arguments": {
+    "H": 1962,
+    "height": 50,
+    "length": 149.99999999999997,
+    "weight": 1000
+   },
+   "refused": "Input refused. length must be at least the suspended arc length for the given H, height and weight"
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "unequal counts with Hs equal to the column limit",
+   "arguments": {
+    "Hs": [
+     1,
+     2
+    ],
+    "Tp": [
+     6,
+     8,
+     10
+    ],
+    "counts": [
+     [
+      12,
+      3,
+      5
+     ],
+     [
+      1,
+      7,
+      2
+     ]
+    ],
+    "limits": [
+     1,
+     2,
+     1.5
+    ]
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 90.0
+    },
+    "warnings": [],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "interpolate a rising and falling limit at intermediate periods",
+   "arguments": {
+    "Hs": [
+     1.5,
+     2
+    ],
+    "Tp": [
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "counts": [
+     [
+      5,
+      7,
+      11,
+      13,
+      17
+     ],
+     [
+      2,
+      3,
+      4,
+      6,
+      9
+     ]
+    ],
+    "limits": {
+     "Tp": [
+      6,
+      8,
+      10
+     ],
+     "Hs": [
+      1,
+      2,
+      1
+     ]
+    }
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 45.45454545454545
+    },
+    "warnings": [],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "hold the end limits outside the curve periods",
+   "arguments": {
+    "Hs": [
+     1,
+     1.75
+    ],
+    "Tp": [
+     4,
+     12
+    ],
+    "counts": [
+     [
+      2,
+      5
+     ],
+     [
+      7,
+      11
+     ]
+    ],
+    "limits": {
+     "Tp": [
+      6,
+      10
+     ],
+     "Hs": [
+      1.5,
+      1
+     ]
+    }
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 28.0
+    },
+    "warnings": [
+     "Some Tp bins lie beyond the supplied curve. The nearest endpoint Hs limit applies to those bins."
+    ],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "constant limit with fractional occurrence weights",
+   "arguments": {
+    "Hs": [
+     0.5,
+     1.5,
+     2
+    ],
+    "Tp": [
+     7,
+     9
+    ],
+    "counts": [
+     [
+      0.1,
+      0.25
+     ],
+     [
+      0.3,
+      0.1
+     ],
+     [
+      0.05,
+      0.4
+     ]
+    ],
+    "limits": 1.5
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 62.5
+    },
+    "warnings": [],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "all sea states operable",
+   "arguments": {
+    "Hs": [
+     0,
+     3
+    ],
+    "Tp": [
+     8
+    ],
+    "counts": [
+     [
+      11
+     ],
+     [
+      5
+     ]
+    ],
+    "limits": 99
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 100.0
+    },
+    "warnings": [],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "no sea states operable",
+   "arguments": {
+    "Hs": [
+     0.5,
+     1
+    ],
+    "Tp": [
+     8
+    ],
+    "counts": [
+     [
+      5
+     ],
+     [
+      3
+     ]
+    ],
+    "limits": 0
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 0.0
+    },
+    "warnings": [],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "zero total occurrence",
+   "arguments": {
+    "Hs": [
+     1,
+     2
+    ],
+    "Tp": [
+     6,
+     8
+    ],
+    "counts": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      0
+     ]
+    ],
+    "limits": [
+     5,
+     5
+    ]
+   },
+   "outcome": {
+    "result": {
+     "operability_pct": 0.0
+    },
+    "warnings": [
+     "Total occurrence is zero. The reported 0% follows digitalmodel and provides no evidence of workability."
+    ],
+    "references": [
+     "digitalmodel weather_window_operability (weighted occurrence in a wave scatter diagram)"
+    ]
+   }
+  },
+  {
+   "tool": "scatter_workability",
+   "label": "ragged occurrence matrix",
+   "arguments": {
+    "Hs": [
+     1,
+     2
+    ],
+    "Tp": [
+     6,
+     8
+    ],
+    "counts": [
+     [
+      1,
+      2
+     ],
+     [
+      3
+     ]
+    ],
+    "limits": [
+     1,
+     2
+    ]
+   },
+   "refused": "Input refused. counts must have one row per Hs and one column per Tp"
+  },
+  {
+   "tool": "stability_weight",
+   "label": "lateral shortfall without passive resistance",
+   "arguments": {
+    "submerged_weight_n_per_m": 600,
+    "horizontal_peak_n_per_m": 200,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 625.0,
+     "supplied_weight_n_per_m": 600,
+     "weight_margin_ratio": 0.96,
+     "weight_margin_n_per_m": -25.0,
+     "governing_check": "absolute_lateral",
+     "is_stable": false,
+     "lateral_utilisation": 1.0416666666666667,
+     "vertical_utilisation": 0.20833333333333334,
+     "required_lateral_weight_n_per_m": 625.0,
+     "required_vertical_weight_n_per_m": 125.0
+    },
+    "warnings": [
+     "The supplied submerged weight fails the lateral slip check."
+    ],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "factored lift at the lateral limit",
+   "arguments": {
+    "submerged_weight_n_per_m": 100,
+    "horizontal_peak_n_per_m": 30,
+    "lift_peak_n_per_m": 20,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 100.0,
+     "supplied_weight_n_per_m": 100,
+     "weight_margin_ratio": 1.0,
+     "weight_margin_n_per_m": 0.0,
+     "governing_check": "absolute_lateral",
+     "is_stable": true,
+     "lateral_utilisation": 1.0,
+     "vertical_utilisation": 0.25,
+     "required_lateral_weight_n_per_m": 100.0,
+     "required_vertical_weight_n_per_m": 25.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "qualified passive resistance reduces lateral demand",
+   "arguments": {
+    "submerged_weight_n_per_m": 600,
+    "horizontal_peak_n_per_m": 200,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 50,
+    "passive_resistance_basis": "prior_loading"
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 525.0,
+     "supplied_weight_n_per_m": 600,
+     "weight_margin_ratio": 1.1428571428571428,
+     "weight_margin_n_per_m": 75.0,
+     "governing_check": "absolute_lateral",
+     "is_stable": true,
+     "lateral_utilisation": 0.8928571428571429,
+     "vertical_utilisation": 0.20833333333333334,
+     "required_lateral_weight_n_per_m": 525.0,
+     "required_vertical_weight_n_per_m": 125.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "passive resistance cannot prevent uplift",
+   "arguments": {
+    "submerged_weight_n_per_m": 100,
+    "horizontal_peak_n_per_m": 10,
+    "lift_peak_n_per_m": 90,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 1000,
+    "passive_resistance_basis": "initial_penetration"
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 112.5,
+     "supplied_weight_n_per_m": 100,
+     "weight_margin_ratio": 0.8888888888888888,
+     "weight_margin_n_per_m": -12.5,
+     "governing_check": "uplift",
+     "is_stable": false,
+     "lateral_utilisation": 0.06547619047619048,
+     "vertical_utilisation": 1.125,
+     "required_lateral_weight_n_per_m": 0.0,
+     "required_vertical_weight_n_per_m": 112.5
+    },
+    "warnings": [
+     "The supplied submerged weight fails the uplift check."
+    ],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "uplift sets weight despite higher lateral utilisation",
+   "arguments": {
+    "submerged_weight_n_per_m": 1000,
+    "horizontal_peak_n_per_m": 350,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 1000,
+    "passive_resistance_basis": "initial_penetration"
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 125.0,
+     "supplied_weight_n_per_m": 1000,
+     "weight_margin_ratio": 8.0,
+     "weight_margin_n_per_m": 875.0,
+     "governing_check": "uplift",
+     "is_stable": true,
+     "lateral_utilisation": 0.3333333333333333,
+     "vertical_utilisation": 0.125,
+     "required_lateral_weight_n_per_m": 0.0,
+     "required_vertical_weight_n_per_m": 125.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "uplift governs equal positive weight requirements",
+   "arguments": {
+    "submerged_weight_n_per_m": 125,
+    "horizontal_peak_n_per_m": 0,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 0
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 125.0,
+     "supplied_weight_n_per_m": 125,
+     "weight_margin_ratio": 1.0,
+     "weight_margin_n_per_m": 0.0,
+     "governing_check": "uplift",
+     "is_stable": true,
+     "lateral_utilisation": 1.0,
+     "vertical_utilisation": 1.0,
+     "required_lateral_weight_n_per_m": 125.0,
+     "required_vertical_weight_n_per_m": 125.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "no load",
+   "arguments": {
+    "submerged_weight_n_per_m": 700,
+    "horizontal_peak_n_per_m": 0,
+    "lift_peak_n_per_m": 0,
+    "mu_soil": 0.45,
+    "gamma_sc": 1.3
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 0.0,
+     "supplied_weight_n_per_m": 700,
+     "weight_margin_ratio": null,
+     "weight_margin_n_per_m": 700.0,
+     "governing_check": "no_load",
+     "is_stable": true,
+     "lateral_utilisation": 0.0,
+     "vertical_utilisation": 0.0,
+     "required_lateral_weight_n_per_m": 0.0,
+     "required_vertical_weight_n_per_m": 0.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "zero required weight under nonzero lateral load",
+   "arguments": {
+    "submerged_weight_n_per_m": 100,
+    "horizontal_peak_n_per_m": 10,
+    "lift_peak_n_per_m": 0,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 100,
+    "passive_resistance_basis": "prior_loading"
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 0.0,
+     "supplied_weight_n_per_m": 100,
+     "weight_margin_ratio": null,
+     "weight_margin_n_per_m": 100.0,
+     "governing_check": "absolute_lateral",
+     "is_stable": true,
+     "lateral_utilisation": 0.08333333333333333,
+     "vertical_utilisation": 0.0,
+     "required_lateral_weight_n_per_m": 0.0,
+     "required_vertical_weight_n_per_m": 0.0
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "fractional peaks with weight from the first submerged_pipe_weight case",
+   "arguments": {
+    "submerged_weight_n_per_m": 744.4844047975608,
+    "horizontal_peak_n_per_m": 183.75,
+    "lift_peak_n_per_m": 112.8,
+    "mu_soil": 0.42,
+    "gamma_sc": 1.32
+   },
+   "outcome": {
+    "result": {
+     "required_weight_n_per_m": 726.3960000000001,
+     "supplied_weight_n_per_m": 744.4844047975608,
+     "weight_margin_ratio": 1.024901575445846,
+     "weight_margin_n_per_m": 18.08840479756077,
+     "governing_check": "absolute_lateral",
+     "is_stable": true,
+     "lateral_utilisation": 0.9757034470017146,
+     "vertical_utilisation": 0.19999881668506891,
+     "required_lateral_weight_n_per_m": 726.3960000000001,
+     "required_vertical_weight_n_per_m": 148.89600000000002
+    },
+    "warnings": [],
+    "references": [
+     "DNV-RP-F109 §3.6.2, equations (3.38) and (3.39) as implemented by digitalmodel absolute_stability_margin"
+    ]
+   }
+  },
+  {
+   "tool": "stability_weight",
+   "label": "unqualified passive resistance",
+   "arguments": {
+    "submerged_weight_n_per_m": 600,
+    "horizontal_peak_n_per_m": 200,
+    "lift_peak_n_per_m": 100,
+    "mu_soil": 0.5,
+    "gamma_sc": 1.25,
+    "passive_resistance_n_per_m": 50
+   },
+   "refused": "Input refused. positive passive_resistance_n_per_m requires passive_resistance_basis of initial_penetration or prior_loading"
+  }
+ ],
+ "review_basis": {
+  "pipe_burst": "Generated 2026-12-12 from digitalmodel.subsea.pipeline.pipeline_pressure_workflow.api_burst_pressure at a8084d1dd3ab96177d61352a6a006b7909e46519 (module SHA-256 51afde899b0ee7686f017607a673c6fa3c487a50478a6e633bfd445daecb9970). X65 examples from tests/subsea/pipeline/test_api_rp_1111.py and adjacent binary64 diameters around D/t = 15. The function returns only unfactored burst pressure in MPa. The Python fixture generator derived d_over_t and form from D/t and the <= 15 branch condition. Geometry refusal is a tool check.",
+  "decline_and_eur": "The digitalmodel regression and fixed-month forecast are the numeric baseline. History uses actual calendar month lengths. The screen stops at the first fitted rate at or below the economic limit. Boundary and near-flat regression cases are checked in mcp-audit.test.js.",
+  "cathodic_protection_anode_design": "Calculated in Python. The geometry for all selections follows DNV-RP-B401 October 2010 (amended April 2011), 7.9.3 to 7.9.6. The edition-specific capacity, voltage and utilisation references follow digitalmodel.cathodic_protection.b401_tables. Stand-off: final cylinder, length 0.90 L. Long flush: final semicylinder, length 0.90 L. Both use remaining net mass at assumed 2750 kg/m3, neglecting insert volume. Short rectangular flush: fresh exposed area Lw + 2(L+w)t, final area Lw. Evaluate fresh and final resistance, divide 0.25 V by resistance before rounding, and ceil each current requirement independently.",
+  "weather_window": "Independent run-length count: sum all hours in contiguous runs with Hs <= limit and duration >= required_duration_hours; divide by all record hours and multiply by 100. A target uses that percentage. Other persistence statistics retain their original basis.",
+  "sn_fatigue_life": "Curve data and numerical benchmark from digitalmodel.fatigue.c203_sn_tables and weld_fatigue_quickcheck. DNV-RP-C203 October 2011, Tables 2-1 to 2-3. The pyLife port joins both segments continuously at the knee from the first slope. The tabulated second intercept is reported for reference. Only occupied bins contribute to damage and low-cycle screening.",
+  "bsee_production_lookup": "The bundled OGOR-A manifest covers 2005 through September 2026. Both input years are bounded by those source years. Lease G35662 has no rows in the bundled CSV in 2020 or 2021. Missing annual volumes are null. Totals sum reported volumes.",
+  "submerged_pipe_weight": "Generated 2026-12-14 from digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.submerged_weight_per_meter at 5b20ebaf16 (module SHA-256 a83e09de3e1464492f199c1278aa24bf89f0eee22075c83441e339f3dd4235ae). Each submerged_weight_n_per_m comes directly from Python. The generator calculated coated diameter and masses separately using annulus area pi * thickness * mean diameter and disk area pi * radius squared. The 0.5 m pipe reproduces test_weight_geometry_and_reference_gravity in test_f109_absolute_clauses.py.",
+  "mooring_catenary": "Generated 2026-12-14 from digitalmodel.subsea.mooring_analysis.catenary.CatenaryAnalyzer.solve_catenary at 5b20ebaf1636a11b0093d25e7dba196b20ca1df6 (module SHA-256 74f0549c19b9aaae60619e021151ea3b3c68b1da957580a3c242a4ae5c0fcb1c). All nine result fields come directly from Python with units added to the keys. Cases A and B follow tests/subsea/mooring_analysis/test_catenary_geometry.py. LibreTexts §19.3 gives the geometry from the lowest point. The solver uses that point as touchdown and converts submerged weight from kg/m to kN/m with g = 9.81 m/s2. The tool refuses a line shorter than the suspended arc. Python reports zero grounded length in that case. The tool also checks reach against a * asinh(s/a) to detect loss of precision in acosh(1 + z/a) for very shallow spans.",
+  "scatter_workability": "Generated 2026-12-15 from digitalmodel.marine_ops.installation.operability.weather_window_operability at 5b20ebaf1636a11b0093d25e7dba196b20ca1df6 (module SHA-256 dc7ee0a670c443a35c5e9c3c6fc07bc58bd97a3e2cca9ada87f5338401fc5a25). Each operability_pct comes directly from Python. Counts have Hs rows and Tp columns. Scalar limits use hs_limit_m. For a vector or curve, details[\"tp_range_s\"] holds periods and tp_limits_s holds Hs limits in metres. The code includes equality despite the strict inequality in the docstring. Shape refusals and warnings are tool checks.",
+  "stability_weight": "Generated 2026-12-15 from digitalmodel.subsea.on_bottom_stability.dnv_rp_f109.absolute_stability_margin at 5b20ebaf1636a11b0093d25e7dba196b20ca1df6 (module SHA-256 a83e09de3e1464492f199c1278aa24bf89f0eee22075c83441e339f3dd4235ae). All ten fields come from Python with _N_m renamed to _n_per_m. Cases follow tests/subsea/on_bottom_stability/test_f109_absolute_clauses.py. The tool refuses nonpositive submerged weight because Python returns infinite utilisations. Warnings and refusal wording are tool specific."
+ }
+}

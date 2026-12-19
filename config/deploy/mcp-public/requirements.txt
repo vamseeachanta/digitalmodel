@@ -1,0 +1,6 @@
+# Server-only packages for the public MCP image. digitalmodel itself is
+# installed from this repository at the deployed commit (see Dockerfile).
+# MCP Python SDK v2: protocol 2026-07-28 plus the legacy handshake,
+# https://py.sdk.modelcontextprotocol.io/whats-new/
+mcp>=2.3,<3
+uvicorn>=0.31.1,<1

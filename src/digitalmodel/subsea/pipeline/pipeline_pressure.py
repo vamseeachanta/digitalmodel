@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
 
@@ -779,15 +780,37 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
     dnv_combined_loading_check,
 )
 
-# API RP 1111 internal pressure / combined loading + config workflow
-from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: E402
-    DF_BURST,
-    api_burst_pressure,
-    api_internal_pressure_check,
-    api_combined_loading_check,
-    WallThicknessSizingWorkflow,
-    run_sizing_from_yaml,
-)
+# API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_workflow imports this module, so these names are re-exported
+# lazily (PEP 562). An eager import here made a direct import of
+# pipeline_pressure_workflow fail with a circular ImportError.
+_WORKFLOW_EXPORTS = frozenset({
+    "DF_BURST",
+    "api_burst_pressure",
+    "api_internal_pressure_check",
+    "api_combined_loading_check",
+    "WallThicknessSizingWorkflow",
+    "run_sizing_from_yaml",
+})
+
+if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily at runtime
+    from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: F401
+        DF_BURST,
+        WallThicknessSizingWorkflow,
+        api_burst_pressure,
+        api_combined_loading_check,
+        api_internal_pressure_check,
+        run_sizing_from_yaml,
+    )
+
+
+def __getattr__(name: str):
+    if name in _WORKFLOW_EXPORTS:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
+
+        return getattr(pipeline_pressure_workflow, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     # Constants

@@ -1,0 +1,5 @@
+# Overrides applied over the uv.lock export inside the server image only.
+# The repository lock pins mcp 1.x (through fastmcp); the server needs SDK v2,
+# which requires idna>=3.18. Checked 2026-12-16 with uv pip install.
+mcp>=2.3,<3
+idna>=3.18
