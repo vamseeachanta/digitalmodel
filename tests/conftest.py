@@ -18,18 +18,22 @@ if "PYTEST_XDIST_WORKER" in os.environ:
     for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ.setdefault(_name, "1")
 
-# Collection creates millions of objects that live until the session ends.
-# Garbage collection is paused while they are created, and they are then frozen:
-# otherwise every full collection in a test walks all of them (0.6 s each time
-# in a full run).
-gc.disable()
+@pytest.hookimpl(wrapper=True)
+def pytest_collection(session):
+    """Pause garbage collection while the items are created, then freeze them.
 
-
-def pytest_collection_finish(session):
-    """Keep the collected items out of later garbage collections."""
-    gc.enable()
-    gc.collect()
-    gc.freeze()
+    The items live until the session ends. Otherwise every full collection in a
+    test walks all of them (0.6 s each time in a full run).
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return (yield)
+    finally:
+        if was_enabled:
+            gc.enable()
+        gc.collect()
+        gc.freeze()
 
 
 @pytest.hookimpl(tryfirst=True)
