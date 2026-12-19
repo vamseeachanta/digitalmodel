@@ -193,7 +193,7 @@ def test_transverse_frame_can_govern_under_biaxial_load():
 def test_result_contract_and_code_reference():
     A = GrillageBucklingAnalyzer(STEEL_AH36)
     r = A.check_grillage(_canonical_grillage(), sigma_x=150.0)
-    assert r.code_reference == GRILLAGE_CODE_REFERENCE == "DNV-RP-C201"
+    assert r.code_reference == GRILLAGE_CODE_REFERENCE == "DNV-RP-C201 (2010)"
     # Governing utilisation is the max across the four modes.
     assert r.utilization == pytest.approx(
         max(
