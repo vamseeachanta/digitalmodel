@@ -64,9 +64,9 @@ CHAIN_PINS = {
 # key: (classifier class, life factor of test mean vs it)
 CLASSIFIER_PINS = {
     "gusset_L50_AW": ("E", 2.264),
-    "gusset_L120_AW": ("E", 1.842),
-    "gusset_L300_AW": ("E", 1.236),
-    "gusset_Lgt300_AW": ("E", 0.451),
+    "gusset_L120_AW": ("F", 2.633),
+    "gusset_L300_AW": ("F1", 2.53),
+    "gusset_Lgt300_AW": ("G", 1.845),
 }
 
 
@@ -141,13 +141,10 @@ def test_chain_curves_match_library_constants():
     assert fb.CHAIN_STUDLESS_LOG_AD == pytest.approx(math.log10(factors.sn_a_D))
     example = worked_examples._chain_seawater_cp()
     assert example.m == 3.0
-    assert fb.CHAIN_WORKED_EXAMPLE_LOG_A == pytest.approx(math.log10(example.A))
+    assert fb.CHAIN_STUDLESS_LOG_AD == pytest.approx(math.log10(example.A))
     for row in CHAIN.values():
         assert row["studless_log_aD"] == pytest.approx(
             fb.CHAIN_STUDLESS_LOG_AD, abs=1e-4
-        )
-        assert row["worked_example_log_a"] == pytest.approx(
-            fb.CHAIN_WORKED_EXAMPLE_LOG_A, abs=1e-4
         )
         assert row["life_factor_mean_vs_studless"] == pytest.approx(
             10 ** (row["m3_log_a_mean"] - fb.CHAIN_STUDLESS_LOG_AD),
@@ -161,33 +158,29 @@ def test_chain_curves_match_library_constants():
         )
 
 
-def test_worked_example_chain_curve_lies_above_every_chain_test():
-    # Finding: the worked-example chain curve (A = 1.55e15, m = 3) predicts
-    # longer lives than every FATLAS chain failure; the test mean is ~8000x
-    # shorter. The studless curve (a_D = 6.0e10) sits 3.2x below the mean.
-    row = CHAIN["chain_all"]
-    assert row["fraction_failures_below_worked_example"] == 1.0
-    assert row["life_factor_mean_vs_worked_example"] == 0.000125
-    assert row["life_factor_mean_vs_studless"] > 1.0
+def test_studless_curve_lies_below_the_chain_test_mean():
+    assert CHAIN["chain_all"]["life_factor_mean_vs_studless"] > 1.0
+    assert CHAIN["chain_new"]["fraction_failures_below_studless"] == 0.0
+    assert CHAIN["chain_corroded"]["fraction_failures_below_studless"] == 0.2754
 
 
-def test_classifier_has_no_gusset_length_input():
-    from digitalmodel.fatigue.weld_classification import (
-        WeldDetail,
-        classify_weld_detail,
-    )
+def test_corroded_chain_characteristic_is_inside_the_corrosion_grade_range():
+    # The FATLAS corroded tests mix grades 2 to 7; their characteristic life
+    # factor must fall between the screening factors at those grades.
+    from digitalmodel.mooring_resilience.screening import chain_corrosion_life_factor
 
-    detail = WeldDetail(
-        description="longitudinal attachment, fillet welded gusset",
-        joint_type="attachment",
-        transverse_load=False,
-    )
-    assert classify_weld_detail(detail).dnv_class == "E"
+    char = CHAIN["chain_corroded"]["life_factor_char_vs_studless"]
+    assert chain_corrosion_life_factor(7) < char < chain_corrosion_life_factor(2)
+    assert char == pytest.approx(chain_corrosion_life_factor(5), rel=0.01)
+
+
+def test_classifier_returns_the_class_by_length():
     for key, row in CLASSIFIER.items():
-        log_a1 = c203.BILINEAR[row["classifier_class"]].log_a1_air
-        assert row["life_factor_mean_vs_classifier"] == pytest.approx(
-            10 ** (WELDED[key]["m3_log_a_mean"] - log_a1), rel=2e-3, abs=1.5e-3
-        )
+        length = fb.GUSSET_CHECK_LENGTH_MM[key]
+        assert row["attachment_length_mm"] == length
+        assert row["classifier_class"] == row["c203_class_by_length"]
+        assert row["classifier_class"] == fb.c203_class_for_gusset_length(length)
+        assert row["life_factor_mean_vs_classifier"] == WELDED[key]["life_factor_mean"]
 
 
 # ── Note table matches the JSON ────────────────────────────────────────────

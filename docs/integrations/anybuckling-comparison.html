@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANYstructure plate comparison | DNV-RP-C201</title>
+<style>
+  body { max-width: 48rem; margin: 2rem auto; padding: 0 1rem; color: #173042; font: 1rem/1.55 system-ui, sans-serif }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+  th, td { padding: .5rem; border-bottom: 1px solid #adbec7; text-align: left }
+  th:last-child, td:last-child { text-align: right }
+  pre { overflow: auto; background: #eef5f7; padding: 1rem } code { overflow-wrap: anywhere }
+</style>
+<main>
+<h1>ANYstructure plate comparison</h1>
+<p><strong>PASS</strong> · 18 December 2026. The two DNV-RP-C201 implementations agree with
+the hand calculation within a relative tolerance of 10<sup>−9</sup> for one synthetic plate.</p>
+<p>The unstiffened plate is 600 mm wide, spans 1,000 mm and is 20 mm thick. Uniform longitudinal
+compression is 100 MPa at both ends. Transverse stress, shear and pressure are zero.
+Young’s modulus is 210,000 MPa, yield strength is 355 MPa and Poisson’s ratio is 0.3.</p>
+<table>
+<thead><tr><th>Calculation</th><th>Utilization (dimensionless)</th></tr></thead>
+<tbody>
+<tr><td>Hand calculation, 100 × 1.15 / 355</td><td>0.32394366197183094</td></tr>
+<tr><td>digitalmodel longitudinal resistance</td><td>0.32394366197183094</td></tr>
+<tr><td>ANYbuckling prescriptive plate maximum</td><td>0.323943661971831</td></tr>
+</tbody></table>
+<p>With a material factor of 1.15 the unreduced resistance is 308.69565217391306 MPa.
+Longitudinal and von Mises utilizations tie for the maximum. This checks the interface and yield branch only.
+DNV qualification, slender plates, shells and fatigue remain <strong>NOT_EVALUATED</strong>.</p>
+<h2>Reproduce the comparison</h2>
+<p>The <a href="https://github.com/vamseeachanta/digitalmodel/issues/1691#issuecomment-6913042858">issue plan</a>
+uses <a href="https://pypi.org/project/ANYbuckling/0.1.3/">ANYbuckling 0.1.3</a>, the standalone
+engine from ANYstructure. Only the separate test process imports this GPL-3.0-or-later package.
+It exchanges scalar inputs and a single utilization with identifying metadata via JSON.</p>
+<p>The run used Python 3.12.16, NumPy 1.26.4 and SciPy 1.13.1. The requirements pin the wheel by SHA-256
+<code>c6df0029afef94fb4810adc3b84a0fca36dcc71307fc5ede648e0877e0754cbe</code>.</p>
+<pre><code>uv sync --frozen --extra test --python 3.12
+uv venv --python 3.12 .scratch/oracle
+ORACLE_PYTHON=.scratch/oracle/bin/python
+uv pip install --python "$ORACLE_PYTHON" -r scripts/validation/requirements-anybuckling-oracle.txt
+.venv/bin/python scripts/validation/anybuckling_compare.py --oracle-python "$ORACLE_PYTHON"</code></pre>
+</main>
+</html>

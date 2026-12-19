@@ -1,0 +1,482 @@
+{
+ "re1454_coarse": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 1454,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "T_in_C": 14.6,
+   "u_in": 4.797382684458769,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 995.5805835507997,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 99516,
+    "water": 84480,
+    "cover": 44352
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "cells": {
+    "water": 84480,
+    "copper": 99516,
+    "cover": 44352
+   },
+   "cells_total": 228348,
+   "steps": 600,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 2.6,
+    "splitMeshRegions 1": 2.6,
+    "decomposePar": 1.9,
+    "solver": 508.5
+   },
+   "us_per_cell_step": 3.711,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re1454_medium": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 1454,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "T_in_C": 14.6,
+   "u_in": 4.797382684458769,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 995.5805835507997,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 271557,
+    "water": 239343,
+    "cover": 123500
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "cells": {
+    "water": 239343,
+    "copper": 271557,
+    "cover": 123500
+   },
+   "cells_total": 634400,
+   "steps": 200,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 6.2,
+    "splitMeshRegions 1": 7.3,
+    "decomposePar": 6.8,
+    "solver": 740.9
+   },
+   "us_per_cell_step": 5.839,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re226_coarse": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 226,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "T_in_C": 17.0,
+   "u_in": 0.7010365894394998,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 145.48316503197194,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 99516,
+    "water": 84480,
+    "cover": 44352
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "cells": {
+    "water": 84480,
+    "copper": 99516,
+    "cover": 44352
+   },
+   "cells_total": 228348,
+   "steps": 600,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 2.5,
+    "splitMeshRegions 1": 2.6,
+    "decomposePar": 1.7,
+    "solver": 606.5
+   },
+   "us_per_cell_step": 4.427,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re226_medium": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 226,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "T_in_C": 17.0,
+   "u_in": 0.7010365894394998,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 145.48316503197194,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 271557,
+    "water": 239343,
+    "cover": 123500
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "cells": {
+    "water": 239343,
+    "copper": 271557,
+    "cover": 123500
+   },
+   "cells_total": 634400,
+   "steps": 200,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 5.2,
+    "splitMeshRegions 1": 6.5,
+    "decomposePar": 3.0,
+    "solver": 484.4
+   },
+   "us_per_cell_step": 3.818,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re890_coarse": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 890,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "T_in_C": 16.4,
+   "u_in": 2.803131783609747,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 581.722109836404,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 99516,
+    "water": 84480,
+    "cover": 44352
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "cells": {
+    "water": 84480,
+    "copper": 99516,
+    "cover": 44352
+   },
+   "cells_total": 228348,
+   "steps": 600,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 2.3,
+    "splitMeshRegions 1": 2.4,
+    "decomposePar": 2.4,
+    "solver": 574.2
+   },
+   "us_per_cell_step": 4.191,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re890_fine": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 890,
+   "grid": "fine",
+   "refinement": 2.0,
+   "T_in_C": 16.4,
+   "u_in": 2.803131783609747,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 581.722109836404,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 796128,
+    "water": 675840,
+    "cover": 354816
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "2eb9e483e23aaf53613df2ce011550cd",
+   "cells": {
+    "water": 675840,
+    "copper": 796128,
+    "cover": 354816
+   },
+   "cells_total": 1826784,
+   "steps": 200,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 17.6,
+    "splitMeshRegions 1": 24.8,
+    "decomposePar": 12.2,
+    "solver": 2064.2
+   },
+   "us_per_cell_step": 5.65,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "re890_medium": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 890,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "T_in_C": 16.4,
+   "u_in": 2.803131783609747,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 581.722109836404,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 271557,
+    "water": 239343,
+    "cover": 123500
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "cells": {
+    "water": 239343,
+    "copper": 271557,
+    "cover": 123500
+   },
+   "cells_total": 634400,
+   "steps": 600,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 4.1,
+    "splitMeshRegions 1": 4.7,
+    "decomposePar": 2.7,
+    "solver": 1656.9
+   },
+   "us_per_cell_step": 4.353,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "repeat_890_coarse": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 890,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "T_in_C": 16.4,
+   "u_in": 2.803131783609747,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 581.722109836404,
+   "power_W": 448.0,
+   "q_heater_W_m2": 1143070.1621466458,
+   "heat_half_cell_W": 10.666666666666666,
+   "cells": {
+    "copper": 99516,
+    "water": 84480,
+    "cover": 44352
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 5,
+   "partition": "hierarchical",
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "cells": {
+    "water": 84480,
+    "copper": 99516,
+    "cover": 44352
+   },
+   "cells_total": 228348,
+   "steps": 100,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 3.1,
+    "splitMeshRegions 1": 3.3,
+    "decomposePar": 1.7,
+    "solver": 82.9
+   },
+   "us_per_cell_step": 3.63,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "unheated_1454_coarse": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 1454,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "T_in_C": 14.6,
+   "u_in": 4.797382684458769,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 995.5805835507997,
+   "power_W": 0.0,
+   "q_heater_W_m2": 0.0,
+   "heat_half_cell_W": 0.0,
+   "cells": {
+    "copper": 99516,
+    "water": 84480,
+    "cover": 44352
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 3,
+   "partition": "hierarchical",
+   "partition_md5": "b6a5f62d501e5bcfb5a1f31790e63e70",
+   "cells": {
+    "water": 84480,
+    "copper": 99516,
+    "cover": 44352
+   },
+   "cells_total": 228348,
+   "steps": 250,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 4.5,
+    "splitMeshRegions 1": 5.0,
+    "decomposePar": 3.2,
+    "solver": 411.1
+   },
+   "us_per_cell_step": 7.201,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ },
+ "unheated_1454_medium": {
+  "setup": {
+   "case": "HT-03",
+   "Re": 1454,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "T_in_C": 14.6,
+   "u_in": 4.797382684458769,
+   "d_h": 0.00034894703389830507,
+   "flow_ml_min": 995.5805835507997,
+   "power_W": 0.0,
+   "q_heater_W_m2": 0.0,
+   "heat_half_cell_W": 0.0,
+   "cells": {
+    "copper": 271557,
+    "water": 239343,
+    "cover": 123500
+   },
+   "fit_error_pct": {
+    "viscosity": 0.07528748304135302,
+    "conductivity": 1.1102230246251565e-13
+   }
+  },
+  "manifest": {
+   "solver": "chtMultiRegionSimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+   "ranks": 3,
+   "partition": "hierarchical",
+   "partition_md5": "5283bc743223ffcd3bbd38288af2faad",
+   "cells": {
+    "water": 239343,
+    "copper": 271557,
+    "cover": 123500
+   },
+   "cells_total": 634400,
+   "steps": 250,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 5.1,
+    "splitMeshRegions 1": 6.0,
+    "decomposePar": 3.7,
+    "solver": 1794.1
+   },
+   "us_per_cell_step": 11.312,
+   "machine_state": "shared with other work during the run; rates are upper bounds"
+  }
+ }
+}

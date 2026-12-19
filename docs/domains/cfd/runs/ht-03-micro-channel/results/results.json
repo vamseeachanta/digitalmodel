@@ -1,0 +1,552 @@
+{
+ "case": "HT-03",
+ "runs": [
+  {
+   "Re": 226,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "cells": 228348,
+   "water_cells": 84480,
+   "iterations": 600,
+   "wall_s": 606.5,
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "rise_K": [
+    40.2912182,
+    52.16363620000004,
+    63.362020700000016,
+    73.24974100000003
+   ],
+   "rise_measured_K": [
+    39.8,
+    49.1,
+    61.4,
+    70.2
+   ],
+   "rise_error_pct": [
+    1.2342165829145824,
+    6.23958492871699,
+    3.19547345276876,
+    4.344360398860436
+   ],
+   "rise_paper_model_K": [
+    40.0,
+    52.0,
+    63.3,
+    73.0
+   ],
+   "dp_paper_model_bar": 0.062,
+   "rise_vs_paper_model_pct": [
+    0.7280455000000075,
+    0.31468500000007005,
+    0.09797898894157164,
+    0.34211095890415155
+   ],
+   "dp_vs_paper_model_pct": -11.639500696229565,
+   "dp_channel_Pa": 4988.373014,
+   "dp_plenum_Pa": 489.9779428337668,
+   "dp_total_bar": 0.05478350956833767,
+   "dp_measured_bar": 0.045,
+   "dp_error_pct": 21.741132374083705,
+   "f_Re_apparent": 8.967914492051476,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.657206159102868,
+   "heat_out_inlet_W": -0.0014136443387988103,
+   "heat_balance_pct": -0.08159026838903127,
+   "interface": {
+    "water:water_to_copper": 10.590198957,
+    "water:water_to_cover": 0.072993146392,
+    "copper:copper_to_water": -10.591498528,
+    "copper:copper_to_cover": -0.07516793498,
+    "cover:cover_to_water": -0.072994703587,
+    "cover:cover_to_copper": 0.075165894417
+   },
+   "interface_mismatch_pct": 0.012183478125005198,
+   "share_side_and_floor_pct": 99.28311522187501,
+   "drift_last_100_iterations": {
+    "rise_K": 0.06376979999998866,
+    "dp_pct": 0.029380927480116004
+   }
+  },
+  {
+   "Re": 226,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "cells": 634400,
+   "water_cells": 239343,
+   "iterations": 200,
+   "wall_s": 484.4,
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "rise_K": [
+    40.27371100000005,
+    52.13769190000005,
+    63.36637730000001,
+    73.29357450000003
+   ],
+   "rise_measured_K": [
+    39.8,
+    49.1,
+    61.4,
+    70.2
+   ],
+   "rise_error_pct": [
+    1.1902286432162068,
+    6.186745213849387,
+    3.202568892508162,
+    4.406801282051331
+   ],
+   "rise_paper_model_K": [
+    40.0,
+    52.0,
+    63.3,
+    73.0
+   ],
+   "dp_paper_model_bar": 0.062,
+   "rise_vs_paper_model_pct": [
+    0.68427750000013,
+    0.2647921153847044,
+    0.10486145339654307,
+    0.4021568493151051
+   ],
+   "dp_vs_paper_model_pct": -11.297482930100522,
+   "dp_channel_Pa": 5009.5781155,
+   "dp_plenum_Pa": 489.9779428337668,
+   "dp_total_bar": 0.054995560583337676,
+   "dp_measured_bar": 0.045,
+   "dp_error_pct": 22.212356851861514,
+   "f_Re_apparent": 9.00603624768474,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.70007662404758,
+   "heat_out_inlet_W": -0.0017003729663500166,
+   "heat_balance_pct": 0.31771320014122306,
+   "interface": {
+    "water:water_to_copper": 10.591382472,
+    "water:water_to_cover": 0.080031879552,
+    "copper:copper_to_water": -10.584477924,
+    "copper:copper_to_cover": -0.082187912191,
+    "cover:cover_to_water": -0.080020273577,
+    "cover:cover_to_copper": 0.082200097268
+   },
+   "interface_mismatch_pct": 0.06473013749999645,
+   "share_side_and_floor_pct": 99.294210675,
+   "drift_last_100_iterations": {
+    "rise_K": 0.05028429999998707,
+    "dp_pct": 0.07854798319828493
+   }
+  },
+  {
+   "Re": 890,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "cells": 228348,
+   "water_cells": 84480,
+   "iterations": 600,
+   "wall_s": 574.2,
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "rise_K": [
+    25.696599900000024,
+    32.527228000000036,
+    37.794740200000035,
+    42.434871600000065
+   ],
+   "rise_measured_K": [
+    24.0,
+    28.7,
+    33.9,
+    39.2
+   ],
+   "rise_error_pct": [
+    7.069166250000092,
+    13.335289198606404,
+    11.48890914454288,
+    8.252223469387921
+   ],
+   "rise_paper_model_K": [
+    25.0,
+    32.4,
+    37.8,
+    42.6
+   ],
+   "dp_paper_model_bar": 0.373,
+   "rise_vs_paper_model_pct": [
+    2.786399600000089,
+    0.39267901234578684,
+    -0.013914814814719456,
+    -0.3876253521125306
+   ],
+   "dp_vs_paper_model_pct": 5.0583344903332605,
+   "dp_channel_Pa": 31352.783612,
+   "dp_plenum_Pa": 7833.975152894311,
+   "dp_total_bar": 0.3918675876489431,
+   "dp_measured_bar": 0.305,
+   "dp_error_pct": 28.48117627834199,
+   "f_Re_apparent": 13.8830392136599,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.670795110803217,
+   "heat_out_inlet_W": -0.00015074724783745497,
+   "heat_balance_pct": 0.043886570123380375,
+   "interface": {
+    "water:water_to_copper": 10.594349102,
+    "water:water_to_cover": 0.071677462067,
+    "copper:copper_to_water": -10.594286454,
+    "copper:copper_to_cover": -0.072380116974,
+    "cover:cover_to_water": -0.071676896446,
+    "cover:cover_to_copper": 0.072380434127
+   },
+   "interface_mismatch_pct": 0.0005873250000010266,
+   "share_side_and_floor_pct": 99.32202283125001,
+   "drift_last_100_iterations": {
+    "rise_K": 0.0003234000000134074,
+    "dp_pct": 0.00014747313152874142
+   }
+  },
+  {
+   "Re": 890,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "cells": 634400,
+   "water_cells": 239343,
+   "iterations": 600,
+   "wall_s": 1656.9,
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "rise_K": [
+    25.691787500000032,
+    32.49207720000004,
+    37.74578410000004,
+    42.377243700000065
+   ],
+   "rise_measured_K": [
+    24.0,
+    28.7,
+    33.9,
+    39.2
+   ],
+   "rise_error_pct": [
+    7.04911458333346,
+    13.212812543554154,
+    11.344495870206606,
+    8.105213520408316
+   ],
+   "rise_paper_model_K": [
+    25.0,
+    32.4,
+    37.8,
+    42.6
+   ],
+   "dp_paper_model_bar": 0.373,
+   "rise_vs_paper_model_pct": [
+    2.767150000000118,
+    0.2841888888890143,
+    -0.14342830687820163,
+    -0.5229021126759048
+   ],
+   "dp_vs_paper_model_pct": 5.501873340199226,
+   "dp_channel_Pa": 31518.223603,
+   "dp_plenum_Pa": 7833.975152894311,
+   "dp_total_bar": 0.3935219875589431,
+   "dp_measured_bar": 0.305,
+   "dp_error_pct": 29.023602478341992,
+   "f_Re_apparent": 13.956296182195269,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.66513795019484,
+   "heat_out_inlet_W": -0.00023805650092871742,
+   "heat_balance_pct": -0.009923834429481637,
+   "interface": {
+    "water:water_to_copper": 10.586850104,
+    "water:water_to_cover": 0.078902831693,
+    "copper:copper_to_water": -10.587054917,
+    "copper:copper_to_cover": -0.079611809955,
+    "cover:cover_to_water": -0.078903187423,
+    "cover:cover_to_copper": 0.07961141797
+   },
+   "interface_mismatch_pct": 0.0019201218749986815,
+   "share_side_and_floor_pct": 99.251719725,
+   "drift_last_100_iterations": {
+    "rise_K": 0.016111100000046008,
+    "dp_pct": 0.006868398835357947
+   }
+  },
+  {
+   "Re": 890,
+   "grid": "fine",
+   "refinement": 2.0,
+   "cells": 1826784,
+   "water_cells": 675840,
+   "iterations": 200,
+   "wall_s": 2064.2,
+   "partition_md5": "2eb9e483e23aaf53613df2ce011550cd",
+   "rise_K": [
+    25.69818740000005,
+    32.49592260000003,
+    37.75127870000006,
+    42.380786500000056
+   ],
+   "rise_measured_K": [
+    24.0,
+    28.7,
+    33.9,
+    39.2
+   ],
+   "rise_error_pct": [
+    7.075780833333556,
+    13.226211149825895,
+    11.360704129793685,
+    8.11425127551033
+   ],
+   "rise_paper_model_K": [
+    25.0,
+    32.4,
+    37.8,
+    42.6
+   ],
+   "dp_paper_model_bar": 0.373,
+   "rise_vs_paper_model_pct": [
+    2.7927496000001995,
+    0.29605740740750175,
+    -0.12889232804217388,
+    -0.5145856807510452
+   ],
+   "dp_vs_paper_model_pct": 5.748764369689829,
+   "dp_channel_Pa": 31610.313957,
+   "dp_plenum_Pa": 7833.975152894311,
+   "dp_total_bar": 0.3944428910989431,
+   "dp_measured_bar": 0.305,
+   "dp_error_pct": 29.325538065227242,
+   "f_Re_apparent": 13.997073869165702,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.70328366544337,
+   "heat_out_inlet_W": -0.0003296418625317333,
+   "heat_balance_pct": 0.34687472020512033,
+   "interface": {
+    "water:water_to_copper": 10.583857711,
+    "water:water_to_cover": 0.083845988682,
+    "copper:copper_to_water": -10.582111311,
+    "copper:copper_to_cover": -0.084555404647,
+    "cover:cover_to_water": -0.083845311789,
+    "cover:cover_to_copper": 0.084557924781
+   },
+   "interface_mismatch_pct": 0.016372500000000345,
+   "share_side_and_floor_pct": 99.223666040625,
+   "drift_last_100_iterations": {
+    "rise_K": 0.02532139999999572,
+    "dp_pct": 0.012165949422704436
+   }
+  },
+  {
+   "Re": 1454,
+   "grid": "coarse",
+   "refinement": 1.0,
+   "cells": 228348,
+   "water_cells": 84480,
+   "iterations": 600,
+   "wall_s": 508.5,
+   "partition_md5": "4d4a59e818c0a8f996b54c144f1190c2",
+   "rise_K": [
+    22.13877980000001,
+    27.947195299999976,
+    32.24424809999999,
+    36.071583499999974
+   ],
+   "rise_measured_K": [
+    20.8,
+    24.6,
+    28.9,
+    32.9
+   ],
+   "rise_error_pct": [
+    6.436441346153887,
+    13.606484959349485,
+    11.57179273356399,
+    9.64007142857135
+   ],
+   "rise_paper_model_K": [
+    22.1,
+    28.5,
+    33.5,
+    37.7
+   ],
+   "dp_paper_model_bar": 0.738,
+   "rise_vs_paper_model_pct": [
+    0.1754742081448324,
+    -1.9396656140351687,
+    -3.7485131343283795,
+    -4.31940716180379
+   ],
+   "dp_vs_paper_model_pct": 18.42550871311841,
+   "dp_channel_Pa": 64452.189451,
+   "dp_plenum_Pa": 22945.835979281386,
+   "dp_total_bar": 0.8739802543028139,
+   "dp_measured_bar": 0.697,
+   "dp_error_pct": 25.39171510800775,
+   "f_Re_apparent": 15.918378430251233,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.667984690319923,
+   "heat_out_inlet_W": -5.6991231945861826e-05,
+   "heat_balance_pct": 0.014620068040788192,
+   "interface": {
+    "water:water_to_copper": 10.599277111,
+    "water:water_to_cover": 0.067110588034,
+    "copper:copper_to_water": -10.599258198,
+    "copper:copper_to_cover": -0.067408399764,
+    "cover:cover_to_water": -0.067110177649,
+    "cover:cover_to_copper": 0.067408619638
+   },
+   "interface_mismatch_pct": 0.0001773093749990462,
+   "share_side_and_floor_pct": 99.368222915625,
+   "drift_last_100_iterations": {
+    "rise_K": 4.0799999965202005e-05,
+    "dp_pct": 2.284328393109547e-05
+   }
+  },
+  {
+   "Re": 1454,
+   "grid": "medium",
+   "refinement": 1.4142135623730951,
+   "cells": 634400,
+   "water_cells": 239343,
+   "iterations": 200,
+   "wall_s": 740.9,
+   "partition_md5": "e6a317b217831a3c61b4e7cde0ce94ef",
+   "rise_K": [
+    22.146386300000017,
+    27.931139700000017,
+    32.228984500000024,
+    36.06751079999998
+   ],
+   "rise_measured_K": [
+    20.8,
+    24.6,
+    28.9,
+    32.9
+   ],
+   "rise_error_pct": [
+    6.473011057692379,
+    13.541218292682998,
+    11.518977508650607,
+    9.627692401215748
+   ],
+   "rise_paper_model_K": [
+    22.1,
+    28.5,
+    33.5,
+    37.7
+   ],
+   "dp_paper_model_bar": 0.738,
+   "rise_vs_paper_model_pct": [
+    0.20989276018106295,
+    -1.9960010526315242,
+    -3.7940761194029116,
+    -4.330210079575658
+   ],
+   "dp_vs_paper_model_pct": 18.894098654852833,
+   "dp_channel_Pa": 64798.008828,
+   "dp_plenum_Pa": 22945.835979281386,
+   "dp_total_bar": 0.8774384480728139,
+   "dp_measured_bar": 0.697,
+   "dp_error_pct": 25.88786916396184,
+   "f_Re_apparent": 16.0037887748569,
+   "heat_in_W": 10.666666666666666,
+   "heat_to_water_W": 10.710568006855748,
+   "heat_out_inlet_W": -7.05499002064273e-05,
+   "heat_balance_pct": 0.4137613820721142,
+   "interface": {
+    "water:water_to_copper": 10.595101711,
+    "water:water_to_cover": 0.074144182621,
+    "copper:copper_to_water": -10.592228294,
+    "copper:copper_to_cover": -0.074438830095,
+    "cover:cover_to_water": -0.074140094536,
+    "cover:cover_to_copper": 0.074443852195
+   },
+   "interface_mismatch_pct": 0.0269382843749999,
+   "share_side_and_floor_pct": 99.329078540625,
+   "drift_last_100_iterations": {
+    "rise_K": 0.036052600000004986,
+    "dp_pct": 0.041858603799771466
+   }
+  }
+ ],
+ "grid_uncertainty": {
+  "890": {
+   "rise_T1_K": {
+    "coarse": 25.696599900000024,
+    "medium": 25.691787500000032,
+    "fine": 25.69818740000005,
+    "ratio": 1.4142135623730951,
+    "change_fine_pct": 0.024904091095621125,
+    "R": -1.329876984463178,
+    "state": "divergent",
+    "U_fine_pct": null
+   },
+   "rise_T2_K": {
+    "coarse": 32.527228000000036,
+    "medium": 32.49207720000004,
+    "fine": 32.49592260000003,
+    "ratio": 1.4142135623730951,
+    "change_fine_pct": 0.011833484610739386,
+    "R": -0.10939722566738583,
+    "state": "oscillatory",
+    "U_fine_pct": 0.05408493925942062
+   },
+   "rise_T3_K": {
+    "coarse": 37.794740200000035,
+    "medium": 37.74578410000004,
+    "fine": 37.75127870000006,
+    "ratio": 1.4142135623730951,
+    "change_fine_pct": 0.01455473877768276,
+    "R": -0.11223524749766052,
+    "state": "oscillatory",
+    "U_fine_pct": 0.06484032022999792
+   },
+   "rise_T4_K": {
+    "coarse": 42.434871600000065,
+    "medium": 42.377243700000065,
+    "fine": 42.380786500000056,
+    "ratio": 1.4142135623730951,
+    "change_fine_pct": 0.008359448449572947,
+    "R": -0.06147716644179431,
+    "state": "oscillatory",
+    "U_fine_pct": 0.06798823801913147
+   },
+   "dp_channel_Pa": {
+    "coarse": 31352.783612,
+    "medium": 31518.223603,
+    "fine": 31610.313957,
+    "ratio": 1.4142135623730951,
+    "change_fine_pct": 0.2913300833559321,
+    "R": 0.5566390172252871,
+    "state": "monotonic",
+    "order": 1.6903721159334124,
+    "order_used": 1.6903721159334124,
+    "extrapolated": 31725.93325174641,
+    "U_fine_pct": 0.4572055773619152
+   }
+  }
+ },
+ "unheated_check": [
+  {
+   "run": "unheated_1454_coarse",
+   "Re": 1454,
+   "grid": "coarse",
+   "f_Re_outlet": 17.208501379944224,
+   "f_Re_developed_theory": 17.208486919881157,
+   "f_Re_apparent": 20.336674285363525,
+   "f_Re_apparent_theory": 20.11127662819856,
+   "drift_pct": 0.037332608988127625,
+   "dp_channel_Pa": 82341.501654,
+   "outlet_error_pct": 8.402867222034871e-05,
+   "apparent_error_pct": 1.1207526072657625
+  },
+  {
+   "run": "unheated_1454_medium",
+   "Re": 1454,
+   "grid": "medium",
+   "f_Re_outlet": 17.235896576817527,
+   "f_Re_developed_theory": 17.208486919881157,
+   "f_Re_apparent": 20.4189265951881,
+   "f_Re_apparent_theory": 20.11127662819856,
+   "drift_pct": 0.10249728771551947,
+   "dp_channel_Pa": 82674.534411,
+   "outlet_error_pct": 0.15927987779509323,
+   "apparent_error_pct": 1.5297386271251323
+  }
+ ]
+}

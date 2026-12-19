@@ -11,6 +11,7 @@ approval or a class-rule assessment.
 | --- | --- | --- |
 | 1 | 2026-10-21 | Record missing-data behavior and oscillator answers for #2597. |
 | 2 | 2026-10-21 | Align direct and aggregate validation, require curve coverage and identify the limited stability scope. |
+| 3 | 2026-12-18 | Add the IS Code 2008 Part A 2.3 weather criterion row for #4926. |
 
 ## Input contract
 
@@ -33,7 +34,8 @@ downflooding angle and cannot evaluate an alternative integration endpoint.
 
 | Check | Required input keys |
 | --- | --- |
-| Intact stability, Part A 2.2 only | `angles_deg`, `gz_m`, `gm_m` |
+| Intact stability, Part A 2.2 | `angles_deg`, `gz_m`, `gm_m` |
+| Weather criterion, Part A 2.3 | `angles_deg`, `gz_m`, `gm_m`, `lwl_m`, `beam_m`, `draft_m`, `displacement_tonnes`, `cb`, `imo_weather` |
 | Freeboard | `freeboard_m`, `lwl_m` |
 | Beam/draft | `beam_m`, `draft_m` |
 | Length/beam | `lwl_m`, `beam_m` |
@@ -50,10 +52,19 @@ or invalid rows. Their sum with `passed` equals `total`. Consumers that used
 `not row['pass']` to count failures can now distinguish unknown evidence.
 An empty input produces only unevaluated rows.
 
-The stability row and aggregate name identify the Part A 2.2 scope. The Part A
-2.3 severe wind and rolling criterion is not evaluated. A passing aggregate
-therefore denotes these preliminary screens only; it does not establish full
-intact-stability compliance.
+The stability rows and aggregate name identify the Part A 2.2 and 2.3 scope.
+`imo_weather` is a mapping with `windage_area_m2` (A), `windage_lever_m` (Z),
+`kg_m`, `deck_edge_immersion_deg`, `downflooding_angle_deg`, `bilge`
+(`"round"` or `"sharp"`) and, for a round bilge, `bilge_keel_area_m2` (0 when
+there are no bilge or bar keels). `roll_period_s` is optional; without it the
+Part A 2.3.4 estimate `T = 2CB/sqrt(GM)` is used. `wind_pressure_pa` defaults to
+504 N/m2; another value requires `wind_pressure_basis`. A missing mapping, an
+unknown key or any missing value leaves the row `NOT_EVALUATED`. The weather
+row returns its levers, table factors, angles and areas a and b under `values`,
+and the phi0 and b >= a rows under `checks`
+(`naval_architecture/imo_weather_criterion.py`). A passing aggregate denotes
+these preliminary screens only; it does not establish full intact-stability
+compliance (Part B and ship-type criteria are not screened).
 
 ## Worked example: partial compliance input
 

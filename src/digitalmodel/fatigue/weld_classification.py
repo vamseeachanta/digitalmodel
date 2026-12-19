@@ -21,9 +21,9 @@ References
 """
 
 import re
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .c203_editions import DNV_RP_C203_DETAIL_CLASSIFICATION, c203_sn_table
 from .c203_sn_tables import BILINEAR
@@ -55,6 +55,9 @@ class WeldDetail(BaseModel):
         Whether the weld has been NDE inspected. Default False.
     transverse_load : bool
         Whether the weld is loaded transversely. Default True.
+    attachment_length_mm : float, optional
+        Length L of a longitudinal attachment (gusset) along the stress
+        direction. Sets the C203 class when ``transverse_load`` is False.
     """
     description: str = ""
     joint_type: str = ""
@@ -62,6 +65,9 @@ class WeldDetail(BaseModel):
     full_penetration: bool = True
     inspected: bool = False
     transverse_load: bool = True
+    attachment_length_mm: Optional[float] = Field(
+        default=None, gt=0, allow_inf_nan=False
+    )
 
 
 class ClassificationResult(BaseModel):
@@ -96,6 +102,8 @@ class ClassificationResult(BaseModel):
 # The per-detail Appendix A table is not assigned here; each rule cites the
 # appendix. Tubular joints cite the T-curve table of the implemented edition.
 # ---------------------------------------------------------------------------
+
+_NON_LOAD_CARRYING_NOTE = "Non-load-carrying attachment fillet weld"
 
 # Words that show the detail is not plain base material.
 _JOINT_WORDS = (
@@ -192,7 +200,7 @@ _RULES: List[dict] = [
         "joint_types": ["attachment", "stiffener", "fillet"],
         "conditions": lambda d: not d.transverse_load,
         "dnv": "E", "aws": "C", "bs": "E",
-        "table": _APPENDIX_A, "note": "Non-load-carrying attachment fillet weld",
+        "table": _APPENDIX_A, "note": _NON_LOAD_CARRYING_NOTE,
     },
     # Welded attachments — load-carrying fillet weld
     {
@@ -252,6 +260,48 @@ _RULES: List[dict] = [
         "table": _TUBULAR_T_CURVE, "note": "Tubular joint — use T-curve (hotspot stress method)",
     },
 ]
+
+
+def c203_class_for_gusset_length(length_mm: float) -> str:
+    """C203 Appendix A class of a longitudinal fillet-welded attachment.
+
+    Class by attachment length L (mm): E (L <= 50), F (50 < L <= 120),
+    F1 (120 < L <= 300), G (L > 300).
+    """
+    if not length_mm > 0:
+        raise ValueError("attachment length must be positive")
+    if length_mm <= 50.0:
+        return "E"
+    if length_mm <= 120.0:
+        return "F"
+    if length_mm <= 300.0:
+        return "F1"
+    return "G"
+
+
+def _apply_attachment_length(
+    result: ClassificationResult, length_mm: Optional[float]
+) -> ClassificationResult:
+    """Set the class of a longitudinal attachment from its length."""
+    if length_mm is None:
+        return result.model_copy(
+            update={
+                "confidence": "low",
+                "notes": result.notes
+                + "; attachment length not given: class E holds only for "
+                "L <= 50 mm (C203 App. A: F to 120 mm, F1 to 300 mm, G above)",
+            }
+        )
+    dnv = c203_class_for_gusset_length(length_mm)
+    update = {
+        "dnv_class": dnv,
+        "notes": f"{result.notes}, L = {length_mm:g} mm -> {dnv}",
+    }
+    if dnv != result.dnv_class:
+        # The AWS and BS classes of the rule apply to the short attachment only.
+        update.update(aws_category="", bs_class="")
+        update["notes"] += "; AWS and BS classes not established for this length"
+    return result.model_copy(update=update)
 
 
 def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
@@ -321,7 +371,7 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
 
     confidence = "high" if best_score >= 5 else "medium" if best_score >= 2 else "low"
 
-    return ClassificationResult(
+    result = ClassificationResult(
         dnv_class=best_match["dnv"],
         aws_category=best_match["aws"],
         bs_class=best_match["bs"],
@@ -329,6 +379,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
         dnv_table=best_match["table"],
         notes=best_match["note"],
     )
+    if best_match["note"] == _NON_LOAD_CARRYING_NOTE:
+        return _apply_attachment_length(result, detail.attachment_length_mm)
+    return result
 
 
 # ---------------------------------------------------------------------------
