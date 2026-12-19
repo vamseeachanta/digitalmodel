@@ -69,16 +69,111 @@ class TestDAF:
         daf2 = DAFInput(crane_tip_heave_m=2.0, **base).calculate_daf()["daf"]
         assert daf2 > daf1
 
-    def test_daf_clamps_high_dynamic_loading(self):
-        """Very high dynamic loading should clamp to the model cap."""
+    # Issue #5144 worked case: 50 t in air, K = 5,000 kN/m, no added mass,
+    # 10 s period (beta = 0.063). W = 50 t x g = 490.33 kN. Expected values
+    # from F = K z beta^2 / |1 - beta^2|, hand-computed:
+    #   beta^2 = (2 pi / 10)^2 * 50,000 / 5e6 = 0.0039478
+    #   F/z    = 5000 * 0.0039478 / 0.9960522 = 19.817 kN/m
+    @pytest.mark.parametrize(
+        "heave_m, expected_daf",
+        [(0.1, 1.004), (0.5, 1.020), (1.0, 1.040)],
+    )
+    def test_daf_issue_5144_worked_case(self, heave_m, expected_daf):
+        """Load follows the crane tip: force carries beta squared (#5144)."""
         daf_input = DAFInput(
-            static_weight_kN=500.0,
+            static_weight_kN=50.0 * 9.80665,
+            crane_tip_heave_m=heave_m,
+            sling_stiffness_kN_per_m=5000.0,
+            lifted_mass_kg=50000.0,
+            added_mass_factor=0.0,
+        )
+        result = daf_input.calculate_daf(wave_period=10.0)
+        assert result["frequency_ratio"] == pytest.approx(0.0628, abs=1e-4)
+        assert result["dynamic_force_kN"] == pytest.approx(19.817 * heave_m, abs=0.06)
+        assert result["daf"] == pytest.approx(expected_daf, abs=1e-3)
+        assert result["near_resonance"] is False
+        assert result["slack_sling"] is False
+
+    def test_daf_quasi_static_limit_matches_tip_acceleration(self):
+        """For beta << 1 and W = M' g, DAF -> 1 + a_ct / g (closed form)."""
+        mass = 50000.0
+        daf_input = DAFInput(
+            static_weight_kN=mass * 9.80665 / 1000.0,
+            crane_tip_heave_m=1.0,
+            sling_stiffness_kN_per_m=1.0e6,  # very stiff: beta ~ 0.0044
+            lifted_mass_kg=mass,
+            added_mass_factor=0.0,
+        )
+        a_ct = (2.0 * math.pi / 10.0) ** 2 * 1.0
+        result = daf_input.calculate_daf(wave_period=10.0)
+        assert result["daf"] == pytest.approx(1.0 + a_ct / 9.80665, abs=1e-3)
+
+    def test_daf_falls_with_sling_stiffness_below_resonance(self):
+        """A stiffer sling lowers beta and so the force (the #5144 trend)."""
+        base = dict(
+            static_weight_kN=490.33,
+            crane_tip_heave_m=1.0,
+            lifted_mass_kg=50000.0,
+            added_mass_factor=0.0,
+        )
+        soft = DAFInput(sling_stiffness_kN_per_m=500.0, **base).calculate_daf()
+        stiff = DAFInput(sling_stiffness_kN_per_m=5000.0, **base).calculate_daf()
+        assert stiff["daf"] < soft["daf"]
+
+    def test_daf_near_resonance_flagged_not_capped(self):
+        """Near resonance the factor is reported uncapped and flagged."""
+        # K chosen so T_n = 10.5 s against a 10 s period: beta = 1.05.
+        mass = 50000.0
+        omega_n = 2.0 * math.pi / 10.5
+        k_kn = mass * omega_n**2 / 1000.0
+        result = DAFInput(
+            static_weight_kN=490.33,
+            crane_tip_heave_m=1.0,
+            sling_stiffness_kN_per_m=k_kn,
+            lifted_mass_kg=mass,
+            added_mass_factor=0.0,
+        ).calculate_daf(wave_period=10.0)
+        beta2 = (10.5 / 10.0) ** 2
+        expected_force = k_kn * beta2 / abs(1.0 - beta2)
+        assert result["amplification"] == pytest.approx(1.0 / abs(1.0 - beta2), abs=1e-3)
+        assert result["dynamic_force_kN"] == pytest.approx(expected_force, abs=0.1)
+        assert result["daf"] == pytest.approx(1.0 + expected_force / 490.33, abs=1e-3)
+        assert result["near_resonance"] is True
+        assert result["slack_sling"] is False
+        assert len(result["warnings"]) == 1
+
+    def test_daf_slack_sling_flagged(self):
+        """Dynamic force above the static hook load flags a slack sling."""
+        # M' = 100 t, K = 5,000 kN/m, T = 10 s: F = 5000 * 2 * b2 / (1 - b2)
+        b2 = (2.0 * math.pi / 10.0) ** 2 * 100000.0 / 5.0e6
+        expected_force = 5000.0 * 2.0 * b2 / (1.0 - b2)
+        result = DAFInput(
+            static_weight_kN=10.0,
             crane_tip_heave_m=2.0,
             sling_stiffness_kN_per_m=5000.0,
             lifted_mass_kg=50000.0,
-            crane_tip_velocity_mps=0.5,
+            added_mass_factor=1.0,
+        ).calculate_daf(wave_period=10.0)
+        assert result["dynamic_force_kN"] == pytest.approx(expected_force, abs=0.1)
+        assert result["daf"] == pytest.approx(1.0 + expected_force / 10.0, abs=1e-2)
+        assert result["slack_sling"] is True
+        assert result["near_resonance"] is False
+
+    def test_daf_at_resonance_raises(self):
+        """At beta = 1 the undamped response is unbounded: refuse."""
+        mass = 50000.0
+        k_kn = mass * (2.0 * math.pi / 10.0) ** 2 / 1000.0
+        daf_input = DAFInput(
+            sling_stiffness_kN_per_m=k_kn,
+            lifted_mass_kg=mass,
+            added_mass_factor=0.0,
         )
-        assert daf_input.calculate_daf()["daf"] == pytest.approx(5.0)
+        with pytest.raises(ValueError, match="unbounded"):
+            daf_input.calculate_daf(wave_period=10.0)
+
+    def test_daf_rejects_non_positive_period(self):
+        with pytest.raises(ValueError, match="wave_period"):
+            DAFInput().calculate_daf(wave_period=0.0)
 
     def test_natural_period_positive(self):
         """System natural period should be positive."""
