@@ -30,9 +30,14 @@ def verification(cfg):
 
 def test_explicit_final_bracelet_area_fails_installed_count():
     cfg = config("bracelet", exposed_area_m2=0.60)
+    # No inner radius or final area: flagged estimate outside 7.9.6, the
+    # remaining 0.2 x 119 kg as a 1 m cylinder (recomputed by hand):
+    # r = sqrt(0.0086545 / pi) = 0.052486 m, A = 0.329782 m2,
+    # R = 0.0945 / sqrt(0.329782) = 0.164558 ohm, I = 1.519 A.
     estimated = verification(cfg)
-    assert estimated["anode_resistance_final_ohm"] == 0.178273
-    assert estimated["total_anode_current_output_final_A"] == 1.402
+    assert estimated["anode_resistance_final_ohm"] == 0.164558
+    assert estimated["total_anode_current_output_final_A"] == 1.519
+    assert estimated["final_geometry_warning"] is not None
     assert cfg["results"]["status"]["result"] == "PASS"
 
     cfg["inputs"]["anode"]["final_exposed_area_m2"] = 0.20

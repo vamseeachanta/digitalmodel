@@ -274,10 +274,15 @@ def test_explicit_standoff_radius_controls_final_geometry() -> None:
     cfg = _mixed_family_cfg()
     family = cfg["inputs"]["anode_families"][0]
     family["radius_m"] = 0.2
-    # Constant-length depletion gives r_final = r_initial * sqrt(1-u).
+    # DNV-RP-B401 (2010) 7.9.3-7.9.4 (recomputed by hand): the explicit
+    # radius sets the fresh resistance only; the final cylinder holds the
+    # remaining 0.15 x 50 kg at 0.9 x 2.0 = 1.8 m:
+    # r_f = sqrt(7.5 / (2750 pi 1.8)) = 0.021961 m.
     sea = run_cathodic_protection(cfg)["results"]["anode_families"]["sea"]
     assert sea["equivalent_radius_initial_m"] == pytest.approx(0.2)
-    assert sea["equivalent_radius_final_m"] == pytest.approx(0.2 * math.sqrt(0.15))
+    assert sea["equivalent_radius_final_m"] == pytest.approx(
+        math.sqrt(0.15 * 50.0 / (2750.0 * math.pi * 1.8))
+    )
 
 
 @pytest.mark.parametrize(("radius_m", "expected_u"), [(0.251, 0.85), (0.250, 0.90)])

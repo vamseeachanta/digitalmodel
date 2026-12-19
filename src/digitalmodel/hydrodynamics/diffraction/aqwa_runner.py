@@ -28,6 +28,7 @@ checks, and environments without an AQWA license.
 
 from __future__ import annotations
 
+import logging
 import os
 import platform
 import shutil
@@ -47,8 +48,14 @@ from digitalmodel.hydrodynamics.diffraction.export_contract import (
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import write_preflight_reports
 from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
+from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
+    _DestinationNames,
+    resolve_mesh_path,
+)
 from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from digitalmodel.hydrodynamics.diffraction.assumption_ledger import (
@@ -335,7 +342,9 @@ class AQWARunner:
             self._result.mesh_files = mesh_files
 
         # Validate mesh references
-        warnings = self._validate_mesh_references(spec, output_dir)
+        warnings = self._validate_mesh_references(
+            spec, output_dir, spec_dir=spec_dir
+        )
         if warnings:
             self._result.error_message = "; ".join(warnings)
 
@@ -572,6 +581,48 @@ class AQWARunner:
         """
         return self._backend.generate_single(spec, output_dir, spec_dir=spec_dir)
 
+    def _planned_mesh_destinations(
+        self,
+        spec: DiffractionSpec,
+        output_dir: Path,
+        spec_dir: Path | None = None,
+    ) -> list[tuple[str, Path, Path]]:
+        """Plan a collision-free output path for every body mesh (#5004).
+
+        Returns ``(body_name, source, destination)`` per body, in body order.
+        Destination names are claimed through the shared
+        ``_DestinationNames`` rule used by ``package_spec_meshes`` (#606):
+        distinct sources sharing a basename get deterministic ``_2``, ``_3``
+        suffixes, and repeat references to the same source reuse its name.
+        A source that already sits in *output_dir* keeps its own name, so
+        no other body's mesh can be copied over it.
+
+        The AQWA deck carries the panel geometry inline (``AQWABackend``
+        reads each mesh from its source path), so the copied files are
+        packaged references and a suffixed name does not change the deck.
+        """
+        output_resolved = output_dir.resolve()
+        bodies = spec.get_bodies()
+        sources: list[tuple[str, Path]] = []
+        for body in bodies:
+            mesh_source = resolve_mesh_path(
+                body.vessel.geometry.mesh_file, spec_dir
+            )
+            sources.append((body.vessel.name, mesh_source))
+
+        names = _DestinationNames()
+        # Reserve the names of sources already in the output directory first.
+        for _, source in sources:
+            source_resolved = source.resolve()
+            if source_resolved.parent == output_resolved:
+                names.claim(source.name, source_resolved)
+
+        planned: list[tuple[str, Path, Path]] = []
+        for body_name, source in sources:
+            dest = output_dir / names.claim(source.name, source.resolve())
+            planned.append((body_name, source, dest))
+        return planned
+
     def _copy_mesh_files(
         self,
         spec: DiffractionSpec,
@@ -581,46 +632,56 @@ class AQWARunner:
         """Copy mesh files referenced in the spec to the output directory.
 
         Resolves mesh paths relative to *spec_dir* (the directory containing
-        the spec YAML file) when the mesh path is relative.
+        the spec YAML file) when the mesh path is relative. Destination names
+        come from :meth:`_planned_mesh_destinations`, so two bodies whose
+        meshes share a basename in different folders are both kept (#5004).
 
         Returns list of destination paths.
         """
         copied: list[Path] = []
-        bodies = spec.get_bodies()
-
-        for body in bodies:
-            mesh_file_str = body.vessel.geometry.mesh_file
-            mesh_source = Path(mesh_file_str)
-
-            if not mesh_source.is_absolute() and spec_dir is not None:
-                mesh_source = (spec_dir / mesh_file_str).resolve()
-
+        for body_name, mesh_source, dest in self._planned_mesh_destinations(
+            spec, output_dir, spec_dir=spec_dir
+        ):
             if mesh_source.exists():
-                dest = output_dir / mesh_source.name
                 if not dest.exists() or not dest.samefile(mesh_source):
                     shutil.copy2(mesh_source, dest)
+                if dest.name != mesh_source.name:
+                    logger.info(
+                        "Mesh '%s' for body '%s' packaged as '%s' "
+                        "(basename shared with another body's mesh)",
+                        mesh_source,
+                        body_name,
+                        dest.name,
+                    )
                 copied.append(dest)
 
         return copied
 
     def _validate_mesh_references(
-        self, spec: DiffractionSpec, output_dir: Path
+        self,
+        spec: DiffractionSpec,
+        output_dir: Path,
+        spec_dir: Path | None = None,
     ) -> list[str]:
         """Check that mesh files referenced in the spec exist in output_dir.
+
+        Checks the claimed destination names from
+        :meth:`_planned_mesh_destinations`, the same names the copy step
+        writes (#5004).
 
         Returns a list of warning messages (empty if all OK).
         """
         warnings: list[str] = []
-        bodies = spec.get_bodies()
+        if not self._config.copy_mesh_files:
+            return warnings
 
-        for body in bodies:
-            mesh_name = Path(body.vessel.geometry.mesh_file).name
-            expected = output_dir / mesh_name
-
-            if self._config.copy_mesh_files and not expected.exists():
+        for body_name, _, expected in self._planned_mesh_destinations(
+            spec, output_dir, spec_dir=spec_dir
+        ):
+            if not expected.exists():
                 warnings.append(
-                    f"Mesh file '{mesh_name}' for body "
-                    f"'{body.vessel.name}' not found in {output_dir}"
+                    f"Mesh file '{expected.name}' for body "
+                    f"'{body_name}' not found in {output_dir}"
                 )
 
         return warnings

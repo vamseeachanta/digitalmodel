@@ -67,6 +67,7 @@ from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
 # The one test that needs the Node formatter (SOURCE_LOCATORS_PRETTIER).
 NODE_TESTS = {"tests/docs/test_source_locators.py"}
+SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
 
@@ -305,7 +306,8 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str) -> list
         launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
     command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
-    if workers and not group["serial"]:
+    # Worker start-up (a few seconds) costs more than it saves on a small selection.
+    if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
         # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
         command += ["-n", workers, "--dist", "loadfile"]
     return command
