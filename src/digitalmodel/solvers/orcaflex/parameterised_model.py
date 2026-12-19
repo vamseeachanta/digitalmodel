@@ -158,6 +158,20 @@ class ModelText:
         return None
 
 
+def _dealias(value: Any) -> Any:
+    """Rebuild containers so YAML aliases become independent copies.
+
+    A parsed alias shares one Python object with its anchor; ``deepcopy``
+    keeps that sharing, so writing one object's parameters would also change
+    (or later overwrite) every object aliased to it.
+    """
+    if isinstance(value, dict):
+        return {key: _dealias(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_dealias(item) for item in value]
+    return value
+
+
 def parse_model_text(text: str, source: str = "<text>") -> ModelText:
     """Parse OrcaFlex model text; raise ``ModelTextError`` on lossy input."""
     text = text.lstrip("\ufeff")
@@ -186,7 +200,7 @@ def parse_model_text(text: str, source: str = "<text>") -> ModelText:
         )
     if not isinstance(documents[0], dict):
         raise ModelTextError("top level is not a mapping")
-    return ModelText(documents[0], header, source, warnings)
+    return ModelText(_dealias(documents[0]), header, source, warnings)
 
 
 def load_model(path: Path | str) -> ModelText:
@@ -746,7 +760,7 @@ def _apply_named_list(items: list | dict, named: dict[str, Any], scope: ObjectSc
 
 def apply_spec(base: ModelText | dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
     """Return a copy of the base model data with the spec values written in."""
-    data = copy.deepcopy(base.data if isinstance(base, ModelText) else base)
+    data = _dealias(base.data if isinstance(base, ModelText) else base)
     if spec.get("schema") != SPEC_SCHEMA:
         raise SpecApplicationError(f"spec schema {spec.get('schema')!r} is not {SPEC_SCHEMA!r}")
     known = {"schema", "source"} | {spec_key for spec_key, _, _ in SECTION_SCOPES.values()}

@@ -316,3 +316,14 @@ def test_report_cli(tmp_path):
 def test_ambiguous_tables_are_refused(text, message):
     with pytest.raises(ModelTextError, match=message):
         extract(parse_model_text(text))
+
+
+def test_yaml_aliases_become_independent_objects():
+    model = parse_model_text("LineTypes:\n  A: &pipe {OD: 0.2}\n  B: *pipe\n")
+    spec = extract(model).spec
+    spec["line_types"]["A"]["outer_diameter"] = 0.3
+    assert apply_spec(model, spec)["LineTypes"] == {"A": {"OD": 0.3}, "B": {"OD": 0.2}}
+    shared = {"OD": 0.2}
+    data = {"LineTypes": {"A": shared, "B": shared}}
+    partial = {"schema": SPEC_SCHEMA, "line_types": {"A": {"outer_diameter": 0.3}}}
+    assert apply_spec(data, partial)["LineTypes"] == {"A": {"OD": 0.3}, "B": {"OD": 0.2}}
