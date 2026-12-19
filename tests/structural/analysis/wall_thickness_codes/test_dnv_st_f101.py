@@ -189,8 +189,8 @@ class TestDnvStF101PropagationBuckling:
         strategy = self._strategy()
         geom = _geo()
         mat = _mat()
-        # p_pr = 35 * SMYS * alpha_fab * (t/D)^2.5
-        p_pr_expected = 35 * mat.smys * mat.alpha_fab * (geom.t2 / geom.outer_diameter) ** 2.5
+        # p_pr = 35 * alpha_U * SMYS * alpha_fab * (t2/D)^2.5, alpha_U = 0.96
+        p_pr_expected = 35 * 0.96 * mat.smys * mat.alpha_fab * (geom.t2 / geom.outer_diameter) ** 2.5
 
         results = strategy.run_checks(
             geom, mat, _loads(external_pressure=2e6), DesignFactors()

@@ -69,8 +69,8 @@ rather than claiming an issue date for the individual assessment.
 Chain FEARS small/medium/mega boundaries and validated pit strength factors
 are not in the opened sources. Qualified degraded-link capacity and break-test
 benchmarks are also absent. These gaps cannot be closed by multiplying nominal
-MBL by area ratio. The existing `mooring_fatigue` workflow and S-N library use
-welded-detail curves; no qualified reduced-section chain curve has been
+MBL by area ratio. The `mooring_fatigue` workflow has chain curves for new
+chain only (DNVGL-OS-E301, API RP 2SK); no qualified reduced-section chain curve has been
 established. They are deliberately not called for a chain-life verdict.
 
 Deckhand service routing is outside this repository change; the callable router

@@ -26,6 +26,13 @@ from .models import OnsetScreeningResult, PipeSpanInput
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
 
 
+def _cf_onset_velocity(inp: PipeSpanInput) -> float:
+    """CF onset reduced velocity with the proximity and γ_on_CF factors applied."""
+    e_over_D = max(0.0, inp.seabed_gap_m / inp.od_m)  # a negative gap is impossible
+    psi = 1.0 if e_over_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_over_D)
+    return 3.0 * psi / inp.gamma_on_CF
+
+
 class SpanOnsetScreening:
     """VIV onset screening per DNV RP F105 Sec 4.3.5 (IL) and 4.4.6 (CF).
 
@@ -96,18 +103,9 @@ class SpanOnsetScreening:
     # CF onset
     # ------------------------------------------------------------------
 
-    def _seabed_proximity_factor(self) -> float:
-        """ψ_prox — seabed proximity correction (F105 Sec 4.4.6)."""
-        e_over_D = self._inp.seabed_gap_m / self._inp.od_m
-        e_over_D = max(0.0, e_over_D)  # clamp: negative gap is physically impossible
-        if e_over_D >= 0.8:
-            return 1.0
-        return 0.2 * (4.0 + 1.25 * e_over_D)
-
     def cf_onset_velocity(self) -> float:
         """CF onset reduced velocity with γ_on_CF safety factor applied."""
-        psi = self._seabed_proximity_factor()
-        return 3.0 * psi / self._inp.gamma_on_CF
+        return _cf_onset_velocity(self._inp)
 
     # ------------------------------------------------------------------
     # Reduced velocity

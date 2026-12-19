@@ -1,0 +1,53 @@
+# Tests that took over 5 s each in a measured run. tests/conftest.py marks them
+# slow; the pull request gate deselects them and the nightly full run keeps them.
+# One pytest node ID per line. Refresh from a full run's JUnit XML; see
+# scripts/ci/fast_gate.py.
+# Measured 19 Dec 2026: the 175 test files over 5 s in scripts/ci/test_durations.json,
+# Python 3.12, 4 workers. Security, secret, legal and privacy checks are never listed
+# (left out: test_published_documentation_has_no_internal_host, 15.6 s;
+# test_exact_reproduction_and_check_detects_tampering, 5.5 s).
+tests/capabilities/test_generated_html_freshness.py::test_every_registered_page_is_byte_identical_to_its_generator
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/code_checks/docs/agent-pack.md]
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/drilling_riser/docs/agent-pack.md]
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/marine_ops/artificial_lift/docs/agent-pack.md]
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/marine_ops/marine_analysis/docs/agent-pack.md]
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/marine_ops/marine_engineering/docs/agent-pack.md]
+tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/solvers/orcaflex/docs/agent-pack.md]
+tests/docs/test_implementation_map.py::test_implementation_map_references
+tests/docs/test_implementation_map.py::test_missing_path_is_reported
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[design-waves]
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[extreme-statistics]
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[geotechnics]
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[scour]
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[second-order-slow-drift-response]
+tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[sloshing]
+tests/hydrodynamics/hull_library/test_column_pontoon_form.py::test_rounded_columns_and_pontoons[1]
+tests/hydrodynamics/hull_library/test_parametric_form.py::test_wigley_brep_signature[10-6.25-4.31]
+tests/hydrodynamics/hull_library/test_parametric_form.py::test_wigley_brep_signature[20-8-7.119738]
+tests/infrastructure/core/test_database_manager.py::TestRetryLogic::test_max_retries_exceeded
+tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_inference_uses_exported_trees_without_magnitude
+tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_trainer_exports_current_labels_and_reproducible_metadata[shape.json.gz]
+tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_trainer_exports_current_labels_and_reproducible_metadata[shape.json]
+tests/scripts/test_check_include_targets.py::test_real_tree_matches_baseline
+tests/scripts/test_coverage_gate.py::test_collect
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[error-False]
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[error-True]
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[skip-False]
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[skip-True]
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[skip-error-False]
+tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[skip-error-True]
+tests/scripts/test_coverage_gate.py::test_collect_screens_config_early_stop[all-passed]
+tests/scripts/test_coverage_gate.py::test_collect_screens_config_early_stop[stopped-on-failure]
+tests/scripts/test_detect_touched_domains.py::test_all_domain_path_mappings_have_regression_coverage
+tests/scripts/test_detect_touched_domains.py::test_real_manifest_pins_exist_and_select_contracts
+tests/scripts/test_detect_touched_domains.py::test_reliability_input_selects_structural
+tests/scripts/test_detect_touched_domains.py::test_replay_pr_2481_changed_paths
+tests/scripts/test_orphan_tests.py::test_live_repository_selection_is_reconciled
+tests/scripts/test_orphan_tests.py::test_live_selection_failure_lists_every_path_and_remedies
+tests/scripts/test_orphan_tests.py::test_new_test_directory_omission_is_reproduced
+tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCLICampaignGenerate::test_cli_campaign_generate
+tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_creates_directories
+tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_force_overwrites
+tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_resume_skips_existing
+tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_returns_result
+tests/solvers/orcaflex/test_yaml_validator_timestep.py::test_production_validator_accepts_campaign_objects
