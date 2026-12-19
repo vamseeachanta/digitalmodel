@@ -71,6 +71,7 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 
 from digitalmodel.asset_integrity.applicability import (
+    DNV_F101_GRADE_FLAG,
     DNV_F101_RELATIVE_DEPTH_FLAG,
     DNV_F101_SIZING_STD_FLAG,
     Applicability,
@@ -99,6 +100,13 @@ SMTS_PSI = legacy_smts_psi_dict()
 # function takes F2 = 0.72, the design factor assumed in Appendix B Example 6
 # (B.1.1); the value is bound to the ASME B31.8 class 1 design factor constant.
 PART_B_MODELLING_FACTOR = 0.9
+
+# DNV-RP-F101 (October 2010) Sec. 1.8 excludes line pipe grades above X80. The
+# SMTS of X80 is 625 MPa = 90 649 psi (API 5L PSL2); X90 starts at 695 MPa.
+MAX_SMTS_PSI = 90_650.0
+# Sec. 2.6: the tensile strength is reduced for temperature above 50 degC. The
+# reduction depends on the material, so the caller supplies it.
+DERATING_START_C = 50.0
 PART_B_DEFAULT_OPERATIONAL_FACTOR = ASME_B318_CLASS1_DESIGN_FACTOR  # 0.72
 PART_B_BASIS = "DNV-RP-F101 (October 2010) Sec. 8.2: F = F1 F2, F1 = 0.9"
 
@@ -301,6 +309,36 @@ def _depth_applicability(dt: float) -> Applicability:
     )
 
 
+def _grade_applicability(smts_psi: float) -> Applicability:
+    """Flag a strength above grade X80, outside DNV-RP-F101 (2010) Sec. 1.8."""
+    return check_upper_limit(
+        smts_psi,
+        MAX_SMTS_PSI,
+        flag=DNV_F101_GRADE_FLAG,
+        quantity="SMTS [psi]",
+        method="DNV-RP-F101 grade X80",
+        advice="the method is not validated for this grade",
+    )
+
+
+def _reduced_smts(smts_psi: float, temperature_c, smts_derating_psi) -> float:
+    """f_u = SMTS - f_u,temp, DNV-RP-F101 (2010) Sec. 2.6."""
+    if temperature_c is not None and not _is_finite_number(temperature_c):
+        raise ValueError(f"temperature_c={temperature_c!r} must be finite when given.")
+    if smts_derating_psi is None:
+        if temperature_c is not None and temperature_c > DERATING_START_C:
+            raise ValueError(
+                "smts_derating_psi is required above 50 degC: the tensile strength "
+                "is reduced for temperature (DNV-RP-F101 Sec. 2.6)."
+            )
+        return smts_psi
+    if not _is_finite_number(smts_derating_psi) or not 0 <= smts_derating_psi < smts_psi:
+        raise ValueError("smts_derating_psi must be >= 0 and below smts_psi.")
+    if temperature_c is not None and temperature_c > DERATING_START_C and smts_derating_psi == 0:
+        raise ValueError("smts_derating_psi must be above 0 for a temperature above 50 degC.")
+    return smts_psi - smts_derating_psi
+
+
 def _capacity(t: float, f_u: float, D: float, dt: float, Q: float) -> float:
     """DNV-RP-F101 single-defect capacity for relative depth ``dt`` and ``Q``."""
     dt = min(dt, 0.999)  # guard full-penetration singularity
@@ -321,6 +359,8 @@ def dnv_f101_single_defect(
     usage_factor: Optional[float] = None,
     modelling_factor: Optional[float] = None,
     operational_usage_factor: Optional[float] = None,
+    temperature_c: Optional[float] = None,
+    smts_derating_psi: Optional[float] = None,
 ) -> DNVF101Result:
     """DNV-RP-F101 Part B capacity and safe working pressure (F1 x F2).
 
@@ -340,10 +380,17 @@ def dnv_f101_single_defect(
             F = 0.648, the basis of DNV-RP-F101 October 2010 Appendix B
             Example 6); ``details["operational_usage_factor_basis"]`` records
             whether F2 was given or defaulted.
+        temperature_c: pipe temperature at the defect (degC). Above 50 degC
+            smts_derating_psi is required. Not checked when omitted.
+        smts_derating_psi: reduction of SMTS for temperature (psi), subtracted
+            before the capacity is calculated (2010 edition, Sec. 2.6).
+
+    An SMTS above grade X80 is outside Sec. 1.8: the result is flagged and
+    cannot be accepted, as for a relative depth above 0.85.
     """
     _validate(D, t, d, L)
     _validate_strength_and_demand(smts_psi, maop_psi)
-    f_u = smts_psi
+    f_u = _reduced_smts(smts_psi, temperature_c, smts_derating_psi)
     dt = d / t
     Q = length_correction_factor(D, t, L)
     p_cap = _capacity(t, f_u, D, dt, Q)
@@ -364,7 +411,7 @@ def dnv_f101_single_defect(
         usage_factor, modelling_factor, operational_usage_factor
     )
     p_allow = total_factor * p_cap
-    applicability = _depth_applicability(dt)
+    applicability = merge(_depth_applicability(dt), _grade_applicability(smts_psi))
     return DNVF101Result(
         method="DNV-F101-AS",
         capacity_pressure_psi=p_cap,
@@ -387,7 +434,10 @@ def dnv_f101_single_defect(
                 else "deprecated total F alias (usage_factor)"
             ),
             "L_in": L,
-            "smts_psi": f_u,
+            "smts_psi": smts_psi,
+            "temperature_c": temperature_c,
+            "smts_derating_psi": smts_derating_psi,
+            "f_u_psi": f_u,
             "format": "allowable_stress",
             **applicability.legacy_details(),
         },
@@ -514,6 +564,7 @@ def dnv_f101_psf(
     p_cap = _capacity(t, f_u, D, dt, Q)  # un-factored mean capacity, for reference
     applicability = merge(
         _depth_applicability(dt),
+        _grade_applicability(smts_psi),
         check_upper_limit(
             std_rel_depth,
             _DNV_F101_MAX_STD,

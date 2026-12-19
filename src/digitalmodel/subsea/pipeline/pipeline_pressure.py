@@ -32,6 +32,11 @@ GAMMA_SC: dict[str, float] = {
     "high": 1.308,
 }
 
+#: System pressure test factor alpha_spt for safety class low (DNV-OS-F101,
+#: October 2013, Table 5-9). The local test pressure is at least this factor
+#: times the local incidental pressure.
+ALPHA_SPT_LOW: float = 1.03
+
 #: Material resistance factor (DNV-ST-F101 Section 5.3)
 GAMMA_M: float = 1.15
 
@@ -51,8 +56,12 @@ DF_COLLAPSE: float = 0.7
 _MANUFACTURING_FACTORS = {"seamless": 0.7, "erw": 0.7, "dsaw": 0.6}
 _BENDING_FACTORS = {"installation": 3.33, "in-place": 2.00}
 
-#: Safety factor against propagating buckle initiation (API RP 1111 Section 4.3.2)
+#: Divisor on p_p used by ``api_propagating_buckle_check``. API RP 1111 (2009)
+#: gives the factor 0.80 instead (``FP_ARRESTOR``); 1 / 1.3 = 0.77 is below it.
 DF_PROPAGATION: float = 1.3
+
+#: Propagating buckle design factor f_p, API RP 1111 (2009) 4.3.2.3.2, Eq. (18)
+FP_ARRESTOR: float = 0.80
 
 # ---------------------------------------------------------------------------
 # Material constants
@@ -156,6 +165,27 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def dnv_containment_resistance_factor(safety_class: str) -> float:
+    """Resistance factor on p_b / gamma_m, with the system pressure test included.
+
+    DNV-OS-F101 (October 2013) Sec. 5, Equation (5.6) limits the incidental
+    pressure by the containment criterion and by the system pressure test. In
+    safety class low the test governs (Table 5-3, note 2): the test pressure is
+    ``ALPHA_SPT_LOW`` = 1.03 times the incidental pressure, so the effective
+    factor is 1.046 x 1.03 = 1.07738. In the normal (medium) and high classes
+    gamma_SC is larger than the test term and stays.
+
+    Note 3 of the same table allows alpha_U = 1.00 for the test itself. That
+    credit is not taken: note 2 states the 3 % as the minimum increase.
+
+    Raises:
+        ValueError: If safety_class is invalid.
+    """
+    _validate_safety_class(safety_class)
+    factor = GAMMA_SC[safety_class]
+    return factor * ALPHA_SPT_LOW if safety_class == "low" else factor
+
+
 def _validate_sizing_allowances(
     t_corr: float, fab_tol_pct: float,
 ) -> tuple[float, float]:
@@ -194,7 +224,8 @@ def dnv_wall_thickness(
 
     Derived from the limit state check (DNV-ST-F101 Eq. 5.6)
     p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC), with p_li = gamma_inc * p_d,
-    t1 = t * (1 - fab_tol_pct/100) - t_corr and the burst resistance of
+    gamma_SC from :func:`dnv_containment_resistance_factor` (which includes the
+    system pressure test in class low), t1 = t * (1 - fab_tol_pct/100) - t_corr and the burst resistance of
     :func:`dnv_burst_resistance` (no temperature de-rating)::
 
         p_req  = max(gamma_inc * p_d - p_e, 0) * gamma_m * gamma_SC
@@ -224,7 +255,7 @@ def dnv_wall_thickness(
     """
     _validate_safety_class(safety_class)
     t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
-    gsc = GAMMA_SC[safety_class]
+    gsc = dnv_containment_resistance_factor(safety_class)
 
     # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
     p_req = max(p_d * GAMMA_INC - p_e, 0.0) * GAMMA_M * gsc
@@ -306,7 +337,9 @@ def dnv_pressure_containment_check(
 
         p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC)
 
-    The mill and system pressure test terms of Eq. 5.6 are not evaluated.
+    The system pressure test term of Eq. 5.6 governs in safety class low and is
+    included through :func:`dnv_containment_resistance_factor`. The mill test
+    term is not evaluated.
     ``gamma_inc`` is not a resistance factor: the caller applies it to a
     design pressure to obtain ``p_li``.
 
@@ -327,7 +360,8 @@ def dnv_pressure_containment_check(
         - ``utilization`` (float): (p_li - p_e) / p_b_allowable, not below 0.
         - ``p_b`` (float): Burst resistance [MPa].
         - ``p_b_allowable`` (float): p_b / (gamma_m * gamma_SC) [MPa], the
-          limit on the net incidental pressure.
+          limit on the net incidental pressure. In class low gamma_SC is
+          multiplied by 1.03 for the system pressure test.
 
     Raises:
         ValueError: If safety_class is invalid, or a pressure is not finite
@@ -340,7 +374,7 @@ def dnv_pressure_containment_check(
         raise ValueError(f"p_e must be finite and nonnegative, got {p_e}")
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / (GAMMA_M * GAMMA_SC[safety_class])
+    p_b_allowable = p_b / (GAMMA_M * dnv_containment_resistance_factor(safety_class))
     p_net = max(p_li - p_e, 0.0)
     utilization = p_net / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
@@ -390,7 +424,9 @@ def dnv_maop(
 ) -> float:
     """Maximum Allowable Operating Pressure per DNV-ST-F101 Section 5.
 
-    MAOP = p_b / (gamma_inc * gamma_m * gamma_sc)
+    MAOP = p_b / (gamma_inc * gamma_m * gamma_sc), with gamma_sc multiplied by
+    1.03 in safety class low, where the system pressure test governs
+    (:func:`dnv_containment_resistance_factor`).
 
     Args:
         D:             Nominal outside diameter [m].
@@ -406,7 +442,7 @@ def dnv_maop(
         ValueError: If safety_class is invalid.
     """
     _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
+    gsc = dnv_containment_resistance_factor(safety_class)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
     return p_b / (GAMMA_INC * GAMMA_M * gsc)
@@ -759,7 +795,9 @@ def api_transition_water_depth(
     rho_sw: float = _RHO_SW,
     g: float = _G,
 ) -> float:
-    """Water depth at which hydrostatic pressure equals propagating buckle pressure.
+    """Water depth at which hydrostatic pressure equals the unfactored p_p.
+
+    This is not the depth limit for buckle arrestors. Use :func:`api_arrestor_limit`.
 
     Args:
         D:       Outside diameter [m].
@@ -775,6 +813,37 @@ def api_transition_water_depth(
     return p_p * 1.0e6 / (rho_sw * g)
 
 
+def api_arrestor_limit(
+    D: float,
+    t: float,
+    SMYS: float,
+    rho_sw: float = _RHO_SW,
+    g: float = _G,
+) -> dict[str, float]:
+    """Net external pressure from which buckle arrestors come into question.
+
+    API RP 1111 (2009) Section 4.3.2.3.2, Equation (18): arrestors may be used
+    where ``p_o - p_i >= f_p p_p`` with ``f_p`` = 0.80.
+
+    Args:
+        D:       Outside diameter [m].
+        t:       Wall thickness [m].
+        SMYS:    Specified minimum yield strength [MPa].
+        rho_sw:  Seawater density [kg/m3]. Default 1025 kg/m3.
+        g:       Gravitational acceleration [m/s2]. Default 9.81 m/s2.
+
+    Returns:
+        Dict with ``design_factor`` f_p, ``pressure`` f_p p_p [MPa] and
+        ``water_depth`` [m], the depth at which an empty pipe reaches it.
+    """
+    pressure = FP_ARRESTOR * api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
+    return {
+        "design_factor": FP_ARRESTOR,
+        "pressure": pressure,
+        "water_depth": pressure * 1.0e6 / (rho_sw * g),
+    }
+
+
 # ---------------------------------------------------------------------------
 # API RP 1111: propagating buckle check
 # ---------------------------------------------------------------------------
@@ -788,9 +857,13 @@ def api_propagating_buckle_check(
 ) -> dict[str, object]:
     """Check external pressure against propagating buckle initiation pressure.
 
-    Design criterion (API RP 1111 Section 4.3.2)::
+    Criterion used here::
 
         p_water <= p_p / DF_PROPAGATION
+
+    The divisor 1.3 is not the factor of API RP 1111 (2009) Equation (18),
+    which is 0.80 on p_p; it gives a limit 4 % lower. For the limit of the
+    equation use :func:`api_arrestor_limit`.
 
     If this check fails, buckle arrestors are required at intervals along
     the pipeline to limit propagation length.
@@ -876,8 +949,8 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_M", "GAMMA_INC", "ALPHA_U",
-    "DF_COLLAPSE", "DF_PROPAGATION", "DF_BURST",
+    "GAMMA_SC", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "DF_COLLAPSE", "DF_PROPAGATION", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
     # Material library
@@ -885,6 +958,7 @@ __all__ = [
     # DNV-ST-F101
     "dnv_wall_thickness", "dnv_burst_resistance",
     "dnv_pressure_containment_check", "dnv_system_pressure_test", "dnv_maop",
+    "dnv_containment_resistance_factor",
     "dnv_collapse_pressure", "dnv_external_collapse_check",
     "dnv_propagating_buckle_pressure", "dnv_propagating_buckle_check",
     "dnv_combined_loading_check",
@@ -893,7 +967,7 @@ __all__ = [
     "api_collapse_pressure", "api_external_collapse_check",
     "api_ovality_reduction_factor",
     "api_propagating_buckle_pressure", "api_propagating_buckle_check",
-    "api_transition_water_depth",
+    "api_transition_water_depth", "api_arrestor_limit",
     "api_burst_pressure", "api_internal_pressure_check",
     "api_combined_loading_check",
     "api_combined_loading_external_check",
