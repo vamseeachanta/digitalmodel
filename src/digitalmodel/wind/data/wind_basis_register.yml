@@ -1,0 +1,149 @@
+# Register of code values for digitalmodel.wind (issue #4974, phase 1).
+#
+# Rule: no number is entered here from memory. A value is entered only after it
+# has been read from the named document, with locator_status set to
+# "confirmed" and the clause, table or equation number written in "locator".
+#
+# State on creation (19 Dec 2026): the source documents could not be retrieved
+# in the session that created this file, so every value is null and every
+# locator is "unconfirmed" (section titles only, clause numbers to be read from
+# the document). Using a null entry raises MissingCodeValue. Callers can pass
+# numbers directly as inputs instead; the responsibility for their source then
+# sits with the caller.
+#
+# To fill an entry: read the document, set value, set locator to the exact
+# clause / equation / table, set locator_status: confirmed, and add a test that
+# reproduces a worked example or a hand calculation from that clause.
+
+documents:
+  dnv-rp-c205:
+    title: DNV-RP-C205 Environmental conditions and environmental loads
+    edition: "edition in use to be recorded when transcribed"
+    access: free download from DNV
+  iso-19901-1:
+    title: ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+  api-rp-2met:
+    title: API RP 2MET Derivation of Metocean Design and Operating Conditions
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+  durst-1960:
+    title: Durst, C.S. (1960) Wind speeds over short periods of time, Meteorological Magazine 89
+    edition: "1960"
+    access: journal article; the curve is also reproduced in onshore load-code commentaries
+  asce-7:
+    title: ASCE/SEI 7 Minimum Design Loads and Associated Criteria for Buildings and Other Structures
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+  en-1991-1-4:
+    title: EN 1991-1-4 Eurocode 1 Actions on structures - Part 1-4 General actions - Wind actions
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+
+values:
+  # ----- Averaging-period conversion: Froya-type offshore model -----------------
+  # Functional form implemented in averaging.FroyaTypeModel; the coefficient
+  # names below are the symbols of that implementation.
+  froya.dnv.z_ref:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', Froya wind profile (equation number to be read)"
+    unit: m
+    meaning: reference height of the profile
+    value: null
+  froya.dnv.t_ref:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', Froya wind profile (equation number to be read)"
+    unit: s
+    meaning: reference averaging period of U0
+    value: null
+  froya.dnv.coefficients:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', Froya wind profile: C, I_U and the gust term (equation numbers to be read)"
+    unit: "-"
+    meaning: "mapping a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    value: null
+  froya.iso.coefficients:
+    document: iso-19901-1
+    locator: "Wind clause, offshore wind profile and gust factor (clause number to be read)"
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    value: null
+  froya.api.coefficients:
+    document: api-rp-2met
+    locator: "Wind section, wind profile and gust factor (clause number to be read)"
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    value: null
+
+  # ----- Averaging-period conversion: Durst-type onshore curve -------------------
+  durst.curve:
+    document: durst-1960
+    locator: "Gust factor curve U_t / U_3600 against averaging time t (figure number to be read)"
+    unit: "-"
+    meaning: "list of [t_seconds, U_t/U_3600] points for averaging.GustCurveModel"
+    value: null
+  durst.asce7.curve:
+    document: asce-7
+    locator: "Commentary to the wind-speed clause, ratio of probable maximum speed averaged over t to hourly mean (figure number to be read)"
+    unit: "-"
+    meaning: "list of [t_seconds, U_t/U_3600] points for averaging.GustCurveModel"
+    value: null
+
+  # ----- Height profiles -------------------------------------------------------
+  profile.dnv.power_exponent:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', power-law profile exponent table (table number to be read)"
+    unit: "-"
+    meaning: "mapping terrain description -> power-law exponent"
+    value: null
+  profile.dnv.roughness_z0:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', terrain roughness parameter table (table number to be read)"
+    unit: m
+    meaning: "mapping terrain description -> roughness length z0"
+    value: null
+  profile.api.power_exponent:
+    document: api-rp-2met
+    locator: "Wind profile clause (clause number to be read)"
+    unit: "-"
+    meaning: "mapping averaging period -> power-law exponent"
+    value: null
+  profile.en1991.roughness_z0:
+    document: en-1991-1-4
+    locator: "Terrain categories and terrain parameters table (table number to be read)"
+    unit: m
+    meaning: "mapping terrain category -> roughness length z0"
+    value: null
+
+  # ----- Pressure, force and vortex shedding -----------------------------------
+  loads.dnv.air_density:
+    document: dnv-rp-c205
+    locator: "Section 'Wind loads', basic wind pressure (equation number to be read)"
+    unit: kg/m3
+    meaning: mass density of air used in the basic wind pressure
+    value: null
+  vortex.dnv.strouhal:
+    document: dnv-rp-c205
+    locator: "Section on vortex shedding / vortex induced vibrations, Strouhal number for a circular cylinder against Reynolds number (figure number to be read)"
+    unit: "-"
+    meaning: "Strouhal number for a smooth circular cylinder"
+    value: null
+  vortex.dnv.lock_in_band:
+    document: dnv-rp-c205
+    locator: "Section on vortex induced vibrations, cross-flow lock-in reduced-velocity range (clause number to be read)"
+    unit: "-"
+    meaning: "[Vr_low, Vr_high] reduced-velocity range U/(f_n D) for cross-flow lock-in"
+    value: null
+  vortex.en1991.strouhal:
+    document: en-1991-1-4
+    locator: "Annex on vortex shedding, Strouhal number table (table number to be read)"
+    unit: "-"
+    meaning: "Strouhal number for a circular cylinder"
+    value: null
+  vortex.en1991.scruton_limit:
+    document: en-1991-1-4
+    locator: "Clause on criteria for vortex shedding, Scruton number limit (clause number to be read)"
+    unit: "-"
+    meaning: "Scruton number above which vortex-induced vibration need not be checked"
+    value: null
