@@ -20,6 +20,11 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+try:
+    from .manifest import MANIFEST_NAME, load_manifest, record_example, save_manifest
+except ImportError:  # run as a script from this folder
+    from manifest import MANIFEST_NAME, load_manifest, record_example, save_manifest
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -57,26 +62,16 @@ class EnhancedOrcaflexDownloader:
         self.last_request_time = 0
         
         # Manifest
-        self.manifest_file = self.metadata_dir / "download_manifest.json"
+        self.manifest_file = self.metadata_dir / MANIFEST_NAME
         self.manifest = self.load_manifest()
     
     def load_manifest(self) -> Dict:
-        """Load or create download manifest."""
-        if self.manifest_file.exists():
-            with open(self.manifest_file, 'r') as f:
-                return json.load(f)
-        return {
-            "last_updated": None,
-            "zip_files": {},
-            "examples": {},
-            "categories": {}
-        }
+        """Read the shared manifest (manifest.py), or start an empty one."""
+        return load_manifest(self.metadata_dir)
     
     def save_manifest(self):
         """Save download manifest."""
-        self.manifest["last_updated"] = datetime.now().isoformat()
-        with open(self.manifest_file, 'w') as f:
-            json.dump(self.manifest, f, indent=2)
+        save_manifest(self.metadata_dir, self.manifest)
     
     def _rate_limit(self):
         """Enforce rate limiting."""
@@ -251,14 +246,12 @@ class EnhancedOrcaflexDownloader:
                         
                         extracted_files.append(str(target_path))
                         
-                        # Update manifest
-                        self.manifest['examples'][os.path.basename(file_name)] = {
-                            'category': zip_info['category_code'],
-                            'zip_file': zip_info['filename'],
-                            'original_path': file_name,
-                            'extracted_path': str(target_path.relative_to(self.base_dir)),
-                            'extracted': datetime.now().isoformat()
-                        }
+                        record_example(
+                            self.manifest, self.base_dir, target_path,
+                            category=zip_info['category_code'],
+                            zip_file=zip_info['filename'],
+                            original_path=file_name,
+                        )
                 
                 logger.info(f"Extracted {len(extracted_files)} OrcaFlex files from {zip_info['filename']}")
                 
@@ -343,7 +336,7 @@ class EnhancedOrcaflexDownloader:
         # Group examples by category
         by_category = {}
         for example_name, example_info in self.manifest['examples'].items():
-            category = example_info['category']
+            category = example_info['category'] or 'unknown'
             if category not in by_category:
                 by_category[category] = []
             by_category[category].append(example_name)

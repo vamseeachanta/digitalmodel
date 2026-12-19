@@ -23,8 +23,8 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
 from dataclasses import dataclass, field
-from copy import deepcopy
 
+from digitalmodel.solvers.orcaflex.model_merge import merge_variation
 from digitalmodel.solvers.orcaflex.run_state import check_statics
 
 # Configure logging
@@ -113,7 +113,7 @@ class TemplateManager:
         templates = []
 
         # Iterate through category directories
-        for category_dir in self.templates_dir.iterdir():
+        for category_dir in sorted(self.templates_dir.iterdir()):
             if not category_dir.is_dir():
                 continue
 
@@ -122,7 +122,7 @@ class TemplateManager:
                 continue
 
             # Find hybrid template directories
-            for template_dir in category_dir.iterdir():
+            for template_dir in sorted(category_dir.iterdir()):
                 if template_dir.is_dir() and template_dir.name.endswith('_hybrid'):
                     template_info = self._parse_template_directory(
                         template_dir, category_dir.name
@@ -153,17 +153,17 @@ class TemplateManager:
         # Find base files
         base_dir = template_dir / 'base'
         if base_dir.exists():
-            info.base_files = list(base_dir.glob('*.yml'))
+            info.base_files = sorted(base_dir.glob('*.yml'))
 
         # Find variations
         variations_dir = template_dir / 'variations'
         if variations_dir.exists():
-            info.variations = list(variations_dir.glob('*.yml'))
+            info.variations = sorted(variations_dir.glob('*.yml'))
 
         # Find cases
         cases_dir = template_dir / 'cases'
         if cases_dir.exists():
-            info.cases = list(cases_dir.glob('*.yml'))
+            info.cases = sorted(cases_dir.glob('*.yml'))
 
         # Check for README
         info.has_readme = (template_dir / 'README.md').exists()
@@ -237,91 +237,7 @@ class TemplateGenerator:
         with open(variation_file, 'r') as f:
             variation = yaml.safe_load(f) or {}
 
-        return self._deep_merge(base, variation)
-
-    def _deep_merge(
-        self,
-        base: Dict[str, Any],
-        override: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """
-        Deep merge two dictionaries with special handling for OrcaFlex objects.
-
-        For lists of objects (identified by 'Name' key), objects are matched
-        by name and the entire object is replaced (OrcaFlex behavior).
-
-        Args:
-            base: Base dictionary.
-            override: Override dictionary (takes precedence).
-
-        Returns:
-            Merged dictionary.
-        """
-        result = deepcopy(base)
-
-        for key, value in override.items():
-            if key not in result:
-                result[key] = deepcopy(value)
-            elif isinstance(value, dict) and isinstance(result[key], dict):
-                result[key] = self._deep_merge(result[key], value)
-            elif isinstance(value, list) and isinstance(result[key], list):
-                result[key] = self._merge_object_lists(result[key], value)
-            else:
-                result[key] = deepcopy(value)
-
-        return result
-
-    def _merge_object_lists(
-        self,
-        base_list: List[Any],
-        override_list: List[Any]
-    ) -> List[Any]:
-        """
-        Merge lists of objects by matching on 'Name' key.
-
-        Objects in override_list replace matching objects in base_list
-        entirely (matching OrcaFlex's behavior where entire objects are replaced).
-
-        Args:
-            base_list: Base list.
-            override_list: Override list.
-
-        Returns:
-            Merged list.
-        """
-        # Check if lists contain dictionaries with Name keys
-        has_names = (
-            all(isinstance(item, dict) and 'Name' in item for item in base_list if item)
-            and all(isinstance(item, dict) and 'Name' in item for item in override_list if item)
-        )
-
-        if not has_names:
-            # Simple replacement for non-named lists
-            return deepcopy(override_list) if override_list else deepcopy(base_list)
-
-        # Build lookup by name
-        result = []
-        base_by_name = {item['Name']: item for item in base_list if item}
-        override_by_name = {item['Name']: item for item in override_list if item}
-
-        # Process base items, replacing with overrides where available
-        seen_names = set()
-        for item in base_list:
-            if item and 'Name' in item:
-                name = item['Name']
-                seen_names.add(name)
-                if name in override_by_name:
-                    result.append(deepcopy(override_by_name[name]))
-                else:
-                    result.append(deepcopy(item))
-
-        # Add new items from override that weren't in base
-        for item in override_list:
-            if item and 'Name' in item:
-                if item['Name'] not in seen_names:
-                    result.append(deepcopy(item))
-
-        return result
+        return merge_variation(base, variation)
 
     def generate(
         self,
@@ -651,6 +567,28 @@ def cmd_list_templates(args: argparse.Namespace) -> int:
     return 0
 
 
+def select_file(files: List[Path], name: Optional[str], kind: str) -> Path:
+    """The one file meant by ``name``; never the first of several (#4962).
+
+    A name is the file stem, or a part of it that only one file has. Without a
+    name there must be exactly one file. Raises ValueError listing the choices.
+    """
+    stems = [f.stem for f in files]
+    if not files:
+        raise ValueError(f"no {kind} available")
+    if name is None:
+        if len(files) == 1:
+            return files[0]
+        raise ValueError(f"several {kind}s, name one of {stems}")
+    exact = [f for f in files if f.stem == name]
+    found = exact or [f for f in files if name in f.stem]
+    if not found:
+        raise ValueError(f"{kind} not found: {name}. Available: {stems}")
+    if len(found) > 1:
+        raise ValueError(f"{name!r} matches several {kind}s: {[f.stem for f in found]}")
+    return found[0]
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     """Execute generate command."""
     generator = TemplateGenerator()
@@ -664,27 +602,11 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print(f"Error: Template not found: {args.template}")
             return 1
 
-        # Find base file
-        if not template['base_files']:
-            print(f"Error: No base files in template: {args.template}")
-            return 1
-        base_file = template['base_files'][0]
-
-        # Find variation
-        if args.variation:
-            variation_file = None
-            for var in template['variations']:
-                if args.variation in var.stem:
-                    variation_file = var
-                    break
-            if variation_file is None:
-                print(f"Error: Variation not found: {args.variation}")
-                print(f"Available: {[v.stem for v in template['variations']]}")
-                return 1
-        elif template['variations']:
-            variation_file = template['variations'][0]
-        else:
-            print(f"Error: No variations available for template: {args.template}")
+        try:
+            base_file = select_file(template['base_files'], args.base, 'base file')
+            variation_file = select_file(template['variations'], args.variation, 'variation')
+        except ValueError as e:
+            print(f"Error: {args.template}: {e}")
             return 1
     else:
         # Use explicit base and variation paths
@@ -828,7 +750,7 @@ Examples:
     )
     gen_parser.add_argument(
         '--base', '-b',
-        help='Path to base template file (alternative to --template)'
+        help='Path to base template file; with --template, the name of its base file'
     )
     gen_parser.add_argument(
         '--variation', '-V',

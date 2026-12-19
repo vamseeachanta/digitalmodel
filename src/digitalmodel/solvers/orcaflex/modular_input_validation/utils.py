@@ -202,6 +202,9 @@ def merge_dicts_deep(base: Dict, override: Dict) -> Dict:
     """
     Deep merge two dictionaries.
 
+    For plain settings: a list is replaced. Model content has its own rules
+    in ``solvers/orcaflex/model_merge.py`` (#4962).
+
     Args:
         base: Base dictionary
         override: Override dictionary

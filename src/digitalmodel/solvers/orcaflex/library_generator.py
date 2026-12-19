@@ -193,7 +193,7 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
     if diameter and height:
         cd_normal = float(_required(row, ("Cd_Normal", "Cd"), "normal drag coefficient", "Buoy type"))
         cd_axial = float(_required(row, ("Cd_Axial",), "axial drag coefficient", "Buoy type"))
-        ca_normal = float(_required(row, ("Ca_Normal", "Cm"), "normal added-mass coefficient", "Buoy type"))
+        ca_normal = _normal_added_mass(row)
         ca_axial = float(_required(row, ("Ca_Axial",), "axial added-mass coefficient", "Buoy type"))
 
         props["Cylinders"] = [{
@@ -206,6 +206,24 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
         }]
 
     return props
+
+
+def _normal_added_mass(row: Dict[str, Any]) -> float:
+    """Normal added-mass coefficient Ca, from ``Ca_Normal`` or ``Cm``.
+
+    ``Cm`` is the inertia coefficient of the Morison equation, Cm = 1 + Ca on
+    the displaced volume, so it is not used as Ca itself (#4962).
+    """
+    ca = _cell(row, "Ca_Normal")
+    cm = _cell(row, "Cm")
+    if cm is None:
+        return float(_required(row, ("Ca_Normal", "Cm"), "normal added-mass coefficient", "Buoy type"))
+    from_cm = float(cm) - 1.0
+    if from_cm < 0:
+        raise ValueError(f"Buoy type: Cm = {cm} gives a negative added mass (Ca = Cm - 1)")
+    if ca is not None and abs(float(ca) - from_cm) > 1e-6:
+        raise ValueError(f"Buoy type: Ca_Normal = {ca} and Cm = {cm} disagree (Cm = 1 + Ca)")
+    return from_cm if ca is None else float(ca)
 
 
 def csv_row_to_vessel_type(row: Dict[str, Any]) -> Dict[str, Any]:

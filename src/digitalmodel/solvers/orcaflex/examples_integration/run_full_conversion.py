@@ -3,7 +3,7 @@
 Run full batch conversion of all OrcaFlex examples.
 
 This script converts all downloaded .dat and .sim files to YAML format,
-with automatic fallback to mock mode if OrcFxAPI is not available.
+through OrcFxAPI. Without OrcFxAPI it stops and writes nothing.
 """
 
 import logging
@@ -14,6 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from batch_converter import OrcaFlexBatchConverter
+
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import (
+    OrcFxAPIUnavailableError,
+)
 
 # Configure logging
 logging.basicConfig(
@@ -42,22 +46,19 @@ def main():
         print("Please run the downloader first to get OrcaFlex examples.")
         return 1
     
-    # Create converter (auto-detects OrcFxAPI availability)
+    # Without OrcFxAPI there is nothing to convert with; no stand-in files
     print("\nInitializing converter...")
-    converter = OrcaFlexBatchConverter(
-        input_dir=input_dir,
-        output_dir=output_dir,
-        use_mock=False,  # Will auto-fallback to mock if needed
-        validate=True,
-        max_retries=2
-    )
-    
-    # Display mode
-    if converter.api_available:
-        print("[INFO] Running in REAL mode with OrcFxAPI")
-    else:
-        print("[INFO] Running in MOCK mode (OrcFxAPI not available)")
-        print("      Mock YAML files will be created for testing purposes")
+    try:
+        converter = OrcaFlexBatchConverter(
+            input_dir=input_dir,
+            output_dir=output_dir,
+            use_mock=False,
+            validate=True,
+            max_retries=2
+        )
+    except OrcFxAPIUnavailableError as e:
+        print(f"\n[ERROR] Not converted: {e}")
+        return 1
     
     # Run batch conversion
     print("\nStarting batch conversion...")
@@ -110,18 +111,9 @@ def main():
     print("NEXT STEPS")
     print("="*70)
     
-    if converter.api_available:
-        print("1. Review converted YAML files in:")
-        print(f"   {output_dir}")
-        print("2. Check conversion report for any issues")
-        print("3. Proceed to Task 4: Build feature analyzer")
-    else:
-        print("1. Mock YAML files created for testing in:")
-        print(f"   {output_dir}")
-        print("2. To perform real conversion, install OrcFxAPI:")
-        print("   - Ensure OrcaFlex is installed")
-        print("   - Install Python API: pip install OrcFxAPI")
-        print("3. Re-run this script after OrcFxAPI is available")
+    print("1. Review converted YAML files in:")
+    print(f"   {output_dir}")
+    print("2. Check conversion report for any issues")
     
     print("="*70)
     
