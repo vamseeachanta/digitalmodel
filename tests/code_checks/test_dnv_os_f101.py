@@ -347,3 +347,29 @@ def test_propagation_check_propagates():
     res = propagation_check(net_external_pressure=10.0, diameter=_D, t=_T, f_y=_FY)
     assert res.utilisation > 1.0
     assert res.propagates is True
+
+
+# Worked case of issue #5057 (the aceengineer.com MCP candidate). Comparator
+# class: closed-form hand check, 35 x 450 x (0.0159 / 0.3239)^2.5 = 8.409 MPa.
+_MCP_D_M = 0.3239
+_MCP_T_M = 0.0159
+_MCP_FY_MPA = 450.0
+
+
+def test_propagation_pressure_mcp_worked_case():
+    ppr = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA, alpha_fab=1.0)
+    assert round(ppr, 3) == 8.409
+    assert ppr == pytest.approx(8.409032, abs=5e-7)
+
+
+def test_propagation_pressure_mcp_case_is_unit_consistent():
+    # Only t/D enters, so millimetres give the same MPa result as metres.
+    in_m = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA)
+    in_mm = propagation_pressure(323.9, 15.9, _MCP_FY_MPA)
+    assert in_mm == pytest.approx(in_m, rel=1e-12)
+
+
+def test_propagation_pressure_scales_linearly_with_alpha_fab():
+    seamless = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA, alpha_fab=1.0)
+    welded = propagation_pressure(_MCP_D_M, _MCP_T_M, _MCP_FY_MPA, alpha_fab=0.93)
+    assert welded == pytest.approx(0.93 * seamless, rel=1e-12)

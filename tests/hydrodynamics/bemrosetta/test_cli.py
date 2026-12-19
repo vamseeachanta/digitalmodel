@@ -349,8 +349,11 @@ class TestValidateCommand:
     def test_validate_causality_check(self, runner, temp_lis_file):
         """Validate command supports causality check."""
         result = runner.invoke(cli, ["validate", str(temp_lis_file), "--causality"])
+        # Review finding 3: the K-K relation is a rough indicator, reported as
+        # a warning. The 3-frequency fixture is too short to evaluate it.
         assert result.exit_code == 0
         assert "Kramers-Kronig" in result.output
+        assert "K-K indicator not evaluated" in result.output
 
     def test_validate_missing_file(self, runner, tmp_path):
         """Validate command fails for missing file."""

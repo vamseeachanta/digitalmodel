@@ -314,11 +314,32 @@ def test_explicit_inertia_tensor_origin_is_centre_of_mass(tmp_path: Path) -> Non
     assert spec.vessel.inertia.inertia_tensor_origin == "centre_of_mass"
 
 
+def _write_open_box_mesh(path: Path) -> Path:
+    """Wetted box surface (bottom + 4 sides, open at z = 0), outward normals.
+
+    The run entry points pass meshes through the blocking quality gate, which
+    refuses the two disjoint plates of ``_write_box_mesh`` (D1-08).
+    """
+    bottom = ["0 4 -2", "10 4 -2", "10 0 -2", "0 0 -2"]
+    sides = [
+        ["0 0 -2", "10 0 -2", "10 0 0", "0 0 0"],
+        ["10 0 -2", "10 4 -2", "10 4 0", "10 0 0"],
+        ["10 4 -2", "0 4 -2", "0 4 0", "10 4 0"],
+        ["0 4 -2", "0 0 -2", "0 0 0", "0 4 0"],
+    ]
+    vertices = bottom + [v for side in sides for v in side]
+    path.write_text(
+        "\n".join(["# open box mesh", "1.0 9.80665", "0 0", "5", *vertices]),
+        encoding="utf-8",
+    )
+    return path
+
+
 def test_ledger_travels_through_run_entrypoints(tmp_path: Path) -> None:
     from digitalmodel.hydrodynamics.diffraction.aqwa_runner import run_aqwa
     from digitalmodel.hydrodynamics.diffraction.orcawave_runner import run_orcawave
 
-    mesh = _write_box_mesh(tmp_path / "box.gdf")
+    mesh = _write_open_box_mesh(tmp_path / "box.gdf")
     spec, ledger = resolve(
         Outcome.SHIP_RAOS,
         ResolverInputs(mesh_file=str(mesh), water_depth=50.0),

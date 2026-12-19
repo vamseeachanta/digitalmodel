@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import csv
 import math
+import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
@@ -196,12 +197,22 @@ class MarginPolicy:
 
     @classmethod
     def from_mapping(cls, raw: Mapping[str, Any], basis: str = "") -> MarginPolicy:
-        """``{"estimated": {"weight_fraction": 0.1, "vcg_allowance_m": 0.1}, ...}``"""
+        """``{"estimated": {"weight_fraction": 0.1, "vcg_allowance_m": 0.1}, ...}``
+
+        Every status needs both keys; a missing or unknown key raises.
+        """
+        keys = {"weight_fraction", "vcg_allowance_m"}
+        for status, values in raw.items():
+            if set(values) != keys:
+                raise ValueError(
+                    f"margin for {status!r} needs exactly the keys {sorted(keys)}, "
+                    f"got {sorted(values)}"
+                )
         return cls(
             {
                 WeightStatus.parse(k): StatusMargin(
-                    float(v.get("weight_fraction", 0.0)),
-                    float(v.get("vcg_allowance_m", 0.0)),
+                    float(v["weight_fraction"]),
+                    float(v["vcg_allowance_m"]),
                 )
                 for k, v in raw.items()
             },
@@ -572,10 +583,27 @@ def compare_lightship(
 # -- export to a loading condition -----------------------------------------------
 
 
+#: Off-centre lightship [m] above which the dropped TCG is reported.
+TCG_WARNING_M = 1e-3
+
+
 def lightship_items(
     result: Rollup, *, by_group: bool = False, name: str = "lightship"
 ) -> list[WeightItem]:
-    """Margined lightship as stability-screen weight items (TCG dropped)."""
+    """Margined lightship as stability-screen weight items.
+
+    ``WeightItem`` has no transverse position, so the TCG is dropped. A
+    UserWarning gives its value when the lightship is off the centreline by
+    more than 1 mm.
+    """
+    tcg_m = result.total.tcg_m
+    if abs(tcg_m) > TCG_WARNING_M:
+        warnings.warn(
+            f"lightship TCG {tcg_m:.3f} m is not carried into the loading "
+            "condition; the stability screen treats the ship as upright",
+            UserWarning,
+            stacklevel=2,
+        )
     if not by_group:
         t = result.total
         return [WeightItem(name, t.margined_t, t.vcg_m, t.lcg_m, contents="solid")]
@@ -665,7 +693,9 @@ ROLLUP_COLUMNS = (
     "tcg_m",
 )
 
-_REQUIRED = ("item_id", "group_code", "mass_t", "vcg_m", "lcg_m")
+# NB-10: tcg_m is required like vcg_m/lcg_m; a blank TCG is not placed on the
+# centreline, which would understate the transverse (list) moment.
+_REQUIRED = ("item_id", "group_code", "mass_t", "vcg_m", "lcg_m", "tcg_m")
 _TRUE = {"1", "true", "yes", "y"}
 _FALSE = {"", "0", "false", "no", "n"}
 
