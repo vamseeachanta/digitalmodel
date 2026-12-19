@@ -124,6 +124,10 @@ class RigRiserInterfaceRow:
     n_tensioners: Optional[float]
     tensioner_type: str
     tensioner_capacity_kips: Optional[float]
+    #: Meaning of ``tensioner_capacity_kips`` (#4866): ``per_unit`` (one
+    #: tensioner or line), ``system`` (whole-system rating), ``unconfirmed``
+    #: (sources disagree or are silent) or empty when no capacity is held.
+    tensioner_capacity_basis: str
     tensioner_stroke_ft: Optional[float]
     tj_stroke_ft: Optional[float]
     n_tension_wires: Optional[float]
@@ -168,6 +172,28 @@ _TABLE_SPECS = {
 }
 
 
+#: Allowed ``tensioner_capacity_basis`` values (#4866).
+CAPACITY_BASES = ("per_unit", "system", "unconfirmed")
+
+
+def _check_capacity_basis(record: dict, *, table: str) -> None:
+    """A held tensioner capacity must state its basis; a basis needs a capacity."""
+    basis = record["tensioner_capacity_basis"]
+    held = record["tensioner_capacity_kips"] is not None
+    if basis and basis not in CAPACITY_BASES:
+        raise RiserDatabaseError(
+            table=table,
+            reason=f"{record['rig_ref']!r}: tensioner_capacity_basis {basis!r} "
+            f"not in {CAPACITY_BASES}",
+        )
+    if held != bool(basis):
+        raise RiserDatabaseError(
+            table=table,
+            reason=f"{record['rig_ref']!r}: tensioner_capacity_kips and "
+            "tensioner_capacity_basis must be given together",
+        )
+
+
 def _read_bounded(path: Path, *, table: str) -> bytes:
     if not path.is_file():
         raise RiserDatabaseError(table=table, reason=f"missing file: {path.name}")
@@ -206,6 +232,8 @@ def _load_table(root: Path, table: str, expected_sha256: str) -> dict[str, objec
                 record[column] = _opt_float(
                     record[column], table=table, column=column
                 )
+        if table == "rig_riser_interface":
+            _check_capacity_basis(record, table=table)
         row = row_type(**record)
         key = getattr(row, key_column)
         if key in rows:
