@@ -67,6 +67,7 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | Report | Contents |
 |---|---|
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
+| [Mooring analysis module: grounded catenary and line-strength screen](reports/modules/mooring_analysis/index.html) | Grounded catenary hand derivation, stiffness cross-checks, scalar line-strength screen, CLI catalog fix and `NOT_EVALUATED` standards limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
 | [Passing-ship force calculator module analysis](reports/modules/passing_ship/index.html) | Public API inventory, closed-form abeam sway check, Wang (1975) scaling finding, review fixes and `NOT_EVALUATED` finite-depth and validation limits |
 | [Well tubulars module analysis](reports/modules/well_tubulars/index.html) | Public `well/tubulars` API inventory, synthetic 5.5 in P110 production-casing checks against hand arithmetic, open findings F1 (triaxial load case) and F2 (VME envelope roots) and `NOT_EVALUATED` limits |
