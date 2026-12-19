@@ -187,6 +187,11 @@ class RBIScreeningResult:
     # unresolved gaps; the interval is then an RBI estimate only.
     scheduling_status: str = "SCHEDULED"
     withheld_reasons: list[str] = field(default_factory=list)
+    # #3279 A37: POF_BASIS_TREND_DEMONSTRATED when a corrosion rate was
+    # supplied, POF_BASIS_PROVISIONAL_TREND_UNKNOWN when it was omitted (the
+    # category then carries no trend contribution); None when constructed
+    # directly without a basis.
+    pof_basis: Optional[str] = None
 
     def to_dict(self) -> dict:
         out = asdict(self)
@@ -217,6 +222,23 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
     return cat, "ABCDE"[cat - 1]
 
 
+POF_BASIS_TREND_DEMONSTRATED = "TREND_DEMONSTRATED"
+POF_BASIS_PROVISIONAL_TREND_UNKNOWN = "PROVISIONAL_TREND_UNKNOWN"
+
+
+def pof_basis(subscores: Mapping[str, Optional[int]]) -> str:
+    """Basis of a :func:`pof_category` result (#3279 A37).
+
+    ``POF_BASIS_PROVISIONAL_TREND_UNKNOWN`` when the corrosion trend was not
+    evaluated (``corrosion_trend_bump`` is None): the category then omits the
+    trend contribution and is provisional, not equal to a demonstrated
+    below-threshold rate. ``POF_BASIS_TREND_DEMONSTRATED`` otherwise.
+    """
+    if subscores.get("corrosion_trend_bump") is None:
+        return POF_BASIS_PROVISIONAL_TREND_UNKNOWN
+    return POF_BASIS_TREND_DEMONSTRATED
+
+
 def pof_category(
     *,
     rsf: Optional[float] = None,
@@ -232,6 +254,9 @@ def pof_category(
     the strength-margin or remaining-life inputs is required. An omitted
     corrosion rate records ``corrosion_trend_bump=None`` (trend unknown, no
     bump applied); a NaN, infinite or negative rate raises ValueError.
+    The category is then provisional: :func:`pof_basis` of ``subscores``
+    returns ``POF_BASIS_PROVISIONAL_TREND_UNKNOWN`` and
+    :func:`screen_component` carries it as ``pof_basis`` (#3279 A37).
     """
     subscores: dict[str, Optional[int]] = {
         "rsf_margin": None,
@@ -350,6 +375,7 @@ def screen_component(
         corrosion_rate_mm_yr=corrosion_rate_mm_yr,
         params=params,
     )
+    basis_of_pof = pof_basis(subscores)
     cof, cof_class = cof_category(consequence_class)
     score, band = risk_band(pof, cof, params)
     interval, governing = recommend_interval(band, plan, params)
@@ -376,7 +402,12 @@ def screen_component(
             "remaining_life_yr": remaining_life,
         },
         inspection_plan=plan,
-        basis=params.basis_notes(),
+        basis=params.basis_notes() + (
+            ["PoF category provisional: corrosion rate not supplied, corrosion "
+             "trend unknown and not included in the category"]
+            if basis_of_pof == POF_BASIS_PROVISIONAL_TREND_UNKNOWN else []
+        ),
+        pof_basis=basis_of_pof,
     )
 
 

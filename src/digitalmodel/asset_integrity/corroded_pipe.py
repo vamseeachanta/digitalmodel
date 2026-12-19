@@ -39,6 +39,7 @@ from digitalmodel.asset_integrity.applicability import (
     B31G_RELATIVE_DEPTH_FLAG,
     Applicability,
     check_upper_limit,
+    merge,
 )
 from digitalmodel.codes import ASME_B31G
 from digitalmodel.materials import legacy_smys_psi_dict
@@ -308,30 +309,78 @@ def rstreng_effective_area(
     )
 
 
+def allowable_flaw_length_checked(
+    D: float, t: float, d: float, smys_psi: float, design_pressure_psi: float,
+    *, method: str = "modified", safety_factor: float = _DEFAULT_SAFETY_FACTOR,
+    max_length_in: float = 1000.0,
+) -> dict:
+    """:func:`allowable_flaw_length` with its status and applicability record.
+
+    Returns:
+        dict with ``length_in`` (float, or ``None`` when not evaluated),
+        ``status`` (``"EVALUATED"`` or ``"NOT_EVALUATED_OUTSIDE_APPLICABILITY"``)
+        and ``applicability`` (the merged :class:`Applicability` of every
+        evaluated length) -- the cell pattern of
+        :func:`~digitalmodel.asset_integrity.ffs_acceptance_curves.pipe_acceptance_curve`
+        (#3279 A48).
+
+    Raises:
+        ValueError: ``design_pressure_psi`` or ``max_length_in`` is not finite
+            and positive, or the geometry/strength inputs are invalid.
+    """
+    if not _is_finite_number(design_pressure_psi) or design_pressure_psi <= 0:
+        raise ValueError(
+            f"design_pressure_psi={design_pressure_psi!r} must be finite and > 0; "
+            "a missing demand is not a zero demand.")
+    if not _is_finite_number(max_length_in) or max_length_in <= 0:
+        raise ValueError(f"max_length_in={max_length_in!r} must be finite and > 0.")
+    fn = modified_b31g if method.lower().startswith("mod") else b31g_original
+    records = []
+
+    def safe(L: float) -> float:
+        r = fn(D, t, d, L, smys_psi, safety_factor=safety_factor)
+        records.append(r.applicability)
+        return r.safe_pressure_psi
+
+    # Acceptable at L=0; find the length where safe pressure drops to design.
+    lo, hi = 1.0e-6, max_length_in
+    if safe(hi) >= design_pressure_psi:
+        length = max_length_in
+    else:
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if safe(mid) >= design_pressure_psi:
+                lo = mid
+            else:
+                hi = mid
+        length = lo
+    applicability = merge(*records)
+    if not applicability.ok:
+        return {"length_in": None, "status": "NOT_EVALUATED_OUTSIDE_APPLICABILITY",
+                "applicability": applicability}
+    return {"length_in": length, "status": "EVALUATED",
+            "applicability": applicability}
+
+
 def allowable_flaw_length(
     D: float, t: float, d: float, smys_psi: float, design_pressure_psi: float,
     *, method: str = "modified", safety_factor: float = _DEFAULT_SAFETY_FACTOR,
     max_length_in: float = 1000.0,
-) -> float:
+) -> Optional[float]:
     """Maximum axial flaw length (in) acceptable at the design pressure.
 
     Reconstructs the ASME B31G "allowable defect length" relationship by
     bisecting the failure-pressure curve for the chosen method.
+
+    Returns ``None`` (not evaluated) when the flaw depth is outside the
+    method's applicability range, never an extrapolated positive length; use
+    :func:`allowable_flaw_length_checked` for the status and flags
+    (#3279 A48). ``design_pressure_psi`` must be finite and positive.
     """
-    fn = modified_b31g if method.lower().startswith("mod") else b31g_original
-    # Acceptable at L=0; find the length where safe pressure drops to design.
-    lo, hi = 1.0e-6, max_length_in
-    if fn(D, t, d, hi, smys_psi, safety_factor=safety_factor).safe_pressure_psi \
-            >= design_pressure_psi:
-        return max_length_in
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        safe = fn(D, t, d, mid, smys_psi, safety_factor=safety_factor).safe_pressure_psi
-        if safe >= design_pressure_psi:
-            lo = mid
-        else:
-            hi = mid
-    return lo
+    return allowable_flaw_length_checked(
+        D, t, d, smys_psi, design_pressure_psi, method=method,
+        safety_factor=safety_factor, max_length_in=max_length_in,
+    )["length_in"]
 
 
 def b31g_original_allowable_length(D: float, t: float, d: float) -> float:

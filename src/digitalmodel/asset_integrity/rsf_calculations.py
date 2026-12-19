@@ -38,7 +38,17 @@ def calculate_rsf(
 
     Returns:
         dict with rsf, ffs_acceptable, mawp_ratio, metal_loss_fraction.
+        ``ffs_acceptable`` requires both ``rsf >= RSF_ALLOWABLE`` and
+        ``t_measured >= t_required`` (issue #3279, A52).
+
+    Raises:
+        ValueError: A thickness is non-finite, ``t_nominal`` or
+            ``t_required`` is not positive, or ``t_measured`` is negative.
     """
+    for name, value in (("t_measured", t_measured), ("t_required", t_required),
+                        ("t_nominal", t_nominal)):
+        if not _is_finite(value):
+            raise ValueError(f"{name} must be a finite number")
     if t_nominal <= 0:
         raise ValueError("t_nominal must be positive")
     if t_required <= 0:
@@ -49,10 +59,12 @@ def calculate_rsf(
     # RSF: ratio of actual to nominal thickness (Level 1 conservative)
     rsf = t_measured / t_nominal
     # Refined RSF for MAWP comparison
-    rsf_refined = t_measured / t_required if t_required > 0 else 0.0
-    ffs_acceptable = rsf >= RSF_ALLOWABLE
+    rsf_refined = t_measured / t_required
+    # The nominal-wall ratio alone cannot establish acceptance: a measured
+    # wall below the required wall fails irrespective of rsf (#3279, A52).
+    ffs_acceptable = rsf >= RSF_ALLOWABLE and t_measured >= t_required
     # MAWP scales linearly with remaining thickness
-    mawp_ratio = t_measured / t_required if t_required > 0 else 0.0
+    mawp_ratio = t_measured / t_required
     metal_loss_fraction = (t_nominal - t_measured) / t_nominal
 
     return {
