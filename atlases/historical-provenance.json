@@ -6768,6 +6768,136 @@
         "atlases/rao_tabulation/3f7b778ae580/surrogate.json": "809d2c8b6a192ab82a229e7add767294419614552e400a471d07270f99da4c9c",
         "atlases/rao_tabulation/3f7b778ae580/validation.json": "dec6a3c140e143577de33746583d9c162dfbf7b9c7d91e51b787be31acbaae37"
       }
+    },
+    {
+      "manifest": "atlases/mudmat_bearing_capacity/42698e70eef0/manifest.yaml",
+      "workflow_id": "mudmat-bearing-capacity",
+      "recorded_code_version": "eec85a10c",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "42698e70eef0c5ff1e3e1993d55cd49e1549f978318cce8607c64436f87ab5f8",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "vertical_load_kN",
+              "scale": "linear",
+              "grid": [
+                1500,
+                2000,
+                2500,
+                3000,
+                3500
+              ]
+            },
+            {
+              "name": "undrained_shear_strength_kpa",
+              "scale": "linear",
+              "grid": [
+                12,
+                16,
+                20,
+                24,
+                28
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-C212",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/mudmat-bearing-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/mudmat.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
+        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
+        "src/digitalmodel/geotechnical/mudmat.py": "c35a331b52ca04fd66ae440e4b6cf42834c7a8c0d371981431d1afc241c5d7c6"
+      },
+      "artifacts": {
+        "atlases/mudmat_bearing_capacity/42698e70eef0/manifest.yaml": "44398d0c77ff6debb986a83bff1c7690fcb794d4b8336164ff26dd7d744061b7",
+        "atlases/mudmat_bearing_capacity/42698e70eef0/grid.parquet": "017dc2fef297f01d11f8dfe192a479fdc05894796a139542ed1a51890943e54a",
+        "atlases/mudmat_bearing_capacity/42698e70eef0/surrogate.json": "d493364aee7d364681f5c1f7380a87f8e41a86819e511f7fae2dc836c0598143",
+        "atlases/mudmat_bearing_capacity/42698e70eef0/validation.json": "302d4cd67a2263f1939a4d40d0968cd74e49808f4e9d0e3349192a0d3670d441"
+      }
+    },
+    {
+      "manifest": "atlases/weather_window/c8b96ca35858/manifest.yaml",
+      "workflow_id": "weather-window",
+      "recorded_code_version": "eec85a10c",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "c8b96ca3585881904ee61e9a1f1de98b9d09d6d4c0435ec1f1b8e26ea1f8122c",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "operability_pct",
+          "axes": [
+            {
+              "name": "hs_limit_m",
+              "scale": "linear",
+              "grid": [
+                2.0,
+                2.5,
+                3.0,
+                3.5,
+                4.0
+              ]
+            },
+            {
+              "name": "required_window_hours",
+              "scale": "linear",
+              "grid": [
+                12,
+                24,
+                36,
+                48,
+                72
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-OS-H101",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-H103",
+            "edition": "2014-04"
+          }
+        ],
+        "input": "examples/workflows/weather-window/input.yml",
+        "response_sources": [
+          "src/digitalmodel/orcaflex/weather_window.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
+        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "examples/workflows/weather-window/input.yml": "1ccdca559401cdf7c3d373bb8e8a53819511f19468dc8d6ec002fad82bccb2a7",
+        "src/digitalmodel/orcaflex/weather_window.py": "c95a0f596fe5d2bdca6141c7248ee8dec2979e32d97d354f18b54a30cc0bc73d"
+      },
+      "artifacts": {
+        "atlases/weather_window/c8b96ca35858/manifest.yaml": "031fcf6d3d0ba519cc47a565dbc00465d5a66b1e17dc77c94393638bcb882023",
+        "atlases/weather_window/c8b96ca35858/grid.parquet": "073aea57617011fcd7c770e6e083850ded58a1edf9e9fc51fe9f3452607be28e",
+        "atlases/weather_window/c8b96ca35858/surrogate.json": "861a63fb33b55cd5f312066419a77c8cec8a77f57aeb16bbc7b3bd53e5ab4f6d",
+        "atlases/weather_window/c8b96ca35858/validation.json": "fe81eebd9a5a72a1a03bf0c779c62f3b9f17591102a14bf9cf956937d0e2bb4b"
+      }
     }
   ]
 }

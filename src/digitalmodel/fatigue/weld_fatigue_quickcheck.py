@@ -58,6 +58,7 @@ from typing import Sequence
 
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
 from .damage import miner_damage, thickness_correction
@@ -216,7 +217,7 @@ def weld_fatigue_quickcheck(
         life_factor = allowable_damage / total_damage
     else:
         life_factor = float("inf")
-    pass_fail = "PASS" if total_damage <= allowable_damage else "FAIL"
+    pass_fail = "PASS" if within_limit(total_damage, allowable_damage) else "FAIL"
 
     bins = block.copy()
     bins.insert(0, "nominal_stress_range", nominal)

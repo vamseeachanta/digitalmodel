@@ -129,7 +129,7 @@ class DnvStF101Strategy:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = factors.gamma_sc
+        gamma_sc = factors.gamma_sc_containment
         gamma_m = factors.gamma_m
         gamma_inc = factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)

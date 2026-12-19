@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     _MANUFACTURING_FACTORS,
     _RHO_SW,
@@ -204,7 +205,7 @@ def slay_bending_check(
         result[f"{region}_utilization"] = utilization
     return {
         # A strain exactly at the limit passes; the tolerance covers rounding only.
-        "pass": worst <= 1.0 or math.isclose(worst, 1.0, rel_tol=1e-9),
+        "pass": within_limit(worst, 1.0),
         "utilization": worst,
         **result,
     }

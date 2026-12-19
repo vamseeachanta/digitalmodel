@@ -31,6 +31,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 def window_lengths_hours(
     hs_timeseries: list[float], hs_limit: float, time_step_hours: float
@@ -39,7 +41,7 @@ def window_lengths_hours(
     windows: list[float] = []
     run = 0
     for hs in hs_timeseries:
-        if hs <= hs_limit:
+        if within_limit(hs, hs_limit):
             run += 1
         else:
             if run > 0:
@@ -70,7 +72,7 @@ def window_workability(
     A window is usable when its unrounded duration is at least
     ``required_duration_hours``.
     """
-    usable = [hours for hours in windows if hours >= required_duration_hours]
+    usable = [hours for hours in windows if within_limit(required_duration_hours, hours)]
     return len(usable), 100.0 * sum(usable) / record_hours
 
 
@@ -113,7 +115,8 @@ def assess_weather_window(
     calm_pct = calm_hours_pct(windows, total_hours)
     has_window = num_viable > 0
     workability_ok = (
-        required_workability_pct is None or workability_pct >= required_workability_pct
+        required_workability_pct is None
+        or within_limit(required_workability_pct, workability_pct)
     )
     status = "pass" if has_window and workability_ok else "fail"
 

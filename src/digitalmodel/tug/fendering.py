@@ -16,6 +16,8 @@ References:
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class AssistedVessel:
@@ -156,5 +158,5 @@ def berthing_energy(
         berthing_energy_kj=energy_kj,
         fender_rated_energy_kj=fender_rated_energy_kj,
         utilisation=utilisation,
-        adequate=utilisation <= 1.0,
+        adequate=within_limit(utilisation, 1.0),
     )
