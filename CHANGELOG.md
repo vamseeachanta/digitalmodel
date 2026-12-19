@@ -34,6 +34,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
   pinned in `tests/orcawave/test_wave_spectrum.py`.
 
+- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
+  infinite and out-of-range values with a message that names the field.
+  Previously a NaN fluid temperature selected the > 120 °C column, and
+  `field_joint_length_m` without a joint count was ignored.
+  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
+  Appendix A3 case is pinned for the 2010 and 2019 editions.
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a
