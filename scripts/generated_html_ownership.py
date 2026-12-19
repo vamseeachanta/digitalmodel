@@ -68,6 +68,15 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
         "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
         "byte reproduction, digest bindings and independent hand integrals"
+    "scripts/reports/build_bemrosetta_module_report.py": (
+        "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
+        "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "
+        "byte reproduction, digest bindings and independent values"
+    ),
+    "scripts/reports/build_well_tubulars_module_report.py": (
+        "renders the well-tubulars analysis under docs/reports/modules/well_tubulars, "
+        "not docs/api; tests/reporting/test_well_tubulars_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_vessel_seakeeping_module_report.py": (
         "renders the seakeeping analysis under docs/reports, not docs/api; "
