@@ -1,13 +1,14 @@
 # Fleet-wide brute-force riser run, December 2026
 
+Revision 2, 19 December 2026. The whole run was repeated after four corrections to the tools. Drillship tensioner passes are withdrawn, the moonpool check no longer uses vessel offset, the drift-off screen uses a lower wave-drift force, and the VIV screen states its S-N curve.
+
 ## Answer
 
 The run covered {{cases}} cases and made {{runs}} tool runs in {{wall}} s. The closed-form tools do their arithmetic correctly: every closed-form comparator agrees within 0.1 %, and no run ended in an unexpected error ({{exceptions}} exceptions). The weak points are modelling choices and missing inputs:
 
 - **Lower flex-joint angle is understated.** The static tool uses one constant tension. With tension varying along the riser, the angle is {{angle_ratio_bare_min}} to {{angle_ratio_bare_max}} times larger on bare joints. Of the {{static_pass}} cases that pass the 2° mean limit, {{static_pass_lost}} exceed it with varying tension.
-- **The moonpool check is wrong.** It compares vessel offset from the well with the moonpool size, although the riser top moves with the vessel. It is the only failed limit in {{moonpool_only}} cases.
-- **The wave-drift force is 8 times the full-reflection bound** in the drift-off screen.
-- **The drillship tensioner row reads as 57,600 kips**, so no drillship case can fail on tension.
+- **No drillship has a tensioner verdict.** The sources do not settle whether the 3,600 kips in the drillship row is per unit or for the whole system, so all {{drillship_stopped}} drillship cases stop. Revision 1 passed them by reading it as per unit.
+- **Moonpool clearance is not evaluated.** The check now needs the drop from the upper flex joint to the hull bottom, which the public rig table does not give. {{moonpool_cases}} cases have a moonpool size and {{moonpool_checked}} are checked. A pass of the operating envelope does not cover the moonpool.
 - **Foam drag is missing from the operating envelope.** The tool puts current on the 21 in pipe, not the 49 in foam. Of {{foam_pass_tool}} foamed cases inside its angle limit, {{foam_pass_lost}} exceed it with drag on the foam.
 - **The VIV screen escalates in all {{viv_escalated}} of {{viv_ran}} runs** and never clears or fails a riser.
 
@@ -81,7 +82,7 @@ Touchdown fatigue ran on {{fatigue_ran}} cases and failed {{fatigue_fail}}, with
 
 {{workover_table}}
 
-Table 5. Generic 8.625 in open-water riser. Tension ratio is top tension over weight in water. The rise time assumes that tension is held after release. The tensioner-rating result carries the drillship row error described above.
+Table 5. Generic 8.625 in open-water riser. Tension ratio is top tension over weight in water. The rise time assumes that tension is held after release. The tensioner-rating result stops for the drillship class, as described above.
 
 ## Spot checks
 
@@ -89,7 +90,7 @@ Table 5. Generic 8.625 in open-water riser. Tension ratio is top tension over we
 
 Table 6. Relative difference from an independent calculation: five spot cases per tool, and every distinct input. The comparator for modal and open-water periods is a string estimate that leaves out bending and end fixity, so a difference is expected. For `viv_screening` the value is the difference in the number of locked-in modes. The cases are listed in `data/riser_fleet_study/spot-checks.csv`. Drift-off, operability-atlas and lookup rows without a comparator are not included.
 
-A zero difference shows that the code evaluates its formula correctly. It does not show that the formula suits the case; the angle, moonpool and wave-drift findings all come from tools with zero difference.
+A zero difference shows that the code evaluates its formula correctly. It does not show that the formula suits the case; the angle finding comes from a tool with zero difference.
 
 ## Why cases could not run
 
@@ -104,10 +105,10 @@ Ranked by effect on a verdict, then by cases affected.
 | Rank | Failure | Cases affected | Issue |
 |---|---|---|---|
 | 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | {{static_pass_lost}} of {{static_pass}} passes would change; {{angle_over_10}} above 10° | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860) |
-| 2 | Moonpool check uses vessel offset from the well | governs {{moonpool_governs}} of {{moonpool_cases}} cases with moonpool data | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862) |
-| 3 | Drillship tensioner row read as capacity per unit | {{drillship_fail_total}} of {{drillship_cases}} drillship cases wrongly pass if the row is a total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
+| 2 | Moonpool clearance has no input for the flex-joint height above the hull bottom | {{moonpool_cases}} cases with moonpool data, not evaluated | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862), check corrected |
+| 3 | Basis of the drillship tensioner row not confirmed | {{drillship_stopped}} drillship cases without a verdict; {{drillship_fail_total}} exceed capacity if the row is a system total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
 | 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |
-| 5 | Wave-drift force 8 times the full-reflection bound | {{drift_ran}} drift-off runs; {{drift_flip}} verdicts | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
+| 5 | Wave-drift force was 8 times the full-reflection bound | corrected; {{drift_fail}} of {{drift_ran}} drift-off runs still fail | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
 | 6 | VIV screen never reaches a verdict | all {{viv_ran}} runs | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868) |
 | 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | [#4870](https://github.com/vamseeachanta/digitalmodel/issues/4870) |
 | 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | [#4872](https://github.com/vamseeachanta/digitalmodel/issues/4872) |
@@ -118,9 +119,9 @@ Table 8. Ranked failures. Numbers are counts of cases, not of distinct inputs.
 
 ## Further checks on the tools
 
-- **Operability atlas.** Where its depth matches, its verdict differs from a direct envelope run in {{atlas_pass_envelope_fail}} cases that pass in the atlas only and {{atlas_fail_envelope_pass}} that pass in the direct run only. Part of the difference is the moonpool check, which the atlas leaves out; the rest is the atlas's fixed tension, {{atlas_tension_min}} to {{atlas_tension_max}} times the tension each case needs, and its pipe-only drag.
-- **Drift-off.** The watch circle is zero in {{drift_zero_circle}} of {{drift_ran}} runs, because the current alone exceeds the angle limit. With the wave-drift bound in place of the tool's force, {{drift_flip}} failed cases would have more than 60 s.
-- **Tensioners.** With 3,600 kips read as a system total, {{drillship_fail_total}} of {{drillship_cases}} drillship cases exceed capacity instead of {{drillship_fail}}.
+- **Operability atlas.** Where its depth matches, its verdict differs from a direct envelope run in {{atlas_pass_envelope_fail}} cases that pass in the atlas only and {{atlas_fail_envelope_pass}} that pass in the direct run only. The difference is the atlas's fixed tension, {{atlas_tension_min}} to {{atlas_tension_max}} times the tension each case needs, and its pipe-only drag.
+- **Drift-off.** The watch circle is zero in {{drift_zero_circle}} of {{drift_ran}} runs, because the current alone exceeds the angle limit. The wave-drift force is now the full-reflection bound, ρgHs²/16 per metre of beam.
+- **Tensioners.** With 3,600 kips read as a system total, {{drillship_fail_total}} of {{drillship_cases}} drillship cases would exceed capacity. No verdict is given until the basis is confirmed.
 
 ## Reproduce
 

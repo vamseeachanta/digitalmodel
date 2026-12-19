@@ -59,3 +59,13 @@ def safe_load(stream: str | bytes | IO) -> Any:
     if text is not stream:
         stream.seek(start)  # keeps the file name in the error message
     return yaml.safe_load(stream)
+
+
+def safe_load_all(text: str | bytes) -> list[Any]:
+    """Return ``list(yaml.safe_load_all(text))``, or raise what it raises."""
+    if _uses_libyaml(text):
+        try:
+            return list(yaml.load_all(text, Loader=_C_LOADER))  # nosec B506 - CSafeLoader
+        except yaml.YAMLError:
+            pass  # the Python parser decides, with its own message
+    return list(yaml.safe_load_all(text))
