@@ -38,6 +38,9 @@ B31G_RELATIVE_DEPTH_FLAG = "B31G_DT_GT_0.80"
 DNV_F101_RELATIVE_DEPTH_FLAG = "DNV_F101_DT_GT_0.85"
 """DNV-RP-F101 single-defect capacity: relative depth d/t exceeds 0.85."""
 
+DNV_F101_GRADE_FLAG = "DNV_F101_SMTS_GT_X80"
+"""DNV-RP-F101 (October 2010) Sec. 1.8: line pipe grade above X80."""
+
 DNV_F101_SIZING_STD_FLAG = "DNV_F101_STD_GT_0.16"
 """DNV-RP-F101 Part-A PSF: sizing StD[d/t] beyond the 0.16 calibration range."""
 
@@ -199,6 +202,7 @@ __all__ = [
     "APPLICABILITY_UNFLAGGED_INVALID_FLAG",
     "Applicability",
     "B31G_RELATIVE_DEPTH_FLAG",
+    "DNV_F101_GRADE_FLAG",
     "DNV_F101_RELATIVE_DEPTH_FLAG",
     "DNV_F101_SIZING_STD_FLAG",
     "check_upper_limit",
