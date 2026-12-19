@@ -17,6 +17,11 @@ from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculatio
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
 
+# The module works in inches and pounds-force. 1 lbf = 4.4482216152605 N and
+# 1 in = 0.0254 m, both exact.
+LBF_PER_IN_TO_N_PER_M = 4.4482216152605 / 0.0254
+_DOWNLOAD_UNITS = {"N/m": 1.0, "lbf/in": LBF_PER_IN_TO_N_PER_M}
+
 
 class UpheavalBuckling:
     def __init__(self):
@@ -87,9 +92,9 @@ class UpheavalBuckling:
 
         available_download = trench_and_rock_burial_model["burial_rock_weight"][
             "pipe_seabed"
-        ]
+        ] * LBF_PER_IN_TO_N_PER_M
         required_download, download_margin, cover_check = self.get_cover_check(
-            available_download, cfg["pipeline"].get("required_download_N_m")
+            available_download, self.get_required_download(cfg["pipeline"])
         )
         cfg["pipeline"]["upheaval_buckling"] = {
             "force_in_pipeline_section": force_in_pipeline_section,
@@ -104,8 +109,49 @@ class UpheavalBuckling:
 
         return df
 
+    def get_required_download(self, pipeline_cfg):
+        """Required download in N/m from ``pipeline.required_download``, or None.
+
+        The input is ``{value: ..., unit: N/m}`` or ``unit: lbf/in``. The former
+        key ``required_download_N_m`` was compared in lbf/in, so its number has
+        no certain unit. It is refused: read as N/m, an old lbf/in demand would
+        be 175 times too small and a failing cover would pass.
+        """
+        if "required_download_N_m" in pipeline_cfg:
+            raise ValueError(
+                "pipeline.required_download_N_m is no longer read: it was compared "
+                "in lbf/in despite its name. Give pipeline.required_download with "
+                "a value and a unit (N/m or lbf/in; 1 lbf/in = 175.13 N/m)"
+            )
+        demand = pipeline_cfg.get("required_download")
+        if demand is None:
+            return None
+        if not isinstance(demand, dict) or set(demand) != {"value", "unit"}:
+            raise ValueError(
+                "pipeline.required_download must hold a value and a unit, "
+                "for example {value: 5000, unit: N/m}"
+            )
+        unit = demand["unit"]
+        if unit not in _DOWNLOAD_UNITS:
+            raise ValueError(
+                f"pipeline.required_download.unit {unit!r} is not supported; "
+                f"use one of {list(_DOWNLOAD_UNITS)}"
+            )
+        value = demand["value"]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                "pipeline.required_download.value must be a positive number; "
+                "leave required_download out if the demand has not been calculated"
+            )
+        return value * _DOWNLOAD_UNITS[unit]
+
     def get_cover_check(self, available_download, required_download):
-        """Compare the available download with the demand the caller supplies.
+        """Compare the available download with the demand, both in N/m.
 
         The demand is not calculated here. DNV-RP-F110 (October 2007) Sec. 8.3
         derives it from the pipe configuration with the uplift resistance factor
@@ -114,17 +160,7 @@ class UpheavalBuckling:
         unfactored.
         """
         if required_download is None:
-            return None, None, "Not evaluated: required_download_N_m not given"
-        if (
-            isinstance(required_download, bool)
-            or not isinstance(required_download, (int, float))
-            or not math.isfinite(required_download)
-            or required_download <= 0
-        ):
-            raise ValueError(
-                "pipeline.required_download_N_m must be a positive number; "
-                "leave it out if the demand has not been calculated"
-            )
+            return None, None, "Not evaluated: required_download not given"
         margin = available_download - required_download
         return required_download, margin, "Pass" if margin >= 0 else "Fail"
 
