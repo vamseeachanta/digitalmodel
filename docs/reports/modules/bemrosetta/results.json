@@ -1,0 +1,117 @@
+{
+  "box_hand_area_m2": 20.0,
+  "damping_definiteness": {
+    "damping_surge_sway_block": [
+      [
+        1.0,
+        2.0
+      ],
+      [
+        2.0,
+        1.0
+      ]
+    ],
+    "errors": [],
+    "min_eigenvalue": -1.0,
+    "valid": true
+  },
+  "gdf_symmetry": [
+    {
+      "flags": "1 0",
+      "mirror_planes": "x = 0",
+      "reader_label": "xz"
+    },
+    {
+      "flags": "0 1",
+      "mirror_planes": "y = 0",
+      "reader_label": "yz"
+    },
+    {
+      "flags": "1 1",
+      "mirror_planes": "x = 0 and y = 0",
+      "reader_label": "xy"
+    }
+  ],
+  "inputs": {
+    "box": {
+      "beam_m": 2.0,
+      "draft_m": 1.0,
+      "length_m": 4.0
+    },
+    "kk_pair": {
+      "a_per_s": 0.3,
+      "b_rad_s": 0.6,
+      "c": 0.5
+    },
+    "kk_tolerance": 0.1,
+    "validator_diagonal": [
+      2000000.0,
+      1000000.0,
+      null,
+      1000000000.0,
+      2000000000.0,
+      1000000000.0
+    ],
+    "validator_tolerance": 0.01
+  },
+  "kramers_kronig": [
+    {
+      "docstring_value": 0.007,
+      "exceeds_tolerance": false,
+      "indicator": 0.00721633044853,
+      "n": 100,
+      "w_max": 5.0,
+      "w_min": 0.05
+    },
+    {
+      "docstring_value": 0.15,
+      "exceeds_tolerance": true,
+      "indicator": 0.153305308296,
+      "n": 13,
+      "w_max": 1.5,
+      "w_min": 0.3
+    }
+  ],
+  "mesh": [
+    {
+      "aspect_ratio_max": 4.0,
+      "consistent_normals": true,
+      "n_panels": 5,
+      "n_vertices": 8,
+      "quality_score": 100.0,
+      "rewritten_area_m2": 20.0,
+      "total_area_m2": 20.0,
+      "warnings": [],
+      "winding": "outward"
+    },
+    {
+      "aspect_ratio_max": 4.0,
+      "consistent_normals": false,
+      "n_panels": 5,
+      "n_vertices": 8,
+      "quality_score": 80.0,
+      "rewritten_area_m2": 20.0,
+      "total_area_m2": 20.0,
+      "warnings": [
+        "Inconsistent panel normals detected"
+      ],
+      "winding": "inward sides"
+    }
+  ],
+  "validator_tolerance": [
+    {
+      "errors": [],
+      "heave_added_mass_kg": -15000.0,
+      "threshold_kg": 20000.0,
+      "valid": true
+    },
+    {
+      "errors": [
+        "Negative added mass diagonal at freq=0.500"
+      ],
+      "heave_added_mass_kg": -25000.0,
+      "threshold_kg": 20000.0,
+      "valid": false
+    }
+  ]
+}
