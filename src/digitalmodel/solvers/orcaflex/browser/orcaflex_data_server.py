@@ -45,6 +45,46 @@ def _resolve_subfolder(subfolder):
     return candidate
 
 
+def _files_for_request(files, args):
+    """Files whose names agree with every request argument, and the arguments
+    that the file names do not state.
+
+    #4957: the best partial match used to be returned, so a file for another
+    tide or heading could be shown as the requested case.
+    """
+    def token(text, name):
+        return re.search(r'(?<![A-Z0-9])' + text + r'(?![A-Z0-9])', name) is not None
+
+    names = {f: os.path.basename(f).upper().rsplit('.', 1)[0] for f in files}
+    checks = []
+    not_checked = [key for key in ('mooring', 'capacity', 'loading', 'berthing') if args.get(key)]
+    for key in ('fst1', 'fst2'):
+        if args.get(key) and args.get('vesselType', 'FST') == 'FST':
+            # 15 % and 95 % fill are written E and F; other fills have no code
+            code = {'15': 'E', '95': 'F'}.get(args[key])
+            checks.append(lambda n, k=key.upper(), c=code: c is not None and token(f'{k}_{c}', n))
+    if args.get('vesselType') == 'LNGC':
+        checks.append(lambda n: 'LNGC' in n)
+    if args.get('tide'):
+        checks.append(lambda n: token(re.escape(args['tide'].upper()), n))
+    if args.get('heading'):
+        heading = re.escape(args['heading'].zfill(3))
+        checks.append(lambda n: token(f'(?:HDG|H){heading}|{heading}DEG', n))
+    matched = sorted(f for f, n in names.items() if all(check(n) for check in checks))
+    env_type = args.get('envType')
+    if env_type:
+        def kind(name):
+            if token('(?:NON|NCL)', name) or 'NON-COLINEAR' in name or 'NONCOLINEAR' in name:
+                return 'non-colinear'
+            return 'colinear' if 'COLINEAR' in name or token('COL', name) else None
+
+        matched = [f for f in matched if kind(names[f]) in (
+            (env_type,) if env_type == 'non-colinear' else (env_type, None))]
+        if matched and kind(names[matched[0]]) is None:
+            not_checked.append('envType')
+    return matched, not_checked
+
+
 def _outside_data_dir(subfolder):
     return jsonify({'error': f'Folder is outside the data directory: {subfolder}'}), 403
 
@@ -306,7 +346,7 @@ def load_csv():
         data['metadata'] = {
             'rows': len(df),
             'duration': data['time'][-1] if data['time'] else 0,
-            'dt': data['time'][1] - data['time'][0] if len(data['time']) > 1 else 0.1
+            'dt': data['time'][1] - data['time'][0] if len(data['time']) > 1 else None
         }
         
         return jsonify(data)
@@ -319,9 +359,6 @@ def get_data():
     try:
         subfolder = request.args.get('subfolder')
         vessel_type = request.args.get('vesselType', 'FST')
-        tide = request.args.get('tide', 'hwl')
-        heading = request.args.get('heading', '0')
-        env_type = request.args.get('envType', 'colinear')
         
         if not subfolder:
             return jsonify({'error': 'Missing subfolder parameter'}), 400
@@ -332,28 +369,6 @@ def get_data():
         if not os.path.exists(folder_path):
             return jsonify({'error': f'Folder not found: {subfolder}'}), 404
         
-        # Build file pattern based on vessel type
-        pattern_parts = []
-        
-        if vessel_type == 'FST':
-            fst1 = request.args.get('fst1', '15')
-            fst2 = request.args.get('fst2', '15')
-            mooring = request.args.get('mooring', 'intact')
-            
-            # Map percentage to E/F notation
-            fst1_code = 'E' if fst1 == '15' else 'F'
-            fst2_code = 'E' if fst2 == '15' else 'F'
-            
-            pattern_parts.extend([f'FST1_{fst1_code}', f'FST2_{fst2_code}'])
-            
-        elif vessel_type == 'LNGC':
-            capacity = request.args.get('capacity', '125000')
-            loading = request.args.get('loading', 'ballast')
-            berthing = request.args.get('berthing', 'port')
-            
-            # Add LNGC-specific pattern parts
-            pattern_parts.append('LNGC')
-            
         # Find matching CSV file - prioritize time series over summary files
         csv_files = glob.glob(os.path.join(folder_path, "*.csv"))
         
@@ -364,36 +379,9 @@ def get_data():
         # Prefer time series files
         search_files = time_series_files if time_series_files else summary_files
         
-        # Try to find best match
-        matching_file = None
-        best_score = 0
-        
-        for csv_file in search_files:
-            filename = os.path.basename(csv_file).upper()
-            score = 0
-            
-            # Score based on pattern matches
-            for part in pattern_parts:
-                if part.upper() in filename:
-                    score += 1
-            
-            # Check tide
-            if tide.upper() in filename:
-                score += 1
-            
-            # Check heading
-            if f'HDG{heading.zfill(3)}' in filename or f'H{heading.zfill(3)}' in filename:
-                score += 1
-            
-            # Check environment type
-            if env_type == 'colinear' and 'NON' not in filename:
-                score += 0.5
-            elif env_type == 'non-colinear' and 'NON' in filename:
-                score += 1
-            
-            if score > best_score:
-                best_score = score
-                matching_file = csv_file
+        # A file must hold every requested value that file names can state
+        matches, not_checked = _files_for_request(search_files, request.args)
+        matching_file = matches[0] if matches else None
         
         # #4957: no fallback to the first CSV in the folder.
         if not matching_file:
@@ -434,7 +422,9 @@ def get_data():
                 'rows': len(df),
                 'vessel_type': vessel_type,
                 'parameters': request.args.to_dict(),
-                'is_summary': is_summary
+                'is_summary': is_summary,
+                'requested_but_not_in_file_name': not_checked,
+                'other_matching_files': [os.path.basename(f) for f in matches[1:]]
             }
         }
         
@@ -568,7 +558,7 @@ def get_data():
             # Add metadata about data duration
             if data['time']:
                 data['metadata']['duration'] = data['time'][-1] if data['time'] else 0
-                data['metadata']['dt'] = data['time'][1] - data['time'][0] if len(data['time']) > 1 else 0.1
+                data['metadata']['dt'] = data['time'][1] - data['time'][0] if len(data['time']) > 1 else None
         
         return jsonify(data)
         

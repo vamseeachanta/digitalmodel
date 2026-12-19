@@ -139,11 +139,8 @@ processing:
     - '*test*'
     - '*includefile*'
 
-options:
-  mock_mode: false
-  verbose: true
-  save_report: true
-  report_path: './simulation_report.json'
+  # analysis_type: 'dynamic'
+  # simulation_time: 200     # s, main stage; omit to run the model's own stages
 ```
 
 Then run:
@@ -316,9 +313,15 @@ reporter, so the saved report counts and lists every model.
 `RunResults.status` is `success` only when at least one model ran and none
 failed; otherwise it is `failed` or `no_models`.
 
-Open item (#4957): `simulation_time` is written to `General.StageDuration[0]`.
-Whether that is the build-up stage rather than the main simulation stage is
-not established; a licensed check is needed.
+`simulation_time` is the duration of stage 1, the main stage. Stage 0, the
+build-up stage, keeps the value in the model. A model that does not have
+exactly two stages is refused, because one duration does not say which stage it
+is for. Without `simulation_time` the model runs its own stages. Each dynamic
+result lists the durations that were run in `stage_durations`. This has not
+been run against a licensed OrcaFlex (#4957).
+
+Two models with the same file name stem would write the same `.sim` file. The
+first is run; the others are failed with the reason.
 
 ## 🚨 Error Handling
 
