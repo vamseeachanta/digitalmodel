@@ -23,6 +23,15 @@ Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked aga
 | 0 | 2026-10-18 | Initial implementation inventory and regression evidence; physical validation remains open |
 | 1 | 2026-10-25 | Replace the untraceable QA reference with an explicit local proposal basis and record the missing engineering derivation before gate clearance |
 
+### Lift dynamic factor, 2026-12-19 (#5200)
+
+Rows below that describe `DAF_LIFT`, or a lift factor of 1.10 without a config, describe the code pin. The current code differs:
+
+- The lift factor has no default. The config carries `daf_liftoff` (a project value) or `lift_location` (`onshore`, `inshore` or `offshore`), and the calculation refuses neither or both.
+- With `lift_location` the factor is DNVGL-ST-N001 (2016) Table 16-1 at the static hook load, jumper plus rigging. It is 1.35 at 50 t offshore.
+- Each result names the basis of its factor in `daf_basis` and `lift_daf_basis`.
+- The splash zone factor `DAF_SPLASH` is unchanged. It is a project value with no clause.
+
 ## 1. Purpose and scope
 
 The main path loads two JSON catalogs, sweeps selected combinations, evaluates five installation phases, and writes case CSV and summary JSON through `router`. [src/digitalmodel/installation/jumper_installation/workflow.py:L24-L49] On main, when the settings carry a `metrology` block, `router` also adds `summary["metrology"]` from `check_metrology` (fixed A/B end poses against survey means and seeded Gaussian draws, validated by pydantic models that forbid extra keys, NaN/inf and booleans); this pack's sections do not otherwise cover it. [src/digitalmodel/installation/jumper_installation/workflow.py:L33-L36] (main 205ab782a) [src/digitalmodel/installation/jumper_installation/metrology.py:L194-L240] (main 205ab782a)

@@ -187,6 +187,7 @@ def evaluate_go_no_go(
     explicit argument when given, else from ``results["config"]`` (the
     JumperConfig of the analysed job), else from ``results["cranes"]``. When
     none of these carries a value the evaluation refuses with ``ValueError``.
+    The dynamic factor is read from ``cranes`` only when there is no job config.
     A missing or non-positive total lift weight also refuses. A missing
     splash-zone Hs gives a FAIL on that criterion (overall NO_GO), not a pass.
 
@@ -244,8 +245,10 @@ def evaluate_go_no_go(
                         ("crane_sz_swl_te",), sz_crane, ("swl_te",))
     dz_swl = _job_value("DZ crane SWL", dz_crane_swl_te, results,
                         ("crane_dz_swl_te",), dz_crane, ("swl_te",))
-    daf = _job_value("dynamic factor", dynamic_factor, results,
-                     ("ddf",), sz_crane, ("ddf",))
+    # The crane table holds the workbook's factor whatever the job is, so it only
+    # serves results that carry no job config.
+    daf = _job_value("dynamic factor", dynamic_factor, results, ("ddf",),
+                     sz_crane if results.get("config") is None else None, ("ddf",))
     sling_mbl = _job_value("sling breaking load", sling_mbl_te, results,
                            ("sling_mbl_te",))
     config = results.get("config")

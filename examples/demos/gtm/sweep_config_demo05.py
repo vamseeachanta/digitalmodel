@@ -84,7 +84,6 @@ _SWEEP_SCHEMA = {
 _CONSTANTS_SCHEMA = {
     "type": "object",
     "required": [
-        "daf_liftoff",
         "daf_splash",
         "rigging_mass_kg",
         "cs_slamming",
@@ -102,9 +101,12 @@ _CONSTANTS_SCHEMA = {
         "go_marginal_threshold",
         "nogo_utilisation",
     ],
+    # One of the two: a project value, or DNVGL-ST-N001 (2016) Table 16-1 by location.
+    "oneOf": [{"required": ["daf_liftoff"]}, {"required": ["lift_location"]}],
     "additionalProperties": False,
     "properties": {
-        "daf_liftoff": {"type": "number"},
+        "daf_liftoff": {"type": "number", "minimum": 1.0},
+        "lift_location": {"enum": ["onshore", "inshore", "offshore"]},
         "daf_splash": {"type": "number"},
         "rigging_mass_kg": {"type": "number"},
         "cs_slamming": {"type": "number"},
@@ -143,7 +145,7 @@ _PHYSICAL_CONSTANTS_SCHEMA = {
 # Phase-2 in-air lift bending span model (the fix). The lift span is an EXPLICIT length-scaling
 # fraction of horizontal_span_m (lift_span = lift_span_fraction * horizontal_span_m), with an
 # absolute override (lift_span_m, wins when > 0). M = w_eff * lift_span^2 / moment_coeff,
-# w_eff = air_n_per_m * daf_liftoff.
+# w_eff = air_n_per_m * lift DAF.
 _LIFT_SPAN_SCHEMA = {
     "type": "object",
     "required": ["lift_span_fraction", "moment_coeff"],
@@ -263,7 +265,8 @@ class ResolvedDemo05Config:
     depths: List[int]                # integers, preserved
     hs: List[float]                  # floats
     # Engineering constants.
-    daf_liftoff: float
+    daf_liftoff: float | None        # project value, or None with lift_location
+    lift_location: str | None
     daf_splash: float
     rigging_mass_kg: float
     cs_slamming: float
@@ -435,7 +438,10 @@ def load_demo05_config(path: str | Path) -> ResolvedDemo05Config:
         lengths_m=lengths_m,
         depths=depths,
         hs=hs,
-        daf_liftoff=float(constants["daf_liftoff"]),
+        daf_liftoff=(
+            float(constants["daf_liftoff"]) if "daf_liftoff" in constants else None
+        ),
+        lift_location=constants.get("lift_location"),
         daf_splash=float(constants["daf_splash"]),
         rigging_mass_kg=float(constants["rigging_mass_kg"]),
         cs_slamming=float(constants["cs_slamming"]),

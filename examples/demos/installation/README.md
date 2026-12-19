@@ -16,15 +16,19 @@ uv run python examples/demos/installation/go_no_go_crane_curves.py --lift-te 500
 uv run python examples/demos/installation/go_no_go_crane_curves.py --json   # writes output/
 ```
 
+The dynamic factor is DNVGL-ST-N001 (2016) Table 16-1 at the lift weight, for an
+offshore lift. Use `--lift-location` for another location, or `--daf` for a
+project value.
+
 Example (`--lift-te 5000 --radius-m 35`):
 
 ```
   decision   vessel                        SWL@R te  stat UC  dyn UC
-  [GO]       Pioneering Spirit                25000    0.200   0.260
-  [GO]       SSCV-A                      14000    0.357   0.464
-  [GO]       SSCV Sleipnir                    10000    0.500   0.650
-  [NO_GO]    SSCV Thialf                       7100    0.704   0.915
-  [NO_GO]    Seven Borealis                    5000    1.000   1.300
+  [GO]       Pioneering Spirit                25000    0.200   0.220
+  [GO]       SSCV-A                      14000    0.357   0.393
+  [GO]       SSCV Sleipnir                    10000    0.500   0.550
+  [NO_GO]    SSCV Thialf                       7100    0.704   0.775
+  [NO_GO]    Seven Borealis                    5000    1.000   1.100
 ```
 
 The crane fleet is sourced primarily from **worldenergydata** (the source of
