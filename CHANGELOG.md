@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- wind (#4974): review fixes. The Froya-type inverse stays on the rising branch of
+  `U(U0)` when the target period exceeds `t_ref`, and raises when the speed exceeds the
+  model's maximum. The DNV-RP-C205 Scruton exemption (`Ks >= 15`, 9.5.4.8) applies only
+  when the Reynolds number at onset is at least 5e5; below that no exemption is taken.
+
 - wind (#4974, phase 3): spread study. Every code basis of the four benchmark
   structures runs with every averaging-period model (51 runs), each force split into
   averaging conversion, profile, density, gust factor, shape coefficient, dynamic

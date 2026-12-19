@@ -75,6 +75,25 @@ def test_froya_type_speed_dependence_round_trip():
     assert model.convert(u3, "3 s", "10 min", 50.0) == pytest.approx(25.0, rel=1e-9)
 
 
+def test_froya_inverse_stays_on_rising_branch_when_period_exceeds_t_ref():
+    # Review finding on PR #4976. t_ref = 600 s, i1 = 0.04, z = z_ref, t = 3600 s:
+    #   g = a I0 ln(t/t_ref) = 0.5 x 0.2 x ln 6 = 0.1791759
+    #   U(U0) = U0 [1 - g (1 + 0.04 U0)] = 0.8208241 U0 - 0.00716704 U0^2
+    #   peak: U0* = 0.8208241 / (2 x 0.00716704) = 57.2638 m/s, U* = (1 - g)^2 / (4 g 0.04) = 23.5018 m/s
+    #   U(54) = 54 (0.8208241 - 0.00716704 x 54) = 23.4254 m/s
+    model = froya(t_ref=600.0, i1=0.04)
+    g = 0.5 * 0.2 * math.log(6.0)
+    u = 54.0 * (1.0 - g * (1.0 + 0.04 * 54.0))
+    assert model.speed(54.0, "1 h", 10.0) == pytest.approx(u, rel=1e-12)
+    assert u == pytest.approx(23.4254, abs=5e-5)
+    assert model.reference_speed(u, "1 h", 10.0) == pytest.approx(54.0, rel=1e-9)
+    assert model.convert(u, "1 h", "1 h", 10.0) == pytest.approx(u, rel=1e-9)
+    u_peak = (1.0 - g) ** 2 / (4.0 * g * 0.04)
+    assert u_peak == pytest.approx(23.5018, abs=5e-5)
+    with pytest.raises(ValueError, match="exceeds the largest speed"):
+        model.reference_speed(u_peak * 1.001, "1 h", 10.0)
+
+
 def test_froya_from_mapping_requires_all_coefficients():
     with pytest.raises(ValueError, match="missing"):
         FroyaTypeModel.from_mapping("x", {"z_ref": 10.0})
@@ -168,6 +187,23 @@ def test_vortex_check_hand_calc():
 
 
 # ---------------------------------------------------------------- register
+
+
+def test_scruton_limit_gated_by_onset_reynolds_hand_calc():
+    # f_n = 0.5 Hz, D = 2 m, band low edge Vr = 4, nu = 1.5e-5 (illustrative):
+    #   U_on = 4 x 0.5 x 2 = 4 m/s; Re_on = 4 x 2 / 1.5e-5 = 5.3333e5.
+    # m = 500 kg/m, delta = 0.1, rho = 1.25: Sc = 2 x 500 x 0.1 / (1.25 x 4) = 20.
+    common = dict(speed=30.0, diameter=2.0, natural_frequency=0.5, mass_per_length=500.0,
+                  rho=1.25, strouhal=0.2, lock_in_band=(4.0, math.inf), log_decrement=0.1,
+                  scruton_limit=15.0, kinematic_viscosity=1.5e-5)
+    above = vortex_check(**common, scruton_limit_min_reynolds=5e5)
+    assert above.onset_reynolds == pytest.approx(4.0 * 2.0 / 1.5e-5)
+    assert above.scruton == pytest.approx(20.0)
+    assert above.scruton_limit_applied and not above.lock_in
+    below = vortex_check(**common, scruton_limit_min_reynolds=6e5)
+    assert not below.scruton_limit_applied and below.lock_in
+    with pytest.raises(ValueError, match="kinematic_viscosity"):
+        vortex_check(**{**common, "kinematic_viscosity": None}, scruton_limit_min_reynolds=5e5)
 
 
 def test_package_register_has_no_untranscribed_numbers():

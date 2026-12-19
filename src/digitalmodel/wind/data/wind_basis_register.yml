@@ -427,6 +427,14 @@ values:
     unit: "-"
     meaning: "stability parameter Ks at or above which a member is without risk of wind-induced VIV"
     value: 15.0
+  vortex.dnv.scruton_limit_min_re:
+    document: dnv-rp-c205
+    locator: "9.5.4.8, p. 93, for Re above 5e5"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "Reynolds number at the onset of lock-in (0.8 Vcrit) at or above which vortex.dnv.scruton_limit applies"
+    note: "Taken from the locator of vortex.dnv.scruton_limit. The clause's criterion at lower Reynolds numbers is not transcribed, so below this value no Scruton exemption is taken."
+    value: 5.0e+5
 
   # ----- Phase 2: moored ship, UFC 4-159-03 ----------------------------------------
   loads.ufc.air_density:

@@ -5,8 +5,13 @@
 * :func:`asce7_flexible_gust_factor` ``Gf``: 6.5.8.2, Eqs. 6-5 to 6-14. It
   multiplies the 3 s gust velocity pressure.
 
-Both are quasi-static factors for the fundamental along-wind mode. Constants
-come from the register. Units: SI.
+Both are quasi-static factors for the fundamental along-wind mode. The
+exposure constants (ASCE Table 6-2) and the Annex B constants come from the
+register. The fixed numbers inside the printed equations (ASCE 7-02 Eqs. 6-5
+to 6-14: 33 ft, 0.63, 7.47, 10.3, 4.6, 15.4, 0.53, 0.47, 3600 s, 0.577, 0.925,
+1.7 and g_Q = g_v = 3.4 of 6.5.8.2; EN (B.4): 0.6) are written in the code
+next to the equation that prints them. The ASCE set is checked against the
+printed example of Table C6-5 (tests/wind/test_wind_benchmarks.py). Units: SI.
 """
 
 from __future__ import annotations
@@ -57,7 +62,7 @@ def en1991_cscd(register: Register, profile: EN1991Profile, *, basic_speed: floa
     r2 = math.pi**2 / (2.0 * log_decrement) * sl * rh * rb
     nu = max(natural_frequency * math.sqrt(r2 / (b2 + r2)), c["nu_min"])
     root = math.sqrt(2.0 * math.log(nu * c["T"]))
-    kp = max(root + 0.6 / root, c["kp_min"])
+    kp = max(root + 0.6 / root, c["kp_min"])  # EN (B.4)
     value = (1.0 + 2.0 * kp * iv * math.sqrt(b2 + r2)) / (1.0 + peak * iv)
     cs = (1.0 + peak * iv * math.sqrt(b2)) / (1.0 + peak * iv)
     return CsCd(value, b2, r2, kp, iv, cs)
@@ -91,6 +96,7 @@ def asce7_flexible_gust_factor(*, gust_speed: float, height: float, width: float
 
     ``exposure`` holds alpha_bar, b_bar, c, l_ft, eps_bar and z_min_ft (Table 6-2).
     """
+    # Constants below are those printed in ASCE 7-02 6.5.8.2, Eqs. 6-5 to 6-14.
     ft33 = 33.0 * FT
     z = max(0.6 * height, exposure["z_min_ft"] * FT)
     iz = exposure["c"] * (ft33 / z) ** (1.0 / 6.0)

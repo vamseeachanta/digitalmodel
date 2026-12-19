@@ -80,7 +80,7 @@ factors (EN 1991-1-4 Annex B, ASCE 7-02 6.5.8) are in `gust.py`.
 | Reduced velocity | `Vr = U / (f_n D)` |
 | Scruton number | `Sc = 2 m_e delta / (rho D^2)` |
 | Logarithmic decrement from damping ratio | `delta = 2 pi zeta / sqrt(1 - zeta^2)` |
-| Lock-in flag | `Vr` inside the lock-in band and `Sc` below the Scruton limit (if one is given) |
+| Lock-in flag | `Vr` inside the lock-in band and `Sc` below the Scruton limit (if one is given and, when a minimum Reynolds number is given, `Re_on = Vr_low f_n D^2 / nu` reaches it) |
 
 Table: vortex-shedding quantities. The Strouhal number, the lock-in band and the Scruton limit are inputs or register entries.
 

@@ -57,6 +57,7 @@ def en1991_crosswind(register: Register, approach: int, *, height: float, diamet
     if approach == 1:
         c = register["vortex.en1991.approach1"].require()
         clat = interpolate(re, register["vortex.en1991.clat0"].require(), log_x=True)
+        # EN 1991-1-4 Table E.3: clat against Vcrit / vm,Lj.
         if ratio >= 1.25:
             clat = 0.0
         elif ratio > 0.83:
@@ -71,7 +72,7 @@ def en1991_crosswind(register: Register, approach: int, *, height: float, diamet
             else:
                 lj = c["L_0"] + c["L_1"] * y
             x = min(lj / slenderness, 1.0)
-            kw = min(3.0 * x * (1.0 - x + x * x / 3.0), c["Kw_max"])
+            kw = min(3.0 * x * (1.0 - x + x * x / 3.0), c["Kw_max"])  # Table E.5, cantilever
             new = c["K"] * kw * clat / (st**2 * sc)
             if abs(new - y) < 1e-12:
                 break
@@ -89,7 +90,7 @@ def en1991_crosswind(register: Register, approach: int, *, height: float, diamet
             c2 = (rho * diameter**2 / mass_per_length * c["a_L"] ** 2 / ka * cc**2 / st**4
                   * diameter / height)
             sigma = math.sqrt(c1 + math.sqrt(c1**2 + c2))
-            kp = math.sqrt(2.0) * (1.0 + 1.2 * math.atan(0.75 * s**4))
+            kp = math.sqrt(2.0) * (1.0 + 1.2 * math.atan(0.75 * s**4))  # E.1.5.3 peak factor
             amplitude = sigma * kp * diameter
     else:
         raise ValueError("approach must be 1 or 2")

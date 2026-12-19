@@ -80,7 +80,9 @@ Table 3: vortex-shedding check at the top of the stack. The last column is the c
 
 Resonance occurs near 8 m/s, a common wind, not at the design speed. Both codes require an investigation: the
 critical speed is below 1.25 times the design mean speed (EN 1991-1-4 E.1.2(2)), and the Scruton number is
-below the limit of 15 (DNV-RP-C205 9.5.4.8). DNV states its check for the 1-year, 1 min wind; the design
+below the limit of 15 (DNV-RP-C205 9.5.4.8). That limit applies only when the Reynolds number at onset
+(0.8 times the critical speed) is at least 5e5; for this stack it is 8.4e5. Below 5e5 the module takes no
+Scruton exemption, because the clause's criterion at lower Reynolds numbers is not transcribed. DNV states its check for the 1-year, 1 min wind; the design
 wind is used here because no 1-year wind is defined.
 
 <!-- generated:crosswind -->

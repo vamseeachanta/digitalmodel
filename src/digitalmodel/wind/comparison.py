@@ -80,6 +80,8 @@ class WindBasis:
     strouhal: float | SourcedValue | None = None
     lock_in_band: Sequence[float] | SourcedValue | None = None
     scruton_limit: float | SourcedValue | None = None
+    scruton_limit_min_reynolds: float | SourcedValue | None = None
+    kinematic_viscosity: float | SourcedValue | None = None
 
 
 def _speed_at_structure(basis: WindBasis, design: DesignWind, structure: CylinderStructure) -> tuple[float, float]:
@@ -121,6 +123,8 @@ def evaluate_basis(basis: WindBasis, design: DesignWind, structure: CylinderStru
             damping_ratio=structure.damping_ratio,
             log_decrement=structure.log_decrement,
             scruton_limit=basis.scruton_limit,
+            scruton_limit_min_reynolds=basis.scruton_limit_min_reynolds,
+            kinematic_viscosity=basis.kinematic_viscosity,
         )
         row.update({
             "f_s_Hz": check.shedding_frequency,
@@ -129,6 +133,8 @@ def evaluate_basis(basis: WindBasis, design: DesignWind, structure: CylinderStru
             "Sc": check.scruton,
             "lock_in": check.lock_in,
         })
+        if check.onset_reynolds is not None:
+            row["Re_onset"] = check.onset_reynolds
     return row
 
 

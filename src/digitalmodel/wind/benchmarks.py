@@ -291,7 +291,9 @@ def stack_vortex_table(stack: Stack | None = None, reg: Register | None = None) 
     ``lock_in`` is the codes' "shall be investigated" flag: the design speed
     exceeds the onset speed and the Scruton number is below the limit, if the
     code gives one. EN 1991-1-4 E.1.2(2): onset at ``Vcrit / 1.25``.
-    DNV-RP-C205 9.5.4.6 to 9.5.4.8: onset at ``0.8 Vcrit``; limit ``Ks = 15``.
+    DNV-RP-C205 9.5.4.6 to 9.5.4.8: onset at ``0.8 Vcrit``; limit ``Ks = 15``, applied
+    only when the Reynolds number at onset is at least 5e5 (9.5.4.8). Below that the
+    exemption is not taken: the intermediate-Reynolds criterion is not transcribed.
     The band is open upward because every speed below the design speed also occurs.
     DNV states its check for the 1-year 1 min wind; the design wind is used here.
     """
@@ -307,7 +309,9 @@ def stack_vortex_table(stack: Stack | None = None, reg: Register | None = None) 
     dnv = WindBasis("DNV-RP-C205", "1 min", models["dnv"], reg["loads.dnv.air_density"], 1.0,
                     strouhal=reg["vortex.dnv.strouhal"],
                     lock_in_band=(reg["vortex.dnv.lock_in_band"].require()[0], math.inf),
-                    scruton_limit=reg["vortex.dnv.scruton_limit"])
+                    scruton_limit=reg["vortex.dnv.scruton_limit"],
+                    scruton_limit_min_reynolds=reg["vortex.dnv.scruton_limit_min_re"],
+                    kinematic_viscosity=reg["viscosity.dnv"])
     rows = [evaluate_basis(b, stack.wind, cylinder) for b in (en, dnv)]
     return ResultsTable("basis", ["period_s", "U_z_m_s", "f_s_Hz", "U_cr_m_s", "Vr", "Sc", "lock_in"], rows)
 

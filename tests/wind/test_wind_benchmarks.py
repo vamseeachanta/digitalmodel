@@ -200,10 +200,21 @@ def test_stack_vortex_check_goes_through_the_runner(reg):
     assert en["U_cr_m_s"] == pytest.approx(n1 * 2 / 0.18)
     assert dnv["U_cr_m_s"] == pytest.approx(n1 * 2 / 0.2)
     assert en["lock_in"] and dnv["lock_in"]
-    # A heavy, well damped stack passes the DNV Scruton limit; EN has no such limit.
+    # Re at onset (0.8 Ucr = 4 f D) with nu = 1.45e-5: 4 x 0.762083 x 2^2 / 1.45e-5 = 8.409e5.
+    assert dnv["Re_onset"] == pytest.approx(4.0 * n1 * 2.0**2 / 1.45e-5)
+    # A heavy, wide stack with Re_onset >= 5e5 passes the DNV Scruton limit; EN has no such limit.
+    wide = bm.Stack(diameter=2.5, attached_mass=5000.0)
+    en, dnv = bm.stack_vortex_table(wide, reg).rows
+    n1 = wide.natural_frequency(reg)
+    assert dnv["Re_onset"] == pytest.approx(4.0 * n1 * 2.5**2 / 1.45e-5) and dnv["Re_onset"] > 5e5
+    assert dnv["Sc"] > 15.0 and not dnv["lock_in"] and en["lock_in"]
+    # Review finding on PR #5029 (DNV-RP-C205 9.5.4.8): Ks >= 15 exempts only above Re 5e5.
+    # The heavy 2 m stack has Sc 32.2 but Re_onset = 4 x 0.239062 x 4 / 1.45e-5 = 2.638e5,
+    # so no exemption is taken and the investigation flag stays set.
     heavy = bm.Stack(attached_mass=6000.0)
     en, dnv = bm.stack_vortex_table(heavy, reg).rows
-    assert dnv["Sc"] > 15.0 and not dnv["lock_in"] and en["lock_in"]
+    assert dnv["Sc"] > 15.0 and dnv["Re_onset"] == pytest.approx(2.638e5, rel=1e-3)
+    assert dnv["lock_in"] and en["lock_in"]
 
 
 def _as_3_s(wind, reg):

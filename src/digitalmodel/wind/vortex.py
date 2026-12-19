@@ -17,6 +17,13 @@ Code numbers enter as inputs: the Strouhal number, the reduced-velocity
 lock-in band and, where a code gives one, a Scruton limit above which
 vortex-induced vibration is not checked further. The lock-in flag is set when
 ``Vr`` lies inside the band and ``Sc`` is below the limit (or no limit is given).
+
+A code may grant the Scruton exemption only above a Reynolds number. Give
+``scruton_limit_min_reynolds`` and ``kinematic_viscosity`` to gate it: the
+Reynolds number is taken at the onset of the band, ``U_on = Vr_low * f_n * D``
+(for DNV-RP-C205, ``Vr_low = 0.8 / St``, i.e. ``U_on = 0.8 U_cr``), and the limit
+is applied only when ``Re_on = U_on * D / nu`` is at or above the minimum.
+Below it the flag is set on the band alone.
 """
 
 from __future__ import annotations
@@ -67,6 +74,8 @@ class VortexCheck:
     in_band: bool
     scruton_limit: float | None
     lock_in: bool
+    onset_reynolds: float | None = None
+    scruton_limit_applied: bool = False
 
 
 def vortex_check(
@@ -81,6 +90,8 @@ def vortex_check(
     log_decrement: float | None = None,
     damping_ratio: float | None = None,
     scruton_limit: float | SourcedValue | None = None,
+    scruton_limit_min_reynolds: float | SourcedValue | None = None,
+    kinematic_viscosity: float | SourcedValue | None = None,
 ) -> VortexCheck:
     """Shedding frequency, critical speed, Scruton number and lock-in flag."""
     if (log_decrement is None) == (damping_ratio is None):
@@ -96,6 +107,17 @@ def vortex_check(
     sc = scruton_number(mass_per_length, delta, rho, diameter)
     limit = None if scruton_limit is None else as_number(scruton_limit, "scruton_limit")
     in_band = lo <= vr <= hi
+    onset_re = None
+    if kinematic_viscosity is not None:
+        nu = as_number(kinematic_viscosity, "kinematic_viscosity")
+        if nu <= 0.0:
+            raise ValueError("kinematic viscosity must be positive")
+        onset_re = lo * natural_frequency * diameter * diameter / nu
+    applied = limit is not None
+    if limit is not None and scruton_limit_min_reynolds is not None:
+        if onset_re is None:
+            raise ValueError("a Reynolds-number gate on the Scruton limit needs kinematic_viscosity")
+        applied = onset_re >= as_number(scruton_limit_min_reynolds, "scruton_limit_min_reynolds")
     return VortexCheck(
         speed=speed,
         shedding_frequency=shedding_frequency(strouhal, speed, diameter),
@@ -104,5 +126,7 @@ def vortex_check(
         scruton=sc,
         in_band=in_band,
         scruton_limit=limit,
-        lock_in=in_band and (limit is None or sc < limit),
+        lock_in=in_band and not (applied and sc >= limit),
+        onset_reynolds=onset_re,
+        scruton_limit_applied=applied,
     )

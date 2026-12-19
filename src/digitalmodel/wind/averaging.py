@@ -108,17 +108,69 @@ class FroyaTypeModel:
             raise ValueError("outside the range where the model gives a positive speed")
         return u0 * profile * gust
 
+    def _speed_or_none(self, u0: float, t: float | str, z: float) -> float | None:
+        try:
+            return self.speed(u0, t, z)
+        except ValueError:
+            return None
+
+    def _rising_branch_end(self, t: float | str, z: float, target: float) -> float:
+        """Upper end of a bracket on the rising branch of ``U(U0)`` that reaches ``target``.
+
+        For ``t > t_ref`` the gust term ``1 - a I_U ln(t/t_ref)`` falls as ``U0``
+        rises when ``i1 > 0``, so ``U(U0)`` can peak and then fall or leave the
+        valid domain. Doubling ``U0`` past that peak would skip the root on the
+        rising branch. The bracket grows by doubling while ``U`` still rises;
+        once it stops rising, a golden-section search locates the peak. A target
+        above the peak has no reference speed for this period and height.
+        """
+        prev2, prev, u_prev = 0.0, 0.0, 0.0
+        hi = max(target, 1.0)
+        while True:
+            u_hi = self._speed_or_none(hi, t, z)
+            if u_hi is None or u_hi <= u_prev:
+                break  # U stopped rising: the peak lies in (prev2, hi)
+            if u_hi >= target:
+                return hi
+            prev2, prev, u_prev = prev, hi, u_hi
+            hi *= 2.0
+            if hi > 1e4:
+                raise ValueError("no reference speed found below 1e4 m/s")
+
+        def f(u: float) -> float:
+            value = self._speed_or_none(u, t, z)
+            return -math.inf if value is None else value
+
+        lo, up = prev2, hi
+        g = 0.5 * (math.sqrt(5.0) - 1.0)
+        x1, x2 = up - g * (up - lo), lo + g * (up - lo)
+        f1, f2 = f(x1), f(x2)
+        for _ in range(200):
+            if up - lo <= 1e-12 * max(1.0, up):
+                break
+            if f1 < f2:
+                lo, x1, f1 = x1, x2, f2
+                x2 = lo + g * (up - lo)
+                f2 = f(x2)
+            else:
+                up, x2, f2 = x2, x1, f1
+                x1 = up - g * (up - lo)
+                f1 = f(x1)
+        peak_u0, peak = (x1, f1) if f1 >= f2 else (x2, f2)
+        if peak < target:
+            raise ValueError(
+                f"{self.name}: {target:g} m/s exceeds the largest speed the model gives for "
+                f"{period_seconds(t):g} s at {z:g} m ({peak:.4g} m/s at U0 = {peak_u0:.4g} m/s)"
+            )
+        return peak_u0
+
     def reference_speed(self, speed: float, t: float | str, z: float) -> float:
-        """Invert :meth:`speed` for U0 by bisection on [0, upper]."""
+        """Invert :meth:`speed` for U0 by bisection on the rising branch of ``U(U0)``."""
         if speed < 0.0:
             raise ValueError("speed must be non-negative")
         if speed == 0.0:
             return 0.0
-        lo, hi = 0.0, max(speed, 1.0)
-        while self.speed(hi, t, z) < speed:
-            hi *= 2.0
-            if hi > 1e4:
-                raise ValueError("no reference speed found below 1e4 m/s")
+        lo, hi = 0.0, self._rising_branch_end(t, z, speed)
         for _ in range(200):
             mid = 0.5 * (lo + hi)
             if self.speed(mid, t, z) < speed:
