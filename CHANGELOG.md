@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
+  the model's units to m, kN and kN·m². A US or User model was shown with SI
+  labels on unconverted values. Unknown units and missing stiffness are shown
+  as not available, not as zero.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
