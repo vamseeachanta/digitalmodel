@@ -388,7 +388,10 @@ class VIVScreeningResult(BaseModel):
     critical_mode: Optional[int] = Field(None, description="Mode number at risk of lock-in")
     critical_vr: Optional[float] = Field(None, description="Reduced velocity of critical mode")
     details: List[Dict] = Field(default_factory=list, description="Per-mode check details")
-    disposition: str = Field("screened", description="screened or unstable")
+    disposition: str = Field(
+        "screened",
+        description="screened, unstable, or undeclared_inputs (no pass on model defaults)",
+    )
     undeclared_inputs: List[str] = Field(
         default_factory=list,
         description="Physical inputs taken from illustrative model defaults, not case data",
@@ -459,9 +462,14 @@ def viv_screening(
         # The response curve covers 4 to 8 only. In the rest of the lock-in band the
         # response is not established, which is not the same as zero.
         modelled = CF_RESPONSE_VR_RANGE[0] <= vr <= CF_RESPONSE_VR_RANGE[1]
-        check["a_d_ratio"] = None if check["cross_flow_lock_in"] and not modelled else (
+        amplitude = None if check["cross_flow_lock_in"] and not modelled else (
             estimate_response_amplitude(
-                vr, viv_input.outer_diameter, viv_input.stability_parameter))
+                vr, viv_input.outer_diameter, viv_input.stability_parameter, decimals=None))
+        if check["cross_flow_lock_in"] and amplitude is not None and not amplitude > 0:
+            # Inclusive band edge or suppressed response: a locked mode with zero
+            # modelled A/D is indeterminate, not zero response (#3283 V02).
+            amplitude = None
+        check["a_d_ratio"] = None if amplitude is None else round_positive(amplitude, 4)
         between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
         if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False
@@ -474,14 +482,29 @@ def viv_screening(
 
         details.append(check)
 
+    # A verdict on illustrative defaults is not a screening of the case (#3283 V09).
+    disposition = "undeclared_inputs" if undeclared else "screened"
     return VIVScreeningResult(
-        screening_pass=overall_pass,
+        screening_pass=overall_pass and not undeclared,
         modes_checked=n_modes,
         critical_mode=critical_mode,
         critical_vr=critical_vr,
         details=details,
+        disposition=disposition,
         undeclared_inputs=undeclared,
     )
+
+
+def round_positive(value: float, decimals: int) -> float:
+    """Round for presentation without turning a positive value into zero.
+
+    A value that would round to zero keeps four significant figures instead
+    (#3283 V03: rounding zeroed a positive near-boundary response).
+    """
+    rounded = round(value, decimals)
+    if rounded == 0 and value > 0:
+        return float(f"{value:.4g}")
+    return rounded
 
 
 def estimate_response_amplitude(
