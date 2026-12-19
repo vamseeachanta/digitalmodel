@@ -45,6 +45,9 @@ LIMITS = (
     "zone margins; "
     "it is not a fatigue-life calculation. Envelopes use the matching scan's rate. "
     "Unmeasured cells are excluded, so minimum wall is limited to measured stations. "
+    "An ACCEPT or RESTRICTED placement on a grid with unmeasured cells is reported "
+    "NOT_EVALUATED unless the supplied measured-coverage criterion is met; the "
+    "measured-stations result is retained separately. "
     "Axially downsampled grids do not establish full-resolution minima; the joint "
     "governing collapse result is the lowest limit among supplied grids only. "
     "Collapse uses the specified differential-head fraction. Fleet roll-up is life-based, not a fleet-wide collapse assessment."
@@ -132,15 +135,46 @@ def _scan_result(scan, spec, grid, register):
         )
     )
     placement["scan"] = Path(scan["grid_csv"]).name
+    unmeasured = int(grid.isna().sum().sum())
+    _gate_coverage(placement, unmeasured, int(grid.size), spec)
     return {
         "joint_id": scan["joint_id"],
         "scan": placement["scan"],
         "measured_min_wt_in": minimum,
         "scan_register_life_years": scan_life,
         "joint_governing_life_years": life,
-        "unmeasured_cells": int(grid.isna().sum().sum()),
+        "unmeasured_cells": unmeasured,
         "envelopes": envelopes,
     }, placement
+
+
+def _gate_coverage(placement, unmeasured, total, spec):
+    """Withhold an affirmative placement on a partially measured grid (3279, A61).
+
+    Minimum wall from measured stations only cannot establish ACCEPT or
+    RESTRICTED: an unmeasured cell may be thinner.  Unless the measured
+    fraction meets the supplied ``min_measured_coverage`` criterion (default
+    full coverage), such verdicts become NOT_EVALUATED; the measured-stations
+    result is retained under ``measured_stations_*``.  REPAIR stands because
+    unmeasured cells cannot raise the measured minimum.
+    """
+    required = spec.get("min_measured_coverage", 1.0)
+    coverage = (total - unmeasured) / total if total else 0.0
+    placement["measured_coverage"] = coverage
+    if coverage >= required or placement["verdict"] == "REPAIR":
+        return
+    placement["measured_stations_verdict"] = placement["verdict"]
+    placement["measured_stations_eligible_zones"] = placement["eligible_zones"]
+    placement["measured_stations_reason"] = placement["reason"]
+    placement["verdict"] = "NOT_EVALUATED"
+    placement["eligible_zones"] = []
+    placement["reason"] = (
+        f"grid coverage {coverage:.3f} below required {required:.3f} "
+        f"({unmeasured} of {total} cells unmeasured); measured-stations-only "
+        f"result: {placement['measured_stations_verdict']}"
+        + (f" ({placement['measured_stations_reason']})"
+           if placement["measured_stations_reason"] else "")
+    )
 
 
 def _table(headers, rows):
@@ -175,8 +209,20 @@ def _envelope_sections(result):
         ]
         for method, pair in scan["envelopes"].items():
             start, end = pair["start"], pair["campaign_end"]
+            assumed = sorted(
+                set(start.get("assumed_inputs", ())) | set(end.get("assumed_inputs", ()))
+            )
             sections += [
                 f"<h3>{html.escape(method)}</h3>",
+                *(
+                    [
+                        "<p>Basis status: PROVISIONAL; assumed inputs: "
+                        f"{html.escape(', '.join(assumed))}. Lengths are not a "
+                        "measured-basis acceptance.</p>"
+                    ]
+                    if assumed
+                    else []
+                ),
                 f"<p>Depth limits: B31G/Modified B31G d/t ≤ {_B31G_MAX_DT:.2f}; "
                 f"DNV-RP-F101 ≤ {_DNV_F101_MAX_DT:.2f}; weld practice cap ≤ {DEPTH_CAP_WELD:.2f}. "
                 "Campaign-end depth includes growth. Out-of-limit lengths are not evaluated for report acceptance; unchanged raw JSON lengths are unqualified.</p>",
@@ -374,13 +420,27 @@ def _validate_register(register):
         )
 
 
+#: Status severity for governing selection: the worst status governs.
+_VERDICT_SEVERITY = {"ACCEPT": 0, "RESTRICTED": 1, "NOT_EVALUATED": 2, "REPAIR": 3}
+
+
+def _governing_rank(placement):
+    """Worst status first, then lowest unrounded collapse depth (3279, A62)."""
+    verdict = placement["verdict"]
+    if verdict not in _VERDICT_SEVERITY:
+        raise ValueError(f"unknown placement verdict {verdict!r}")
+    depth = placement.get("acceptable_depth_ft_raw")
+    if depth is None:
+        depth = placement["acceptable_depth_ft"]
+    return (-_VERDICT_SEVERITY[verdict], depth)
+
+
 def _governing_placements(placements):
     governing = {}
     for placement in placements:
         key = placement["joint_id"]
-        if (
-            key not in governing
-            or placement["acceptable_depth_ft"] < governing[key]["acceptable_depth_ft"]
+        if key not in governing or _governing_rank(placement) < _governing_rank(
+            governing[key]
         ):
             governing[key] = placement
     return list(governing.values())
@@ -402,3 +462,8 @@ def _validate_basis(spec):
     for key, minimum in (("n_campaigns", 1), ("min_high_fatigue_joints", 0)):
         if type(spec[key]) is not int or spec[key] < minimum:
             raise ValueError(f"basis requires integer {key} >= {minimum}")
+    coverage = spec.get("min_measured_coverage", 1.0)
+    if isinstance(coverage, bool) or not (
+        isinstance(coverage, (int, float)) and 0 < coverage <= 1
+    ):
+        raise ValueError("basis requires min_measured_coverage in (0, 1]")

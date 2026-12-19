@@ -240,6 +240,14 @@ def _validate_scalars(separation: float, velocity: float, density: float) -> Non
         raise ValueError("velocity must be finite")
 
 
+def _require_int(value, name: str, minimum: int) -> None:
+    """Raise ValueError unless ``value`` is an integer >= ``minimum`` (HY-07)."""
+    if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+        raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}")
+    if value < minimum:
+        raise ValueError(f"{name} must be an integer >= {minimum}, got {value!r}")
+
+
 def _as_array(stagger: ArrayLike):
     xi = np.atleast_1d(np.asarray(stagger, dtype=float))
     if xi.ndim != 1:
@@ -285,6 +293,8 @@ def _image_etas(separation: float, depth: float, n_images: int):
     """(eta_n, n) pairs for the method of images, n = -N..N."""
     if not depth > 0.0:
         raise ValueError("depth must be positive (or None for deep water)")
+    # HY-07: a negative count gives an empty image sum, i.e. zero force.
+    _require_int(n_images, "n_images", minimum=0)
     return [
         math.sqrt(separation**2 + 4.0 * n**2 * depth**2)
         for n in range(-n_images, n_images + 1)
@@ -328,6 +338,7 @@ def _component(
     n_nodes: int,
 ):
     _validate_scalars(separation, velocity, density)
+    _require_int(n_nodes, "n_nodes", minimum=2)
     xi = _as_array(stagger)
     if depth is None:
         out = deep_func(xi, separation, moored, passing, velocity, density, n_nodes)

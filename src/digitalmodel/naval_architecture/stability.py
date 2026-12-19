@@ -14,6 +14,7 @@ from typing import Optional, Tuple
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -35,6 +36,7 @@ def gz_from_cross_curves(
         kn_ft: KN value from cross curves at this displacement/heel
         kg_ft: height of center of gravity above keel
     """
+    finite(heel_deg=heel_deg, kn_ft=kn_ft, kg_ft=kg_ft)
     return kn_ft - kg_ft * math.sin(math.radians(heel_deg))
 
 
@@ -88,6 +90,7 @@ def gz_with_tcg_correction(
 
     GZ_corrected = GZ - TCG * cos(heel)
     """
+    finite(gz_ft=gz_ft, tcg_ft=tcg_ft, heel_deg=heel_deg)
     return gz_ft - tcg_ft * math.cos(math.radians(heel_deg))
 
 
@@ -115,6 +118,9 @@ def free_surface_correction(
     Returns:
         (free_surface_correction_ft, effective_gm_ft)
     """
+    positive(displacement_lt=displacement_lt, rho_fluid=rho_fluid)
+    non_negative(tank_length_ft=tank_length_ft, tank_breadth_ft=tank_breadth_ft)
+    finite(kg_ft=kg_ft, km_ft=km_ft)
     gm_solid = km_ft - kg_ft
     i_tank = tank_length_ft * tank_breadth_ft**3 / 12.0
     fsc = rho_fluid * G * i_tank / (displacement_lt * LT_TO_LB)

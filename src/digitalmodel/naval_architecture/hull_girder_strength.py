@@ -78,6 +78,8 @@ def wave_coefficient(length_m: float) -> float:
     applicability range; flagged in docs).
     """
     L = length_m
+    if not isfinite(L) or L <= 0.0:
+        raise ValueError(f"length_m must be finite and positive, got {L}")
     if L < 90.0:
         # Below the S11 range; extrapolate the 90-300 m branch (flagged in docs).
         return 10.75 - ((300.0 - L) / 100.0) ** 1.5
@@ -85,7 +87,25 @@ def wave_coefficient(length_m: float) -> float:
         return 10.75 - ((300.0 - L) / 100.0) ** 1.5
     if L <= 350.0:
         return 10.75
-    return 10.75 - ((L - 350.0) / 150.0) ** 1.5
+    c = 10.75 - ((L - 350.0) / 150.0) ** 1.5
+    # NA-09: far above 500 m the 350-500 m branch turns negative, which would
+    # flip the sign of hogging and sagging.
+    if c <= 0.0:
+        raise ValueError(
+            f"wave coefficient C = {c:.3f} is not positive at L = {L:g} m "
+            "(outside the UR S11 range 90-500 m)"
+        )
+    return c
+
+
+def _require_wave_length_applicable(length_m: float) -> None:
+    """NA-09: refuse rule lengths outside the UR S11 range (90-500 m)."""
+    if not wave_length_applicable(length_m):
+        lo, hi = WAVE_LENGTH_RANGE_M
+        raise ValueError(
+            f"length_m = {length_m:g} m is outside the IACS UR S11 range "
+            f"({lo:g}-{hi:g} m); the rule wave load is not evaluated"
+        )
 
 
 #: IACS UR S11 (Rev.7, 2010) 2.2.1: Cb is not to be taken less than 0.60 in
@@ -126,6 +146,9 @@ class WaveBendingMoment:
     sagging_kn_m: float        # negative
     wave_coefficient: float
     code_reference: str = CODE_REFERENCE
+    # NA-09: False when L is outside the UR S11 range (90-500 m); the moment
+    # is then an extrapolation and is not a rule value.
+    length_applicable: bool = True
 
 
 def wave_bending_moment(length_m: float, beam_m: float,
@@ -142,13 +165,17 @@ def wave_bending_moment(length_m: float, beam_m: float,
                         ("block_coefficient", block_coefficient)):
         if not isfinite(value) or value <= 0.0:
             raise ValueError(f"{name} must be finite and positive")
+    # NA-09: outside 90-500 m the result is flagged (length_applicable=False)
+    # rather than raised, because the hull-girder screening workflow turns
+    # that condition into a not_evaluated verdict with a reason.
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = c * length_m ** 2 * beam_m
     hog = 0.19 * base * cb
     sag = -0.11 * base * (cb + 0.7)
     return WaveBendingMoment(hogging_kn_m=hog, sagging_kn_m=sag,
-                             wave_coefficient=c)
+                             wave_coefficient=c,
+                             length_applicable=wave_length_applicable(length_m))
 
 
 # ---------------------------------------------------------------------------
@@ -222,6 +249,14 @@ def wave_shear_force(length_m: float, beam_m: float, block_coefficient: float,
     (:func:`shear_distribution_factor_f1` / ``_f2``) and ``Cb >= 0.6``
     (rule floor, applied here). ``x_over_l`` runs 0 (aft end of L) to 1.
     """
+    for name, value in (("length_m", length_m), ("beam_m", beam_m),
+                        ("block_coefficient", block_coefficient),
+                        ("x_over_l", x_over_l)):
+        if not isfinite(value):
+            raise ValueError(f"{name} must be finite")
+    if beam_m <= 0.0:
+        raise ValueError("beam_m must be finite and positive")
+    _require_wave_length_applicable(length_m)
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = 0.30 * c * length_m * beam_m * (cb + 0.7)
@@ -252,6 +287,19 @@ def combined_bending_moment(
     Hogging adds positive still-water + positive wave; sagging adds the
     (negative) still-water sag + the (negative) wave sag.
     """
+    # NA-10: the still-water envelope must be ordered. A sagging extreme above
+    # the hogging extreme (for example a positive sag entered with the sign
+    # reversed) would shrink the sagging envelope. A ship that hogs in every
+    # still-water condition has a positive sagging extreme and is accepted.
+    if not isfinite(msw_hogging_kn_m):
+        raise ValueError("msw_hogging_kn_m must be finite")
+    if not isfinite(msw_sagging_kn_m):
+        raise ValueError("msw_sagging_kn_m must be finite")
+    if msw_sagging_kn_m > msw_hogging_kn_m:
+        raise ValueError(
+            "msw_sagging_kn_m must not exceed msw_hogging_kn_m "
+            f"({msw_sagging_kn_m:g} > {msw_hogging_kn_m:g}); hogging is positive"
+        )
     return CombinedEnvelope(
         hogging_kn_m=msw_hogging_kn_m + wave.hogging_kn_m,
         sagging_kn_m=msw_sagging_kn_m + wave.sagging_kn_m,
@@ -356,6 +404,11 @@ def hull_girder_ultimate_moment(
     ``ultimate_stress_mpa`` is the buckling-reduced ultimate stress of the
     compression flange (e.g. the panel solver's ``critical_stress``).
     """
+    # NA-10: a negative stress would become a positive capacity under abs().
+    for name, value in (("section_modulus_m3", section_modulus_m3),
+                        ("ultimate_stress_mpa", ultimate_stress_mpa)):
+        if isinstance(value, bool) or not isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
     return ultimate_stress_mpa * section_modulus_m3 * _KNM_PER_MPA_M3
 
 
@@ -382,7 +435,17 @@ def ultimate_strength_check(
     """IACS UR S11A check: ``gamma_S*M_sw + gamma_W*M_wv <= M_U / gamma_R``.
 
     Moments are magnitudes for the governing (hogging or sagging) condition.
+    Partial safety factors shall be finite and >= 1.0 (NA-10: a zero or
+    negative factor removes or reverses the load term).
     """
+    for name, value in (("gamma_s", gamma_s), ("gamma_w", gamma_w),
+                        ("gamma_r", gamma_r)):
+        if isinstance(value, bool) or not isfinite(value) or value < 1.0:
+            raise ValueError(f"{name} must be finite and >= 1.0, got {value}")
+    for name, value in (("msw_kn_m", msw_kn_m), ("mwv_kn_m", mwv_kn_m),
+                        ("ultimate_moment_kn_m", ultimate_moment_kn_m)):
+        if isinstance(value, bool) or not isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     design = gamma_s * abs(msw_kn_m) + gamma_w * abs(mwv_kn_m)
     factored_cap = abs(ultimate_moment_kn_m) / gamma_r
     return UltimateStrengthCheck(
