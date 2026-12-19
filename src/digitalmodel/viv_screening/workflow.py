@@ -31,7 +31,7 @@ DAMAGE_COLUMNS = (
     "il_damage_per_year",
 )
 STANDARD = (
-    "DNV-RP-C205 (2019) Sec 9 reduced-velocity screening; "
+    "DNV-RP-C205 (October 2010) Sec 9.1.7 and 9.1.8 reduced-velocity screening; "
     "DNV-RP-F105 (2017) Sec 4 natural frequency; "
     "DNV-RP-C203 S-N Miner damage rate (table numbering: "
     f"{DNV_RP_C203_IMPLEMENTED_EDITION}; verified coefficients: "
@@ -295,7 +295,8 @@ def _provenance(curve_settings: dict, in_line=None) -> dict:
         "method": "Reduced-velocity lock-in screening (Vr envelope over current profile) "
         "+ narrow-band Miner damage-rate estimate",
         "code_editions": [
-            "DNV-RP-C205:2019",
+            "DNV-RP-C205:2010-10 (Sec. 9.1.7 lock-in band, Sec. 9.1.8 stability parameter)",
+            "DNV-RP-C205:2019 (amplitude curve; edition not held, not verified)",
             "DNV-RP-F105:2017",
             f"DNV-RP-C203:{DNV_RP_C203_IMPLEMENTED_EDITION} (table numbering)",
             f"DNV-RP-C203:{DNV_RP_C203_VERIFIED_EDITION} (verified coefficients)",

@@ -53,6 +53,7 @@ M_EXP = 3.0
 # The public standards cited by the pure calc; surfaced as a provenance-liftable
 # `citations` sidecar and retained verbatim in results.json (redistribution-free).
 CITATIONS = [
+    {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2010-10", "section": "9.1.7-9.1.8"},
     {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2019", "section": "9"},
     {"code_id": "DNV-RP-F105", "publisher": "DNV", "revision": "2017", "section": "4-5"},
 ]

@@ -80,7 +80,7 @@ response remains outside this damage estimate.
 
 The methods reference DNV-RP-C205 (October 2010), Sec. 9.1.7 and 9.1.8, for the
 cross-flow band and the stability parameter; a simplified amplitude relation
-after DNV-RP-C205 Figure 9-3; DNV-RP-F105 (2017), Section 4 for natural frequency; and
+after DNV-RP-C205 (2019) Figure 9-3, an edition not held; DNV-RP-F105 (2017), Section 4 for natural frequency; and
 DNV-RP-C203 for the reused S-N curve and Palmgren-Miner calculation. The Reynolds
 window and escalation thresholds are workflow applicability criteria specified
 by the approved plan, rather than newly derived standard limits.
@@ -98,7 +98,7 @@ contract's unit suffixes. Annual cycles omit the design-life multiplier.
 
 | Output | SHA-256 |
 | --- | --- |
-| `results/input.yml` | `ae5e852f48abb3686adaa6eefd7f08391e801d539f65d4f3a743b40e97666fcf` |
+| `results/input.yml` | `3d1aa89f0e43ebb028e9a1f8a5713c519d1349711cf787b5c8a769ad738831c2` |
 | `results/input_viv_screening.csv` | `be06be07273fba6ac62cee4dac4b8e0dc1707ac8700be501c37d9886b215dbce` |
 | `results/input_viv_screening_summary.csv` | `7c0defd01c1d865d5206576cef89b779f36117e3379301ec4104426b30f71700` |
 
