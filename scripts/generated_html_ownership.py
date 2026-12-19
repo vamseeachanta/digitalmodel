@@ -84,6 +84,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the seakeeping analysis under docs/reports, not docs/api; "
         "dedicated reporting tests verify byte reproduction and worked values"
     ),
+    "scripts/reports/build_structural_analysis_module_report.py": (
+        "renders the wall-thickness analysis under "
+        "docs/reports/modules/structural_analysis, not docs/api; "
+        "tests/reporting/test_structural_analysis_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/benchmark/compare_hydro_properties.py": (
         "writes a user-selected benchmark report, not a committed docs/api page"
     ),
