@@ -24,6 +24,15 @@ def _checked_series(time_series) -> np.ndarray:
     raw = np.asarray(time_series)
     if raw.dtype == bool:
         raise ValueError("time_series must hold numbers, not booleans")
+    # A list such as [0.0, True] or an object array coerces True to 1.0, so
+    # look at the entries themselves unless the container is already numeric.
+    numeric_container = isinstance(time_series, (np.ndarray, pd.Series)) and (
+        raw.dtype.kind in "iufc"
+    )
+    if not numeric_container:
+        entries = np.asarray(time_series, dtype=object).ravel()
+        if any(isinstance(v, (bool, np.bool_)) for v in entries):
+            raise ValueError("time_series must hold numbers, not booleans")
     if raw.dtype.kind == "c":
         raise ValueError("time_series must hold real numbers, not complex values")
     if raw.dtype.kind not in "iuf":
