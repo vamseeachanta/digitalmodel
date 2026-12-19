@@ -19,6 +19,12 @@ TEXTS = {
     "tab after value": "a: 1\t# note\n",
     "unclosed": "a: [1, 2\n",
     "unknown tag": "a: !unknown 1\n",
+    "bare tag": "a: !\n",
+    "question mark in a flow sequence": "a: [a?b]\n",
+    "comment against a block header": "a: |#\n  x\n",
+    "comment against a folded header": "a: >-#\n  x\n",
+    "comment against a directive": "%YAML 1.1# note\n---\na: 1\n",
+    "OrcaFlex key and quoted text": "a:\n  ? Connection, x\n  : - [! 'Knot, 1', 2]\n",
     "two documents": "a: 1\n---\nb: 2\n",
 }
 
