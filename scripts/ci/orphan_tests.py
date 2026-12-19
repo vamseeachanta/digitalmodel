@@ -27,10 +27,12 @@ OPAQUE_STEPS = {
     "pages": "50d2a08a6b213216900a",
     "parametric-atlas-drift": "ebc497e82720eb056812",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
-    "pr-fast": "b88b709249cd3d8fe5cb",
+    "pr-fast": "727ef682889d155bf4de",
     "publish": "9f7edf6e4675003a16d6",
     "quality-gates-by-domain": "25963e411c4acba16fd0",
     "quality-gates": "ecf404742c534eea439b",
+    # Builds and caches the PR test environment on main; runs no test.
+    "uv-cache-warm": "3472d974851a79990577",
     "repo-structure": "8ba88f4f16552c04f33f",
     "store-data-tests": "8c18f9916cd01e22f8ef",
     "text-encoding": "2a4e3a6534e6a70424d5",
