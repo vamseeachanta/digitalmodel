@@ -36,10 +36,13 @@ class FPSOMooringWorkflow:
             environment=environment,
         )
         dynamic_factor = cfg.get("analysis", {}).get("dynamic_factor", 1.0)
+        # None lets a factor of 1.0 select the quasi-static strength factor (#5153).
+        analysis_method = cfg.get("analysis", {}).get("analysis_method")
         loads = designer.calculate_environmental_loads(environment)
         results = designer.analyze_intact_condition(
             load_case,
             dynamic_factor=dynamic_factor,
+            analysis_method=analysis_method,
         )
         summary = designer.generate_design_summary(results)
 

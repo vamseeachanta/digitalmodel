@@ -44,6 +44,7 @@ jobs:
   full-matrix:
     name: Build full shard matrix
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       total: ${{ steps.matrix.outputs.total }}
@@ -264,6 +265,7 @@ jobs:
       issues: write
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Summarize shard results
         continue-on-error: true
@@ -421,6 +423,7 @@ jobs:
     needs: [full-matrix, sweep-tests]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
