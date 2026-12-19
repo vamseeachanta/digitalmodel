@@ -74,6 +74,9 @@ def page():
         options = {}
         if executable := os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"):
             options["executable_path"] = executable
+        elif not (os.environ.get("CI")
+                  or Path(playwright.chromium.executable_path).exists()):
+            pytest.skip("Chromium not installed for Playwright; CI installs it")
         browser = playwright.chromium.launch(**options)
         page = browser.new_page(viewport={"width": 1440, "height": 900},
                                 device_scale_factor=1, reduced_motion="reduce")
