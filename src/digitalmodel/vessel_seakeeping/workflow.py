@@ -43,6 +43,7 @@ def router(cfg: dict) -> dict:
 
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
+    not_evaluated: list[str] = []
     for dof in _dofs(settings, len(rao_freqs)):
         name = dof["name"]
         criterion = dof["criterion"]
@@ -55,6 +56,12 @@ def router(cfg: dict) -> dict:
             gamma=gamma,
         )
         operability_pct = result["operability_pct"]
+        # A scatter cell whose spectrum could not be evaluated is excluded
+        # from operability_pct; the DOF then cannot pass on the evaluated
+        # cells alone (review of #5002).
+        fully_evaluated = bool(result.get("fully_evaluated", True))
+        if not fully_evaluated:
+            not_evaluated.append(name)
         for sea_state in result["sea_state_results"]:
             rows.append(
                 {
@@ -75,7 +82,7 @@ def router(cfg: dict) -> dict:
                 "criterion": criterion,
                 "operability_pct": operability_pct,
                 "required_operability_pct": required_operability,
-                "passes": operability_pct >= required_operability,
+                "passes": fully_evaluated and operability_pct >= required_operability,
             }
         )
 
@@ -94,7 +101,12 @@ def router(cfg: dict) -> dict:
         "response_transfer": "S_response(w) = |RAO(w)|^2 * S_wave(w)",
         # Top-level pass/fail: the vessel is operable only if every DOF meets
         # its required operability. Drives the report's mitigation section.
-        "screening_status": "pass" if all(s["passes"] for s in summaries) else "fail",
+        "screening_status": (
+            "not_evaluated"
+            if not_evaluated
+            else "pass" if all(s["passes"] for s in summaries) else "fail"
+        ),
+        "not_evaluated_dofs": not_evaluated,
         "dofs": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),

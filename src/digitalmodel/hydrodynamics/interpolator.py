@@ -73,21 +73,40 @@ class CoefficientsInterpolator:
         return phase
 
     @staticmethod
-    def _phase_from_phasor(cos_part: np.ndarray, sin_part: np.ndarray) -> np.ndarray:
+    def _phase_from_phasor(
+        cos_part: np.ndarray,
+        sin_part: np.ndarray,
+        amplitude: np.ndarray | None = None,
+        amplitude_scale: float = 0.0,
+    ) -> np.ndarray:
         """Phase (deg) of an interpolated unit phasor (PS-18).
 
         Interpolating the phasor rather than the wrapped angle keeps a
         170 deg / -170 deg pair at 180 deg instead of 0 deg. A phasor whose
         magnitude collapses (opposite phases on adjacent samples) has no
-        defined phase, and the interpolation is refused.
+        defined phase. Where the interpolated amplitude is also negligible
+        (at most 1e-9 of the largest source amplitude, or the motion is zero
+        throughout), the phase carries no response and is reported as 0 deg;
+        otherwise the interpolation is refused.
         """
-        magnitude = np.hypot(cos_part, sin_part)
-        if np.any(magnitude < 1e-6):
-            raise ValueError(
-                "RAO phase is undefined between samples with opposite phases; "
-                "the phase grid is too coarse for interpolation"
-            )
-        return np.rad2deg(np.arctan2(sin_part, cos_part))
+        cos_part = np.asarray(cos_part, dtype=float)
+        sin_part = np.asarray(sin_part, dtype=float)
+        undefined = np.hypot(cos_part, sin_part) < 1e-6
+        if np.any(undefined):
+            if amplitude is None:
+                negligible = np.zeros_like(undefined)
+            else:
+                amp = np.abs(np.asarray(amplitude, dtype=float)).reshape(
+                    undefined.shape
+                )
+                negligible = amp <= 1e-9 * amplitude_scale
+            if np.any(undefined & ~negligible):
+                raise ValueError(
+                    "RAO phase is undefined between samples with opposite "
+                    "phases; the phase grid is too coarse for interpolation"
+                )
+        phase = np.rad2deg(np.arctan2(sin_part, cos_part))
+        return np.where(undefined, 0.0, phase)
 
     @classmethod
     def _interpolate_phase_values(
@@ -96,6 +115,7 @@ class CoefficientsInterpolator:
         source_phases_deg: np.ndarray,
         target_freqs: np.ndarray,
         method: str,
+        source_amplitudes: np.ndarray | None = None,
     ) -> np.ndarray:
         """Interpolate a phase series (deg) across frequency via its phasor."""
         radians = np.deg2rad(np.asarray(source_phases_deg, dtype=float))
@@ -105,7 +125,15 @@ class CoefficientsInterpolator:
         sin_part = cls._interpolate_values(
             source_freqs, np.sin(radians), target_freqs, method
         )
-        phase = cls._phase_from_phasor(cos_part, sin_part)
+        amplitude_scale = 0.0
+        amplitude = None
+        if source_amplitudes is not None:
+            source_amplitudes = np.asarray(source_amplitudes, dtype=float)
+            amplitude_scale = float(np.nanmax(np.abs(source_amplitudes)))
+            amplitude = cls._interpolate_values(
+                source_freqs, source_amplitudes, target_freqs, method
+            )
+        phase = cls._phase_from_phasor(cos_part, sin_part, amplitude, amplitude_scale)
         return cls._wrap_phase_like_source(phase, source_phases_deg)
 
     @classmethod
@@ -187,7 +215,8 @@ class CoefficientsInterpolator:
             self.rao_data.frequencies,
             rao_phase,
             target_frequencies,
-            method
+            method,
+            source_amplitudes=rao_amp,
         )
 
         return amp_interp, phase_interp
@@ -231,7 +260,8 @@ class CoefficientsInterpolator:
 
         # Create target grid
         freq_grid, dir_grid = np.meshgrid(target_frequencies, wrapped_dirs, indexing='ij')
-        f_min, f_max = grid[0][0], grid[0][-1]
+        # The frequency grid may be tabulated in descending order.
+        f_min, f_max = float(np.min(grid[0])), float(np.max(grid[0]))
         points = np.column_stack([
             np.clip(freq_grid.ravel(), f_min, f_max),
             np.clip(dir_grid.ravel(), directions[0], directions[-1]),
@@ -242,7 +272,13 @@ class CoefficientsInterpolator:
         cos_part = _grid_interpolator(np.cos(rao_phase_rad))(points)
         sin_part = _grid_interpolator(np.sin(rao_phase_rad))(points)
         phase_interp = self._wrap_phase_like_source(
-            self._phase_from_phasor(cos_part, sin_part), rao_phase
+            self._phase_from_phasor(
+                cos_part,
+                sin_part,
+                amp_interp.ravel(),
+                float(np.nanmax(np.abs(rao_amp))) if rao_amp.size else 0.0,
+            ),
+            rao_phase,
         ).reshape(freq_grid.shape)
 
         return amp_interp, phase_interp

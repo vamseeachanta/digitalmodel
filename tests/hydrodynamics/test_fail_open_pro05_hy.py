@@ -26,7 +26,11 @@ from digitalmodel.hydrodynamics.utube_tank import (
     optimize_conduit_area,
 )
 from digitalmodel.hydrodynamics.wang_passing_ship import WangVessel, wang_passing_forces
-from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+from digitalmodel.hydrodynamics.wave_spectra import (
+    MIN_BAND_ENERGY_FRACTION,
+    SpectrumBandError,
+    WaveSpectra,
+)
 
 NAN = float("nan")
 
@@ -167,6 +171,48 @@ def test_ps18_rao_phase_interpolated_across_wrap_is_180_not_0():
     assert np.allclose((phases + 180.0) % 360.0 - 180.0, 0.0, atol=1e-9)
 
 
+def test_hy03_descending_frequency_grid_is_interpolated_not_clamped():
+    # Review of #5002: a grid tabulated high-to-low must not be clamped to
+    # its first/last entries (amplitude equal to frequency).
+    interp = _rao([0.8, 0.6, 0.4, 0.2], [0.0, 90.0], lambda f, d: f)
+    targets = np.array([0.3, 0.5, 0.7])
+    amp2d, _ = interp.interpolate_rao_2d(targets, np.array([0.0]), MatrixDOF.HEAVE)
+    assert amp2d[:, 0] == pytest.approx(targets)
+    amp1d, _ = interp.interpolate_rao_1d(targets, 0.0, MatrixDOF.HEAVE, "linear")
+    assert amp1d == pytest.approx(targets)
+    with pytest.raises(ValueError, match="outside the tabulated range"):
+        interp.interpolate_rao_2d(np.array([0.9]), np.array([0.0]), MatrixDOF.HEAVE)
+
+
+def test_ps18_zero_amplitude_motion_with_opposite_phases_is_interpolated():
+    # A motion with zero amplitude (sway in head seas) can carry phases that
+    # alternate 0/180 deg; the phase is irrelevant and must not abort all DOFs.
+    def amp(f, d):
+        return np.array([0.0, 0.0, 1.0, 0.0, 0.5, 0.0])
+
+    def phase(i, j):
+        # Zero-amplitude DOFs alternate 0/180 deg; heave and pitch do not.
+        flip = 0.0 if i % 2 == 0 else 180.0
+        return np.array([flip, flip, 10.0, flip, 20.0, flip])
+
+    interp = _rao([0.4, 0.6, 0.8], [0.0, 90.0], amp, phase)
+    out = interp.interpolate_all_dofs(np.array([0.5, 0.7]), np.array([0.0]))
+    assert np.allclose(out.amplitudes[:, 0, MatrixDOF.SWAY.value], 0.0)
+    assert np.allclose(out.phases[:, 0, MatrixDOF.SWAY.value], 0.0)
+    assert np.allclose(out.amplitudes[:, 0, MatrixDOF.HEAVE.value], 1.0)
+    _, ph = interp.interpolate_rao_1d(
+        np.array([0.5]), 0.0, MatrixDOF.SWAY, "linear"
+    )
+    assert ph[0] == pytest.approx(0.0)
+    # A non-zero motion with opposite phases on adjacent samples is refused.
+    def phase_heave(i, j):
+        return 0.0 if i % 2 == 0 else 180.0
+
+    heave = _rao([0.4, 0.6, 0.8], [0.0, 90.0], lambda f, d: 1.0, phase_heave)
+    with pytest.raises(ValueError, match="phase is undefined"):
+        heave.interpolate_rao_1d(np.array([0.5]), 0.0, MatrixDOF.HEAVE, "linear")
+
+
 # ---------------------------------------------------------------- HY-04
 
 
@@ -179,6 +225,53 @@ def test_hy04_operability_refuses_multiple_criteria():
     with pytest.raises(ValueError, match="exactly one"):
         operability_analysis(f, rao, sd, {})
     assert operability_analysis(f, rao, sd, {"heave": 10.0})["operability_pct"] == 100.0
+
+
+def test_hy02_band_refusal_is_specific_and_floor_is_labelled_a_choice():
+    ws = WaveSpectra()
+    with pytest.raises(SpectrumBandError, match="screening choice"):
+        ws.bretschneider(4.0, 10.0, freq_min=0.6, freq_max=0.7)
+    assert MIN_BAND_ENERGY_FRACTION == 0.5
+    # The floor is a keyword: a looser screening floor accepts the same band.
+    omega, spectrum = ws.bretschneider(
+        4.0, 10.0, freq_min=0.6, freq_max=0.7, min_band_energy_fraction=0.05
+    )
+    assert ws.spectral_moment(omega, spectrum, n=0) == pytest.approx(1.0, rel=1e-6)
+    with pytest.raises(ValueError, match="min_band_energy_fraction"):
+        ws.jonswap(4.0, 10.0, min_band_energy_fraction=1.5)
+
+
+def test_hy02_operability_marks_out_of_band_sea_state_not_evaluated():
+    f = np.linspace(0.4, 2.0, 81)
+    rao = np.ones_like(f)
+    sd = [
+        {"hs": 1.0, "tp": 8.0, "probability": 0.5},   # operable (amplitude ~0.5 m vs 1 m)
+        {"hs": 4.0, "tp": 8.0, "probability": 0.3},   # non-operable (~2 m)
+        {"hs": 2.0, "tp": 20.0, "probability": 0.2},  # peak 0.314 rad/s < 0.4
+    ]
+    result = operability_analysis(f, rao, sd, {"heave": 1.0})
+    # 0.5 operable over 0.8 evaluated; the out-of-band cell counts neither way.
+    assert result["operability_pct"] == pytest.approx(62.5)
+    assert result["evaluation_status"] == "PARTIAL"
+    assert result["fully_evaluated"] is False
+    assert result["not_evaluated_cells"] == [(2.0, 20.0)]
+    assert result["not_evaluated_probability"] == pytest.approx(0.2)
+    assert result["evaluated_probability"] == pytest.approx(0.8)
+    assert result["evaluated_probability_pct"] == pytest.approx(80.0)
+    rows = result["sea_state_results"]
+    assert [r["operable"] for r in rows] == [True, False, None]
+    assert rows[2]["status"] == "NOT_EVALUATED"
+    assert "excludes the spectral peak" in rows[2]["reason"]
+
+    only_out = operability_analysis(f, rao, [sd[2]], {"heave": 1.0})
+    assert only_out["evaluation_status"] == "NOT_EVALUATED"
+    assert math.isnan(only_out["operability_pct"])
+
+    complete = operability_analysis(f, rao, sd[:2], {"heave": 1.0})
+    assert complete["evaluation_status"] == "COMPLETE"
+    assert complete["fully_evaluated"] is True
+    assert complete["not_evaluated_cells"] == []
+    assert complete["not_evaluated_probability"] == 0.0
 
 
 # ---------------------------------------------------------------- HY-05
