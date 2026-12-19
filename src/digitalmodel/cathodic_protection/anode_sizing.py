@@ -442,9 +442,96 @@ def depleted_equivalent_radius(
     depleted anode keeps its length and is a cylinder of the remaining
     mass ``(1 - u) m_a``, so ``r_final = sqrt((1 - u) m_a / (pi L rho))``.
     At full consumption no finite anode resistance can be calculated.
+    ``design_cp_system`` uses ``depleted_anode_resistance`` instead, which
+    follows B401 (2010) Sec. 7.9.3 to 7.9.6 for stand-off and flush anodes.
     """
     remaining = remaining_alloy_fraction(utilization_factor) * anode_net_mass_kg
     return kernel.equivalent_radius_from_mass(remaining, anode_length_m, anode_density_kg_m3)
+
+
+DEPLETED_LENGTH_FRACTION: Final = 0.9
+"""Depleted length of a long anode as a fraction of the fresh length.
+
+DNV-RP-B401 (October 2010, amended April 2011) Sec. 7.9.4: the final
+resistance of a stand-off or long flush-mounted anode is calculated with
+the length reduced by 10 %.
+"""
+
+
+def _flush_width_thickness(
+    radius_m: float, width_m: float | None, thickness_m: float | None
+) -> tuple[float, float]:
+    width = width_m if width_m is not None else 2.0 * radius_m
+    thickness = thickness_m if thickness_m is not None else width
+    return width, thickness
+
+
+def fresh_short_flush_area(length_m: float, width_m: float, thickness_m: float) -> float:
+    """Exposed area of a fresh rectangular flush-mounted plate [m2].
+
+    The outer face and the four sides are exposed: ``L w + 2 (L + w) t``.
+    The face against the structure is not exposed.
+    """
+    return length_m * width_m + 2.0 * (length_m + width_m) * thickness_m
+
+
+def depleted_anode_resistance(
+    anode_type: AnodeType,
+    length_m: float,
+    radius_m: float,
+    resistivity_ohm_m: float,
+    anode_net_mass_kg: float,
+    utilization_factor: float,
+    anode_density_kg_m3: float = kernel.ANODE_DENSITY_ALZNI,
+    width_m: float | None = None,
+    thickness_m: float | None = None,
+) -> float:
+    """Resistance of one anode consumed to its utilisation factor [ohm].
+
+    Geometry per DNV-RP-B401 (October 2010, amended April 2011)
+    Sec. 7.9.3 to 7.9.6, with the remaining net mass ``(1 - u) m_a`` at the
+    alloy density (insert volume neglected):
+
+    - stand-off: cylinder of length ``0.9 L`` (Sec. 7.9.4), radius
+      ``sqrt((1 - u) m_a / (pi 0.9 L rho_alloy))``;
+    - long flush-mounted: semicylinder of length ``0.9 L`` (Sec. 7.9.4),
+      radius ``r_f = sqrt(2 (1 - u) m_a / (pi 0.9 L rho_alloy))``, width
+      ``2 r_f`` and thickness ``r_f``, in the long flush formula;
+    - short flush-mounted: the final exposed area is the face against the
+      structure, ``L w`` (Sec. 7.9.6);
+    - bracelet: cylinder of the remaining mass at the full length
+      (``depleted_equivalent_radius``); not changed here.
+
+    Raises
+    ------
+    ValueError
+        If the depleted long flush semicylinder is shorter than four times
+        its width, which is outside the long flush formula.
+    """
+    kind = AnodeType(anode_type)
+    rho = resistivity_ohm_m
+    remaining = remaining_alloy_fraction(utilization_factor) * anode_net_mass_kg
+    if kind is AnodeType.STAND_OFF:
+        final_length = DEPLETED_LENGTH_FRACTION * length_m
+        r_final = kernel.equivalent_radius_from_mass(
+            remaining, final_length, anode_density_kg_m3
+        )
+        return kernel.slender_standoff(rho, final_length, r_final)
+    if kind is AnodeType.FLUSH_MOUNT:
+        width, thickness = _flush_width_thickness(radius_m, width_m, thickness_m)
+        if _long_flush(length_m, width, thickness):
+            final_length = DEPLETED_LENGTH_FRACTION * length_m
+            # Semicylinder: V = pi r^2 L / 2, so r is the radius of a full
+            # cylinder of twice the remaining mass.
+            r_final = kernel.equivalent_radius_from_mass(
+                2.0 * remaining, final_length, anode_density_kg_m3
+            )
+            return kernel.long_flush(rho, final_length, 2.0 * r_final, r_final)
+        return kernel.short_flush_or_bracelet(rho, length_m * width)
+    r_final = depleted_equivalent_radius(
+        anode_net_mass_kg, length_m, utilization_factor, anode_density_kg_m3
+    )
+    return calculate_anode_resistance(kind, length_m, r_final, rho)
 
 
 def governing_case(n_mass: int, n_initial: int, n_final: int) -> str:
@@ -465,9 +552,9 @@ def design_cp_system(
 
     Current demand → anode mass → ``N_mass``; anode resistance and current
     output for the fresh anode → ``N_initial``; the same for the anode
-    consumed to its utilisation limit (``depleted_equivalent_radius``) →
-    ``N_final``; ``N = max(N_mass, N_initial, N_final)`` with the governing
-    case reported. Initial and final demands default to the mean demand
+    consumed to its utilisation limit (``depleted_anode_resistance``,
+    B401 (2010) Sec. 7.9.3 to 7.9.6) → ``N_final``;
+    ``N = max(N_mass, N_initial, N_final)`` with the governing case reported. Initial and final demands default to the mean demand
     when the input gives no separate densities or breakdown factors.
 
     Parameters
@@ -518,7 +605,19 @@ def design_cp_system(
     )
     n_mass = kernel.anode_count(total_mass, p.anode_net_mass_kg)
 
-    # Step 3: fresh anode resistance and output → initial count
+    # Step 3: fresh anode resistance and output → initial count. A fresh
+    # short flush plate with a given thickness exposes its face and sides.
+    exposed_area = p.anode_exposed_area_m2
+    if (
+        exposed_area is None
+        and AnodeType(p.anode_type) is AnodeType.FLUSH_MOUNT
+        and p.anode_thickness_m is not None
+    ):
+        width, thickness = _flush_width_thickness(
+            p.anode_radius_m, p.anode_width_m, p.anode_thickness_m
+        )
+        if not _long_flush(p.anode_length_m, width, thickness):
+            exposed_area = fresh_short_flush_area(p.anode_length_m, width, thickness)
     R_a = calculate_anode_resistance(
         p.anode_type,
         p.anode_length_m,
@@ -526,19 +625,23 @@ def design_cp_system(
         p.resistivity_ohm_m,
         width_m=p.anode_width_m,
         thickness_m=p.anode_thickness_m,
-        exposed_area_m2=p.anode_exposed_area_m2,
+        exposed_area_m2=exposed_area,
     )
     i_anode = kernel.anode_current_output(p.driving_voltage_V, R_a)
     n_initial = kernel.anodes_for_current(i_initial, i_anode)
 
-    # Step 4: depleted anode (B401 7.8) → final count. The depleted geometry
-    # is derived from the mass-based equivalent radius for every anode type;
-    # explicit width / area overrides describe the fresh anode only.
-    r_final = depleted_equivalent_radius(
-        p.anode_net_mass_kg, p.anode_length_m, utilization.factor, p.anode_density_kg_m3
-    )
-    R_final = calculate_anode_resistance(
-        p.anode_type, p.anode_length_m, r_final, p.resistivity_ohm_m
+    # Step 4: depleted anode (B401 (2010) Sec. 7.9.3 to 7.9.6) → final count.
+    # An explicit exposed-area override describes the fresh anode only.
+    R_final = depleted_anode_resistance(
+        p.anode_type,
+        p.anode_length_m,
+        p.anode_radius_m,
+        p.resistivity_ohm_m,
+        p.anode_net_mass_kg,
+        utilization.factor,
+        p.anode_density_kg_m3,
+        width_m=p.anode_width_m,
+        thickness_m=p.anode_thickness_m,
     )
     i_anode_final = kernel.anode_current_output(p.driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(i_final, i_anode_final)

@@ -14,7 +14,8 @@ Anode count follows the full B401 Sec. 7 loop (issue #2211):
 mean demand and Eq. 2, ``N_initial`` from the initial demand and the fresh
 stand-off anode output (Table 10-7 resistance, Table 10-6 driving voltage)
 and ``N_final`` from the final demand and the anode consumed to its
-utilisation limit (``anode_sizing.depleted_equivalent_radius``). The
+utilisation limit (B401 (2010) Sec. 7.9.4: 90 % of the length, see
+``anode_sizing.depleted_anode_resistance``). The
 current-output checks run when the anode length is given; otherwise the
 count is mass based and ``current_output_checked`` is False.
 
@@ -44,9 +45,10 @@ from digitalmodel.cathodic_protection._edition import (
     standard_for_edition,
 )
 from digitalmodel.cathodic_protection.anode_sizing import (
+    DEPLETED_LENGTH_FRACTION,
     GOVERNING_MASS,
-    depleted_equivalent_radius,
     governing_case,
+    remaining_alloy_fraction,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AMBIENT_ANODE_TEMPERATURE_C,
@@ -144,11 +146,11 @@ def standoff_anode_design_loop(
     ``N_mass = ceil(M / m_a)``; ``N_initial = ceil(I_initial / I_a)`` with
     the fresh anode (equivalent radius from ``m_a``, length ``L``);
     ``N_final = ceil(I_final / I_a,final)`` with the anode consumed to its
-    utilisation limit: remaining mass ``(1 - u) m_a`` at the same length
-    and the mass-based equivalent radius (assumption documented in
-    ``anode_sizing.depleted_equivalent_radius``; B401 Sec. 7.8 asks for the
-    final resistance of the depleted anode). The Table 10-7 long or short
-    slender form is selected from the length ratio of each geometry.
+    utilisation limit: remaining mass ``(1 - u) m_a`` as a cylinder of
+    length ``0.9 L`` (DNV-RP-B401 (October 2010, amended April 2011)
+    Sec. 7.9.4, as ``anode_sizing.depleted_anode_resistance``). The
+    Table 10-7 long or short slender form is selected from the length ratio
+    of each geometry.
 
     Parameters
     ----------
@@ -186,11 +188,14 @@ def standoff_anode_design_loop(
     I_initial = kernel.anode_current_output(driving_voltage_V, R_initial)
     n_initial = kernel.anodes_for_current(initial_current_A, I_initial)
 
-    r_final = depleted_equivalent_radius(
-        anode_net_mass_kg, anode_length_m, utilization_factor, anode_density_kg_m3
+    final_length = DEPLETED_LENGTH_FRACTION * anode_length_m
+    r_final = kernel.equivalent_radius_from_mass(
+        remaining_alloy_fraction(utilization_factor) * anode_net_mass_kg,
+        final_length,
+        anode_density_kg_m3,
     )
     R_final = kernel.slender_standoff(
-        seawater_resistivity_ohm_m, anode_length_m, r_final
+        seawater_resistivity_ohm_m, final_length, r_final
     )
     I_final = kernel.anode_current_output(driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(final_current_A, I_final)

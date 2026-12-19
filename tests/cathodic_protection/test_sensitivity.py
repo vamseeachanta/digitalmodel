@@ -363,7 +363,7 @@ def test_report_criterion_uses_true_comparator(sweeps, provided, passed, compara
 
 @pytest.mark.parametrize("standard,mass_ref,count_ref", [
     ("DNV-RP-B401 (2005, with 2008 amendments)", "Sec. 7.7.1", "Sec. 7.8.4"),
-    ("DNV-RP-B401 (October 2010)", "Sec. 7.7.1", "Sec. 7.8.4"),
+    ("DNV-RP-B401 (October 2010, amended April 2011)", "Sec. 7.7.1", "Sec. 7.8.4"),
     ("DNVGL-RP-B401 (June 2017)", "[7.7.1]", "[7.8.4]"),
     ("DNV-RP-B401 (May 2021)", "[4.7.1]", "[4.8.4]"),
 ])
@@ -392,7 +392,7 @@ def test_report_mixed_editions_keep_their_own_criteria(sweeps):
     from digitalmodel.cathodic_protection.report_sensitivity import sensitivity_section
 
     rows = [deepcopy(sweeps["published"][0]) for _ in range(2)]
-    rows[0]["basis"]["standard"] = "DNV-RP-B401 (October 2010)"
+    rows[0]["basis"]["standard"] = "DNV-RP-B401 (October 2010, amended April 2011)"
     table = sensitivity_section(rows).blocks[1]
     assert "Sec. 7.8.4" in table.rows[0][7]
     assert "[4.8.4]" not in table.rows[0][7]
