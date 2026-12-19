@@ -300,7 +300,9 @@ def pytest_collection_modifyitems(config, items):
         return
     here = Path(__file__).resolve().parent
     for item in items:
-        if Path(item.path).resolve().parent != here:
+        # The name check comes first: this hook sees every item of the session, and
+        # resolving 85,000 paths took seconds in each pytest-xdist worker.
+        if item.path.name not in WINDOWS_HOST_ONLY or item.path.resolve().parent != here:
             continue
         name = getattr(item, 'originalname', None) or item.name.split('[')[0]
         reason = windows_host_reason(item.path.name, name)
