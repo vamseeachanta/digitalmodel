@@ -52,13 +52,16 @@ class Seabed(BaseModel):
     Attributes:
         slope: Seabed slope in degrees. Range: [-90, 90].
         stiffness: Soil stiffness parameters (normal and shear).
-        friction_coefficient: Optional friction coefficient for contact.
+        friction_coefficient: Lateral friction coefficient of the pipeline line
+            types. None keeps the line-type default of 0.5. Riser and mooring
+            lines have their own ``seabed_lateral_friction``.
     """
 
     slope: float = Field(default=0, ge=-90, le=90, description="Seabed slope (degrees)")
     stiffness: SeabedStiffness = Field(..., description="Soil stiffness parameters")
-    friction_coefficient: float = Field(
-        default=0.3, ge=0, le=1.5, description="Seabed friction coefficient"
+    friction_coefficient: float | None = Field(
+        default=None, ge=0, le=1.5,
+        description="Pipeline seabed lateral friction (None: line-type default 0.5)",
     )
 
     @field_validator("slope", mode="before")

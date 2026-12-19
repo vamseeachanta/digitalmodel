@@ -5,8 +5,10 @@ solver: buoyantSimpleFoam
 geometry_m: {width: 0.076, height: 2.18, depth: 0.52}
 walls_k: {cold: 288.15, hot: 307.75}   # 15.0 and 34.6 degC; other walls adiabatic
 air: {pressure_pa: 101325, mol_weight: 28.96, cp: 1004.4, mu: 1.831e-5, pr: 0.705}
-turbulence: {model: kOmegaSST, k0: 3.75e-4, omega0: 0.12, epsilon0: 1.0e-3, prt: 0.85}
+turbulence: {model: kOmegaSST, k0: 3.75e-4, omega0: 0.12, epsilon0: 1.0e-3, prt: 0.85,
+             gamma_int0: 1.0, re_thetat0: 70.0}   # last two: kOmegaSSTLM only, start values (10 % turbulence intensity)
 model_checks: [LaunderSharmaKE, kEpsilonPhitF, GEKO]   # coarse grid only
+second_model: {name: kOmegaSSTLM, grids: [coarse, medium]}   # low-Reynolds-number alternative to SST
 # Cells across, up and deep. End-to-middle cell ratio is fixed, so the grids are one family.
 middle_to_wall_cell_ratio: {width: 10, height: 4, depth: 10}
 grids:

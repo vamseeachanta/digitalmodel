@@ -402,8 +402,9 @@ def _dnv_combined_utilisation_grid(
         factors=factors,
         code=DesignCode.DNV_ST_F101,
     )
-    _, collapse_details = analyzer.check_collapse()
-    p_c = collapse_details["p_c"]
+    # p_c of the combined criterion, on the average wall t2
+    _, combined_details = analyzer.check_combined_loading()
+    p_c = combined_details["p_c"]
 
     # Pressure ratio
     if p_c > 0:

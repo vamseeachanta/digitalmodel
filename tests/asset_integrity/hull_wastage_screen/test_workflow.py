@@ -59,7 +59,7 @@ def test_example_workflow(tmp_path):
     assert "Revision history" in report
     assert "SUBSTANTIAL CORROSION MONITOR" in report
     assert "Diminution (mm)" in report and "1.900" in report
-    assert "SCATTERED" in report and "plate_induced" in report
+    assert "SCATTERED" in report and "governing_mode: column" in report
     assert saved["ingestion"]["sha256"] in report
     assert "10.600" in report
 

@@ -81,24 +81,24 @@
     "global": {
       "status": "ACCEPT",
       "gross": {
-        "area_m2": 0.036,
-        "neutral_axis_m": 1.0000000000000002,
-        "inertia_m4": 0.028120288000000004,
-        "sm_deck_m3": 0.02812028800000001,
-        "sm_keel_m3": 0.028120287999999997
+        "area_m2": 0.036000000000000004,
+        "neutral_axis_m": 0.9999999999999998,
+        "inertia_m4": 0.028120288,
+        "sm_deck_m3": 0.028120287999999993,
+        "sm_keel_m3": 0.028120288000000007
       },
       "failed_checks": [],
       "na_corrosion_fraction": 0.5,
       "measured": {
         "area_m2": 0.032,
         "neutral_axis_m": 1.0,
-        "inertia_m4": 0.025433555166666663,
-        "sm_deck_m3": 0.025433555166666663,
-        "sm_keel_m3": 0.025433555166666663
+        "inertia_m4": 0.025433555166666667,
+        "sm_deck_m3": 0.025433555166666667,
+        "sm_keel_m3": 0.025433555166666667
       },
       "modulus_ratios": {
-        "sm_deck_m3": 0.9044557142041594,
-        "sm_keel_m3": 0.9044557142041598
+        "sm_deck_m3": 0.90445571420416,
+        "sm_keel_m3": 0.9044557142041596
       },
       "modulus_fraction": 0.9,
       "na_area_m2": 0.006,
@@ -120,11 +120,11 @@
       "code_qualified": false,
       "status": "ACCEPT",
       "plate_utilization": 0.11430034353040586,
-      "column_utilization": 0.041078641009024176,
+      "column_utilization": 0.1289281660898398,
       "torsional_utilization": 0.040939903083161644,
-      "governing_mode": "plate_induced",
-      "utilization": 0.11430034353040586,
-      "capacity_retained_fraction": 0.7159763313609466,
+      "governing_mode": "column",
+      "utilization": 0.1289281660898398,
+      "capacity_retained_fraction": 0.7101805309416739,
       "remaining_thickness_mm": 11.0,
       "web_element_id": "upper-web",
       "web_thickness_mm": 10.0,
@@ -132,7 +132,7 @@
       "flange_thickness_mm": 0.0,
       "section_area_mm2": 13000.0,
       "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
-      "limitation": "Full spacing effective. Pinned span and torsional restraint at frames. Uniform compression only, without lateral pressure."
+      "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous stiffener with the Sec. 7.3 effective width. Torsional restraint at frames. Uniform compression only, without lateral pressure."
     },
     "pitting": {
       "status": "MONITOR",

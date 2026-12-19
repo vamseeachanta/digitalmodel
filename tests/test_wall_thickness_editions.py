@@ -102,7 +102,7 @@ class TestApiRp1111Editions:
         strategy = ApiRp1111Strategy(edition=2015)
         factors = strategy.get_edition_factors()
         assert "f_d" in factors
-        assert "f_c" in factors
+        assert "f_c" not in factors  # set by the manufacturing route (#5141)
         assert "f_p" in factors
 
     def test_1999_and_2015_have_different_propagation_factor(self):

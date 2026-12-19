@@ -4,6 +4,13 @@
 **Status**: ✅ Production Ready
 **Standards**: DNV-OS-E301, API RP 2SK, ABS Position Mooring
 
+## Module report
+
+The [module report](../../../../docs/reports/modules/mooring_analysis/index.html)
+derives the grounded catenary by hand, checks the solver, stiffness and scalar
+line-strength screen against a synthetic worked example, and lists open findings.
+DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
+
 ## Overview
 
 Comprehensive mooring system design and analysis for offshore floating structures including CALM/SALM buoys, spread mooring configurations, catenary analysis, and safety factor verification per international standards.
