@@ -205,10 +205,56 @@ def _phase_demand(case: Case, phase: float, diameter: float, rho: float) -> tupl
     return demand, phase, drag, inertia, lift
 
 
+def _demand_lipschitz(case: Case, diameter: float, rho: float) -> float:
+    """Upper bound on |d demand / d phase| from the Morison terms' derivatives.
+
+    With w the reduced wave and c the current amplitude, |v| <= |c| + |w|,
+    |dv/dphase| <= |w| and |da/dphase| <= |w| omega, so the drag, inertia and
+    lift slopes are bounded by 2 kd Vmax |w|, km |w| omega and 2 kl Vmax |w|.
+    """
+    wave = abs(case.wave_velocity_m_s * case.R)
+    current = case.current_m_s * (2 if case.duplicate_current else 1)
+    if case.reduction_application == 'wave_and_current':
+        current *= case.R
+    v_max = abs(current) + wave
+    omega = 2 * math.pi / case.period_s
+    kd = 0.5 * rho * abs(case.cd) * diameter
+    km = rho * abs(case.cm) * math.pi / 4 * diameter**2
+    kl = 0.5 * rho * abs(case.cl) * diameter
+    slope = 2 * kd * v_max * wave + km * wave * omega + case.mu * 2 * kl * v_max * wave
+    return slope / case.mu * case.Fw
+
+
+def _max_phase_demand(case: Case, diameter: float, rho: float, rel_tol: float = 1e-9) -> tuple:
+    """Maximise demand over phase; between samples the maximum is bounded.
+
+    The phase_count samples seed a Lipschitz branch-and-bound: an interval of
+    width w with end values fa, fb cannot exceed (fa + fb)/2 + L w/2, so it is
+    split until no interval can beat the best sample by more than
+    rel_tol x best (#4277 item 45). A sampled maximum alone can miss the peak.
+    """
+    n = case.phase_count
+    width = 2 * math.pi / n
+    rows = [_phase_demand(case, width * i, diameter, rho) for i in range(n)]
+    best = max(rows, key=lambda row: row[0])
+    lipschitz = _demand_lipschitz(case, diameter, rho)
+    stack = [(width * i, width, rows[i][0], rows[(i + 1) % n][0]) for i in range(n)]
+    while stack:
+        start, w, fa, fb = stack.pop()
+        if (fa + fb) / 2 + lipschitz * w / 2 <= best[0] * (1 + rel_tol):
+            continue
+        row = _phase_demand(case, start + w / 2, diameter, rho)
+        if row[0] > best[0]:
+            best = row
+        stack.append((start, w / 2, fa, row[0]))
+        stack.append((start + w / 2, w / 2, row[0], fb))
+    return best
+
+
 def evaluate_case(case: Case, *, diameter_m: float, rho_water_kg_m3: float,
                   available_weight_n_m: float, citations: tuple[Citation, ...] = (),
                   factor_source: str = 'typed_parity') -> CaseResult:
-    """Maximize simultaneous demand, then apply the supplied safety factor.
+    """Maximize simultaneous demand (bounded between samples), then apply the factor.
 
     FD+FI is signed before taking its absolute lateral magnitude. Lift belongs
     to the same phase. No independent component maxima are combined. The
@@ -218,12 +264,11 @@ def evaluate_case(case: Case, *, diameter_m: float, rho_water_kg_m3: float,
     _finite('rho_water_kg_m3', rho_water_kg_m3, positive=True)
     if not math.isfinite(available_weight_n_m):
         raise ValueError('available_weight_n_m must be finite')
-    phases = (case.phase_rad,) if case.phase_rad is not None else (
-        2 * math.pi * i / case.phase_count for i in range(case.phase_count))
-    demand, phase, drag, inertia, lift = max(
-        (_phase_demand(case, p, diameter_m, rho_water_kg_m3) for p in phases),
-        key=lambda row: row[0],
-    )
+    if case.phase_rad is not None:
+        row = _phase_demand(case, case.phase_rad, diameter_m, rho_water_kg_m3)
+    else:
+        row = _max_phase_demand(case, diameter_m, rho_water_kg_m3)
+    demand, phase, drag, inertia, lift = row
     required = demand * case.target_safety_factor
     K, M = dimensionless_ratios(case.wave_velocity_m_s, case.period_s,
                                 case.current_m_s, diameter_m)
