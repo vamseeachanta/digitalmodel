@@ -18308,49 +18308,49 @@ families:
     body_sha256: 6fff4742bcb35685e06804bc244609ba53ff7ae2f417c1f67955c5ec49bbd8f1
   - path: *ac15f0a04f9
     symbol: router
-    line: 23
+    line: 55
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: caller
     module: &a884a8d7e11 mooring_fatigue/workflow.py
-    file_sha256: 2e1e3239e58d7a2b429ef47c15e576f10dc81bc470ef85c8ee6816367cf2d6f8
+    file_sha256: 920a229b6c9f361cab099f29c8d6773f41852808bc6ec508822c9a8560043cf6
     delegates_to:
     - *a96137f1046
-    - {path: *ac15f0a04f9, symbol: _curve_settings}
+    - {path: *ac15f0a04f9, symbol: _line_curve}
     - {path: *ac15f0a04f9, symbol: _evaluate_line}
-    body_sha256: c8207445807e228b23da6a8bc663b93fb76499fe30763aefd2aa648bbeb97fc8
+    body_sha256: f544a740d4a66c65fdd19a4d289228749800a15ef2c63e9bddc34c6a2c190d9c
   - path: *ac15f0a04f9
     symbol: _evaluate_line
-    line: 61
+    line: 94
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a884a8d7e11
-    file_sha256: 2e1e3239e58d7a2b429ef47c15e576f10dc81bc470ef85c8ee6816367cf2d6f8
+    file_sha256: 920a229b6c9f361cab099f29c8d6773f41852808bc6ec508822c9a8560043cf6
     delegates_to: *aae8603f976
-    body_sha256: 5581e734e1a576f1a24f22b51f4473f16e6441d9f454bb259c7e0ba7f3a6f034
+    body_sha256: 99529a79672756fde723ae69533131661eeda14b481acb1b24ff624217292883
   - path: *ac15f0a04f9
     symbol: _history_bins
-    line: 137
+    line: 186
     kind: function
     what: *a0b83b0ff16
     signals: *a811d300025
     relation: independent
     module: *a884a8d7e11
-    file_sha256: 2e1e3239e58d7a2b429ef47c15e576f10dc81bc470ef85c8ee6816367cf2d6f8
-    body_sha256: ea5c2f198e8690b799a46e85482d77281795b32e9254366233f1eacc41ed45bd
+    file_sha256: 920a229b6c9f361cab099f29c8d6773f41852808bc6ec508822c9a8560043cf6
+    body_sha256: 7041f585fd91a583bd210a8759e609cbcfa813dfbaafffebd1f6245a1c294add
   - path: *ac15f0a04f9
-    symbol: _curve_settings
-    line: 184
+    symbol: _line_curve
+    line: 246
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: *a884a8d7e11
-    file_sha256: 2e1e3239e58d7a2b429ef47c15e576f10dc81bc470ef85c8ee6816367cf2d6f8
-    body_sha256: 98f3d6d84e54544f1dd4409468398666e8128be78a37ddaf397b3243bf7d579e
+    file_sha256: 920a229b6c9f361cab099f29c8d6773f41852808bc6ec508822c9a8560043cf6
+    body_sha256: b9966bc314a0d77274f32b2506a26a364d33ead0418be3019cf043d871b5b4dd
   - path: *a065d851614
     symbol: _mooring_fatigue_damage
     line: 28
@@ -26674,13 +26674,13 @@ families:
     body_sha256: 7a083dd4ebf3ce7a900ddc8ff8a8cd5712a9be222e714ca185c8d4c7f105f126
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
     symbol: EnvironmentBuilder._build_wave_trains
-    line: 251
+    line: 270
     kind: function
     what: Builds deterministic or spectral wave-train inputs using the respective height and period keys.
     relation: delegate
     module: solvers/orcaflex/modular_generator/builders/environment_builder.py
-    file_sha256: d89c8b3a88ede433c9056f5a7f83cfeda0650cdf6a9fd1b172db8fa1f76f3634
-    body_sha256: 82e2c2a9874824341fe571ad569a0c1ded8b6d51c91807bfe2324894bc1149c7
+    file_sha256: 917c5f5be3db76b930c3fabeb4050789b82da1444dedfb4cb3d5ab3bd6a809f6
+    body_sha256: 95c51f08a2cd8681d045cf7859a02f33ce9ef10bcb867e9e1c055d4aa7463713
   - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
     symbol: PlaningMotionSolver._wave_surface
     line: 209
@@ -26740,7 +26740,7 @@ families:
     what: Evaluates antisymmetric linear modal periods for a rectangular tank.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: 9bc443eac9bf02168ad896a10babbc175c418cfe8370befb7e193056424d9d58
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: cylindrical_tank_periods
@@ -26749,7 +26749,7 @@ families:
     what: Evaluates lateral cylindrical-tank modal periods using stored derivative roots.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: dfb9598698a3bad192fc96231c3fe33b9ce737c945203fff2818a9d39e05435b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: api650_convective_period
@@ -26758,52 +26758,52 @@ families:
     what: Evaluates the existing simplified cylindrical convective-period expression.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: 1ae9c3db46f1bd89c202cbb283d4950401dd000ae8817c2204e2daca1118391b
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: oval_tank_periods
-    line: 190
+    line: 193
     kind: function
     what: Estimates oval-tank periods using equivalent free-surface geometry.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
-    body_sha256: a6505dcfc18ef3aeb70d248ece05d057c4f63aed9ffac5366c605daf702252a4
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
+    body_sha256: 79d927c3a55d600a8ddbb71080f526f55bfecfd2ef2dfd4a46311611b2b635d6
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: horizontal_cylinder_periods
-    line: 222
+    line: 230
     kind: function
     what: Adapts oval geometry to a horizontal circular cylinder.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: 822a8af083bac4c4aa504a7ac74e2c5f540bee7e59afa223fcd3fd2a1c7cd6ed
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: resonance_check
-    line: 235
+    line: 243
     kind: function
     what: Compares natural and excitation periods using a supplied relative tolerance.
     relation: independent
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: 22d40b0fd7dfb6fa8e91aaf00386b4f9a2e92e1737e0f358b64dc118ae2ce5c7
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: screen_tank
-    line: 268
+    line: 276
     kind: function
     what: Combines selected analytical periods and resonance flags.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: d6d9d5cd5da6999cc05515256692a438804bcc5c689d09016e50e5ce4af6d1b6
   - path: src/digitalmodel/hydrodynamics/sloshing.py
     symbol: router
-    line: 316
+    line: 324
     kind: function
     what: Routes configuration to analytical sloshing geometry and screening helpers.
     relation: delegate
     module: hydrodynamics/sloshing.py
-    file_sha256: 1f8a272a3bdfbd856fe47c24599343e38426ab7eb1e5fdb3d8c98bf931829c73
+    file_sha256: 9a2f64c4c44d9685753719701a782063d45832135296e942ca7749c22e08c3c8
     body_sha256: 56d24974fb29eb86c502c8cd58f2e95ea84bac6091000bdad1076a49c02bf029
   identical_groups: []
   search_audit:
@@ -31670,10 +31670,6 @@ rejected_candidates:
   symbol:
   reason: *a060311478d
   families: [*a4a6997f7bf]
-- path: src/digitalmodel/solvers/orcaflex/opp_summary_superseded.py
-  symbol:
-  reason: *a060311478d
-  families: *af82562913d
 - path: *a03ffe46fdb
   symbol: OPPTimeSeries.get_time_series_from_orcaflex_run
   line: 106

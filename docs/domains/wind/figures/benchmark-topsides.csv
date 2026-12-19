@@ -1,0 +1,7 @@
+basis,period_s,F_kN,M_base_kNm,averaging and gust,height profile,air density,force coefficient,shielding
+"API / ISO, 1 h static",3600,586.173,16209.7,1,1.30761,0.995755,1,1
+"API / ISO, 1 min dynamic",60,847.383,23394.7,1.56827,1.20535,0.995755,1,1
+"NORSOK N-003, 1 min",60,847.383,23394.7,1.56827,1.20535,0.995755,1,1
+"DNV-RP-C205, 1 min",60,816.471,22540.6,1.56827,1.20365,1.00082,0.96,1
+"API, 5 s gust",5,1029.34,28396.8,1.97524,1.1625,0.995755,1,1
+"API, 1 min, sides of buildings",60,1271.07,35092,1.56827,1.20535,0.995755,1.5,1

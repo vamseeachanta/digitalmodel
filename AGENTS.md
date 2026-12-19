@@ -33,6 +33,7 @@ Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds on
 - Purpose: offshore, subsea and marine engineering calculations in Python (public repo). Code is in `src/digitalmodel/`, tests in `tests/`, examples in `examples/`, docs in `docs/`.
 - Routing: `docs/README.md`, `docs/maps/digitalmodel-operator-map.md` (module, source, tests, docs) and `docs/registry/module-routing.yaml`.
 - `make fast-check` wraps the two commands of `.github/workflows/pr-fast.yml` (`scripts/ci/fast_gate.py select --pr`, then `run --enforce`).
+- `tests/contracts/mcp_ported_functions.yaml` lists the functions the aceengineer.com MCP tools port. Changing one of their signatures or results fails the smoke set; update that table and the website together.
 - The full suite runs nightly on main. A slow test moves to the nightly run; never skip or weaken a check.
 - Repo rules in `.claude/rules/`: engineering writing register, geometry validation evidence, formatter scope, PyPI release controls. They apply to every agent, not only Claude.
 - Public repo: no client names, hostnames or private paths in any file, commit or PR.

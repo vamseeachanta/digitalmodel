@@ -5,7 +5,7 @@
   "input_locator": "surface-crack-calculix-results.json",
   "reference_implementation": {
     "path": "src/digitalmodel/asset_integrity/assessment/crack_fad.py",
-    "sha256": "9dd1c9d5ea9778b1966ea8f387cd58d60fd16ca274dbe27d0e0ed0f528a16f74"
+    "sha256": "a81814951cb3f6c2ea45fe6fc49251966bd653f11c9c6c3b2b7664ba778a6fb3"
   },
   "sources": [
     {
