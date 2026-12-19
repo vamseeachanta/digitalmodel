@@ -1,0 +1,41 @@
+# One synthetic S-lay case. Every value has a unit and a source.
+# SYNTHETIC values are chosen for illustration. None is the rating, dimension
+# or measurement of a real vessel, pipeline or project.
+case_id: C98-SLAY-SYN-01
+title: Synthetic S-lay lay table and checks
+document:
+  number: S0098-RPT-001-00
+  revision: "00"
+  date: "2026-12-19"
+
+pipe:
+  outer_diameter: {value: 323.9, unit: mm, source: "SYNTHETIC: 12-inch nominal pipe chosen for illustration"}
+  wall_thickness: {value: 15.9, unit: mm, source: "SYNTHETIC: chosen for illustration"}
+  grade: {value: X65, source: "SYNTHETIC: grade chosen for illustration"}
+  smys: {value: 450, unit: MPa, source: "API Spec 5L 46th edition (2018), PSL 2 grade L450/X65 minimum yield strength"}
+  youngs_modulus: {value: 207, unit: GPa, source: "SYNTHETIC: typical carbon-steel modulus, not a mill certificate"}
+  steel_density: {value: 7850, unit: kg/m3, source: "SYNTHETIC: typical carbon-steel density"}
+  coating_thickness: {value: 40, unit: mm, source: "SYNTHETIC: corrosion plus concrete coating as one layer"}
+  coating_density: {value: 2400, unit: kg/m3, source: "SYNTHETIC: one smeared density for both coatings"}
+
+environment:
+  water_depth: {value: 120, unit: m, source: "SYNTHETIC: chosen for illustration"}
+  seawater_density: {value: 1025, unit: kg/m3, source: "SYNTHETIC: typical seawater density"}
+
+vessel:
+  stinger_tip_depth: {value: 20, unit: m, source: "SYNTHETIC: not the geometry of any vessel"}
+  stinger_radius: {value: 150, unit: m, source: "SYNTHETIC: not the geometry of any vessel"}
+  tensioner_capacity: {value: 350, unit: kN, source: "SYNTHETIC: not the rating of any vessel"}
+
+lay_table:
+  base_touchdown_distance: {value: 170, unit: m, source: "SYNTHETIC: base position, from stinger tip to touchdown"}
+  step: {value: 5, unit: m, source: "SYNTHETIC: limit-search step"}
+  rows: 7
+
+load_cases:
+  - id: LC1
+    description: normal lay, empty pipe
+    contents: empty
+  - id: LC2
+    description: flooded pipe after a wet buckle, vessel held in position
+    contents: flooded
