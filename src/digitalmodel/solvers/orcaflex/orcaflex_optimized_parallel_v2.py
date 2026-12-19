@@ -28,11 +28,8 @@ except ImportError:
     ORCAFLEX_AVAILABLE = False
     print("Warning: OrcFxAPI not available. Native analysis is unavailable.")
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
-)
+# Logging is configured by the program that runs this module, not on
+# import (#4957); see the __main__ block for the standalone setup.
 logger = logging.getLogger(__name__)
 
 
@@ -241,12 +238,8 @@ class OrcaFlexOptimizedParallelAnalysis:
         self.num_threads = num_threads
         self.dynamic_threads = (num_threads is None)
 
-        # Set up multiprocessing method for Windows
-        if os.name == 'nt':  # Windows
-            try:
-                mp.set_start_method('spawn', force=True)
-            except RuntimeError:
-                pass  # Already set
+        # On Windows, worker processes use the 'spawn' context through the executor's
+        # mp_context; the program-wide start method is left alone (#4957).
 
         logger.info("Initialized OrcaFlexOptimizedParallelAnalysis")
         logger.info(f"Dynamic thread allocation: {self.dynamic_threads}")
@@ -301,7 +294,8 @@ class OrcaFlexOptimizedParallelAnalysis:
         initial_memory = process.memory_info().rss / 1e9  # GB
         logger.info(f"Initial memory: {initial_memory:.2f}GB")
 
-        with ExecutorClass(max_workers=self.num_threads) as executor:
+        executor_kwargs = {'mp_context': mp.get_context('spawn')} if self.use_processes and os.name == 'nt' else {}
+        with ExecutorClass(max_workers=self.num_threads, **executor_kwargs) as executor:
             # Submit all files
             future_to_file = {
                 executor.submit(process_single_file_worker, file_info): file_info['file_path']
@@ -439,6 +433,10 @@ def run_optimized_parallel_analysis(file_list: List[str],
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
+    )
     # Example usage
     print("OrcaFlex Optimized Parallel Analysis Module V2")
     print("="*60)

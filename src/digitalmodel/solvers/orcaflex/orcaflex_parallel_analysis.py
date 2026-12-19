@@ -22,11 +22,8 @@ from digitalmodel.solvers.orcaflex import orcaflex_api
 OrcFxAPI = orcaflex_api.lazy_api()
 ORCAFLEX_AVAILABLE = orcaflex_api.available()
 
-# Configure logging for multiprocessing
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
-)
+# Logging is configured by the program that runs this module, not on
+# import (#4957); see the __main__ block for the standalone setup.
 logger = logging.getLogger(__name__)
 
 
@@ -49,9 +46,8 @@ class OrcaFlexParallelAnalysis:
         self.results = []
         self.failed_files = []
         
-        # Set up multiprocessing method for Windows
-        if os.name == 'nt':  # Windows
-            mp.set_start_method('spawn', force=True)
+        # On Windows, worker processes use the 'spawn' context through the executor's
+        # mp_context; the program-wide start method is left alone (#4957).
         
         logger.info(f"Initialized OrcaFlexParallelAnalysis with {num_threads} threads")
         logger.info(f"Using {'processes' if use_processes else 'threads'} for parallelization")
@@ -203,7 +199,8 @@ class OrcaFlexParallelAnalysis:
         ExecutorClass = ProcessPoolExecutor if self.use_processes else ThreadPoolExecutor
         
         # Process files in parallel
-        with ExecutorClass(max_workers=self.num_threads) as executor:
+        executor_kwargs = {'mp_context': mp.get_context('spawn')} if self.use_processes and os.name == 'nt' else {}
+        with ExecutorClass(max_workers=self.num_threads, **executor_kwargs) as executor:
             # Submit all tasks
             future_to_file = {
                 executor.submit(self.process_single_file, file_info): file_info['file_path']
@@ -341,6 +338,10 @@ def run_parallel_analysis(file_list: List[str],
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - Process-%(process)d - %(levelname)s - %(message)s'
+    )
     # Example usage
     print("OrcaFlex Parallel Analysis Module")
     print("="*60)

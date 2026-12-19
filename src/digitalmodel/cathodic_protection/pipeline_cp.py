@@ -182,7 +182,18 @@ def anode_spacing(
     -------
     AnodeSpacingResult
         Spacing, count, and current per anode.
+
+    Raises
+    ------
+    ValueError
+        If the anode output is not finite and positive, or if the minimum
+        pitch limits the count below ``ceil(demand / output)``: a spacing
+        constraint cannot make ``N * output < demand`` adequate (#4276 item 32).
     """
+    if not math.isfinite(anode_current_output_A) or anode_current_output_A <= 0:
+        raise ValueError(
+            f"anode_current_output_A must be finite and positive, got {anode_current_output_A!r}"
+        )
     if current_demand_A <= 0:
         return AnodeSpacingResult(
             anode_spacing_m=max_spacing_m,
@@ -196,6 +207,12 @@ def anode_spacing(
     # Clamp to min/max
     spacing = max(min_spacing_m, min(spacing, max_spacing_m))
     n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
+    if n_anodes * anode_current_output_A < current_demand_A:
+        raise ValueError(
+            f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
+            f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
+            f"({math.ceil(current_demand_A / anode_current_output_A)} anodes needed)"
+        )
     current_per_anode = current_demand_A / n_anodes
 
     return AnodeSpacingResult(

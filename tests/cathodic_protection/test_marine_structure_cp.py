@@ -76,7 +76,7 @@ def test_jacket_platform_cp_design():
         "dnv-rp-b401 2011 Table 10-6",
     ]
     assert result.edition == "2010"
-    assert result.standard == "DNV-RP-B401 (October 2010)"
+    assert result.standard == "DNV-RP-B401 (October 2010, amended April 2011)"
 
 
 def test_review_appendix_a2_jacket_hand_calc():

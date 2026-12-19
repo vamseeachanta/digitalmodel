@@ -7,7 +7,7 @@ range or source, and four-quadrant data are required. Fallback forces at bollard
 are not evaluated. The remaining values are illustrative arithmetic, not
 validated propeller predictions.
 CSV speeds are m/s, n is rev/s, T is N, and J and loading are dimensionless.
-Yaw is omitted because the existing models use an incorrect aft-rudder sign.
+Yaw is N = -x_R * F_sway about the CG; a yaw cell is blank where its sway cell is.
 """
 import csv
 import math
@@ -45,14 +45,18 @@ def _csv_row(point):
     row = asdict(point)
     for method in ("primary", "fallback"):
         forces = row.pop(method)
-        for component, unit in (("F_surge", "N"), ("F_sway", "N")):
+        for component, unit in (
+            ("F_surge", "N"), ("F_sway", "N"), ("F_yaw", "Nm"),
+        ):
             row[f"{method}_{component}_{unit}"] = (
                 None if forces is None else forces[component]
             )
-    row["yaw_status"] = "yaw omitted: existing aft-rudder moment sign is incorrect"
+    row["yaw_status"] = (
+        "N = -x_R * F_sway (aft rudder); yaw follows each method's force status"
+    )
     if point.regime == "braking":
         for field in ("K_T", "T", "C_th_primary", "C_T_fallback", "primary_clamped",
-                      "primary_F_surge_N", "primary_F_sway_N"):
+                      "primary_F_surge_N", "primary_F_sway_N", "primary_F_yaw_Nm"):
             row[field] = None
     row["label"] = {
         "engine_off": "engine off: propeller drag and windmilling not modelled",

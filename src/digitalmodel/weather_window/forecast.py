@@ -64,7 +64,8 @@ def assess_forecast_window(
         end: Last time to use.
         hs_limit: Operational limit on significant wave height, in m.
         required_duration_hours: Unbroken time the operation needs.
-        required_workability_pct: Optional minimum share of time below the limit.
+        required_workability_pct: Optional minimum ``workability_pct``: the share
+            of hours inside windows at least ``required_duration_hours`` long.
 
     Returns:
         The ``assess_weather_window`` result, the forecast grid point and period, and

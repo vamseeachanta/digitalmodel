@@ -1,4 +1,5 @@
 from collections import OrderedDict
+from pathlib import Path
 
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
@@ -19,39 +20,36 @@ class OrcaflexModelUtilities:
 
         return buoy_6d_template
 
-    def get_umbilical_LineType_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/umbilical_analysis/umbilical_LineType_template.yml",
-            "library_name": library_name,
-        }
-        buoy_6d_template = wwy.get_library_yaml_file(library_yaml_cfg)
+    def get_umbilical_LineType_template(self, template_file=None):
+        return self._supplied_template(template_file, "umbilical line type")
 
-        return buoy_6d_template
+    def get_wave_template(self, template_file=None):
+        return self._supplied_template(template_file, "wave")
 
-    def get_wave_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/orcaflex_file_preparation/wave_template.yml",
-            "library_name": library_name,
-        }
-        template = wwy.get_library_yaml_file(library_yaml_cfg)
+    def get_current_template(self, template_file=None):
+        return self._supplied_template(template_file, "current")
 
-        return template
+    @staticmethod
+    def _supplied_template(template_file, kind):
+        """Read a template from the caller's file. The package does not contain these.
 
-    def get_current_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/orcaflex_file_preparation/current_template.yml",
-            "library_name": library_name,
-        }
-        template = wwy.get_library_yaml_file(library_yaml_cfg)
+        Export one from an OrcaFlex model as YAML, so its default values come from
+        the OrcaFlex version in use.
+        """
+        if template_file is None:
+            raise FileNotFoundError(
+                f"digitalmodel has no {kind} template; set 'template_file' to an "
+                "OrcaFlex YAML file that contains one"
+            )
+        if not Path(template_file).is_file():
+            raise FileNotFoundError(f"{kind} template not found: {template_file}")
+        return wwy.get_library_yaml_file(
+            {"filename": str(template_file), "library_name": "digitalmodel"}
+        )
 
-        return template
+    def get_wave_template_with_n_waves(self, n_waves, template_file=None):
 
-    def get_wave_template_with_n_waves(self, n_waves):
-
-        wave_template = self.get_wave_template()
+        wave_template = self.get_wave_template(template_file)
         if n_waves != 1:
             raise NotImplementedError("Other options not implemented yet.")
 
