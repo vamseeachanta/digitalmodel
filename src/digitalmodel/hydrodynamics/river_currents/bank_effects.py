@@ -105,6 +105,19 @@ def bend_superelevation(speed: float, width: float, radius: float,
     return speed ** 2 / gravity * math.log1p(width / (radius - width / 2))
 
 
+def declared_profile_depth(profile: Callable[[float], float]) -> float | None:
+    """Return the flow depth a profile declares, or None if it declares none.
+
+    Read from a ``functools.partial`` ``total_depth`` keyword or a
+    ``total_depth`` attribute.
+    """
+    keywords = getattr(profile, 'keywords', None)  # functools.partial
+    if isinstance(keywords, dict) and 'total_depth' in keywords:
+        return float(keywords['total_depth'])
+    depth = getattr(profile, 'total_depth', None)
+    return None if depth is None else float(depth)
+
+
 def corrected_profile(profile: Callable[[float], float], factor: float
                       ) -> Callable[[float], float]:
     """Wrap a shipped scalar profile with a fixed nonnegative velocity factor."""
@@ -117,4 +130,8 @@ def corrected_profile(profile: Callable[[float], float], factor: float
             raise ValueError("profile must return finite velocities")
         return factor * value
 
+    # Keep the flow depth readable by vessel_forces.current_load (PS-16).
+    depth = declared_profile_depth(profile)
+    if depth is not None:
+        evaluate.total_depth = depth
     return evaluate

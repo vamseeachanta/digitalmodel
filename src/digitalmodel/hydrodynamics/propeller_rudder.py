@@ -50,6 +50,46 @@ def kt_from_poly(J: float, coeffs: tuple) -> float:
     return sum(c * J**i for i, c in enumerate(coeffs))
 
 
+def _validate_ahead_inputs(
+    V_s: float, n: float, delta_deg: float,
+    vessel: VesselPropulsion, rudder: RudderGeometry,
+) -> None:
+    """Raise ValueError unless the inputs are finite and in the ahead quadrant."""
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("delta_deg", delta_deg),
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho), ("vessel.w", vessel.w),
+        ("rudder.area", rudder.area), ("rudder.aspect_ratio", rudder.aspect_ratio),
+        ("rudder.x_R", rudder.x_R), ("rudder.gamma_deg", rudder.gamma_deg),
+    ):
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"{name} must be a finite scalar")
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("rudder.area", rudder.area), ("rudder.x_R", rudder.x_R),
+    ):
+        if value < 0.0:
+            raise ValueError(f"{name} must be nonnegative")
+    for name, value in (
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho),
+        ("rudder.aspect_ratio", rudder.aspect_ratio),
+    ):
+        if value <= 0.0:
+            raise ValueError(f"{name} must be positive")
+    if vessel.w > 1.0:
+        raise ValueError("vessel.w must be at most 1")
+    try:
+        valid_coeffs = len(vessel.kt_coeffs) > 0 and all(
+            math.isfinite(c) for c in vessel.kt_coeffs
+        )
+    except (TypeError, ValueError, OverflowError):
+        valid_coeffs = False
+    if not valid_coeffs:
+        raise ValueError("vessel.kt_coeffs must be nonempty and finite")
+
+
 # ---------------------------------------------------------------------------
 # Primary method: Söding/Brix
 # ---------------------------------------------------------------------------
@@ -71,13 +111,38 @@ def soding_forces(
         rudder: rudder geometry
 
     Returns:
-        RudderForces in ship-fixed axes.
+        RudderForces in ship-fixed axes: the increment due to the propeller,
+        which is zero for a stopped shaft.
+
+    Raises:
+        ValueError: an input is non-finite or outside the supported domain, the
+            ship or shaft runs astern, or the thrust loading C_th is at or below
+            -1, where the model is not defined (HY-11).
     """
+    _validate_ahead_inputs(V_s, n, delta_deg, vessel, rudder)
+    for name, value in (("vessel.t", vessel.t), ("vessel.C_rp", vessel.C_rp)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+    forces = _soding_increment(V_s, n, delta_deg, vessel, rudder)
+    if forces is None:
+        raise ValueError(
+            "thrust loading C_th <= -1 (braking propeller): the Söding/Brix "
+            "rudder force is not defined there and is not evaluated; "
+            "four-quadrant propeller data are required"
+        )
+    return forces
+
+
+def _soding_increment(
+    V_s: float, n: float, delta_deg: float,
+    vessel: VesselPropulsion, rudder: RudderGeometry,
+) -> RudderForces | None:
+    """Söding/Brix increment for validated inputs; None where C_th <= -1."""
     delta = math.radians(delta_deg)
     gamma = math.radians(rudder.gamma_deg)
     V_A = V_s * (1.0 - vessel.w)
 
-    # Guard: engine-off (n ≈ 0) → zero propeller-augmented force
+    # Engine off: no propeller-augmented force
     if abs(n) < 1e-12:
         return RudderForces(0.0, 0.0, 0.0, method="soding")
 
@@ -91,9 +156,9 @@ def soding_forces(
     V_A_sq = V_A**2 if abs(V_A) > 1e-12 else 1e-12
     C_th = F_prop / (0.5 * vessel.rho * V_A_sq * A_disc)
 
-    # Guard: braking quadrant (C_th < -1) → sqrt undefined
-    if 1.0 + C_th < 0.0:
-        return RudderForces(0.0, 0.0, 0.0, method="soding")
+    # Braking quadrant: the square root below is undefined
+    if 1.0 + C_th <= 0.0:
+        return None
 
     interaction = 1.0 + 1.0 / math.sqrt(1.0 + C_th)
 
@@ -180,39 +245,7 @@ def ad_flat_plate_forces(
     Raises:
         ValueError: an input is empty, non-finite or outside the supported domain.
     """
-    for name, value in (
-        ("V_s", V_s), ("n", n), ("delta_deg", delta_deg),
-        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho), ("vessel.w", vessel.w),
-        ("rudder.area", rudder.area), ("rudder.aspect_ratio", rudder.aspect_ratio),
-        ("rudder.x_R", rudder.x_R), ("rudder.gamma_deg", rudder.gamma_deg),
-    ):
-        try:
-            finite = math.isfinite(value)
-        except (TypeError, ValueError, OverflowError):
-            finite = False
-        if not finite:
-            raise ValueError(f"{name} must be a finite scalar")
-    for name, value in (
-        ("V_s", V_s), ("n", n), ("rudder.area", rudder.area), ("rudder.x_R", rudder.x_R),
-    ):
-        if value < 0.0:
-            raise ValueError(f"{name} must be nonnegative")
-    for name, value in (
-        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho),
-        ("rudder.aspect_ratio", rudder.aspect_ratio),
-    ):
-        if value <= 0.0:
-            raise ValueError(f"{name} must be positive")
-    if vessel.w > 1.0:
-        raise ValueError("vessel.w must be at most 1")
-    try:
-        valid_coeffs = len(vessel.kt_coeffs) > 0 and all(
-            math.isfinite(c) for c in vessel.kt_coeffs
-        )
-    except (TypeError, ValueError, OverflowError):
-        valid_coeffs = False
-    if not valid_coeffs:
-        raise ValueError("vessel.kt_coeffs must be nonempty and finite")
+    _validate_ahead_inputs(V_s, n, delta_deg, vessel, rudder)
 
     gamma = math.radians(rudder.gamma_deg)
     V_A = V_s * (1.0 - vessel.w)
@@ -311,8 +344,12 @@ def _driveoff_point(
             slipstream = actuator_disk_velocity(
                 V_A, C_T_fallback, 0.5 * vessel.D, vessel.D / 2.0,
             )
-    clamped = regime in ("ahead", "braking") and 1.0 + C_th_primary < 0.0
-    primary = soding_forces(V_s, n, delta_deg, vessel, rudder)
+    clamped = regime in ("ahead", "braking") and 1.0 + C_th_primary <= 0.0
+    # A clamped point keeps zeros; primary_clamped marks them as not evaluated.
+    primary = (
+        RudderForces(0.0, 0.0, 0.0, method="soding") if clamped
+        else soding_forces(V_s, n, delta_deg, vessel, rudder)
+    )
     fallback = (
         None if regime == "bollard"
         else ad_flat_plate_forces(V_s, n, delta_deg, vessel, rudder)

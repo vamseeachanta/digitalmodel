@@ -54,9 +54,9 @@ def compute(data: dict) -> dict:
         z, t['depth_m'], surface, t['exponent_m']), factor)
     vessel = VesselProperties('generic', t['length_m'], t['beam_m'], t['draft_m'], t['displacement_t'])
     loads = current_load(vessel, profile, t['depth_m'], water_density=t['density_kg_m3'],
-                         n_slices=t['integration_slices'])
+                         n_slices=t['integration_slices'], profile_depth=t['depth_m'])
     uniform = current_load(vessel, lambda z: surface * factor, t['depth_m'],
-                           water_density=t['density_kg_m3'])
+                           water_density=t['density_kg_m3'], profile_depth=t['depth_m'])
     assessment = towing_assessment(loads, t['available_pull_N'], efficiency=t['efficiency'],
                                     reserve_factor=t['reserve_factor'], yaw_capacity_Nm=t['yaw_capacity_Nm'])
     slot_factor = shallow_drag_factor(t['depth_m'], t['draft_m'])
