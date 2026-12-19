@@ -179,12 +179,23 @@ class SingleToModularConverter:
             if isinstance(env, dict) and "WaveTrains" in env and env["WaveTrains"]:
                 wave = env["WaveTrains"][0]
                 if isinstance(wave, dict):
-                    if "WaveHeight" in wave:
-                        inputs["hs"] = wave["WaveHeight"]
-                    if "WavePeriod" in wave:
-                        inputs["tp"] = wave["WavePeriod"]
-                    if "WaveDirection" in wave:
-                        inputs["wave_direction"] = wave["WaveDirection"]
+                    # Deterministic trains carry WaveHeight/WavePeriod and
+                    # spectral trains WaveHs with WaveTp or WaveTz (#4962:
+                    # the spectral keys were dropped).  The existing key
+                    # names hs/tp are kept; wave_type says which kind of
+                    # height and period they are.
+                    for yaml_key, input_key in (
+                        ("WaveType", "wave_type"),
+                        ("WaveHeight", "hs"),
+                        ("WaveHs", "hs"),
+                        ("WavePeriod", "tp"),
+                        ("WaveTp", "tp"),
+                        ("WaveTz", "tz"),
+                        ("WaveDirection", "wave_direction"),
+                        ("WaveGamma", "gamma"),
+                    ):
+                        if wave.get(yaml_key) is not None:
+                            inputs[input_key] = wave[yaml_key]
 
         return inputs
 

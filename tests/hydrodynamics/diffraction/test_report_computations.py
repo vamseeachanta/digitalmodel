@@ -745,12 +745,13 @@ class TestGenerateExecutiveWarnings:
         gm_warnings = [w for w in warnings if "GM_T" in w]
         assert len(gm_warnings) == 0
 
-    def test_gm_none_no_warning(self):
-        """If GM_T is None, no GM warning."""
+    def test_gm_none_is_flagged_not_evaluated(self):
+        """If GM_T is None, the stability check is flagged NOT_EVALUATED (D2-08)."""
         rd = DiffractionReportData(vessel_name="NoGMVessel")
         warnings = generate_executive_warnings(rd)
         gm_warnings = [w for w in warnings if "GM_T" in w]
-        assert len(gm_warnings) == 0
+        assert len(gm_warnings) == 1
+        assert gm_warnings[0].startswith("NOT_EVALUATED")
 
     def test_high_mesh_area_ratio_note(self):
         """Area ratio > 10 triggers NOTE about mesh variation."""

@@ -17,6 +17,182 @@ from enum import Enum
 logger = logging.getLogger(__name__)
 
 
+# ---------------------------------------------------------------------------
+# Units and physical quantity from a column name (#4958)
+# ---------------------------------------------------------------------------
+# Each unit maps to (quantity, factor to the base unit of that quantity).
+# Base units: force N, moment N·m, length m, angle deg, velocity m/s,
+# acceleration m/s². Factors are exact (SI prefixes, definitions of ft, in
+# and rad). A unit not listed has a known spelling but no factor here
+# (e.g. kips) or is unknown; it is then never converted by assumption.
+UNIT_TABLE: Dict[str, Tuple[str, float]] = {
+    'n': ('force', 1.0), 'kn': ('force', 1e3), 'mn': ('force', 1e6),
+    'nm': ('moment', 1.0), 'n.m': ('moment', 1.0), 'n·m': ('moment', 1.0),
+    'knm': ('moment', 1e3), 'kn.m': ('moment', 1e3), 'kn·m': ('moment', 1e3),
+    'mnm': ('moment', 1e6), 'mn.m': ('moment', 1e6), 'mn·m': ('moment', 1e6),
+    'm': ('length', 1.0), 'mm': ('length', 1e-3), 'cm': ('length', 1e-2),
+    'ft': ('length', 0.3048), 'in': ('length', 0.0254),
+    'deg': ('angle', 1.0), '°': ('angle', 1.0), 'rad': ('angle', 180.0 / np.pi),
+    'm/s': ('velocity', 1.0), 'ft/s': ('velocity', 0.3048),
+    'm/s2': ('acceleration', 1.0), 'm/s²': ('acceleration', 1.0),
+    'm/s^2': ('acceleration', 1.0),
+    'ft/s2': ('acceleration', 0.3048), 'ft/s²': ('acceleration', 0.3048),
+}
+# Spellings recognised as units of a quantity without a conversion factor here.
+UNIT_QUANTITY_ONLY: Dict[str, str] = {
+    'kips': 'force', 'kip': 'force', 'lbf': 'force', 'te': 'mass', 'kg': 'mass',
+    'kip.ft': 'moment', 'kip-ft': 'moment', 'kipft': 'moment', 'lbf.ft': 'moment',
+    'knots': 'velocity', 's': 'time',
+}
+
+_TOKEN_SPLIT = re.compile(r'[\s_,:;|]+')
+_BRACKET_UNIT = re.compile(r'[\(\[]\s*([^\)\]]+?)\s*[\)\]]')
+
+
+def _name_tokens(column_name: str) -> List[str]:
+    """Lower-case tokens of a column name; brackets are separators."""
+    text = re.sub(r'[\(\)\[\]]', ' ', column_name.lower())
+    return [t for t in _TOKEN_SPLIT.split(text) if t]
+
+
+def extract_unit(column_name: str) -> Optional[str]:
+    """Return the unit written in a column name, as written, or None.
+
+    A unit is read from brackets (``"Mx (kNm)"``, ``"v [m/s]"``) or, without
+    brackets, from the first ``_``/space-separated token, after the first,
+    that is a whole recognised unit spelling (``"Fx_kN"``, ``"Tension kN 0
+    deg"``). ``in``, ``s`` and ``n`` are ordinary words too and count as
+    units only as the last token. Nothing is assumed otherwise.
+    """
+    match = _BRACKET_UNIT.search(column_name)
+    if match:
+        return match.group(1)
+    parts = [t for t in re.split(r'[\s_]+', column_name.strip()) if t]
+    for i, part in enumerate(parts[1:], start=1):
+        low = part.lower()
+        if low in _AMBIGUOUS_UNIT_WORDS and i != len(parts) - 1:
+            continue
+        if low in UNIT_TABLE or low in UNIT_QUANTITY_ONLY:
+            return part
+    return None
+
+
+_AMBIGUOUS_UNIT_WORDS = {'in', 's', 'n'}
+
+
+# Name words (whole tokens) that state a quantity. Order matters: a more
+# specific word wins over a bare axis letter.
+_NAME_QUANTITY_WORDS = [
+    ('acceleration', {'acc', 'accel', 'acceleration'}),
+    ('velocity', {'vel', 'velocity', 'speed'}),
+    ('moment', {'mx', 'my', 'mz', 'moment', 'bm', 'torque'}),
+    ('force', {'fx', 'fy', 'fz', 'force', 'tension', 'tens'}),
+    ('angle', {'rx', 'ry', 'rz', 'rot', 'rotation'}),
+    ('length', {'disp', 'displacement', 'pos', 'position'}),
+    ('curvature', {'curv', 'curvature'}),
+]
+_AXIS_TOKENS = {'x', 'y', 'z'}
+
+
+@dataclass
+class QuantityInfo:
+    """Physical quantity read from a column name."""
+    quantity: Optional[str]      # force, moment, length, angle, velocity, ...
+    axis: Optional[str]          # x, y, z or None
+    unit: Optional[str]          # unit as written, None if not written
+    to_base: Optional[float]     # exact factor to the base unit, None if unknown
+    is_tension: bool = False
+    reason: Optional[str] = None  # why quantity or factor is not known
+
+
+def classify_quantity(column_name: str) -> QuantityInfo:
+    """Classify the physical quantity of a column from its name and unit.
+
+    Tokens are matched whole, so ``max`` is not an ``x`` axis. The unit, when
+    written, decides between quantities that share an axis letter
+    (``"X (m)"`` is a length, ``"X (deg)"`` an angle). A name word that
+    contradicts the unit gives no quantity rather than a guess.
+    """
+    tokens = _name_tokens(column_name)
+    unit = extract_unit(column_name)
+    unit_l = unit.lower() if unit else None
+    # Tokens that are the unit itself do not describe the quantity.
+    name_tokens = [t for t in tokens if t != unit_l]
+    if unit_l and unit_l in UNIT_TABLE:
+        unit_q, factor = UNIT_TABLE[unit_l]
+    elif unit_l and unit_l in UNIT_QUANTITY_ONLY:
+        unit_q, factor = UNIT_QUANTITY_ONLY[unit_l], None
+    else:
+        unit_q, factor = None, None
+
+    name_q = None
+    for quantity, words in _NAME_QUANTITY_WORDS:
+        if any(t in words for t in name_tokens):
+            name_q = quantity
+            break
+    axis = None
+    for t in name_tokens:
+        if t in _AXIS_TOKENS:
+            axis = t
+            break
+        if len(t) == 2 and t[0] in 'fmr' and t[1] in _AXIS_TOKENS:
+            axis = t[1]
+            break
+    if axis is None:
+        for t in name_tokens:
+            if t in ('surge', 'roll'):
+                axis = 'x'
+            elif t in ('sway', 'pitch'):
+                axis = 'y'
+            elif t in ('heave', 'yaw'):
+                axis = 'z'
+            if axis:
+                break
+    is_tension = any(t in ('tension', 'tens') for t in name_tokens)
+
+    reason = None
+    if name_q and unit_q and name_q != unit_q:
+        quantity, factor = None, None
+        reason = f"name states {name_q} but unit {unit} is {unit_q}"
+    elif unit_q:
+        quantity = unit_q
+    elif name_q:
+        quantity = name_q
+    elif axis is not None:
+        quantity = None
+        reason = "axis without quantity word or unit"
+    else:
+        quantity = None
+        reason = "quantity not recognised"
+    if quantity and factor is None and reason is None:
+        reason = "units unknown" if unit is None else f"no conversion for unit {unit}"
+    return QuantityInfo(quantity=quantity, axis=axis, unit=unit, to_base=factor,
+                        is_tension=is_tension, reason=reason)
+
+
+_PARAMETER_BY_QUANTITY = {
+    'force': 'force', 'moment': 'moment', 'length': 'displacement', 'angle': 'rotation',
+}
+
+
+def classify_parameter_name(column_name: str) -> Optional[str]:
+    """Return a parameter name such as ``moment_x`` or ``tension``, or None.
+
+    None means not recognised; nothing is guessed.
+    """
+    info = classify_quantity(column_name)
+    if info.quantity is None:
+        return None
+    if info.quantity == 'force' and info.is_tension:
+        return 'tension'
+    if info.quantity in ('velocity', 'acceleration', 'curvature'):
+        return info.quantity
+    base = _PARAMETER_BY_QUANTITY.get(info.quantity)
+    if base is None or info.axis is None:
+        return None
+    return f"{base}_{info.axis}"
+
+
 class ComponentType(Enum):
     """OrcaFlex component types"""
     FST1 = "fst1"          # Floater 1
@@ -224,7 +400,7 @@ class ComponentClassifier:
         component_type, comp_confidence = self._classify_component(normalized_name)
         
         # Classify parameter
-        parameter_type, param_confidence = self._classify_parameter(normalized_name, data_sample)
+        parameter_type, param_confidence = self._classify_parameter(column_name.strip(), data_sample)
         
         # Overall confidence is minimum of both classifications
         overall_confidence = min(comp_confidence, param_confidence)
@@ -265,22 +441,13 @@ class ComponentClassifier:
         best_match = ParameterType.OTHER
         best_confidence = 0.0
         
-        # Pattern-based classification
-        for param_type, patterns in self.compiled_parameter_patterns.items():
-            for pattern in patterns:
-                match = pattern.search(column_name)
-                if match:
-                    match_length = len(match.group(0))
-                    confidence = min(0.9, match_length / len(column_name) + 0.4)
-                    
-                    if confidence > best_confidence:
-                        best_match = param_type
-                        best_confidence = confidence
-        
-        # Unit-based classification enhancement
-        unit_confidence = self._classify_by_unit(column_name)
-        if unit_confidence[1] > best_confidence:
-            best_match, best_confidence = unit_confidence
+        # Name and unit classification with whole-token matching (#4958):
+        # "Mx (kNm)" is a moment, not a displacement because it contains "m".
+        name = classify_parameter_name(column_name)
+        if name is not None:
+            best_match = ParameterType(name)
+            info = classify_quantity(column_name)
+            best_confidence = 0.9 if info.unit is not None else 0.7
         
         # Data-based classification (if sample provided)
         if data_sample is not None and len(data_sample) > 0:
@@ -292,13 +459,16 @@ class ComponentClassifier:
         return best_match, best_confidence
     
     def _classify_by_unit(self, column_name: str) -> Tuple[ParameterType, float]:
-        """Classify parameter type based on units in column name"""
-        for unit, param_types in self.UNIT_PARAMETER_MAPPING.items():
-            if unit in column_name:
-                # Return first matching parameter type with high confidence
-                return param_types[0], 0.8
-        
-        return ParameterType.OTHER, 0.0
+        """Classify parameter type from the unit written in the column name.
+
+        The unit is read whole (``kNm`` is not ``m``); an axis is needed for
+        directional parameters. Returns OTHER when either is missing.
+        """
+        name = classify_parameter_name(column_name)
+        info = classify_quantity(column_name)
+        if name is None or info.unit is None:
+            return ParameterType.OTHER, 0.0
+        return ParameterType(name), 0.8
     
     def _classify_by_data_pattern(self, data_sample: pd.Series) -> Tuple[ParameterType, float]:
         """Classify parameter type based on data patterns"""

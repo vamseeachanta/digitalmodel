@@ -5,8 +5,6 @@ Tests cover:
 - Enum and dataclass construction
 - Effect size classification
 - Correlation confidence interval calculation
-- Sobol index approximation
-- Response change estimation
 - Parameter ranking and finding most sensitive
 - Analysis matrix building
 - Correlation-based sensitivity
@@ -236,71 +234,9 @@ class TestCorrelationConfidenceInterval:
         assert hi <= 1.0 or hi > 0.99  # tanh can exceed slightly
 
 
-# ===========================================================================
-# 5. _calculate_sobol_index
-# ===========================================================================
-
-class TestSobolIndex:
-    def test_perfect_linear_relationship(self, service):
-        params = np.array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], dtype=float)
-        response = params * 2.0  # perfect linear
-        idx = service._calculate_sobol_index(params, response)
-        assert idx > 0.5
-
-    def test_no_relationship(self, service):
-        np.random.seed(123)
-        params = np.random.uniform(0, 10, 1000)
-        response = np.random.uniform(0, 10, 1000)
-        idx = service._calculate_sobol_index(params, response)
-        assert idx < 0.1
-
-    def test_constant_response(self, service):
-        params = np.array([1, 2, 3, 4, 5], dtype=float)
-        response = np.array([5, 5, 5, 5, 5], dtype=float)
-        idx = service._calculate_sobol_index(params, response)
-        assert idx == 0.0
-
-    def test_capped_at_one(self, service):
-        params = np.array([0, 100], dtype=float)
-        response = np.array([0, 1000], dtype=float)
-        idx = service._calculate_sobol_index(params, response)
-        assert idx <= 1.0
-
-    def test_empty_group_returns_zero(self, service):
-        # All values equal means one group empty
-        params = np.array([5.0, 5.0, 5.0], dtype=float)
-        response = np.array([10, 20, 30], dtype=float)
-        idx = service._calculate_sobol_index(params, response)
-        # median == all values, so low_mask (< median) is empty
-        assert idx == 0.0
-
-
-# ===========================================================================
-# 6. _estimate_response_change
-# ===========================================================================
-
-class TestEstimateResponseChange:
-    def test_known_coefficient(self, service):
-        # wave_height + tension -> coeff 0.5
-        change = service._estimate_response_change("wave_height", 10.0, "tension", 1000.0)
-        expected = 1000.0 * 0.5 * (10.0 / 100.0)
-        assert abs(change - expected) < 1e-9
-
-    def test_default_coefficient(self, service):
-        # Unknown combo -> default 0.1
-        change = service._estimate_response_change("unknown_param", 20.0, "unknown_metric", 500.0)
-        expected = 500.0 * 0.1 * (20.0 / 100.0)
-        assert abs(change - expected) < 1e-9
-
-    def test_negative_percent_change(self, service):
-        change = service._estimate_response_change("wave_period", -15.0, "tension", 200.0)
-        # wave_period + tension -> coeff -0.2
-        expected = 200.0 * (-0.2) * (-15.0 / 100.0)
-        assert abs(change - expected) < 1e-9
-
-    def test_zero_percent_change(self, service):
-        change = service._estimate_response_change("wave_height", 0.0, "tension", 1000.0)
-        assert change == 0.0
+# 5-6. _calculate_sobol_index and _estimate_response_change were removed by
+# #4958: the first was not a Sobol index and the second returned responses
+# from a fixed coefficient table. See test_sensitivity_not_invented_4958.py.
 
 
 # ===========================================================================
@@ -1033,9 +969,11 @@ class TestPerformEnvironmentalLoadCaseAnalysis:
         result = service.perform_environmental_load_case_analysis(
             base_case, response_df, variations, ["tension"],
         )
-        # With only 1 variation, no linear regression is possible
+        # The response rows carry no wave_height column (#4958): not evaluated
         lc = result["load_case_analysis"]["tension"]
-        assert "wave_height" not in lc["parameter_effects"]
+        item = lc["parameter_effects"]["wave_height"]
+        assert item["status"] == "not_evaluated"
+        assert item["sensitivity_coefficient"] is None
 
 
 # ===========================================================================
@@ -1204,15 +1142,16 @@ def test_correlation_degeneracy(service, monkeypatch, degenerate_pairs, public):
 def test_constant_environment_parameter_is_undefined(service, monkeypatch, linear_pairs):
     x, y = linear_pairs
     forbid_constant_statistics(monkeypatch)
-    monkeypatch.setattr(service, "_estimate_response_change", lambda *args: 7.0)
+    # Each response row carries its case's parameter value (#4958).
     result = service.perform_environmental_load_case_analysis(
-        {"parameter": float(x.mean())}, pd.DataFrame({"response": y}),
+        {"parameter": float(x.mean())},
+        pd.DataFrame({"parameter": [float(x.mean())] * len(x), "response": y}),
         {"parameter": [float(x.mean())] * len(x)}, ["response"],
     )
     metric = result["load_case_analysis"]["response"]
     item = metric["parameter_effects"]["parameter"]
     assert item["status"] == "undefined"
-    assert item["undefined_reason"] == "both_constant"
+    assert item["undefined_reason"] == "constant_parameter"
     for key in ("sensitivity_coefficient", "correlation", "p_value", "std_error"):
         assert item[key] is None
     assert len(item["effects"]) == len(x)
@@ -1225,13 +1164,9 @@ def test_constant_environment_parameter_is_undefined(service, monkeypatch, linea
 def test_environmental_regression_degeneracy(service, monkeypatch, degenerate_pairs):
     x, y, reason = degenerate_pairs
     forbid_constant_statistics(monkeypatch)
-    # Return the prescribed response for each sweep point, independently of x.
-    responses = iter(y)
-    monkeypatch.setattr(
-        service, "_estimate_response_change", lambda p, change, m, base: next(responses) - base
-    )
+    # Each response row carries its case's parameter value (#4958).
     result = service.perform_environmental_load_case_analysis(
-        {"parameter": float(x.mean())}, pd.DataFrame({"response": y}),
+        {"parameter": float(x.mean())}, pd.DataFrame({"parameter": x, "response": y}),
         {"parameter": x.tolist()}, ["response"],
     )
     item = result["load_case_analysis"]["response"]["parameter_effects"]["parameter"]
@@ -1249,7 +1184,7 @@ def test_environmental_zero_baseline_is_undefined(service, monkeypatch, linear_p
     # Zero is the exact singular denominator for percentage normalization.
     result = service.perform_environmental_load_case_analysis(
         {"parameter": 0.0 if zero_parameter else float(x.mean())},
-        pd.DataFrame({"response": np.zeros_like(x)}),
+        pd.DataFrame({"parameter": x, "response": np.zeros_like(x)}),
         {"parameter": x.tolist()}, ["response"],
     )
     item = result["load_case_analysis"]["response"]["parameter_effects"]["parameter"]
@@ -1304,12 +1239,8 @@ def test_monte_carlo_zero_response_is_serializable(service, monkeypatch, linear_
 def test_linear_controls_preserve_slope_and_correlation(service, monkeypatch, linear_pairs):
     x, y = linear_pairs
     # With base x=mean(x)=3 and base y=mean(y)=11, normalized slope is 9/11.
-    monkeypatch.setattr(
-        service, "_estimate_response_change",
-        lambda p, change, m, base: 3.0 * (x.mean() * (1 + change / 100)) + 2.0 - base,
-    )
     result = service.perform_environmental_load_case_analysis(
-        {"parameter": float(x.mean())}, pd.DataFrame({"response": y}),
+        {"parameter": float(x.mean())}, pd.DataFrame({"parameter": x, "response": y}),
         {"parameter": x.tolist()}, ["response"],
     )
     metric = result["load_case_analysis"]["response"]
@@ -1358,10 +1289,10 @@ def test_mixed_correlation_results_rank_only_defined_statistics(service, linear_
 
 def test_mixed_load_case_results_rank_only_defined_statistics(service, linear_pairs):
     x, y = linear_pairs
-    # The existing estimator varies the response for a varying parameter only.
+    # Each response row carries its case's parameter values (#4958).
     result = service.perform_environmental_load_case_analysis(
         {"constant": float(x.mean()), "linear": float(x.mean())},
-        pd.DataFrame({"response": y}),
+        pd.DataFrame({"constant": [float(x.mean())] * len(x), "linear": x, "response": y}),
         {"constant": [float(x.mean())] * len(x), "linear": x.tolist()}, ["response"],
     )
     metric = result["load_case_analysis"]["response"]

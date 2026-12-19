@@ -188,6 +188,7 @@ def test_spec_rejects_unit_frame_dimension_and_opening_mismatch(
 
 @pytest.fixture(scope="module")
 def serialized_meshes(tmp_path_factory):
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     root = tmp_path_factory.mktemp("synthetic_l_tank")
     spec = TankFixtureSpec.from_mapping(valid_spec_data())
     first = root / "first.msh"
@@ -266,6 +267,7 @@ def test_mesh_options_and_repeat_build_are_deterministic(serialized_meshes) -> N
 
 
 def test_scaled_fixture_keeps_groups_and_cubic_volume(tmp_path: Path) -> None:
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     original = TankFixtureSpec.from_mapping(valid_spec_data())
     scaled = original.scaled(0.5)
     output = tmp_path / "scaled.msh"
@@ -288,6 +290,7 @@ def test_scaled_fixture_keeps_groups_and_cubic_volume(tmp_path: Path) -> None:
 def test_source_mesh_promotion_uses_temporary_sibling(
     tmp_path: Path, monkeypatch
 ) -> None:
+    pytest.importorskip("gmsh")  # optional; gmsh-meshing-tests.yml installs it
     spec = TankFixtureSpec.from_mapping(valid_spec_data())
     output = tmp_path / "source.msh"
     promotions: list[tuple[Path, Path]] = []

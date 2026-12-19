@@ -21,13 +21,15 @@ panel solvers (no buckling physics reimplemented):
 Units: mm (lengths), MPa (stresses), matching the structural-analysis package.
 
 References: DNV-RP-C201 (Buckling Strength of Plated Structures) Sec. 7;
-DNV CN 30.1 (buckling strength of bars and frames).
+DNV CN 30.1 (buckling strength of bars and frames), edition to confirm.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
 from typing import Optional
+
+from digitalmodel.codes import DNV_RP_C201, CodeReference
 
 from .buckling import PlateBucklingAnalyzer
 from .models import MaterialProperties
@@ -36,7 +38,10 @@ from .panel_buckling import (
     StiffenedPanelGeometry,
 )
 
-CODE_REFERENCE = "DNV-RP-C201 / DNV CN 30.1"
+# No edition of CN 30.1 is on record for the formulas that cite it (#4639), so
+# it is marked rather than guessed.
+DNV_CN_30_1 = CodeReference("DNV CN 30.1", "edition to confirm")
+CODE_REFERENCE = f"{DNV_RP_C201.label} / {DNV_CN_30_1.label}"
 
 
 # ---------------------------------------------------------------------------

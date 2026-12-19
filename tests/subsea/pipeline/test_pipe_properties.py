@@ -19,8 +19,8 @@ from pathlib import Path
 
 import pytest
 
-# The package initializer imports a removed module. Load the unchanged source
-# directly so its arithmetic can be tested independently of that baseline defect.
+# Load the source directly so its arithmetic is tested independently of the
+# package initializer (which imported a removed module until PRO-32).
 _SOURCE = (
     Path(__file__).resolve().parents[3]
     / "src/digitalmodel/subsea/pipeline/calculations/pipe_properties.py"
@@ -35,11 +35,6 @@ calculate_wall_thickness = _MODULE.calculate_wall_thickness
 validate_pipe_geometry = _MODULE.validate_pipe_geometry
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ModuleNotFoundError,
-    reason="Stale package import; see linked issue in the reference document",
-)
 def test_section_properties_public_import():
     module = import_module("digitalmodel.subsea.pipeline.calculations.pipe_properties")
     assert callable(module.calculate_section_properties)

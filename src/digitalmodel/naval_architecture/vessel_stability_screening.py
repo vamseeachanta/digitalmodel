@@ -50,11 +50,18 @@ from dataclasses import dataclass
 
 from digitalmodel.naval_architecture.damage_stability import (
     gz_area_under_curve,
+    imo_curve_properties,
     interpolate_gz,
 )
-
-RHO_SEAWATER_T_M3 = 1.025
-"""Standard seawater density [t/m3]."""
+from digitalmodel.naval_architecture.reference_constants import (
+    IMO_AREA_30_MIN,
+    IMO_AREA_30_40_MIN,
+    IMO_AREA_40_MIN,
+    IMO_GM_MIN,
+    IMO_GZ_30_MIN,
+    IMO_MAX_GZ_ANGLE_MIN,
+    RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
+)
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -556,12 +563,12 @@ class ImoIntactCriteria:
     a changed value under the default citation is refused.
     """
 
-    area_0_30_min_m_rad: float = 0.055
-    area_0_40_min_m_rad: float = 0.09
-    area_30_40_min_m_rad: float = 0.03
-    gz_30_min_m: float = 0.20
-    angle_max_gz_min_deg: float = 25.0
-    gm0_min_m: float = 0.15
+    area_0_30_min_m_rad: float = IMO_AREA_30_MIN
+    area_0_40_min_m_rad: float = IMO_AREA_40_MIN
+    area_30_40_min_m_rad: float = IMO_AREA_30_40_MIN
+    gz_30_min_m: float = IMO_GZ_30_MIN
+    angle_max_gz_min_deg: float = IMO_MAX_GZ_ANGLE_MIN
+    gm0_min_m: float = IMO_GM_MIN
     citation: Citation = _IMO_2008_CITATION
 
     def __post_init__(self) -> None:
@@ -595,21 +602,20 @@ def imo_intact_criteria(
     """Evaluate the six IS Code 2008 Part A 2.2 intact criteria.
 
     The 0-40 and 30-40 areas cap at the downflooding angle when it is less
-    than 40 deg (IS Code 2008 Part A 2.2.1). Angle of maximum GZ uses the
-    tabulated maximum.
+    than 40 deg. Only levers up to downflooding count for §§2.2.2-3.
     """
     c = criteria or ImoIntactCriteria()
-    cap_40 = 40.0
-    _require_supplied_angle("downflooding_angle_deg", downflooding_angle_deg)
-    if downflooding_angle_deg is not None:
-        cap_40 = min(40.0, downflooding_angle_deg)
-    angle_max, _ = curve.max_gz()
+    measured = imo_curve_properties(
+        curve.heel_deg, curve.gz_m, c.gz_30_min_m, downflooding_angle_deg
+    )
+    cap_40 = measured.limit_deg
+    curve._require_covered_angle(max(30.0, cap_40))
     cite = c.citation
     return [
         _evaluate(
             "imo_area_0_30",
             "Area under GZ, 0-30 deg",
-            curve.area_m_rad(0.0, 30.0),
+            measured.area_30,
             c.area_0_30_min_m_rad,
             "m*rad",
             ">=",
@@ -618,7 +624,7 @@ def imo_intact_criteria(
         _evaluate(
             "imo_area_0_40",
             f"Area under GZ, 0-{cap_40:g} deg (40 deg or downflooding)",
-            curve.area_m_rad(0.0, cap_40),
+            measured.area_limit,
             c.area_0_40_min_m_rad,
             "m*rad",
             ">=",
@@ -626,8 +632,9 @@ def imo_intact_criteria(
         ),
         _evaluate(
             "imo_area_30_40",
-            f"Area under GZ, 30-{cap_40:g} deg",
-            curve.area_m_rad(30.0, cap_40) if cap_40 > 30.0 else 0.0,
+            f"Area under GZ, 30-{cap_40:g} deg"
+            if cap_40 > 30.0 else "Area above 30 deg before downflooding",
+            measured.area_30_limit,
             c.area_30_40_min_m_rad,
             "m*rad",
             ">=",
@@ -635,8 +642,8 @@ def imo_intact_criteria(
         ),
         _evaluate(
             "imo_gz_30",
-            "Righting arm GZ at 30 deg",
-            curve.gz_at(30.0),
+            f"Righting arm GZ at {measured.gz_angle_deg:g} deg",
+            measured.gz_m,
             c.gz_30_min_m,
             "m",
             ">=",
@@ -645,7 +652,7 @@ def imo_intact_criteria(
         _evaluate(
             "imo_angle_max_gz",
             "Angle of maximum GZ",
-            angle_max,
+            measured.angle_max_deg,
             c.angle_max_gz_min_deg,
             "deg",
             ">=",
