@@ -731,6 +731,9 @@ class API_TR_5C3(APITR5C3Citations):
         if external_pressure != None:
             self.P_o = external_pressure
 
+        if not math.isfinite(self.t):
+            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
+            raise ValueError(f"wall thickness must be finite, got {self.t}")
         self.d_over_t = self.D_o / self.t
         d_over_t = []
         collapse_pressure = []
@@ -754,9 +757,6 @@ class API_TR_5C3(APITR5C3Citations):
             self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
             self.d_over_t = self.D_o / self.t
             raise ValueError(f"external pressure must be finite, got {x}")
-        if not math.isfinite(self.t):
-            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
-            raise ValueError(f"wall thickness must be finite, got {self.t}")
         xp = collapse_pressure
         fp = d_over_t
         if x > max(xp):

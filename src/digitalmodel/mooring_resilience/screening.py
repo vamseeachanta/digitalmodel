@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
 
@@ -147,6 +148,9 @@ def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
     Fatigue is driven by the *dynamic* tension range (taken proportional to Hs),
     not the static peak -- a constant-amplitude rainflow-equivalent proxy.
     """
+    non_negative("Hs", met.Hs)
+    positive("line_area_mm2", cfg.line_area_mm2)
+    positive("annual_cycles", f.annual_cycles)
     tension_range_kN = f.dyn_tension_per_Hs_kN * met.Hs
     stress_range_MPa = (tension_range_kN * 1e3) / cfg.line_area_mm2  # kN->N / mm^2
     if stress_range_MPa <= 0:

@@ -54,6 +54,7 @@ def pressure_containment_resistance(
 
     Uses ``fcb = min(fy, fu / 1.15)`` as the characteristic strength.
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, f_u=f_u)
     fcb = min(f_y, f_u / 1.15)
     return (2.0 * t / (diameter - t)) * fcb * (2.0 / SQRT3)
 

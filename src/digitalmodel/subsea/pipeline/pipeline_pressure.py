@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
 
 
@@ -100,6 +101,8 @@ class PipeGeometry:
     WT: float
 
     def __post_init__(self) -> None:
+        finite("OD", self.OD)
+        finite("WT", self.WT)
         if self.OD <= 0.0:
             raise ValueError(f"OD must be > 0, got {self.OD}")
         if self.WT <= 0.0:
@@ -130,6 +133,8 @@ class PipeMaterial:
     SMTS: float
 
     def __post_init__(self) -> None:
+        finite("SMYS", self.SMYS)
+        finite("SMTS", self.SMTS)
         if self.SMYS <= 0.0:
             raise ValueError(f"SMYS must be > 0, got {self.SMYS}")
         if self.SMTS < self.SMYS:
@@ -314,6 +319,12 @@ def dnv_burst_resistance(
     Returns:
         Burst resistance p_b [MPa].
     """
+    positive("D", D)
+    positive("t_nom", t_nom)
+    if 2.0 * t_nom >= D:
+        raise ValueError(f"t_nom ({t_nom}) must be < D/2 ({D / 2.0})")
+    non_negative("temp_derating", temp_derating)
+    t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
     return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
@@ -345,7 +356,7 @@ def dnv_pressure_containment_check(
     design pressure to obtain ``p_li``.
 
     Args:
-        p_li:          Local incidental pressure [MPa].
+        p_li:          Local incidental pressure [MPa], finite and nonnegative.
         D:             Nominal outside diameter [m].
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.
@@ -365,12 +376,12 @@ def dnv_pressure_containment_check(
           multiplied by 1.03 for the system pressure test.
 
     Raises:
-        ValueError: If safety_class is invalid, or a pressure is not finite
-            or p_e is negative.
+        ValueError: If safety_class is invalid, or a pressure is negative or
+            not finite.
     """
     _validate_safety_class(safety_class)
-    if not math.isfinite(p_li):
-        raise ValueError(f"p_li must be finite, got {p_li}")
+    if not math.isfinite(p_li) or p_li < 0.0:
+        raise ValueError(f"p_li must be finite and nonnegative, got {p_li}")
     if not math.isfinite(p_e) or p_e < 0.0:
         raise ValueError(f"p_e must be finite and nonnegative, got {p_e}")
 
@@ -463,15 +474,14 @@ def api_water_pressure(
     p = rho_sw * g * depth / 1e6
 
     Args:
-        depth:   Water depth [m]. Zero or negative values return 0.0.
+        depth:   Water depth [m], finite and nonnegative.
         rho_sw:  Seawater density [kg/m3]. Default 1025 kg/m3.
         g:       Gravitational acceleration [m/s2]. Default 9.81 m/s2.
 
     Returns:
         Hydrostatic pressure [MPa].
     """
-    if depth <= 0.0:
-        return 0.0
+    non_negative("depth", depth)
     return rho_sw * g * depth / 1.0e6
 
 
@@ -584,7 +594,7 @@ def api_external_collapse_check(
         ``p_allowable``.
     """
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
-    g_delta = 1.0 / (1.0 + 20.0 * ovality)
+    g_delta = api_ovality_reduction_factor(ovality)
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
@@ -606,11 +616,16 @@ def api_ovality_reduction_factor(ovality: float) -> float:
     g(delta) = 1 / (1 + 20*delta)
 
     Args:
-        ovality: Pipe ovality delta = (D_max - D_min) / (D_max + D_min).
+        ovality: Pipe ovality delta = (D_max - D_min) / (D_max + D_min), >= 0.
 
     Returns:
-        Reduction factor g(delta).
+        Reduction factor g(delta), at most 1.
+
+    Raises:
+        ValueError: If ovality is negative or not finite; a negative value
+            would raise the collapse resistance.
     """
+    non_negative("ovality", ovality)
     return 1.0 / (1.0 + 20.0 * ovality)
 
 
@@ -671,6 +686,8 @@ def api_combined_loading_external_check(
     epsilon_b = t / (2.0 * D)
     p_c = api_collapse_pressure(D=D, t=t, SMYS=SMYS)
 
+    for name, value in (("epsilon", epsilon), ("p_e", p_e), ("p_i", p_i)):
+        finite(name, value)
     p_net = max(0.0, p_e - p_i)
 
     bending_term = (f_i * abs(epsilon) / epsilon_b) if epsilon_b > 0.0 else 0.0

@@ -68,6 +68,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     reinforcement_current_density,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common.validate import finite, non_negative
 
 
 class ExposureZone(str, Enum):
@@ -840,6 +841,15 @@ def retrofit_assessment(
     RetrofitAssessment
         Assessment of remaining life and retrofit needs.
     """
+    for name, value in (
+        ("original_anode_mass_kg", original_anode_mass_kg),
+        ("elapsed_years", elapsed_years),
+        ("design_life_years", design_life_years),
+        ("mean_current_A", mean_current_A),
+        ("utilization_factor", utilization_factor),
+    ):
+        non_negative(name, value)
+    finite("protection_threshold_V", protection_threshold_V)
     # Metal consumed so far (Faraday) and the usable mass still available
     mass_consumed = kernel.mass_consumed(
         mean_current_A, elapsed_years, anode_capacity_Ah_kg

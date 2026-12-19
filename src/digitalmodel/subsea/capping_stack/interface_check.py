@@ -30,7 +30,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-PSI_TO_PA = 6894.757
+from digitalmodel.common.units import PA_PER_PSI
+
+PSI_TO_PA = PA_PER_PSI
 INCH_TO_M = 0.0254
 
 

@@ -661,8 +661,10 @@ class TestApiWaterPressure:
         expected = 1025.0 * 9.81 * 1000.0 / 1e6
         assert api_water_pressure(depth=1000.0) == pytest.approx(expected, rel=1e-6)
 
-    def test_negative_depth_returns_zero(self):
-        assert api_water_pressure(depth=-10.0) == pytest.approx(0.0)
+    @pytest.mark.parametrize("depth", [-10.0, float("nan")])
+    def test_invalid_depth_is_refused(self, depth):
+        with pytest.raises(ValueError, match="depth"):
+            api_water_pressure(depth=depth)
 
     def test_pressure_proportional_to_depth(self):
         p_500 = api_water_pressure(depth=500.0)

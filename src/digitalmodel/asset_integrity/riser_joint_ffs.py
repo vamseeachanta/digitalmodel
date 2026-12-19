@@ -37,7 +37,7 @@ The fatigue-severity margins are practice parameters (defaults from the source
 program) pending a fatigue flaw-growth clock (follow-up to #1270); the
 strength, fracture and remaining-life legs are code-anchored.
 Units: inches / psi / feet / years (crack_fad works in mm / MPa; converted
-internally at 25.4 mm/in and 145.038 psi/MPa).
+internally at 25.4 mm/in and the exact psi factor).
 """
 
 from __future__ import annotations
@@ -52,6 +52,8 @@ import pandas as pd
 from .assessment.crack_fad import assess_crack_like_flaw, kmat_from_charpy
 from .corroded_pipe import SMYS_PSI
 from .dnv_rp_f101 import SMTS_PSI
+from digitalmodel.common.units import PSI_PER_MPA
+
 from .ffs_acceptance_curves import _max_acceptable_length
 
 # Seawater hydrostatic gradient (psi per ft of depth) — 64 lb/ft3 seawater.
@@ -67,7 +69,6 @@ COLLAPSE_DESIGN_FACTOR = 0.70
 
 # Unit conversions between this module (inches/psi) and crack_fad (mm/MPa).
 MM_PER_IN = 25.4
-PSI_PER_MPA = 145.038
 
 # Register component label of the riser main tube. The fixture register labels
 # the main tube and the auxiliary lines neutrally as Line A to Line D.
