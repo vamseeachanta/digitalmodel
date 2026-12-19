@@ -312,6 +312,17 @@ def test_every_pull_request_runs_the_smoke_set_and_the_contracts(monkeypatch, tm
     assert result["selected"] == sorted(expected)
 
 
+@pytest.mark.parametrize("changed, test", [
+    ("src/digitalmodel/lifting_lug/code_checks.py", "tests/docs/test_screening_agent_packs.py"),
+    ("src/digitalmodel/orcaflex/viv_screening.py", "tests/docs/test_hydrodynamics_coverage_audit.py"),
+    ("tests/marine_ops/installation/test_go_no_go.py", "tests/docs/test_hydrodynamics_coverage_audit.py"),
+])
+def test_a_change_runs_the_documents_that_record_it(monkeypatch, tmp_path, changed, test):
+    """A knowledge pack and a coverage table record names, lines and test counts of
+    files they do not import. Without this, the drift showed only on main."""
+    assert test in select_for(monkeypatch, tmp_path, [changed])["selected"]
+
+
 def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tmp_path):
     durations = {"tests/workflows/test_ci_triggers.py": 31.0, "tests/docs/test_implementation_map.py": 60.0}
     recorded = tmp_path / "durations.json"
