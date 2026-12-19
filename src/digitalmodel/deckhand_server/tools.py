@@ -426,7 +426,16 @@ def decline_and_eur(data: models.DeclineInput) -> Outcome:
             for (year, month), rate in zip(months, rates)
         ]
     )
-    fit = forecaster.arps_decline_analysis(data.model)
+    try:
+        fit = forecaster.arps_decline_analysis(data.model)
+    except ValueError as error:
+        # The library refuses a rising or non-positive fit instead of returning
+        # a negative decline rate; report it as the same refusal.
+        if "nonincreasing" in str(error):
+            raise RefusedInput(
+                "the fitted rate does not decline, so it never reaches an economic limit"
+            ) from None
+        raise RefusedInput("the model does not fit these rates") from None
     qi = float(fit["initial_rate"])
     di_per_day = float(fit["decline_rate"])
     b = float(fit["hyperbolic_exponent"])
