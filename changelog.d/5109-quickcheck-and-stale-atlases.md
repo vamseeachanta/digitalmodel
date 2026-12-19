@@ -7,3 +7,5 @@
   The workflow cache also takes the API RP 1111 burst values of #5186. The pile
   capacity and spectral fatigue atlases are rebuilt with unchanged values, and
   the pile atlas now goes stale when `geotechnical/piles.py` changes.
+  The multi-code wall-thickness demo results (demo 02) are rebuilt from the
+  current checks; no pass or fail verdict changes.
