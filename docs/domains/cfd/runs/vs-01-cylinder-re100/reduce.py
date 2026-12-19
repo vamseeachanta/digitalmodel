@@ -152,10 +152,13 @@ def reduce_run(case):
     drift = {k: abs(v[1] - v[0]) / abs(v[1]) for k, v in out["halves"].items()}
     out["half_difference"] = drift
     out["settled"] = bool(drift["Cl_amplitude"] < SETTLED and drift["Cd_mean"] < SETTLED)
-    # Shedding onset: first time the lift amplitude reaches 95 % of its settled value.
-    env = np.abs(cl - whole["Cl_mean"])
-    hit = np.nonzero(env >= 0.95 * whole["Cl_amplitude"])[0]
-    out["t_95pct_amplitude"] = float(t[hit[0]]) if len(hit) else None
+    # Shedding onset: start of the cycle from which every cycle's lift amplitude stays within 5 % of the
+    # settled value (the impulsive-start spike in the first cycle does not count).
+    amp = np.array([(cl[(t >= a) & (t <= b)].max() - cl[(t >= a) & (t <= b)].min()) / 2
+                    for a, b in zip(tc[:-1], tc[1:])])
+    off = np.nonzero(np.abs(amp / whole["Cl_amplitude"] - 1) > 0.05)[0]
+    k = int(off[-1]) + 1 if len(off) else 0
+    out["t_95pct_amplitude"] = float(tc[k]) if k < len(amp) else None
     return out, (t, cd, cl)
 
 

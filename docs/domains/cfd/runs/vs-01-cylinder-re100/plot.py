@@ -34,19 +34,19 @@ def history(out, res):
         for row, col in ((0, 2), (1, 1)):
             axes[row, 0].plot(a[:, 0], a[:, col], color=st.GRID_COLOURS[g], lw=1.0, label=lab)
             t1 = r["window"][1]
-            m = a[:, 0] >= t1 - 3 / r["St"]
+            m = (a[:, 0] >= t1 - 3 / r["St"]) & (a[:, 0] <= t1)
             axes[row, 1].plot(a[m, 0] - (t1 - 3 / r["St"]), a[m, col], color=st.GRID_COLOURS[g], label=lab)
     w = res["runs"]["fine"]["window"] if "fine" in res["runs"] else None
     for ax in axes[:, 0]:
         if w:
             ax.axvspan(*w, color=st.GRID, alpha=0.6, lw=0)
         ax.set_xlim(0, None)
-    axes[0, 0].set(title="Lift coefficient (shaded: fine-grid averaging window)", ylabel="Cl")
+    axes[0, 0].set(title="Lift coefficient (shaded: fine-grid averaging window)", ylabel="Cl", ylim=(-0.45, 0.45))
     axes[1, 0].set(title="Drag coefficient", ylabel="Cd", xlabel="Time, D/U", ylim=(1.15, 1.75))
     axes[0, 1].set(title="Last three cycles", ylabel="Cl")
-    axes[1, 1].set(title="Last three cycles", ylabel="Cd", xlabel="Time from window end minus 3 periods, D/U")
+    axes[1, 1].set(title="Last three cycles", ylabel="Cd", xlabel="Time in the last three cycles, D/U")
     if axes[0, 0].get_legend_handles_labels()[0]:
-        axes[0, 0].legend(loc="lower right", fontsize=8)
+        axes[1, 0].legend(*axes[0, 0].get_legend_handles_labels(), loc="lower right", fontsize=8)
     st.save(fig, out / "history.png")
 
 
@@ -71,7 +71,10 @@ def convergence(out, res):
             if k in ref["values"] and ref.get("plot"):
                 ax.axhline(ref["values"][k], color=st.MUTED, lw=1, ls=ref["plot"], label=ref["short"])
         ax.set(title=title, xlabel="Grid size h (coarse = 1)", xlim=(-0.05, 1.08))
-    axes[0].legend(fontsize=7, loc="best")
+        if k == "St":
+            ax.set_ylim(0.1615, 0.1670)
+    for ax, loc in zip(axes, ("center left", "center left", "lower left")):
+        ax.legend(fontsize=7, loc=loc)
     st.save(fig, out / "convergence.png")
 
 
