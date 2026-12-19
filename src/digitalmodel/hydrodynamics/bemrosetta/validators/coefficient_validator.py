@@ -72,7 +72,8 @@ class CoefficientValidator(ValidatorInterface):
             for warning in am_warnings:
                 report.add_warning(warning)
         else:
-            report.add_warning("No added mass data to validate")
+            # AQ-02: absent coefficients are not evaluated, which is not a pass.
+            report.add_error("Added mass not evaluated: no added mass data")
 
         # Validate damping
         if results.damping is not None:
@@ -82,7 +83,7 @@ class CoefficientValidator(ValidatorInterface):
             for warning in d_warnings:
                 report.add_warning(warning)
         else:
-            report.add_warning("No damping data to validate")
+            report.add_error("Damping not evaluated: no damping data")
 
         # Validate RAOs
         if results.raos is not None:
@@ -106,6 +107,27 @@ class CoefficientValidator(ValidatorInterface):
         report = self.validate(results)
         return report.is_valid
 
+    def _negative_threshold(self, m: np.ndarray) -> np.ndarray:
+        """Magnitude below zero tolerated on each diagonal entry.
+
+        The tolerance is ``tolerance * max(|m|)`` over finite entries with the
+        same units as the diagonal entry: the translation block (surge, sway,
+        heave) or the rotation block (roll, pitch, yaw) of each body. Numerical
+        noise is not flagged, and large rotational entries cannot hide a
+        negative translational diagonal. A matrix whose size is not a multiple
+        of six has no known unit layout, so no negative value is tolerated.
+        """
+        size = m.shape[0]
+        thresholds = np.zeros(size)
+        if size % 6:
+            return thresholds
+        rotation = np.arange(size) % 6 >= 3
+        for kind in (~rotation, rotation):
+            block = np.abs(m[np.ix_(kind, kind)])
+            finite = block[np.isfinite(block)]
+            thresholds[kind] = self.tolerance * (finite.max() if finite.size else 0.0)
+        return thresholds
+
     def _validate_added_mass(self, added_mass: AddedMassSet) -> Tuple[List[str], List[str]]:
         """Validate added mass matrices.
 
@@ -117,6 +139,10 @@ class CoefficientValidator(ValidatorInterface):
         """
         errors = []
         warnings = []
+
+        if not list(getattr(added_mass, "matrices", None) or []):
+            errors.append("Added mass not evaluated: coefficient set is empty")
+            return errors, warnings
 
         for matrix_obj in added_mass.matrices:
             freq = matrix_obj.frequency
@@ -132,7 +158,7 @@ class CoefficientValidator(ValidatorInterface):
             # Check positive semi-definite (diagonal elements non-negative)
             if self.check_positive_definite:
                 diag = np.diag(m)
-                if np.any(diag < -self.tolerance):
+                if np.any(diag < -self._negative_threshold(m)):
                     errors.append(
                         f"Negative added mass diagonal at freq={freq:.3f}"
                     )
@@ -156,6 +182,10 @@ class CoefficientValidator(ValidatorInterface):
         errors = []
         warnings = []
 
+        if not list(getattr(damping, "matrices", None) or []):
+            errors.append("Damping not evaluated: coefficient set is empty")
+            return errors, warnings
+
         for matrix_obj in damping.matrices:
             freq = matrix_obj.frequency
             m = matrix_obj.matrix
@@ -170,8 +200,10 @@ class CoefficientValidator(ValidatorInterface):
             # Radiation damping should be non-negative (energy dissipation)
             if self.check_positive_definite:
                 diag = np.diag(m)
-                if np.any(diag < -self.tolerance):
-                    warnings.append(f"Negative damping at freq={freq:.3f}")
+                if np.any(diag < -self._negative_threshold(m)):
+                    # AQ-02: negative radiation damping implies energy
+                    # generation and is an error, not a warning.
+                    errors.append(f"Negative damping at freq={freq:.3f}")
 
             # Check for NaN/Inf
             if self.check_physical_limits:
@@ -209,8 +241,9 @@ class CoefficientValidator(ValidatorInterface):
                     errors.append(f"NaN/Inf in {dof} RAO magnitude")
 
             # Check magnitude is non-negative
-            if np.any(mag < 0):
-                warnings.append(f"Negative {dof} RAO magnitude")
+            if np.any(np.asarray(mag) < 0):
+                # AQ-02: an RAO amplitude cannot be negative.
+                errors.append(f"Negative {dof} RAO magnitude")
 
             # Check phase is in reasonable range
             if np.any(np.abs(phase) > 360):
@@ -232,14 +265,17 @@ def validate_coefficients(
 
     Args:
         results: Diffraction results to validate.
-        strict: Enable stricter validation (positive definiteness as error).
+        strict: Retained for compatibility; diagonal sign checks run in
+            every mode.
 
     Returns:
         ValidationReport with validation results.
     """
+    # AQ-02: sign checks (positive added-mass and damping diagonals) are
+    # always on; ``strict`` is retained for API compatibility.
     validator = CoefficientValidator(
         check_symmetry=True,
-        check_positive_definite=strict,
+        check_positive_definite=True,
         check_physical_limits=True,
     )
     return validator.validate(results)

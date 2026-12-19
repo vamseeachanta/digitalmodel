@@ -1650,17 +1650,23 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["gz_at_30_m"] == pytest.approx(0.945)
         assert result["angle_of_max_gz_deg"] == pytest.approx(50.0)
         assert result["sinkage_m"] == pytest.approx(0.2125)
-        assert result["flooded_gm_m"] == pytest.approx(1.0)
+        assert result["flooded_gm_m"] == pytest.approx(0.9875)  # 1.5 - 5000 * 1.025 / 10000
     elif workflow["id"] == "platform-stability":
         result = cfg["naval_arch"]["platform_stability"]["result"]
         assert cfg["naval_arch"]["calculation"] == "platform_stability"
         assert result["platform_type"] == "fpso"
         assert result["intact"] is True
-        assert result["gm_m"] == pytest.approx(2.784602183)
-        assert result["gz_at_30deg"] == pytest.approx(1.392301092)
-        assert result["area_0_to_30"] == pytest.approx(0.372829168)
-        assert result["area_0_to_40"] == pytest.approx(0.651059664)
-        assert result["wind_heel_angle_deg"] == pytest.approx(0.655465685)
+        # GM = KB + I_wp rho / displacement - KG = 10 + 3125000 * 1.025 / 200000 - 8
+        gm = 18.015625
+        assert result["gm_m"] == pytest.approx(gm)
+        assert result["gz_at_30deg"] == pytest.approx(gm * 0.5)
+        # GZ = GM sin(heel): the trapezoidal areas per metre of GM at 5 deg steps
+        assert result["area_0_to_30"] == pytest.approx(gm * 0.133889563, rel=1e-6)
+        assert result["area_0_to_40"] == pytest.approx(gm * 0.233807065, rel=1e-6)
+        # sin(heel) = 0.5 kPa * 5000 m2 * 25 m / (200000 t * 9.81 * GM)
+        assert result["wind_heel_angle_deg"] == pytest.approx(
+            math.degrees(math.asin(62500.0 / (200000.0 * 9.81 * gm)))
+        )
         assert result["wind_criterion_ok"] is True
     elif workflow["id"] == "hull-resistance":
         result = cfg["naval_arch"]["hull_resistance"]["result"]
@@ -2072,7 +2078,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             ),
         ]
     elif workflow["id"] == "api579-dent-screen":
-        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.04028750840314319)
+        assert cfg["api579_dent_screen"]["assessment"]["strain"]["eps_max"] == pytest.approx(0.06783176356360013)
     elif workflow["id"] == "riser-joint-ffs":
         result = cfg["riser_joint_ffs"]
         assert len(result["scans"]) == len(result["placements"]) == 4
@@ -2775,7 +2781,7 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
 
 @pytest.mark.parametrize("workflow_id,basename,metric,expected", [
     ("api579-pitting-screen", "api579_pitting_screen", "rsf", 0.9569915955570703),
-    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.04028750840314319),
+    ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.06783176356360013),
 ])
 def test_pitting_dent_screen_reports(workflow_id, basename, metric, expected, tmp_path):
     """Wave 1 formula anchors and persisted offline report readback (#2182)."""
@@ -2821,7 +2827,11 @@ def test_riser_joint_ffs_grid(riser_joint_report_run, grid_name, min_mm, depth_f
     assert scan["measured_min_wt_in"] == pytest.approx(min_mm / 25.4, abs=1e-12)
     placement = next(p for p in result["placements"] if p["scan"] == grid_name)
     assert placement["acceptable_depth_ft"] == pytest.approx(depth_ft, abs=0.05)
-    assert placement["verdict"] == verdict
+    # Issue 3279 (A61): grids with unmeasured cells keep the measured-stations
+    # verdict separately; an affirmative verdict is reported NOT_EVALUATED.
+    assert placement.get("measured_stations_verdict", placement["verdict"]) == verdict
+    if verdict != "REPAIR":
+        assert placement["verdict"] == "NOT_EVALUATED"
     assert len(result["joint_governing"]) == 3
     assert set(scan["envelopes"]) == {"b31g", "modified_b31g", "dnv_f101", "bs7910_option1_fad"}
     for envelope in scan["envelopes"].values():

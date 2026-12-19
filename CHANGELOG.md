@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
+  wraps the direction, so 270 degrees gives the same surge size as 90 degrees
+  (it took the head-current branch, 3.3 times larger), and a component is zero
+  at 0, 90, 180 and 270 degrees. These now raise instead of using an edge value
+  or dropping data: ROM 2.0-11 velocity below 2,000 t, `CoefficientDatabase`
+  outside its stored frequencies, oval tank fill outside 0.02 to 0.98, a bad
+  row in `read_moment_dat`, and a roll frequency that does not converge.
+  `compare_methods` raises when a method cannot be evaluated unless
+  `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
+  overlapping hulls.
+
+- naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
+  `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
+  input for boolean, non-finite or non-positive values and for a block
+  coefficient above 1.0. New keyword-only `require_rule_length=True` on
+  `wave_bending_moment` refuses a rule length outside IACS UR S11 90-500 m
+  (default still flags it with `length_applicable=False`). The MCP worked case
+  (L 200 m, B 32 m, Cb 0.80: C 9.75, M_hog 1,896,960 kN·m, M_sag
+  -2,059,200 kN·m) is pinned in `tests/naval_architecture/test_hull_girder_strength.py`.
+
+- naval_architecture (#4979): stability, weight and flotation helpers refuse
+  nonfinite or out-of-range input instead of returning a favourable number.
+  Results that change: `flooded_gm` divides the lost inertia by volume, not by
+  tonnes; platform `compute_gm` needs `waterplane_inertia_m4`, because its
+  former area term had no unit of length; `compute_gz_curve` interpolates KN.
+  `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
+  `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
+  clamp outside their tables.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
@@ -16,12 +45,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
   pinned in `tests/orcawave/test_wave_spectrum.py`.
 
+- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
+  infinite and out-of-range values with a message that names the field.
+  Previously a NaN fluid temperature selected the > 120 °C column, and
+  `field_joint_length_m` without a joint count was ignored.
+  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
+  Appendix A3 case is pinned for the 2010 and 2019 editions.
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a
   depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
   spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
   carry clause references marked `to verify`.
+
+- asset_integrity.dent_assessment (#5058): the combined dent strain follows
+  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
+  expression had a minus sign and no factor and understated the strain (2.70 %
+  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
+  6 % strain limit before this change need to be screened again.
 
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
@@ -33,6 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   linearisation is exact for linear stress and needs points over the full
   thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
   empty fatigue report is `NOT_EVALUATED`.
+
+- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
+  the model's units to m, kN and kN·m². A model in feet and kips was shown with SI
+  labels on unconverted values. Unknown units and missing stiffness are shown
+  as not available, not as zero.
 
 - orcaflex: failures are no longer reported as success. The universal runner
   exits non-zero on failed or zero models, a parallel batch with failed files
