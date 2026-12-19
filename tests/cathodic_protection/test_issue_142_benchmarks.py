@@ -87,9 +87,7 @@ def _hull_expected() -> dict[str, float | int | str]:
     M=I_mean*40*8760/(.85*2000)=33257.593525 kg (plan 66515 kg).
     N_mass=ceil(M/27.5)=1210 (plan 2419); mass governs.
     R_initial=.5875/(1.400+.150); delta_E=-.80-(-1.09)=.29 V.
-    Depleted long flush anode per DNV-RP-B401 (October 2010, amended
-    April 2011) Sec. 7.9.4: semicylinder of length 0.9*1.4=1.26 m,
-    r_final=sqrt(2*(1-.85)*27.5/(pi*1.26*2750)), width 2*r_final;
+    B401 §7.9.5 semicylinder: r_final=sqrt(2*(1-.85)*27.5/(pi*1.26*2750));
     R_final=.5875/(1.26+2*r_final), I_anode=delta_E/R at each stage.
     N_current=ceil(I_demand/I_anode); N=max(N_mass,N_initial,N_final).
     """
@@ -190,9 +188,9 @@ def test_floating_storage_hull_source_basis(
     criterion and initial resistance above; scratch arithmetic from those
     inputs reproduces each within half the last printed digit.
     The source's depleted semicylinder (1.260 m long, 0.060 m wide) gives
-    0.45 ohm; the sizing module derives the radius from the remaining mass
-    on the same B401 Sec. 7.9.4 geometry and agrees to that printed digit.
-    Source counts by initial/final current remain excluded; they are not
+    0.45 ohm; the sizing module derives the radius from the remaining mass on
+    the same 7.9.5 geometry and agrees to that printed digit.
+    Source counts by initial/final current are excluded: they are not
     re-derived here.
     """
     actual = _hull_actual(source_basis=True)[quantity]

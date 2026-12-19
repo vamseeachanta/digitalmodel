@@ -338,6 +338,7 @@ digitalmodel = [
     "subsea/cross_sections/fixtures/*.yml",
     "subsea/riser_study/*.schema.json",
     "naval_architecture/data/*.yml",
+    "current_loads/data/*.yml",
     "wind_energy/data/*.csv",
     "wind_energy/data/*.csv.gz",
     "wind_energy/data/*.md",

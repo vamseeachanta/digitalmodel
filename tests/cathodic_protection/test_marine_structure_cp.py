@@ -124,12 +124,10 @@ def test_review_appendix_a2_full_b401_design_loop():
     r_eq = sqrt(200 / (pi * 2 * 2750)) = 0.1076 m;
     R_a = 0.30 / (2 pi 2.0) * (ln(8 / 0.1076) - 1) = 0.0790 ohm;
     I_a = 0.25 / 0.0790 = 3.16 A; N_initial = ceil(1600 / 3.16) = 506.
-    Final (anode consumed to u = 0.90: remaining mass 20 kg, length
-    0.9 L = 1.8 m per DNV-RP-B401 (October 2010, amended April 2011)
-    Sec. 7.9.4): r_f = sqrt(20 / (pi * 1.8 * 2750)) = 0.03586 m
-    (L_f >= 4 r_f, long form);
-    R_f = 0.30 / (2 pi 1.8) * (ln(7.2 / 0.03586) - 1) = 0.11412 ohm;
-    I_f = 0.25 / 0.11412 = 2.191 A; N_final = ceil(1040 / 2.191) = 475.
+    Final (anode consumed to u = 0.90: remaining mass 20 kg, 1.8 m per §7.9.4):
+    r_f = sqrt(20 / (pi * 1.8 * 2750)) = 0.03586 m (L >= 4 r_f, long form);
+    R_f = 0.30 / (2 pi 1.8) * (ln(7.2 / 0.03586) - 1) = 0.114118 ohm;
+    I_f = 0.25 / 0.114118 = 2.1907 A; N_final = ceil(1040 / 2.1907) = 475.
     N = max(487, 506, 475) = 506, governing case "initial".
     """
     zones = [
@@ -163,7 +161,7 @@ def test_review_appendix_a2_full_b401_design_loop():
     assert r_final == pytest.approx(0.03586, abs=1e-5)
     assert 1.8 >= 4.0 * r_final
     R_final = kernel.long_slender_standoff(0.30, 1.8, r_final)
-    assert R_final == pytest.approx(0.11412, abs=1e-5)
+    assert R_final == pytest.approx(0.114118, abs=1e-5)
     n_final = math.ceil(1040.0 / (0.25 / R_final))
     assert n_final == 475
     assert result.anode_resistance_final_ohm == pytest.approx(R_final, rel=1e-9)
@@ -190,9 +188,9 @@ def test_review_appendix_a2_full_b401_design_loop():
 def test_final_case_governs_when_final_demand_dominates():
     """A structure whose final demand exceeds the depleted output governs on 'final'.
 
-    Same anodes as A2 (I_f = 2.191 A depleted) with initial 1000 A,
+    Same anodes as A2 (I_f = 2.1907 A depleted) with initial 1000 A,
     mean 500 A over 5 yr (M = 12 167 kg, N_mass = 61), final 1040 A:
-    N_initial = ceil(1000 / 3.165) = 316, N_final = ceil(1040 / 2.191) = 475.
+    N_initial = ceil(1000 / 3.165) = 316, N_final = ceil(1040 / 2.1907) = 475.
     """
     loop = standoff_anode_design_loop(
         total_mass_kg=12166.7,

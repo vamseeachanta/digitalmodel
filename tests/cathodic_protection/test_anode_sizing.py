@@ -272,10 +272,12 @@ class TestDesignCPSystem:
 
         Review Appendix A2: 8000 m2 bare, mean 100 / initial 200 / final
         130 mA/m2, 25 yr, 200 kg anodes L = 2.0 m (r_eq = 0.1076 m),
-        rho = 0.30: N_mass 487, N_initial 506 (R_a 0.0790 ohm, I_a 3.16 A),
-        N_final 475 (depleted length 0.9 L = 1.8 m per B401 (2010)
-        Sec. 7.9.4, r = 0.0359 m, R_f 0.1141 ohm, I_f 2.191 A);
-        governing 'initial'.
+        rho = 0.30: N_mass 487, N_initial 506 (R_a 0.0790 ohm, I_a 3.16 A).
+        Final, DNV-RP-B401 (2010) 7.9.4 (recomputed by hand for this change):
+        L_f = 0.9 x 2.0 = 1.8 m, r_f = sqrt(20 / (pi 1.8 2750)) = 0.035862 m,
+        R_f = 0.30 / (2 pi 1.8) (ln(7.2 / 0.035862) - 1) = 0.114118 ohm,
+        I_f = 0.25 / 0.114118 = 2.1907 A, N_final = ceil(1040 / 2.1907) = 475
+        (443 under the earlier full-length rule); governing 'initial'.
         """
         from digitalmodel.cathodic_protection._kernels import equivalent_radius_from_mass
 
@@ -301,8 +303,8 @@ class TestDesignCPSystem:
         assert result.total_anode_mass_kg == pytest.approx(97333.33, abs=0.01)
         assert result.anode_resistance_ohm == pytest.approx(0.0790, abs=1e-4)
         assert result.anode_current_output_A == pytest.approx(3.165, abs=1e-3)
-        assert result.final_anode_resistance_ohm == pytest.approx(0.11412, abs=1e-5)
-        assert result.final_anode_current_output_A == pytest.approx(2.191, abs=1e-3)
+        assert result.final_anode_resistance_ohm == pytest.approx(0.114118, abs=1e-6)
+        assert result.final_anode_current_output_A == pytest.approx(2.1907, abs=1e-4)
         assert (
             result.number_of_anodes_mass,
             result.number_of_anodes_initial,

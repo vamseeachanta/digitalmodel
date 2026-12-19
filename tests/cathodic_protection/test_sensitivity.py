@@ -51,14 +51,19 @@ def hand_requirements(currents, *, life=25, rho=0.22):
     # mass = 323.4 kg, length = 2020 mm / 1000, driving voltage = 0.25 V,
     # and base resistivity = 22 ohm.cm / 100 = 0.22 ohm.m.
     mass, length, utilization, capacity, density = 323.4, 2.020, 0.90, 2000, 2750
-    # Cylinder volume m/density = pi*r^2*L; depleted volume fraction = 1-u
-    # at unchanged length (the fixture's declared equivalent-cylinder assumption).
+    # Cylinder volume m/density = pi*r^2*L (the fixture's equivalent-cylinder assumption).
     radius = math.sqrt(mass / (math.pi * length * density))
-    final_radius = radius * math.sqrt(1 - utilization)
+    # End of life, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.4 (recomputed by
+    # hand for this change): remaining mass (1-u) m, length 0.9 L, cylinder.
+    # At rho 0.22: L_f = 1.818 m, r_f = sqrt(32.34 / (2750 pi 1.818)) = 0.045377 m,
+    # R_f = 0.019260 x (ln(7.272 / 0.045377) - 1) = 0.078518 ohm, I_f = 3.1840 A,
+    # N_final = ceil(1892.052 / 3.1840) = 595 (556 at unchanged length).
+    final_length = 0.9 * length
+    final_radius = math.sqrt((1 - utilization) * mass / (math.pi * final_length * density))
     # B401 (May 2021), Table 8-7, long slender stand-off: geometric factors
     # 2*pi, 4 and -1; [4.8.2], Eq. (4.3): individual output = voltage/R.
-    resistance = [rho / (2 * math.pi * length) * (math.log(4 * length / r) - 1)
-                  for r in (radius, final_radius)]
+    resistance = [rho / (2 * math.pi * size) * (math.log(4 * size / r) - 1)
+                  for size, r in ((length, radius), (final_length, final_radius))]
     outputs = [0.25 / value for value in resistance]
     # B401 (May 2021), [4.7.1], Eq. (4.2); 8760 = 365 days * 24 h/day.
     net_mass = currents[1] * life * 8760 / (utilization * capacity)
