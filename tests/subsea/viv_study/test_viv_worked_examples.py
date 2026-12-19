@@ -51,9 +51,9 @@ def test_f105_reduced_velocity_matches_hand_value(case):
 
 
 def test_cf_onset_includes_safety_factor(case):
-    # Vr_onset = 3.0 * seabed_proximity(=1 for e/D >= 0.8) / gamma_on_CF(1.3)
+    # Vr_onset = 3.0 * seabed_proximity(=1 for e/D >= 0.8) / gamma_on_CF(1.2), F105 (2006) Table 2-2
     _, r = case
-    assert r.Ur_onset_CF == pytest.approx(3.0 / 1.3, rel=1e-9)
+    assert r.Ur_onset_CF == pytest.approx(3.0 / 1.2, rel=1e-9)
 
 
 def test_cf_amplitude_decay_branch_hand_calculation(case):
@@ -62,10 +62,10 @@ def test_cf_amplitude_decay_branch_hand_calculation(case):
     _, r = case
     rk = 1 - 0.15 * r.Ks
     a1, a2 = 0.9 * rk, 0.3 * rk
-    vp = 3.0 / 1.3 + 2.5
+    vp = 3.0 / 1.2 + 2.5
     expected = a1 + (a2 - a1) * (r.Ur_CF - vp) / (16.0 - vp)
     assert r.cf_A_over_D == pytest.approx(expected, rel=1e-9)
-    assert r.cf_A_over_D == pytest.approx(0.71026, rel=1e-4)
+    assert r.cf_A_over_D == pytest.approx(0.71774, rel=1e-4)
 
 
 def test_in_line_response_zero_above_end_of_range(case):
@@ -86,7 +86,7 @@ def test_fatigue_life_is_reciprocal_of_damage(case):
     _, r = case
     assert r.fatigue_life_years == pytest.approx(1.0 / r.damage_per_year, rel=1e-9)
     # Regression pin for this repository's F-class S-N implementation
-    assert r.damage_per_year == pytest.approx(2.7207, rel=1e-3)
+    assert r.damage_per_year == pytest.approx(2.8671, rel=1e-3)
 
 
 def test_allowable_length_quoted_in_the_method_document(case):
@@ -97,7 +97,7 @@ def test_allowable_length_quoted_in_the_method_document(case):
 
 
 def test_no_response_below_onset():
-    # U = 0.05 m/s gives Vr_CF = 0.75, below onset 2.31 and below IL onset 0.91
+    # U = 0.05 m/s gives Vr_CF = 0.75, below onset 2.50 and below IL onset 0.91
     _, r = _assess(0.05)
     assert r.cf_A_over_D == 0.0
     assert r.cf_stress_mpa == 0.0

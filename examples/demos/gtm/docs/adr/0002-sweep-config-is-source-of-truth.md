@@ -30,6 +30,6 @@ bounded while still making the *parametric* surface (the part a client edits) ya
   larger blast radius, accepted.
 - **Byte-identity is proven by a golden regression test**, the acceptance gate for subissue 2: run
   the demo from the committed default yaml and compare the sorted `cases[]` rows field-by-field
-  against a frozen golden copy, plus assert the four summary counts (PASS / INLINE_ONLY / FAIL_CF /
-  FAIL_LOCKIN). The volatile `metadata` block (timestamp, git SHA) is excluded from the diff.
+  against a frozen golden copy, plus assert the summary counts (PASS / FAIL_IL /
+  FAIL_CF). The volatile `metadata` block (timestamp, git SHA) is excluded from the diff.
 - #633–#636 inherit "yaml-as-spec + golden test" as the template.
