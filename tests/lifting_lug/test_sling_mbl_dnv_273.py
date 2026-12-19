@@ -3,7 +3,7 @@
 
 """DNV 2.7-3 (May 2011) Sec. 7.3.2 sling MBL on the sling-load reference case.
 
-Reference case of the llm-wiki page "Sling Loads, Skew and Dynamic Factors":
+Reference case of row 8 of code variation report CV-2026-001 r2:
 20 t gross mass lifted offshore on four matched legs at 45 degrees from vertical,
 centred CoG, g = 9.80665 m/s2.
 
@@ -12,7 +12,7 @@ Hand calculation, class R45:
     F   = DF x 20 t x 9.80665                     = 460.66 kN (3.5.1)
     RSF = 1.2 x 1.25 x 0.25 x F / cos 45 deg      = 244.30 kN (3.5.4)
     MBL = 2.0 x RSF                               = 488.6 kN  (7.3.2)
-The page gives 422.8 kN (R30), 488.6 kN (R45) and 554.4 kN (R60).
+The report row gives 422.8 kN (R30), 488.6 kN (R45) and 554.4 kN (R60).
 """
 
 import math
