@@ -140,3 +140,45 @@ finance:
   wacc_real: 0.0401
   life_years: 25
   opex_usd_per_kw_yr: 135           # NREL 2024 review
+
+# Named cost bases. "reference" is the case above, unchanged (the published
+# results). Select another with --cost-basis NAME or run(cfg, cost_basis=NAME).
+cost_bases:
+  quantities:
+    description: >-
+      Reference case with the offshore substation built up from transformer
+      rating, topside and substructure mass (NREL ORBIT OffshoreSubstationDesign)
+      in place of the NREL 2024 allowance, and port rental priced from the months
+      of the monopile and turbine campaigns (ORBIT InstallPhase.port_costs).
+      Turbine, scour protection, development, lease and the soft cost fractions
+      stay as in the reference.
+    sources:
+      orbit: "NREL ORBIT, PyPI orbit-nrel 1.3.1 (wheel sha256 721d4654e6d728ba99f472f1835e4339ccaf708755b173250c8ac7bbc4b08ce4, uploaded 21 Oct 2026, Apache-2.0), https://pypi.org/project/orbit-nrel/1.3.1/, read 19 Dec 2026"
+      orbit_sizing: "ORBIT/phases/design/oss_design.py (substation sizing and cost items); ORBIT/phases/install/install_phase.py (port_costs)"
+      orbit_rates: "ORBIT/core/defaults/common_costs.yaml, 2024 USD (CHANGELOG 1.2: procurement year 2024)"
+    rates:                          # 2024 USD; rate_year_factor 0.97135 applies
+      port_usd_per_month: 2498449   # common_costs.yaml port_cost_per_month
+      substation_design:
+        mw_per_substation: 1200     # oss_design.py: ceil(capacity / 1200)
+        mpt_max_mw: 250             # oss_design.py: ceil(capacity / (250 x substations))
+        mpt_oversize: 1.15          # oss_design.py: rating = 1.15 x capacity / transformers
+        topside_t_per_mw: 3.85      # oss_design.py: topside mass = 3.85 x MW + 285
+        topside_fixed_t: 285
+        substructure_mass_ratio: 0.4    # oss_design.py: substructure = 0.4 x topside
+        pile_mass_coefficient: 8        # oss_design.py: pile = 8 x substructure^0.5574
+        pile_mass_exponent: 0.5574
+        shunt_fraction_of_mpt_mw: 0.5   # oss_design.py: shunt cost x 0.5
+        mpt_usd_per_mw: 15772           # common_costs.yaml mpt_cost_rate
+        shunt_usd_per_mw: 44163         # shunt_cost_rate
+        switchgear_usd_each: 4171326    # switchgear_cost (one per transformer in oss_design.py)
+        topside_usd_per_t: 14500        # topside_fab_cost_rate (costs_by_procurement_year.csv lists 18,296)
+        substructure_usd_per_t: 3785    # oss_substructure_cost_rate
+        pile_usd_per_t: 0               # oss_pile_cost_rate is 0 in ORBIT: pile steel unpriced
+        topside_design_usd: 193140000   # topside_design_cost, HVAC, per substation
+        backup_generator_usd: 1261792   # backup_gen_cost
+        workspace_usd: 2523584          # workspace_cost
+        other_ancillary_usd: 3785375    # other_ancillary_cost
+        land_assembly_factor: 0.075     # topside_assembly_factor
+    installation:
+      # ORBIT rents the port for the monopile and turbine installation phases
+      port_operations: [Monopile and transition piece, Turbine]

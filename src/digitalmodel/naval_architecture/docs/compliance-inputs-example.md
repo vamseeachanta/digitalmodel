@@ -13,6 +13,7 @@ approval or a class-rule assessment.
 | 2 | 2026-10-21 | Align direct and aggregate validation, require curve coverage and identify the limited stability scope. |
 | 3 | 2026-12-18 | Add the IS Code 2008 Part A 2.3 weather criterion row for #4926. |
 | 4 | 2026-12-19 | Apply the downflooding limit and check levers at or above 30 degrees for #199. |
+| 5 | 2026-12-19 | Require the downflooding angle, or the reason it does not limit, for a Part A 2.2 pass (#2597). |
 
 ## Input contract
 
@@ -32,10 +33,16 @@ finite, positive and ordered.
 For [IS Code 2008 Part A §2.2](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267%2885%29.pdf#page=12),
 GZ angles start at zero and cover 30 degrees and the lesser of 40 degrees
 and the downflooding angle. A truncated interval returns `NOT_EVALUATED`
-without criterion results. The direct call `check_imo_intact` accepts the
-optional keyword `downflooding_angle_deg`. The aggregate uses the same angle
-as the weather screen from `imo_weather`. Omission assumes no limiting
-opening on the supplied curve for §2.2. The weather screen requires the angle.
+without criterion results. The direct call `check_imo_intact` takes
+`downflooding_angle_deg`, or `downflooding_not_limiting` with the reason no
+opening limits the curve. Without either, a curve that meets the criteria is
+`NOT_EVALUATED` and a curve that fails one stays `FAIL`. The aggregate uses the
+angle from `imo_weather`, which the weather screen also requires.
+
+Example: GZ of 0, 0.36 and 0.40 m at 0, 30 and 40 degrees with GM 0.6 m. The
+area from 30 to 40 degrees is 0.38 × 10° = 0.0663 m·rad, above the 0.030 m·rad
+minimum. An opening that floods at 32 degrees leaves 0.364 × 2° = 0.0127 m·rad,
+which fails. Before revision 5 the call without the angle returned `PASS`.
 
 The screen interpolates GZ linearly at the integration limits. For §2.2.2
 it reports GZ at 30 degrees when that value reaches 0.20 m. Otherwise it
@@ -46,7 +53,7 @@ interval, below the §2.2.1 minimum of 0.030 m·rad.
 
 | Check | Required input keys |
 | --- | --- |
-| Intact stability, Part A 2.2 | `angles_deg`, `gz_m`, `gm_m` |
+| Intact stability, Part A 2.2 | `angles_deg`, `gz_m`, `gm_m`, `imo_weather.downflooding_angle_deg` |
 | Weather criterion, Part A 2.3 | `angles_deg`, `gz_m`, `gm_m`, `lwl_m`, `beam_m`, `draft_m`, `displacement_tonnes`, `cb`, `imo_weather` |
 | Freeboard | `freeboard_m`, `lwl_m` |
 | Beam/draft | `beam_m`, `draft_m` |

@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report added to expose the input, method and answer chain of the core wall-thickness checks, with PipeMaterial input-domain validation added for non-finite properties and Poisson's ratio outside (-1, 0.5].",
+    "date": "2026-12-18",
+    "revision": "A"
+  },
+  {
+    "change": "Values refreshed from the corrected checks. #5186 (#5152): the API RP 1111 burst check uses the wall less the corrosion allowance. #5182 (#5141): DNV-ST-F101 collapse uses t1, collapse and propagation use 0.96 SMYS and gamma_sc 1.14, and the API RP 1111 collapse factor is 0.7 for seamless pipe. Those utilisations rise; propagation still governs both codes.",
+    "date": "2026-12-19",
+    "revision": "B"
+  }
+]
