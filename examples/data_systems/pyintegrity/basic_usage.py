@@ -12,14 +12,14 @@ from pathlib import Path
 src_path = Path(__file__).parents[3] / "src"
 sys.path.insert(0, str(src_path))
 
-from digitalmodel.data_systems.pyintegrity.engine import engine
+from digitalmodel.asset_integrity.engine import engine
 
 
 def run_basic_gml_example():
     """Run a basic GML assessment example."""
 
     # Path to test configuration file
-    test_config = Path(__file__).parents[3] / "src" / "digitalmodel" / "data_systems" / "pyintegrity" / "tests" / "test_data" / "API579" / "16in_gas_b318.yml"
+    test_config = Path(__file__).parents[3] / "tests" / "asset_integrity" / "test_data" / "API579" / "16in_gas_b318.yml"
 
     if not test_config.exists():
         print(f"Error: Test configuration file not found at {test_config}")

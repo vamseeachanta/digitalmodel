@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
+  ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
+  or negative-frequency input (previously a negative Hs returned zeros and a
+  NaN Hs returned NaN density). The JONSWAP worked case (Hs 4.0 m, Tp 10.0 s,
+  gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
+  pinned in `tests/orcawave/test_wave_spectrum.py`.
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a

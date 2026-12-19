@@ -208,10 +208,59 @@ def _axial_base_terms(
     return scf_cs, scf_cc, scf_bs, scf_bc
 
 
+# Validity box of the Efthymiou equations, DNV-RP-C203 App. B (Tables B-1 to
+# B-5): 0.2 <= beta <= 1.0, 0.2 <= tau <= 1.0, 8 <= gamma <= 32,
+# 4 <= alpha <= 40, 20 deg <= theta <= 90 deg.  Same box as recorded in the
+# efthymiou_ty_ipb docstring below.
+_EFTHYMIOU_VALIDITY: dict[str, tuple[float, float]] = {
+    "beta": (0.2, 1.0),
+    "gamma": (8.0, 32.0),
+    "tau": (0.2, 1.0),
+    "alpha": (4.0, 40.0),
+    "theta": (20.0, 90.0),
+}
+
+
+def _check_efthymiou_ty_inputs(geom: TubularJointGeometry) -> None:
+    """Raise ValueError naming the input when ``geom`` is outside the box.
+
+    Dimensions must be finite and positive (``L`` may be 0, meaning the
+    ``2.5*D`` default). The non-dimensional parameters must then lie inside
+    :data:`_EFTHYMIOU_VALIDITY`; outside it the equations are not established.
+    The box implies ``d <= D``, ``t <= T`` and walls thinner than the radius.
+    """
+    for name in ("D", "T", "d", "t", "theta"):
+        value = getattr(geom, name)
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value!r}")
+    if not math.isfinite(geom.L) or geom.L < 0.0:
+        raise ValueError(
+            f"L must be finite and >= 0 (0 selects 2.5*D), got {geom.L!r}"
+        )
+    for name, (lo, hi) in _EFTHYMIOU_VALIDITY.items():
+        value = getattr(geom, name)
+        if not lo <= value <= hi:
+            raise ValueError(
+                f"{name}={value:.4g} is outside the Efthymiou validity range "
+                f"{lo:g} <= {name} <= {hi:g} (DNV-RP-C203 App. B)"
+            )
+
+
 def efthymiou_ty_axial(
     geom: TubularJointGeometry, *, chord_ends: Literal["fixed", "pinned"] = "fixed",
 ) -> SCFResult:
     """T/Y axial SCF, DNV-RP-C203 (2021) App. B Table B-1; OTC 4829 (1988).
+
+    Validity range (DNV-RP-C203 App. B), enforced: ``0.2 <= beta <= 1.0``,
+    ``0.2 <= tau <= 1.0``, ``8 <= gamma <= 32``, ``4 <= alpha <= 40``,
+    ``20 <= theta <= 90`` deg, with ``beta=d/D``, ``tau=t/T``,
+    ``gamma=D/(2T)``, ``alpha=2L/D``. Non-finite or non-positive dimensions,
+    a negative ``L`` and any value outside the range raise ``ValueError``
+    naming the input.
+
+    Worked case (pinned in ``tests/fatigue/test_scf_library.py``): D 1000,
+    T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends gives chord
+    SCF 6.466, brace SCF 6.655, governing 6.655 (alpha=20, so F1=1).
 
     Fixed ends use F1 on both saddles; pinned ends use F2 for ``alpha < 12``.
     Default ``L=2.5*D`` gives ``alpha=5``. Crowns are never factor-corrected.
@@ -223,6 +272,7 @@ def efthymiou_ty_axial(
     """
     if chord_ends not in ("fixed", "pinned"):
         raise ValueError("chord_ends must be 'fixed' or 'pinned'")
+    _check_efthymiou_ty_inputs(geom)
     b, g, t, a = geom.beta, geom.gamma, geom.tau, geom.alpha
     sin_th = math.sin(math.radians(geom.theta))
     scf_cs, scf_cc, scf_bs, scf_bc = _axial_base_terms(b, g, t, a, sin_th)
