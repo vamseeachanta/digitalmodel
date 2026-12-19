@@ -163,6 +163,8 @@ Specific gaps: `doctor` reports tool availability, not actual mesh metrics or y+
 
 Force-balance closure, hydrostatic pressure-balance acceptance, time-step refinement, and a unified residual/mass/force/mesh/y+ gate record need additional evidence and implementation; issue pending (3); the force-cycle, grid and readiness functions expose separate quantities rather than a complete CFD gate engine. [src/digitalmodel/solvers/openfoam/convergence_audit.py:L27-L65] [src/digitalmodel/solvers/openfoam/grid_convergence.py:L131-L149] [src/digitalmodel/solvers/openfoam/doctor.py:L77-L85]
 
+Free-surface phase-volume conservation (issue 2041): `phase_volume_gate.check_log` reads the `volume fraction` line that the VoF alpha equation prints every step, keeps the last print per `Time =`, and returns FAIL when the maximum relative drift from the window's first step exceeds a caller-stated tolerance (percent, no default). Fewer than two steps or a zero reference fraction returns NOT_EVALUATED, which is not a pass; non-increasing `Time` (concatenated restart logs) raises. The gate establishes that a case gains or loses phase volume, not which patch carries the flux, and it assumes a constant total mesh volume. It is not yet called by the resistance or sloshing workflows. CLI: `python -m digitalmodel.solvers.openfoam.phase_volume_gate log.interFoam --tolerance-pct <value>`. [src/digitalmodel/solvers/openfoam/phase_volume_gate.py]
+
 ## 6. Known failure modes and pitfalls
 
 | Symptom / cause | Detection and present evidence | Incident |

@@ -631,8 +631,47 @@ def plot_forces(
         manager.add_data_cursor(fig)
     
     if export_path:
-        exporter = PlotExporter()
-        exporter.export(fig, export_path)
+        _export_by_suffix(fig, export_path)
+    
+    return fig
+
+
+def _export_by_suffix(fig: Figure, path: Union[str, Path]) -> Path:
+    """Write the figure in the format its file name states (png without a suffix)."""
+    return PlotExporter().export(fig, path, format=Path(path).suffix.lstrip('.') or 'png')
+
+
+def plot_case_comparison(
+    cases: Dict[str, ForceResults],
+    title: str = "Passing Ship Forces by Case",
+    export_path: Optional[Path] = None
+) -> Figure:
+    """
+    Plot surge, sway and yaw as one bar per case, each case being a single position.
+    
+    Args:
+        cases: Case label: force result
+        title: Plot title
+        export_path: Optional path to export plot
+    
+    Returns:
+        Figure with one panel per force component
+    """
+    fig, axes = plt.subplots(3, 1, figsize=(12, 10), sharex=True)
+    positions = range(len(cases))
+    for ax, name, label in zip(
+        axes,
+        ('surge', 'sway', 'yaw'),
+        ('Surge Force (MN)', 'Sway Force (MN)', 'Yaw Moment (MN·m)'),
+    ):
+        ax.bar(positions, [getattr(force, name) / 1e6 for force in cases.values()])
+        ax.axhline(y=0, color='k', linewidth=0.8)
+        ax.set_ylabel(label)
+    axes[-1].set_xticks(positions, list(cases), rotation=30, ha='right')
+    fig.suptitle(title, fontsize=16, fontweight='bold')
+    
+    if export_path:
+        _export_by_suffix(fig, export_path)
     
     return fig
 

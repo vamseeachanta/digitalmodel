@@ -16,7 +16,8 @@ from assetutilities.common.update_deep import update_deep_dictionary
 
 
 def _extract_year_from_code(specification_code):
-    match = re.search(r"(19|20)\\d{2}", specification_code)
+    # A four-digit 19xx/20xx year not embedded in a longer number (#4277 item 14).
+    match = re.search(r"(?<!\d)(?:19|20)\d{2}(?!\d)", specification_code)
     if match:
         return int(match.group(0))
     return None
@@ -65,26 +66,16 @@ class DNVWallThickness:
 
         design_factors = self.cfg.get("DesignFactors", {})
         year = _extract_year_from_code(self.specification_code)
-        year_keys = []
-        if year is not None:
-            year_keys = [
-                f"DNV-OS-F101-{year}",
-                f"DNV-ST-F101-{year}",
-                f"DNVGL-ST-F101-{year}",
-                f"DNV-F101-{year}",
-                f"DNV-OS-F201-{year}",
-                f"DNV-F201-{year}",
-            ]
-        candidate_keys = [
-            self.specification_code,
-            *year_keys,
-            "DNV-OS-F101",
-            "DNV-ST-F101",
-            "DNVGL-ST-F101",
-            "DNV-F101",
-            "DNV-OS-F201",
-            "DNV-F201",
-        ]
+        # Search only the requested family: an F201 request never takes F101
+        # factors, nor the reverse (#4277 item 14).
+        if _is_dnv_f201(self.specification_code):
+            family = ["DNV-OS-F201", "DNV-ST-F201", "DNVGL-ST-F201", "DNV-F201"]
+        elif _is_dnv_f101(self.specification_code):
+            family = ["DNV-OS-F101", "DNV-ST-F101", "DNVGL-ST-F101", "DNV-F101"]
+        else:
+            family = []
+        year_keys = [f"{base}-{year}" for base in family] if year is not None else []
+        candidate_keys = [self.specification_code, *year_keys, *family]
         for key in candidate_keys:
             if key in design_factors:
                 overrides = design_factors[key]
@@ -266,6 +257,14 @@ class DNVWallThickness:
         D = self._get_nominal_od()
         t_min = max(1e-6, 0.001 * D)
         t_max = 0.45 * D
+        # The upper endpoint must pass, or no wall in the bracket is a solution
+        # (#4277 item 5); an unevaluable pressure (e.g. zero modulus) also fails.
+        pc_max = self._collapse_pressure(t_max)
+        if pc_max is None or not pc_max >= target:
+            raise ValueError(
+                f"DNV collapse sizing: no wall up to 0.45 D = {t_max} meets the "
+                f"factored demand {target}; collapse pressure there is {pc_max}"
+            )
         for _ in range(60):
             t_mid = 0.5 * (t_min + t_max)
             pc = self._collapse_pressure(t_mid)

@@ -334,9 +334,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["code"] == ("DNV-ST-F201" if f201 else "API-STD-2RD")
         assert len(result["cases"]) == 4
         assert result["governing_case"] == "survival_1000yr"
-        assert result["governing_check"] == "combined"
+        # F201 survival containment, t1 = 0.022225 x 0.875 - 0.003 = 0.016447 m
+        # (#4277 item 2); f_cb = min(0.96 x 552, 0.96 x 621 / 1.15) = 518.4 MPa;
+        # p_b = 2 t1/(D - t1) x 2/sqrt(3) x f_cb = 38.0887 MPa;
+        # u = 26 MPa / (38.0887 / (1.15 x 1.138)) = 0.89334, above combined 0.87458.
+        assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8745815315359612 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(
@@ -1699,9 +1703,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert full["rudder_angle_deg"] == pytest.approx(35.0)
         assert full["F_surge_N"] == pytest.approx(-23199.667135705)
         assert full["F_sway_N"] == pytest.approx(-73579.943704159)
-        assert full["F_yaw_Nm"] == pytest.approx(-3678997.185207926)
-        # F_yaw == F_sway * lever arm (x_R = 50 m) for the vertical rudder
-        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * 50.0)
+        assert full["F_yaw_Nm"] == pytest.approx(3678997.185207926)
+        # F_yaw == -x_R * F_sway for a rudder 50 m aft of the CG
+        assert full["F_yaw_Nm"] == pytest.approx(full["F_sway_N"] * -50.0)
 
         # Force magnitude grows monotonically with rudder deflection.
         sway_mag = [abs(row["F_sway_N"]) for row in rows]

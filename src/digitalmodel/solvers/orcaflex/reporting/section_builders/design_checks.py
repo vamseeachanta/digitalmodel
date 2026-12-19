@@ -17,13 +17,14 @@ def _build_design_checks_html(report: OrcaFlexAnalysisReport, include_plotlyjs: 
     dc_headers = ["Check Name", "Value", "Allowable", "UC", "Load Case", "Status"]
     dc_rows = []
     for c in checks:
-        status_badge = "badge-pass" if c.pass_fail else "badge-fail"
-        status_text = "PASS" if c.pass_fail else "FAIL"
+        # A check is shown as passed only when its verdict and UC agree (#4960)
+        status_badge = "badge-pass" if c.shown_pass else "badge-fail"
+        status_text = "PASS" if c.shown_pass else "FAIL"
         
         # Conflict detection
         conflict_badge = ""
         if c.has_conflict:
-            conflict_badge = '<span class="badge badge-warning" title="Conflict with derived UC verdict">⚠️ CONFLICT</span>'
+            conflict_badge = '<span class="badge badge-warning" title="Supplied verdict contradicts the utilisation; shown as FAIL">⚠️ CONFLICT</span>'
         
         dc_rows.append([
             _escape(c.name), 

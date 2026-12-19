@@ -11,7 +11,7 @@ import time
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
-from digitalmodel.reporting import (
+from digitalmodel.visualization.reporting import (
     StandardReport,
     ReportMetadata,
     ParametricStudy,
