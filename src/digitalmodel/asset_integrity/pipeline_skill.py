@@ -10,7 +10,9 @@ boundary use Pint (see digitalmodel.units) instead of hardcoded factors.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+from typing import Optional
 
 from digitalmodel.materials import smys_mpa as canonical_smys_mpa
 from digitalmodel.units import Q_
@@ -39,21 +41,33 @@ HOOP_DESIGN_FACTOR = 0.72
 
 @dataclass
 class PipelineInput:
-    """Input parameters for a pipeline integrity assessment."""
+    """Input parameters for a pipeline integrity assessment.
+
+    ``material_grade`` must be stated; it is not assumed. ``corrosion_depth_mm``
+    of ``None`` (the default) means the corrosion condition is unknown: the
+    FFS step is then ``not_evaluated`` and no safe pressure is reported.
+    ``0.0`` confirms no corrosion (issue #3279, A56).
+    """
 
     outer_diameter_mm: float
     wall_thickness_mm: float
     design_pressure_mpa: float
-    material_grade: str = "X65"
-    corrosion_depth_mm: float = 0.0
+    material_grade: Optional[str] = None
+    corrosion_depth_mm: Optional[float] = None
     corrosion_length_mm: float = 0.0
 
     def __post_init__(self) -> None:
         _validate_positive("outer_diameter_mm", self.outer_diameter_mm)
         _validate_positive("wall_thickness_mm", self.wall_thickness_mm)
         _validate_positive("design_pressure_mpa", self.design_pressure_mpa)
-        _validate_non_negative("corrosion_depth_mm", self.corrosion_depth_mm)
+        if self.corrosion_depth_mm is not None:
+            _validate_non_negative("corrosion_depth_mm", self.corrosion_depth_mm)
         _validate_non_negative("corrosion_length_mm", self.corrosion_length_mm)
+        if self.material_grade is None:
+            raise ValueError(
+                "material_grade must be stated explicitly; no grade is assumed. "
+                f"Valid options: {', '.join(sorted(SMYS_TABLE))}"
+            )
         if self.material_grade not in SMYS_TABLE:
             valid = ", ".join(sorted(SMYS_TABLE))
             raise ValueError(
@@ -68,8 +82,9 @@ class PipelineIntegrityResult:
 
     wall_thickness_ok: bool
     utilisation_ratio: float
-    ffs_verdict: str  # "accept" | "repair" | "replace" | "not_applicable"
-    ffs_safe_pressure_mpa: float
+    # "accept" | "repair" | "replace" | "not_applicable" | "not_evaluated"
+    ffs_verdict: str
+    ffs_safe_pressure_mpa: Optional[float]  # None when not evaluated
     summary: dict = field(default_factory=dict)
     source: str = f"skill:{SKILL_NAME}"
 
@@ -106,13 +121,23 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
     # ------------------------------------------------------------------
     # Step 2 — FFS / corrosion assessment
     # ------------------------------------------------------------------
-    has_corrosion = inp.corrosion_depth_mm > 0.0
-
-    if not has_corrosion:
+    # Unknown corrosion (None) is not a pristine pipe: no favourable safe
+    # pressure is reported (issue #3279, A56).
+    has_corrosion: Optional[bool]
+    if inp.corrosion_depth_mm is None:
+        has_corrosion = None
+        ffs_verdict = "not_evaluated"
+        ffs_safe_pressure_mpa = None
+    elif inp.corrosion_depth_mm > 0.0:
+        has_corrosion = True
+        ffs_verdict, ffs_safe_pressure_mpa = _ffs_assessment(inp, smys_mpa)
+    else:
+        has_corrosion = False
         ffs_verdict = "not_applicable"
         ffs_safe_pressure_mpa = inp.design_pressure_mpa
-    else:
-        ffs_verdict, ffs_safe_pressure_mpa = _ffs_assessment(inp, smys_mpa)
+    safe_pressure_out = (
+        None if ffs_safe_pressure_mpa is None else round(ffs_safe_pressure_mpa, 3)
+    )
 
     summary = {
         "material_grade": inp.material_grade,
@@ -122,7 +147,7 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         "utilisation_ratio": round(utilisation_ratio, 4),
         "wall_thickness_ok": wall_thickness_ok,
         "ffs_verdict": ffs_verdict,
-        "ffs_safe_pressure_mpa": round(ffs_safe_pressure_mpa, 3),
+        "ffs_safe_pressure_mpa": safe_pressure_out,
         "has_corrosion": has_corrosion,
     }
 
@@ -130,7 +155,7 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
         wall_thickness_ok=wall_thickness_ok,
         utilisation_ratio=round(utilisation_ratio, 6),
         ffs_verdict=ffs_verdict,
-        ffs_safe_pressure_mpa=round(ffs_safe_pressure_mpa, 3),
+        ffs_safe_pressure_mpa=safe_pressure_out,
         summary=summary,
     )
 
@@ -209,11 +234,22 @@ def _ffs_assessment(
     return verdict, safe_pressure_mpa
 
 
+def _validate_finite(name: str, value: float) -> None:
+    try:
+        finite = not isinstance(value, bool) and math.isfinite(value)
+    except TypeError:
+        finite = False
+    if not finite:
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+
+
 def _validate_positive(name: str, value: float) -> None:
+    _validate_finite(name, value)
     if value <= 0.0:
         raise ValueError(f"{name} must be positive, got {value}")
 
 
 def _validate_non_negative(name: str, value: float) -> None:
+    _validate_finite(name, value)
     if value < 0.0:
         raise ValueError(f"{name} must be non-negative, got {value}")

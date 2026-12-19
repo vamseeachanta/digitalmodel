@@ -54,7 +54,24 @@ def run_parametric_sweep(
         If ``config.base_hull_id`` is not registered in the catalog.
     ImportError
         If Capytaine is not available.
+    NotImplementedError
+        If ``config.forward_speed_ms`` is non-zero: the BEM solve is
+        stationary and no forward-speed correction is applied (HL-05).
+    ValueError
+        If the solver RAO result has no amplitudes, phases, frequencies
+        or headings (HL-06).
     """
+    # HL-05: the BEM inputs carry no speed and no speed correction is
+    # applied, so a non-zero speed would label stationary RAOs as
+    # forward-speed results.
+    speed = config.forward_speed_ms
+    if speed is not None and speed != 0.0:
+        raise NotImplementedError(
+            "run_parametric_sweep: forward_speed_ms="
+            f"{speed!r} is not supported; the sweep solves zero-speed "
+            "RAOs and applies no forward-speed correction"
+        )
+
     from digitalmodel.hydrodynamics.hull_library import (
         HullParametricSpace,
         HullMeshGenerator,
@@ -127,6 +144,7 @@ def run_parametric_sweep(
 
         # 5. Compute RAO
         rao_result = compute_rao(bem_result)
+        _require_rao_arrays(rao_result, variation_id)
 
         # 6. Classify depth
         # PIANC bands and equality convention are centralized in classify_depth.
@@ -260,6 +278,23 @@ def _profile_to_body_config(profile: object, gdf_path: Path) -> object:
     )
 
 
+def _require_rao_arrays(rao_result: object, variation_id: str) -> None:
+    """Raise when the solver RAO result lacks data (HL-06).
+
+    A missing solver response is not stored as a zero-response RAO.
+    """
+    missing = [
+        name
+        for name in ("omegas", "headings", "rao_amplitude", "rao_phase")
+        if getattr(rao_result, name, None) is None
+    ]
+    if missing:
+        raise ValueError(
+            f"run_parametric_sweep: RAO result for {variation_id!r} has no "
+            f"{', '.join(missing)}; the variation is not evaluated"
+        )
+
+
 def _to_rao_db_entry(
     entry: SweepResultEntry,
     rao_result: object,
@@ -270,11 +305,12 @@ def _to_rao_db_entry(
     from digitalmodel.hydrodynamics.models import RAOData
 
     # Convert capytaine RAOResult → hull_library RAOData
+    _require_rao_arrays(rao_result, entry.variation_id)
     rao_data = RAOData(
         frequencies=rao_result.omegas,
-        directions=np.rad2deg(rao_result.headings) if rao_result.headings is not None else np.array([0.0]),
-        amplitudes=rao_result.rao_amplitude if rao_result.rao_amplitude is not None else np.zeros((1, 1, 6)),
-        phases=rao_result.rao_phase if rao_result.rao_phase is not None else np.zeros((1, 1, 6)),
+        directions=np.rad2deg(rao_result.headings),
+        amplitudes=rao_result.rao_amplitude,
+        phases=rao_result.rao_phase,
         vessel_name=profile.name,
     )
 

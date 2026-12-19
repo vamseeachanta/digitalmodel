@@ -74,7 +74,8 @@ def test_from_details_bridges_legacy_dict_keys():
     a = from_details(legacy, flag="LEGACY")
     assert a.ok is False and a.flags == ["LEGACY"] and a.notes == ["too deep"]
     assert from_details({"within_applicability": True}, flag="LEGACY").ok is True
-    assert from_details({}, flag="LEGACY").ok is True
+    # #3279 A16: a missing validity key is unknown, not "within range".
+    assert from_details({}, flag="LEGACY").ok is False
 
 
 # --- finding 2: B31G / Modified B31G / RSTRENG d/t > 0.80 -------------------

@@ -14,10 +14,17 @@ bands (2 % added mass, 5 % damping, 5 % RAO magnitude) are screening bands
 taken from issue #1701. They are not derived from a measured uncertainty
 budget, and a PASS here does not establish accuracy beyond that band.
 
-Statuses: ``PASS``, ``FAIL``, ``NULL`` (reference is zero for the whole
-quantity, nothing to compare), ``NOT_ESTABLISHED`` (reference or solver data
-missing, so no comparison exists) and ``NOT_RUN`` (solver did not return
-results).
+Statuses: ``PASS``, ``FAIL``, ``NULL`` (reference and calculated values are
+both zero, within ``ToleranceBands.null_abs_floor``, for the whole quantity),
+``NOT_ESTABLISHED`` (reference or solver data missing, placeholder or
+non-finite, or the overlap does not cover the reference frequency range, so no
+comparison exists) and ``NOT_RUN`` (solver did not return results).
+
+Coverage. A comparison is made only when at least
+``ToleranceBands.min_reference_coverage`` of the reference frequencies lie in
+the overlap with the calculated range and the overlap holds at least
+``ToleranceBands.min_points`` reference frequencies. A zero reference with a
+calculated magnitude above ``null_abs_floor`` is a FAIL.
 """
 from __future__ import annotations
 
@@ -54,6 +61,13 @@ class ToleranceBands:
     damping_pct: float = 5.0
     rao_pct: float = 5.0
     overrides: Dict[str, float] = field(default_factory=dict)
+    # Absolute floor (native units of the quantity) below which a calculated
+    # value is treated as zero when the reference is zero (D2-04).
+    null_abs_floor: float = 1e-6
+    # Fraction of reference frequencies the overlap must cover, and minimum
+    # number of compared reference frequencies (D2-06).
+    min_reference_coverage: float = 0.9
+    min_points: int = 3
 
     def for_quantity(self, quantity: str, dof: str) -> float:
         key = f"{quantity}:{dof}"
@@ -92,8 +106,12 @@ class CaseValidation:
         return out
 
 
-def _peak_deviation_pct(freq_a, a, freq_b, b):
-    """Return (deviation %, n points, status hint) of ``a`` against reference ``b``."""
+def _peak_deviation_pct(freq_a, a, freq_b, b, *, min_coverage=0.0, min_points=1):
+    """Return (deviation %, n points) of ``a`` against reference ``b``.
+
+    Returns ``(None, n)`` when the overlap holds fewer than ``min_points``
+    reference frequencies or less than ``min_coverage`` of them.
+    """
     fa, a = np.asarray(freq_a, float), np.asarray(a, float)
     fb, b = np.asarray(freq_b, float), np.asarray(b, float)
     ia, ib = np.argsort(fa), np.argsort(fb)
@@ -104,6 +122,8 @@ def _peak_deviation_pct(freq_a, a, freq_b, b):
     common = fb[(fb >= lo - 1e-9) & (fb <= hi + 1e-9)]
     if common.size == 0:
         return None, 0
+    if common.size < min_points or common.size < min_coverage * fb.size:
+        return None, int(common.size)
     a_i = np.interp(common, fa, a)
     b_i = np.interp(common, fb, b)
     peak = float(np.max(np.abs(b_i)))
@@ -119,13 +139,27 @@ def _compare_series(quantity, dof, f_calc, calc, f_ref, ref, bands):
         return DofComparison(quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol,
                              note="non-finite values in the data")
     if np.max(np.abs(ref)) < _ZERO:
+        # D2-04: a zero reference does not exempt the calculated values.
+        calc_peak = float(np.max(np.abs(np.asarray(calc, float)), initial=0.0))
+        if calc_peak > bands.null_abs_floor:
+            return DofComparison(
+                quantity, dof, FAIL, tolerance_pct=tol, n_points=int(ref.size),
+                note=(f"reference is zero but max |calculated| = {calc_peak:.6g} "
+                      f"exceeds the null floor {bands.null_abs_floor:g}"))
         return DofComparison(quantity, dof, NULL, tolerance_pct=tol,
                              n_points=int(ref.size),
-                             note="reference is zero over the whole range")
-    dev, n = _peak_deviation_pct(f_calc, calc, f_ref, ref)
+                             note="reference and calculated values are zero "
+                                  "over the whole range")
+    dev, n = _peak_deviation_pct(
+        f_calc, calc, f_ref, ref,
+        min_coverage=bands.min_reference_coverage, min_points=bands.min_points)
     if dev is None:
-        return DofComparison(quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol,
-                             note="no overlapping frequencies")
+        n_ref = int(np.asarray(f_ref).size)
+        return DofComparison(
+            quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol, n_points=n,
+            note=(f"overlap covers {n} of {n_ref} reference frequencies; "
+                  f"coverage of {bands.min_reference_coverage:.0%} and at "
+                  f"least {bands.min_points} points is required"))
     return DofComparison(quantity, dof, PASS if dev <= tol else FAIL,
                          deviation_pct=dev, tolerance_pct=tol, n_points=n)
 
@@ -165,6 +199,18 @@ def compare_results(
         name = dof.name.lower()
         i = dof.value - 1
         for quantity, attr in (("added_mass", "added_mass"), ("damping", "damping")):
+            # D2-05: placeholder (zero-filled) matrices are not reference data.
+            placeholder = [
+                label for label, res in (("reference", ref), ("calculated", calc))
+                if any(getattr(m, "source", None) == "placeholder"
+                       for m in getattr(getattr(res, attr, None), "matrices", []))
+            ]
+            if placeholder:
+                rows.append(DofComparison(
+                    quantity, name, NOT_ESTABLISHED,
+                    tolerance_pct=bands.for_quantity(quantity, name),
+                    note=f"placeholder {quantity} matrices in {placeholder} data"))
+                continue
             try:
                 fc, c = _matrix_series(getattr(calc, attr), i)
                 fr, r = _matrix_series(getattr(ref, attr), i)

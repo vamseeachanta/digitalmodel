@@ -776,10 +776,25 @@ class AQWABackend:
         """
         if inertia.inertia_tensor is not None:
             t = inertia.inertia_tensor
+            # D1-10: principal moments are indexed directly so an absent or
+            # misspelled key raises instead of writing zero inertia to PMAS.
+            # Unknown keys are refused for the same reason.
+            allowed = {"Ixx", "Iyy", "Izz", "Ixy", "Ixz", "Iyz"}
+            unknown = sorted(set(t) - allowed)
+            if unknown:
+                raise ValueError(
+                    f"inertia_tensor has unknown component(s) {unknown}"
+                )
+            try:
+                ixx, iyy, izz = t["Ixx"], t["Iyy"], t["Izz"]
+            except KeyError as exc:
+                raise ValueError(
+                    f"inertia_tensor is missing principal moment {exc.args[0]!r}"
+                ) from None
             return (
-                t.get("Ixx", 0.0),
-                t.get("Iyy", 0.0),
-                t.get("Izz", 0.0),
+                ixx,
+                iyy,
+                izz,
                 t.get("Ixy", 0.0),
                 t.get("Ixz", 0.0),
                 t.get("Iyz", 0.0),
