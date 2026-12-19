@@ -144,6 +144,12 @@ def _unit(name: str, value: float) -> None:
         raise ValueError(f"{name} must be <= 1")
 
 
+def _y(name: str, value: float) -> None:
+    nonnegative(**{name: value})
+    if value > 1:
+        raise ValueError(f"{name} must be <= 1")
+
+
 def _ordered(minimum: float, mill: float) -> float:
     return minimum / (1 - mill)
 
@@ -151,25 +157,26 @@ def _ordered(minimum: float, mill: float) -> float:
 def _check_wall(code: str, nominal: float, d: float) -> None:
     if nominal >= d / 6:
         raise ValueError(
-            f"{code}: ordered wall >= D/6 is outside this thin-wall screen"
+            f"{code}: ordered wall >= D/6 is outside this thin-wall screen; "
+            "check pressure_pa, outside_diameter_m and corrosion_allowance_m"
         )
 
 
 def _b31_1(case: B31WallCase, c: PowerPiping) -> CodeThickness:
-    positive(allowable_stress_pa=c.allowable_stress_pa)
-    _unit("joint_efficiency", c.joint_efficiency)
-    _unit("weld_strength_factor", c.weld_strength_factor)
-    nonnegative(y=c.y)
-    if c.y > 1:
-        raise ValueError("y must be <= 1")
+    positive(**{"b31_1.allowable_stress_pa": c.allowable_stress_pa})
+    _unit("b31_1.joint_efficiency", c.joint_efficiency)
+    _unit("b31_1.weld_strength_factor", c.weld_strength_factor)
+    _y("b31_1.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.1")
     if c.allowable_stress_pa > case.smts_pa / B31_1_TENSILE_DIVISOR:
-        raise ValueError("B31.1 allowable stress exceeds SMTS/3.5")
+        raise ValueError("b31_1.allowable_stress_pa exceeds SMTS/3.5")
     p, d = case.pressure_pa, case.outside_diameter_m
     sew = c.allowable_stress_pa * c.joint_efficiency * c.weld_strength_factor
     if p / (c.allowable_stress_pa * c.joint_efficiency) > SPECIAL_CONSIDERATION_RATIO:
-        raise ValueError("B31.1: P/(SE) > 0.385 requires special consideration")
+        raise ValueError(
+            "pressure_pa: B31.1 P/(SE) > 0.385 requires special consideration"
+        )
     t = p * d / (2 * (sew + p * c.y))
     minimum = t + case.corrosion_allowance_m
     nominal = _ordered(minimum, case.mill_tolerance_fraction)
@@ -182,11 +189,14 @@ def _b31_1(case: B31WallCase, c: PowerPiping) -> CodeThickness:
 
 
 def _b31_3(case: B31WallCase, c: ProcessPiping) -> CodeThickness:
-    positive(allowable_stress_pa=c.allowable_stress_pa)
+    positive(**{"b31_3.allowable_stress_pa": c.allowable_stress_pa})
+    _unit("b31_3.quality_factor", c.quality_factor)
+    _unit("b31_3.weld_strength_factor", c.weld_strength_factor)
+    _y("b31_3.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.3")
     if c.allowable_stress_pa > case.smts_pa / B31_3_TENSILE_DIVISOR:
-        raise ValueError("B31.3 allowable stress exceeds SMTS/3")
+        raise ValueError("b31_3.allowable_stress_pa exceeds SMTS/3")
     r = pressure_thickness(
         PressureDesign(
             pressure_pa=case.pressure_pa,
@@ -212,18 +222,15 @@ def _b31_3(case: B31WallCase, c: ProcessPiping) -> CodeThickness:
 def _smys(case: B31WallCase, code: str) -> float:
     if case.smys_pa is None:
         raise ValueError(f"smys_pa is required for {code}")
-    positive(smys_pa=case.smys_pa)
-    if case.smts_pa is not None and case.smys_pa > case.smts_pa:
-        raise ValueError("SMYS must not exceed SMTS")
     return case.smys_pa
 
 
 def _b31_4(case: B31WallCase, c: LiquidPipeline) -> CodeThickness:
     smys = _smys(case, "B31.4")
-    _unit("joint_factor", c.joint_factor)
-    positive(design_factor=c.design_factor)
+    _unit("b31_4.joint_factor", c.joint_factor)
+    positive(**{"b31_4.design_factor": c.design_factor})
     if c.design_factor > B31_4_MAX_DESIGN_FACTOR:
-        raise ValueError("B31.4 design factor must be <= 0.72")
+        raise ValueError("b31_4.design_factor must be <= 0.72")
     s = c.design_factor * c.joint_factor * smys
     d = case.outside_diameter_m
     t = case.pressure_pa * d / (2 * s)
@@ -238,11 +245,11 @@ def _b31_4(case: B31WallCase, c: LiquidPipeline) -> CodeThickness:
 
 def _b31_8(case: B31WallCase, c: GasPipeline) -> CodeThickness:
     smys = _smys(case, "B31.8")
-    _unit("joint_factor", c.joint_factor)
-    _unit("temperature_derating_factor", c.temperature_derating_factor)
-    positive(design_factor=c.design_factor)
+    _unit("b31_8.joint_factor", c.joint_factor)
+    _unit("b31_8.temperature_derating_factor", c.temperature_derating_factor)
+    positive(**{"b31_8.design_factor": c.design_factor})
     if c.design_factor > B31_8_MAX_DESIGN_FACTOR:
-        raise ValueError("B31.8 design factor must be <= 0.80")
+        raise ValueError("b31_8.design_factor must be <= 0.80")
     s = smys * c.design_factor * c.joint_factor * c.temperature_derating_factor
     d = case.outside_diameter_m
     t = case.pressure_pa * d / (2 * s)
@@ -261,6 +268,10 @@ def compare_b31_wall_thickness(case: B31WallCase) -> B31Comparison:
     Results are in the order B31.1, B31.3, B31.4, B31.8. The governing code
     is the one with the largest nominal wall (first in that order on a tie).
     Any refused code block refuses the whole comparison.
+
+    Raises:
+        ValueError: naming the input, prefixed with its code block where it
+            belongs to one (for example ``b31_8.design_factor``).
     """
     positive(
         pressure_pa=case.pressure_pa,
@@ -271,9 +282,13 @@ def compare_b31_wall_thickness(case: B31WallCase) -> B31Comparison:
         mill_tolerance_fraction=case.mill_tolerance_fraction,
     )
     if case.mill_tolerance_fraction >= 1:
-        raise ValueError("mill tolerance must be < 1")
+        raise ValueError("mill_tolerance_fraction must be < 1")
     if case.smts_pa is not None:
         positive(smts_pa=case.smts_pa)
+    if case.smys_pa is not None:
+        positive(smys_pa=case.smys_pa)
+        if case.smts_pa is not None and case.smys_pa > case.smts_pa:
+            raise ValueError("smys_pa: SMYS must not exceed SMTS")
     steps = (
         (case.b31_1, _b31_1),
         (case.b31_3, _b31_3),

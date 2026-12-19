@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- process_piping.b31_wall_thickness (#5051): every refused input is named, with
+  its code block where it has one (for example `b31_8.design_factor`). `smys_pa`
+  is now checked even when only B31.1 or B31.3 is requested; a NaN was ignored
+  before. No thickness changes. The #5051 worked case is pinned in mm.
+
 - naval_architecture (#4979): stability, weight and flotation helpers refuse
   nonfinite or out-of-range input instead of returning a favourable number.
   Results that change: `flooded_gm` divides the lost inertia by volume, not by
