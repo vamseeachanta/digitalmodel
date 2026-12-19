@@ -5,6 +5,7 @@ this directory predate this index and are not backfilled here.
 
 | Issue # | Title / Slug | Plan File | Date | Status | Complexity | Notes |
 |---|---|---|---|---|---|---|
+| [#5283](https://github.com/vamseeachanta/digitalmodel/issues/5283) | simulation-study-workflow | `docs/plans/2026-12-19-issue-5283-simulation-study-workflow.md` | 2026-12-19 | plan draft; owner approval pending | T3 | Epic: one solver-neutral study pipeline built from existing sweep, provenance and dispatch components; seven waves, child issues after approval. No implementation authorized. |
 | [#2617](https://github.com/vamseeachanta/digitalmodel/issues/2617) | QTF force variance | [plan](issue-2617-qtf-variance.html) | 2026-10-16 | draft; reviews recorded in scripts/review/results/2617 | T2 | Synthetic Monte Carlo reproduction before implementation. |
 | [#2241 item 2](https://github.com/vamseeachanta/digitalmodel/issues/2241) | Boundary-preserving BRep study | [proposal](2026-10-02-issue-2241-brep-boundary-study.html) | 2026-10-02 | revised plan; cross-provider review pending | T2 | Codex approved for consideration; Claude/Gemini unavailable. No implementation authorized. |
 | [#2241 item 2](https://github.com/vamseeachanta/digitalmodel/issues/2241) | Opt-in BRep validity investigation | [plan](2026-10-01-issue-2241-brep-validity.html) | 2026-10-01 | bounded experiment executed; candidate rejected | T2 | Owner continuation authorized the published r3 scope. Geometry counterexamples prevent qualification; item 2 remains open. |
