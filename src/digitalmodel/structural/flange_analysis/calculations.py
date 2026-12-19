@@ -10,6 +10,8 @@ from dataclasses import asdict
 from math import isfinite, pi, sin, sqrt
 from copy import deepcopy
 
+from digitalmodel.common.limits import within_limit
+
 from .factors import flange_factors, hub_factors
 
 from digitalmodel.citations import Citation, validate_citation
@@ -71,7 +73,7 @@ def analyze(settings):
 
 def _check(name, demand, allowable, clause, units):
     return {"name": name, "demand": demand, "allowable": allowable,
-            "utilization": demand / allowable, "passes": demand <= allowable,
+            "utilization": demand / allowable, "passes": within_limit(demand, allowable),
             "clause": clause, "units": units}
 
 

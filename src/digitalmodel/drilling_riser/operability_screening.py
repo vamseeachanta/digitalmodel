@@ -19,6 +19,7 @@ from typing import Optional
 
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+from digitalmodel.common.limits import within_limit
 
 BASENAME = "drilling_riser_operability"
 
@@ -80,7 +81,7 @@ def screen_operability(
             f"governing utilisation {uc:.3f} band [{lo:.3f}, {hi:.3f}] straddles 1.0 "
             f"— recompute exact"
         )
-    elif uc <= 1.0:
+    elif within_limit(uc, 1.0):
         light, reason = OPERABLE, f"governing utilisation {uc:.3f} <= 1.0"
     else:
         light, reason = INOPERABLE, f"governing utilisation {uc:.3f} > 1.0"

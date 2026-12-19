@@ -64,6 +64,8 @@ from typing import Any, Optional
 
 import yaml
 
+from digitalmodel.common.limits import within_limit
+
 from .layout_model import (
     ELECTRICAL_CONNECTION_KINDS,
     FieldLayoutModel,
@@ -347,10 +349,10 @@ def _assess_routed_cable(
         candidate.update(
             resistance_ohm_per_m=resistance,
             ampacity_a=ampacity,
-            ampacity_ok=ampacity >= result["current_a"],
+            ampacity_ok=within_limit(result["current_a"], ampacity),
             voltage_drop_v=drop,
             voltage_drop_pct=drop_pct,
-            voltage_drop_ok=drop_pct <= result["voltage_drop_limit_pct"],
+            voltage_drop_ok=within_limit(drop_pct, result["voltage_drop_limit_pct"]),
         )
         candidate["passes"] = bool(
             candidate["ampacity_ok"] and candidate["voltage_drop_ok"]

@@ -12,6 +12,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -65,7 +67,7 @@ def router(cfg: dict) -> dict:
             "WT_mm": governing["WT_mm"],
             "utilisation": governing["utilisation"],
         },
-        "passes": float(governing["utilisation"]) <= 1.0,
+        "passes": within_limit(float(governing["utilisation"]), 1.0),
         "results_csv": _display_path(csv_path),
     }
     return cfg

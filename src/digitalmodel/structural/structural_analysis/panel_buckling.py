@@ -69,6 +69,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common.limits import within_limit
+
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
 from digitalmodel.codes import DNV_RP_C201
@@ -604,7 +606,7 @@ class StiffenedPanelBucklingAnalyzer:
         return StiffenerInteractionResult(
             utilization=utilization,
             critical_stress=critical,
-            passes=utilization <= 1.0,
+            passes=within_limit(utilization, 1.0),
             details=details,
         )
 
@@ -691,7 +693,7 @@ class StiffenedPanelBucklingAnalyzer:
             stiffener_utilization=tors_util,
             column_utilization=col_util,
             critical_stress=critical_stress,
-            passes=governing_util <= 1.0,
+            passes=within_limit(governing_util, 1.0),
             details=details,
             code_reference=DNV_RP_C201.label,
         )

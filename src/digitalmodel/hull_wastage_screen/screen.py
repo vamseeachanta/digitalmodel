@@ -14,6 +14,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     SectionElement,
     section_properties,
 )
+from digitalmodel.common.limits import within_limit
 
 CSR_SOURCE = (
     "IACS CSR BC&OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]; "
@@ -80,9 +81,9 @@ def age_applicability(block):
 
 
 def thickness_status(lower, renewal, boundary):
-    if lower < renewal:
+    if not within_limit(renewal, lower):
         return "RENEW"
-    return "MONITOR" if lower < boundary else "ACCEPT"
+    return "MONITOR" if not within_limit(boundary, lower) else "ACCEPT"
 
 
 def governing_status(statuses):
@@ -207,8 +208,8 @@ def global_screen(block, items, local, family):
     ratios = {key: m[key] / g[key] for key in ("sm_deck_m3", "sm_keel_m3")}
     failed = [name for name, key in (("deck_modulus", "sm_deck_m3"),
                                      ("bottom_modulus", "sm_keel_m3"))
-              if ratios[key] < modulus_fraction]
-    if na_current < na_required:
+              if not within_limit(modulus_fraction, ratios[key])]
+    if not within_limit(na_required, na_current):
         failed.append("neutral_axis_area")
     return {"status": "RENEW" if failed else "ACCEPT", "gross": g,
             "failed_checks": failed, "na_corrosion_fraction": corrosion_fraction,

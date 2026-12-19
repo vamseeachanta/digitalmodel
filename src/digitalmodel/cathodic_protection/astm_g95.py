@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 
+from digitalmodel.common.limits import within_limit
+
 
 def _positive(name: str, value: float) -> float:
     if not math.isfinite(value) or value <= 0.0:
@@ -79,4 +81,4 @@ def check_disbondment_limit(disbondment_mm: float, limit_mm: float) -> bool:
     """True when the disbondment does not exceed the specified limit (caller's spec)."""
     if not math.isfinite(disbondment_mm) or disbondment_mm < 0.0:
         raise ValueError("disbondment_mm must be a finite non-negative number")
-    return disbondment_mm <= _positive("limit_mm", limit_mm)
+    return within_limit(disbondment_mm, _positive("limit_mm", limit_mm))

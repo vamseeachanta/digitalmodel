@@ -42,6 +42,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 # Common installation %SMYS acceptance values (fractions, not percentages).
 DEFAULT_OVERBEND_FRACTION: float = 0.85
 DEFAULT_SAGBEND_FRACTION: float = 0.72
@@ -209,7 +211,7 @@ def smys_stress_check(
         allowable_stress=allowable,
         utilisation=utilisation,
         percent_smys=percent_smys,
-        passes=sigma_long <= allowable,
+        passes=within_limit(sigma_long, allowable),
     )
 
 

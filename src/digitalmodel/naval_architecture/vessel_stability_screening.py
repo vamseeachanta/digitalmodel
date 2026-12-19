@@ -62,6 +62,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     IMO_MAX_GZ_ANGLE_MIN,
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -520,9 +521,9 @@ def _evaluate(
     if value is None:
         passed = False
     elif comparison == ">=":
-        passed = value >= required
+        passed = within_limit(required, value)
     elif comparison == "<=":
-        passed = value <= required
+        passed = within_limit(value, required)
     else:
         raise ValueError(f"criterion '{key}': comparison must be >= or <=")
     return CriterionResult(
@@ -1096,12 +1097,16 @@ def max_kg_screening(
             )
         return results
 
+    def inside(criterion: CriterionResult) -> bool:
+        # Plain comparison: the verdict tolerance must not move the KG found.
+        return criterion.margin is not None and criterion.margin >= 0.0
+
     base = criteria_at(0.0)
     if not base:
         raise ValueError("max KG screening: no criteria to limit the KG")
     limits: list[KgLimit] = []
     for idx, criterion in enumerate(base):
-        if not criterion.passed:
+        if not inside(criterion):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1112,7 +1117,7 @@ def max_kg_screening(
                 )
             )
             continue
-        if criteria_at(km_m)[idx].passed:
+        if inside(criteria_at(km_m)[idx]):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1128,7 +1133,7 @@ def max_kg_screening(
             mid = 0.5 * (lo + hi)
             if mid in (lo, hi):  # the tolerance is below float resolution
                 break
-            if criteria_at(mid)[idx].passed:
+            if inside(criteria_at(mid)[idx]):
                 lo = mid
             else:
                 hi = mid

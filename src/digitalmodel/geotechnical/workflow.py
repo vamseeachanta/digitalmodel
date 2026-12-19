@@ -26,6 +26,7 @@ from digitalmodel.geotechnical.pile_capacity import (
     alpha_method_capacity,
     alpha_method_capacity_multilayer,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def _resolve_dir(cfg: dict[str, Any], value: str | Path) -> Path:
@@ -106,7 +107,7 @@ class GeotechnicalWorkflow:
             applied = float(applied_load_kn)
             summary["design"]["applied_load_kn"] = applied
             summary["design"]["utilization"] = applied / allowable_kn
-            summary["design"]["status"] = "PASS" if applied <= allowable_kn else "FAIL"
+            summary["design"]["status"] = "PASS" if within_limit(applied, allowable_kn) else "FAIL"
 
         summary["summary_json"] = str(
             _write_summary(cfg, params.get("outputs", {}), summary)
@@ -144,7 +145,7 @@ class GeotechnicalWorkflow:
             req = float(required)
             summary["design"]["required_holding_kn"] = req
             summary["design"]["utilization"] = req / allowable_kn
-            summary["design"]["status"] = "PASS" if req <= allowable_kn else "FAIL"
+            summary["design"]["status"] = "PASS" if within_limit(req, allowable_kn) else "FAIL"
 
         summary["summary_json"] = str(
             _write_summary(cfg, params.get("outputs", {}), summary)

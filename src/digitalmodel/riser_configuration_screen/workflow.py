@@ -20,6 +20,7 @@ from pathlib import Path
 from digitalmodel.parametric.atlas import Axis
 from digitalmodel.parametric.generate import _grid_points
 from digitalmodel.riser_configuration_screen.static import lazy_wave_offsets, scr_offsets
+from digitalmodel.common.limits import within_limit
 
 FATIGUE_STATEMENT = "Fatigue damage and life are not computed here."
 AXES = {"hangoff_angle_deg", "buoyancy_factor", "sag_fraction", "hog_fraction"}
@@ -94,6 +95,12 @@ def _constraint(margin: float | None, reason: str = "", unit: str = "1") -> dict
             "margin": margin, "unit": unit, "reason": reason}
 
 
+def _limit(demand: float, capacity: float, unit: str = "1") -> dict:
+    """Constraint ``demand <= capacity``; the margin is reported as calculated."""
+    return {"status": "pass" if within_limit(demand, capacity) else "violation",
+            "margin": capacity - demand, "unit": unit, "reason": ""}
+
+
 def _checks(configuration: dict, rows: list[dict], limits: dict, reason: str) -> dict:
     checks = {}
     if "buoyancy_factor" in configuration:
@@ -110,14 +117,14 @@ def _checks(configuration: dict, rows: list[dict], limits: dict, reason: str) ->
             checks[name] = _constraint(None, reason, unit)
         return checks
     checks["shape_closure"] = _constraint(1e-6 - max(max(abs(r["vertical_closure_error_m"]), abs(r["horizontal_closure_error_m"])) for r in rows), unit="m")
-    checks["top_tension_n"] = _constraint(float(limits["max_top_tension_n"]) - max(r["top_tension_n"] for r in rows), unit="N")
+    checks["top_tension_n"] = _limit(max(r["top_tension_n"] for r in rows), float(limits["max_top_tension_n"]), unit="N")
     radii = [1 / r["touchdown_curvature_per_m"] for r in rows]
     radii += [r[name] for r in rows for name in ("sag_radius_m", "hog_radius_m") if r[name] is not None]
-    checks["bend_radius_m"] = _constraint(min(radii) - float(limits["min_bend_radius_m"]), unit="m")
+    checks["bend_radius_m"] = _limit(float(limits["min_bend_radius_m"]), min(radii), unit="m")
     clearance = [r["hog_clearance_m"] for r in rows if r["hog_clearance_m"] is not None]
-    checks["hog_clearance_m"] = (_constraint(min(clearance) - float(limits["min_hog_clearance_m"]), unit="m")
+    checks["hog_clearance_m"] = (_limit(float(limits["min_hog_clearance_m"]), min(clearance), unit="m")
                                  if clearance else {"status": "not_applicable", "margin": None, "unit": "m", "reason": "SCR has no hog bend"})
-    checks["static_von_mises_utilisation"] = _constraint(float(limits["max_static_utilisation"]) - max(r["static_von_mises_utilisation"] for r in rows))
+    checks["static_von_mises_utilisation"] = _limit(max(r["static_von_mises_utilisation"] for r in rows), float(limits["max_static_utilisation"]))
     return checks
 
 

@@ -251,7 +251,8 @@ def test_margin_verdict_boundary(case, life, margin, passed):
 
 
 @pytest.mark.parametrize("life,margin,passed", [
-    (40.0, 1.0 - 1e-10, True), (40.0 - 1e-9, 1.0, False),
+    # The life and the margin lie on either side of the 1e-9 comparison limit.
+    (40.0 * (1 - 0.9e-9), 1.0 - 1.5e-9, True), (40.0 * (1 - 1.5e-9), 1.0 - 0.9e-9, False),
 ])
 def test_tolerance_does_not_override_margin_verdict(case, tmp_path, life, margin, passed):
     results, inputs, options = case

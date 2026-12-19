@@ -49,7 +49,9 @@ from typing import Optional
 
 import pandas as pd
 
-from .assessment.crack_fad import assess_crack_like_flaw, kmat_from_charpy
+from digitalmodel.common.limits import within_limit, within_limit_each
+
+from .assessment.crack_fad import assess_crack_like_flaw, inside_fad, kmat_from_charpy
 from .corroded_pipe import SMYS_PSI
 from .dnv_rp_f101 import SMTS_PSI
 from .ffs_acceptance_curves import _max_acceptable_length
@@ -126,12 +128,12 @@ def _max_acceptable_crack_length_in(
     t_mm = wt_in * MM_PER_IN
 
     def ok(length_in: float) -> bool:
-        return assess_crack_like_flaw(
+        return inside_fad(assess_crack_like_flaw(
             a_mm=a_mm, c_mm=length_in * MM_PER_IN / 2.0, t_mm=t_mm,
             sigma_m_mpa=sigma_m_mpa, sigma_b_mpa=sigma_b_mpa,
             sigma_y_mpa=sigma_y_mpa, sigma_u_mpa=sigma_u_mpa,
             k_mat=k_mat, cvn_joules=cvn_joules,
-        ).acceptable
+        ))
 
     lo = 2.0 * a_in
     if lo > max_length_in or not ok(lo):
@@ -397,9 +399,9 @@ def place_joint(
     depth_ok_ft = acceptable_water_depth_ft(
         od_in, wt_min_in, grade,
         differential_head_fraction=differential_head_fraction)
-    strength_ok = depth_ok_ft >= campaign_water_depth_ft
+    strength_ok = within_limit(campaign_water_depth_ft, depth_ok_ft)
     life_zones = [z for z, m in margins.items()
-                  if min_life_years >= campaign_years * m]
+                  if within_limit(campaign_years * m, min_life_years)]
     zones = sorted(life_zones) if strength_ok else []
     placement = JointPlacement(
         joint_id=joint_id,
@@ -410,8 +412,8 @@ def place_joint(
     )
     if zones:
         return placement
-    strong_at_half = depth_ok_ft >= 0.5 * campaign_water_depth_ft
-    fits_mid = min_life_years >= campaign_years * margins["mid"]
+    strong_at_half = within_limit(0.5 * campaign_water_depth_ft, depth_ok_ft)
+    fits_mid = within_limit(campaign_years * margins["mid"], min_life_years)
     if not fits_mid and not strong_at_half:
         placement.verdict = "REPAIR"
         placement.reason = (
@@ -507,8 +509,8 @@ def fleet_rollup(
     campaigns = []
     for n in range(1, n_campaigns + 1):
         horizon = n * campaign_years
-        fit = int((life >= horizon).sum())
-        hf = int((life >= horizon * high_fatigue_margin).sum())
+        fit = int(within_limit_each(horizon, life).sum())
+        hf = int(within_limit_each(horizon * high_fatigue_margin, life).sum())
         campaigns.append({
             "campaign": n,
             "horizon_years": horizon,

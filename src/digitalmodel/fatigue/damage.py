@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 from pylife.materiallaws.woehlercurve import WoehlerCurve
 
+from digitalmodel.common.limits import within_limit
+
 from ._deterministic import deterministic_power
 
 
@@ -220,7 +222,7 @@ def design_life_check(
         "damage": annual_damage * target_years,
         "life_factor": life_factor,
         "years_to_failure": years_to_failure,
-        "pass_fail": "PASS" if life_factor >= 1.0 else "FAIL",
+        "pass_fail": "PASS" if within_limit(1.0, life_factor) else "FAIL",
     }
 
 

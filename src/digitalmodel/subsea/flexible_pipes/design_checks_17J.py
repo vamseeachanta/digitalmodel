@@ -106,6 +106,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 class LoadCase(str, Enum):
     """Load conditions of API Spec 17J Table 6."""
@@ -433,7 +435,7 @@ def verify_flexible_pipe(
         "combined": u_combined,
     }
     governing = max(utilisations, key=utilisations.get)
-    passes = all(u <= 1.0 for u in utilisations.values())
+    passes = all(within_limit(u, 1.0) for u in utilisations.values())
 
     return FlexCheckResult(
         armour_stress=sigma_t,

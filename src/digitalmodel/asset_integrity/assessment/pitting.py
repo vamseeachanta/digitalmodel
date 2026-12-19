@@ -81,6 +81,8 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage
 
+from digitalmodel.common.limits import within_limit
+
 from ..applicability import flagged, merge
 from .level2_engine import Level2Engine
 
@@ -483,9 +485,9 @@ def screen_pitting_level1(
             "basis": "No pit population; use measured-wall metal-loss assessment.",
         }
 
-    avg_ok = net_avg >= t_min_in
+    avg_ok = within_limit(t_min_in, net_avg)
     rt_deepest = net_min / c.nominal_wt_in
-    deep_ok = rt_deepest >= rt_min
+    deep_ok = within_limit(rt_min, rt_deepest)
 
     return {
         "verdict": "ACCEPT" if (avg_ok and deep_ok) else "FAIL_LEVEL_1",
@@ -594,7 +596,7 @@ def assess_pitting_level2_equivalent_lta(
             "pitting.row_spacing_assumed",
             "Axial pitch is assumed; supply row_spacing_in or physical index spacing.",
         ))
-    if net_min / c.nominal_wt_in < rt_min:
+    if not within_limit(rt_min, net_min / c.nominal_wt_in):
         representation.append(flagged(
             "pitting.deep_ligament",
             "Remaining deepest ligament after FCA is below rt_min; the mean-wall "

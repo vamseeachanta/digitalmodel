@@ -2,6 +2,8 @@
 Design Checks section builder.
 """
 import plotly.graph_objects as go
+
+from digitalmodel.common.limits import within_limit
 from .utils import wrap_section, build_table, _escape
 from ..models import OrcaFlexAnalysisReport
 
@@ -74,12 +76,21 @@ def _build_design_checks_html(report: OrcaFlexAnalysisReport, include_plotlyjs: 
         )
     else:
         # Fallback to bar chart for worst-case only
-        fig = go.Figure(go.Bar(
-            x=[c.uc for c in checks],
-            y=[_escape(c.name) for c in checks],
-            orientation='h',
-            marker_color=['#27ae60' if c.uc < 0.8 else '#f39c12' if c.uc <= 1.0 else '#e74c3c' for c in checks]
-        ))
+        fig = go.Figure(
+            go.Bar(
+                x=[c.uc for c in checks],
+                y=[_escape(c.name) for c in checks],
+                orientation="h",
+                marker_color=[
+                    "#27ae60"
+                    if not within_limit(0.8, c.uc)
+                    else "#f39c12"
+                    if within_limit(c.uc, 1.0)
+                    else "#e74c3c"
+                    for c in checks
+                ],
+            )
+        )
         
         fig.add_vline(x=1.0, line_dash="dash", line_color="red")
         

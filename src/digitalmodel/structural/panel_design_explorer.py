@@ -28,6 +28,7 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelGeometry,
     StiffenedPanelBucklingAnalyzer,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # Basic stiffener profiles (tee sections) offered in the explorer dropdown.
@@ -114,7 +115,7 @@ def build_design_grids(cfg: ExplorerConfig | None = None) -> Dict:
                                 util_row.append(round(res.utilization, 4))
                                 mode_row.append(
                                     MODE_CODE.get(res.governing_mode, 0))
-                                if res.utilization <= 1.0:
+                                if within_limit(res.utilization, 1.0):
                                     allow[i] = load  # last passing load
                             util_grid.append(util_row)
                             mode_grid.append(mode_row)

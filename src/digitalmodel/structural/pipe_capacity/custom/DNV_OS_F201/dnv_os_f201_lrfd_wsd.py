@@ -50,6 +50,8 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from digitalmodel.common.limits import within_limit
+
 SQRT3 = math.sqrt(3.0)
 
 # Partial safety factors per limit-state category (DNV-OS-F201 Sec.5).
@@ -198,7 +200,7 @@ def combined_loading_internal_overpressure(
         + (design_tension / axial_resistance) ** 2
     ) + pressure_ratio**2
     limit = 1.0 if usage_factor is None else usage_factor**2
-    return CombinedLoadingResult(util, limit, util <= limit)
+    return CombinedLoadingResult(util, limit, within_limit(util, limit))
 
 
 def combined_loading_external_overpressure(
@@ -227,7 +229,7 @@ def combined_loading_external_overpressure(
         + pressure_ratio**2
     )
     limit = 1.0 if usage_factor is None else usage_factor**2
-    return CombinedLoadingResult(util, limit, util <= limit)
+    return CombinedLoadingResult(util, limit, within_limit(util, limit))
 
 
 def factored_load_effect(

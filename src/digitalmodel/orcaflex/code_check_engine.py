@@ -25,6 +25,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -196,7 +198,7 @@ def check_api_rp_2rd(
             bending_moment_kNm=float(M),
             pressure_diff_MPa=0.0,
             utilisation=round(util, 4),
-            **{"pass": util <= 1.0},
+            **{"pass": within_limit(util, 1.0)},
         ))
 
     return results
@@ -325,7 +327,7 @@ def check_dnv_os_f201(
             tension_kN=float(T),
             bending_moment_kNm=float(M),
             utilisation=round(util, 4),
-            **{"pass": util <= 1.0},
+            **{"pass": within_limit(util, 1.0)},
         ))
 
     return results
@@ -419,7 +421,7 @@ def check_mooring_api_2sk(
         safety_factor=round(achieved_sf, 3),
         required_sf=required_sf,
         utilisation=round(utilisation, 4),
-        **{"pass": achieved_sf >= required_sf},
+        **{"pass": within_limit(required_sf, achieved_sf)},
     )
 
 
@@ -451,7 +453,7 @@ class UtilisationEnvelope(BaseModel):
 
         An empty envelope or a NaN utilisation does not pass.
         """
-        return bool(self.utilisations) and all(u <= limit for u in self.utilisations)
+        return bool(self.utilisations) and all(within_limit(u, limit) for u in self.utilisations)
 
     def to_dict(self) -> Dict:
         """Export as dict for plotting or further processing."""

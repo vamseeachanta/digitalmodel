@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from scipy.optimize import brentq
 
 from digitalmodel.installation.pipelay.ils.section import PipeSection
+from digitalmodel.common.limits import within_limit
 
 SOURCE = "https://doi.org/10.2478/IJNAOE-2013-0156"
 SOURCE_LOCATOR = "Table 5 and the paragraph above it, p. 605"
@@ -51,7 +52,7 @@ class Check:
 
     @property
     def passes(self) -> bool:
-        return self.utilisation <= 1
+        return within_limit(self.utilisation, 1)
 
     def as_dict(self) -> dict:
         return {"name": self.name, "demand": self.demand, "limit": self.limit,

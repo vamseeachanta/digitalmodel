@@ -79,6 +79,7 @@ from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_coefficient,
     wave_length_applicable,
 )
+from digitalmodel.common.limits import within_limit
 
 G_M_S2 = 9.81  # m/s^2 (tonnes-force -> kN)
 RHO_SEAWATER_T_M3 = 1.025
@@ -771,7 +772,7 @@ def assessment_grid(
 
 def _row_status(utilizations: Sequence[float | None], limit: float) -> str:
     """A failed check governs; a check without an allowable cannot pass."""
-    if any(u is not None and not u <= limit for u in utilizations):
+    if any(u is not None and not within_limit(u, limit) for u in utilizations):
         return "fail"
     return "no-allowable" if None in utilizations else "pass"
 

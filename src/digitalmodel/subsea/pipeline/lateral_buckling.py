@@ -18,6 +18,7 @@ from digitalmodel.subsea.pipeline.buckling_common import (
     CommonBucklingCaculations,
     get_tension,
 )
+from digitalmodel.common.limits import within_limit
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -172,9 +173,9 @@ class LateralBuckling:
             "min_critical_buckling_load"
         ] = min_critical_buckling_load_array
 
-        if abs(effective_axial_force_length_start) <= abs(
-            min_critical_buckling_load
-        ) and abs(effective_axial_force_length_end) <= abs(min_critical_buckling_load):
+        if within_limit(
+            abs(effective_axial_force_length_start), abs(min_critical_buckling_load)
+        ) and within_limit(abs(effective_axial_force_length_end), abs(min_critical_buckling_load)):
             lateral_buckling_check = "Pass"
         else:
             lateral_buckling_check = "Fail"

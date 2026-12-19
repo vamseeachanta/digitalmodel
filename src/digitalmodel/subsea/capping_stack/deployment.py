@@ -45,6 +45,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from digitalmodel.common.limits import within_limit
+
 G = 9.80665
 SEAWATER_DENSITY = 1025.0
 STACK_BULK_DENSITY = 4000.0   # open-frame steel structure effective bulk density
@@ -126,8 +128,8 @@ def feasibility(
         raise ValueError("crane_swl must be positive")
     u_lift = f_hook / scenario.crane_swl
 
-    lift_ok = u_lift <= 1.0
-    sea_ok = scenario.hs <= scenario.hs_limit
+    lift_ok = within_limit(u_lift, 1.0)
+    sea_ok = within_limit(scenario.hs, scenario.hs_limit)
 
     if not lift_ok:
         governing = "lift"

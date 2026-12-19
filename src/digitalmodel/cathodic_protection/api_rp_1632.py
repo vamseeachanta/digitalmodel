@@ -13,6 +13,7 @@ import math
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
 
 # ---------------------------------------------------------------------------
 # Protection criteria (API RP 1632 §4.2)
@@ -227,7 +228,7 @@ def check_protection_potential(
     )
     if not math.isfinite(measured_potential_V_CSE):
         raise ValueError("measured potential must be finite volts")
-    is_protected = measured_potential_V_CSE <= criterion
+    is_protected = within_limit(measured_potential_V_CSE, criterion)
     return {
         "pass": is_protected,
         "potential": measured_potential_V_CSE,

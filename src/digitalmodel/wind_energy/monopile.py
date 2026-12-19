@@ -35,6 +35,8 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 from .waves import RHO_SEAWATER, design_wave, morison_pile_load
 
 STEEL_E = 210e9  # Pa
@@ -208,7 +210,7 @@ def size_monopile(inp: SupportInputs, diameters=None) -> dict:
             t += 0.001
             f1 = first_frequency_hz(inp, D, t)
             governs = "frequency"
-        ok = f_lo <= f1 <= f_hi
+        ok = within_limit(f_lo, f1) and within_limit(f1, f_hi)
         L = inp.embedment_over_d * D + h + inp.interface_elevation_m
         mass_t = STEEL_RHO * np.pi * (D - t) * t * L / 1000.0
         row = {"diameter_m": round(float(D), 2), "wall_mm": round(t * 1000.0, 3), "f1_hz": f1,

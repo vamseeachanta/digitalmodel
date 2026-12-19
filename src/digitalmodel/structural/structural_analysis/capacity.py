@@ -8,6 +8,8 @@ Member capacity checks for combined loading including:
 """
 
 from typing import Dict
+
+from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, CapacityResult
 from .stress_calculator import StressCalculator
 from .buckling import PlateBucklingAnalyzer, ColumnBucklingAnalyzer
@@ -63,7 +65,7 @@ class MemberCapacityChecker:
             demand=axial_force,
             utilization=util,
             governing_mode=governing,
-            passes=util <= 1.0,
+            passes=within_limit(util, 1.0),
             details={'N_pl': N_pl, 'N_u': N_u},
             code_reference=EUROCODE_3.label,
         )
@@ -122,7 +124,7 @@ class MemberCapacityChecker:
             demand=N,
             utilization=util_combined,
             governing_mode="combined",
-            passes=util_combined <= 1.0,
+            passes=within_limit(util_combined, 1.0),
             details={
                 'util_N': util_N,
                 'util_My': util_My,

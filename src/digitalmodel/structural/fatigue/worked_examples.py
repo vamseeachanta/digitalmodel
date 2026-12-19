@@ -44,6 +44,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
     StandardSNCurves,
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -419,7 +420,7 @@ def _compute_example(
     damage = raw["total_damage"]
 
     life_years = design_life_years / damage if damage > 0 else math.inf
-    passes = (damage * dff) <= 1.0
+    passes = within_limit(damage * dff, 1.0)
 
     return ExampleResult(
         name=name,

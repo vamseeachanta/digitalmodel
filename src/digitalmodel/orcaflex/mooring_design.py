@@ -32,6 +32,7 @@ from digitalmodel.citations.registry import (
     MooringCondition,
     get_mooring_safety_factor,
 )
+from digitalmodel.common.limits import within_limit
 
 
 _INTACT_FIELD_DEFAULT: float = 1.67
@@ -573,7 +574,7 @@ class MooringLineDesign(BaseModel):
             per_segment[seg.material_key] = {
                 "utilisation_no_sf": round(util_no_sf, 4),
                 "utilisation_with_sf": round(util_with_sf, 4),
-                "passes": util_with_sf < 1.0,
+                "passes": within_limit(util_with_sf, 1.0),
             }
         return {
             "results": per_segment,

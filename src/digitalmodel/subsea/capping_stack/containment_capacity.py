@@ -49,6 +49,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from digitalmodel.common.limits import within_limit
+
 G = 9.80665  # standard gravity [m/s^2]
 
 # Representative shut-in column densities [kg/m^3].
@@ -128,7 +130,7 @@ def check_containment(
     if rated_working_pressure <= 0.0:
         raise ValueError("rated_working_pressure must be positive")
     utilisation = siwhp / rated_working_pressure
-    is_contained = siwhp <= rated_working_pressure
+    is_contained = within_limit(siwhp, rated_working_pressure)
 
     if column_density > GAS_COLUMN_DENSITY:
         notes.append(

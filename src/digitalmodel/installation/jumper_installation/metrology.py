@@ -8,6 +8,8 @@ from typing import Annotated, Literal
 import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
+from digitalmodel.common.limits import within_limit, within_limit_each
+
 
 def _reject_boolean(value):
     if isinstance(value, (bool, np.bool_)) or (
@@ -187,7 +189,7 @@ def _batch_exceedance_counts(spec, hubs, ends, end_axes, cutoff_mm, cutoff_deg):
         size = min(batch_size, spec.samples - start)
         draws = rng.normal(hubs, sigma, size=(size, 2, 5))
         distances, angles = _errors(ends, end_axes, draws)
-        exceeds = (distances > cutoff_mm) | (angles > cutoff_deg)
+        exceeds = ~within_limit_each(distances, cutoff_mm) | ~within_limit_each(angles, cutoff_deg)
         yield exceeds.sum(axis=0), np.count_nonzero(exceeds.any(axis=1))
 
 
@@ -219,7 +221,10 @@ def check_metrology(settings: dict, config=None) -> dict:
             "position_tolerance_mm": float(limits_mm[i]),
             "position_tolerance_basis": spec.hubs[i].position_tolerance_basis,
             "angular_tolerance_deg": float(limits_deg[i]),
-            "exceeds": bool(distances[i] > cutoff_mm[i] or angles[i] > cutoff_deg[i]),
+            "exceeds": bool(
+                not within_limit(distances[i], cutoff_mm[i])
+                or not within_limit(angles[i], cutoff_deg[i])
+            ),
         }
         for i, label in enumerate(("A", "B"))
     ]

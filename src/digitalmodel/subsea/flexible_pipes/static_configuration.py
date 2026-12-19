@@ -23,6 +23,7 @@ Every input is a mapping with ``value``, ``unit``, ``status`` (``cited`` or
 import math
 
 from digitalmodel.riser_configuration_screen.static import scr_offsets
+from digitalmodel.common.limits import within_limit
 
 INPUT_UNITS = {
     "water_depth_m": "m",
@@ -69,6 +70,8 @@ def _quantity(inputs: dict, name: str) -> dict:
 def _criterion(name: str, computed: float, limit: dict, sense: str) -> dict:
     """Bind a computed value to a supplied limit and its basis."""
     margin = computed - limit["value"] if sense == ">=" else limit["value"] - computed
+    met = (within_limit(limit["value"], computed) if sense == ">="
+           else within_limit(computed, limit["value"]))
     return {
         "name": name,
         "computed": computed,
@@ -77,7 +80,7 @@ def _criterion(name: str, computed: float, limit: dict, sense: str) -> dict:
         "unit": limit["unit"],
         "basis": f"{limit['status']}: {limit['source']}",
         "margin": margin,
-        "status": "pass" if margin >= 0 else "violation",
+        "status": "pass" if met else "violation",
     }
 
 

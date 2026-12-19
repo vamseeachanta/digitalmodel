@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 from digitalmodel.hydrodynamics.models import VesselProperties
+from digitalmodel.common.limits import within_limit
 
 from .bank_effects import (
     bend_factor, bend_superelevation, blockage_factor, corrected_profile, lateral_factor,
@@ -64,8 +65,10 @@ def compute(data: dict) -> dict:
     moment_without_slot = abs(loads['Mz_yaw_Nm']) / slot_factor
     yaw_capacity = t['yaw_capacity_Nm']
     yaw_ok_without_slot = (moment_without_slot == 0 if yaw_capacity is None
-                           else moment_without_slot <= yaw_capacity)
-    go_without_slot = required_without_slot <= t['available_pull_N'] and yaw_ok_without_slot
+                           else within_limit(moment_without_slot, yaw_capacity))
+    go_without_slot = (
+        within_limit(required_without_slot, t["available_pull_N"]) and yaw_ok_without_slot
+    )
     return {'bank_and_extremes': bank, 'towing': {
         'section_mean_m_s': mean, 'surface_speed_m_s': surface * factor,
         'shallow_drag_factor': slot_factor,

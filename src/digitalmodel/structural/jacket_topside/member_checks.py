@@ -18,6 +18,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common.limits import within_limit
+
 from . import hydrostatic_checks as _hydro
 
 
@@ -337,7 +339,7 @@ def axial_tension_uc(
         applied_stress=fa,
         allowable_stress=Ft,
         unity_check=uc,
-        passes=uc <= 1.0,
+        passes=within_limit(uc, 1.0),
         details={"Ft": Ft, "Fy": section.yield_strength},
     )
 
@@ -374,7 +376,7 @@ def axial_compression_uc(
         applied_stress=fa,
         allowable_stress=Fa,
         unity_check=uc,
-        passes=uc <= 1.0,
+        passes=within_limit(uc, 1.0),
         details={
             "Fa": Fa,
             "Fc": Fa,  # legacy key, same value as Fa
@@ -417,7 +419,7 @@ def bending_uc(
         applied_stress=fb,
         allowable_stress=Fb,
         unity_check=uc,
-        passes=uc <= 1.0,
+        passes=within_limit(uc, 1.0),
         details={"Fb": Fb, "Fy": section.yield_strength},
     )
 
@@ -492,7 +494,7 @@ def combined_axial_bending_uc(
         applied_stress=fa,
         allowable_stress=Fa,
         unity_check=uc,
-        passes=uc <= 1.0,
+        passes=within_limit(uc, 1.0),
         details={
             "uc_eq1": uc_eq1,
             "uc_eq2": uc_eq2,
@@ -614,7 +616,7 @@ def hydrostatic_pressure_checks(
         applied_stress=fh,
         allowable_stress=hoop["Fhc"] / hoop["SFh"],
         unity_check=hoop["unity_check"],
-        passes=hoop["unity_check"] <= 1.0,
+        passes=within_limit(hoop["unity_check"], 1.0),
         details={**hoop, "equation": "3.2.5-1", "edition": _hydro.EDITION},
     )
 
@@ -658,7 +660,7 @@ def hydrostatic_pressure_checks(
         )
         parts["3.3.4"].update(local)
 
-    if missing_sf and not any(v["unity_check"] > 1.0 for v in parts.values()):
+    if missing_sf and not any(not within_limit(v["unity_check"], 1.0) for v in parts.values()):
         interaction = _not_evaluated(
             "axial_pressure",
             "sf_axial_compression not stated; the API RP 2A-WSD Sec. 3.3.5 "
@@ -673,7 +675,7 @@ def hydrostatic_pressure_checks(
             applied_stress=fa,
             allowable_stress=None,
             unity_check=uc,
-            passes=uc <= 1.0,
+            passes=within_limit(uc, 1.0),
             details={**parts, "edition": _hydro.EDITION},
         )
     return {"hydrostatic_collapse": hoop_result, "axial_pressure": interaction}
