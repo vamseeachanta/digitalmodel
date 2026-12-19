@@ -1,6 +1,6 @@
 """DNV-OS-E301 (October 2010) line strength on the mooring-strength reference case.
 
-Reference case of the llm-wiki page "Mooring Line Strength": one permanent line.
+Reference case of row 16 of code variation report CV-2026-001 r2: one permanent line.
 Intact: maximum 3,000 kN, 1,500 kN mean and 1,500 kN dynamic. Damaged: 3,600 kN,
 1,900 kN mean. Capacity 0.95 MBS (C203).
 
@@ -9,7 +9,7 @@ Hand calculation of the required MBS:
                      Table D1 gives the same, 1.10 x 1500 + 1.50 x 1500 = 3900)
     ULS CC2 dynamic: (1.40 x 1500 + 2.10 x 1500) / 0.95 = 5526 kN
     ratio 5526 / 4105 = 1.35
-The page gives 4,110 and 5,530 kN (rounded to 10 kN) and 1.35.
+The report row gives 4,110 and 5,530 kN (rounded to 10 kN) and 1.35.
 """
 
 import pytest
