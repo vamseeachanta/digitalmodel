@@ -1104,9 +1104,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "pipeline-upheaval-buckling":
         result = cfg["pipeline"]["upheaval_buckling"]
         assert result["cover_check"] == "Pass"
-        assert result["available_download_N_m"] == pytest.approx(33.048855)
+        # Cover H^2 term: 0.08 x 18^2 x sin(35 deg) = 14.867 (the friction angle is used once).
+        assert result["available_download_N_m"] == pytest.approx(31.213720)
         assert result["required_download_N_m"] == pytest.approx(30.0)
-        assert result["download_margin_N_m"] == pytest.approx(3.048855)
+        assert result["download_margin_N_m"] == pytest.approx(1.213720)
+        # Effective force S0 (DNV-RP-F110 Eq. 7); the true wall force was -123,249 lbf.
+        assert result["force_in_pipeline_section"] == pytest.approx(-245263.3556)
         assert result["level_1_analysis"]["N"] == pytest.approx(184397.093676)
     elif workflow["id"] == "orcawave-input-prep":
         generated = Path(cfg["diffraction"]["outputs"]["orcawave"])
