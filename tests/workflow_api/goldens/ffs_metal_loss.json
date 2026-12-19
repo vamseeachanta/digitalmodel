@@ -8,7 +8,7 @@
       "fca_in": 0.0,
       "folias_factor": 1.5812689937754407,
       "level_reached": 1,
-      "passes": true,
+      "passes": false,
       "remaining_life_yr": 25.945512820512818,
       "rerated_pressure_psi": 1000.0,
       "rsf": 1.0,

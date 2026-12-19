@@ -23,13 +23,16 @@ def run_damage_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     gz_values = intact["gz_m"]
     return {
         "area_to_30_m_rad": gz_area_under_curve(angles, gz_values, 30.0),
-        "area_to_40_m_rad": gz_area_under_curve(angles, gz_values, 40.0),
+        "area_to_40_m_rad": (
+            gz_area_under_curve(angles, gz_values, 40.0) if angles[-1] >= 40 else None
+        ),
         "gz_at_30_m": interpolate_gz(angles, gz_values, 30.0),
         "angle_of_max_gz_deg": angle_of_max_gz(angles, gz_values),
         "imo_intact_stability": check_imo_intact_stability(
             angles,
             gz_values,
             intact["gm_m"],
+            downflooding_angle_deg=intact.get("downflooding_angle_deg"),
         ),
         "sinkage_m": lost_buoyancy_sinkage(
             flooding["compartment_volume_m3"],
@@ -60,6 +63,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["kg_m"],
         vessel["kb_m"],
         vessel["waterplane_area_m2"],
+        waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
     )
     gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
     wind = compute_wind_heel(
@@ -176,6 +180,8 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         block_coefficient,
         midship_coefficient,
         prismatic_coefficient,
+        vertical_prismatic_coefficient,
+        volumetric_coefficient,
         waterplane_coefficient,
     )
 
@@ -191,6 +197,8 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         "cb": cb,
         "cm": cm,
         "cwp": cwp,
+        "cvp": vertical_prismatic_coefficient(cb, cwp),
+        "cv": volumetric_coefficient(hull["displacement_m3"], hull["lwl_m"]),
         "cp": hull.get("cp", cp_from_cb_cm),
         "cp_from_cb_cm": cp_from_cb_cm,
     }

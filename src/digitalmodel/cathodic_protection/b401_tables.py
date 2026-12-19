@@ -598,7 +598,7 @@ def anode_temperature_row(
             return row
     raise ValueError(
         f"No anode design row for {mat.value} in {env.value} at "
-        f"{anode_surface_temperature_c} °C: the table ends at "
+        f"anode_surface_temperature_c={anode_surface_temperature_c} °C: the table ends at "
         f"{rows[-1].max_temperature_c:g} °C (row {rows[-1].row_label!r}); "
         "anode material must be qualified for the project-specific maximum "
         "temperature."
