@@ -19,7 +19,9 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -85,7 +87,57 @@ def archive_reader(root: Path) -> Reader:
     return read
 
 
+# Git answers shared by one ``repository_snapshot``; None outside it.
+_SNAPSHOT: ContextVar[dict | None] = ContextVar("historical_provenance_snapshot", default=None)
+
+
+@contextmanager
+def repository_snapshot() -> Iterator[None]:
+    """Verify many records against one state of the repository.
+
+    Inside the block each distinct read-only Git question is asked once and its
+    answer, or its failure, is reused. Every digest, ancestry and drift check
+    still runs for every record. Files of the working tree are always read again.
+    The repository must not change inside the block.
+    """
+    token = _SNAPSHOT.set({})
+    try:
+        yield
+    finally:
+        _SNAPSHOT.reset(token)
+
+
 def _git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
+    answers = _SNAPSHOT.get()
+    if answers is None or input_bytes is not None:
+        return _run_git(root, *args, input_bytes=input_bytes)
+    key = (str(root), args)
+    if key not in answers:
+        try:
+            answers[key] = _run_git(root, *args)
+        except EvidenceError as error:
+            answers[key] = error
+    answer = answers[key]
+    if isinstance(answer, EvidenceError):
+        raise EvidenceError(*answer.args)
+    return answer
+
+
+def _tree_entry(root: Path, revision: str, name: str) -> bytes:
+    """The ``ls-tree`` line of one path, or no bytes when the path is absent."""
+    answers = _SNAPSHOT.get()
+    if answers is None:
+        return _git(root, "ls-tree", revision, "--", name)
+    # One listing per revision replaces one process per path. Blobs, links and
+    # submodules keep their entries; a directory has none, and is refused as before.
+    key = (str(root), "tree", revision)
+    if key not in answers:
+        listing = _git(root, "ls-tree", "-r", "-z", "--full-tree", revision)
+        answers[key] = {line.partition(b"\t")[2]: line for line in listing.split(b"\0") if line}
+    return answers[key].get(name.encode(), b"")
+
+
+def _run_git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     env = {key: value for key, value in os.environ.items()
            if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                           "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}}
@@ -134,10 +186,11 @@ def git_reader(root: Path, revision: str) -> Reader:
             except ValueError as error:
                 raise EvidenceError(str(error)) from error
         # git show on a symlink returns the target text, not source bytes.
-        entry = _git(root, "ls-tree", revision, "--", name)
+        entry = _tree_entry(root, revision, name)
         if not entry.startswith(b"100644 ") and not entry.startswith(b"100755 "):
             raise EvidenceError(f"Unavailable regular source blob: {name}")
-        return _git(root, "show", f"{revision}:{name}")
+        # The same blob serves every revision that kept the file unchanged.
+        return _git(root, "cat-file", "blob", entry.split(None, 3)[2].decode("ascii"))
 
     return read
 
@@ -624,14 +677,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     inventory = json.loads(args.index.read_text(encoding="utf-8"))
     incomplete = False
-    for record in inventory["atlases"]:
-        try:
-            options = {"pr_head": args.pr_head} if args.pr_head else {}
-            result = verify_git(record, retained_ref=args.retained_ref, **options)
-        except EvidenceError as error:
-            result = {"status": "REJECTED", "reason": str(error)}
-        print(json.dumps({"manifest": record["manifest"], **result}, sort_keys=True))
-        incomplete |= result["status"] != "VERIFIED" or bool(result.get("working_tree_drift"))
+    with repository_snapshot():
+        for record in inventory["atlases"]:
+            try:
+                options = {"pr_head": args.pr_head} if args.pr_head else {}
+                result = verify_git(record, retained_ref=args.retained_ref, **options)
+            except EvidenceError as error:
+                result = {"status": "REJECTED", "reason": str(error)}
+            print(json.dumps({"manifest": record["manifest"], **result}, sort_keys=True))
+            incomplete |= result["status"] != "VERIFIED" or bool(result.get("working_tree_drift"))
     return int(incomplete)
 
 

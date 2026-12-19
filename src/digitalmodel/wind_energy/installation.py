@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.weather_window.workflow import assess_weather_window
+from digitalmodel.common.limits import within_limit_each
 
 
 @dataclass
@@ -83,10 +84,10 @@ def simulate_operation(hs, op: Operation, start_hour: int = 0, wind=None) -> dic
     """
     hs = np.asarray(hs, dtype=float)
     n = hs.size
-    ok = np.isfinite(hs) & (hs <= op.hs_limit_m)
+    ok = np.isfinite(hs) & within_limit_each(hs, op.hs_limit_m)
     if op.wind_limit_ms is not None and wind is not None:
         w = np.asarray(wind, dtype=float)
-        ok &= np.isfinite(w) & (w <= op.wind_limit_ms)
+        ok &= np.isfinite(w) & within_limit_each(w, op.wind_limit_ms)
     run = _workable_run(np.concatenate([ok] * 3))  # campaigns may run into later years
     t = start_hour
     waiting = 0

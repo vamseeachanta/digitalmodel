@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from digitalmodel.lifting_lug.code_checks import n001_dynamic_factor
+from digitalmodel.common.limits import within_limit
 
 
 class DecisionState(enum.Enum):
@@ -74,7 +75,7 @@ def _check_criterion(name, value, limit, unit, *,
     """Check a single Go/No-Go criterion."""
     if above_is_safe:
         margin = value - limit
-        if margin >= 0:
+        if within_limit(limit, value):
             state = CriterionState.PASS
         elif margin >= -(limit * (1 - warning_factor)):
             state = CriterionState.WARNING
@@ -82,8 +83,8 @@ def _check_criterion(name, value, limit, unit, *,
             state = CriterionState.FAIL
     else:
         margin = limit - value
-        if value <= limit:
-            if value <= warning_factor * limit:
+        if within_limit(value, limit):
+            if within_limit(value, warning_factor * limit):
                 state = CriterionState.PASS
             else:
                 state = CriterionState.WARNING

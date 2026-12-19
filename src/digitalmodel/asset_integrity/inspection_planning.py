@@ -26,6 +26,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class InspectionPlan:
@@ -123,7 +125,7 @@ def plan_inspection(
     status = "pass"
     if (
         required_remaining_life_years is not None
-        and remaining_life < required_remaining_life_years
+        and not within_limit(required_remaining_life_years, remaining_life)
     ):
         status = "fail"
         notes.append(

@@ -40,6 +40,7 @@ import yaml
 
 from digitalmodel.floating_wind.floaters import FloaterArchetype, FloaterProperties
 from digitalmodel.floating_wind.screening import VariantScreening
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "FrequencyGrid",
@@ -369,7 +370,7 @@ def fold_rao_results(
                     update={
                         "value": solved_motion_value,
                         "limit": daf_limit,
-                        "passed": margin >= 0.0,
+                        "passed": within_limit(solved_motion_value, daf_limit),
                         "margin": margin,
                         "basis": "solved RAO peak (OrcaWave/OrcaFlex tier)",
                     }

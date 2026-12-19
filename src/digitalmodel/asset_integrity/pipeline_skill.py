@@ -16,6 +16,7 @@ from typing import Optional
 
 from digitalmodel.materials import smys_mpa as canonical_smys_mpa
 from digitalmodel.units import Q_
+from digitalmodel.common.limits import within_limit
 from .rsf_calculations import check_ffs_level1
 
 SKILL_NAME = "pipeline_integrity"
@@ -116,7 +117,7 @@ def pipeline_integrity(inp: PipelineInput) -> PipelineIntegrityResult:
     )
     allowable_stress_mpa = smys_mpa * HOOP_DESIGN_FACTOR
     utilisation_ratio = hoop_stress_mpa / allowable_stress_mpa
-    wall_thickness_ok = utilisation_ratio <= 1.0
+    wall_thickness_ok = within_limit(utilisation_ratio, 1.0)
 
     # ------------------------------------------------------------------
     # Step 2 — FFS / corrosion assessment

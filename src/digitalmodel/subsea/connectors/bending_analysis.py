@@ -19,6 +19,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 from .section_properties import PipeSection
 
 
@@ -69,5 +71,5 @@ def bending_from_radius(
         bending_stress=sigma_b,
         bending_moment=moment,
         utilisation=util,
-        passed=util <= 1.0,
+        passed=within_limit(util, 1.0),
     )

@@ -177,6 +177,7 @@ def gangway_operability_table(
         return cache[period]
 
     limits = tuple(limit(t) for t in tp)
+    # Strict: reaching the telescope limit is a stop, DNV-ST-0358 6.3.2.2.
     operable = hs[:, None] < [p.hs_limit_m for p in limits]
     pct = _weighted_pct(scatter_diagram, operable)
     persistence = None

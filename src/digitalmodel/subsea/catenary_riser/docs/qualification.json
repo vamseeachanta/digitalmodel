@@ -195,7 +195,7 @@
       ]
     },
     {
-      "claim": "`simple_catenary.py:33`: Constructor gravity is stored; configuration properties supply weight [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L38-L47]",
+      "claim": "`simple_catenary.py:33`: Constructor gravity is stored; configuration properties supply weight [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L40-L49]",
       "status": "TESTED",
       "reason": "Offline package-function contract only. No override uses configuration gravity; explicit positive finite acceleration sets effective weight without mutating the source configuration. No native model or engineering acceptance is established.",
       "input_contract": "No override uses configuration gravity; explicit positive finite acceleration sets effective weight without mutating the source configuration.",
@@ -205,7 +205,7 @@
       ]
     },
     {
-      "claim": "`simple_catenary.py:275`: False-valued limit arguments are omitted and an empty limit set passes [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L289-L302]",
+      "claim": "`simple_catenary.py:275`: False-valued limit arguments are omitted and an empty limit set passes [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L291-L304]",
       "status": "NOT_EVALUATED",
       "reason": "Historical alternate-input behavior remains unqualified; no native evidence or governing acceptance basis is supplied."
     },
@@ -381,7 +381,7 @@
       "input_contract": "Areas are inch squared, densities kg/m3, acceleration m/s2, strake mass kg/m and strake weight N/m. Exact inch conversion is applied once; units are declared, never inferred. Component areas and densities are finite and nonnegative; gravity is positive. Bare, strake and buoyancy weight branches have separate hand checks; strake additions retain caller SI units."
     },
     {
-      "claim": "`report.py:69`: Classification uses a fixed marginal-utilization fraction [src/digitalmodel/subsea/catenary_riser/report.py:L73-L85]",
+      "claim": "`report.py:69`: Classification uses a fixed marginal-utilization fraction [src/digitalmodel/subsea/catenary_riser/report.py:L74-L86]",
       "status": "TESTED",
       "reason": "The named package-output regressions cover this observation only. No broader native or engineering certification is inferred.",
       "tests": [
@@ -389,7 +389,7 @@
       ]
     },
     {
-      "claim": "`report.py:147`: Provenance defaults permit empty revision, run and timestamp fields [src/digitalmodel/subsea/catenary_riser/report.py:L151-L157]",
+      "claim": "`report.py:147`: Provenance defaults permit empty revision, run and timestamp fields [src/digitalmodel/subsea/catenary_riser/report.py:L152-L158]",
       "status": "TESTED",
       "reason": "Default revision, run identity and timestamp remain empty and are reported missing; neither renderer supplies calculation evidence. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -398,7 +398,7 @@
       ]
     },
     {
-      "claim": "`report.py:190`: Missing strength or fatigue results return None [src/digitalmodel/subsea/catenary_riser/report.py:L219-L229]",
+      "claim": "`report.py:190`: Missing strength or fatigue results return None [src/digitalmodel/subsea/catenary_riser/report.py:L224-L234]",
       "status": "TESTED",
       "reason": "The empty report explicitly returns None for both strength and fatigue roll-ups. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -406,7 +406,7 @@
       ]
     },
     {
-      "claim": "`report.py:213`: No result statuses produces N/A, not a numeric zero [src/digitalmodel/subsea/catenary_riser/report.py:L257-L259]",
+      "claim": "`report.py:213`: No result statuses produces N/A, not a numeric zero [src/digitalmodel/subsea/catenary_riser/report.py:L262-L264]",
       "status": "TESTED",
       "reason": "The empty report explicitly returns N/A for overall status. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -414,7 +414,7 @@
       ]
     },
     {
-      "claim": "`report.py:227`: Missing strength_results becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L273-L276]",
+      "claim": "`report.py:227`: Missing strength_results becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L278-L281]",
       "status": "TESTED",
       "reason": "Dictionary coercion explicitly preserves a missing strength group as an empty list and rendering flags partial evidence. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -422,7 +422,7 @@
       ]
     },
     {
-      "claim": "`report.py:231`: Missing fatigue_results becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L277-L280]",
+      "claim": "`report.py:231`: Missing fatigue_results becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L282-L285]",
       "status": "TESTED",
       "reason": "Dictionary coercion explicitly preserves a missing fatigue group as an empty list and rendering flags partial evidence. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -430,7 +430,7 @@
       ]
     },
     {
-      "claim": "`report.py:235`: Missing code_checks becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L281-L284]",
+      "claim": "`report.py:235`: Missing code_checks becomes an empty list [src/digitalmodel/subsea/catenary_riser/report.py:L286-L289]",
       "status": "TESTED",
       "reason": "Dictionary coercion explicitly preserves a missing code-check group as an empty list and rendering flags partial evidence. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -438,7 +438,7 @@
       ]
     },
     {
-      "claim": "`report.py:345`: Any report-builder import failure is swallowed [src/digitalmodel/subsea/catenary_riser/report.py:L391-L392]",
+      "claim": "`report.py:345`: Any report-builder import failure is swallowed [src/digitalmodel/subsea/catenary_riser/report.py:L396-L397]",
       "status": "TESTED",
       "reason": "The named package-output regressions cover this observation only. No broader native or engineering certification is inferred.",
       "tests": [
@@ -446,7 +446,7 @@
       ]
     },
     {
-      "claim": "`report.py:356`: Fallback import failure or absent builder returns None [src/digitalmodel/subsea/catenary_riser/report.py:L406-L408]",
+      "claim": "`report.py:356`: Fallback import failure or absent builder returns None [src/digitalmodel/subsea/catenary_riser/report.py:L411-L413]",
       "status": "TESTED",
       "reason": "The named package-output regressions cover this observation only. No broader native or engineering certification is inferred.",
       "tests": [
@@ -454,7 +454,7 @@
       ]
     },
     {
-      "claim": "`report.py` (`render_html`): Builder incompatibility selects explicitly marked fallback HTML [src/digitalmodel/subsea/catenary_riser/report.py:L708-L743]",
+      "claim": "`report.py` (`render_html`): Builder incompatibility selects explicitly marked fallback HTML [src/digitalmodel/subsea/catenary_riser/report.py:L713-L748]",
       "status": "TESTED",
       "reason": "The named package-output regressions cover this observation only. No broader native or engineering certification is inferred.",
       "tests": [
@@ -637,7 +637,7 @@
       "reason": "Historical alternate-input behavior remains unqualified; no native evidence or governing acceptance basis is supplied."
     },
     {
-      "claim": "`report.py:155` [src/digitalmodel/subsea/catenary_riser/report.py:L159-L161]",
+      "claim": "`report.py:155` [src/digitalmodel/subsea/catenary_riser/report.py:L164-L166]",
       "status": "TESTED",
       "reason": "Missing calculation time is explicitly retained as an empty default and reported missing; revision history is independently required. No broader native or engineering qualification is inferred.",
       "tests": [
@@ -645,7 +645,7 @@
       ]
     },
     {
-      "claim": "`report.py` (`_status_span`) [src/digitalmodel/subsea/catenary_riser/report.py:L542-L549]",
+      "claim": "`report.py` (`_status_span`) [src/digitalmodel/subsea/catenary_riser/report.py:L547-L554]",
       "status": "TESTED",
       "reason": "The unknown-style branch explicitly returns the supplied status text without a styled span. No broader native or engineering qualification is inferred.",
       "tests": [

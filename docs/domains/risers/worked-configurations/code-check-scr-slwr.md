@@ -98,7 +98,7 @@ Table 4. Assumed geometry, contents and offsets. Cross is a horizontal (x, y) ve
 | combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_capacity)²)) | 1 | [`api_std_2rd.py:215`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L215) |
 | yield tension T_y = SMYS A | N | [`api_std_2rd.py:199`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L199) |
 | first-yield moment M_y = (π/4) SMYS (OD − t)² t | N·m | [`api_std_2rd.py:60`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L60) |
-| utilisation limit 1.0 | 1 | [`riser_case_screening.py:116`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L116) |
+| utilisation limit 1.0 | 1 | [`riser_case_screening.py:117`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L117) |
 
 Table 5. Cited dimensionless factors and equations in the API STD 2RD strategy. All scenarios use the same factors. Design factors are identified by symbol and source line without reproducing their values. The engine uses its fixed limit for status. This report applies the Table 2 limit.
 

@@ -29,6 +29,7 @@ from digitalmodel.structural.structural_analysis.models import (
     PlateGeometry,
 )
 from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
+from digitalmodel.common.limits import within_limit
 
 
 STANDARD = "DNV-RP-C201"
@@ -149,7 +150,7 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
                 if math.isfinite(res.safety_factor)
                 else None,
                 "governing": "plate_buckling",
-                "status": "PASS" if res.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
             }
         )
 

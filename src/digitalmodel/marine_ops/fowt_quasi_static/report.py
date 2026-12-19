@@ -17,6 +17,7 @@ import numpy as np
 import yaml
 
 from digitalmodel.reporting._renderer import ReportRenderer
+from digitalmodel.common.limits import within_limit
 
 TITLE = ("Mooring analysis: IEA 15 MW reference turbine on the VolturnUS-S "
          "semi-submersible, static offsets and quasi-static line tensions")
@@ -246,10 +247,10 @@ def _remedies(results: dict) -> str:
     """Require and report a recomputed solution for every over-limit case."""
     rows = []
     for case in results["cases"]:
-        if case["governing"]["utilisation"] <= 1:
+        if within_limit(case["governing"]["utilisation"], 1):
             continue
         solution = case.get("solution")
-        if not solution or solution["governing"]["utilisation"] > 1:
+        if not solution or not within_limit(solution["governing"]["utilisation"], 1):
             raise ValueError("Every over-limit case requires a recomputed solution within unity")
         rows.append((_case_name(case), number(case["governing"]["utilisation"]), number(solution["length_change"]), number(solution["governing"]["tension"]/1e6), number(solution["governing"]["utilisation"])))
     if not rows:

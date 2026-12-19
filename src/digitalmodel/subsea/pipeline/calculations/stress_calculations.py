@@ -16,6 +16,8 @@ import numpy as np
 from digitalmodel.units import Q_
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+
 logger = logging.getLogger(__name__)
 
 
@@ -229,7 +231,7 @@ class APISTD2RDCalculations:
 
         # Tension limit check
         tension_check = (math.sqrt(pressure_ratio**2 + (t_limiting / ty_kn)**2) / design_factor)
-        tension_check_pass = tension_check <= 1.0
+        tension_check_pass = within_limit(tension_check, 1.0)
 
         results = {
             "yield_tension": ty_kn,

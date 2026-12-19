@@ -1,0 +1,53 @@
+atlas_id: e3ebf6689b9e
+basename: mooring_fatigue
+physics: log_log
+response: damage
+axes:
+- name: stress_MPa
+  scale: log
+  grid:
+  - 11.0
+  - 14.0
+  - 18.0
+  - 22.0
+  - 27.0
+  - 33.0
+  - 40.0
+  - 50.0
+  - 62.0
+  - 78.0
+  - 98.0
+  - 122.0
+  - 150.0
+  derived:
+    fn: stress_from_tension_area
+    inputs:
+    - tension_range_kN
+    - area_mm2
+- name: n_cycles
+  scale: log
+  grid:
+  - 10000.0
+  - 100000.0
+  - 1000000.0
+- name: sn_curve
+  values:
+  - DNVGL-OS-E301:stud_chain
+  - DNVGL-OS-E301:studless_chain
+  - DNVGL-OS-E301:stranded_rope
+  - DNVGL-OS-E301:spiral_rope
+validation:
+  metric: max_rel_error
+  max_rel_error: 2.171128437066586e-15
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: mooring_fatigue
+  code_version: a4126fba9
+  standards:
+  - id: DNVGL-OS-E301
+    edition: 2018-07
+  response_kwargs: {}
+  workflow_id: mooring-fatigue
+  content_fingerprint: e3ebf6689b9eab89defcd13e44f0a49b65c0e7fe0134a6c63fd97cbfee4fe776
+  input_template_sha256: 3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1

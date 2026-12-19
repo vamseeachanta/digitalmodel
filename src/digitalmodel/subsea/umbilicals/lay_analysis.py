@@ -36,6 +36,8 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 from .umbilical_sizing import (
     CheckResult,
     QualifiedLimit,
@@ -135,7 +137,9 @@ def analyze_lay(case: LayCase) -> LayResult:
             touchdown_tension = touchdown_curvature = None
             residual = _unevaluated("A fully suspended span has no touchdown")
             contact = CheckResult(
-                "PASS" if clearance >= 0 else "FAIL",
+                "PASS" if within_limit(
+                    a * (math.cosh(u1) - math.cosh(nearest)), lower_clearance
+                ) else "FAIL",
                 clearance,
                 0,
                 None,
@@ -182,7 +186,7 @@ def analyze_lay(case: LayCase) -> LayResult:
         _check(minimum_radius, case.minimum_bend_radius, minimum=True),
         residual,
         CheckResult(
-            "PASS" if length <= case.available_length else "FAIL",
+            "PASS" if within_limit(length, case.available_length) else "FAIL",
             length,
             case.available_length,
             length / case.available_length,

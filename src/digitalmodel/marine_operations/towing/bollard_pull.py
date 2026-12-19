@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 from ._validation import nonnegative, positive
 
 
@@ -13,7 +15,7 @@ class BollardPullCheck:
 
     @property
     def adequate(self) -> bool:
-        return self.margin_n >= 0
+        return within_limit(self.effective_pull_n - self.margin_n, self.effective_pull_n)
 
 
 def check_bollard_pull(

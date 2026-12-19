@@ -44,6 +44,7 @@ from digitalmodel.riser_fatigue.touchdown import (
     TouchdownFatigueInput,
     assess_touchdown_fatigue,
 )
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -105,7 +106,7 @@ def router(cfg: dict) -> dict:
         "governing_dff_margin": governing["dff_margin"],
         # PASS criterion: every segment's fatigue life >= finite design life × DFF.
         # Governing segment has the greatest positive design-life damage.
-        "screening_status": "pass" if governing["dff_margin"] >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, governing["dff_margin"]) else "fail",
         "segments": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -163,7 +164,7 @@ def _evaluate_segment(
         "required_life_years": required_life,
         "dff_margin": dff_margin,
         # PASS criterion: positive calculated fatigue life >= finite required life.
-        "passes_dff": dff_margin >= 1.0,
+        "passes_dff": within_limit(1.0, dff_margin),
         # Evaluated criterion: validated finite loading produces positive damage.
         # Exclusion criterion: no contribution data and a reason plus evidence.
         "wave_status": "evaluated" if wave_rows else "not_applicable",

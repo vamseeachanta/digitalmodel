@@ -27,6 +27,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 def design_rectification(
     actual_span_m: float, allowable_span_m: float
@@ -37,7 +39,7 @@ def design_rectification(
     if allowable_span_m <= 0.0:
         raise ValueError("allowable_span_m must be positive")
 
-    if actual_span_m <= allowable_span_m:
+    if within_limit(actual_span_m, allowable_span_m):
         return {
             "rectification_required": False,
             "n_supports": 0,

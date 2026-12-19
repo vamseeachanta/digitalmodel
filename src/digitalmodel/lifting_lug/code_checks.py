@@ -27,6 +27,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 G_M_S2 = 9.81  # matches 50 t = 490.5 kN in the reference case of #5102
 E_STEEL_MPA = 210_000.0  # DNV 2.7-3 A.2
 N001 = "DNVGL-ST-N001"
@@ -325,7 +327,7 @@ def _checks(
 
 def _result(name: str, demand: float, limit: float, utilization: float, clause: str) -> dict:
     return {"name": name, "demand_mpa": demand, "allowable_mpa": limit,
-            "utilization": utilization, "passes": utilization <= 1.0, "clause": clause}
+            "utilization": utilization, "passes": within_limit(utilization, 1.0), "clause": clause}
 
 
 def _positive(value: float, name: str) -> float:

@@ -73,6 +73,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     build_loading_condition,
     solve_equilibrium,
 )
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "FloodedCompartment",
@@ -599,7 +600,7 @@ def evaluate_damage_case(
     if heel is None:
         if analysis is not None and analysis.has_heeling_arm:
             failures.append("no static equilibrium under the heeling arm")
-    elif limit_angle_deg is not None and heel > limit_angle_deg:
+    elif limit_angle_deg is not None and not within_limit(heel, limit_angle_deg):
         failures.append(
             f"equilibrium heel {heel:.2f} deg is beyond the downflooding or "
             f"margin-line angle {limit_angle_deg:g} deg"

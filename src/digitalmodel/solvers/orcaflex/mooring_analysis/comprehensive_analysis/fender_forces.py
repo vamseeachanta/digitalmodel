@@ -8,6 +8,7 @@ import logging
 from datetime import datetime
 
 from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.limits import within_limit
 
 from .models import FenderData, FenderForceData, FenderMetrics
 from .exceptions import DataParsingError, FenderAnalysisError
@@ -131,7 +132,7 @@ class FenderForcesAnalyzer:
         
         overloaded_fenders = [
             fid for fid, util in utilization_rates.items()
-            if util >= self.critical_utilization * 100
+            if within_limit(self.critical_utilization * 100, util)
         ]
         
         # Calculate load sharing

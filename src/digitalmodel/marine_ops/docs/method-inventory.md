@@ -10,6 +10,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 |---|---|---|
 | 1 | 2026-11-05 | Enumerate direct definitions, classify relations and check neutral documentation references to expose discovery gaps. |
 | 2 | 2026-12-19 | Add `arps.py` (shared scalar Arps decline equations, #4814), which the inventory omitted, so the file and definition counts match the source AST. |
+| 3 | 2026-12-19 | Update the line numbers of the files that import the shared limit comparison. The definitions and their relations are unchanged. |
 
 ## Evidence and search scope
 
@@ -125,12 +126,12 @@ is checked against the source AST, including nested local functions and classes.
 | `jackup_inputs.py` | `_replayed_annual_maxima.ExtractClient.stream_lines` | 149 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_annual_maxima` | 175 | input evidence and extremes | helper | not mapped |
 | `jackup_inputs.py` | `frozen_environment` | 192 | input evidence and extremes | helper | not mapped |
-| `jackup_screening.py` | `_signed_finite` | 22 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `StaticScreen.admissible` | 39 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `StaticScreen.failing_checks` | 44 | static jack-up equilibrium | helper | not mapped |
-| `jackup_screening.py` | `screen_three_leg_unit` | 51 | static jack-up equilibrium | independent | not mapped |
-| `jackup_screening.py` | `environmental_actions` | 120 | static jack-up equilibrium | independent | not mapped |
-| `jackup_screening.py` | `static_operating_envelope` | 183 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `_signed_finite` | 23 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `StaticScreen.admissible` | 40 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `StaticScreen.failing_checks` | 45 | static jack-up equilibrium | helper | not mapped |
+| `jackup_screening.py` | `screen_three_leg_unit` | 52 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `environmental_actions` | 121 | static jack-up equilibrium | independent | not mapped |
+| `jackup_screening.py` | `static_operating_envelope` | 184 | static jack-up equilibrium | independent | not mapped |
 | `operation_envelope.py` | `jackup_operating_envelope` | 50 | static jack-up envelope adapter | wrapper | not mapped |
 | `operation_envelope.py` | `available_operations` | 133 | vessel spectral envelope | helper | not mapped |
 | `operation_envelope.py` | `resolve_operation` | 137 | vessel spectral envelope | helper | not mapped |
@@ -146,13 +147,13 @@ is checked against the source AST, including nested local functions and classes.
 | `operation_envelope.py` | `_component_for` | 400 | RAO selection and interpolation | helper | not mapped |
 | `operation_envelope.py` | `_rao_by_heading` | 404 | RAO selection and interpolation | helper | not mapped |
 | `operation_envelope.py` | `_significant_response` | 418 | vessel spectral envelope | wrapper | wave-spectra / independent |
-| `preload_sequence.py` | `_decimal_input` | 28 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `PreloadCriteria.validate` | 83 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_validate_history` | 134 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_planned_depth` | 160 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_settlement_rate` | 172 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `_hold_evidence` | 191 | preload history screening | helper | not mapped |
-| `preload_sequence.py` | `screen_preload_sequence` | 215 | preload history screening | independent | not mapped |
+| `preload_sequence.py` | `_decimal_input` | 29 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `PreloadCriteria.validate` | 84 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_validate_history` | 135 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_planned_depth` | 161 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_settlement_rate` | 173 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `_hold_evidence` | 192 | preload history screening | helper | not mapped |
+| `preload_sequence.py` | `screen_preload_sequence` | 216 | preload history screening | independent | not mapped |
 | `response_benchmark.py` | `ReferenceIntake.intake_complete` | 68 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `inspect_response_reference` | 73 | benchmark evidence intake | helper | not mapped |
 | `response_benchmark.py` | `_present` | 121 | benchmark evidence intake | helper | not mapped |

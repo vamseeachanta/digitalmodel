@@ -15,6 +15,7 @@ from digitalmodel.workflows.installation_partial_report import (
 from digitalmodel.workflows.installation_report_paths import display_cases as _display_cases
 from digitalmodel.workflows.installation_workflow_schematic import workflow_schematic
 from digitalmodel.workflows.vessel_capability_layout import reject_wave_preview
+from digitalmodel.common.limits import within_limit
 
 
 def dashboard_parts(document):
@@ -84,7 +85,11 @@ def _findings(payload):
     hoists = [(case, check) for case, check in checks if check.get('minimum_static_ratio') is not None]
     if hoists:
         case, check = min(hoists, key=lambda pair: pair[1]['minimum_static_ratio'])
-        relation = 'meets or exceeds' if check['minimum_static_ratio'] >= check['required_ratio'] else 'is below'
+        relation = (
+            "meets or exceeds"
+            if within_limit(check["required_ratio"], check["minimum_static_ratio"])
+            else "is below"
+        )
         result.append(f"The minimum hoist tension/static ratio is {check['minimum_static_ratio']:.4f}, "
                       f"which {relation} the assumed minimum {check['required_ratio']:.4f}, at "
                       f"{check['governing_channel']}, {_case_label(case)}.")

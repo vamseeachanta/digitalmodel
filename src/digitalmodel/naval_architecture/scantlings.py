@@ -29,6 +29,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+
 CODE_REFERENCE = "DNV-RU-SHIP / IACS CSR"
 
 # Representative DNV-RU-SHIP general minimum-thickness coefficients (a, b) for
@@ -151,7 +153,7 @@ def check_minimum_plate_thickness(
     _require_finite_nonnegative(actual_t_mm=actual_t_mm)
     req = minimum_plate_thickness(length_m, location, yield_mpa)
     return {"name": f"Minimum plate thickness ({location})",
-            "code": CODE_REFERENCE, "pass": bool(actual_t_mm >= req),
+            "code": CODE_REFERENCE, "pass": bool(within_limit(req, actual_t_mm)),
             "value": round(actual_t_mm, 2), "required": round(req, 2),
             "unit": "mm"}
 
@@ -166,7 +168,7 @@ def check_plate_thickness_pressure(
         spacing_m, span_m, pressure_kn_m2, permissible_mpa,
         corrosion_mm=corrosion_mm)
     return {"name": "Plate thickness (lateral pressure)",
-            "code": CODE_REFERENCE, "pass": bool(actual_t_mm >= req),
+            "code": CODE_REFERENCE, "pass": bool(within_limit(req, actual_t_mm)),
             "value": round(actual_t_mm, 2), "required": round(req, 2),
             "unit": "mm"}
 
@@ -180,6 +182,6 @@ def check_stiffener_section_modulus(
     req = required_section_modulus(
         spacing_m, span_m, pressure_kn_m2, permissible_mpa, m_factor=m_factor)
     return {"name": "Stiffener section modulus", "code": CODE_REFERENCE,
-            "pass": bool(actual_z_cm3 >= req),
+            "pass": bool(within_limit(req, actual_z_cm3)),
             "value": round(actual_z_cm3, 1), "required": round(req, 1),
             "unit": "cm³"}

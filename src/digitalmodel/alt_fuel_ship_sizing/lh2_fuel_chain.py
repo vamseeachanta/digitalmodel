@@ -65,6 +65,7 @@ from digitalmodel.alt_fuel_ship_sizing.constants import (
     NH3_NBP_K,
     SECONDS_PER_DAY,
 )
+from digitalmodel.common.limits import within_limit
 
 BOG_HANDLING_MODES = ("consumed", "lost")
 
@@ -536,7 +537,7 @@ def size_fuel_chain_voyage(
             leg_lost = 0.0
             leg_consumed = generated
         bog_lost += leg_lost
-        exceeds = is_sea and bog.bog_kg_per_day > mdot * HOURS_PER_DAY
+        exceeds = is_sea and not within_limit(bog.bog_kg_per_day, mdot * HOURS_PER_DAY)
         if exceeds and tank.bog_handling == "consumed":
             exceeding_legs.append(index)
         leg_results.append(

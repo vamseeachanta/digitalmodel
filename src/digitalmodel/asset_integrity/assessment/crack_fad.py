@@ -52,6 +52,8 @@ from dataclasses import dataclass, field
 from numbers import Real
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # FAD curves — BS 7910:2013 Option 1 (canonical, single implementation) and
@@ -306,10 +308,13 @@ def assess_crack_like_flaw(
     lr = sigma_ref / sigma_y_mpa
     kr = k_applied / k_mat
     cutoff = lr_max(sigma_y_mpa, sigma_u_mpa)
-    f_lr = fad_curve_option1(lr, sigma_y_mpa, sigma_u_mpa, e_mpa)
-    acceptable = lr <= cutoff and kr <= f_lr
+    # The curve drops to zero beyond the cutoff; rounding must not push Lr over it.
+    at_cutoff = within_limit(lr, cutoff)
+    f_lr = fad_curve_option1(min(lr, cutoff) if at_cutoff else lr,
+                             sigma_y_mpa, sigma_u_mpa, e_mpa)
+    acceptable = at_cutoff and within_limit(kr, f_lr)
     margin = f_lr / kr  # kr > 0 is guaranteed by the checks above
-    if lr > cutoff:
+    if not at_cutoff:
         notes.append(f"Lr={lr:.3f} beyond cutoff Lr_max={cutoff:.3f} "
                      "(plastic collapse governs).")
         margin = 0.0
@@ -321,6 +326,15 @@ def assess_crack_like_flaw(
         k_applied=k_applied, k_mat=k_mat, sigma_ref_mpa=sigma_ref,
         notes=notes,
     )
+
+
+def inside_fad(result: CrackFlawAssessment) -> bool:
+    """Plain comparison for flaw-size searches.
+
+    A search that bisects on the verdict would return a size 1e-9 relative beyond
+    the curve; ``result.acceptable`` is the verdict of a single flaw.
+    """
+    return result.lr <= result.lr_max and result.kr <= result.f_lr
 
 
 def critical_flaw_depth_mm(
@@ -357,7 +371,7 @@ def critical_flaw_depth_mm(
                   cvn_joules=cvn_joules, e_mpa=e_mpa)
 
     def ok(a: float) -> bool:
-        return assess_crack_like_flaw(a_mm=a, **kwargs).acceptable
+        return inside_fad(assess_crack_like_flaw(a_mm=a, **kwargs))
 
     lo = tol_mm
     if not ok(lo):

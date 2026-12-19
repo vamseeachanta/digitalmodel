@@ -17,6 +17,7 @@ from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.orcaflex.viv_screening import estimate_response_amplitude
 from digitalmodel.viv_screening.inputs import parse_in_line, parse_inputs
 from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_VR
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -62,7 +63,7 @@ def router(cfg: dict) -> dict:
     locked = [row["mode"] for row in rows if row["cf_lock_in"] or row["il_lock_in"]]
     # A FAIL stands: a response that is not modelled can only add damage to it.
     # Otherwise the screen escalates instead of passing (#3283 V01).
-    if not reasons and not (locked and life < required_life):
+    if not reasons and not (locked and not within_limit(required_life, life)):
         reasons.extend(_unmodelled_response(rows, in_line))
         if reasons:
             rate = life = cf_rate = il_rate = None
@@ -71,7 +72,7 @@ def router(cfg: dict) -> dict:
     status = (
         "escalate"
         if reasons
-        else ("fail" if locked and life < required_life else "pass")
+        else ("fail" if locked and not within_limit(required_life, life) else "pass")
     )
     totals = {
         "screening_status": status,

@@ -51,6 +51,7 @@ from digitalmodel.hydrodynamics.propeller_rudder import (
 from digitalmodel.naval_architecture.maneuverability import (
     rudder_normal_force,
 )
+from digitalmodel.common.limits import within_limit
 
 KNOT_TO_M_PER_S = 0.514444
 M_PER_S_TO_KNOT = 1.0 / KNOT_TO_M_PER_S
@@ -234,8 +235,8 @@ def imo_turning_compliance(
     )
     a_ratio = advance_m / lbp_m
     td_ratio = tactical_diameter_m / lbp_m
-    a_pass = a_ratio <= IMO_ADVANCE_LIMIT_L
-    td_pass = td_ratio <= IMO_TACTICAL_DIAMETER_LIMIT_L
+    a_pass = within_limit(a_ratio, IMO_ADVANCE_LIMIT_L)
+    td_pass = within_limit(td_ratio, IMO_TACTICAL_DIAMETER_LIMIT_L)
     return IMOTurningVerdict(
         a_ratio, td_ratio, a_pass, td_pass, a_pass and td_pass,
         "unverified" if depth_warning else "screen_passed",
@@ -359,7 +360,7 @@ def rudder_angle_to_hold_heading(
     if authority <= 0:
         return HeadingHoldResult(current_yaw_moment_Nm, 0.0, None, False, math.inf)
     utilisation = need / authority
-    if not utilisation <= 1.0:
+    if not within_limit(utilisation, 1.0):
         return HeadingHoldResult(current_yaw_moment_Nm, authority, None, False, utilisation)
     sin_max = math.sin(math.radians(max_rudder_angle_deg))
     required = math.degrees(math.asin(min(1.0, utilisation * sin_max)))

@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from digitalmodel.wind.sources import SourcedValue, as_number
+from digitalmodel.common.limits import within_limit
 
 
 def log_decrement_from_damping_ratio(zeta: float) -> float:
@@ -126,7 +127,7 @@ def vortex_check(
         scruton=sc,
         in_band=in_band,
         scruton_limit=limit,
-        lock_in=in_band and not (applied and sc >= limit),
+        lock_in=in_band and not (applied and within_limit(limit, sc)),
         onset_reynolds=onset_re,
         scruton_limit_applied=applied,
     )

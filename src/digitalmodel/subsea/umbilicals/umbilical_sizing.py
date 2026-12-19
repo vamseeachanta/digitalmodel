@@ -39,6 +39,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 
 
@@ -84,7 +86,7 @@ def _check(
 ) -> CheckResult:
     if limit is None:
         return _unevaluated("A qualified limit and its basis are required", demand)
-    passed = demand >= limit.value if minimum else demand <= limit.value
+    passed = within_limit(limit.value, demand) if minimum else within_limit(demand, limit.value)
     utilisation = (
         (limit.value / demand if demand > 0 else None)
         if minimum

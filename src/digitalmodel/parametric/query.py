@@ -15,6 +15,7 @@ from typing import Any, Callable
 import yaml
 
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
@@ -170,7 +171,7 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         "value": life,
         "total_damage": total_damage,
         "dff_margin": dff_margin,
-        "screening_status": "pass" if dff_margin >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, dff_margin) else "fail",
         "confidence": {"band": band, "basis": f"local interp error = {e:.4f}"},
         "in_range": True,
         "stale": False,
@@ -190,7 +191,7 @@ def _utilisation_result(atlas: Atlas, u: float, band: list[float], e: float) -> 
     return {
         "response": "utilisation",
         "value": u,
-        "screening_status": "pass" if u <= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(u, 1.0) else "fail",
         "confidence": {"band": band, "basis": f"local interp error = {e:.4f}"},
         "in_range": True,
         "stale": False,
@@ -281,7 +282,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
         "value": life,
         "annual_damage": annual,
         "dff_margin": dff_margin,
-        "screening_status": "pass" if dff_margin >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, dff_margin) else "fail",
         "confidence": {"band": band, "basis": f"local interp error = {e:.4f}"},
         "in_range": True,
         "stale": False,

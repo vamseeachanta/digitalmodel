@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.rainflow import rainflow_count
 from digitalmodel.fatigue.sn_curves import get_sn_curve
+from digitalmodel.common.limits import within_limit
 
 Positive = Annotated[float, Field(gt=0, strict=True)]
 Nonnegative = Annotated[float, Field(ge=0, strict=True)]
@@ -154,7 +155,7 @@ def assess_fatigue(inp: AssessmentInput) -> AssessmentResult:
         raise ValueError("computed fatigue life is non-finite")
     return AssessmentResult(
         block_damage=damage, life_years=life, utilisation=utilisation,
-        passed=utilisation <= 1.0,
+        passed=within_limit(utilisation, 1.0),
         governing_load_case=max(cases, key=lambda case: case.block_damage).name,
         cases=cases,
     )

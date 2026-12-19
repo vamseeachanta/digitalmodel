@@ -8,6 +8,8 @@ import numpy as np
 from typing import List, Optional
 import logging
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     TubularMember,
     FluidProperties,
@@ -338,4 +340,4 @@ class FrequencyCalculator:
             depth=member.length
         )
 
-        return T_bottom >= min_tension
+        return within_limit(min_tension, T_bottom)
