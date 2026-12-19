@@ -34,6 +34,15 @@ def closed_form_static(length, offset, tension, ei, load):
             "max_moment_nm": abs(ei * load / tension * (1 - 1 / math.cosh(k * length / 2)))}
 
 
+def string_lower_angle(length, offset, top, bottom, load):
+    """Taut string, T(z) = Tb + q z: T y' = C - w z, C from the top offset (#4860).
+
+    C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb); lower slope C/Tb.
+    """
+    q, log = (top - bottom) / length, math.log(top / bottom)
+    return (offset + load * (length / q - bottom * log / q**2)) * q / log / bottom
+
+
 def agree(reference, value, scale):
     return abs(value - reference) <= STATIC_RELATIVE_TOLERANCE * max(abs(reference), scale)
 
@@ -106,6 +115,21 @@ def build_results(root=ROOT):
             limit = v[f"flexjoint_{kind}_limit_deg"]
             row[f"lower_angle_{kind}_limit"] = {"limit_deg": limit, "margin_deg": limit - abs(r.angle_lower_deg),
                                                 "status": "pass" if abs(r.angle_lower_deg) <= limit else "violation"}
+        top_n, bottom_n = state["effective_tension_kn"][0] * 1000, state["effective_tension_kn"][-1] * 1000
+        rv = solve_static_response(length_m=length, top_offset_m=offset, tension_n=top_n, ei_nm2=ei,
+                                   current_load_n_per_m=load, bottom_tension_n=bottom_n)
+        row["varying_tension"] = {
+            "top_tension_kn": top_n / 1000, "bottom_tension_kn": bottom_n / 1000,
+            "angle_lower_deg": rv.angle_lower_deg, "angle_upper_deg": rv.angle_upper_deg,
+            "max_moment_knm": rv.max_bending_moment_nm / 1000,
+            "string_angle_lower_deg": math.degrees(string_lower_angle(length, offset, top_n, bottom_n, load)),
+            "change_from_constant_deg": rv.angle_lower_deg - r.angle_lower_deg,
+            "small_angle_exceeded": rv.small_angle_exceeded}
+        for kind in ("mean", "max"):
+            limit = v[f"flexjoint_{kind}_limit_deg"]
+            row["varying_tension"][f"lower_angle_{kind}_limit"] = {
+                "limit_deg": limit, "margin_deg": limit - abs(rv.angle_lower_deg),
+                "status": "pass" if abs(rv.angle_lower_deg) <= limit else "violation"}
         if with_shape:
             row["shape_m"] = [[float(r.z_m[i]), float(r.deflection_m[i])] for i in range(0, len(r.z_m), 20)]
         return row
@@ -230,7 +254,7 @@ def render_report(data):
              f"{val['current_speed_m_s']}^2 = {data['current_load_n_per_m']:.2f} N/m (rho, Cd and U assumed; D cited), "
              "collinear with the vessel offset. The "
              f"constant tension of the beam-column is the mid-length effective tension, {base['mean_tension_kn']:.1f} kN "
-             "(screening simplification). Flex-joint angle criteria name API RP 16Q as the method basis; the "
+             "(screening simplification; Table 4a gives the varying-tension values). Flex-joint angle criteria name API RP 16Q as the method basis; the "
              "limit values are inputs marked assumed (Table 1). The maximum-limit check covers the static angle only.\n\n")
     rows = [[f"{100 * r['offset_fraction']:.0f} % ({r['offset_m']:.2f} m)", f"{r['angle_lower_deg']:.3f}",
              f"{r['comparator']['angle_lower_deg']:.3f}", f"{r['angle_upper_deg']:.3f}", f"{r['max_moment_knm']:.2f}",
@@ -242,6 +266,27 @@ def render_report(data):
                    "Comparator", f"Mean limit {mean_limit} deg (margin)", f"Max limit {max_limit} deg (margin)"], rows,
                   f"Table 4. Static response at ratio {ratio}. Comparator: closed form in the builder docstring, relative "
                   f"tolerance {STATIC_RELATIVE_TOLERANCE:g}. The 2 % margin is small and depends on the assumed current.")
+    rows = [[f"{100 * r['offset_fraction']:.0f} % ({r['offset_m']:.2f} m)", f"{r['angle_lower_deg']:.3f}",
+             f"{r['varying_tension']['angle_lower_deg']:.3f}", f"{r['varying_tension']['string_angle_lower_deg']:.3f}",
+             f"{r['varying_tension']['angle_upper_deg']:.3f}", f"{r['varying_tension']['max_moment_knm']:.2f}",
+             f"{r['varying_tension']['lower_angle_mean_limit']['status']} "
+             f"({r['varying_tension']['lower_angle_mean_limit']['margin_deg']:+.3f})",
+             f"{r['varying_tension']['lower_angle_max_limit']['status']} "
+             f"({r['varying_tension']['lower_angle_max_limit']['margin_deg']:+.3f})"]
+            for r in base["static_response"]]
+    vt = base["static_response"][0]["varying_tension"]
+    text += ("Tension varying along the riser (#4860). The effective tension falls linearly from "
+             f"{vt['top_tension_kn']:.1f} kN at the top to {vt['bottom_tension_kn']:.1f} kN at the lower flex joint "
+             "(Table 3). The constant mid-length tension of Table 4 understates the lower flex-joint angle; Table 4a "
+             "gives the same cases with the varying tension (`solve_static_response(..., bottom_tension_n=...)`). "
+             "The taut-string value is the hand comparator; the beam value lies below it by the pinned-end "
+             "bending layer.\n\n")
+    text += table(["Offset", "Lower angle, constant T (deg)", "Lower angle, varying T (deg)", "Taut string (deg)",
+                   "Upper angle, varying T (deg)", "Max moment, varying T (kN.m)",
+                   f"Mean limit {mean_limit} deg (margin)", f"Max limit {max_limit} deg (margin)"], rows,
+                  f"Table 4a. Static response at ratio {ratio} with effective tension varying linearly from top to "
+                  "bottom. Taut string: T y' = C - w z with C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb), "
+                  "lower angle C/Tb.")
     oo, co = cf["offset_only"], cf["current_only"]
     text += (f"Closed-form limits at the base tension: pure offset {oo['offset_m']:.2f} m gives lower and upper angles "
              f"{oo['angle_lower_rad']:.6f} and {oo['angle_upper_rad']:.6f} rad against rigid tilt X/L = "

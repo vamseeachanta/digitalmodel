@@ -148,6 +148,7 @@ def watch_circle_limit(
     criteria: EnvelopeCriteria,
     mode: OperatingMode = OperatingMode.DRILLING,
     offsets_pct=None,
+    bottom_tension_n: Optional[float] = None,
 ) -> tuple[float, Optional[str]]:
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
@@ -169,6 +170,7 @@ def watch_circle_limit(
         current_speeds_mps=[condition.current_speed],
         seastates=[seastate],
         mode=mode,
+        bottom_tension_n=bottom_tension_n,
     )
     mask = result.allowable_mask[:, 0, 0]
     allowable_idx = np.nonzero(mask)[0]
@@ -199,8 +201,15 @@ def drift_off_screen(
     v0_mps: float = 0.0,
     t_now_s: float = 0.0,
     mode: OperatingMode = OperatingMode.DRILLING,
+    bottom_tension_n: Optional[float] = None,
 ) -> DriftOffResult:
-    """Conservative quasi-static drift-off screen. See the module docstring."""
+    """Conservative quasi-static drift-off screen. See the module docstring.
+
+    ``bottom_tension_n`` (#4860) is the lower flex-joint effective tension [N];
+    with it ``tension_n`` is the top tension and the watch circle uses tension
+    varying along the riser. Without it the constant-tension model is used,
+    which understates the lower flex-joint angle.
+    """
     config = config or load_config()
     m_eff_low = float(config["m_eff_low_kg"])
     m_eff_high = float(config["m_eff_high_kg"])
@@ -210,6 +219,7 @@ def drift_off_screen(
     r_watch_m, governing = watch_circle_limit(
         condition, section=section, water_depth_m=water_depth_m,
         length_m=length_m, tension_n=tension_n, criteria=criteria, mode=mode,
+        bottom_tension_n=bottom_tension_n,
     )
     f_env_n, components_kn = environmental_force_n(condition, config)
     surviving_thrust_n = float(dp_state.total_available_thrust_n or 0.0)
