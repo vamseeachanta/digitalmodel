@@ -354,6 +354,32 @@ def thrust_per_m2_table(
     return rows
 
 
+def unit_coefficient_table(
+    aws_mps: Sequence[float], awa_deg: Sequence[float], rho: float = RHO_AIR_CIRC896
+) -> list[dict[str, float]]:
+    """Thrust and side force per m^2 per unit CL and per unit CD.
+
+    For any rig: ``X/A = CL * thrust_per_cl + CD * thrust_per_cd`` and
+    ``Y/A = CL * side_per_cl + CD * side_per_cd`` [N/m^2]. No coefficient
+    is built in, so the table holds for every polar.
+    """
+    rows = []
+    for s in aws_mps:
+        q = 0.5 * rho * s * s
+        for a in awa_deg:
+            r = math.radians(fold_angle(a))
+            rows.append({
+                "aws_mps": float(s),
+                "awa_deg": float(fold_angle(a)),
+                "q_pa": q,
+                "thrust_per_cl_n_m2": q * math.sin(r),
+                "thrust_per_cd_n_m2": -q * math.cos(r),
+                "side_per_cl_n_m2": q * math.cos(r),
+                "side_per_cd_n_m2": q * math.sin(r),
+            })
+    return rows
+
+
 def write_table_csv(rows: Sequence[dict[str, float]], path: str, header_lines: Sequence[str] = ()) -> None:
     """Write table rows to CSV; ``header_lines`` become leading ``#`` comments."""
     if not rows:

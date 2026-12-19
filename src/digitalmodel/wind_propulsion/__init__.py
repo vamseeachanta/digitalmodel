@@ -20,6 +20,7 @@ from digitalmodel.wind_propulsion.aero import (
     SailForces,
     apparent_wind,
     fold_angle,
+    force_from_coefficient,
     heel_angle_deg,
     sail_forces,
     sail_forces_true_wind,
@@ -41,6 +42,7 @@ from digitalmodel.wind_propulsion.performance import (
     route_saving,
     speed_estimate,
     thrust_per_m2_table,
+    unit_coefficient_table,
     write_table_csv,
 )
 from digitalmodel.wind_propulsion.sources import REFERENCES, Source
@@ -53,5 +55,6 @@ __all__ = [
     "apparent_wind", "available_effective_power", "fold_angle", "force_matrix",
     "heel_angle_deg", "load_circ896_wind_matrix", "route_saving", "sail_forces",
     "sail_forces_true_wind", "speed_estimate", "thrust_per_m2_table",
-    "wind_at_height", "write_table_csv",
+    "wind_at_height", "write_table_csv", "force_from_coefficient",
+    "unit_coefficient_table",
 ]

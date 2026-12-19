@@ -254,6 +254,14 @@ def sail_forces_true_wind(
     return sail_forces(rig, aw.speed_mps, aw.angle_deg, rho)
 
 
+def force_from_coefficient(coefficient: float, aws_mps: float, area_m2: float, rho: float = RHO_AIR_CIRC896) -> float:
+    """``F = C 0.5 rho AWS^2 A`` [N]: thrust from CFx (Circ.896 para 2.4.3.1.6,
+    Li et al. 2021 Eq. 4) or side force from a heel coefficient."""
+    if aws_mps < 0.0 or area_m2 <= 0.0 or rho <= 0.0:
+        raise ValueError("aws_mps >= 0, area_m2 > 0 and rho > 0 required")
+    return coefficient * 0.5 * rho * aws_mps**2 * area_m2
+
+
 def heel_angle_deg(heel_moment_nm: float, displacement_t: float, gm_m: float, g: float = 9.80665) -> float:
     """Steady heel angle from the small-angle righting moment ``Delta g GM sin(phi)``.
 

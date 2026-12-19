@@ -754,6 +754,12 @@ modules:
     owner_wiki: docs/domains/ship-design/alt-fuel-lh2-sizing.md
     key_tests: [tests/naval_architecture/test_alt_fuel_ship_sizing.py, tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#alt_fuel_ship_sizing
+  - module: wind_propulsion
+    entry_point: src/digitalmodel/wind_propulsion/
+    maturity: development
+    owner_wiki: docs/domains/ship-design/wind-assisted-propulsion.md
+    key_tests: [tests/naval_architecture/test_wind_propulsion.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind_propulsion
   - module: fatg_spectral_fatigue
     entry_point: src/digitalmodel/fatg_spectral_fatigue/
     maturity: development
