@@ -3,14 +3,14 @@
 
 """API RP 2A-WSD 2.4.2.c lift load factors on the lift-dynamic-factor reference case.
 
-Reference case of the llm-wiki page "Lift Dynamic Factors": one 50 t static hook
+Reference case of row 10 of code variation report CV-2026-001 r2: one 50 t static hook
 load lifted offshore in air, one lift point in pure tension.
 
 Hand calculation:
     lift point factor, open sea     = 2.0         (2.4.2.c, dynamic effect included)
     basic tension allowable         = 0.6 Fy      (2.4.2.d, 3.2.1; no one-third increase)
     yield needed / static stress    = 2.0 / 0.6 = 3.33
-The page gives 3.33 for API RP 2A-WSD and 2.22 for ISO 19902 (ratio 1.50).
+The report row gives 3.33 for API RP 2A-WSD and 2.22 for ISO 19902 (ratio 1.50).
 """
 
 import pytest
@@ -26,7 +26,7 @@ def test_reference_case():
     assert result["required_yield_over_static_tension_stress"] == pytest.approx(2.0 / 0.6)
     assert round(result["required_yield_over_static_tension_stress"], 2) == 3.33
     assert "2.4.2.c" in result["clause"] and "2007" in result["clause"]
-    # The other end of the row (ISO 19902, second-hand, not coded): 2.22 on the page.
+    # The other end of the row (ISO 19902, second-hand, not coded): 2.22 in the report row.
     assert result["required_yield_over_static_tension_stress"] / 2.22 == pytest.approx(1.50, abs=0.005)
 
 
