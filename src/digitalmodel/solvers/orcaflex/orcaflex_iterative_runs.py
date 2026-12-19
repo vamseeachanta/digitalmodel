@@ -5,15 +5,21 @@ import yaml
 import pkgutil
 import re
 
-try:
-    import OrcFxAPI
-except:
-    logging.debug("OrcFxAPI not available")
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
 import shutil
 
 from assetutilities.common.data import SaveData
 
 from digitalmodel.solvers.orcaflex.run_state import check_simulation
+
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+if OrcFxAPI is None:
+    logging.debug('OrcFxAPI not available')
 
 save_data = SaveData()
 

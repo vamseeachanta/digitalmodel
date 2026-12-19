@@ -1,5 +1,5 @@
 """
-S-N Curve Library API — Programmatic Access to 221 Curves
+S-N Curve Library API — Programmatic Access to 222 Curves
 ==========================================================
 
 High-level API wrapping :mod:`sn_library` to provide a clean, typed interface
@@ -7,7 +7,7 @@ for listing, querying, and computing with the full S-N curve catalogue.
 
 This module exposes:
 
-- :func:`list_curves` — list/filter the 221-curve catalogue
+- :func:`list_curves` — list/filter the 222-curve catalogue
 - :func:`get_curve` — look up one curve by ``curve_id``
 - :func:`calculate_endurance` — allowable cycles for a stress range
 - :func:`compare_curves` — multi-curve comparison data (plot-ready)
@@ -198,8 +198,8 @@ def list_curves(
 
     Examples
     --------
-    >>> len(list_curves())  # all 221 curves
-    221
+    >>> len(list_curves())  # all 222 curves
+    222
     >>> len(list_curves(standard="BS 7608"))  # 20 BS 7608 curves
     20
     """
@@ -242,7 +242,7 @@ def calculate_endurance(
     """Calculate allowable cycles N for a given stress range.
 
     Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air, otherwise the
+    for DNV-RP-C203 and every BS 7608 class in air, otherwise the
     endurance limit (#2165)::
 
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)

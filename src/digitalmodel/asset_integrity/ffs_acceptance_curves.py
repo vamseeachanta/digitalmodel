@@ -29,7 +29,12 @@ from .corroded_pipe import (
     modified_b31g,
     rstreng_effective_area,
 )
-from .dnv_rp_f101 import SMTS_PSI, dnv_f101_single_defect
+from .dnv_rp_f101 import (
+    PART_B_DEFAULT_OPERATIONAL_FACTOR,
+    PART_B_MODELLING_FACTOR,
+    SMTS_PSI,
+    dnv_f101_single_defect,
+)
 from .ffs_lookup import barlow_maop_psi
 from ..structural.structural_analysis.models import MARINE_GRADES, PlateGeometry
 from ..structural.structural_analysis.plate_metal_loss_ffs import (
@@ -54,7 +59,12 @@ def _pipe_safe_result(method, D, t, d, L, grade):
         r = rstreng_effective_area(D, t, [0.0, L], [d, d], smys)
         return r.safe_pressure_psi, r.applicability
     if m in ("dnv_f101", "dnv_rp_f101", "dnv"):
-        r = dnv_f101_single_defect(D, t, d, L, SMTS_PSI[grade])
+        # Part B F1 x F2 = 0.9 x 0.72, DNV-RP-F101 (Oct 2010) Sec. 8.2 (#5154).
+        r = dnv_f101_single_defect(
+            D, t, d, L, SMTS_PSI[grade],
+            modelling_factor=PART_B_MODELLING_FACTOR,
+            operational_usage_factor=PART_B_DEFAULT_OPERATIONAL_FACTOR,
+        )
         return r.allowable_pressure_psi, r.applicability
     raise ValueError(f"unknown method '{method}'.")
 

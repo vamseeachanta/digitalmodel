@@ -2,14 +2,20 @@
 name: Quality Gates
 
 on:
+  # No "edited": a title or description edit must start no run of this workflow. The newest
+  # run of a workflow on the head commit stands for the workflow, so a skipped edit run hid the
+  # earlier "Run Quality Gates" result and the pull request read as blocked although green.
+  # A base change runs these gates through pr-base-change.yml (workflow_call below).
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main, develop]
+  workflow_call:
 
 concurrency:
-  # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  # Called from pr-base-change.yml, github.workflow is that caller's name, so a base-change run
+  # cancels no run of this workflow.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -21,13 +27,12 @@ jobs:
   # The required check itself. It had a separate summary job, which queued for a second runner
   # only to repeat this job's result.
   quality-gates:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Run Quality Gates' || 'Run Quality Gates' }}"
+    name: Run Quality Gates
     # Draft pull requests wait: the gates start when the pull request is marked ready.
-    # A title or description edit ("edited" without a base change) runs no job. The job then
-    # takes another name, so its skipped check does not stand in for an earlier result.
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       # A pull request checks out its merge commit: HEAD^1 is the base tip, so a
       # depth of 2 is enough to diff against it. A push needs history back to

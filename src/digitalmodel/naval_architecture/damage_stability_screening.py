@@ -575,6 +575,13 @@ def evaluate_damage_case(
     ):
         if value is not None and not math.isfinite(value):
             raise ValueError(f"damage case '{name}': {label} must be finite")
+    # NA-13: heel is a magnitude; a negative value passes every heel criterion
+    # and adds to the downflooding margin.
+    if heel_deg is not None and heel_deg < 0.0:
+        raise ValueError(
+            f"damage case '{name}': heel_deg must be >= 0 (heel magnitude toward "
+            f"the flooded side), got {heel_deg}"
+        )
 
     heel = heel_deg
     if analysis is not None and analysis.has_heeling_arm:

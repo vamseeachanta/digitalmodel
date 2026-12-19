@@ -1,0 +1,10 @@
+code,model,native,in_setting,period_s,F_kN,averaging_conversion,height_profile,air_density,gust_factor,shape_coefficient,dynamic_factor,shielding
+"30 s (MEG4, UFC)",Durst curve,,True,30,1401.05,1,1,0.996735,1,0.830595,1,1
+"30 s (MEG4, UFC)","Froya, DNV",,True,30,1401.05,1,1,0.996735,1,0.830595,1,1
+"30 s (MEG4, UFC)","Froya, API",,True,30,1401.05,1,1,0.996735,1,0.830595,1,1
+1 min,Durst curve,,True,60,1237.33,0.883147,1,0.996735,1,0.830595,1,1
+1 min,"Froya, DNV",,True,60,1322.73,0.944105,1,0.996735,1,0.830595,1,1
+1 min,"Froya, API",,True,60,1322.73,0.944105,1,0.996735,1,0.830595,1,1
+1 h,Durst curve,,True,3600,794.431,0.567027,1,0.996735,1,0.830595,1,1
+1 h,"Froya, DNV",,True,3600,906.097,0.646729,1,0.996735,1,0.830595,1,1
+1 h,"Froya, API",,True,3600,906.097,0.646729,1,0.996735,1,0.830595,1,1

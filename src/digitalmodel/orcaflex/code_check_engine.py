@@ -23,7 +23,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -56,7 +56,46 @@ class LoadCondition(str, Enum):
 # API RP 2RD — Riser combined loading check
 # ---------------------------------------------------------------------------
 
-class APIRP2RDInput(BaseModel):
+class _PipeInput(BaseModel):
+    """Guards shared by the riser pipe inputs (#3280 C02)."""
+
+    @model_validator(mode="after")
+    def _require_usable_pipe(self):
+        for name, value in self:
+            if isinstance(value, float) and not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if self.outer_diameter <= 2.0 * self.wall_thickness:
+            raise ValueError("outer_diameter must exceed twice wall_thickness")
+        return self
+
+
+def _station_values(name: str, values, size: Optional[int] = None) -> np.ndarray:
+    """One finite number per station, or ValueError naming the argument."""
+    array = np.asarray(values, dtype=float)
+    if array.ndim != 1 or (size is not None and array.size != size):
+        raise ValueError(f"{name} must be one-dimensional with one value per arc length")
+    if not np.isfinite(array).all():
+        raise ValueError(f"{name} must be finite")
+    return array
+
+
+def _refuse_pressure(name: str, values, size: int) -> None:
+    """Neither riser check includes pressure, so refuse to clear one (#3280 C03)."""
+    if values is not None and np.any(_station_values(name, values, size) != 0.0):
+        raise ValueError(
+            f"{name} is nonzero, but pressure is not part of this tension-bending "
+            "check; evaluate the pressure criterion separately"
+        )
+
+
+def _require_capacity(**capacities: float) -> None:
+    """A zero or non-finite capacity must not become zero utilisation (#3280 C02)."""
+    for name, value in capacities.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}")
+
+
+class APIRP2RDInput(_PipeInput):
     """Input for API RP 2RD riser utilisation check.
 
     Reference: API STD 2RD (2nd Ed., 2013), formerly API RP 2RD.
@@ -119,37 +158,44 @@ def check_api_rp_2rd(
         arc_lengths: Arc length positions (m).
         tensions_kN: Effective tension at each position (kN).
         bending_moments_kNm: Bending moment at each position (kN.m).
-        pressures_MPa: Pressure difference at each position (MPa).
+        pressures_MPa: Pressure difference at each position (MPa). Omit it or
+            give zeros: pressure is not part of this check.
 
     Returns:
-        List of APIRP2RDResult for each position.
+        List of APIRP2RDResult for each position. ``utilisation`` is rounded to
+        4 decimals for reporting; ``pass`` uses the unrounded value, so a
+        reported 1.0 can fail.
+
+    Raises:
+        ValueError: for non-finite or mismatched arrays, nonzero pressure, or a
+            capacity that is not finite and positive.
     """
-    if pressures_MPa is None:
-        pressures_MPa = np.zeros_like(arc_lengths)
+    arc_lengths = _station_values("arc_lengths", arc_lengths)
+    tensions_kN = _station_values("tensions_kN", tensions_kN, arc_lengths.size)
+    bending_moments_kNm = _station_values(
+        "bending_moments_kNm", bending_moments_kNm, arc_lengths.size
+    )
+    _refuse_pressure("pressures_MPa", pressures_MPa, arc_lengths.size)
 
     results = []
     Ty = pipe.yield_tension / 1000.0  # kN
     # Mp approximation: SMYS * Z_plastic
     Z_p = (pipe.outer_diameter**3 - pipe.inner_diameter**3) / 6.0
     Mp = pipe.smys * pipe.temperature_derating * Z_p / 1000.0  # kN.m
+    _require_capacity(yield_tension_kN=Ty, plastic_moment_kNm=Mp)
 
     for i in range(len(arc_lengths)):
         T = tensions_kN[i]
         M = bending_moments_kNm[i]
 
         # Combined utilisation: sqrt((T/Ty)^2 + (M/Mp)^2) / design_factor
-        if Ty > 0 and Mp > 0:
-            util = math.sqrt((T / Ty) ** 2 + (M / Mp) ** 2) / pipe.design_factor
-        else:
-            util = 0.0
-
-        util = round(util, 4)
+        util = math.sqrt((T / Ty) ** 2 + (M / Mp) ** 2) / pipe.design_factor
         results.append(APIRP2RDResult(
             arc_length=float(arc_lengths[i]),
             tension_kN=float(T),
             bending_moment_kNm=float(M),
-            pressure_diff_MPa=float(pressures_MPa[i]),
-            utilisation=util,
+            pressure_diff_MPa=0.0,
+            utilisation=round(util, 4),
             **{"pass": util <= 1.0},
         ))
 
@@ -160,7 +206,7 @@ def check_api_rp_2rd(
 # DNV-OS-F201 — Combined loading criteria
 # ---------------------------------------------------------------------------
 
-class DNVOSF201Input(BaseModel):
+class DNVOSF201Input(_PipeInput):
     """Input for DNV-OS-F201 combined loading check.
 
     Reference: DNV-OS-F201 Section 5 (2010).
@@ -172,7 +218,7 @@ class DNVOSF201Input(BaseModel):
     safety_class: SafetyClass = SafetyClass.NORMAL
     fab_factor: float = Field(0.93, gt=0.0, le=1.0, description="Fabrication factor alpha_fab")
     material_factor: float = Field(1.15, ge=1.0, description="Material resistance factor gamma_m")
-    condition_factor: float = Field(1.0, ge=1.0, description="Safety class resistance factor gamma_SC")
+    condition_factor: float = Field(1.0, ge=1.0, description="Condition factor; only 1.0 is supported")
 
     @property
     def inner_diameter(self) -> float:
@@ -234,16 +280,38 @@ def check_dnv_os_f201(
         arc_lengths: Arc length positions (m).
         tensions_kN: Design effective tension (kN).
         bending_moments_kNm: Design bending moment (kN.m).
-        external_pressure_MPa: External pressure (MPa), optional.
-        internal_pressure_MPa: Internal pressure (MPa), optional.
+        external_pressure_MPa: External pressure (MPa). Omit it or give zeros:
+            pressure is not part of this check.
+        internal_pressure_MPa: Internal pressure (MPa), same limit.
 
     Returns:
-        List of DNVOSF201Result.
+        List of DNVOSF201Result. ``utilisation`` is rounded to 4 decimals for
+        reporting; ``pass`` uses the unrounded value, so a reported 1.0 can fail.
+
+    Raises:
+        ValueError: for non-finite or mismatched arrays, nonzero pressure, a
+            condition factor other than 1.0, or a resistance that is not finite
+            and positive.
     """
+    if pipe.condition_factor != 1.0:
+        raise ValueError(
+            "condition_factor is not applied by the DNV-OS-F201 check; only 1.0 is supported"
+        )
+    arc_lengths = _station_values("arc_lengths", arc_lengths)
+    tensions_kN = _station_values("tensions_kN", tensions_kN, arc_lengths.size)
+    bending_moments_kNm = _station_values(
+        "bending_moments_kNm", bending_moments_kNm, arc_lengths.size
+    )
+    _refuse_pressure("external_pressure_MPa", external_pressure_MPa, arc_lengths.size)
+    _refuse_pressure("internal_pressure_MPa", internal_pressure_MPa, arc_lengths.size)
     gamma_SC = pipe.safety_class_factor()
     gamma_m = pipe.material_factor
     Mp = pipe.plastic_moment_resistance / 1000.0  # kN.m
     Sp = pipe.plastic_axial_resistance / 1000.0  # kN
+    _require_capacity(
+        plastic_moment_resistance_kNm=Mp, plastic_axial_resistance_kN=Sp,
+        material_factor=gamma_m,
+    )
 
     results = []
     for i in range(len(arc_lengths)):
@@ -251,17 +319,12 @@ def check_dnv_os_f201(
         T = tensions_kN[i]
 
         # Combined utilisation
-        if Mp > 0 and Sp > 0:
-            util = gamma_SC * gamma_m * ((M / Mp) ** 2 + (T / Sp) ** 2)
-        else:
-            util = 0.0
-
-        util = round(util, 4)
+        util = gamma_SC * gamma_m * ((M / Mp) ** 2 + (T / Sp) ** 2)
         results.append(DNVOSF201Result(
             arc_length=float(arc_lengths[i]),
             tension_kN=float(T),
             bending_moment_kNm=float(M),
-            utilisation=util,
+            utilisation=round(util, 4),
             **{"pass": util <= 1.0},
         ))
 
@@ -384,8 +447,11 @@ class UtilisationEnvelope(BaseModel):
         return self.arc_lengths[idx]
 
     def passes(self, limit: float = 1.0) -> bool:
-        """Check if all utilisations are below the limit."""
-        return all(u <= limit for u in self.utilisations)
+        """True when there is at least one utilisation and none exceeds the limit.
+
+        An empty envelope or a NaN utilisation does not pass.
+        """
+        return bool(self.utilisations) and all(u <= limit for u in self.utilisations)
 
     def to_dict(self) -> Dict:
         """Export as dict for plotting or further processing."""

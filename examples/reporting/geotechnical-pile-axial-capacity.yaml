@@ -47,6 +47,10 @@ inputs:
     symbol: "L"
     value: 30.0
     unit: "m"
+  - name: "Wall thickness (open-ended pile)"
+    symbol: "t"
+    value: 0.025
+    unit: "m"
   - name: "Undrained shear strength"
     symbol: "S_u"
     value: 60.0
@@ -106,7 +110,11 @@ calculations:
     detail: |
       Nc = 9.0 (API RP 2GEO for deep piles)
       Ap = pi/4 * D^2 = 0.785 m^2
-      Qp = Nc * Su * Ap = 9.0 * 60 * 0.785 = 424.12 kN
+      Plugged: Qp = Nc * Su * Ap = 9.0 * 60 * 0.785 = 424.12 kN
+      Unplugged: annulus 9.0 * 60 * 0.0766 = 41.35 kN, plus internal friction
+      4470.56 * 0.95 / 1.0 = 4247.03 kN, total 4288.38 kN
+      The plugged value is the lesser and governs.
+    code_clause: "API RP 2GEO (2011) Sec. 8.1.2"
   - step: 5
     description: "Total axial capacity"
     detail: |

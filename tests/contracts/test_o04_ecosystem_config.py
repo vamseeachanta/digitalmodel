@@ -35,15 +35,13 @@ def test_artifact_names_are_unique():
 def test_required_quality_gate_context_fails_closed():
     """One job runs the gates and is the required check, so its own failure blocks."""
     (job,) = quality_gate_jobs().values()
-    assert job["name"].endswith("|| 'Run Quality Gates' }}")
+    assert job["name"] == "Run Quality Gates"
     assert "needs" not in job
-    # Drafts are skipped until ready. A title or description edit runs no job, and
-    # the job then reports under another name (tests/workflows/test_ci_triggers.py
-    # evaluates both for every event).
+    # Drafts are skipped until ready. A title or description edit starts no run of
+    # this workflow at all (tests/workflows/test_ci_triggers.py).
     assert job["if"] == (
-        "${{ (github.event_name != 'pull_request' || "
-        "!github.event.pull_request.draft) && "
-        "!(github.event.action == 'edited' && !github.event.changes.base) }}"
+        "${{ github.event_name != 'pull_request' || "
+        "!github.event.pull_request.draft }}"
     )
     assert "continue-on-error" not in job
     # Only the pull request comment may fail without failing the check. Every

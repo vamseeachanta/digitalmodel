@@ -17,6 +17,7 @@ criteria and applicability remain NOT_EVALUATED.
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-11-05 | Record the public inventory, synthetic example and qualification gaps so documentation drift is detectable. |
+| 1 | 2026-12-19 | #5102: add the DNVGL-ST-N001 (2016) and DNV 2.7-3 (2011) checks and the required consequence factor. |
 
 ## 1. Purpose and scope
 
@@ -24,7 +25,7 @@ Three interfaces coexist: circular-padeye workflow screening, typed nominal
 plate/direct-weld assessment, and an offline rectangular welded-plate demand
 study. Their geometry, units and status conventions differ. No interface alone
 establishes lifting qualification or code compliance.
-[src/digitalmodel/lifting_lug/workflow.py:L4-L18]
+[src/digitalmodel/lifting_lug/workflow.py:L4-L24]
 [src/digitalmodel/lifting_lug/assessment.py:L4-L11]
 [src/digitalmodel/lifting_lug/welded_study.py:L1-L6]
 
@@ -69,10 +70,20 @@ rows show getter signatures; access those members as attributes.
 | `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study.py:L347-L351] |
 | `render_report` | `render_report(data)` | HTML string; no file write. | [src/digitalmodel/lifting_lug/welded_study_output.py:L147-L150] |
 | `write_outputs` | `write_outputs(data, directory)` | None; writes versioned JSON, CSV and HTML. | [src/digitalmodel/lifting_lug/welded_study_output.py:L190-L205] |
-| `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L39-L44] |
-| `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float)` | float | [src/digitalmodel/lifting_lug/workflow.py:L47-L57] |
-| `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L60-L93] |
-| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/lifting_lug/workflow.py:L107-L164] |
+| `LoadFactor` | `name: str; value: float; source: str` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L59-L65] |
+| `Padeye` | `plate_thickness_mm: float; pin_diameter_mm: float; hole_diameter_mm: float; outer_radius_mm: float; yield_strength_mpa: float; cheek_thickness_mm: float = 0.0; cheek_radius_mm: float \| None = None` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/code_checks.py:L68-L105] |
+| `Padeye.thickness_mm` | `Padeye.thickness_mm(self)` | Total plate thickness at the hole, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L97-L99] |
+| `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L101-L105] |
+| `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L108-L121] |
+| `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L124-L146] |
+| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L149-L162] |
+| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L165-L208] |
+| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L211-L220] |
+| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L223-L230] |
+| `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L56-L62] |
+| `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float, consequence_factor: float=1.0)` | float | [src/digitalmodel/lifting_lug/workflow.py:L65-L80] |
+| `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L83-L116] |
+| `router` | `router(cfg: dict)` | dict | [src/digitalmodel/lifting_lug/workflow.py:L130-L145] |
 
 Table 1. Public definitions, including methods and properties.
 
@@ -89,8 +100,8 @@ NOT_EVALUATED checks. Source text is retained without authentication.
 The circular workflow uses kN, mm and MPa, requires positive load/factors and
 compares to internal yield-based limits. Its router mutates cfg and writes JSON;
 explicit skew input is required. Its defaults differ from the typed API.
-[src/digitalmodel/lifting_lug/workflow.py:L47-L93]
-[src/digitalmodel/lifting_lug/workflow.py:L107-L176]
+[src/digitalmodel/lifting_lug/workflow.py:L65-L116]
+[src/digitalmodel/lifting_lug/workflow.py:L130-L299]
 
 The welded study uses inches, kip and degrees from upward vertical. Load takes
 unfactored gross weight, a positive explicit factor, integer positive lug count
@@ -122,10 +133,12 @@ combines main/cheek thickness. It uses internal yield multipliers and imported
 leg-count skew minima. The source labels these with AISC and DNV references;
 this pack neither reproduces licensed factors nor independently qualifies them.
 The typed assessment accepts explicit limits instead and does not inherit those
-workflow resistance policies.
-[src/digitalmodel/lifting_lug/workflow.py:L32-L35]
-[src/digitalmodel/lifting_lug/workflow.py:L60-L93]
-[src/digitalmodel/lifting_lug/workflow.py:L107-L164]
+workflow resistance policies. `design.standard` can instead select DNVGL-ST-N001
+(June 2016) or DNV 2.7-3 (May 2011), each with its own load factors, stress
+limit, pin-bearing and tear-out formulas.
+[src/digitalmodel/lifting_lug/workflow.py:L49-L52]
+[src/digitalmodel/lifting_lug/workflow.py:L83-L116]
+[src/digitalmodel/lifting_lug/workflow.py:L130-L212]
 
 The welded study resolves a vertical reaction and horizontal component, forms
 the signed moment at the base, distributes direct and moment loads over two
@@ -215,7 +228,7 @@ cover runtime behavior; none independently certifies engineering applicability.
 - Circular thickness aggregation and internal allowables do not resolve cheek
   load transfer or interaction. The workflow also fails a below-minimum entered
   skew factor even when its design calculation uses the governing minimum.
-  [src/digitalmodel/lifting_lug/workflow.py:L107-L164]
+  [src/digitalmodel/lifting_lug/workflow.py:L130-L212]
 - Study lookup returns a row with validity and qualification statuses, not
   necessarily calculated values. Digest validation detects content edits but
   does not authenticate provenance. Off-grid requests raise KeyError.
@@ -225,7 +238,7 @@ cover runtime behavior; none independently certifies engineering applicability.
   existing summary; study output requires a new or empty directory. Two source
   modules define write_outputs and two define render_report: both definitions
   appear separately in section 2, distinguished by source path.
-  [src/digitalmodel/lifting_lug/workflow.py:L167-L176]
+  [src/digitalmodel/lifting_lug/workflow.py:L290-L299]
   [src/digitalmodel/lifting_lug/welded_study_output.py:L190-L205]
 
 ## 7. Lessons log
@@ -252,7 +265,7 @@ its output module adds CSV and temporary staging. No licensed solver is run by
 these interfaces. No independent program comparison is supplied by this pack.
 [src/digitalmodel/lifting_lug/mechanics.py:L15-L18]
 [src/digitalmodel/lifting_lug/assessment.py:L13-L19]
-[src/digitalmodel/lifting_lug/workflow.py:L21-L30]
+[src/digitalmodel/lifting_lug/workflow.py:L26-L47]
 [src/digitalmodel/orcaflex/installation_analysis.py:L16-L21]
 [src/digitalmodel/lifting_lug/welded_study.py:L8-L16]
 [src/digitalmodel/lifting_lug/welded_study_output.py:L1-L11]

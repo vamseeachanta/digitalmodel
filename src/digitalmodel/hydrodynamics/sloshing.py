@@ -166,6 +166,10 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
     return 1.8 * ks * math.sqrt(diameter)
 
 
+#: Fill fractions accepted by the equivalent-rectangle method.
+OVAL_FILL_LIMITS = (0.02, 0.98)
+
+
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
     """
     Equivalent-rectangle reduction of an elliptical / obround / horizontal-cylinder
@@ -178,8 +182,7 @@ def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: fl
     """
     a = width / 2.0
     b = height / 2.0
-    f = min(max(fill_fraction, 0.02), 0.98)  # clamp: b_s -> 0 at the extremes
-    s = 2.0 * f - 1.0
+    s = 2.0 * fill_fraction - 1.0
     disc = math.sqrt(max(1.0 - s * s, 1e-9))
     b_s = 2.0 * a * disc  # free-surface width
     area_frac = 0.5 + (math.asin(s) + s * disc) / math.pi  # A_L / (pi a b)
@@ -203,11 +206,16 @@ def oval_tank_periods(
     value for a circle at half fill).  Near a full tank the free-surface width
     ``b_s`` collapses and the approximation over-predicts the frequency — those
     high-fill / violent cases are the ones a VOF free-surface CFD run resolves.
+    A fill outside ``OVAL_FILL_LIMITS`` raises ValueError; it used to return the
+    periods of the nearest limit (HY-19).
     """
     if width <= 0 or height <= 0:
         raise ValueError("width and height must be positive")
-    if not 0.0 < fill_fraction < 1.0:
-        raise ValueError("fill_fraction must be in (0, 1)")
+    if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
+        raise ValueError(
+            f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
+            f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
+        )
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
     periods: List[float] = []
     n = 1

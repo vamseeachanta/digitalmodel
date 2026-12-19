@@ -1,0 +1,106 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.0063870699970945445,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 8,
+  "worst_samples": [
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.5
+      },
+      "predicted": 0.862437610512202,
+      "actual": 0.8679814689103131,
+      "rel_error": 0.0063870699970945445,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.7
+      },
+      "predicted": 1.0487618890866894,
+      "actual": 1.051941763039143,
+      "rel_error": 0.003022861211695458,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 0.9
+      },
+      "predicted": 1.207739191773326,
+      "actual": 1.2098731590476872,
+      "rel_error": 0.0017637942113212087,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 13.0,
+        "current_velocity_ms": 1.1
+      },
+      "predicted": 1.348949363188328,
+      "actual": 1.350509993276849,
+      "rel_error": 0.0011555857389357336,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 11.75,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.0244888300646118,
+      "actual": 1.0244888300646116,
+      "rel_error": 2.1673697009564036e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 9.25,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 0.8065124832423538,
+      "actual": 0.8065124832423539,
+      "rel_error": 1.3765726479047426e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 14.25,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.2424651768868695,
+      "actual": 1.2424651768868695,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "actual_span_length_m": 16.75,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.4604415237091273,
+      "actual": 1.4604415237091273,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "actual_span_length_m": [
+        1.3765726479047426e-16,
+        2.1673697009564036e-16,
+        0.0,
+        0.0
+      ],
+      "current_velocity_ms": [
+        0.0063870699970945445,
+        0.003022861211695458,
+        0.0017637942113212087,
+        0.0011555857389357336
+      ]
+    }
+  },
+  "densification_log": []
+}

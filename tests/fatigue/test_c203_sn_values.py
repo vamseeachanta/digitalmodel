@@ -292,7 +292,8 @@ def test_edition_label_unchanged():
 
 
 def test_catalog_count_unchanged():
-    assert get_catalog().total_count == 221
+    # 222 since API RP 2A WJ was added (#4265).
+    assert get_catalog().total_count == 222
 
 
 def _non_dnv_bilinear():
@@ -304,9 +305,10 @@ def _non_dnv_bilinear():
 
 
 def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
-    """70 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
-    NORSOK N-004 14, EN 13445 8, ISO 19902 16), every one with a stated
-    endurance limit, so the switch test below covers each standard."""
+    """71 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
+    NORSOK N-004 14, EN 13445 8, ISO 19902 16, API RP 2A 1), every one with a
+    stated endurance limit except API WJ, which states none and switches at
+    its 1e7-cycle knee (#4265), so the switch test below covers each standard."""
     recs = _non_dnv_bilinear()
     counts = {}
     for r in recs:
@@ -318,14 +320,22 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
         "NORSOK N-004": 14,
         "EN 13445": 8,
         "ISO 19902": 16,
+        "API RP 2A": 1,
     }
-    assert all(r.endurance_limit is not None for r in recs)
+    assert all(
+        r.endurance_limit is not None for r in recs if r.curve_id != "API-RP-2A:WJ:air"
+    )
 
 
 @pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
 def test_non_dnv_bilinear_switch(r):
     """Check both APIs immediately below, at and above the governing switch."""
-    knee_cycles = {"BS7608:C:air": 5e7, "BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
+    # BS 7608:2014 clause 16.4: Nov = 5e7 for B to W1, 1e8 for S1 (#5230).
+    knee_cycles = {
+        **{f"BS7608:{c}:air": 5e7 for c in ("B", "C", "D", "E", "F", "F2", "G", "G2", "W1")},
+        "BS7608:S1:air": 1e8,
+        "API-RP-2A:WJ:air": 1e7,
+    }
     switch = r.endurance_limit
     if r.curve_id in knee_cycles:
         switch = 10 ** ((r.log_a1 - math.log10(knee_cycles[r.curve_id])) / r.m1)

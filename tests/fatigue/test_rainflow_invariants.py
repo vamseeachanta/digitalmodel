@@ -25,8 +25,11 @@ Test map:
 
 from __future__ import annotations
 
+from importlib.metadata import version
+
 import numpy as np
 import pytest
+from packaging.version import Version
 
 from digitalmodel.fatigue.counting_contract import (
     CONTRACT_EXACT,
@@ -274,6 +277,7 @@ def test_12_two_point_signal(key):
 
 
 @pytest.mark.xfail(
+    Version(version("rainflow")) < Version("3.3.0"),  # 3.3.0 returns the half cycle
     strict=True,
     reason=(
         "Divergence found by this gate, not by the issue: rainflow 3.2.0's "
@@ -293,37 +297,9 @@ def test_12b_pypi_rainflow_two_point_signal():
 # ---------------------------------------------------------------------------
 
 
-def _dummy_self(cls):
-    """An uninitialised instance, sufficient because refusal is the first statement."""
-    return cls.__new__(cls)
-
-
 def _damage_calls():
     """(path_key, label, thunk) for every damage entry point on hold."""
     calls = []
-
-    def sigproc_perform():
-        from digitalmodel.solvers.orcaflex.time_trace_processor import (
-            OrcaFlexTimeTraceProcessor,
-        )
-
-        OrcaFlexTimeTraceProcessor._perform_fatigue_analysis(
-            _dummy_self(OrcaFlexTimeTraceProcessor), None
-        )
-
-    def sigproc_single():
-        from digitalmodel.solvers.orcaflex.time_trace_processor import (
-            OrcaFlexTimeTraceProcessor,
-        )
-
-        OrcaFlexTimeTraceProcessor._analyze_single_trace(
-            None, "x", 1.0, {}, None, 25.0, 1.0
-        )
-
-    calls += [
-        ("sigproc_astm", "OrcaFlexTimeTraceProcessor._perform_fatigue_analysis", sigproc_perform),
-        ("sigproc_astm", "OrcaFlexTimeTraceProcessor._analyze_single_trace", sigproc_single),
-    ]
 
     def calm_compute_life():
         from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
@@ -365,7 +341,7 @@ def test_13_held_route_refuses_damage_calculation(path_key, label, thunk):
 def test_13b_holds_and_refusals_match():
     """A path has a stated hold exactly when one of its routes refuses."""
     held = {key for key, path in COUNTING_PATHS.items() if path.damage_hold}
-    assert held == {key for key, _, _ in _damage_calls()} == {"sigproc_astm", "calm_buoy"}
+    assert held == {key for key, _, _ in _damage_calls()} == {"calm_buoy"}
     for key, path in COUNTING_PATHS.items():
         assert bool(path.damage_entry_points) == (key in held)
 

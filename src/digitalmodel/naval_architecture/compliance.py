@@ -65,9 +65,6 @@ def _validate_inputs(name, code, unit=None, **inputs):
                 or any(b <= a for a, b in zip(angles, angles[1:]))):
             return _not_evaluated(
                 name, code, "angles_deg and gz_m require equal lengths and increasing angles")
-        if angles[0] != 0 or angles[-1] < 40:
-            return _not_evaluated(
-                name, code, "angles_deg must start at 0 and cover at least 40 degrees")
     return None
 
 
@@ -78,13 +75,36 @@ def _evaluated(name, code, passed, **values) -> dict:
             "status": "PASS" if passed else "FAIL", **values}
 
 
-def check_imo_intact(angles_deg, gz_m, gm_m) -> dict:
-    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``."""
+def check_imo_intact(angles_deg, gz_m, gm_m, *, downflooding_angle_deg=None,
+                     downflooding_not_limiting=None) -> dict:
+    """Screen the six Part A 2.2 criteria; Part A 2.3 is ``check_imo_weather``.
+
+    Give the downflooding angle, or the reason no opening limits the curve.
+    Without either, a curve that meets the criteria is NOT_EVALUATED.
+    """
     invalid = _validate_inputs(_IMO_INTACT_NAME, "IMO-IS-2008",
                                angles_deg=angles_deg, gz_m=gz_m, gm_m=gm_m)
     if invalid is not None:
         return invalid
-    r = check_imo_intact_stability(angles_deg, gz_m, gm_m)
+    limit = 40.0
+    if downflooding_angle_deg is not None:
+        if not _finite(downflooding_angle_deg) or downflooding_angle_deg <= 0:
+            return _not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008",
+                                  "Invalid downflooding_angle_deg")
+        limit = max(30.0, min(40.0, downflooding_angle_deg))
+    if angles_deg[0] != 0 or angles_deg[-1] < limit:
+        return _not_evaluated(
+            _IMO_INTACT_NAME, "IMO-IS-2008",
+            f"angles_deg must start at 0 and cover at least {limit:g} degrees")
+    try:
+        r = check_imo_intact_stability(
+            angles_deg, gz_m, gm_m, downflooding_angle_deg=downflooding_angle_deg,
+            downflooding_not_limiting=downflooding_not_limiting)
+    except ValueError as exc:
+        return _not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", str(exc))
+    if r["status"] == "not_evaluated":
+        return {**_not_evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["reason"]),
+                "details": r["criteria"]}
     return _evaluated(_IMO_INTACT_NAME, "IMO-IS-2008", r["overall_pass"],
                       details=r["criteria"])
 
@@ -235,7 +255,6 @@ def run_compliance_checks(vessel: dict) -> dict:
     are unchanged and do not establish class or statutory compliance.
     """
     specifications = (
-        (check_imo_intact, ("angles_deg", "gz_m", "gm_m")),
         (check_imo_weather, ("angles_deg", "gz_m", "gm_m", "lwl_m", "beam_m",
                              "draft_m", "displacement_tonnes", "cb",
                              "imo_weather")),
@@ -248,8 +267,15 @@ def run_compliance_checks(vessel: dict) -> dict:
         (check_propeller_immersion, ("draft_m", "prop_diameter_m")),
         (check_max_trim, ("trim_m", "lwl_m")),
     )
-    checks = [function(*(vessel.get(key) for key in keys))
-              for function, keys in specifications]
+    weather = vessel.get("imo_weather")
+    checks = [check_imo_intact(
+        vessel.get("angles_deg"), vessel.get("gz_m"), vessel.get("gm_m"),
+        downflooding_angle_deg=(
+            weather.get("downflooding_angle_deg") if isinstance(weather, dict) else None
+        ),
+    )]
+    checks.extend(function(*(vessel.get(key) for key in keys))
+                  for function, keys in specifications)
 
     passed = sum(c["status"] == "PASS" for c in checks)
     failed = sum(c["status"] == "FAIL" for c in checks)

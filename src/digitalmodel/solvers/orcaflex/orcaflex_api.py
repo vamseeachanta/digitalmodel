@@ -202,7 +202,9 @@ def available() -> bool:
     question does not itself decide which library gets loaded.
     """
     if _MODULE in sys.modules:
-        return True
+        # ``sys.modules[name] = None`` is the standard way to block an import;
+        # ``import OrcFxAPI`` raises ImportError then, so it is not available.
+        return sys.modules[_MODULE] is not None
     try:
         return importlib.util.find_spec(_MODULE) is not None
     except (ImportError, ValueError):  # pragma: no cover -- broken sys.path entry
@@ -313,6 +315,31 @@ def _dll_version(binding) -> Optional[str]:
     return None
 
 
+def _configure_unpinned() -> None:
+    """Record the binding with no version requested.
+
+    When nothing has configured the gate and ``OrcFxAPI`` is already loaded --
+    a calling script ran ``import OrcFxAPI`` itself, for instance -- no
+    selection was requested, so none can have been defeated. The loaded library
+    is recorded as-is, with ``imported_before_gate`` naming the earlier
+    importers, instead of raising. An explicit :func:`configure` call still
+    raises in that state, because there a selection *was* requested.
+    """
+    global _record
+
+    if _MODULE not in sys.modules or sys.modules[_MODULE] is None:
+        configure(None)
+        return
+    binding = sys.modules[_MODULE]
+    _record = {
+        "requested": None,
+        "resolved_lib_path": _current_lib_path(),
+        "resolved_version": _dll_version(binding),
+        "imported_before_gate": _earlier_importers()
+        or ["an importer that did not keep the name bound"],
+    }
+
+
 def api():
     """Return the ``OrcFxAPI`` module, configuring the gate first if needed.
 
@@ -321,7 +348,7 @@ def api():
     """
     with _lock:
         if _record is None:
-            configure(None)
+            _configure_unpinned()
         return importlib.import_module(_MODULE)
 
 
@@ -334,7 +361,7 @@ def record() -> Dict[str, Any]:
     """
     with _lock:
         if _record is None:
-            configure(None)
+            _configure_unpinned()
         return dict(_record or {})
 
 

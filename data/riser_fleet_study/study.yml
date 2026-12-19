@@ -139,6 +139,7 @@ production:
     kinematic_viscosity_m2_s: {value: 1.19e-6, status: assumed}
     exposure_fraction: {value: 0.05, status: assumed}
     max_modes: 2000
+    sn_curve: {curve: F1, environment: seawater_cp, status: assumed, source: the selection viv_screening used by default before it became a required input}
 
 completion_workover:
   depths_m: [500, 1000, 2000]

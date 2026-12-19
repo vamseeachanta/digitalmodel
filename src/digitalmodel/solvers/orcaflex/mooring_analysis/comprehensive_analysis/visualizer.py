@@ -1,57 +1,37 @@
 """Visualization module for mooring analysis."""
 
-import matplotlib.pyplot as plt
-import numpy as np
 from typing import Optional
-import logging
-
-logger = logging.getLogger(__name__)
 
 
 class Visualizer:
-    """Creates visualizations for mooring analysis results."""
-    
+    """Plots for mooring analysis results (not implemented).
+
+    The plot methods drew empty, titled axes and saved them, whatever data they
+    were given, so a blank picture read as an analysis that found nothing
+    (#1630). They refuse, and write no file, until the plots are implemented.
+    """
+
+    _NOT_IMPLEMENTED = (
+        "Visualizer.{} is not implemented and writes no figure; see issue #1630."
+    )
+
     def __init__(self, dpi: int = 150):
         """Initialize visualizer.
-        
+
         Args:
             dpi: DPI for saved figures
         """
         self.dpi = dpi
-    
+
     def plot_pretension_convergence(self, metrics, save_path: Optional[str] = None):
-        """Create pretension convergence plot."""
-        # Placeholder implementation
-        fig, ax = plt.subplots(figsize=(10, 6))
-        ax.set_title("Pretension Convergence")
-        ax.set_xlabel("Mooring Line")
-        ax.set_ylabel("Convergence (%)")
-        
-        if save_path:
-            fig.savefig(save_path, dpi=self.dpi)
-        
-        return fig
-    
+        """Plot pretension convergence (raises NotImplementedError)."""
+        raise NotImplementedError(
+            self._NOT_IMPLEMENTED.format("plot_pretension_convergence"))
+
     def plot_stiffness_matrix(self, matrix, save_path: Optional[str] = None):
-        """Create stiffness matrix visualization."""
-        # Placeholder implementation
-        fig, ax = plt.subplots(figsize=(8, 8))
-        ax.set_title("Stiffness Matrix")
-        
-        if save_path:
-            fig.savefig(save_path, dpi=self.dpi)
-        
-        return fig
-    
+        """Plot a stiffness matrix (raises NotImplementedError)."""
+        raise NotImplementedError(self._NOT_IMPLEMENTED.format("plot_stiffness_matrix"))
+
     def plot_fender_utilization(self, metrics, save_path: Optional[str] = None):
-        """Create fender utilization chart."""
-        # Placeholder implementation
-        fig, ax = plt.subplots(figsize=(10, 6))
-        ax.set_title("Fender Utilization")
-        ax.set_xlabel("Fender ID")
-        ax.set_ylabel("Utilization (%)")
-        
-        if save_path:
-            fig.savefig(save_path, dpi=self.dpi)
-        
-        return fig
+        """Plot fender utilization (raises NotImplementedError)."""
+        raise NotImplementedError(self._NOT_IMPLEMENTED.format("plot_fender_utilization"))

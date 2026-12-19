@@ -189,7 +189,7 @@ body {
     <h1>Deepwater Mudmat Installation Analysis</h1>
     <div class="subtitle">180 parametric cases: 2 vessels x 6 depths x 3 mudmats x 5 sea states</div>
     <div class="case-badge">180 parametric cases analysed overnight</div>
-    <div class="meta">Generated 2026-11-27 09:37 UTC · demo_03</div>
+    <div class="meta">Generated 2026-12-19 15:17 UTC · demo_03</div>
 </div>
 
 <div class="report-body">
@@ -199,10 +199,10 @@ body {
             
     <p>This analysis screens deepwater mudmat installations across a parametric matrix of
     vessels, water depths, structure sizes, and sea states. Each case evaluates five
-    installation phases per DNV-RP-H103 and DNV-ST-N001 methodology.</p>
+    installation phases per DNV-RP-H103 and DNVGL-ST-N001 methodology.</p>
 
     <h3>Phase 1: Lift-off</h3>
-    <p>Hook load = mass<sub>air</sub> &times; g &times; DAF<sub>lift</sub> (1.1).
+    <p>Hook load = mass<sub>air</sub> &times; g &times; DAF<sub>lift</sub> (1.25 to 1.35 (DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air)).
     Checked against crane SWL at the 40 m overboard operating radius
     (a derated radius, not the most favourable maximum-capacity radius), via interpolation
     of the crane capacity curve.</p>
@@ -243,7 +243,7 @@ body {
         <li><strong>NO-GO:</strong> Any phase fails (utilisation &gt; 1.00)</li>
     </ul>
     
-            <h3>Applicable Codes & Standards</h3><ul><li>DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations</li><li>DNV-ST-N001 (2021) — Marine Operations and Marine Warranty</li><li>DNV-RP-C205 (2010) — Environmental Conditions and Environmental Loads</li></ul>
+            <h3>Applicable Codes & Standards</h3><ul><li>DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations</li><li>DNVGL-ST-N001 (2016) — Marine Operations and Marine Warranty</li><li>DNV-RP-C205 (2010) — Environmental Conditions and Environmental Loads</li></ul>
         </div>
         
 
@@ -558,7 +558,7 @@ body {
 
         <div class="section">
             <h2>Assumptions & Limitations</h2>
-            <ul><li>Crane SWL evaluated at the 40 m overboard operating radius (a derated radius, not the most favourable maximum-capacity position)</li><li>DAF lift-off = 1.1, DAF splash zone = 1.3 per DNV-ST-N001</li><li>Tp = 4 * sqrt(Hs) is a screening simplification, not a measured or scatter-derived period</li><li>Slamming coefficient Cs = 5.0 for flat-bottom structures per DNV-RP-H103 Table 4-1</li><li>Added mass coefficient Ca = 1.0, drag coefficient Cd = 2.0 for flat plate geometry</li><li>Wire rope MBL safety factor = 0.85 (max tension / MBL)</li><li>Landing checks a derived undrained bearing capacity q_ult = su * Nc * sc * dc (Brinch Hansen, phi=0; su = 10 kPa soft clay, Nc = 5.14), with q_allow = q_ult / FS (FS = 2); utilisation = applied / q_allow (#264)</li><li>Landing capacity assumes uniform su and is a surface-footing q_ult with a depth factor; a skirted/embedded mudmat's reverse-end-bearing / suction is not modelled (screening scope)</li><li>Vessel heave at crane tip uses simplified single-frequency RAO peak</li><li>No current loads or wind loads on structure during lowering</li><li>Rigging weight excluded from hook load calculations</li><li>Seabed assumed flat — no slope corrections for landing</li><li>Seawater density = 1025 kg/m3 throughout water column</li></ul>
+            <ul><li>Crane SWL evaluated at the 40 m overboard operating radius (a derated radius, not the most favourable maximum-capacity position)</li><li>DAF lift-off = 1.25 to 1.35 (DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air), DAF splash zone = 1.3 (project value)</li><li>Tp = 4 * sqrt(Hs) is a screening simplification, not a measured or scatter-derived period</li><li>Slamming coefficient Cs = 5.0 for flat-bottom structures per DNV-RP-H103 Table 4-1</li><li>Added mass coefficient Ca = 1.0, drag coefficient Cd = 2.0 for flat plate geometry</li><li>Wire rope MBL safety factor = 0.85 (max tension / MBL)</li><li>Landing checks a derived undrained bearing capacity q_ult = su * Nc * sc * dc (Brinch Hansen, phi=0; su = 10 kPa soft clay, Nc = 5.14), with q_allow = q_ult / FS (FS = 2); utilisation = applied / q_allow (#264)</li><li>Landing capacity assumes uniform su and is a surface-footing q_ult with a depth factor; a skirted/embedded mudmat's reverse-end-bearing / suction is not modelled (screening scope)</li><li>Vessel heave at crane tip uses simplified single-frequency RAO peak</li><li>No current loads or wind loads on structure during lowering</li><li>Rigging weight excluded from hook load calculations</li><li>Seabed assumed flat — no slope corrections for landing</li><li>Seawater density = 1025 kg/m3 throughout water column</li></ul>
         </div>
         
     
@@ -600,7 +600,7 @@ body {
         parametric analysis. All outputs require review by a qualified engineer
         before use in design or operational decisions.
     </p>
-    <p><strong>References:</strong> DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations · DNV-ST-N001 (2021) — Marine Operations and Marine Warranty · DNV-RP-C205 (2010) — Environmental Conditions and Environmental Loads</p>
+    <p><strong>References:</strong> DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations · DNVGL-ST-N001 (2016) — Marine Operations and Marine Warranty · DNV-RP-C205 (2010) — Environmental Conditions and Environmental Loads</p>
     <p>© 2026 digitalmodel · aceengineer.com</p>
 </div>
 

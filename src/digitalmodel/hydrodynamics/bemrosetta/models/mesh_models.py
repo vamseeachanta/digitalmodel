@@ -116,7 +116,7 @@ class PanelMesh:
             # Cross product of two edges
             edge1 = v1 - v0
             edge2 = v2 - v0
-            normal = np.cross(edge1, edge2)
+            normal = _cross3(edge1, edge2)
 
             # Normalize
             norm = np.linalg.norm(normal)
@@ -146,13 +146,13 @@ class PanelMesh:
             # Area of triangle formed by first three vertices
             edge1 = v1 - v0
             edge2 = v2 - v0
-            area = 0.5 * np.linalg.norm(np.cross(edge1, edge2))
+            area = 0.5 * np.linalg.norm(_cross3(edge1, edge2))
 
             # If quad (4 valid vertices), add second triangle
             if len(valid_indices) == 4:
                 v3 = self.vertices[valid_indices[3]]
                 edge3 = v3 - v0
-                area += 0.5 * np.linalg.norm(np.cross(edge2, edge3))
+                area += 0.5 * np.linalg.norm(_cross3(edge2, edge3))
 
             areas.append(area)
 
@@ -279,3 +279,12 @@ class MeshQualityReport:
             "errors": self.errors,
             "warnings": self.warnings,
         }
+
+
+def _cross3(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
+    """np.cross of two 3-vectors: same operations in the same order, far less overhead."""
+    if a.dtype != np.float64 or b.dtype != np.float64:
+        return np.cross(a, b)
+    ax, ay, az = a.tolist()
+    bx, by, bz = b.tolist()
+    return np.array([ay*bz - az*by, az*bx - ax*bz, ax*by - ay*bx])

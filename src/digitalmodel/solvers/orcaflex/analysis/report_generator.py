@@ -4,11 +4,54 @@ Report Generator for Mooring Analysis
 Generates comprehensive markdown reports from analysis results.
 """
 
-import numpy as np
+import math
+import re
+
 import pandas as pd
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Optional, Union, List
+
+NOT_EVALUATED = "not evaluated"
+
+
+def configuration_label(name) -> str:
+    """'PB' or 'SB' when the name holds that side as a token, else the name.
+
+    The report used to call every configuration without "pb" in it "SB" (#4958).
+    """
+    sides = {s.upper() for s in re.findall(r"(?<![a-z])(pb|sb)(?![a-z])", str(name).lower())}
+    return sides.pop() if len(sides) == 1 else str(name)
+
+
+def _number(value) -> Optional[float]:
+    """The value as a finite float, or None."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _text(value, spec: str = ".1f", unit: str = "") -> str:
+    """A formatted value, or "not evaluated" when there is none."""
+    number = _number(value)
+    return NOT_EVALUATED if number is None else f"{number:{spec}}{unit}"
+
+
+def _ratio(numerator, denominator) -> Optional[float]:
+    top, bottom = _number(numerator), _number(denominator)
+    return None if top is None or not bottom else top / bottom
+
+
+def _resultant(row) -> Optional[float]:
+    parts = [_number(row.get(f"total_force_{axis}")) for axis in "xyz"]
+    return None if None in parts else math.sqrt(sum(p * p for p in parts))
+
+
+def _numeric(df: pd.DataFrame, columns: List[str]) -> pd.DataFrame:
+    """The named columns as numbers; a column that is absent is all missing."""
+    return df.reindex(columns=columns).apply(pd.to_numeric, errors="coerce")
 
 
 class ReportGenerator:
@@ -88,10 +131,10 @@ class ReportGenerator:
         self.report.append("|--------------|------------|------------|------------|-------------|------------|-------------|")
         
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            self.report.append(f"| {config} | {row['K_xx_total']:.1f} | {row['K_yy_total']:.1f} | "
-                             f"{row['K_zz_total']:.1f} | {row['T_surge']:.1f} | "
-                             f"{row['T_sway']:.1f} | {row['T_heave']:.1f} |")
+            config = configuration_label(row['configuration'])
+            self.report.append(f"| {config} | {_text(row['K_xx_total'])} | {_text(row['K_yy_total'])} | "
+                             f"{_text(row['K_zz_total'])} | {_text(row['T_surge'])} | "
+                             f"{_text(row['T_sway'])} | {_text(row['T_heave'])} |")
         
         # Key findings
         self._add_stiffness_findings(df)
@@ -103,30 +146,32 @@ class ReportGenerator:
         """Add stiffness key findings."""
         self.report.append("\n### 1.2 Key Findings\n")
         
-        if len(df) == 2:
-            pb_data = df[df['configuration'].str.contains('pb', case=False)].iloc[0]
-            sb_data = df[df['configuration'].str.contains('sb', case=False)].iloc[0]
-            
-            kxx_diff = ((pb_data['K_xx_total'] - sb_data['K_xx_total']) / sb_data['K_xx_total']) * 100
-            kyy_diff = ((pb_data['K_yy_total'] - sb_data['K_yy_total']) / sb_data['K_yy_total']) * 100
-            kzz_diff = ((pb_data['K_zz_total'] - sb_data['K_zz_total']) / sb_data['K_zz_total']) * 100
-            
-            self.report.append(f"- **Surge Stiffness Difference:** PB is {kxx_diff:+.1f}% compared to SB")
-            self.report.append(f"- **Sway Stiffness Difference:** PB is {kyy_diff:+.1f}% compared to SB")
-            self.report.append(f"- **Heave Stiffness Difference:** PB is {kzz_diff:+.1f}% compared to SB")
-            
-            self.report.append(f"\n- **Natural Period - Surge:** PB = {pb_data['T_surge']:.1f}s, SB = {sb_data['T_surge']:.1f}s")
-            self.report.append(f"- **Natural Period - Sway:** PB = {pb_data['T_sway']:.1f}s, SB = {sb_data['T_sway']:.1f}s")
-            self.report.append(f"- **Natural Period - Heave:** PB = {pb_data['T_heave']:.1f}s, SB = {sb_data['T_heave']:.1f}s")
+        labels = df['configuration'].map(configuration_label)
+        pb, sb = df[labels == 'PB'], df[labels == 'SB']
+        if len(pb) == 1 and len(sb) == 1:
+            pb_data, sb_data = pb.iloc[0], sb.iloc[0]
+            for name, column in (('Surge', 'K_xx_total'), ('Sway', 'K_yy_total'), ('Heave', 'K_zz_total')):
+                ratio = _ratio(pb_data[column], sb_data[column])
+                difference = None if ratio is None else (ratio - 1) * 100
+                self.report.append(f"- **{name} Stiffness Difference:** "
+                                   + (NOT_EVALUATED if difference is None
+                                      else f"PB is {difference:+.1f}% compared to SB"))
+            self.report.append("")
+            for name, column in (('Surge', 'T_surge'), ('Sway', 'T_sway'), ('Heave', 'T_heave')):
+                self.report.append(f"- **Natural Period - {name}:** PB = {_text(pb_data[column], unit='s')}, "
+                                   f"SB = {_text(sb_data[column], unit='s')}")
+        else:
+            self.report.append(f"- PB to SB comparison {NOT_EVALUATED}: it needs one PB and one SB configuration")
         
         # General characteristics
         self.report.append("\n### 1.3 Stiffness Characteristics\n")
-        avg_kxx = df['K_xx_total'].mean()
-        avg_kyy = df['K_yy_total'].mean()
-        avg_kzz = df['K_zz_total'].mean()
+        avg_kxx, avg_kyy, avg_kzz = _numeric(
+            df, ['K_xx_total', 'K_yy_total', 'K_zz_total']).mean()
         
-        self.report.append(f"- **Average System Stiffness:** Kxx = {avg_kxx:.1f} kN/m, Kyy = {avg_kyy:.1f} kN/m, Kzz = {avg_kzz:.1f} kN/m")
-        self.report.append(f"- **Stiffness Ratios:** Kyy/Kxx = {avg_kyy/avg_kxx:.2f}, Kzz/Kxx = {avg_kzz/avg_kxx:.2f}")
+        self.report.append(f"- **Average System Stiffness:** Kxx = {_text(avg_kxx, unit=' kN/m')}, "
+                           f"Kyy = {_text(avg_kyy, unit=' kN/m')}, Kzz = {_text(avg_kzz, unit=' kN/m')}")
+        self.report.append(f"- **Stiffness Ratios:** Kyy/Kxx = {_text(_ratio(avg_kyy, avg_kxx), '.2f')}, "
+                           f"Kzz/Kxx = {_text(_ratio(avg_kzz, avg_kxx), '.2f')}")
     
     def _add_coupling_analysis(self, df: pd.DataFrame):
         """Add cross-coupling analysis."""
@@ -135,9 +180,9 @@ class ReportGenerator:
         self.report.append("|--------------|------------|------------|------------|")
         
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            self.report.append(f"| {config} | {row['K_xy_coupling']:.1f} | "
-                             f"{row['K_xz_coupling']:.1f} | {row['K_yz_coupling']:.1f} |")
+            config = configuration_label(row['configuration'])
+            self.report.append(f"| {config} | {_text(row['K_xy_coupling'])} | "
+                             f"{_text(row['K_xz_coupling'])} | {_text(row['K_yz_coupling'])} |")
     
     def _add_pretension_analysis(self):
         """Add pretension analysis section."""
@@ -153,11 +198,11 @@ class ReportGenerator:
         self.report.append("|--------------|-----------------|-----------------|----------|----------|------------------|")
         
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            conv_rate = (row['converged_lines'] / row['num_lines'] * 100) if row['converged_lines'] else 0
-            self.report.append(f"| {config} | {row['avg_target_tension']:.1f} | "
-                             f"{row['avg_current_tension']:.1f} | {row['max_tension']:.1f} | "
-                             f"{row['min_tension']:.1f} | {conv_rate:.1f}% |")
+            config = configuration_label(row['configuration'])
+            conv_rate = _ratio(row['converged_lines'], row['num_lines'])
+            self.report.append(f"| {config} | {_text(row['avg_target_tension'])} | "
+                             f"{_text(row['avg_current_tension'])} | {_text(row['max_tension'])} | "
+                             f"{_text(row['min_tension'])} | {_text(conv_rate, '.1%')} |")
         
         # Force balance
         self._add_force_balance(df)
@@ -173,21 +218,22 @@ class ReportGenerator:
             self.report.append("|--------------|---------------|---------------|---------------|----------------|")
             
             for _, row in df.iterrows():
-                config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-                resultant = np.sqrt(row['total_force_x']**2 + row['total_force_y']**2 + row['total_force_z']**2)
-                self.report.append(f"| {config} | {row['total_force_x']:.1f} | {row['total_force_y']:.1f} | "
-                                 f"{row['total_force_z']:.1f} | {resultant:.1f} |")
+                config = configuration_label(row['configuration'])
+                resultant = _resultant(row)
+                self.report.append(f"| {config} | {_text(row['total_force_x'])} | {_text(row['total_force_y'])} | "
+                                 f"{_text(row['total_force_z'])} | {_text(resultant)} |")
     
     def _add_tension_distribution(self, df: pd.DataFrame):
         """Add tension distribution analysis."""
         self.report.append("\n### 2.3 Tension Distribution\n")
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            tension_range = row['max_tension'] - row['min_tension']
+            config = configuration_label(row['configuration'])
+            high, low = _number(row['max_tension']), _number(row['min_tension'])
+            tension_range = None if high is None or low is None else high - low
             self.report.append(f"- **{config} Configuration:**")
-            self.report.append(f"  - Tension Range: {tension_range:.1f} kN ({row['min_tension']:.1f} - {row['max_tension']:.1f} kN)")
-            self.report.append(f"  - Average Deviation from Target: {row['avg_tension_diff_percent']:.1f}%")
-            self.report.append(f"  - Maximum Deviation: {row['max_tension_diff_percent']:.1f}%")
+            self.report.append(f"  - Tension Range: {_text(tension_range, unit=' kN')} ({_text(row['min_tension'])} - {_text(row['max_tension'], unit=' kN')})")
+            self.report.append(f"  - Average Deviation from Target: {_text(row['avg_tension_diff_percent'], unit='%')}")
+            self.report.append(f"  - Maximum Deviation: {_text(row['max_tension_diff_percent'], unit='%')}")
     
     def _add_line_group_analysis(self):
         """Add line group analysis section."""
@@ -197,6 +243,8 @@ class ReportGenerator:
         self.report.append("\n## 3. Line Group Analysis\n")
         df = self.analysis_results['line_stiffness']
         
+        values = ['k_axial', 'force_magnitude', 'k_x', 'k_y']
+        df = df.assign(**_numeric(df, values))
         group_stats = df.groupby(['configuration', 'line_group']).agg({
             'k_axial': 'mean',
             'force_magnitude': 'mean',
@@ -207,7 +255,7 @@ class ReportGenerator:
         self.report.append("### 3.1 Average Properties by Line Group\n")
         
         for config in df['configuration'].unique():
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             self.report.append(f"\n**{config_label} Configuration:**\n")
             self.report.append("| Line Group | Avg Axial Stiffness (kN/m) | Avg Force (kN) | Avg Kx (kN/m) | Avg Ky (kN/m) |")
             self.report.append("|------------|---------------------------|----------------|---------------|---------------|")
@@ -215,8 +263,8 @@ class ReportGenerator:
             config_data = group_stats.loc[config]
             for group in config_data.index:
                 row = config_data.loc[group]
-                self.report.append(f"| {group} | {row['k_axial']:.1f} | {row['force_magnitude']:.1f} | "
-                                 f"{row['k_x']:.1f} | {row['k_y']:.1f} |")
+                self.report.append(f"| {group} | {_text(row['k_axial'])} | {_text(row['force_magnitude'])} | "
+                                 f"{_text(row['k_x'])} | {_text(row['k_y'])} |")
     
     def _add_fender_analysis(self):
         """Add fender force analysis section."""
@@ -233,11 +281,11 @@ class ReportGenerator:
         self.report.append("|--------------|------------------|----------------|----------------|-------------------|")
         
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            total_force = f"{row['total_compression_force']:.1f}" if row['total_compression_force'] is not None else "N/A"
-            max_force = f"{row['max_fender_force']:.1f}" if row['max_fender_force'] is not None else "N/A"
-            avg_force = f"{row['avg_fender_force']:.1f}" if row['avg_fender_force'] is not None else "N/A"
-            max_comp = f"{row['max_compression']:.3f}" if row['max_compression'] is not None else "N/A"
+            config = configuration_label(row['configuration'])
+            total_force = _text(row['total_compression_force'])
+            max_force = _text(row['max_fender_force'])
+            avg_force = _text(row['avg_fender_force'])
+            max_comp = _text(row['max_compression'], '.3f')
             self.report.append(f"| {config} | {total_force} | {max_force} | {avg_force} | {max_comp} |")
     
     def _add_conclusions(self):
@@ -256,23 +304,27 @@ class ReportGenerator:
         if 'stiffness' in self.analysis_results and len(self.analysis_results['stiffness']) > 0:
             df = self.analysis_results['stiffness']
             
-            best_surge = df.loc[df['T_surge'].idxmax()]
-            best_sway = df.loc[df['T_sway'].idxmax()]
+            periods = _numeric(df, ['T_surge', 'T_sway'])
+            for name, column in (('Surge', 'T_surge'), ('Sway', 'T_sway')):
+                if periods[column].notna().any():
+                    row = df.loc[periods[column].idxmax()]
+                    self.report.append(f"- **Longest {name} Natural Period:** {configuration_label(row['configuration'])} "
+                                       f"configuration with T = {_text(row[column])}s")
+                else:
+                    self.report.append(f"- **Longest {name} Natural Period:** {NOT_EVALUATED}, no {column} in the results")
             
-            self.report.append(f"- **Optimal Surge Response:** {'PB' if 'pb' in best_surge['configuration'].lower() else 'SB'} "
-                             f"configuration with T = {best_surge['T_surge']:.1f}s")
-            self.report.append(f"- **Optimal Sway Response:** {'PB' if 'pb' in best_sway['configuration'].lower() else 'SB'} "
-                             f"configuration with T = {best_sway['T_sway']:.1f}s")
-            
-            # Check coupling
-            max_coupling = df[['K_xy_coupling', 'K_xz_coupling', 'K_yz_coupling']].abs().max().max()
-            avg_main_stiffness = df[['K_xx_total', 'K_yy_total', 'K_zz_total']].mean().mean()
-            coupling_ratio = max_coupling / avg_main_stiffness
-            
-            if coupling_ratio > 0.2:
-                self.report.append(f"\n⚠️ **Warning:** Significant cross-coupling detected (max {coupling_ratio:.1%} of main stiffness)")
+            # Largest coupling term as a share of the mean main stiffness. The
+            # report states the ratio; no limit for it is established here.
+            coupling = _numeric(df, ['K_xy_coupling', 'K_xz_coupling', 'K_yz_coupling'])
+            main = _numeric(df, ['K_xx_total', 'K_yy_total', 'K_zz_total'])
+            ratio = None
+            if coupling.notna().all(axis=None) and main.notna().all(axis=None):
+                ratio = _ratio(coupling.abs().max().max(), main.mean().mean())
+            if ratio is None:
+                self.report.append(f"\n- **Cross-coupling:** {NOT_EVALUATED}, stiffness or coupling terms are missing")
             else:
-                self.report.append(f"\n✓ **Cross-coupling is within acceptable limits** ({coupling_ratio:.1%} of main stiffness)")
+                self.report.append(f"\n- **Cross-coupling:** largest term is {ratio:.1%} of the mean main stiffness "
+                                   "(no acceptance limit established)")
     
     def _add_pretension_performance(self):
         """Add pretension performance analysis."""
@@ -283,55 +335,68 @@ class ReportGenerator:
         df = self.analysis_results['pretension']
         
         for _, row in df.iterrows():
-            config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-            conv_rate = (row['converged_lines'] / row['num_lines'] * 100) if row['converged_lines'] else 0
+            config = configuration_label(row['configuration'])
+            conv_rate = _ratio(row['converged_lines'], row['num_lines'])
             
-            if conv_rate > 90:
-                self.report.append(f"- ✓ **{config}:** Good convergence ({conv_rate:.1f}% of lines within tolerance)")
+            if conv_rate is None:
+                self.report.append(f"- **{config}:** convergence {NOT_EVALUATED}, no tension differences in the results")
             else:
-                self.report.append(f"- ⚠️ **{config}:** Poor convergence ({conv_rate:.1f}% of lines within tolerance)")
+                self.report.append(f"- **{config}:** {conv_rate:.1%} of lines within 10% of the target tension")
             
-            # Check force imbalance
-            if all(col in row.index for col in ['total_force_x', 'total_force_y', 'total_force_z']):
-                total_force = np.sqrt(row['total_force_x']**2 + row['total_force_y']**2 + row['total_force_z']**2)
-                if total_force < 50:  # Threshold
-                    self.report.append(f"  - ✓ Force balance acceptable (resultant = {total_force:.1f} kN)")
-                else:
-                    self.report.append(f"  - ⚠️ Significant force imbalance (resultant = {total_force:.1f} kN)")
+            total_force = _resultant(row)
+            if total_force is None:
+                self.report.append(f"  - Force balance {NOT_EVALUATED}, force components are missing")
+            else:
+                self.report.append(f"  - Force imbalance: resultant = {total_force:.1f} kN "
+                                   "(no acceptance limit established)")
     
     def _add_recommendations(self):
         """Add recommendations based on analysis."""
         self.report.append("\n### 5.3 Recommendations\n")
         
         recommendations = []
+        checked = []
+        unchecked = []
         
-        # Check natural periods
-        if 'stiffness' in self.analysis_results:
-            df = self.analysis_results['stiffness']
-            min_period = df[['T_surge', 'T_sway', 'T_heave']].min().min()
-            max_period = df[['T_surge', 'T_sway', 'T_heave']].max().max()
-            
+        # Screening levels of this report, not limits from a standard
+        stiffness = self.analysis_results.get('stiffness')
+        periods = None if stiffness is None else _numeric(
+            stiffness, ['T_surge', 'T_sway', 'T_heave'])
+        if periods is None or periods.empty or periods.isna().any(axis=None):
+            unchecked.append("natural periods")
+        else:
+            checked.append("natural periods")
+        if periods is not None and periods.notna().any(axis=None):
+            min_period, max_period = periods.min().min(), periods.max().max()
             if min_period < 20:
                 recommendations.append(f"- Consider reducing mooring stiffness to increase natural periods (current min: {min_period:.1f}s)")
             if max_period > 100:
                 recommendations.append(f"- Consider increasing mooring stiffness to reduce excessive natural periods (current max: {max_period:.1f}s)")
         
-        # Check pretension distribution
-        if 'pretension' in self.analysis_results:
-            df = self.analysis_results['pretension']
-            for _, row in df.iterrows():
-                config = 'PB' if 'pb' in row['configuration'].lower() else 'SB'
-                tension_range = row['max_tension'] - row['min_tension']
-                avg_tension = row['avg_current_tension']
-                
-                if avg_tension > 0 and tension_range / avg_tension > 0.5:
-                    recommendations.append(f"- **{config}:** Review line arrangement to improve tension distribution "
-                                         f"(current range: {tension_range/avg_tension:.1%} of average)")
-        
-        if recommendations:
-            self.report.extend(recommendations)
+        pretension = self.analysis_results.get('pretension')
+        if pretension is None or pretension.empty:
+            unchecked.append("tension distribution")
         else:
-            self.report.append("- All parameters are within acceptable ranges")
+            for _, row in pretension.iterrows():
+                config = configuration_label(row['configuration'])
+                high, low = _number(row.get('max_tension')), _number(row.get('min_tension'))
+                share = None if high is None or low is None else _ratio(
+                    high - low, row.get('avg_current_tension'))
+                if share is None or share < 0:
+                    unchecked.append(f"tension distribution of {config}")
+                    continue
+                checked.append(f"tension distribution of {config}")
+                if share > 0.5:
+                    recommendations.append(f"- **{config}:** Review line arrangement to improve tension distribution "
+                                         f"(current range: {share:.1%} of average)")
+        
+        self.report.extend(recommendations)
+        if checked and not recommendations:
+            self.report.append(f"- No recommendation from the checks made: {', '.join(checked)}")
+        if unchecked:
+            self.report.append(f"- Not evaluated, no data: {', '.join(unchecked)}")
+        self.report.append("- The screening levels used here (periods of 20 s and 100 s, tension range of 50% of the "
+                           "average) are not limits from a standard")
     
     def _add_next_steps(self):
         """Add next steps section."""

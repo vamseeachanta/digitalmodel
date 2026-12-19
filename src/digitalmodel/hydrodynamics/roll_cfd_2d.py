@@ -1324,24 +1324,30 @@ def read_moment_dat(path: Path | str) -> dict[str, np.ndarray]:
     v2312 writes ``# Time total_x total_y total_z pressure_x ... viscous_z``
     (``#`` comment header, whitespace-separated values, optional porous
     columns). Older files with parenthesised vectors are accepted too.
-    Duplicate times from a restart keep the last value.
+    Duplicate times from a restart keep the last value. A data row that does not
+    parse, has fewer than 10 columns or holds a nonfinite value raises
+    ForcedRollDataError with its line number, because dropping it would leave a
+    time gap in the damping fit (HY-18).
     """
     rows = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
         vals = s.replace("(", " ").replace(")", " ").split()
         try:
-            rows.append([float(v) for v in vals])
-        except ValueError:
-            continue
+            row = [float(v) for v in vals]
+        except ValueError as exc:
+            raise ForcedRollDataError(f"{path}, line {number}: {exc}") from exc
+        if len(row) < 10:
+            raise ForcedRollDataError(
+                f"{path}, line {number}: expected at least 10 columns, found {len(row)}")
+        if not np.isfinite(row).all():
+            raise ForcedRollDataError(f"{path}, line {number}: nonfinite value")
+        rows.append(row[:10])
     if not rows:
         raise ForcedRollDataError(f"no data rows in {path}")
-    width = min(len(r) for r in rows)
-    if width < 10:
-        raise ForcedRollDataError(f"{path}: expected at least 10 columns, found {width}")
-    a = np.array([r[:10] for r in rows])
+    a = np.array(rows)
     # keep the last occurrence of each time, sorted
     _, idx = np.unique(a[::-1, 0], return_index=True)
     a = a[::-1][idx]

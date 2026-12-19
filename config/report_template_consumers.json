@@ -21,17 +21,17 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_01_freespan_report.html",
-      "sha256": "adba8265285d9ef9cd030e777878d2922da0e6dccaf7d6fb0a6d0030fe5a2353",
+      "sha256": "a5e8d586f1acad26b7998aa518cbf335c06ab673bdfcdd6f3af63b5ce7c10a2b",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_02_wall_thickness_report.html",
-      "sha256": "244468af7b08952967e016dfd4832570b9bab777cfc4068f5ed0b81d2132596c",
+      "sha256": "2bca80ec7cfba91dfeae02f9f2765654853dd61575a4e954da673dd54d7e8926",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_03_mudmat_installation_report.html",
-      "sha256": "07be8baefbf495a17f4b75f4c30f603c38fe5139cba56842cda9c4e1104d1198",
+      "sha256": "ee2d55e296723ca5ae4a36fb4845bcf9ba81beaa294c4918f49fdabade27f6bb",
       "page_classification": "not_classified_as_manual"
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_05_jumper_installation_report.html",
-      "sha256": "7bbcc9eae946234fd27fea548f0ab606d529ca560ccb8b74a939bccb142c34ab",
+      "sha256": "908536be4c3c57703579cba6b392bc3757c32facd533ef75b3472a2008286920",
       "page_classification": "not_classified_as_manual"
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       "path": "examples/demos/structural/output/ship_panel_buckling_report.html",
-      "sha256": "80fcc21b354dec320564dc04b467fe94cbea60e27e86bce2966d7ca70a4407ac",
+      "sha256": "fcf88ff8092d195827b27e82d0d5852542968ad0064c0301e8f35cd48af51467",
       "page_classification": "not_classified_as_manual"
     },
     {

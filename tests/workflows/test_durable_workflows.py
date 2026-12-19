@@ -298,20 +298,20 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
                 handler.close()
         with pytest.raises(CitationResolutionError) as exc_info:
             engine(inputfile=str(input_path))
-        assert exc_info.value.code_id == "DNV-RP-0360"
+        assert exc_info.value.code_id == "DNV-ST-0359"
         assert exc_info.value.reason == "page_missing"
 
-        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
         page.parent.mkdir(parents=True)
         page.write_text(
-            "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+            "---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n",
             encoding="utf-8",
             newline="\n",
         )
         cfg = engine(inputfile=str(input_path))
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
-        assert citations[0]["code_id"] == "DNV-RP-0360"
+        assert citations[0]["code_id"] == "DNV-ST-0359"
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         example = (REPO_ROOT / workflow["input"]).parent
         before = example_snapshot(example)
@@ -384,16 +384,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         assert summary["screening_status"] in {"pass", "fail"}
         assert summary["screening_status"] == "pass"
-        assert summary["governing_phase"] == "splash_zone"
+        # The offshore lift factor (N001 Table 16-1) puts lift-off above the 1.30 splash zone.
+        assert summary["governing_phase"] == "lift_off"
         assert summary["max_utilisation"] == pytest.approx(
             cases["max_utilisation"].max()
         )
         assert len(cases) == 3
         assert cases["hs_m"].tolist() == [1.0, 2.0, 3.0]
         assert cases["max_utilisation"].is_monotonic_increasing
-        assert set(cases["governing_phase"]) == {"splash_zone"}
+        assert set(cases["governing_phase"]) == {"lift_off"}
         assert summary_json["summary"]["screening_status"] == "pass"
-        assert summary_json["summary"]["governing_phase"] == "splash_zone"
+        assert summary_json["summary"]["governing_phase"] == "lift_off"
     elif workflow["id"] == "mooring-fatigue":
         summary = cfg["mooring_fatigue"]
         results_path = Path(summary["results_csv"])
@@ -404,8 +405,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results = pd.read_csv(results_path)
         line_summary = pd.read_csv(summary_path)
 
-        assert summary["governing_line"] == "wire-01"
-        assert summary["governing_damage"] > 0.0
+        assert summary["governing_line"] == "chain-01"
+        # Hand check, sum of n S^3 / 6.0e10 or n R^3 / 316 over the chain bins.
+        standard, damage = {
+            1: ("DNVGL-OS-E301", 0.12258), 2: ("API RP 2SK", 0.17059),
+        }[workflow["version"]]
+        assert summary["sn_curve"]["standard"] == standard
+        assert summary["governing_damage"] == pytest.approx(damage, rel=1e-3)
+        assert summary["warnings"] == []
         assert summary["governing_fatigue_life_years"] == pytest.approx(
             summary["design_life_years"] / summary["governing_damage"]
         )
@@ -415,11 +422,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         assert len(results) == 6
         assert set(line_summary["line_id"]) == {"chain-01", "wire-01"}
-        assert (results["stress_range_MPa"] > 0.0).all()
         assert (results["damage"] > 0.0).all()
-        assert results.sort_values("stress_range_MPa")[
-            "allowable_cycles"
-        ].is_monotonic_decreasing
+        for _, line in results.groupby("line_id"):
+            load = line["stress_range_MPa"].fillna(line["tension_ratio"])
+            assert (load > 0.0).all()
+            assert line.loc[load.sort_values().index, "allowable_cycles"].is_monotonic_decreasing
     elif workflow["id"] == "riser-fatigue":
         summary = cfg["riser_fatigue"]
         results_path = Path(summary["results_csv"])
@@ -494,6 +501,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert lo <= result["value"] <= hi
         assert "screening estimate" in result["disclaimer"].lower()
         assert result["provenance"]["atlas_id"]
+        if workflow["id"] == "spectral-fatigue-atlas-query":
+            # JONSWAP Hs 3.5 m, Tp 11 s, gamma 3.3, cut off at 2 rad/s, 20 MPa/m:
+            # m0 = (20 x 3.5 / 4)^2 = 306.25 MPa^2. Dirlik with DNV-RP-C203
+            # curve D in air (m = 3, log10 a = 12.164) gives 0.37491 per year.
+            assert result["value"] == pytest.approx(1.0 / 0.37491, rel=1e-3)
     elif workflow["id"] == "code-check-atlas-query":
         result = cfg["parametric_query"]["result"]
         # boundary class: interpolated utilisation + derived verdict
@@ -585,6 +597,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["screening_status"] in {"pass", "fail"}
         lo, hi = result["confidence"]["band"]
         assert not (lo < 1.0 < hi)
+        if workflow["id"] == "pile-capacity-atlas-query":
+            # API RP 2GEO Sec. 8.1.3: psi = 60/150 = 0.4, alpha = 0.5 psi^-0.5
+            # = 0.7906, f = 47.43 kPa; Q = 47.43 x pi x 30 + 9 x 60 x pi/4
+            # = 4470.6 + 424.1 = 4894.7 kN; 2000 / (4894.7 / 2) = 0.8172.
+            assert result["capacity_kN"] == pytest.approx(4894.68, abs=0.01)
+            assert result["value"] == pytest.approx(0.8172, abs=1e-4)
     elif workflow["id"] == "synthetic-rope-mooring-fatigue":
         summary = cfg["synthetic_rope_mooring_fatigue"]
         results_path = Path(summary["results_csv"])
@@ -1049,10 +1067,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["submerged_weight_N_m"] == pytest.approx(2134.225619)
         assert result["horizontal_load_N_m"] == pytest.approx(715.325862)
         assert result["lift_load_N_m"] == pytest.approx(502.197469)
-        # Both demands are factored: 1.1*(horizontal/0.5 + lift).
-        assert result["required_submerged_weight_N_m"] == pytest.approx(2126.134112)
-        assert result["lateral_utilization"] == pytest.approx(0.996209)
-        assert result["is_laterally_stable"] is True
+        # Both demands are factored: 1.41*(horizontal/0.5 + lift); F109 Table 3-6.
+        assert result["required_submerged_weight_N_m"] == pytest.approx(2725.317362)
+        assert result["lateral_utilization"] == pytest.approx(1.276958)
+        assert result["is_laterally_stable"] is False
+        assert result["is_vertically_stable"] is True
     elif workflow["id"] == "on-bottom-stability-e305":
         result = cfg["on_bottom_stability_e305_result"]
         # Independent annulus weights and phase-zero Morison demands from the
@@ -1090,8 +1109,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["Ur_IL"] == pytest.approx(6.858740341547)
         assert result["il_viv_onset"] is True
         assert result["cf_viv_onset"] is True
-        assert result["allowable_span_m"] == pytest.approx(10.035957189358)  # 5wL^4/(384EI): pinned static bound governs over frequency bound.
-        assert result["span_utilization"] == pytest.approx(3.387818357381)  # 34 m span / 10.035957189358 m allowable.
+        # DNV-RP-F105 (2006) Sec. 2.3.3 at equality: fn/1.4 = 2.68097 Hz
+        # = 0.8 x 1.1 / 0.2731 x (1 - (11.46913/0.2731)/250).
+        assert result["allowable_span_m"] == pytest.approx(11.469134, rel=1e-6)
+        assert result["span_utilization"] == pytest.approx(34.0 / 11.469134, rel=1e-6)
+        assert "Sec. 2.3.3" in result["allowable_span_criterion"]
         assert result["cf_stress_mpa"] == pytest.approx(97.942915033638)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
@@ -1104,9 +1126,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "pipeline-upheaval-buckling":
         result = cfg["pipeline"]["upheaval_buckling"]
         assert result["cover_check"] == "Pass"
-        assert result["available_download_N_m"] == pytest.approx(33.048855)
-        assert result["required_download_N_m"] == pytest.approx(30.0)
-        assert result["download_margin_N_m"] == pytest.approx(3.048855)
+        # Cover H^2 term: 0.08 x 18^2 x sin(35 deg) = 14.867 (the friction angle is used once).
+        assert result["available_download_N_m"] == pytest.approx(31.213720 * 175.126835)
+        assert result["required_download_N_m"] == pytest.approx(30.0 * 175.126835)
+        assert result["download_margin_N_m"] == pytest.approx(1.213720 * 175.126835, rel=1e-6)
+        # Effective force S0 (DNV-RP-F110 Eq. 7); the true wall force was -123,249 lbf.
+        assert result["force_in_pipeline_section"] == pytest.approx(-245263.3556)
         assert result["level_1_analysis"]["N"] == pytest.approx(184397.093676)
     elif workflow["id"] == "orcawave-input-prep":
         generated = Path(cfg["diffraction"]["outputs"]["orcawave"])
@@ -1342,11 +1367,15 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         selection = result["selection"]["with_arrestors"]
         assert selection["selected_standard_label"] == "SCH 80"
         assert selection["selected_standard_wall_mm"] == pytest.approx(17.475)
-        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.910)
+        # DNV collapse on the minimum wall t1 = 0.875 t - 3 mm, with
+        # f_y = 0.96 SMYS and gamma_SC 1.14 (Sec. 5 D401, Eqs. 5.10 to 5.13).
+        # t = 17.102: t1 = 11.964, p_c = 19.776 MPa, / (1.15 x 1.14) = 15.084
+        # MPa against p_e = 15.083 MPa.
+        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(17.102)
         assert selection["governing_check"] == "DNV-ST-F101 collapse"
-        assert selection["governing_utilisation"] == pytest.approx(0.629046)
+        assert selection["governing_utilisation"] == pytest.approx(0.933426)
         arrestor = result["buckle_arrestor_sizing"]
-        assert arrestor["arrestor_wall_mm"] == pytest.approx(25.5)
+        assert arrestor["arrestor_wall_mm"] == pytest.approx(25.8)
     elif workflow["id"] == "api579-pipe-ffs-b314":
         gml = cfg["Result"]["Circumference"][0]
         gml_mawp = cfg["Result"]["GML_MAWP"][0][0]
@@ -1389,8 +1418,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert members["JKT-LEG-01"]["governing_uc"] == pytest.approx(0.416667)
         assert members["TSD-BRACE-01"]["governing_uc"] == pytest.approx(0.574074)
         assert joints["JNT-T-01"]["joint_type"] == "T/Y"
-        assert joints["JNT-T-01"]["unity_check"] == pytest.approx(0.062164331)
-        assert joints["JNT-T-01"]["allowable_vp"] == pytest.approx(17.810291)
+        # API RP 2A-WSD (2007) Sec. 4.3: Qu = 2.8 + 29.6 x 0.5^1.6 = 12.5644,
+        # Pa = 12.5644 x 36 x 1^2 / 1.60 = 282.699 kips, IR = 20 / 282.699.
+        assert joints["JNT-T-01"]["allowable_axial"] == pytest.approx(282.699, rel=1e-5)
+        assert joints["JNT-T-01"]["unity_check"] == pytest.approx(0.0707467, rel=1e-5)
     elif workflow["id"] == "ocimf-tanker-loads":
         loads = cfg["ocimf"]["results"]["loads"]
         wind = loads["wind"]
@@ -1806,18 +1837,19 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             assert resolve_wiki_path(citation["wiki_path"]) == REPO_ROOT / "knowledge" / citation["wiki_path"]
     elif workflow["id"] == "lifting-lug-design":
         block = cfg["lifting_lug"]
-        # P = static * DAF * skew = 420 * 2.0 * 1.1
-        assert block["design_load_kN"] == pytest.approx(924.0)
+        # P = static * DAF * skew * consequence = 420 * 2.0 * 1.1 * 1.3
+        assert block["design_load_kN"] == pytest.approx(1201.2)
         checks = {c["name"]: c for c in block["checks"]}
         assert set(checks) == {"pin_bearing", "net_tension", "shear_tearout"}
         # shear tear-out governs (0.40 Fy allowable) and fails
         assert block["governing_check"] == "shear_tearout"
         assert checks["shear_tearout"]["utilization"] == pytest.approx(
-            1.16197183, rel=1e-6
+            1.51056338, rel=1e-6
         )
-        assert checks["shear_tearout"]["passes"] is False
-        assert bool(checks["pin_bearing"]["passes"]) is True
-        assert bool(checks["net_tension"]["passes"]) is True
+        # 400.4 / 319.5 and 214.5 / 213.0 MPa
+        assert checks["pin_bearing"]["utilization"] == pytest.approx(1.25320814)
+        assert checks["net_tension"]["utilization"] == pytest.approx(1.00704225)
+        assert not any(check["passes"] for check in checks.values())
         # shear demand equals tension demand (same area), lower allowable
         assert checks["shear_tearout"]["demand_mpa"] == pytest.approx(
             checks["net_tension"]["demand_mpa"]
@@ -1840,7 +1872,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "span-rectification":
         result = cfg["span_rectification"]["result"]
         allowable = result["allowable_span_m"]
-        # as-built 60 m span exceeds the 10.036 m allowable: five intermediate supports
+        # as-built 60 m span exceeds the 11.469 m allowable: five intermediate supports
+        assert allowable == pytest.approx(11.469134, rel=1e-6)
         assert result["n_supports"] == 5
         assert result["actual_span_m"] == pytest.approx(60.0)
         assert result["rectification_required"] is True
@@ -1940,13 +1973,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["provenance"]["atlas_id"]
     elif workflow["id"] == "span-rectification-atlas-query":
         result = cfg["parametric_query"]["result"]
-        # in-range 11 m span / 0.7 m/s point. The pinned static allowable is
-        # 10.035957189358 m with the 5wL^4/(384EI) coefficient (#4274 item 4),
-        # so utilisation = 11 / 10.035957189358 = 1.0961 > 1 -> rectification.
+        # in-range 11 m span / 0.7 m/s point. The in-line screen of DNV-RP-F105
+        # (2006) Sec. 2.3.3 gives 12.358099 m at 0.7 m/s, so the utilisation is
+        # 11 / 12.358099 = 0.8901; the atlas interpolates between 0.6 and 0.8 m/s.
         assert result["in_range"] is True
         assert result["response"] == "utilisation"
-        assert result["screening_status"] == "fail"
-        assert result["value"] == pytest.approx(11.0 / 10.035957189358, rel=1e-6)
+        assert result["screening_status"] == "pass"
+        assert result["value"] == pytest.approx(11.0 / 12.358099, rel=0.01)
     elif workflow["id"] == "mudmat-bearing-atlas-query":
         result = cfg["parametric_query"]["result"]
         # in-range moderate-load / firm-clay point -> served utilisation, passes
@@ -2090,7 +2123,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["verdict"] == "SUBSTANTIAL CORROSION MONITOR"
         assert result["ingestion"]["record_count"] == 5
         assert result["checks"]["global"]["status"] == "ACCEPT"
-        assert result["checks"]["buckling"]["governing_mode"] == "plate_induced"
+        assert result["checks"]["buckling"]["governing_mode"] == "column"  # DNV-RP-C201 Sec. 7.7.1 (#5173)
         assert result["checks"]["pitting"]["fields"]["bottom"]["intensity_percent"] == 10
         outputs = [output_root / output for output in workflow["outputs"]]
         numeric, report = outputs

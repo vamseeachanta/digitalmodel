@@ -184,7 +184,7 @@ class StiffnessAnalyzer:
             dominant_direction=dominant_direction,
             stiffness_ratios=stiffness_ratios,
             anisotropy_factor=anisotropy_factor,
-            critical_lines=[],  # To be implemented
+            critical_lines=None,  # the summed matrix does not identify lines (#1630)
             natural_periods=None,  # To be calculated if vessel mass provided
             system_characteristics={
                 'total_stiffness_x': k_x,

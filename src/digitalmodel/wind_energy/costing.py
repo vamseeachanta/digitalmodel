@@ -56,14 +56,24 @@ def string_cable_length_km(layout: Layout, substation_xy: tuple[float, float],
             "straight_length_km": total / 1000.0}
 
 
+def mobilisation_days(vessel: str, r: dict) -> float:
+    """Mobilisation days charged for a vessel at its full day rate."""
+    return r.get("mobilisation_days_by_vessel", {}).get(vessel, r.get("mobilisation_days", 0.0))
+
+
 def capital_cost(q: dict, r: dict) -> dict:
     """Capital cost lines in USD.
 
     ``q`` quantities: capacity_kw, n_turbines, monopile_mass_t, tp_mass_t,
-    array_km, export_km, export_circuits, vessel_days {vessel: days}.
+    array_km, export_km, export_circuits, vessel_days {vessel: days}; optional
+    substation_lines (from :func:`offshore_substation`, replaces the substation
+    allowance), port_months (priced at ``port_usd_per_month``),
+    onshore_substations (priced at ``onshore_substation_usd_each``) and
+    crew_lines (from :func:`crew_costs`, already in the money year of the case).
     ``r`` unit rates: turbine_usd_per_kw, monopile_usd_per_t, tp_usd_per_t,
     array_usd_per_km, export_usd_per_km, day_rate_usd {vessel: rate},
-    mobilisation_days, rate_year_factor (applied to bottom-up rates from a
+    mobilisation_days, optional mobilisation_days_by_vessel {vessel: days},
+    rate_year_factor (applied to bottom-up rates from a
     different price year), and allowances (USD/kW): substation, scour,
     development, lease, onshore; and fractions of hard cost: contingency,
     financing, insurance, commissioning, decommissioning.
@@ -85,11 +95,23 @@ def capital_cost(q: dict, r: dict) -> dict:
     add("Array cables", q["array_km"] * r["array_usd_per_km"] * f, "bottom-up", "electrical")
     add("Export cables", q["export_km"] * q["export_circuits"] * r["export_usd_per_km"] * f,
         "bottom-up", "electrical")
-    add("Offshore substation", r["substation_usd_per_kw"] * kw, "allowance", "electrical")
+    if "substation_lines" in q:  # built up from quantities (quantities cost basis)
+        for x in q["substation_lines"]:
+            add(x["line"], x["usd"] * f, x["basis"], "electrical")
+    else:
+        add("Offshore substation", r["substation_usd_per_kw"] * kw, "allowance", "electrical")
     vessel_usd = 0.0
     for vessel, days in q["vessel_days"].items():
-        vessel_usd += (days + r.get("mobilisation_days", 0.0)) * r["day_rate_usd"][vessel] * f
+        vessel_usd += (days + mobilisation_days(vessel, r)) * r["day_rate_usd"][vessel] * f
     add("Installation vessels", vessel_usd, "bottom-up", "installation")
+    if "port_months" in q:
+        add("Installation port", q["port_months"] * r["port_usd_per_month"] * f, "bottom-up",
+            "installation")
+    if "onshore_substations" in q:
+        add("Onshore substation construction",
+            q["onshore_substations"] * r["onshore_substation_usd_each"] * f, "bottom-up", "installation")
+    for x in q.get("crew_lines", []):  # labour rates are in the money year of the case: no factor
+        add(x["line"], x["usd"], "bottom-up", "installation")
     add("Development and lease", (r["development_usd_per_kw"] + r["lease_usd_per_kw"]) * kw,
         "allowance", "development")
     hard = sum(x["usd"] for x in lines)
@@ -102,6 +124,134 @@ def capital_cost(q: dict, r: dict) -> dict:
     bottom_up = sum(x["usd"] for x in lines if x["basis"] == "bottom-up")
     return {"lines": lines, "total_usd": total, "total_usd_per_kw": total / kw,
             "groups_usd_per_kw": groups, "bottom_up_share": bottom_up / total}
+
+
+def offshore_substation(capacity_mw: float, d: dict) -> dict:
+    """Offshore AC substation quantities and cost items, after NREL ORBIT.
+
+    Follows ``OffshoreSubstationDesign`` in orbit-nrel 1.3.1
+    (``ORBIT/phases/design/oss_design.py``). ``d`` holds the sizing constants
+    and the unit rates (rate currency; the caller applies any price-year
+    factor):
+
+    * substations = ceil(capacity / ``mw_per_substation``);
+    * main power transformers per substation = ceil(capacity /
+      (``mpt_max_mw`` x substations)), each rated capacity x ``mpt_oversize``
+      / (transformers x substations), rounded to 10 MW;
+    * topside mass = ``topside_t_per_mw`` x transformer MW + ``topside_fixed_t``;
+    * substructure (jacket) mass = ``substructure_mass_ratio`` x topside mass,
+      pile mass = ``pile_mass_coefficient`` x substructure mass ^
+      ``pile_mass_exponent``.
+
+    Items driven by a quantity (transformer MW, reactor MW, switchgear count,
+    topside and substructure tonnes) are labelled bottom-up. The lump sums per
+    substation (topside design, ancillary systems) and the land assembly
+    factor are labelled allowance.
+    """
+    n_ss = int(d.get("num_substations") or math.ceil(capacity_mw / d["mw_per_substation"]))
+    n_mpt = math.ceil(capacity_mw / (d["mpt_max_mw"] * n_ss))
+    rating = round(capacity_mw * d["mpt_oversize"] / (n_mpt * n_ss) / 10.0) * 10.0
+    mpt_mw = rating * n_mpt  # per substation
+    topside_t = d["topside_t_per_mw"] * mpt_mw + d["topside_fixed_t"]
+    sub_t = d["substructure_mass_ratio"] * topside_t
+    pile_t = d["pile_mass_coefficient"] * sub_t ** d["pile_mass_exponent"]
+    switchgear = n_mpt * d["switchgear_usd_each"]
+    shunt = d["shunt_fraction_of_mpt_mw"] * mpt_mw * d["shunt_usd_per_mw"]
+    ancillary = d["backup_generator_usd"] + d["workspace_usd"] + d["other_ancillary_usd"]
+    per_ss = [
+        ("Substation transformers", mpt_mw * d["mpt_usd_per_mw"], "bottom-up"),
+        ("Substation shunt reactors", shunt, "bottom-up"),
+        ("Substation switchgear", switchgear, "bottom-up"),
+        ("Substation topside structure", topside_t * d["topside_usd_per_t"], "bottom-up"),
+        ("Substation substructure", sub_t * d["substructure_usd_per_t"]
+         + pile_t * d["pile_usd_per_t"], "bottom-up"),
+        ("Substation topside design", d["topside_design_usd"], "allowance"),
+        ("Substation ancillary systems", ancillary, "allowance"),
+        ("Substation land assembly", d["land_assembly_factor"] * (switchgear + shunt + ancillary),
+         "allowance"),
+    ]
+    return {"substations": n_ss, "transformers_per_substation": n_mpt,
+            "transformer_rating_mw": rating, "topside_mass_t": topside_t,
+            "substructure_mass_t": sub_t, "pile_mass_t": pile_t,
+            "lines": [{"line": name, "usd": n_ss * usd, "basis": basis} for name, usd, basis in per_ss]}
+
+
+def port_months(campaign: list[dict], operations: list[str]) -> float:
+    """Months of port use: elapsed time of the named operations / (8760 h / 12).
+
+    As ORBIT ``InstallPhase.port_costs``, where each monopile and turbine
+    installation phase rents the port for its whole duration.
+    """
+    days = sum(c["elapsed_days"] for c in campaign if c["operation"] in operations)
+    return days * 24.0 / (8760.0 / 12.0)
+
+
+def crew_costs(c: dict, *, programme_days: float, export_circuits: int,
+               operation_days: dict[str, float] | None = None) -> list[dict]:
+    """Crew hours and cost for work the vessel day rates do not cover.
+
+    ``c`` holds ``labour_usd_per_hour`` (employer cost per hour worked) and one
+    block per crew. A block that is absent is not priced:
+
+    * ``port``: ``persons`` at ``hours_per_year`` full time over the programme;
+    * ``onshore_cable``: ``persons`` x ``hours_per_day`` x route length x days
+      per km, where days per km = 1000 / ``trench_m_per_day`` +
+      ``pulling_days_per_km`` + ``splicing_days_per_km``;
+    * ``landfall``: ``persons`` x ``hours_per_week`` x (``rig_up_weeks`` +
+      ``drilling_weeks_per_circuit`` x circuits + ``rig_down_weeks``);
+    * ``offshore_technicians``: {operation: {persons, hours_per_day}} for
+      people carried in addition to the crew in the vessel day rate.
+    """
+    hours: dict[str, float] = {}
+    if c.get("port"):
+        p = c["port"]
+        hours["Port crew"] = p["persons"] * p["hours_per_year"] * programme_days * 24.0 / 8760.0
+    if c.get("onshore_cable"):
+        p = c["onshore_cable"]
+        days_per_km = 1000.0 / p["trench_m_per_day"] + p["pulling_days_per_km"] + p["splicing_days_per_km"]
+        hours["Onshore cable crew"] = p["persons"] * p["hours_per_day"] * p["route_km"] * days_per_km
+    if c.get("landfall"):
+        p = c["landfall"]
+        weeks = p["rig_up_weeks"] + p["drilling_weeks_per_circuit"] * export_circuits + p["rig_down_weeks"]
+        hours["Landfall crew"] = p["persons"] * p["hours_per_week"] * weeks
+    for name, p in (c.get("offshore_technicians") or {}).items():
+        if name not in (operation_days or {}):
+            raise ValueError(f"offshore_technicians names an unknown operation {name!r}")
+        hours[f"Offshore technicians: {name}"] = p["persons"] * p["hours_per_day"] * operation_days[name]
+    return [{"line": k, "hours": float(h), "usd": float(h * c["labour_usd_per_hour"])} for k, h in hours.items()]
+
+
+def installation_comparison(campaign: list[dict], cost: dict, r: dict, ref: dict) -> dict:
+    """Installation cost by component beside a published breakdown, USD/kW.
+
+    ``ref["components"]`` maps a component to ``usd_per_kw`` and the campaign
+    ``operations`` it covers. Vessel time of those operations is compared with
+    the published value. Mobilisation, port and crews are listed on their own,
+    because the published breakdown does not say where it carries them.
+    """
+    kw = cost["total_usd"] / cost["total_usd_per_kw"]
+    f = r.get("rate_year_factor", 1.0)
+    days = {c["operation"]: c["vessel_days"] for c in campaign}
+
+    def vessel_cost(op: str) -> float:
+        return sum(n * r["day_rate_usd"][v] for v, n in days[op].items()) * f / kw
+
+    rows = []
+    for name, x in ref["components"].items():
+        own = sum(vessel_cost(op) for op in x["operations"])
+        rows.append({"component": name, "vessel_time_usd_per_kw": own,
+                     "published_usd_per_kw": x["usd_per_kw"], "difference_usd_per_kw": own - x["usd_per_kw"]})
+    vessels = {v for d in days.values() for v in d}
+    mob = sum(mobilisation_days(v, r) * r["day_rate_usd"][v] for v in vessels) * f / kw
+    other = {x["line"]: x["usd_per_kw"] for x in cost["lines"]
+             if x["group"] == "installation" and x["line"] != "Installation vessels"}
+    total = cost["groups_usd_per_kw"]["installation"]
+    outside = sum(other.get(k, 0.0) for k in ref.get("lines_outside_published_scope", []))
+    published = sum(x["usd_per_kw"] for x in ref["components"].values())
+    return {"components": rows, "mobilisation_usd_per_kw": mob, "other_lines_usd_per_kw": other,
+            "total_usd_per_kw": total, "total_in_published_scope_usd_per_kw": total - outside,
+            "published_total_usd_per_kw": published,
+            "difference_usd_per_kw": total - outside - published, "source": ref["source"]}
 
 
 def lcoe_fcr(capex_usd_per_kw: float, opex_usd_per_kw_yr: float, net_mwh_per_mw_yr: float,

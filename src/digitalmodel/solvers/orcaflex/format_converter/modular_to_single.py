@@ -10,8 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
-
+from digitalmodel.common import fast_yaml
 from ..yaml_utils import orcaflex_dump, orcaflex_load
 from .protocols import ConversionReport
 
@@ -174,7 +173,7 @@ class ModularToSingleConverter:
             return None
 
         with open(inc_path, encoding="utf-8-sig") as f:
-            inc_data = yaml.safe_load(f)
+            inc_data = fast_yaml.safe_load(f)
 
         if inc_data and isinstance(inc_data, dict):
             return inc_data

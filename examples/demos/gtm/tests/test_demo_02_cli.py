@@ -64,6 +64,37 @@ def test_from_cache_still_exits_zero():
     assert "ModuleNotFoundError" not in result.stderr
 
 
+def test_cached_lifecycle_chart_plots_every_phase_of_the_results():
+    """Chart 1 from cache holds the phases and values of the results (#5244).
+
+    Fixed phase names missed "Installation (empty)" and "Installation (water-filled)",
+    so the installation utilisation was drawn as 0.0.
+    """
+    committed = json.loads(
+        (_GTM_DIR / "results" / "demo_02_wall_thickness_results.json").read_text(encoding="utf-8"))
+    lifecycle = committed["lifecycle_phases"]
+    figure, returned = demo.build_chart_1_lifecycle(cached_lifecycle=lifecycle)
+    assert returned == lifecycle
+    expected = [
+        (code, list(phases), list(phases.values()))
+        for pipe in lifecycle.values() for code, phases in pipe.items()
+    ]
+    assert [(t.name, list(t.x), list(t.y)) for t in figure.data] == expected
+    assert list(figure.data[0].x)[:2] == ["Installation (empty)", "Installation (water-filled)"]
+    assert figure.data[0].y[0] == pytest.approx(0.918, abs=5e-4)
+
+
+def test_lifecycle_phase_without_a_result_is_a_gap():
+    """A missing result is not zero utilisation, which would read as a passed check."""
+    pipes = {size["name"]: {"DNV-ST-F101": {"Installation (empty)": 0.5, "Operation": 0.4},
+                            "API RP 1111": {"Operation": 0.3}} for size in demo.config_pipe_sizes(None)}
+    figure, _ = demo.build_chart_1_lifecycle(cached_lifecycle=pipes)
+    assert list(figure.data[1].x) == ["Installation (empty)", "Operation"]
+    assert list(figure.data[1].y) == [None, 0.3]
+    with pytest.raises(ValueError, match="--force"):
+        demo.build_chart_1_lifecycle(cached_lifecycle={"6\"": {"DNV-ST-F101": {}}})
+
+
 def test_no_arg_sweep_still_72(tmp_path):
     """A no-subcommand sweep is not intercepted by the argv-sniff and still produces 72 cases."""
     result = _run_cli(results_dir=tmp_path)

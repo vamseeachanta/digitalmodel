@@ -1,7 +1,6 @@
 # Tests that only the nightly run executes; scripts/ci/full_suite.py leaves them out.
 # An entry names a file, a class or a test function (all its parameters).
 # Rewrite with: python scripts/ci/full_suite.py refresh JUNIT...
-.venv/lib/python3.12/site-packages/hypothesis/stateful.py
 tests/ansys/test_analysis_evidence_boundaries.py::test_committed_example_manifest_and_csv_remain_bound
 tests/ansys/test_analysis_observed.py::test_baseline_physical_artifact_mapping
 tests/ansys/test_analysis_observed.py::test_completed_native_execution_with_incomplete_assessment_preserves_nulls
@@ -2850,6 +2849,7 @@ tests/test_engine.py::TestEnginePerformance::test_engine_performance_with_large_
 tests/test_engine.py::TestEnginePropertyBased::test_engine_batch_processing_property
 tests/test_engine.py::TestEnginePropertyBased::test_engine_handles_various_basename_strings
 tests/test_engine.py::TestEnginePropertyBased::test_engine_handles_various_config_structures
+tests/test_engine.py::TestEngineStatefulCase
 tests/test_engine.py::TestErrorHandling::test_config_application_manager_integration
 tests/test_engine_embed_root.py::test_default_path_unchanged_golden
 tests/test_engine_mock_isolation.py::test_collection_preserves_cached_modules
@@ -3043,6 +3043,10 @@ tests/well/tubulars/test_documented_tubular_stress_invariants.py::test_documente
 tests/wind_energy/test_physics_layers.py::test_inertia_only_morison_matches_closed_form
 tests/wind_energy/test_physics_layers.py::test_size_monopile_reports_governing_check
 tests/wind_energy/test_physics_layers.py::test_wider_spacing_reduces_wake_loss
+tests/wind_energy/test_resource_basis.py::test_default_output_is_unchanged
+tests/wind_energy/test_resource_basis.py::test_multiyear_basis_matches_stored_result
+tests/wind_energy/test_resource_basis.py::test_multiyear_values
+tests/wind_energy/test_resource_basis.py::test_record_file_holds_the_selected_years
 tests/wind_energy/test_workflow.py
 tests/workflow_api/test_determinism_harness.py::test_buckling_reference_golden_via_template
 tests/workflow_api/test_result_descriptors.py::test_descriptor_absence_still_valid_superset
