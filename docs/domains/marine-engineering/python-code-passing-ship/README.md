@@ -102,9 +102,7 @@ The legacy-validated port is `digitalmodel.hydrodynamics.wang_passing_ship`, des
 
 ## Known limitations
 
-- `--plot` in the CLI raises an error (the CLI passes arguments `plot_forces` does not accept). Use the Python plotting API.
 - `CalculationConfig.num_points`, `integration_tolerance`, `max_iterations` and `depth_modes` are validated but do not change the integration; it uses fixed tolerances and 10 harmonic terms.
-- `to_aqwa_format`, `to_orcaflex_format` and `to_summary_report` read the keys `surge_force`, `sway_force`, `yaw_moment`; see [integration_guide.md](integration_guide.md#exporters).
 - Finite-depth correction is a simplified harmonic series, not Wang's image-method sum (see [methodology.md](methodology.md#finite-depth-correction)).
 
 ## Troubleshooting

@@ -378,8 +378,8 @@ class OrcaflexUtilities:
         return cfg
 
     def prepare_operating_window_for_input_set(self, input_set, cfg):
-        wave_yaml_file = omu.get_wave_template()
         wave = input_set["loads"]["wave"]
+        wave_yaml_file = omu.get_wave_template(wave.get("template_file"))
         hs = wave["hs"]
         tp = wave["tp"]
         WaveDirection = wave["WaveDirection"]
