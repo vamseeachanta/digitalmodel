@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -136,15 +137,28 @@ def text_evidence(raw):
         return evidence, "unavailable: YAML text locators could not be parsed"
 
 
+def committer_date(text):
+    """Format ``%ci`` as ISO 8601 with a numeric offset on every Git version.
+
+    ``%cI`` prints a UTC offset as ``Z`` on recent Git and ``+00:00`` on older Git;
+    ``%ci`` is ``YYYY-MM-DD HH:MM:SS +ZZZZ`` on both.
+    """
+    return datetime.strptime(text.decode("ascii"), "%Y-%m-%d %H:%M:%S %z").isoformat()
+
+
 def first_appearance(root, revision, path):
     """Record first reachable addition, without interpreting import as authorship."""
-    history = git(root, "log", "--reverse", "--topo-order", "--diff-filter=A",
-                  "--format=%H%x00%cI%x00%s", revision, "--", path).splitlines()
+    history = git(root, "log", "--reverse", "--topo-order", "--full-history", "--diff-filter=A",
+                  "--format=%H%x00%ci%x00%s", revision, "--", path).splitlines()
     if not history:
         raise ValueError("first reachable appearance is missing")
     commit, date, subject = history[0].split(b"\0", 2)
-    return {"basis": "first reachable appearance", "commit": commit.decode("ascii"),
-            "date": date.decode("ascii"), "subject": {"locator": "commit subject",
+    parents = git(root, "rev-list", "--parents", "-n", "1", commit.decode("ascii")).split()
+    # A root commit is a history floor: the file existed by then, but any earlier
+    # appearance is outside the reachable history (for example after a history restart).
+    basis = "history root; earlier appearance not reachable" if len(parents) == 1 else "first reachable appearance"
+    return {"basis": basis, "commit": commit.decode("ascii"),
+            "date": committer_date(date), "subject": {"locator": "commit subject",
             "sha256": digest(subject), "status": WITHHELD}}
 
 
@@ -215,10 +229,13 @@ def render(data):
             "Identity is file evidence; upstream authorship and permitted reuse remain unestablished. "
             "The existing provenance declarations are unchanged.", "",
             "## Revision history", "", "| Revision | Date | Change and reason |",
-            "| --- | --- | --- |", "| 1 | 2026-11-16 | Record repository evidence for origin review. |", "",
+            "| --- | --- | --- |", "| 1 | 2026-11-16 | Record repository evidence for origin review. |",
+            "| 2 | 2026-12-19 | Format commit dates independently of the Git version; follow full history. |", "",
             "Table 1. Evidence report issue history.", "", "## Evidence basis", "",
             "Only tracked YAML blobs at the requested revision are compared. Earlier blob versions are not compared. "
             "First reachable addition commits describe repository appearance, not original creation. "
+            "When that commit is the repository's root commit, its basis is recorded as a history root: "
+            "the file existed by that date, and any earlier appearance is outside the reachable history. "
             "Shallow history and missing blobs stop the build. The JSON records contain full SHA-256 values, "
             "byte sizes, first-appearance dates and commits, source-text locators, and all matching paths.", "",
             "Normalization uses PyYAML scalar tags and constructed values, tagged sequences in order, "

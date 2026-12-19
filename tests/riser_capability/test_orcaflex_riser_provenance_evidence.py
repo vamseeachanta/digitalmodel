@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 
@@ -66,11 +67,23 @@ def test_inventory_tracks_every_yaml_and_only_the_pinned_blobs(builder, tmp_path
         assert row["sha256"] == hashlib.sha256(files[path]).hexdigest()
         assert row["bytes"] == len(files[path])
         assert row["first_appearance"]["commit"] == first
+        assert row["first_appearance"]["basis"] == "history root; earlier appearance not reachable"
         assert row["first_appearance"]["date"] == "2023-11-14T22:13:20+00:00"
         assert row["first_appearance"]["subject"]["sha256"] == hashlib.sha256(
             b"Synthetic repository import").hexdigest()
         assert row["proposed_class"] == "origin not established"
     assert rows[R + "production/config.yaml"]["file_kind"] == "analysis configuration"
+
+
+def test_commit_date_and_basis_do_not_depend_on_the_git_version(builder, tmp_path):
+    first = snapshot(tmp_path, {R + "production/a.yml": b"x: 1\n"})
+    second = snapshot(tmp_path, {R + "production/b.yml": b"y: 2\n"}, first)
+    rows = {r["path"]: r["first_appearance"] for r in builder.build(tmp_path, second)["records"]}
+    assert rows[R + "production/a.yml"]["basis"] == "history root; earlier appearance not reachable"
+    assert rows[R + "production/b.yml"] == {
+        "basis": "first reachable appearance", "commit": second,
+        "date": "2023-11-14T22:13:20+00:00", "subject": rows[R + "production/b.yml"]["subject"]}
+    assert builder.committer_date(b"2026-03-24 20:00:36 -0500") == "2026-03-24T20:00:36-05:00"
 
 
 def test_public_byte_and_normalized_matches_are_reproducible(builder, tmp_path):
@@ -86,7 +99,9 @@ def test_public_byte_and_normalized_matches_are_reproducible(builder, tmp_path):
         {"path": E + "nested/reordered.yaml", "kind": "normalized"}]
     assert row["library_matches"] == [{"path": L + "copy.yml", "kind": "byte and normalized"}]
     # Independent canonical representation for this literal mapping.
-    scalar = lambda v: ["tag:yaml.org,2002:str", v]
+    def scalar(v):
+        return ["tag:yaml.org,2002:str", v]
+
     mapping = "tag:yaml.org,2002:map"
     expected = [mapping, [[scalar("General"), [mapping, [[scalar("UnitsSystem"), scalar("SI")]]]],
                           [scalar("Title"), scalar("generic")]]]
@@ -161,7 +176,9 @@ def test_repository_rows_matches_and_input_bytes_are_reproducible(builder):
     paths = git(ROOT, "ls-tree", "-r", "--name-only", "-z", "HEAD", "--",
                 *(R + name for name in builder.FOLDERS)).split(b"\0")
     candidates = {p.decode() for p in paths if p.endswith((b".yml", b".yaml"))}
-    before = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in candidates}
+    # Hash HEAD blobs, not working-tree files, so line-ending conversion cannot differ.
+    before = {p: hashlib.sha256(git(ROOT, "show", "HEAD:" + p)).hexdigest() for p in candidates}
+    status = git(ROOT, "status", "--porcelain", "--", R)
     data = builder.build(ROOT, "HEAD")
     assert {r["path"] for r in data["records"]} == candidates
     for row in data["records"]:
@@ -173,10 +190,12 @@ def test_repository_rows_matches_and_input_bytes_are_reproducible(builder):
                     assert hashlib.sha256(blob).hexdigest() == row["sha256"]
                 if "normalized" in match["kind"]:
                     assert builder.normalize(blob)["sha256"] == row["normalized_sha256"]
-    assert before == {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in candidates}
+    assert git(ROOT, "status", "--porcelain", "--", R) == status
     assert builder.write_outputs(ROOT, data, check=True)
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="a non-UTF-8 path cannot be passed as a process argument on Windows")
 def test_byte_safe_paths_remain_enumerated_and_renderable(builder, tmp_path):
     path = R + "production/space " + bytes([128]).decode("utf-8", "surrogateescape") + ".yml"
     rev = snapshot(tmp_path, {path: b"x: 1"})
