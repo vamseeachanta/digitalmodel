@@ -121,7 +121,7 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `hydrodynamics/seakeeping.py`
 
 - `compute_response_spectrum` squares real amplitudes, `spectral_moments` integrates requested orders, `significant_amplitude` returns twice RMS and `motion_exceedance` applies a Rayleigh law. Docstrings reference PNA and Journée & Massie. Closed-form tests check variance and scaling.
-- `operability_analysis` generates a `WaveSpectra` grid per scatter cell from endpoints and count. Interior points of a nonuniform RAO grid can silently move. Only the first criterion is applied. The [vessel workflow](../../examples/workflows/vessel-seakeeping/README.md) calls it separately for each DOF. Report tests exercise threshold equality. PM and Bretschneider dispatch here were missed.
+- `operability_analysis` generates a `WaveSpectra` grid per scatter cell from endpoints and count. Interior points of a nonuniform RAO grid can silently move. Exactly one criterion is required; none or more than one raises `ValueError`. A sea state whose sampled band misses the spectral peak is not evaluated and counts as not operable in `operability_pct`; `operability_upper_pct` counts it as operable. The [vessel workflow](../../examples/workflows/vessel-seakeeping/README.md) calls it separately for each DOF. Report tests exercise threshold equality. PM and Bretschneider dispatch here were missed.
 
 ### Solver, load and drift evidence
 
