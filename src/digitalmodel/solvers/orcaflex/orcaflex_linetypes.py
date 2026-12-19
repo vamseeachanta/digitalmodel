@@ -9,6 +9,9 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import (
 )
 
 save_data = SaveData()
+
+# Accepted seawater density units and their factor to kg/m3.
+_DENSITY_TO_KG_PER_M3 = {"kg/m3": 1.0, "te/m3": 1000.0}
 omu = OrcaflexModelUtilities()
 
 
@@ -37,11 +40,21 @@ class OrcaflexLineTypes:
         umbilical_properties = umbilical_template["LineTypes"][
             umbilical_template["LineTypes"]["New"]
         ].copy()
+        # Units (#4963): ID in m; mass in air and in water in kg/m;
+        # seawater_density in kg/m3 unless ``seawater_density_unit`` says
+        # te/m3.  The displaced mass per unit length (kg/m) divided by the
+        # density (kg/m3) is the displaced area (m2) = pi/4 (OD^2 - ID^2).
         ID = line_type["ID"]
-        buoyancy_force = line_type["mass"]["air"] - line_type["mass"]["water"]
+        density_unit = line_type.get("seawater_density_unit", "kg/m3")
+        if density_unit not in _DENSITY_TO_KG_PER_M3:
+            raise ValueError(
+                f"seawater_density_unit {density_unit!r} is not supported; "
+                f"use one of {sorted(_DENSITY_TO_KG_PER_M3)}"
+            )
+        rho_kg_m3 = line_type["seawater_density"] * _DENSITY_TO_KG_PER_M3[density_unit]
+        displaced_mass_kg_m = line_type["mass"]["air"] - line_type["mass"]["water"]
         OD = round(
-            ((buoyancy_force * 4) / (math.pi * line_type["seawater_density"]) + ID**2)
-            ** 0.5,
+            ((displaced_mass_kg_m * 4) / (math.pi * rho_kg_m3) + ID**2) ** 0.5,
             4,
         )
         MassPerUnitLength = round(line_type["mass"]["air"] / 1000, 5)

@@ -14,6 +14,28 @@ save_data = SaveData()
 olt = OrcaflexLineTypes()
 
 
+def vessel_origin_for_reference_point(target_xy, reference_local_xy, heading_deg):
+    """Global vessel origin that puts a vessel reference point on a target.
+
+    The reference point is given in vessel axes (x forward, y to port) and
+    the vessel heading is measured anticlockwise from global X, so the point
+    lies at origin + R(heading) . local:
+
+        X = X0 + x cos(h) - y sin(h)
+        Y = Y0 + x sin(h) + y cos(h)
+
+    Solving for (X0, Y0) gives the return value.  Both umbilical
+    installation tools use this one rotation (#4963: they used two different
+    formulas that agreed only for particular offsets or headings).
+    """
+    h = math.radians(heading_deg)
+    x, y = reference_local_xy[0], reference_local_xy[1]
+    return (
+        target_xy[0] - (x * math.cos(h) - y * math.sin(h)),
+        target_xy[1] - (x * math.sin(h) + y * math.cos(h)),
+    )
+
+
 class InstallationVtoHost:
     def __init__(self):
         pass
@@ -98,21 +120,14 @@ class InstallationVtoHost:
         keychain_target_vessel = target_settings["keychain_target_vessel"]
 
         initial_heading = target_settings["initial_heading"]
-        initial_x = (
+        target_xy = (
             host_reference_location[0]
-            + reference_distance * math.cos(math.radians(lay_direction))
-            - installation_vessel_reference_location[0]
-            * math.cos(math.radians(initial_heading))
-            - installation_vessel_reference_location[1]
-            * math.sin(math.radians(initial_heading))
-        )
-        initial_y = (
+            + reference_distance * math.cos(math.radians(lay_direction)),
             host_reference_location[1]
-            + reference_distance * math.sin(math.radians(lay_direction))
-            - installation_vessel_reference_location[0]
-            * math.sin(math.radians(initial_heading))
-            - installation_vessel_reference_location[1]
-            * math.cos(math.radians(initial_heading))
+            + reference_distance * math.sin(math.radians(lay_direction)),
+        )
+        initial_x, initial_y = vessel_origin_for_reference_point(
+            target_xy, installation_vessel_reference_location, initial_heading
         )
 
         dict = {}

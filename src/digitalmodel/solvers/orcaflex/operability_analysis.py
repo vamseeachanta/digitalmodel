@@ -206,6 +206,14 @@ class OperabilityAnalyzer:
         """
         Calculate weather downtime statistics based on wave scatter diagram.
 
+        The occurrences are normalised by their own total, so a table given
+        in percent, in fractions, or summing to slightly less or more than
+        100 % (rounding, a truncated table) gives the downtime share of the
+        tabulated sea states.  The input total is returned as
+        ``scatter_total_input`` (same units as the table) so it can be
+        checked (#4963: a 97 % table used to give 3 % too much operability
+        and a fraction table nearly full operability).
+
         Args:
             wave_scatter: DataFrame with columns [Hs, Tp, occurrence_pct]
             operability_limit_hs: Operability limit Hs (m)
@@ -213,11 +221,26 @@ class OperabilityAnalyzer:
 
         Returns:
             Dictionary with downtime statistics
+
+        Raises:
+            ValueError: an occurrence is missing (NaN) or negative, or the
+                occurrences do not add up to a positive total.
         """
-        # Calculate annual downtime
-        downtime_pct = wave_scatter[
-            wave_scatter['Hs'] > operability_limit_hs
-        ]['occurrence_pct'].sum()
+        occurrence = pd.to_numeric(wave_scatter['occurrence_pct'], errors='coerce')
+        if occurrence.isna().any():
+            raise ValueError("wave scatter occurrence_pct has missing or non-numeric values")
+        if (occurrence < 0).any():
+            raise ValueError("wave scatter occurrence_pct has negative values")
+        scatter_total = float(occurrence.sum())
+        if not scatter_total > 0:
+            raise ValueError(
+                f"wave scatter occurrence_pct adds up to {scatter_total}; "
+                "a positive total is required"
+            )
+
+        # Calculate annual downtime as a share of the tabulated occurrence
+        exceed = occurrence[wave_scatter['Hs'] > operability_limit_hs].sum()
+        downtime_pct = 100.0 * float(exceed) / scatter_total
 
         operational_pct = 100 - downtime_pct
 
@@ -234,6 +257,7 @@ class OperabilityAnalyzer:
             'downtime_hours_per_year': downtime_hours,
             'operational_hours_per_year': operational_hours,
             'downtime_days_per_year': downtime_hours / 24,
+            'scatter_total_input': scatter_total,
         }
 
         return statistics
@@ -243,22 +267,54 @@ class OperabilityAnalyzer:
         results: pd.DataFrame,
         mbl: float,
         sf_intact: float,
-        top_n: int = 10
+        top_n: int = 10,
+        sf_damaged: Optional[float] = None,
     ) -> pd.DataFrame:
         """
         Identify critical headings with highest mooring tensions.
+
+        Each row is judged against the limit of its own condition: with a
+        ``condition`` column, rows marked ``damaged`` use MBL / sf_damaged and
+        rows marked ``intact`` use MBL / sf_intact.  Without the column every
+        row is an intact case.  (#4963: the damaged limit was drawn on the
+        envelope but never checked.)
 
         Args:
             results: DataFrame with heading and tension data
             mbl: Minimum Breaking Load (kN)
             sf_intact: Safety factor for intact condition
             top_n: Number of critical headings to return
+            sf_damaged: Safety factor for damaged condition; required when
+                any row is marked ``damaged``
 
         Returns:
-            DataFrame with critical heading analysis
+            DataFrame with critical heading analysis, including the limit
+            each row was judged against (``limit_kN``)
         """
-        # Calculate utilization ratio
-        results['utilization_ratio'] = results['max_tension'] / (mbl / sf_intact)
+        results = results.copy()
+        if 'condition' in results.columns:
+            condition = results['condition'].astype(str).str.strip().str.lower()
+            unknown = sorted(set(condition) - {'intact', 'damaged'})
+            if unknown:
+                raise ValueError(
+                    f"condition values {unknown} are not recognised; "
+                    "use 'intact' or 'damaged'"
+                )
+            if (condition == 'damaged').any() and not sf_damaged:
+                raise ValueError(
+                    "results contain damaged-condition rows but sf_damaged "
+                    "was not given"
+                )
+            results['limit_kN'] = np.where(
+                condition == 'damaged',
+                mbl / sf_damaged if sf_damaged else np.nan,
+                mbl / sf_intact,
+            )
+        else:
+            results['limit_kN'] = mbl / sf_intact
+
+        # Calculate utilization ratio against each row's own limit
+        results['utilization_ratio'] = results['max_tension'] / results['limit_kN']
 
         # Sort by maximum tension
         critical = results.nlargest(top_n, 'max_tension').copy()
@@ -269,7 +325,9 @@ class OperabilityAnalyzer:
         )
 
         # Select relevant columns
-        report_columns = ['heading', 'max_tension', 'utilization_ratio', 'status']
+        report_columns = ['heading', 'max_tension', 'limit_kN', 'utilization_ratio', 'status']
+        if 'condition' in results.columns:
+            report_columns.insert(1, 'condition')
         if 'mean_tension' in results.columns:
             report_columns.insert(2, 'mean_tension')
         if 'std_tension' in results.columns:
@@ -314,7 +372,7 @@ class OperabilityAnalyzer:
 
         # Generate critical headings report
         critical_headings = self.generate_critical_headings_report(
-            results, mbl, sf_intact, top_n=10
+            results, mbl, sf_intact, top_n=10, sf_damaged=sf_damaged
         )
 
         # Calculate weather downtime if wave scatter provided

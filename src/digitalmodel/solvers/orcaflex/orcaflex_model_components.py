@@ -866,6 +866,15 @@ class OrcaflexModelComponents:
             "No.of Tensioners"
         ].iloc[0]
         if type == "tensioner":
+            if self.riser_model.no_of_tensioners != 6:
+                # #4963: only the six-tensioner layout (two rows of three
+                # around the moonpool) is defined.  Other counts used to
+                # leave the location list empty and fail later with an
+                # IndexError; no layout is invented for them.
+                raise NotImplementedError(
+                    "Tensioner hang-off layout is defined only for 6 "
+                    f"tensioners; got {self.riser_model.no_of_tensioners}"
+                )
             if self.riser_model.no_of_tensioners == 6:
                 self.tensioner_vessel_hang_off_locations.append(
                     [

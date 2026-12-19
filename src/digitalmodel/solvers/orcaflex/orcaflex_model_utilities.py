@@ -1,8 +1,38 @@
+import os
+import pkgutil
 from collections import OrderedDict
 
+import yaml
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 wwy = WorkingWithYAML()
+
+
+class MissingTemplateError(FileNotFoundError):
+    """A model template is neither on disk nor in the installed package."""
+
+
+def _load_template(filename: str, library_name: str = "digitalmodel"):
+    """Load a YAML template from disk or the package; raise if it is absent.
+
+    #4963: three templates referenced here are not in the repository or the
+    package.  A missing template is an error naming the file, never an
+    empty or substitute model.
+    """
+    if os.path.isfile(filename):
+        with open(filename, encoding="utf-8") as f:
+            return yaml.safe_load(f)
+    try:
+        data = pkgutil.get_data(library_name, filename)
+    except (FileNotFoundError, OSError):
+        data = None
+    if data is None:
+        raise MissingTemplateError(
+            f"Template {filename!r} is not in the working directory or the "
+            f"{library_name} package; supply the template file (no default "
+            "template is substituted)"
+        )
+    return yaml.safe_load(data)
 
 
 class OrcaflexModelUtilities:
@@ -10,42 +40,22 @@ class OrcaflexModelUtilities:
         pass
 
     def get_6d_buoy_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "base_configs/modules/code_dnvrph103/6d_buoy_template.yml",
-            "library_name": library_name,
-        }
-        buoy_6d_template = wwy.get_library_yaml_file(library_yaml_cfg)
+        buoy_6d_template = _load_template("base_configs/modules/code_dnvrph103/6d_buoy_template.yml")
 
         return buoy_6d_template
 
     def get_umbilical_LineType_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/umbilical_analysis/umbilical_LineType_template.yml",
-            "library_name": library_name,
-        }
-        buoy_6d_template = wwy.get_library_yaml_file(library_yaml_cfg)
+        buoy_6d_template = _load_template("tests/test_data/umbilical_analysis/umbilical_LineType_template.yml")
 
         return buoy_6d_template
 
     def get_wave_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/orcaflex_file_preparation/wave_template.yml",
-            "library_name": library_name,
-        }
-        template = wwy.get_library_yaml_file(library_yaml_cfg)
+        template = _load_template("tests/test_data/orcaflex_file_preparation/wave_template.yml")
 
         return template
 
     def get_current_template(self):
-        library_name = "digitalmodel"
-        library_yaml_cfg = {
-            "filename": "tests/test_data/orcaflex_file_preparation/current_template.yml",
-            "library_name": library_name,
-        }
-        template = wwy.get_library_yaml_file(library_yaml_cfg)
+        template = _load_template("tests/test_data/orcaflex_file_preparation/current_template.yml")
 
         return template
 
