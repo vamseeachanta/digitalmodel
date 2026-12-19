@@ -58,8 +58,8 @@ def router(cfg: dict) -> dict:
         # (lower bound); operability_upper_pct counts it as operable. A
         # requirement between the two bounds is not determined.
         operability_pct = result["operability_pct"]
-        operability_upper_pct = result.get("operability_upper_pct", operability_pct)
-        not_evaluated_pct = result.get("not_evaluated_pct", 0.0)
+        operability_upper_pct = result["operability_upper_pct"]
+        not_evaluated_pct = result["not_evaluated_pct"]
         reasons = sorted({
             str(s["not_evaluated_reason"])
             for s in result["sea_state_results"]

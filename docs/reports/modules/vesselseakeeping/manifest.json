@@ -2,20 +2,20 @@
   "schema_version": 1,
   "digest_convention": "SHA-256 over exact committed UTF-8 bytes with LF line endings.",
   "generator": "scripts/reports/build_vessel_seakeeping_module_report.py",
-  "generator_sha256": "d47d5a20a564f354e43ba14f0a1e013afe332ca07af53b2d2811e672a50884b2",
+  "generator_sha256": "79850b2a6ebfc3b8d47b86fc32ee385906342cdeed390bab98bc491176e49158",
   "sources": {
     "examples/workflows/vessel-seakeeping/input.yml": "fc42a5a7c7d5601e4ca83d170ce34eeb43fe34fc84c773e018c417fc32e8debf",
     "examples/workflows/vessel-seakeeping/README.md": "5a2df6ab4e484fe8808b9c9f7ef936cb2d6815b5e3b5bd9b1314588e8b1f8e6d",
-    "src/digitalmodel/vessel_seakeeping/workflow.py": "967aee2233b0682f7ff4a655def5f62fda4a72d02ed2cb44daeea92d0d2024a8",
+    "src/digitalmodel/vessel_seakeeping/workflow.py": "04e23eb1e57bfb0e7b0fb236baffc0eed9da2665f2a08234de34322477cb83a0",
     "src/digitalmodel/hydrodynamics/seakeeping.py": "e05d6b4d47671cf975dd94b216a3df5f2bae6e27b00365ca8ed609755d417b5f",
     "src/digitalmodel/hydrodynamics/wave_spectra.py": "7e234ae419da30c2d03648d3cdbf7da9dc0c0f1558da2fdc8a6148bfc9c1839e",
     "tests/hydrodynamics/test_seakeeping.py": "fed19fb73145ecd7f6b2cf74756b85eda11f4da2d04150c70bb4311b37aa46d5",
-    "tests/reporting/test_vessel_seakeeping_module_report.py": "174ba9eea8e76c2578dac597389f95f78ba49ab494c5cd4aa005be71544254b1",
-    "tests/reporting/test_seakeeping_report_contract.py": "74c4180e40bc89e31d22321f8fc779efb606882bcdd261c20cb29735cfd5cdcf",
+    "tests/reporting/test_vessel_seakeeping_module_report.py": "a49d7d8bfa08fcd262239e151863f2eb0a6bb9d52e1be7366a08f16ba124583d",
+    "tests/reporting/test_seakeeping_report_contract.py": "de0925f7bb9ebc8074fe17c5c4b580b7c2720b8272b2e01c57b651b823799561",
     "tests/reporting/fixtures/vessel_seakeeping_hand_calculation.json": "ce982415fb536ec51003947c5bb72c858faa0aa757dc4003e65137a7d1e0d63e"
   },
   "artifacts": {
-    "index.html": "763159d88ced7ae102b8ae154bf2125f2ba4f46aebe377146df9f06ef72a1e0c",
-    "changes.json": "fd01798e3a9bc49ff607128e277d5af9c1863320d27f643409782f054e8bbd25"
+    "index.html": "86f0d1ab7d916fb6f00642aa498b1a504077998ce66698042d9fff9b8704d505",
+    "changes.json": "6e3eaa7b570fffddb56d66dd32fcc7ab8a1839c9e5896b62c05e066606ba0b58"
   }
 }

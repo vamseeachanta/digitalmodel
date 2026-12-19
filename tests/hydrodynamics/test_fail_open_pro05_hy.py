@@ -6,6 +6,7 @@ favourable result.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -404,6 +405,26 @@ def test_hy02_vessel_workflow_reports_undetermined_operability(tmp_path):
     assert "spectral peak" in heave["not_evaluated_reason"]
     assert heave["status"] == "not_evaluated"
     assert out["screening_status"] == "not_evaluated"
+    # The summary CSV and the sea-state CSV carry the bounds and the reason.
+    import csv
+
+    from digitalmodel.vessel_seakeeping.workflow import REPO_ROOT
+
+    def read_csv(path):
+        path = Path(path)
+        path = path if path.is_absolute() else REPO_ROOT / path
+        with path.open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream))
+
+    (summary_row,) = read_csv(out["summary_csv"])
+    assert float(summary_row["operability_pct"]) == pytest.approx(50.0)
+    assert float(summary_row["operability_upper_pct"]) == pytest.approx(100.0)
+    assert float(summary_row["not_evaluated_pct"]) == pytest.approx(50.0)
+    assert "spectral peak" in summary_row["not_evaluated_reason"]
+    assert summary_row["status"] == "not_evaluated"
+    state_rows = read_csv(out["results_csv"])
+    assert [r["not_evaluated_reason"] == "" for r in state_rows] == [True, False]
+    assert "spectral peak" in state_rows[1]["not_evaluated_reason"]
     # A requirement above the upper bound still fails, and one at or below
     # the lower bound passes.
     assert router(cfg(40.0, states))["vessel_seakeeping"]["screening_status"] == "pass"
