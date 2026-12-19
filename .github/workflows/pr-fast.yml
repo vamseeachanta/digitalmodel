@@ -13,6 +13,10 @@ name: PR fast gate
 #      nightly full run (Full Matrix Sweep).
 #   2. scripts/ci/fast_gate.py run starts one pytest process per set of extras,
 #      as the nightly shards install them, over all CPU cores (pytest-xdist).
+#      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
+#      each test stops after 60 s.
+#      A pull request that changes only documents or data files that no source
+#      or test file names runs only the repository contract tests.
 #
 # "Domain test aggregate" is the required check name (protect-main ruleset). The
 # test job carries it itself: a separate summary job had to queue for a second

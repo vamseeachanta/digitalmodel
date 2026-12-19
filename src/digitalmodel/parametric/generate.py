@@ -2,7 +2,7 @@
 validate against held-out interior points, and stamp provenance.
 
 Decision 1 of the spec. For the pilot the response is computed by the workflow's
-own math (``get_sn_curve`` + ``miner_damage``), so the atlas is identical to a
+own math (the same curve objects + ``miner_damage``), so the atlas is identical to a
 live ``mooring_fatigue`` run rather than a re-derivation.
 """
 
@@ -25,13 +25,19 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 # response functions keyed by workflow basename -----------------------------
 
 
-def _mooring_fatigue_damage(point: dict[str, Any], environment: str) -> float:
+def _mooring_fatigue_damage(point: dict[str, Any], environment: str | None = None) -> float:
     """Miner damage for a single (tension_range, n_cycles) cell — exactly the
     per-bin quantity the mooring_fatigue workflow sums."""
     from digitalmodel.fatigue.damage import miner_damage
     from digitalmodel.fatigue.sn_curves import get_sn_curve
+    from digitalmodel.mooring_fatigue.curves import MOORING_CURVES, STRESS_RANGE
 
-    sn_curve = get_sn_curve(str(point["sn_curve"]), environment)
+    name = str(point["sn_curve"])
+    sn_curve = MOORING_CURVES.get(name)
+    if sn_curve is None:
+        sn_curve = get_sn_curve(name, environment)
+    elif sn_curve.load_variable != STRESS_RANGE:
+        raise ValueError(f"{name} takes a tension ratio, not a stress range")
     # the atlas may grid directly on the derived stress axis (#830), else derive
     # stress from the raw tension/area pair.
     if "stress_MPa" in point:

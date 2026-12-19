@@ -51,7 +51,9 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_propagating_buckle_pressure,
     api_propagating_buckle_check,
     api_internal_pressure_check,
+    api_burst_pressure,
     api_combined_loading_check,
+    api_combined_loading_internal_check,
     # Config-driven workflow
     WallThicknessSizingWorkflow,
     run_sizing_from_yaml,
@@ -1007,7 +1009,7 @@ class TestApiInternalPressureCheck:
 # ---------------------------------------------------------------------------
 
 class TestApiCombinedLoadingCheck:
-    """API RP 1111 Section 4.3.4 — combined loading (moment + tension + pressure)."""
+    """Deprecated moment, tension and pressure interaction (not an API RP 1111 equation)."""
 
     def test_returns_dict_with_pass_key(self, x65):
         result = api_combined_loading_check(
@@ -1038,6 +1040,38 @@ class TestApiCombinedLoadingCheck:
         )
         for key in ("pass", "utilization", "M_p", "S_p"):
             assert key in result
+
+    @pytest.mark.parametrize(("fraction", "passes"), [(0.89, True), (0.91, False), (1.0, False)])
+    def test_pressure_alone_stops_at_090_of_burst(self, x65, fraction, passes):
+        """API RP 1111 (2009) Eq. (8) limits operational loads to 0.90 (#5100)."""
+        pipe = dict(D=0.3239, t=0.01905, mat=x65)
+        p_i = fraction * api_burst_pressure(**pipe)
+        legacy = api_combined_loading_check(M_Sd=0.0, S_Sd=0.0, p_i=p_i, p_e=0.0, **pipe)
+        code = api_combined_loading_internal_check(p_i=p_i, p_e=0.0, T_e=0.0, M=0.0, **pipe)
+        assert legacy["utilization"] == pytest.approx(fraction / 0.90)
+        assert code["utilization"] == pytest.approx(fraction / 0.90)
+        assert legacy["pass"] is code["pass"] is passes
+
+    def test_never_below_equation_8_with_tension(self, x65):
+        pipe = dict(D=0.3239, t=0.01905, mat=x65)
+        for tension in (-3.0e6, 1.0e6, 5.0e6):
+            legacy = api_combined_loading_check(M_Sd=0.0, S_Sd=tension, p_i=30.0, p_e=0.0, **pipe)
+            code = api_combined_loading_internal_check(p_i=30.0, p_e=0.0, T_e=tension, M=0.0, **pipe)
+            assert legacy["utilization"] >= code["utilization"]
+
+    @pytest.mark.parametrize("p_i", [0.0, float("nan")])
+    def test_net_external_pressure_is_refused(self, x65, p_i):
+        pipe = dict(D=0.3239, t=0.01905, mat=x65, p_i=p_i, p_e=10.0)
+        with pytest.raises(ValueError, match="collapse check"):
+            api_combined_loading_check(M_Sd=0.0, S_Sd=0.0, **pipe)
+        with pytest.raises(ValueError, match="collapse check"):
+            api_combined_loading_internal_check(T_e=0.0, M=0.0, **pipe)
+
+    def test_warns_that_it_is_deprecated(self, x65):
+        with pytest.warns(DeprecationWarning, match="not an API RP 1111 equation"):
+            api_combined_loading_check(
+                D=0.3239, t=0.01905, mat=x65, M_Sd=0.0, S_Sd=0.0, p_i=5.0, p_e=0.5,
+            )
 
 
 # ---------------------------------------------------------------------------

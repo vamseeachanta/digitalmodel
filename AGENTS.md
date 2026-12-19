@@ -17,6 +17,7 @@ The work reaches users as MCP tools (the website's `mcp-server/tools` ports thes
 - Take the highest-priority open issue labelled `agent-ready` (`priority:critical`, then `high`, `medium`, `low`; oldest first within a priority).
 - Skip an issue that an open pull request or a `pump/*` or `desk/*` branch already references (by number in the title, body, branch name or commit message).
 - One issue per pull request. Reference it with `Closes #N` only when every acceptance item is met.
+- Changelog: add `changelog.d/<issue>-<short-name>.md` (one Markdown list item, no heading); do not edit `CHANGELOG.md`, so open pull requests stop conflicting with each other. The release folds the fragments in (`changelog.d/README.md`).
 - Run the tests of the touched modules (`make fast-check`, below). Add a value-asserting test for every calculation you change.
 - Never merge, never force-push, never skip or weaken a check. Stop and comment on the issue if it needs an owner decision, credentials, paid data, licensed software or a new install.
 - `mcp-candidate` issues name a function to expose next on the MCP server; the digitalmodel side is a pinned worked-example test and a stable signature.
