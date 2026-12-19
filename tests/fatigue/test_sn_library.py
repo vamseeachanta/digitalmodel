@@ -17,9 +17,9 @@ from digitalmodel.fatigue.sn_library import (
 class TestSNLibraryCatalog:
     """Test the catalogue and registry functions."""
 
-    def test_total_curve_count_is_221(self):
-        """The library must expose exactly 221 S-N curves."""
-        assert curve_count() == 221
+    def test_total_curve_count_is_222(self):
+        """The library must expose exactly 222 S-N curves (API WJ, #4265)."""
+        assert curve_count() == 222
 
     def test_17_standards_present(self):
         """All 17 international standards must be represented."""
@@ -106,7 +106,7 @@ class TestSNLibraryCycleCalculation:
     def test_summary_table_is_list_of_dicts(self):
         """summary_table() returns a list of dicts with expected keys."""
         table = summary_table()
-        assert len(table) == 221
+        assert len(table) == 222
         assert "curve_id" in table[0]
         assert "m1" in table[0]
         assert "log_a1" in table[0]

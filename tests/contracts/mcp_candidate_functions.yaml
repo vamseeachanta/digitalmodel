@@ -39,3 +39,26 @@ functions:
     output: cycles summed by stress_range
     expected: {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
     source: ASTM E1049-85 Fig. 6 history and its Sec. 5.4.4 cycle table; per-row ranges and means stepped by hand in tests/fatigue/test_rainflow_count_5054.py
+
+  - path: digitalmodel.fatigue.spectral_fatigue.dirlik_damage
+    issue: 5061
+    tool: spectral_fatigue_dirlik
+    standard: Dirlik (1985) closed-form range PDF (PhD thesis, University of Warwick), as restated in Metals (2021) Eqs. (8), (9); Palmgren-Miner damage rate nu_p E[S**m] / a; S-N slope and log10(a) supplied by the caller from a sourced curve, e.g. DNV-RP-C203 (2021) Table 2-1
+    parameters: [moments, sn_slope, sn_intercept, duration]
+    units:
+      moments: m0 MPa**2, m1 MPa**2 rad/s, m2 MPa**2 (rad/s)**2, m4 MPa**2 (rad/s)**4 (angular-frequency moments)
+      sn_slope: dimensionless
+      sn_intercept: log10(a), a in cycles x MPa**m
+      duration: s (not used; the result is a rate)
+      output: damage_rate 1/s; damage_per_year 1/yr; equivalent_stress_range MPa; peak_rate 1/s
+    limits:
+      refused: moments not a SpectralMoments, not finite and positive, or with m1**2 > m0*m2 or m2**2 > m0*m4; sn_slope not finite, boolean or below 1; sn_intercept boolean, not finite or above 30; duration not finite and positive
+      server_only: none proposed
+    inputs:
+      moments: {m0: 100.0, m1: 60.0, m2: 40.0, m4: 20.0}
+      sn_slope: 3.0
+      sn_intercept: 12.164
+      duration: 3600.0
+    output: damage_rate
+    expected: 1.8904381941332424e-09
+    source: hand, Dirlik closed form with the original Q = 1.25 (alpha2 - D3 - D2 R) / D1 evaluated in tests/fatigue/test_dirlik_damage_5061.py; issue #5061 prints 1.8904e-09
