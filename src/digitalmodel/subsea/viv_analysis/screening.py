@@ -276,6 +276,15 @@ class VIVScreening:
                 recommendation = "Monitor VIV - low safety factor"
             else:
                 recommendation = "VIV risk acceptable"
+        if status != "lock-in":
+            # Only one band was checked (#4274 item 8); a clear verdict does
+            # not cover the other direction.
+            direction = _band_direction(vr_min, vr_max)
+            other = {"cross-flow": "in-line", "in-line": "cross-flow"}.get(direction)
+            if other is None:
+                recommendation += f" (caller band [{vr_min}, {vr_max}] only)"
+            else:
+                recommendation += f" ({direction} band only; {other} lock-in not screened)"
 
         return VIVScreeningResult(
             member_name=member.name,

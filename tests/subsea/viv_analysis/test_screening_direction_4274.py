@@ -66,3 +66,27 @@ def test_design_code_docstring_does_not_claim_band_selection():
     doc = VIVScreening.__doc__
     assert "cross-flow" in doc.lower()
     assert "does not select the band" in doc
+
+
+def test_clear_verdict_names_unscreened_in_line_band(member):
+    # Remaining gap of item 8: at V_r = 2 (inside the in-line band [1, 3.5])
+    # the default cross-flow screen must not read as an unqualified clearance.
+    screen = VIVScreening()
+    result = screen.screen_member(member, _current_at_vr(screen, member, 2.0))
+
+    assert result.lock_in_status == "safe"
+    assert "cross-flow" in result.recommendation
+    assert "in-line" in result.recommendation
+    assert "not screened" in result.recommendation
+
+
+def test_in_line_verdict_names_unscreened_cross_flow_band(member):
+    screen = VIVScreening()
+    vr_min, vr_max = LOCK_IN_RANGES["in_line"]
+    result = screen.screen_member(
+        member, _current_at_vr(screen, member, 6.0), vr_min=vr_min, vr_max=vr_max
+    )
+
+    assert result.lock_in_status == "safe"
+    assert "in-line" in result.recommendation
+    assert "cross-flow lock-in not screened" in result.recommendation
