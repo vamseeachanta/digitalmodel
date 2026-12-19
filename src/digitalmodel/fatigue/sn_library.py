@@ -68,6 +68,7 @@ from .c203_editions import (
     c203_label,
     c203_sn_table,
 )
+from .weld_code_data import AWS_CATEGORIES
 
 
 # ---------------------------------------------------------------------------
@@ -713,17 +714,15 @@ def _build_norsok_curves() -> List[SNCurveRecord]:
 def _build_aws_curves() -> List[SNCurveRecord]:
     """AWS D1.1 (2020) — 7 categories.
 
-    Table 2.5.  Categories A through E' with single slope m=3 (approx.)
-    and a variable CAFL.
+    Categories A through E' with a single slope m = 3 and a constant amplitude
+    threshold. Values come from :mod:`.weld_code_data`, which names their source
+    and what remains to verify.
     """
     data = {
-        "A":   {"m1": 3.0, "log_a1": 12.90, "cafl": 165.0},
-        "B":   {"m1": 3.0, "log_a1": 12.57, "cafl": 110.0},
-        "B'":  {"m1": 3.0, "log_a1": 12.32, "cafl": 82.7},
-        "C":   {"m1": 3.0, "log_a1": 12.12, "cafl": 69.0},
-        "D":   {"m1": 3.0, "log_a1": 11.85, "cafl": 48.3},
-        "E":   {"m1": 3.0, "log_a1": 11.61, "cafl": 31.0},
-        "E'":  {"m1": 3.0, "log_a1": 11.30, "cafl": 17.9},
+        name: {"m1": 3.0, "log_a1": round(row.log_a_mpa, 3),
+               "cafl": round(row.threshold_mpa, 1)}
+        for name, row in AWS_CATEGORIES.items()
+        if name != "C'"  # same line as C, higher threshold; not a library record
     }
     out: List[SNCurveRecord] = []
     for cls, d in data.items():
