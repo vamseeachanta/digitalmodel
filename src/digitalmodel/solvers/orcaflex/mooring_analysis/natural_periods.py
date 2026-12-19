@@ -3,18 +3,75 @@ Natural Period Calculator for Mooring Analysis
 
 This module calculates the natural periods of a moored vessel system
 considering the mooring stiffness matrix and vessel mass properties.
+
+``natural_period`` is the single definition of a single-degree-of-freedom
+natural period used by this module, ``mooring.py`` and
+``comprehensive_analysis/stiffness.py`` (#4952):
+
+    T = 2 pi sqrt((m + ma) / k)
+
+with m and ma in kg (or kg m^2), k in N/m (or N m/rad) and T in s.
 """
 
+import math
+
 import numpy as np
-from typing import Dict, Optional, Tuple, List
+from typing import Dict, Optional, Sequence, Tuple, List
 from dataclasses import dataclass
 from loguru import logger
 from scipy.linalg import eigh
 
 
+TONNE_TO_KG = 1000.0
+KN_TO_N = 1000.0
+
+# Stiffness unit systems accepted by NaturalPeriodAnalyzer.set_stiffness_matrix:
+# factor converting each to SI (N/m, N/rad, N m/rad).
+STIFFNESS_UNITS = {
+    "SI": 1.0,  # N/m, N/rad, N m/rad
+    "kN": KN_TO_N,  # kN/m, kN/rad, kN m/rad (mooring.py and stiffness.py output)
+}
+
+
+def natural_period(mass_kg: float, added_mass_kg: float, stiffness_n_per_m: float) -> float:
+    """
+    Undamped single-degree-of-freedom natural period, T = 2 pi sqrt((m + ma) / k).
+
+    Args:
+        mass_kg: Structural mass, kg (or inertia, kg m^2), positive
+        added_mass_kg: Hydrodynamic added mass, kg (or kg m^2), non-negative
+        stiffness_n_per_m: Restoring stiffness, N/m (or N m/rad)
+
+    Returns:
+        Period in s. ``inf`` for zero stiffness (no restoring force), NaN for
+        negative stiffness (unstable, no oscillation) or unknown stiffness.
+
+    Raises:
+        ValueError: Non-positive mass or negative added mass
+    """
+    if not (mass_kg > 0 and math.isfinite(mass_kg)):
+        raise ValueError(f"mass_kg must be positive and finite, got {mass_kg}")
+    if not (added_mass_kg >= 0 and math.isfinite(added_mass_kg)):
+        raise ValueError(f"added_mass_kg must be non-negative and finite, got {added_mass_kg}")
+    if stiffness_n_per_m is None or math.isnan(stiffness_n_per_m):
+        return float("nan")
+    if stiffness_n_per_m < 0:
+        return float("nan")
+    if stiffness_n_per_m == 0:
+        return float("inf")
+    return 2 * math.pi * math.sqrt((mass_kg + added_mass_kg) / stiffness_n_per_m)
+
+
 @dataclass
 class VesselMassProperties:
-    """Vessel mass and inertia properties."""
+    """
+    Vessel mass and inertia properties.
+
+    Added mass shall be stated: either ``added_mass`` per DOF
+    (surge, sway, heave in tonnes; roll, pitch, yaw in tonne m^2) or a
+    multiplier ``added_mass_factor`` on the structural terms. There is no
+    default: the previous 1.1 factor had no source.
+    """
     mass: float  # tonnes
     inertia_xx: float  # tonne.m^2 (roll)
     inertia_yy: float  # tonne.m^2 (pitch)
@@ -22,7 +79,34 @@ class VesselMassProperties:
     cog_x: float = 0.0  # m
     cog_y: float = 0.0  # m
     cog_z: float = 0.0  # m
-    added_mass_factor: float = 1.1  # Default 10% added mass
+    added_mass_factor: Optional[float] = None  # total / structural, applied to all DOF
+    added_mass: Optional[Sequence[float]] = None  # 6 terms: t, t, t, t m^2, t m^2, t m^2
+
+    def structural_si(self) -> np.ndarray:
+        """Structural mass and inertia per DOF in kg and kg m^2."""
+        return TONNE_TO_KG * np.array([
+            self.mass, self.mass, self.mass,
+            self.inertia_xx, self.inertia_yy, self.inertia_zz,
+        ], dtype=float)
+
+    def added_si(self) -> np.ndarray:
+        """Added mass and inertia per DOF in kg and kg m^2."""
+        if (self.added_mass is None) == (self.added_mass_factor is None):
+            raise ValueError(
+                "State the added mass: give exactly one of added_mass (6 terms) "
+                "or added_mass_factor"
+            )
+        if self.added_mass is not None:
+            added = np.asarray(self.added_mass, dtype=float)
+            if added.shape != (6,):
+                raise ValueError(f"added_mass needs 6 terms, got shape {added.shape}")
+            return TONNE_TO_KG * added
+        if not self.added_mass_factor >= 1.0:
+            raise ValueError(
+                f"added_mass_factor is total / structural mass and must be >= 1, "
+                f"got {self.added_mass_factor}"
+            )
+        return self.structural_si() * (self.added_mass_factor - 1.0)
 
 
 @dataclass
@@ -120,42 +204,44 @@ class NaturalPeriodAnalyzer:
             properties: Vessel mass properties
         """
         self.vessel_properties = properties
-        self._build_mass_matrix()
+        try:
+            self._build_mass_matrix()
+        except ValueError:
+            self.vessel_properties = None
+            self.mass_matrix = None
+            raise
         logger.info(f"Set vessel properties: mass={properties.mass:.1f} tonnes")
         
-    def set_stiffness_matrix(self, stiffness: np.ndarray) -> None:
+    def set_stiffness_matrix(self, stiffness: np.ndarray, units: str = "SI") -> None:
         """
         Set the mooring stiffness matrix.
         
         Args:
-            stiffness: 6x6 stiffness matrix
+            stiffness: 6x6 stiffness matrix about the reference point
+            units: "SI" for N/m, N/rad and N m/rad; "kN" for kN/m, kN/rad and
+                kN m/rad (the units ``mooring.py`` and ``stiffness.py`` write).
+                The matrix is stored in SI.
         """
+        if units not in STIFFNESS_UNITS:
+            raise ValueError(
+                f"Unknown stiffness units {units!r}; expected one of {sorted(STIFFNESS_UNITS)}"
+            )
+        stiffness = np.asarray(stiffness)
         if stiffness.shape != (6, 6):
             raise ValueError(f"Stiffness matrix must be 6x6, got {stiffness.shape}")
         
-        self.stiffness_matrix = stiffness
-        logger.info("Set 6x6 stiffness matrix")
+        self.stiffness_matrix = stiffness * STIFFNESS_UNITS[units]
+        logger.info(f"Set 6x6 stiffness matrix ({units} input, stored in SI)")
         
     def _build_mass_matrix(self) -> None:
-        """Build the 6x6 mass matrix including added mass effects."""
+        """Build the diagonal 6x6 mass matrix m + ma in kg and kg m^2."""
         if not self.vessel_properties:
             raise ValueError("Vessel properties not set")
         
         props = self.vessel_properties
-        
-        # Initialize diagonal mass matrix
-        self.mass_matrix = np.zeros((6, 6))
-        
-        # Translational masses (including added mass)
-        mass_with_added = props.mass * props.added_mass_factor * 1000  # Convert to kg
-        self.mass_matrix[0, 0] = mass_with_added  # Surge
-        self.mass_matrix[1, 1] = mass_with_added  # Sway
-        self.mass_matrix[2, 2] = mass_with_added  # Heave
-        
-        # Rotational inertias (including added mass effects)
-        self.mass_matrix[3, 3] = props.inertia_xx * props.added_mass_factor * 1000  # Roll
-        self.mass_matrix[4, 4] = props.inertia_yy * props.added_mass_factor * 1000  # Pitch
-        self.mass_matrix[5, 5] = props.inertia_zz * props.added_mass_factor * 1000  # Yaw
+        self._structural_mass = props.structural_si()
+        self._added_mass = props.added_si()
+        self.mass_matrix = np.diag(self._structural_mass + self._added_mass)
         
     def calculate_natural_periods(self, 
                                  include_coupling: bool = True,
@@ -186,18 +272,12 @@ class NaturalPeriodAnalyzer:
         dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
         
         for i, dof in enumerate(dof_names):
-            k = self.stiffness_matrix[i, i]  # Diagonal stiffness
-            m = self.mass_matrix[i, i]  # Diagonal mass/inertia
-            
-            if k > 0 and m > 0:
-                omega = np.sqrt(k / m)  # Natural frequency (rad/s)
-                period = 2 * np.pi / omega  # Natural period (seconds)
-                periods[dof] = period
-            elif k < 0 and m > 0:
-                unstable_eigenvalues.append(k / m)
-                periods[dof] = float('nan')
-            else:
-                periods[dof] = float('inf')  # No restoring force
+            k = float(self.stiffness_matrix[i, i])  # N/m or N m/rad
+            periods[dof] = natural_period(
+                self._structural_mass[i], self._added_mass[i], k
+            )
+            if k < 0:
+                unstable_eigenvalues.append(k / self.mass_matrix[i, i])
                 
         return NaturalPeriods(**periods, unstable_eigenvalues=tuple(unstable_eigenvalues))
     
@@ -364,44 +444,33 @@ class NaturalPeriodAnalyzer:
 
 def calculate_natural_periods_from_stiffness(
     stiffness_matrix: np.ndarray,
-    vessel_mass: float,
-    vessel_type: str = 'FPSO',
-    added_mass_factor: float = 1.1
+    properties: VesselMassProperties,
+    units: str = "kN",
+    include_coupling: bool = True,
 ) -> NaturalPeriods:
     """
     Convenience function to calculate natural periods from stiffness matrix.
+
+    The vessel inertias and added mass shall be supplied. The previous
+    version estimated inertias from a vessel-type table and a length
+    formula with no source; that route now refuses (#4952).
     
     Args:
         stiffness_matrix: 6x6 mooring stiffness matrix
-        vessel_mass: Vessel mass in tonnes
-        vessel_type: Type of vessel for inertia estimation
-        added_mass_factor: Factor for added mass effects
+        properties: Vessel mass, inertias (t, t m^2) and added mass
+        units: Stiffness units, "kN" (kN/m, kN m/rad) or "SI" (N/m, N m/rad)
+        include_coupling: Solve the coupled eigenproblem
         
     Returns:
-        Natural periods for all DOF
+        Natural periods for all DOF, s
     """
-    # Estimate inertias based on vessel type and mass
-    inertia_factors = {
-        'FPSO': {'xx': 0.3, 'yy': 0.25, 'zz': 0.25},
-        'LNGC': {'xx': 0.25, 'yy': 0.2, 'zz': 0.2},
-        'FSO': {'xx': 0.35, 'yy': 0.3, 'zz': 0.3}
-    }
-    
-    factors = inertia_factors.get(vessel_type, inertia_factors['FPSO'])
-    
-    # Estimate vessel dimensions (simplified)
-    vessel_length = (vessel_mass / 50) ** (1/3) * 10  # Rough estimate
-    
-    properties = VesselMassProperties(
-        mass=vessel_mass,
-        inertia_xx=vessel_mass * (vessel_length * factors['xx']) ** 2,
-        inertia_yy=vessel_mass * (vessel_length * factors['yy']) ** 2,
-        inertia_zz=vessel_mass * (vessel_length * factors['zz']) ** 2,
-        added_mass_factor=added_mass_factor
-    )
-    
+    if not isinstance(properties, VesselMassProperties):
+        raise TypeError(
+            "properties must be VesselMassProperties with inertias and added mass; "
+            "the built-in inertia estimate was removed because it had no source"
+        )
     analyzer = NaturalPeriodAnalyzer()
     analyzer.set_vessel_properties(properties)
-    analyzer.set_stiffness_matrix(stiffness_matrix)
+    analyzer.set_stiffness_matrix(stiffness_matrix, units=units)
     
-    return analyzer.calculate_natural_periods()
+    return analyzer.calculate_natural_periods(include_coupling=include_coupling)

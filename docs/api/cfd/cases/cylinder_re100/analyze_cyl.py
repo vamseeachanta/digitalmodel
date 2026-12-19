@@ -1,6 +1,11 @@
-"""Extract mean Cd and Strouhal number from the cylinder forceCoeffs history."""
+"""Extract mean Cd and Strouhal number from the cylinder forceCoeffs history.
+
+Usage: ``analyze_cyl.py [CASE] [OUT] [--columns MAP]``. The column map is
+required, from ``--columns`` or ``CASE/force_columns.json`` (issue #4350);
+see ``cylinder_force_history.py``.
+"""
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -9,12 +14,19 @@ from cylinder_force_history import read_force_history
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
-CASE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
-OUT = CASE / "cyl_results"
-OUT.mkdir(exist_ok=True)
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("case", nargs="?", type=Path, default=Path(__file__).parent)
+parser.add_argument("out", nargs="?", type=Path, default=None,
+                    help="output directory (default CASE/cyl_results)")
+parser.add_argument("--columns", default=None,
+                    help="column map, e.g. time,cm,cd,cl or time=0,cd=1,cl=4")
+args = parser.parse_args()
+CASE = args.case
+OUT = args.out if args.out is not None else CASE / "cyl_results"
+OUT.mkdir(parents=True, exist_ok=True)
 D, U = 1.0, 1.0
 
-t, cd, cl = read_force_history(CASE)
+t, cd, cl = read_force_history(CASE, args.columns)
 
 
 def display(value, spec, suffix=""):

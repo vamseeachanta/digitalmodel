@@ -20,15 +20,35 @@ from pathlib import Path
 import json
 import sys
 
+from typing import Any
+
 from digitalmodel.hydrodynamics.diffraction import (
     AQWAConverter,
     OrcaFlexExporter,
     validate_results,
-    ORCAWAVE_AVAILABLE
 )
 
-if ORCAWAVE_AVAILABLE:
-    from digitalmodel.hydrodynamics.diffraction import OrcaWaveConverter
+# The OrcaWave converter imports OrcFxAPI, so it is resolved when an
+# OrcaWave command runs, not when the CLI module is imported (issue #2526).
+# Tests may bind ``OrcaWaveConverter`` to a fake.
+_UNRESOLVED = object()
+OrcaWaveConverter: Any = _UNRESOLVED
+
+
+def _orcawave_converter() -> Any:
+    """Return the OrcaWave converter class, or ``None`` without OrcFxAPI."""
+    global OrcaWaveConverter
+    if OrcaWaveConverter is _UNRESOLVED:
+        from digitalmodel.hydrodynamics.diffraction import solver
+
+        OrcaWaveConverter = solver.OrcaWaveConverter
+    return OrcaWaveConverter
+
+
+def __getattr__(name: str) -> Any:
+    if name == "ORCAWAVE_AVAILABLE":
+        return _orcawave_converter() is not None
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 from digitalmodel.hydrodynamics.diffraction.comparison_framework import compare_diffraction_results
 from digitalmodel.hydrodynamics.diffraction.batch_processor import process_batch_from_config_file
@@ -224,7 +244,8 @@ def convert_orcawave(model_file, vessel_name, water_depth, output, validate, for
         diffraction convert-orcawave model.sim -d 1200 -o ./output
         diffraction convert-orcawave model.sim -v FPSO_A -d 1200
     """
-    if not ORCAWAVE_AVAILABLE:
+    converter_class = _orcawave_converter()
+    if converter_class is None:
         click.echo(click.style("[ERROR] OrcFxAPI not available. Install OrcaFlex with Python API.", fg='red', bold=True))
         sys.exit(1)
 
@@ -240,7 +261,7 @@ def convert_orcawave(model_file, vessel_name, water_depth, output, validate, for
     try:
         # Convert
         click.echo("Converting OrcaWave results...")
-        converter = OrcaWaveConverter(
+        converter = converter_class(
             model_file=Path(model_file),
             vessel_name=vessel_name
         )
@@ -335,7 +356,8 @@ def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolera
     if tolerance is not None:
         raise click.UsageError("tolerance requires an explicit comparison policy; use the Python API")
 
-    if not ORCAWAVE_AVAILABLE:
+    converter_class = _orcawave_converter()
+    if converter_class is None:
         click.echo(click.style("[ERROR] OrcFxAPI not available for OrcaWave comparison.", fg='red', bold=True))
         sys.exit(1)
 
@@ -358,7 +380,7 @@ def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolera
 
         # Convert OrcaWave
         click.echo("Converting OrcaWave results...")
-        orcawave_converter = OrcaWaveConverter(Path(orcawave_file), vessel_name)
+        orcawave_converter = converter_class(Path(orcawave_file), vessel_name)
         orcawave_results = orcawave_converter.convert_to_unified_schema(water_depth)
         click.echo(click.style("[OK] OrcaWave conversion complete", fg='green'))
 
@@ -1250,7 +1272,8 @@ def plot_raos_cmd(model_file, water_depth, vessel_name, output, x_axis, headings
         diffraction plot-raos model.sim -d 100\n
         diffraction plot-raos model.sim -d 100 --x-axis frequency --headings 0,45,90
     """
-    if not ORCAWAVE_AVAILABLE:
+    converter_class = _orcawave_converter()
+    if converter_class is None:
         click.echo(click.style(
             "[ERROR] OrcFxAPI not available. Install OrcaFlex with Python API.",
             fg="red", bold=True,
@@ -1271,7 +1294,7 @@ def plot_raos_cmd(model_file, water_depth, vessel_name, output, x_axis, headings
     try:
         from digitalmodel.hydrodynamics.diffraction.rao_plotter import RAOPlotter
 
-        converter = OrcaWaveConverter(
+        converter = converter_class(
             model_file=Path(model_file),
             vessel_name=vessel_name,
         )

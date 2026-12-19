@@ -106,12 +106,26 @@ class TestDirlik:
         assert result.method == "Dirlik (1985)"
 
     def test_dirlik_between_nb_and_wl(self):
-        """Dirlik typically gives results between NB and WL for wide-band."""
-        m = _wide_band_psd_moments()
-        nb = narrow_band_damage(m, 3.0, 12.164)
-        dk = dirlik_damage(m, 3.0, 12.164)
-        # Dirlik should be ≤ narrow-band
-        assert dk.damage_rate <= nb.damage_rate * 1.1  # small tolerance
+        """On the Metals 11 (2021) 1333 Table 1 rectangle (c=5), slope 3, A=1.
+
+        Hand values (#4275 item 42); this ordering holds for this case only:
+        - Dirlik Eqs. (8)-(9): 4.3274607691640465 per second, the independent
+          constant in tests/fatigue/test_benasciutti_tovo.py:33-37.
+        - Narrow band Eq. (5): (2*sqrt(2))**3*Gamma(2.5)/(2*pi) = 4.787307364817.
+        - Wirsching-Light with the module's a(m)=0.926-0.033m, b(m)=1.587m-2.323:
+          eps=0.562497530068, lambda=0.827+0.173*(1-eps)**2.438=0.850054546541,
+          damage 4.069472391154 per second.
+        """
+        m = SpectralMoments(
+            m0=1.0, m1=3 * math.sqrt(3 / 31), m2=1.0, m4=(781 / 5) * (3 / 31) ** 2,
+        )
+        nb = narrow_band_damage(m, 3.0, 0.0)
+        wl = wirsching_light_damage(m, 3.0, 0.0)
+        dk = dirlik_damage(m, 3.0, 0.0)
+        assert nb.damage_rate == pytest.approx(4.787307364817194, rel=1e-12)
+        assert wl.damage_rate == pytest.approx(4.0694723911537665, rel=1e-12)
+        assert dk.damage_rate == pytest.approx(4.3274607691640465, rel=1e-9)
+        assert wl.damage_rate < dk.damage_rate < nb.damage_rate
 
     def test_dirlik_damage_per_year(self):
         m = _narrow_band_psd_moments()

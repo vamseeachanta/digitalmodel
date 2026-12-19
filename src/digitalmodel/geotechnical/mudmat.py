@@ -14,9 +14,13 @@ Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
 
-Load-inclination factors (Brinch Hansen 1970), for a horizontal load H at base level:
-    undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced
-    drained:   iq     = (1 - 0.5*H/(V + A'*c'*cot(phi)))**5
+Load-inclination factors, for a horizontal load H at base level:
+    undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced.
+               This is the multiplicative variant. Brinch Hansen (1970) writes
+               the phi = 0 case additively, q = c*Nc*(1 + s'c + d'c - i'c) + p0',
+               with i'c = 0.5 - 0.5*sqrt(1 - H/(A'*su)); the form used here is
+               ic = 1 - i'c, applied as a product with sc and dc.
+    drained (Brinch Hansen 1970):   iq     = (1 - 0.5*H/(V + A'*c'*cot(phi)))**5
                igamma = (1 - 0.7*H/(V + A'*c'*cot(phi)))**5
                ic     = iq - (1 - iq)/(Nc*tan(phi))
 
@@ -110,7 +114,7 @@ def _inclination_factors(
     area_eff: float,
     nc: float,
 ) -> dict[str, float]:
-    """Brinch Hansen (1970) load-inclination factors.
+    """Load-inclination factors: multiplicative undrained variant, Brinch Hansen drained.
 
     The caller has already checked that ``horizontal`` is within the sliding
     resistance of the base.
@@ -201,6 +205,14 @@ def mudmat_bearing_capacity(
             raise ValueError("drained condition requires friction_angle_deg")
         cohesion = float(effective_cohesion_kpa)
         phi_deg = float(friction_angle_deg)
+        if phi_deg == 0.0 and cohesion == 0.0 and horizontal_load_kn > 0.0:
+            # The load-inclination factor divides by the soil shear resistance,
+            # c' * A' + V * tan(phi), which is zero here (issue #4656).
+            raise ValueError(
+                "drained condition with friction_angle_deg = 0 and "
+                "effective_cohesion_kpa = 0 has no soil shear strength: a "
+                "horizontal load cannot be assessed"
+            )
     else:
         raise ValueError("condition must be 'undrained' or 'drained'")
 

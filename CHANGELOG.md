@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - subsea.mooring_analysis: the catenary no longer swaps the horizontal and
   vertical coordinates; tests now check textbook relations.
 
+- current_loads (#5003): steady current drag on a vertical circular member.
+  Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
+  and summed. The module gives drag per metre, force and seabed moment over a
+  depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
+  spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
+  carry clause references marked `to verify`.
+
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
   2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and

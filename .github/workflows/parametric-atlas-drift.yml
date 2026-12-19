@@ -23,8 +23,8 @@ on:
 
 concurrency:
   # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -40,6 +40,7 @@ jobs:
     # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
     # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
     # same-repository pull requests back to GitHub-hosted runners.
+    timeout-minutes: 20
     runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - &atlas-checkout
@@ -143,6 +144,7 @@ jobs:
     # A title or description edit ("edited" without a base change) runs no job. The job then
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code with full history

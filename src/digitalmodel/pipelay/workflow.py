@@ -7,7 +7,7 @@ pre-processing utilities in :mod:`digitalmodel.orcaflex.pipelay_analysis`.
 The whole workflow is analytical and runs OFFLINE -- it never imports or
 calls OrcFxAPI, so no OrcaFlex license is required.
 
-Two lay methods are supported, selected by ``pipelay.method``:
+Three lay methods are supported, selected by ``pipelay.method``:
 
 - ``J-Lay``: near-vertical sagbend catenary geometry (deepwater), via
   :class:`~digitalmodel.orcaflex.pipelay_analysis.JLayConfig`. Reports the
@@ -20,6 +20,9 @@ Two lay methods are supported, selected by ``pipelay.method``:
   the plastic-strain limit, and the residual curvature / out-of-straightness
   after straightening is reported.
 
+- ``S-Lay-ILS``: strain at the ends of a rigid in-line structure laid over a
+  stinger, via :mod:`digitalmodel.installation.pipelay.ils.workflow`.
+
 References:
     - Bai & Bai (2014): Subsea Pipeline Design, Analysis and Installation,
       Ch. 5 (J-lay) and Ch. 6 (reel-lay).
@@ -29,6 +32,7 @@ References:
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict
 
@@ -153,6 +157,13 @@ def _reel_result(pipe, config) -> Dict[str, Any]:
     }
 
 
+def _encode_date(value: Any) -> str:
+    """ISO text for the run start time that the engine adds to the config."""
+    if isinstance(value, date):
+        return value.isoformat()
+    raise TypeError(f"{type(value).__name__} is not JSON serializable")
+
+
 def router(cfg: dict) -> dict:
     """Engine entry point for ``basename: pipelay``."""
     settings = cfg.get("pipelay", {})
@@ -162,25 +173,32 @@ def router(cfg: dict) -> dict:
 
     if method in ("j-lay", "jlay", "j_lay"):
         result = run_jlay(settings)
+    elif method in ("s-lay-ils", "s_lay_ils"):
+        # Imported here: only this method needs the beam solver and the surrogate.
+        from digitalmodel.installation.pipelay.ils.workflow import run as run_slay_ils
+
+        result = run_slay_ils(settings, Path(cfg.get("_config_dir_path", Path.cwd())))
     elif method in ("reel-lay", "reel_lay", "reellay", "reel"):
         result = run_reel_lay(settings)
     else:
         raise ValueError(
             f"Unknown pipelay method '{settings.get('method')}'. "
-            "Use 'J-Lay' or 'Reel-Lay'."
+            "Use 'J-Lay', 'Reel-Lay' or 'S-Lay-ILS'."
         )
 
     # Preserve validation errors, then capture input before cfg is mutated.
-    input_bytes = json.dumps(cfg, sort_keys=True, allow_nan=False).encode("utf-8")
+    input_bytes = json.dumps(cfg, sort_keys=True, allow_nan=False,
+                             default=_encode_date).encode("utf-8")
 
-    # Minimum stinger radius is a useful reference for any method.
-    result["min_stinger_radius_m"] = round(
-        calculate_stinger_radius(
-            result["pipe_outer_diameter_m"],
-            float(settings.get("config", {}).get("allowable_overbend_strain", 0.002)),
-        ),
-        1,
-    )
+    if result["method"] != "S-Lay-ILS":
+        # Minimum stinger radius is a useful reference for the other methods.
+        result["min_stinger_radius_m"] = round(
+            calculate_stinger_radius(
+                result["pipe_outer_diameter_m"],
+                float(settings.get("config", {}).get("allowable_overbend_strain", 0.002)),
+            ),
+            1,
+        )
 
     result['applied_defaults'].update({f'outputs.{key}': value
         for key, value in OUTPUT_DEFAULTS.items() if key not in settings.get('outputs', {})})

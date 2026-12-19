@@ -32,14 +32,16 @@ def test_first_long_enough_window_is_reported():
     """Six calm hours before the start do not count.
 
     From 06:00: 3 h calm, 2 h rough, 5 h calm, 1 h rough. Only the second calm
-    spell, from 11:00, lasts the 4 h needed. Calm share = 8 of 11 samples.
+    spell, from 11:00, lasts the 4 h needed. Calm hours = 8 of 11; workability
+    (hours in spells of at least 4 h) = 5 of 11.
     """
     client = FakeClient([1.0] * 6 + [1.0] * 3 + [2.0] * 2 + [1.5] * 5 + [3.0] * 3)
     result = assess(client, hours=10)
     assert result["first_viable_window_start"] == "2026-01-01T11:00:00"
     assert result["longest_window_hours"] == 5.0
     assert result["num_windows"] == 2 and result["num_viable_windows"] == 1
-    assert result["workability_pct"] == pytest.approx(100.0 * 8 / 11)
+    assert result["workability_pct"] == pytest.approx(100.0 * 5 / 11)
+    assert result["calm_hours_pct"] == pytest.approx(100.0 * 8 / 11)
     assert result["screening_status"] == "pass"
     assert result["forecast"] == {
         "latitude": 29.04, "longitude": -88.04,

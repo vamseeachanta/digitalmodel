@@ -124,8 +124,20 @@ class PipeGeometry:
 
     @property
     def t1(self) -> float:
-        """Corroded, fabrication-reduced wall thickness per DNV-ST-F101."""
-        return self.t2 * (1 - self.fabrication_tolerance)
+        """Corroded, fabrication-reduced wall thickness per DNV-ST-F101.
+
+        ``t1 = t (1 - f) - c``: the fabrication tolerance ``f`` is a fraction
+        of the nominal wall and the corrosion allowance ``c`` an absolute
+        loss, the same basis as ``subsea.pipeline.pipeline_pressure``
+        (``dnv_burst_resistance`` and its inverse ``dnv_wall_thickness``).
+        """
+        self.validate_remaining_wall()
+        t1 = self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
+        if t1 <= 0:
+            raise ValueError(
+                "Corroded, fabrication-reduced wall thickness t1 must be positive"
+            )
+        return t1
 
     @property
     def t2(self) -> float:

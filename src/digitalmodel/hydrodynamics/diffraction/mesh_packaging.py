@@ -121,28 +121,6 @@ def resolve_mesh_path(mesh_file: str, spec_dir: Path | None) -> Path:
     return (spec_dir / mesh_path).resolve()
 
 
-def copy_spec_meshes(
-    spec: DiffractionSpec,
-    output_dir: Path,
-    spec_dir: Path | None = None,
-) -> list[Path]:
-    """Copy every existing referenced mesh into *output_dir*.
-
-    Missing files are skipped (pre-flight validation is responsible for
-    failing on those); already-copied identical files are not re-copied.
-    Returns the destination paths.
-    """
-    copied: list[Path] = []
-    for reference in iter_mesh_references(spec):
-        source = resolve_mesh_path(reference.mesh_file, spec_dir)
-        if source.exists():
-            dest = output_dir / source.name
-            if not dest.exists() or not dest.samefile(source):
-                shutil.copy2(source, dest)
-            copied.append(dest)
-    return copied
-
-
 def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
     """Raise ValueError listing every unsupported mesh format, before any write."""
     ready = _SOLVER_READY_EXTENSIONS[solver]
