@@ -19,6 +19,30 @@ from .damage import miner_damage
 from .sn_curves import get_sn_curve
 
 
+def _checked_series(time_series) -> np.ndarray:
+    """Return ``time_series`` as a 1-D float array or raise ValueError naming it."""
+    raw = np.asarray(time_series)
+    if raw.dtype == bool:
+        raise ValueError("time_series must hold numbers, not booleans")
+    if raw.dtype.kind == "c":
+        raise ValueError("time_series must hold real numbers, not complex values")
+    if raw.dtype.kind not in "iuf":
+        try:
+            raw = raw.astype(float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"time_series must hold real numbers: {exc}") from None
+    values = raw.astype(float)
+    if values.ndim != 1:
+        raise ValueError(
+            f"time_series must be a 1-D sequence (got {values.ndim} dimensions)"
+        )
+    if np.isnan(values).any():
+        raise ValueError("time_series must not contain NaN values")
+    if not np.isfinite(values).all():
+        raise ValueError("time_series must not contain infinite values")
+    return values
+
+
 def rainflow_count(
     time_series: np.ndarray | pd.Series,
     time: np.ndarray | pd.Series | None = None,
@@ -26,26 +50,46 @@ def rainflow_count(
     """
     Perform rainflow cycle counting on a stress time series.
 
-    Uses pyLife's FourPointDetector for closed hysteresis loop detection.
-    Residual turning points are counted as half-cycles (0.5).
+    Implements ASTM E1049-85 (Reapproved 2017), Sec. 5.4.4 "Rainflow
+    Counting". Closed hysteresis loops are found with pyLife's
+    FourPointDetector, which gives the same full cycles as the three-point
+    procedure of Sec. 5.4.4; the residual reversals left at the end of the
+    history are counted as half-cycles (0.5), as Sec. 5.4.4 counts the
+    remaining ranges. For the Fig. 6 history of the standard,
+    [-2, 1, -3, 5, -1, 3, -4, 4, -2], the counts are range 3: 0.5, 4: 1.5,
+    6: 0.5, 8: 1.0 and 9: 0.5 cycles (the table in Sec. 5.4.4).
 
     Parameters
     ----------
     time_series : array-like
-        1-D array of stress values (e.g. MPa). Must not contain NaN.
+        1-D sequence of stress or load values in any consistent unit
+        (e.g. MPa). Every value must be a finite real number; booleans,
+        NaN, infinity, non-numeric entries and arrays of more than one
+        dimension are refused with a ValueError naming ``time_series``.
     time : array-like, optional
         Corresponding time array. Stored for reference but not used
-        in counting.
+        in counting. When given it must be 1-D and the same length as
+        ``time_series``.
 
     Returns
     -------
     pd.DataFrame
-        Columns: 'stress_range', 'mean_stress', 'cycles'.
-        Each row is one counted cycle (1.0) or half-cycle (0.5).
+        Columns: 'stress_range', 'mean_stress', 'cycles', in the unit of
+        the input. Each row is one counted cycle (1.0) or half-cycle (0.5).
+
+    Raises
+    ------
+    ValueError
+        If ``time_series`` or ``time`` is outside the input contract above.
     """
-    signal = pd.Series(np.asarray(time_series, dtype=float))
-    if signal.isna().any():
-        raise ValueError("time_series must not contain NaN values")
+    signal = pd.Series(_checked_series(time_series))
+    if time is not None:
+        times = np.asarray(time)
+        if times.ndim != 1 or times.shape[0] != signal.shape[0]:
+            raise ValueError(
+                "time must be 1-D and the same length as time_series "
+                f"(got shape {times.shape}, time_series has {signal.shape[0]} values)"
+            )
 
     recorder = LoopValueRecorder()
     detector = FourPointDetector(recorder)
