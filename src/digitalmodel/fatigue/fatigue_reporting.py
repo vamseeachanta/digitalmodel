@@ -20,10 +20,11 @@ References
 """
 
 import html
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -53,12 +54,15 @@ class FatigueCheckLocation(BaseModel):
         Calculated fatigue life (years). ``inf`` if no damage.
     dff : float
         Design Fatigue Factor applied (default 1.0).
-    utilisation : float
-        D × DFF — must be ≤ 1.0 to pass.
+    utilisation : float, optional
+        D × DFF — must be ≤ 1.0 to pass. None when it was not calculated.
     stress_range_max : float
         Maximum stress range in the histogram (MPa).
     pass_fail : str
-        ``"PASS"`` or ``"FAIL"``.
+        ``"PASS"``, ``"FAIL"`` or ``"NOT_EVALUATED"``. When it is left out it
+        follows from the utilisation: above 1.0 fails, and no utilisation (or
+        NaN) is not evaluated. ``"PASS"`` with a utilisation above 1.0 is
+        refused.
     inspection_interval : Optional[float]
         Recommended inspection interval (years), if computed.
     notes : str
@@ -72,11 +76,32 @@ class FatigueCheckLocation(BaseModel):
     design_life_years: float = 25.0
     calculated_life_years: float = float("inf")
     dff: float = 1.0
-    utilisation: float = 0.0
+    utilisation: Optional[float] = None
     stress_range_max: float = 0.0
-    pass_fail: str = "PASS"
+    pass_fail: str = ""
     inspection_interval: Optional[float] = None
     notes: str = ""
+
+    @model_validator(mode="after")
+    def _verdict_follows_utilisation(self) -> "FatigueCheckLocation":
+        u = self.utilisation
+        if u is not None and (u < 0.0 or math.isnan(u)):
+            if u < 0.0:
+                raise ValueError("utilisation must not be negative")
+            u = self.utilisation = None
+        if not self.pass_fail:
+            self.pass_fail = (
+                "NOT_EVALUATED" if u is None else "PASS" if u <= 1.0 else "FAIL"
+            )
+        elif self.pass_fail not in ("PASS", "FAIL", "NOT_EVALUATED"):
+            raise ValueError("pass_fail must be PASS, FAIL or NOT_EVALUATED")
+        elif self.pass_fail == "PASS" and u is not None and u > 1.0:  # nosec B105
+            raise ValueError(f"pass_fail is PASS but the utilisation is {u:g}")
+        return self
+
+
+def _utilisation_text(loc: "FatigueCheckLocation", digits: int) -> str:
+    return "n/a" if loc.utilisation is None else f"{loc.utilisation:.{digits}f}"
 
 
 _DEFAULT_STANDARD = (
@@ -132,11 +157,17 @@ def generate_report(
     -------
     FatigueReport
         ``summary["overall_status"]`` is ``"NOT_EVALUATED"`` when
-        *locations* is empty.
+        *locations* is empty, or when no location fails and at least one was
+        not evaluated. ``summary["max_utilisation"]`` covers the locations
+        that have a utilisation and is None when there is none.
     """
     n_pass = sum(1 for loc in locations if loc.pass_fail == "PASS")  # nosec B105 # Fatigue acceptance status, not a credential.
-    n_fail = len(locations) - n_pass
-    max_util = max((loc.utilisation for loc in locations), default=0.0)
+    n_fail = sum(1 for loc in locations if loc.pass_fail == "FAIL")  # nosec B105 # Fatigue acceptance status, not a credential.
+    n_open = len(locations) - n_pass - n_fail
+    max_util = max(
+        (loc.utilisation for loc in locations if loc.utilisation is not None),
+        default=None,
+    )
     min_life = min(
         (loc.calculated_life_years for loc in locations),
         default=float("inf"),
@@ -146,12 +177,13 @@ def generate_report(
         "total_locations": len(locations),
         "pass_count": n_pass,
         "fail_count": n_fail,
-        "max_utilisation": round(max_util, 4),
+        "not_evaluated_count": n_open,
+        "max_utilisation": None if max_util is None else round(max_util, 4),
         "min_calculated_life_years": (
             round(min_life, 2) if min_life != float("inf") else "inf"
         ),
         "overall_status": (
-            "NOT_EVALUATED" if not locations else "PASS" if n_fail == 0 else "FAIL"
+            "FAIL" if n_fail else "NOT_EVALUATED" if n_open or not locations else "PASS"
         ),
     }
 
@@ -199,7 +231,12 @@ def report_to_markdown(report: FatigueReport) -> str:
     lines.append(f"- Total locations checked: **{s.get('total_locations', 0)}**")
     lines.append(f"- Passed: **{s.get('pass_count', 0)}**")
     lines.append(f"- Failed: **{s.get('fail_count', 0)}**")
-    lines.append(f"- Maximum utilisation: **{s.get('max_utilisation', 0):.4f}**")
+    if s.get("not_evaluated_count"):
+        lines.append(f"- Not evaluated: **{s['not_evaluated_count']}**")
+    max_util = s.get("max_utilisation")
+    lines.append(
+        f"- Maximum utilisation: **{'n/a' if max_util is None else format(max_util, '.4f')}**"
+    )
     lines.append(
         f"- Minimum calculated life: **{s.get('min_calculated_life_years', 'inf')} years**"
     )
@@ -227,7 +264,7 @@ def report_to_markdown(report: FatigueReport) -> str:
         lines.append(
             f"| {loc.location_id} | {loc.sn_curve} | "
             f"{loc.cumulative_damage:.4f} | {loc.dff:.1f} | "
-            f"{loc.utilisation:.4f} | {life_str} | "
+            f"{_utilisation_text(loc, 4)} | {life_str} | "
             f"**{loc.pass_fail}** |"
         )
 
@@ -239,7 +276,7 @@ def report_to_markdown(report: FatigueReport) -> str:
         lines.append("## Failed Locations — Actions Required")
         lines.append("")
         for loc in failed:
-            lines.append(f"- **{loc.location_id}**: Utilisation {loc.utilisation:.4f}")
+            lines.append(f"- **{loc.location_id}**: Utilisation {_utilisation_text(loc, 4)}")
             if loc.notes:
                 lines.append(f"  - {loc.notes}")
             if loc.inspection_interval is not None:
@@ -277,7 +314,8 @@ def damage_barchart_data(report: FatigueReport) -> Dict[str, list]:
     -------
     dict
         Keys: ``"labels"`` (list[str]), ``"damages"`` (list[float]),
-        ``"utilisations"`` (list[float]), ``"colors"`` (list[str]).
+        ``"utilisations"`` (list[float | None]), ``"colors"`` (list[str]:
+        green passes, red fails, grey was not evaluated).
     """
     labels = []
     damages = []
@@ -288,7 +326,7 @@ def damage_barchart_data(report: FatigueReport) -> Dict[str, list]:
         labels.append(loc.location_id)
         damages.append(loc.cumulative_damage)
         utilisations.append(loc.utilisation)
-        colors.append("green" if loc.pass_fail == "PASS" else "red")  # nosec B105 # Fatigue acceptance status, not a credential.
+        colors.append({"PASS": "green", "FAIL": "red"}.get(loc.pass_fail, "grey"))  # nosec B105 # Fatigue acceptance status, not a credential.
 
     return {
         "labels": labels,
@@ -301,7 +339,7 @@ def damage_barchart_data(report: FatigueReport) -> Dict[str, list]:
 def inspection_recommendations(
     locations: List[FatigueCheckLocation],
     base_interval_years: float = 5.0,
-) -> List[Dict[str, Union[str, float]]]:
+) -> List[Dict[str, Union[str, float, None]]]:
     """Generate inspection interval recommendations.
 
     Simple risk-based approach: high-utilisation locations get shorter
@@ -317,10 +355,22 @@ def inspection_recommendations(
     -------
     list[dict]
         Each dict: ``location_id``, ``utilisation``, ``interval_years``,
-        ``priority``.
+        ``priority``. A location without a utilisation has no interval and
+        the priority ``"NOT_EVALUATED"``; these come first.
     """
     recs = []
+    open_recs = []
     for loc in locations:
+        if loc.utilisation is None:
+            open_recs.append(
+                {
+                    "location_id": loc.location_id,
+                    "utilisation": None,
+                    "interval_years": None,
+                    "priority": "NOT_EVALUATED",
+                }
+            )
+            continue
         u = max(loc.utilisation, 0.001)
         if u >= 1.0:
             interval = base_interval_years * 0.25
@@ -344,7 +394,7 @@ def inspection_recommendations(
             }
         )
 
-    return sorted(recs, key=lambda r: r["utilisation"], reverse=True)
+    return open_recs + sorted(recs, key=lambda r: r["utilisation"], reverse=True)
 
 
 # ---------------------------------------------------------------------------
@@ -394,7 +444,7 @@ def _sec_fatigue_locations(report: "FatigueReport", **_) -> str:
             "<tr>"
             f"<td>{html.escape(loc.location_id)}</td>"
             f"<td>{html.escape(loc.sn_curve)}</td>"
-            f"<td>{html.escape(f'{loc.utilisation:.3f}')}</td>"
+            f"<td>{_utilisation_text(loc, 3)}</td>"
             f"<td>{html.escape(life)}</td>"
             f"<td>{html.escape(loc.pass_fail)}</td>"
             "</tr>"
@@ -408,13 +458,17 @@ def _sec_fatigue_locations(report: "FatigueReport", **_) -> str:
     )
 
 
+def _na(value: object) -> str:
+    return "n/a" if value is None else str(value)
+
+
 def _sec_fatigue_inspection(report: "FatigueReport", **_) -> str:
     recs = inspection_recommendations(report.locations)
     rows = "".join(
         "<tr>"
         f"<td>{html.escape(str(r['location_id']))}</td>"
-        f"<td>{html.escape(str(r['utilisation']))}</td>"
-        f"<td>{html.escape(str(r['interval_years']))}</td>"
+        f"<td>{html.escape(_na(r['utilisation']))}</td>"
+        f"<td>{html.escape(_na(r['interval_years']))}</td>"
         f"<td>{html.escape(str(r['priority']))}</td>"
         "</tr>"
         for r in recs

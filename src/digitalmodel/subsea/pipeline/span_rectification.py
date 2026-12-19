@@ -1,8 +1,8 @@
 # ABOUTME: Free-span rectification design — intermediate supports for an over-long span.
 # ABOUTME: Wraps the DNV-RP-F105 allowable-span calc and sizes the support layout.
-"""Pipeline free-span rectification design (DNV-RP-F105).
+"""Pipeline free-span rectification design (DNV-RP-F105, February 2006).
 
-Builds on the Level-1 allowable free-span length (`SpanAllowableLength`): when an
+Builds on the allowable free-span length of the VIV screens (`SpanAllowableLength`): when an
 as-surveyed span exceeds the allowable length, it must be *rectified* — split
 into shorter sub-spans by intermediate supports (grout bags, mattresses, rock
 berms) so each sub-span is within the allowable limit.
@@ -15,8 +15,9 @@ equally spaced intermediate supports is
 which yields n_supports + 1 equal sub-spans of length L_a / (n_supports + 1),
 each <= L_allow. No rectification is needed when L_a <= L_allow.
 
-References: DNV-RP-F105 (free spanning pipelines) Sec. 4.2 (allowable span);
-the support layout follows the standard equal-sub-span rectification rule.
+References: DNV-RP-F105 (February 2006) Sec. 2.3.3 and 2.3.4 (screening fatigue
+criteria). The support layout is an equal sub-span rule, not a clause. The ULS
+criterion of Sec. 2.5, which Sec. 2.3.1 requires in every case, is not evaluated.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ def design_rectification(
 
 
 def router(cfg: dict) -> dict:
+    from digitalmodel.subsea.pipeline.free_span import FreespanVIVFatigue
     from digitalmodel.subsea.pipeline.free_span.models import (
         BoundaryConditionF105,
         EnvironmentType,
@@ -73,12 +75,17 @@ def router(cfg: dict) -> dict:
     pipe_span = dict(settings["pipe_span"])
     pipe_span["bc"] = BoundaryConditionF105(pipe_span["bc"])
     pipe_span["environment"] = EnvironmentType(pipe_span["environment"])
-    inp = PipeSpanInput(**pipe_span)
+    inp = FreespanVIVFatigue(PipeSpanInput(**pipe_span)).resolved_input()
     submerged_weight = float(settings.get("submerged_weight_N_m", 850.0))
 
-    allowable_span = SpanAllowableLength(
-        inp, submerged_weight_N_m=submerged_weight
-    ).max_span_m()
+    calculator = SpanAllowableLength(inp, submerged_weight_N_m=submerged_weight)
+    limits = calculator.limits()
+    allowable_span = limits.allowable_m
+    if math.isinf(allowable_span):
+        raise ValueError(
+            "no flow velocity and no effective compression: the F105 screens give no "
+            "allowable span, so the span cannot be passed or rectified here"
+        )
     actual_span = float(settings.get("actual_span_length_m", inp.span_length_m))
 
     rectification = design_rectification(actual_span, allowable_span)
@@ -87,8 +94,11 @@ def router(cfg: dict) -> dict:
     status = "fail" if rectification["rectification_required"] else "pass"
 
     result = {
-        "standard": "DNV-RP-F105 Sec 4.2 (allowable span) + equal-sub-span rectification",
+        "standard": "DNV-RP-F105 (2006) Sec 2.3 (VIV screens) + equal-sub-span rectification",
         "allowable_span_m": allowable_span,
+        "allowable_span_criterion": limits.criterion,
+        "uls_check": "NOT_EVALUATED (DNV-RP-F105 Sec 2.5)",
+        "wave_fatigue_check_required": calculator.wave_fatigue_check_required,
         "actual_span_m": actual_span,
         **rectification,
         "screening_status": status,

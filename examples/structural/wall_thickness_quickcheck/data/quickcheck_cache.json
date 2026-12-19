@@ -38,18 +38,18 @@
   "selection": {
     "with_arrestors": {
       "governing_check": "DNV-ST-F101 collapse",
-      "governing_utilisation": 0.629046,
+      "governing_utilisation": 0.933426,
       "include_propagation": false,
-      "nonstandard_minimum_wall_mm": 14.91,
+      "nonstandard_minimum_wall_mm": 17.102,
       "selected_standard_label": "SCH 80",
       "selected_standard_wall_in": 0.688,
       "selected_standard_wall_mm": 17.475
     },
     "without_arrestors": {
       "governing_check": "DNV-ST-F101 propagation_buckling",
-      "governing_utilisation": 0.718566,
+      "governing_utilisation": 0.749821,
       "include_propagation": true,
-      "nonstandard_minimum_wall_mm": 25.408,
+      "nonstandard_minimum_wall_mm": 25.793,
       "selected_standard_label": "SCH 140",
       "selected_standard_wall_in": 1.125,
       "selected_standard_wall_mm": 28.575
@@ -117,17 +117,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 40.248686,
-            "combined_loading": 30.754708,
+            "collapse": 90.267272,
+            "combined_loading": 30.787735,
             "pressure_containment": 2.484559,
-            "propagation_buckling": 115.716031
+            "propagation_buckling": 120.749373
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 2.262479,
-            "collapse": 5.603551,
+            "collapse": 6.404058,
             "propagation": 21.990455
           },
           "code_label": "API-RP-1111"
@@ -144,17 +144,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 9.863592,
-            "combined_loading": 7.536939,
+            "collapse": 18.786548,
+            "combined_loading": 7.550355,
             "pressure_containment": 1.457233,
-            "propagation_buckling": 35.370916
+            "propagation_buckling": 36.909458
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 1.399342,
-            "collapse": 2.525713,
+            "collapse": 2.886529,
             "propagation": 11.294234
           },
           "code_label": "API-RP-1111"
@@ -171,17 +171,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 5.589319,
-            "combined_loading": 4.270894,
+            "collapse": 10.161859,
+            "combined_loading": 4.280598,
             "pressure_containment": 1.180316,
-            "propagation_buckling": 21.855173
+            "propagation_buckling": 22.805816
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 1.150074,
-            "collapse": 1.779745,
+            "collapse": 2.033994,
             "propagation": 8.310271
           },
           "code_label": "API-RP-1111"
@@ -198,17 +198,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 4.546691,
-            "combined_loading": 3.474204,
+            "collapse": 8.143045,
+            "combined_loading": 3.482947,
             "pressure_containment": 1.093571,
-            "propagation_buckling": 18.334136
+            "propagation_buckling": 19.131622
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 1.070429,
-            "collapse": 1.564471,
+            "collapse": 1.787967,
             "propagation": 7.3942
           },
           "code_label": "API-RP-1111"
@@ -223,17 +223,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 4.001098,
-            "combined_loading": 3.057307,
+            "collapse": 7.102413,
+            "combined_loading": 3.065546,
             "pressure_containment": 1.043107,
-            "propagation_buckling": 16.440503
+            "propagation_buckling": 17.155621
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 1.023745,
-            "collapse": 1.444315,
+            "collapse": 1.650646,
             "propagation": 6.8686
           },
           "code_label": "API-RP-1111"
@@ -250,17 +250,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 3.714599,
-            "combined_loading": 2.838389,
+            "collapse": 6.560629,
+            "combined_loading": 2.846365,
             "pressure_containment": 1.01485,
-            "propagation_buckling": 15.429519
+            "propagation_buckling": 16.100662
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.997491,
-            "collapse": 1.378809,
+            "collapse": 1.575782,
             "propagation": 6.577136
           },
           "code_label": "API-RP-1111"
@@ -275,17 +275,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 3.076704,
-            "combined_loading": 2.350962,
+            "collapse": 5.366638,
+            "combined_loading": 2.358373,
             "pressure_containment": 0.946526,
-            "propagation_buckling": 13.130479
+            "propagation_buckling": 13.701621
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.93367,
-            "collapse": 1.226082,
+            "collapse": 1.401237,
             "propagation": 5.882321
           },
           "code_label": "API-RP-1111"
@@ -300,17 +300,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 2.579609,
-            "combined_loading": 1.971123,
+            "collapse": 4.448763,
+            "combined_loading": 1.978136,
             "pressure_containment": 0.886668,
-            "propagation_buckling": 11.283874
+            "propagation_buckling": 11.774693
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.877357,
-            "collapse": 1.099349,
+            "collapse": 1.256399,
             "propagation": 5.287086
           },
           "code_label": "API-RP-1111"
@@ -325,17 +325,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 2.186677,
-            "combined_loading": 1.670877,
+            "collapse": 3.731584,
+            "combined_loading": 1.677636,
             "pressure_containment": 0.833792,
-            "propagation_buckling": 9.781361
+            "propagation_buckling": 10.206824
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.827301,
-            "collapse": 0.993327,
+            "collapse": 1.135231,
             "propagation": 4.773712
           },
           "code_label": "API-RP-1111"
@@ -350,17 +350,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.872207,
-            "combined_loading": 1.430585,
+            "collapse": 3.163165,
+            "combined_loading": 1.437219,
             "pressure_containment": 0.786746,
-            "propagation_buckling": 8.544694
+            "propagation_buckling": 8.916366
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.782515,
-            "collapse": 0.903954,
+            "collapse": 1.033091,
             "propagation": 4.328198
           },
           "code_label": "API-RP-1111"
@@ -375,17 +375,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.764082,
-            "combined_loading": 1.347965,
+            "collapse": 2.968873,
+            "combined_loading": 1.354583,
             "pressure_containment": 0.769348,
-            "propagation_buckling": 8.111034
+            "propagation_buckling": 8.463842
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.765893,
-            "collapse": 0.872134,
+            "collapse": 0.996725,
             "propagation": 4.166412
           },
           "code_label": "API-RP-1111"
@@ -402,17 +402,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.617812,
-            "combined_loading": 1.236198,
+            "collapse": 2.706947,
+            "combined_loading": 1.24283,
             "pressure_containment": 0.744615,
-            "propagation_buckling": 7.516325
+            "propagation_buckling": 7.843265
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.742207,
-            "collapse": 0.82807,
+            "collapse": 0.946366,
             "propagation": 3.939373
           },
           "code_label": "API-RP-1111"
@@ -427,17 +427,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.410117,
-            "combined_loading": 1.077494,
+            "collapse": 2.33669,
+            "combined_loading": 1.084247,
             "pressure_containment": 0.706667,
-            "propagation_buckling": 6.653226
+            "propagation_buckling": 6.942624
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.705738,
-            "collapse": 0.763195,
+            "collapse": 0.872223,
             "propagation": 3.59824
           },
           "code_label": "API-RP-1111"
@@ -452,17 +452,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.239244,
-            "combined_loading": 0.946927,
+            "collapse": 2.033233,
+            "combined_loading": 0.953924,
             "pressure_containment": 0.672309,
-            "propagation_buckling": 5.922756
+            "propagation_buckling": 6.18038
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.672584,
-            "collapse": 0.707365,
+            "collapse": 0.808417,
             "propagation": 3.297493
           },
           "code_label": "API-RP-1111"
@@ -477,17 +477,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.158201,
-            "combined_loading": 0.885001,
+            "collapse": 1.8895,
+            "combined_loading": 0.892187,
             "pressure_containment": 0.654762,
-            "propagation_buckling": 5.568192
+            "propagation_buckling": 5.810393
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.655603,
-            "collapse": 0.679933,
+            "collapse": 0.777066,
             "propagation": 3.147085
           },
           "code_label": "API-RP-1111"
@@ -504,17 +504,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 1.097801,
-            "combined_loading": 0.838848,
+            "collapse": 1.782367,
+            "combined_loading": 0.846217,
             "pressure_containment": 0.641054,
-            "propagation_buckling": 5.299818
+            "propagation_buckling": 5.530346
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.642313,
-            "collapse": 0.659014,
+            "collapse": 0.753159,
             "propagation": 3.031154
           },
           "code_label": "API-RP-1111"
@@ -529,17 +529,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.980189,
-            "combined_loading": 0.748979,
+            "collapse": 1.573411,
+            "combined_loading": 0.756848,
             "pressure_containment": 0.6125,
-            "propagation_buckling": 4.764885
+            "propagation_buckling": 4.972145
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.614565,
-            "collapse": 0.616883,
+            "collapse": 0.705009,
             "propagation": 2.794294
           },
           "code_label": "API-RP-1111"
@@ -554,17 +554,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.88211,
-            "combined_loading": 0.674036,
+            "collapse": 1.398237,
+            "combined_loading": 0.682524,
             "pressure_containment": 0.586311,
-            "propagation_buckling": 4.302595
+            "propagation_buckling": 4.489747
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.589036,
-            "collapse": 0.579955,
+            "collapse": 0.662805,
             "propagation": 2.582826
           },
           "code_label": "API-RP-1111"
@@ -579,17 +579,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.800209,
-            "combined_loading": 0.611453,
+            "collapse": 1.250594,
+            "combined_loading": 0.620658,
             "pressure_containment": 0.562206,
-            "propagation_buckling": 3.900741
+            "propagation_buckling": 4.070413
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.565472,
-            "collapse": 0.547402,
+            "collapse": 0.625602,
             "propagation": 2.393333
           },
           "code_label": "API-RP-1111"
@@ -604,17 +604,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.731798,
-            "combined_loading": 0.559179,
+            "collapse": 1.125625,
+            "combined_loading": 0.56915,
             "pressure_containment": 0.539945,
-            "propagation_buckling": 3.549532
+            "propagation_buckling": 3.703928
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.543653,
-            "collapse": 0.518547,
+            "collapse": 0.592625,
             "propagation": 2.22295
           },
           "code_label": "API-RP-1111"
@@ -629,17 +629,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.674649,
-            "combined_loading": 0.515511,
+            "collapse": 1.019518,
+            "combined_loading": 0.526235,
             "pressure_containment": 0.519324,
-            "propagation_buckling": 3.241048
+            "propagation_buckling": 3.382025
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.523392,
-            "collapse": 0.492835,
+            "collapse": 0.56324,
             "propagation": 2.069254
           },
           "code_label": "API-RP-1111"
@@ -654,17 +654,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.629046,
-            "combined_loading": 0.480665,
+            "collapse": 0.933426,
+            "combined_loading": 0.492031,
             "pressure_containment": 0.501094,
-            "propagation_buckling": 2.981667
+            "propagation_buckling": 3.111361
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.505441,
-            "collapse": 0.4709,
+            "collapse": 0.538171,
             "propagation": 1.936823
           },
           "code_label": "API-RP-1111"
@@ -681,17 +681,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.626852,
-            "combined_loading": 0.478988,
+            "collapse": 0.929249,
+            "combined_loading": 0.490385,
             "pressure_containment": 0.500169,
-            "propagation_buckling": 2.968831
+            "propagation_buckling": 3.097968
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.504529,
-            "collapse": 0.469806,
+            "collapse": 0.536921,
             "propagation": 1.930189
           },
           "code_label": "API-RP-1111"
@@ -706,17 +706,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.586731,
-            "combined_loading": 0.448331,
+            "collapse": 0.852378,
+            "combined_loading": 0.460266,
             "pressure_containment": 0.482328,
-            "propagation_buckling": 2.727579
+            "propagation_buckling": 2.846222
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.486923,
-            "collapse": 0.449078,
+            "collapse": 0.513232,
             "propagation": 1.804003
           },
           "code_label": "API-RP-1111"
@@ -731,17 +731,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.552824,
-            "combined_loading": 0.422423,
+            "collapse": 0.7869,
+            "combined_loading": 0.434737,
             "pressure_containment": 0.465671,
-            "propagation_buckling": 2.512906
+            "propagation_buckling": 2.622211
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.470453,
-            "collapse": 0.430335,
+            "collapse": 0.491811,
             "propagation": 1.689192
           },
           "code_label": "API-RP-1111"
@@ -756,17 +756,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.523891,
-            "combined_loading": 0.400314,
+            "collapse": 0.731117,
+            "combined_loading": 0.41285,
             "pressure_containment": 0.450083,
-            "propagation_buckling": 2.321163
+            "propagation_buckling": 2.422127
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.455012,
-            "collapse": 0.413309,
+            "collapse": 0.472353,
             "propagation": 1.584465
           },
           "code_label": "API-RP-1111"
@@ -781,17 +781,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.498911,
-            "combined_loading": 0.381226,
+            "collapse": 0.683551,
+            "combined_loading": 0.39385,
             "pressure_containment": 0.435466,
-            "propagation_buckling": 2.149293
+            "propagation_buckling": 2.242782
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.440508,
-            "collapse": 0.397778,
+            "collapse": 0.454603,
             "propagation": 1.488703
           },
           "code_label": "API-RP-1111"
@@ -806,17 +806,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.477076,
-            "combined_loading": 0.364542,
+            "collapse": 0.642895,
+            "combined_loading": 0.377146,
             "pressure_containment": 0.421731,
-            "propagation_buckling": 1.994726
+            "propagation_buckling": 2.081491
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.426856,
-            "collapse": 0.383553,
+            "collapse": 0.438346,
             "propagation": 1.400939
           },
           "code_label": "API-RP-1111"
@@ -831,17 +831,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.457759,
-            "combined_loading": 0.349781,
+            "collapse": 0.607988,
+            "combined_loading": 0.362287,
             "pressure_containment": 0.4088,
-            "propagation_buckling": 1.855284
+            "propagation_buckling": 1.935984
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.413985,
-            "collapse": 0.370473,
+            "collapse": 0.423398,
             "propagation": 1.320328
           },
           "code_label": "API-RP-1111"
@@ -856,17 +856,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.440478,
-            "combined_loading": 0.336577,
+            "collapse": 0.577815,
+            "combined_loading": 0.348929,
             "pressure_containment": 0.396605,
-            "propagation_buckling": 1.729117
+            "propagation_buckling": 1.804329
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.401828,
-            "collapse": 0.358403,
+            "collapse": 0.409603,
             "propagation": 1.246134
           },
           "code_label": "API-RP-1111"
@@ -881,17 +881,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.426721,
-            "combined_loading": 0.326065,
+            "collapse": 0.554592,
+            "combined_loading": 0.338252,
             "pressure_containment": 0.386478,
-            "propagation_buckling": 1.62825
+            "propagation_buckling": 1.699074
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.391721,
-            "collapse": 0.348567,
+            "collapse": 0.398362,
             "propagation": 1.185902
           },
           "code_label": "API-RP-1111"
@@ -908,17 +908,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.424866,
-            "combined_loading": 0.324647,
+            "collapse": 0.551515,
+            "combined_loading": 0.336809,
             "pressure_containment": 0.385085,
-            "propagation_buckling": 1.614642
+            "propagation_buckling": 1.684875
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.390329,
-            "collapse": 0.347226,
+            "collapse": 0.39683,
             "propagation": 1.177711
           },
           "code_label": "API-RP-1111"
@@ -933,17 +933,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.41064,
-            "combined_loading": 0.313777,
+            "collapse": 0.528372,
+            "combined_loading": 0.325725,
             "pressure_containment": 0.374185,
-            "propagation_buckling": 1.510503
+            "propagation_buckling": 1.576206
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.379435,
-            "collapse": 0.336843,
+            "collapse": 0.384964,
             "propagation": 1.114491
           },
           "code_label": "API-RP-1111"
@@ -958,17 +958,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.397583,
-            "combined_loading": 0.3038,
+            "collapse": 0.507807,
+            "combined_loading": 0.315521,
             "pressure_containment": 0.363857,
-            "propagation_buckling": 1.41553
+            "propagation_buckling": 1.477102
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.3691,
-            "collapse": 0.327168,
+            "collapse": 0.373906,
             "propagation": 1.055974
           },
           "code_label": "API-RP-1111"
@@ -983,17 +983,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.385523,
-            "combined_loading": 0.294585,
+            "collapse": 0.489361,
+            "combined_loading": 0.306072,
             "pressure_containment": 0.354056,
-            "propagation_buckling": 1.328711
+            "propagation_buckling": 1.386507
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.359281,
-            "collapse": 0.318127,
+            "collapse": 0.363574,
             "propagation": 1.001715
           },
           "code_label": "API-RP-1111"
@@ -1008,17 +1008,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.374325,
-            "combined_loading": 0.286028,
+            "collapse": 0.472669,
+            "combined_loading": 0.297278,
             "pressure_containment": 0.344744,
-            "propagation_buckling": 1.249168
+            "propagation_buckling": 1.303504
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.349941,
-            "collapse": 0.309655,
+            "collapse": 0.353891,
             "propagation": 0.951324
           },
           "code_label": "API-RP-1111"
@@ -1033,17 +1033,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.363878,
-            "combined_loading": 0.278045,
+            "collapse": 0.457446,
+            "combined_loading": 0.289061,
             "pressure_containment": 0.335884,
-            "propagation_buckling": 1.176135
+            "propagation_buckling": 1.227294
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.341046,
-            "collapse": 0.301697,
+            "collapse": 0.344796,
             "propagation": 0.904449
           },
           "code_label": "API-RP-1111"
@@ -1058,17 +1058,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.354095,
-            "combined_loading": 0.27057,
+            "collapse": 0.443464,
+            "combined_loading": 0.281354,
             "pressure_containment": 0.327445,
-            "propagation_buckling": 1.108943
+            "propagation_buckling": 1.15718
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.332565,
-            "collapse": 0.294203,
+            "collapse": 0.336232,
             "propagation": 0.860781
           },
           "code_label": "API-RP-1111"
@@ -1083,17 +1083,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.344901,
-            "combined_loading": 0.263545,
+            "collapse": 0.430543,
+            "combined_loading": 0.274102,
             "pressure_containment": 0.319397,
-            "propagation_buckling": 1.047005
+            "propagation_buckling": 1.092547
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.323894,
-            "collapse": 0.287131,
+            "collapse": 0.328149,
             "propagation": 0.82004
           },
           "code_label": "API-RP-1111"
@@ -1108,17 +1108,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.337928,
-            "combined_loading": 0.258217,
+            "collapse": 0.420874,
+            "combined_loading": 0.268596,
             "pressure_containment": 0.313223,
-            "propagation_buckling": 1.000888
+            "propagation_buckling": 1.044424
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.317667,
-            "collapse": 0.281751,
+            "collapse": 0.322001,
             "propagation": 0.789387
           },
           "code_label": "API-RP-1111"
@@ -1135,17 +1135,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.336235,
-            "combined_loading": 0.256923,
+            "collapse": 0.418541,
+            "combined_loading": 0.267259,
             "pressure_containment": 0.311714,
-            "propagation_buckling": 0.989804
+            "propagation_buckling": 1.032858
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.316144,
-            "collapse": 0.280443,
+            "collapse": 0.320506,
             "propagation": 0.781978
           },
           "code_label": "API-RP-1111"
@@ -1160,17 +1160,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.328045,
-            "combined_loading": 0.250665,
+            "collapse": 0.407339,
+            "combined_loading": 0.260786,
             "pressure_containment": 0.304371,
-            "propagation_buckling": 0.936884
+            "propagation_buckling": 0.977636
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.308731,
-            "collapse": 0.274105,
+            "collapse": 0.313263,
             "propagation": 0.746372
           },
           "code_label": "API-RP-1111"
@@ -1185,17 +1185,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.320286,
-            "combined_loading": 0.244736,
+            "collapse": 0.396842,
+            "combined_loading": 0.254649,
             "pressure_containment": 0.297347,
-            "propagation_buckling": 0.887842
+            "propagation_buckling": 0.926461
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.301632,
-            "collapse": 0.268089,
+            "collapse": 0.306388,
             "propagation": 0.713019
           },
           "code_label": "API-RP-1111"
@@ -1210,17 +1210,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.312921,
-            "combined_loading": 0.239109,
+            "collapse": 0.386972,
+            "combined_loading": 0.24882,
             "pressure_containment": 0.29062,
-            "propagation_buckling": 0.842321
+            "propagation_buckling": 0.878959
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.294828,
-            "collapse": 0.262369,
+            "collapse": 0.29985,
             "propagation": 0.681739
           },
           "code_label": "API-RP-1111"
@@ -1235,17 +1235,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.305917,
-            "combined_loading": 0.233756,
+            "collapse": 0.377661,
+            "combined_loading": 0.243272,
             "pressure_containment": 0.284173,
-            "propagation_buckling": 0.800001
+            "propagation_buckling": 0.834799
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.288302,
-            "collapse": 0.25692,
+            "collapse": 0.293622,
             "propagation": 0.652368
           },
           "code_label": "API-RP-1111"
@@ -1260,17 +1260,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.299243,
-            "combined_loading": 0.228657,
+            "collapse": 0.368855,
+            "combined_loading": 0.237985,
             "pressure_containment": 0.277988,
-            "propagation_buckling": 0.760599
+            "propagation_buckling": 0.793683
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.282035,
-            "collapse": 0.251722,
+            "collapse": 0.287682,
             "propagation": 0.624758
           },
           "code_label": "API-RP-1111"
@@ -1285,17 +1285,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.292876,
-            "combined_loading": 0.223791,
+            "collapse": 0.360505,
+            "combined_loading": 0.232937,
             "pressure_containment": 0.27205,
-            "propagation_buckling": 0.723861
+            "propagation_buckling": 0.755347
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.276014,
-            "collapse": 0.246756,
+            "collapse": 0.282007,
             "propagation": 0.598775
           },
           "code_label": "API-RP-1111"
@@ -1310,17 +1310,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.291945,
-            "combined_loading": 0.22308,
+            "collapse": 0.359289,
+            "combined_loading": 0.2322,
             "pressure_containment": 0.27118,
-            "propagation_buckling": 0.718566
+            "propagation_buckling": 0.749821
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.275131,
-            "collapse": 0.24603,
+            "collapse": 0.281177,
             "propagation": 0.59501
           },
           "code_label": "API-RP-1111"
@@ -1337,17 +1337,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.286791,
-            "combined_loading": 0.219142,
+            "collapse": 0.352571,
+            "combined_loading": 0.228112,
             "pressure_containment": 0.266344,
-            "propagation_buckling": 0.68956
+            "propagation_buckling": 0.719554
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.270224,
-            "collapse": 0.242006,
+            "collapse": 0.276578,
             "propagation": 0.574296
           },
           "code_label": "API-RP-1111"
@@ -1362,17 +1362,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.280968,
-            "combined_loading": 0.214693,
+            "collapse": 0.345018,
+            "combined_loading": 0.223494,
             "pressure_containment": 0.260857,
-            "propagation_buckling": 0.657493
+            "propagation_buckling": 0.686092
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.264652,
-            "collapse": 0.237456,
+            "collapse": 0.271378,
             "propagation": 0.551212
           },
           "code_label": "API-RP-1111"
@@ -1387,17 +1387,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.275391,
-            "combined_loading": 0.210431,
+            "collapse": 0.337815,
+            "combined_loading": 0.219068,
             "pressure_containment": 0.255577,
-            "propagation_buckling": 0.627475
+            "propagation_buckling": 0.654768
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.259286,
-            "collapse": 0.233093,
+            "collapse": 0.266392,
             "propagation": 0.52942
           },
           "code_label": "API-RP-1111"
@@ -1412,17 +1412,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.270041,
-            "combined_loading": 0.206343,
+            "collapse": 0.330934,
+            "combined_loading": 0.214822,
             "pressure_containment": 0.250491,
-            "propagation_buckling": 0.599341
+            "propagation_buckling": 0.62541
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.254114,
-            "collapse": 0.228904,
+            "collapse": 0.261605,
             "propagation": 0.508829
           },
           "code_label": "API-RP-1111"
@@ -1437,17 +1437,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.264905,
-            "combined_loading": 0.202419,
+            "collapse": 0.324351,
+            "combined_loading": 0.210745,
             "pressure_containment": 0.24559,
-            "propagation_buckling": 0.572942
+            "propagation_buckling": 0.597863
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.249126,
-            "collapse": 0.224879,
+            "collapse": 0.257004,
             "propagation": 0.489354
           },
           "code_label": "API-RP-1111"
@@ -1462,17 +1462,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.259969,
-            "combined_loading": 0.198647,
+            "collapse": 0.318046,
+            "combined_loading": 0.206825,
             "pressure_containment": 0.240864,
-            "propagation_buckling": 0.548142
+            "propagation_buckling": 0.571985
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.244313,
-            "collapse": 0.221006,
+            "collapse": 0.252578,
             "propagation": 0.470919
           },
           "code_label": "API-RP-1111"
@@ -1487,17 +1487,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.255221,
-            "combined_loading": 0.195019,
+            "collapse": 0.311998,
+            "combined_loading": 0.203054,
             "pressure_containment": 0.236303,
-            "propagation_buckling": 0.52482
+            "propagation_buckling": 0.547649
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.239665,
-            "collapse": 0.217277,
+            "collapse": 0.248316,
             "propagation": 0.453452
           },
           "code_label": "API-RP-1111"
@@ -1512,17 +1512,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.250649,
-            "combined_loading": 0.191525,
+            "collapse": 0.306192,
+            "combined_loading": 0.199423,
             "pressure_containment": 0.231899,
-            "propagation_buckling": 0.502864
+            "propagation_buckling": 0.524737
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.235174,
-            "collapse": 0.213682,
+            "collapse": 0.244208,
             "propagation": 0.436889
           },
           "code_label": "API-RP-1111"
@@ -1537,17 +1537,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.246244,
-            "combined_loading": 0.188159,
+            "collapse": 0.30061,
+            "combined_loading": 0.195923,
             "pressure_containment": 0.227643,
-            "propagation_buckling": 0.482172
+            "propagation_buckling": 0.503146
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.230832,
-            "collapse": 0.210215,
+            "collapse": 0.240245,
             "propagation": 0.42117
           },
           "code_label": "API-RP-1111"
@@ -1562,17 +1562,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.243465,
-            "combined_loading": 0.186036,
+            "collapse": 0.297096,
+            "combined_loading": 0.193716,
             "pressure_containment": 0.224954,
-            "propagation_buckling": 0.469357
+            "propagation_buckling": 0.489773
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.228087,
-            "collapse": 0.208025,
+            "collapse": 0.237743,
             "propagation": 0.41138
           },
           "code_label": "API-RP-1111"
@@ -1589,17 +1589,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.241996,
-            "combined_loading": 0.184913,
+            "collapse": 0.29524,
+            "combined_loading": 0.192548,
             "pressure_containment": 0.22353,
-            "propagation_buckling": 0.462654
+            "propagation_buckling": 0.482778
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.226632,
-            "collapse": 0.206867,
+            "collapse": 0.236419,
             "propagation": 0.406241
           },
           "code_label": "API-RP-1111"
@@ -1614,17 +1614,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.237896,
-            "combined_loading": 0.18178,
+            "collapse": 0.290069,
+            "combined_loading": 0.18929,
             "pressure_containment": 0.219551,
-            "propagation_buckling": 0.444223
+            "propagation_buckling": 0.463546
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.222567,
-            "collapse": 0.203632,
+            "collapse": 0.232723,
             "propagation": 0.39205
           },
           "code_label": "API-RP-1111"
@@ -1639,17 +1639,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.233936,
-            "combined_loading": 0.178755,
+            "collapse": 0.285084,
+            "combined_loading": 0.186144,
             "pressure_containment": 0.2157,
-            "propagation_buckling": 0.426805
+            "propagation_buckling": 0.44537
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.218631,
-            "collapse": 0.200505,
+            "collapse": 0.229148,
             "propagation": 0.378552
           },
           "code_label": "API-RP-1111"
@@ -1664,17 +1664,17 @@
       "codes": [
         {
           "checks": {
-            "collapse": 0.23011,
-            "combined_loading": 0.175831,
+            "collapse": 0.280275,
+            "combined_loading": 0.183102,
             "pressure_containment": 0.211971,
-            "propagation_buckling": 0.410327
+            "propagation_buckling": 0.428176
           },
           "code_label": "DNV-ST-F101"
         },
         {
           "checks": {
             "burst": 0.214817,
-            "collapse": 0.197479,
+            "collapse": 0.22569,
             "propagation": 0.365702
           },
           "code_label": "API-RP-1111"
