@@ -78,6 +78,14 @@ denominator to the total span (0.1333, not the member-length 0.15).
 
 ## (B) DNV-RP-F101 Part-A partial-safety-factor tables — finding #6
 
+> **Superseded in part, December 2026 (#5204).** The values below are the January
+> 2015 tables, which are not checked against a held copy. `dnv_f101_psf` no longer
+> has defaults: state `edition`, `safety_class`, `measurement_method` and
+> `std_rel_depth`. `edition="2010"` gives the October 2010 factors (γ_m 0.79 / 0.74
+> / 0.70 relative and 0.82 / 0.77 / 0.72 absolute, for low / normal / high), read in
+> the published text. A result that uses the 2015 factors gives a pressure but no
+> pass. `"normal"` is a 2010 class and is refused for 2015.
+
 `dnv_f101_psf` previously hard-coded scalar defaults
 `gamma_m = 0.77, gamma_d = 1.0, epsilon_d = 1.0, StD = 0.08`. These are now
 **looked up** from the DNV-RP-F101 Part-A tables, selected by **safety class**
