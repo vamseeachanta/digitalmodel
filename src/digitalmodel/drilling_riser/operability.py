@@ -6,6 +6,8 @@ RAO-based significant wave height limits, and watch circle calculations.
 
 from __future__ import annotations
 
+from digitalmodel.common.limits import within_limit
+
 
 def significant_wave_height_limit(
     rao_amplitude: float,
@@ -54,7 +56,7 @@ def operability_fraction(
     """
     if not hs_scatter:
         return 0.0
-    count_operable = sum(1 for hs in hs_scatter if hs <= hs_limit)
+    count_operable = sum(1 for hs in hs_scatter if within_limit(hs, hs_limit))
     return count_operable / len(hs_scatter)
 
 

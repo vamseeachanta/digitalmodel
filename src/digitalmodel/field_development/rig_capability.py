@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 # --- super-spec defaults (H&P FY2025 10-K numeric definition) ---------------
 SUPERSPEC_MIN_HOOKLOAD_LBF = 750_000.0
 SUPERSPEC_MIN_DRAWWORKS_HP = 1_500.0
@@ -210,15 +212,15 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
 def screen_rig(rig: dict[str, Any], req: RequiredCapability) -> list[str]:
     """Stage 3 — hard-gate screen; returns the list of unmet gates (empty = pass)."""
     fails: list[str] = []
-    if float(rig.get("hookload_lbf", 0)) < req.min_hookload_lbf:
+    if not within_limit(req.min_hookload_lbf, float(rig.get("hookload_lbf", 0))):
         fails.append(
             f"hookload {rig.get('hookload_lbf', 0):,.0f} < required {req.min_hookload_lbf:,.0f} lbf"
         )
-    if float(rig.get("drawworks_hp", 0)) < req.min_drawworks_hp:
+    if not within_limit(req.min_drawworks_hp, float(rig.get("drawworks_hp", 0))):
         fails.append(
             f"drawworks {rig.get('drawworks_hp', 0):,.0f} < required {req.min_drawworks_hp:,.0f} HP"
         )
-    if float(rig.get("mud_psi", 0)) < req.min_mud_psi:
+    if not within_limit(req.min_mud_psi, float(rig.get("mud_psi", 0))):
         fails.append(
             f"mud system {rig.get('mud_psi', 0):,.0f} < required {req.min_mud_psi:,.0f} psi"
         )

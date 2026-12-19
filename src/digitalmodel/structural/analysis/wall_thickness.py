@@ -26,6 +26,7 @@ import logging
 
 from digitalmodel import codes as _codes
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -634,7 +635,7 @@ class WallThicknessAnalyzer:
             code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
-            is_safe=max_util <= 1.0 and not unevaluated,
+            is_safe=within_limit(max_util, 1.0) and not unevaluated,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,

@@ -20,6 +20,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -480,7 +482,7 @@ class SlingConfig(BaseModel):
             "sling_tension_per_leg_kN": round(sling_tension, 1),
             "sling_utilisation": round(utilisation, 4),
             "achieved_safety_factor": round(achieved_sf, 2),
-            "pass": (achieved_sf >= self.safety_factor and not below_minimum
+            "pass": (within_limit(self.safety_factor, achieved_sf) and not below_minimum
                      and (not share_assumed or self.allow_equal_load_share)),
             "required_safety_factor": self.safety_factor,
             "safety_factor_basis": (

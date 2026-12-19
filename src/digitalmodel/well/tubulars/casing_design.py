@@ -46,6 +46,7 @@ from digitalmodel.well.tubulars.design_envelope import (
     compute_hoop_stress,
     compute_vme_stress,
 )
+from digitalmodel.common.limits import within_limit
 
 SOURCE_REFERENCE = (
     "Hansen (Devon Energy), EPA Hydraulic Fracturing Technical Workshop, "
@@ -358,7 +359,7 @@ def check_collapse(casing_product: Casing,
                            min_design_factor=min_df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.collapse,
-                           passes=min_df >= factors.collapse,
+                           passes=within_limit(factors.collapse, min_df),
                            load_case=f"{external.label} (tension-derated)")
 
 
@@ -376,7 +377,7 @@ def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
                            min_design_factor=df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=required,
-                           passes=df >= required, load_case=load_case)
+                           passes=within_limit(required, df), load_case=load_case)
 
 
 # ---------------------------------------------------------------------------
@@ -439,7 +440,7 @@ def check_tension(casing_product: Casing, weight_ppf: float, td_ft: float,
                            min_design_factor=df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.tension,
-                           passes=df >= factors.tension,
+                           passes=within_limit(factors.tension, df),
                            load_case="buoyed weight + adders")
 
 
@@ -476,7 +477,7 @@ def check_triaxial(casing_product: Casing,
                            min_design_factor=df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.triaxial,
-                           passes=df >= factors.triaxial,
+                           passes=within_limit(factors.triaxial, df),
                            load_case=internal.label)
 
 
@@ -582,7 +583,7 @@ def grade_sour_ok(grade_name: str, service_temp_f: float) -> bool:
     key = grade_name.strip().upper()
     if key not in NACE_MIN_SERVICE_TEMP_F:
         raise KeyError(f"No NACE MR0175 entry for grade {grade_name!r}")
-    return service_temp_f >= NACE_MIN_SERVICE_TEMP_F[key]
+    return within_limit(NACE_MIN_SERVICE_TEMP_F[key], service_temp_f)
 
 
 # ---------------------------------------------------------------------------

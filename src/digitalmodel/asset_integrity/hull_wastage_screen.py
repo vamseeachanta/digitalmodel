@@ -20,6 +20,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
     SectionElement,
     section_properties,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -136,8 +137,8 @@ def screen_local_corrosion(
     flags = _scope_flags(scope, global_check=False)
     if flags:
         return WastageResult("NOT_APPLICABLE", None, {}, {}, flags, citations)
-    verdict = "RENEW" if measured_mm < renewal else (
-        "MONITOR_RESERVE" if measured_mm < renewal + reserve_mm else "ACCEPT_LOCAL"
+    verdict = "RENEW" if not within_limit(renewal, measured_mm) else (
+        "MONITOR_RESERVE" if not within_limit(renewal + reserve_mm, measured_mm) else "ACCEPT_LOCAL"
     )
     values = dict(renewal_thickness_mm=renewal,
                   repair_thickness_mm=as_built_mm - voluntary_addition_mm,
@@ -243,5 +244,5 @@ def screen_global_corrosion(
         return WastageResult("NOT_APPLICABLE", None, {}, {}, flags, citations)
     values, utilizations = _global_evidence(plates, depth_m, retained_modulus_fraction)
     governing = max(utilizations, key=lambda key: utilizations[key])
-    verdict = "PASS_GLOBAL" if utilizations[governing] <= 1 else "RENEW"
+    verdict = "PASS_GLOBAL" if within_limit(utilizations[governing], 1) else "RENEW"
     return WastageResult(verdict, governing, values, utilizations, (), citations)

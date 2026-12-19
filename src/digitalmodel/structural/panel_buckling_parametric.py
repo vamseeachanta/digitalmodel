@@ -33,6 +33,7 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelGeometry,
     StiffenedPanelBucklingAnalyzer,
 )
+from digitalmodel.common.limits import within_limit
 
 
 STANDARD = "DNV-RP-C201"
@@ -177,7 +178,7 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
                 "column_util": _round(res.column_utilization, 4),
                 "torsional_util": _round(res.stiffener_utilization, 4),
                 "critical_stress_mpa": _round(res.critical_stress, 2),
-                "status": "PASS" if res.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
             }
         )
 

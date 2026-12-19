@@ -26,6 +26,8 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
 
@@ -91,11 +93,11 @@ class FatigueCheckLocation(BaseModel):
             u = self.utilisation = None
         if not self.pass_fail:
             self.pass_fail = (
-                "NOT_EVALUATED" if u is None else "PASS" if u <= 1.0 else "FAIL"
+                "NOT_EVALUATED" if u is None else "PASS" if within_limit(u, 1.0) else "FAIL"
             )
         elif self.pass_fail not in ("PASS", "FAIL", "NOT_EVALUATED"):
             raise ValueError("pass_fail must be PASS, FAIL or NOT_EVALUATED")
-        elif self.pass_fail == "PASS" and u is not None and u > 1.0:  # nosec B105
+        elif self.pass_fail == "PASS" and u is not None and not within_limit(u, 1.0):  # nosec B105
             raise ValueError(f"pass_fail is PASS but the utilisation is {u:g}")
         return self
 

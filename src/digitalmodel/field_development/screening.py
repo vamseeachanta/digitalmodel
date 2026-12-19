@@ -62,6 +62,7 @@ from typing import Any, Optional
 import yaml
 
 from digitalmodel.materials.line_pipe import line_pipe
+from digitalmodel.common.limits import within_limit
 
 from .onshore_layout import SECONDS_PER_DAY, FieldLayout, darcy_weisbach_pressure_drop
 
@@ -242,10 +243,10 @@ def size_cable(
             "size_mm2": size,
             "resistance_ohm_per_m": resistance,
             "ampacity_a": ampacity,
-            "ampacity_ok": ampacity >= current,
+            "ampacity_ok": within_limit(current, ampacity),
             "voltage_drop_v": vdrop,
             "voltage_drop_pct": vdrop_pct,
-            "voltage_drop_ok": vdrop_pct <= vdrop_limit_pct,
+            "voltage_drop_ok": within_limit(vdrop_pct, vdrop_limit_pct),
         }
         row["passes"] = bool(row["ampacity_ok"] and row["voltage_drop_ok"])
         candidates.append(row)
@@ -334,12 +335,12 @@ def flowline_diameter_sweep(
             "product": pipe.api_5l_reference,
             "velocity_m_per_s": drop["velocity_m_per_s"],
             "erosional_velocity_m_per_s": v_erosional,
-            "velocity_ok": drop["velocity_m_per_s"] <= v_erosional,
+            "velocity_ok": within_limit(drop["velocity_m_per_s"], v_erosional),
             "dp_friction_kpa": drop["dp_friction_kpa"],
             "dp_elevation_kpa": drop["dp_elevation_kpa"],
             "dp_total_kpa": drop["dp_total_kpa"],
             "arrival_pressure_kpa": arrival,
-            "arrival_ok": arrival >= target_arrival_pressure_kpa,
+            "arrival_ok": within_limit(target_arrival_pressure_kpa, arrival),
         }
         row["passes"] = bool(row["velocity_ok"] and row["arrival_ok"])
         candidates.append(row)

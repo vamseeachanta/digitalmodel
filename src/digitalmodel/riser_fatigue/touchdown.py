@@ -41,6 +41,7 @@ from digitalmodel.fatigue.damage import validate_histogram
 from digitalmodel.riser_fatigue.validation import (
     evidence_text, finite_number, histogram_basis, positive_damage,
 )
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "RiserSection",
@@ -253,7 +254,7 @@ def assess_touchdown_fatigue(
     # 5) DFF check: design-life damage must not exceed the allowable 1/DFF.
     allowable_damage = finite_number(1.0 / dff, "allowable_damage")
     usage_factor = positive_damage(design_life_damage / allowable_damage, "usage_factor")
-    pass_fail = "PASS" if usage_factor <= 1.0 else "FAIL"
+    pass_fail = "PASS" if within_limit(usage_factor, 1.0) else "FAIL"
 
     return TouchdownFatigueResult(
         bins=bins,

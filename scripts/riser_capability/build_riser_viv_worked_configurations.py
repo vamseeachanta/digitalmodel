@@ -174,8 +174,8 @@ def change(value, base):
 
 def build_results():
     data = {"tier": "SCREEN", "criteria": {
-        "lock_in": f"Vr envelope intersects CF [3, 16] or IL [1, 3.5] inclusive, {BANDS}:19,21, {WORKFLOW}:24,101-107,131-144",
-        "escalation": f"{WORKFLOW}:181-216, per run, shared by all its modes",
+        "lock_in": f"Vr envelope intersects CF [3, 16] or IL [1, 3.5] inclusive, {BANDS}:19,21, {WORKFLOW}:25,102-108,132-145",
+        "escalation": f"{WORKFLOW}:182-217, per run, shared by all its modes",
         "pinned_beam": f"Frequencies and Vr agree within {REL_TOL:g} relative (assumed CSV allowance), flags exact",
         "string": f"Assumed EI(nπ/L)²/T ≤ {BENDING_LIMIT:.2f} and absolute frequency difference ≤ 5% relative to string",
         "sensitivity": "Assumed ±20% top tension (#3952), changes relative to the same profile at base tension",
@@ -358,7 +358,7 @@ to {PROFILES['slab'][-1][1]:.2f} m/s at {PROFILES['slab'][1][0]:.0%} of the span
 
 The dimensionless reduced-velocity bands come from [`{BANDS}:19-21`](../../../../{BANDS}#L19-L21), the definition shared by every VIV screening module. A mode locks in when its Vr = U/(fₙD) interval intersects **[3, 16] cross-flow (CF)** or **[1, 3.5] in-line (IL)**, endpoints included ([lines 131–144](../../../../{WORKFLOW}#L131-L144)). A mode flagged in both directions counts once. The cross-flow band is the one DNV-RP-C205 (October 2010) Sec. 9.1.7 gives for low mass ratios such as risers and pipelines. The in-line band is an implemented screening criterion.
 
-The [workflow escalation tests](../../../../{WORKFLOW}#L181-L216) are T1 for lock-in without modal stress, T2 for cross-flow A/D > 0.8, T3 for at least three unique locked modes, T4 for last-mode Vr high ≥ 1, T5 for Reynolds number outside [300, 10⁷] and T7 for a cross-flow mode outside reduced velocities of 4 to 8, where the amplitude curve gives no response. The amplitude criterion uses the workflow's rounded A/D. The tests reconstruct it from the parabolic
+The [workflow escalation tests](../../../../{WORKFLOW}#L182-L217) are T1 for lock-in without modal stress, T2 for cross-flow A/D > 0.8, T3 for at least three unique locked modes, T4 for last-mode Vr high ≥ 1, T5 for Reynolds number outside [300, 10⁷] and T7 for a cross-flow mode outside reduced velocities of 4 to 8, where the amplitude curve gives no response. The amplitude criterion uses the workflow's rounded A/D. The tests reconstruct it from the parabolic
 [response curve](../../../../src/digitalmodel/orcaflex/viv_screening.py#L483-L532) and check the reasons against
 the modal results. Physical response is not established because spatial forcing and modal stresses are absent.
 

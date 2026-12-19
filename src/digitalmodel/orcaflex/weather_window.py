@@ -97,7 +97,9 @@ class ScatterDiagram(BaseModel):
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
                 if i < scatter.shape[0] and j < scatter.shape[1]:
-                    if hs <= hs_limit and (tp_limit is None or tp <= tp_limit):
+                    if within_limit(hs, hs_limit) and (
+                        tp_limit is None or within_limit(tp, tp_limit)
+                    ):
                         total += scatter[i, j]
         return round(total, 4)
 
@@ -295,7 +297,7 @@ class SeasonalOperability(BaseModel):
         """
         return [
             m for m, op in zip(self.month_names, self.operability_pct)
-            if op >= min_operability
+            if within_limit(min_operability, op)
         ]
 
     def annual_average(self) -> float:

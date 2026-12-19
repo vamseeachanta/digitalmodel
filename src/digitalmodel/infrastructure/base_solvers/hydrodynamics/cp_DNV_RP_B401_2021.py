@@ -56,6 +56,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     PaintCategory,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common.limits import within_limit
 
 from .cp_sacrificial_anode_b401 import _is_long_flush, anode_resistance_flush
 
@@ -706,7 +707,7 @@ def _b401_verify_current_output(
     I_per_anode = driving_voltage / resistance
     I_total_output = N * I_per_anode
     I_mean_demand = _require_finite(float(current_demand["total_mean_A"]), "total_mean_A")
-    initial_ok = I_total_output >= I_initial_demand
+    initial_ok = within_limit(I_initial_demand, I_total_output)
     count_by_initial = math.ceil(I_initial_demand / I_per_anode)
 
     final_resistance = _b401_final_resistance(inputs)
@@ -715,7 +716,7 @@ def _b401_verify_current_output(
     if final_resistance is not None:
         final_output = driving_voltage / final_resistance
         final_total = N * final_output
-        final_ok = final_total >= I_final_demand
+        final_ok = within_limit(I_final_demand, final_total)
         count_by_final = math.ceil(I_final_demand / final_output)
         recommended_count = max(N, count_by_initial, count_by_final)
         if recommended_count == N:

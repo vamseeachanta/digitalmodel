@@ -43,6 +43,8 @@ in mm, stresses in MPa.
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
+from digitalmodel.common.limits import within_limit
+
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer
 from .panel_buckling import (
@@ -177,7 +179,7 @@ def assess_plate_uniform_loss(
         utilization=util,
         utilization_original=util0,
         capacity_retained_frac=float(capacity_retained),
-        passes=bool(util <= 1.0),
+        passes=bool(within_limit(util, 1.0)),
         mode=mode,
         governing_mode=None,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],
@@ -243,7 +245,7 @@ def assess_panel_uniform_loss(
         utilization=util,
         utilization_original=util0,
         capacity_retained_frac=float(capacity_retained),
-        passes=bool(util <= 1.0),
+        passes=bool(within_limit(util, 1.0)),
         mode=None,
         governing_mode=gov_mode,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],
@@ -428,7 +430,7 @@ def assess_plate_local_loss(
         utilization=util,
         utilization_original=util0,
         capacity_retained_frac=float(capacity_retained),
-        passes=bool(util <= 1.0),
+        passes=bool(within_limit(util, 1.0)),
         mode=mode,
         governing_mode=None,
         max_acceptable_loss_mm=max_loss["metal_loss_mm"],

@@ -99,6 +99,7 @@ from typing import Dict
 import numpy as np
 
 from digitalmodel.codes import DNV_RP_C201
+from digitalmodel.common.limits import within_limit
 
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer
@@ -454,7 +455,7 @@ class GrillageBucklingAnalyzer:
             overall_critical_stress=overall["sigma_cr"],
             overall_half_waves=int(overall["m"]),
             overall_mode_applicable=bool(overall["applicable"]),
-            passes=bool(governing_util <= 1.0),
+            passes=bool(within_limit(governing_util, 1.0)),
             details=details,
             code_reference=GRILLAGE_CODE_REFERENCE,
         )

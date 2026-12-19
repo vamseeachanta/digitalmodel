@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability, merge
+from digitalmodel.common.limits import within_limit
 from .ffs_decision import decide
 from .ffs_report import FFSReport
 from .ffs_router import FFSRouter
@@ -77,7 +78,8 @@ def _applicability(grid, char, minimum, fca, rt_min, l2):
     checks = [
         (char.pit_count == 0, "pitting.no_pits",
          "No pits identified; a pitting disposition is not evaluated. Use measured-wall metal-loss assessment."),
-        (char.pit_count > 0 and (char.t_min_pit_in - fca) / char.nominal_wt_in < rt_min,
+        (char.pit_count > 0 and not within_limit(
+            rt_min, (char.t_min_pit_in - fca) / char.nominal_wt_in),
          "pitting.deep_ligament", "Remaining deepest ligament after FCA is below rt_min; detailed assessment required."),
     ]
     values = grid.to_numpy()
@@ -114,7 +116,7 @@ def _assess(block):
     margin = l2["rsf"] if l2["rsf"] is not None else float("nan")
     # Level 2 supersedes the Level 1 mean-wall screen on RSF; independent
     # ligament and method applicability gates still override the disposition.
-    passed = np.isfinite(margin) and margin >= rsfa
+    passed = np.isfinite(margin) and within_limit(rsfa, margin)
     # Failed/unsupported screens have no established rerating or life basis:
     # a non-finite margin invokes the shared ESCALATE path before its bands.
     decision = decide(margin if passed else float("nan"), rsfa, float("nan"),

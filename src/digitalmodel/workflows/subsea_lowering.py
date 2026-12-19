@@ -22,6 +22,7 @@ from digitalmodel.weather_window.workflow import (
     window_lengths_hours,
     window_workability,
 )
+from digitalmodel.common.limits import within_limit
 
 PHASES = ("splash", "submerged", "landing")
 PENDING = "NOT_EVALUATED"
@@ -225,9 +226,9 @@ def _checks(record, criteria):
         if metric is not None and metric["unit"] == limit["unit"]:
             value = _number(metric["value"], signed=True)
             passed = (
-                value <= limit["value"]
+                within_limit(value, limit["value"])
                 if criterion["bound"] == "maximum"
-                else value >= limit["value"]
+                else within_limit(limit["value"], value)
             )
             check.update(value=value, status="PASS" if passed else "FAIL")
         checks.append(check)

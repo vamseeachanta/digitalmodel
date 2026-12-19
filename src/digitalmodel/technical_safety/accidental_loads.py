@@ -26,6 +26,7 @@ from pydantic import field_validator
 
 from digitalmodel.foam_system.sizing import Citation
 from digitalmodel.units import ureg
+from digitalmodel.common.limits import within_limit
 from .criteria import (
     CitedValue,
     EditionCriteria,
@@ -94,7 +95,7 @@ class ShipImpactResult:
     @property
     def within_design_energy(self) -> bool:
         """Energy <= selected comparator; no structural acceptance is implied."""
-        return self.energy_mj <= self.criterion.value
+        return within_limit(self.energy_mj, self.criterion.value)
 
     @property
     def margin_mj(self) -> float:

@@ -28,6 +28,7 @@ from digitalmodel.mooring_fatigue.curves import (
     orq_breaking_strength_kN,
 )
 from digitalmodel.riser_fatigue.validation import finite_number
+from digitalmodel.common.limits import within_limit
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -83,7 +84,7 @@ def router(cfg: dict) -> dict:
         "governing_dff_margin": governing["dff_margin"],
         # Top-level pass/fail (governing line is worst-case): drives the
         # report template's mitigation-on-fail section.
-        "screening_status": "pass" if governing["dff_margin"] >= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(1.0, governing["dff_margin"]) else "fail",
         "lines": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
@@ -113,7 +114,7 @@ def _evaluate_line(
         "fatigue_life_years": fatigue_life,
         "required_life_years": required_life,
         "dff_margin": dff_margin,
-        "passes_dff": dff_margin >= 1.0,
+        "passes_dff": within_limit(1.0, dff_margin),
         **curve.basis,
     }
     return rows, summary

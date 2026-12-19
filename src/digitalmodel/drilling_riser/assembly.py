@@ -30,6 +30,7 @@ from digitalmodel.drilling_riser.adapter import (
     KIPS_TO_KN,
     compute_riser_string_weight_kn,
 )
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "RigCapabilityCheck",
@@ -329,5 +330,5 @@ def check_rig_capability(
         capacity_kn=capacity_kn,
         utilization=utilization,
         n_units=n_units,
-        verdict="PASS" if utilization <= 1.0 else "EXCEEDS",
+        verdict="PASS" if within_limit(utilization, 1.0) else "EXCEEDS",
     )

@@ -14,6 +14,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+from digitalmodel.common.limits import within_limit
+
 # ASME PCC-2-2026 (7th edition), issue #4924. The standard text is not held; the
 # notes below rest on public summaries of the 2026 changes (C. D. Rodery,
 # PVP2026-174897, as summarised publicly in December 2026).
@@ -304,9 +306,9 @@ def _screening_exclusion(
         return "steam service requires project-specific laminate design"
     max_pressure = params.max_pressure_psi_by_class[repair_class]
     max_temperature = params.max_temperature_f_by_class[repair_class]
-    if context.pressure_psi > max_pressure:
+    if not within_limit(context.pressure_psi, max_pressure):
         return f"pressure {context.pressure_psi:g} psi exceeds screening default"
-    if context.temperature_f > max_temperature:
+    if not within_limit(context.temperature_f, max_temperature):
         return f"temperature {context.temperature_f:g} F exceeds screening default"
     return None
 

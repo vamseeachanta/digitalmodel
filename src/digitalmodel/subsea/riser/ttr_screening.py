@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from digitalmodel.drilling_riser.riser_response import RiserResponse, solve_static_response
+from digitalmodel.common.limits import within_limit
 
 #: Standard acceleration of gravity [m/s^2], 3rd CGPM (1901).
 STANDARD_GRAVITY = 9.80665
@@ -61,7 +62,7 @@ class TTRScreenResult:
 
     @property
     def tension_factor_within_criterion(self) -> bool:
-        return self.tension_factor >= self.minimum_tension_factor
+        return within_limit(self.minimum_tension_factor, self.tension_factor)
 
     @property
     def base_tension_positive(self) -> bool:

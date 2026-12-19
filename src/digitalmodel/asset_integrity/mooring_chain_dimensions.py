@@ -13,6 +13,7 @@ from dataclasses import dataclass, fields
 from typing import Literal
 
 from digitalmodel.asset_integrity.applicability import Applicability, merge
+from digitalmodel.common.limits import within_limit
 
 Status = Literal[
     "WITHIN_LIMITS", "EXCEEDS_LIMITS", "INDETERMINATE", "OUT_OF_SCOPE"
@@ -229,13 +230,13 @@ def _interval_status(
     area_limit = inspection.min_area_ratio * nominal * nominal
     status: Status
     if (
-        loss[1] <= inspection.max_diameter_loss_fraction
-        and lower * lower >= area_limit
+        within_limit(loss[1], inspection.max_diameter_loss_fraction)
+        and within_limit(area_limit, lower * lower)
     ):
         status = "WITHIN_LIMITS"
     elif (
-        loss[0] > inspection.max_diameter_loss_fraction
-        or upper * upper < area_limit
+        not within_limit(loss[0], inspection.max_diameter_loss_fraction)
+        or not within_limit(area_limit, upper * upper)
     ):
         status = "EXCEEDS_LIMITS"
     else:

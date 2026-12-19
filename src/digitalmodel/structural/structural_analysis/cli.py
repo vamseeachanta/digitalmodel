@@ -12,6 +12,8 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     StressState, MaterialProperties, PlateGeometry,
     STEEL_S275, STEEL_S355, STEEL_S420
@@ -75,7 +77,7 @@ def calculate_stress(sigma_x, sigma_y, sigma_z, tau_xy, tau_xz, tau_yz, material
         'material': material,
         'yield_strength': mat.yield_strength,
         'safety_factor': round(mat.yield_strength / von_mises, 2) if von_mises > 0 else float('inf'),
-        'status': 'PASS' if von_mises <= mat.yield_strength else 'FAIL'
+        'status': 'PASS' if within_limit(von_mises, mat.yield_strength) else 'FAIL'
     }
 
     # Output

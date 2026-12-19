@@ -22,6 +22,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 def _nonnegative(*values: float) -> None:
     if any(not math.isfinite(value) or value < 0 for value in values):
@@ -73,7 +75,7 @@ def flow_handoff(production_rate_m3_s: float, annulus_rate_m3_s: float,
     if annulus_capacity is None and annulus_rate_m3_s:
         raise ValueError("annulus flow requires an annulus capacity")
     annulus_limit = annulus_capacity.rate_m3_s if annulus_capacity else 0.0
-    within = (production_rate_m3_s <= production_capacity.rate_m3_s
-              and annulus_rate_m3_s <= annulus_limit)
+    within = (within_limit(production_rate_m3_s, production_capacity.rate_m3_s)
+              and within_limit(annulus_rate_m3_s, annulus_limit))
     return FlowHandoff(production_rate_m3_s, annulus_rate_m3_s,
                        upstream_pressure_pa - pressure_drop_pa, within)

@@ -24,6 +24,7 @@ from digitalmodel.naval_architecture.floating_platform_stability import (
     compute_area_under_gz,
     compute_gz_curve,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass
@@ -240,6 +241,7 @@ def assess_girting(
         deck_edge_angle_deg=deck_edge_angle_deg,
         margin_deg=margin,
         critical_towline_t=crit,
+        # Strict: no equilibrium heel is left at the critical force.
         girting_safe=margin > 0 and towline_force_t < crit,
     )
 
@@ -263,7 +265,7 @@ def is_self_righting(
     threshold_deg: float = 90.0,
 ) -> bool:
     """Self-righting if positive stability extends to at least `threshold_deg`."""
-    return angle_of_vanishing_stability(gz_curve) >= threshold_deg
+    return within_limit(threshold_deg, angle_of_vanishing_stability(gz_curve))
 
 
 __all__ = [

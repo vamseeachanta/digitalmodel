@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from math import cos, fsum, isfinite, pi, sin, sqrt
 
 from digitalmodel.drilling_riser.section import cross_sectional_area, moment_of_inertia
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -219,8 +220,8 @@ def buckling_screen(
     return BucklingScreen(
         sinusoidal_critical_n=sinusoidal,
         helical_critical_n=helical,
-        sinusoidal_onset_reached=compression >= sinusoidal,
-        helical_onset_reached=compression >= helical,
+        sinusoidal_onset_reached=within_limit(sinusoidal, compression),
+        helical_onset_reached=within_limit(helical, compression),
         radial_clearance_m=(conduit_id_m - pipe.outer_diameter_m) / 2,
         developed_pitch_m=2 * pi * sqrt(2 * ei / compression)
         if compression > 0

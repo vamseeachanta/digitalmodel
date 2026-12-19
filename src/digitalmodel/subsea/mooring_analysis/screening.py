@@ -12,6 +12,7 @@ from math import atan2, fsum, hypot, pi, sqrt
 from typing import Literal
 
 from digitalmodel.common.validate import finite, non_negative, positive
+from digitalmodel.common.limits import within_limit
 
 from .models import ConditionType
 
@@ -95,7 +96,7 @@ def api_2sk_strength(
         f"API RP 2SK (2005) §7.2 Table 5, {condition.value}, {analysis}, {limit}% MBS"
     )
     return StrengthScreen(
-        float(required), float(required / mbs), required <= mbs, basis
+        float(required), float(required / mbs), within_limit(required, mbs), basis
     )
 
 
@@ -135,7 +136,9 @@ def dnv_e301_strength(
         f"{limit_state}, CC{consequence_class}, factors {g_pret:.2f}/{g_env:.2f}"
     )
     return StrengthScreen(
-        float(demand), float(demand / capacity), demand < capacity, basis
+        float(demand), float(demand / capacity),
+        # Strict: the design equation requires capacity above the factored demand.
+        not within_limit(capacity, demand), basis
     )
 
 
@@ -209,7 +212,9 @@ def dnv_e301_2010_strength(
         f"{capacity_basis}"
     )
     return StrengthScreen(
-        float(required), float(required / supplied), required < supplied, basis
+        float(required), float(required / supplied),
+        # Strict, as in the 2021 edition above.
+        not within_limit(supplied, required), basis
     )
 
 

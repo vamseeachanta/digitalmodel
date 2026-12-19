@@ -33,6 +33,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 _G = 9.81  # m/s^2
 _SECONDS_PER_DAY = 86400.0
 
@@ -154,8 +156,8 @@ def _check(
     lower: float | None = None,
 ) -> dict[str, Any]:
     utilization = demand / allowable if allowable > 0 else float("inf")
-    passes = demand <= allowable
-    if lower is not None and demand < lower:
+    passes = within_limit(demand, allowable)
+    if lower is not None and not within_limit(lower, demand):
         passes = False
     return {
         "name": name,

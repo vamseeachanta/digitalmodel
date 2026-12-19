@@ -28,6 +28,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 # Standard acceleration of gravity [m/s^2].
 G_STANDARD: float = 9.80665
 
@@ -142,7 +144,8 @@ def concrete_crushing_check(
         concrete_strain=eps_conc,
         allowable_strain=allowable,
         utilisation=util,
-        passes=util < 1.0,
+        # Strict: the criterion passes below the crushing strain only (header above).
+        passes=not within_limit(1.0, util),
     )
 
 
@@ -254,7 +257,9 @@ def is_weld_repair_acceptable(
 ) -> bool:
     """True if a proposed repair length is between the minimum and the fractional limit."""
     fractional_limit = allowable_fraction * total_weld_length
-    return minimum_repair_length <= repair_length <= fractional_limit
+    return within_limit(minimum_repair_length, repair_length) and within_limit(
+        repair_length, fractional_limit
+    )
 
 
 # ---------------------------------------------------------------------------

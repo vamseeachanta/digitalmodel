@@ -35,7 +35,8 @@ FACTORS = [
      "f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))"),
     ("yield tension T_y = SMYS A", None, "N", STRATEGY, 199, "T_y = A * smys"),
     ("first-yield moment M_y = (π/4) SMYS (OD − t)² t", None, "N·m", STRATEGY, 60, "(math.pi / 4) * smys"),
-    ("utilisation limit 1.0", 1.0, "1", "src/digitalmodel/subsea/riser/riser_case_screening.py", 116, "max_util <= 1.0"),
+    ("utilisation limit 1.0", 1.0, "1", "src/digitalmodel/subsea/riser/riser_case_screening.py", 117,
+     "within_limit(max_util, 1.0)"),
 ]
 CHECKS = ("burst", "collapse", "combined")
 WALLS = ("thinner", "base", "thicker")

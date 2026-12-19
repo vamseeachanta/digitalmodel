@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
+from digitalmodel.common.limits import within_limit
 from .ffs_decision import ASSET_CLASSES, Verdict, action_for
 
 _VERDICT_COLORS = {
@@ -670,7 +671,7 @@ class FFSReport:
         if level1_verdict is None:
             verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
         else:
-            passed = t_mm >= t_min and level1_verdict == "ACCEPT"
+            passed = within_limit(t_min, t_mm) and level1_verdict == "ACCEPT"
             verdict = "ACCEPT" if passed else "FAIL"
             color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
         return (
@@ -699,7 +700,7 @@ class FFSReport:
     ) -> str:
         rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
-        verdict = (("ACCEPT" if rsf >= rsf_a else "FAIL")
+        verdict = (("ACCEPT" if within_limit(rsf_a, rsf) else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
         # An ACCEPT badge needs a qualified method and an accepting Level 2
         # verdict; a raised flag or other Level 2 outcome withholds it (#3279 A24).

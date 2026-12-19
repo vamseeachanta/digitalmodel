@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from digitalmodel.tug.constants import GRAVITY_M_S2
+from digitalmodel.common.limits import within_limit
 
 
 def _dnv_2020_factor(bollard_pull_t: float) -> float:
@@ -171,7 +172,7 @@ def towline_load(
 
     design_load = bollard_pull_t * dynamic_factor
     required_mbl = design_load * sf
-    adequate = None if selected_mbl_t is None else selected_mbl_t >= required_mbl
+    adequate = None if selected_mbl_t is None else within_limit(required_mbl, selected_mbl_t)
 
     return TowlineLoadResult(
         static_load_t=bollard_pull_t,

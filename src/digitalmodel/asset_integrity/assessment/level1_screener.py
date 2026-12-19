@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from numbers import Real
 
+from digitalmodel.common.limits import within_limit
+
 _SUPPORTED_CODES = {"B31.8", "B31.4", "ASME_VIII_DIV1"}
 
 # Default design factors (conservative — override via constructor kwargs)
@@ -135,7 +137,7 @@ class Level1Screener:
         tmm_in = _nonnegative_finite(tmm_in, "tmm_in")  # zero = through-wall
         t_min_val = self.t_min()
         margin = tmm_in - t_min_val
-        verdict = "ACCEPT" if tmm_in >= t_min_val else "FAIL_LEVEL_1"
+        verdict = "ACCEPT" if within_limit(t_min_val, tmm_in) else "FAIL_LEVEL_1"
         return {
             "verdict": verdict,
             "t_min_in": t_min_val,

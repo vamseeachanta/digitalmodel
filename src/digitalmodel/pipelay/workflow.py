@@ -44,6 +44,7 @@ from digitalmodel.orcaflex.pipelay_analysis import (
 )
 from digitalmodel.pipelay.validation import OUTPUT_DEFAULTS, validate_settings
 from digitalmodel.pipelay.evidence import write_evidence_manifest
+from digitalmodel.common.limits import within_limit
 
 
 def _operability(operability_cfg: Dict[str, Any], *, welding_required=False) -> Dict[str, Any]:
@@ -87,7 +88,7 @@ def run_jlay(settings: Dict[str, Any]) -> Dict[str, Any]:
         "sagbend": sagbend,
         "allowable_sagbend_strain": strain_limit,
         "sagbend_strain_utilisation": round(utilisation, 4),
-        "screening_status": "pass" if utilisation <= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(utilisation, 1.0) else "fail",
     }
     if "operability" in settings:
         result["operability"] = _operability(settings["operability"], welding_required=True)
@@ -153,7 +154,7 @@ def _reel_result(pipe, config) -> Dict[str, Any]:
         "residual_bending_strain": round(residual_strain, 6),
         "residual_out_of_straightness_span_m": residual_span_m,
         "residual_out_of_straightness_m": round(residual_oos_m, 5),
-        "screening_status": "pass" if reeling_utilisation <= 1.0 else "fail",
+        "screening_status": "pass" if within_limit(reeling_utilisation, 1.0) else "fail",
     }
 
 

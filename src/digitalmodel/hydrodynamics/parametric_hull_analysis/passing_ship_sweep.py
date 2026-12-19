@@ -15,6 +15,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit_each
+
 from .models import (
     PassingShipSweepConfig,
     PassingShipSweepEntry,
@@ -256,8 +258,8 @@ def pianc_operability_check(
     """
     df = passing_ship_to_dataframe(results)
     df["acceptable"] = (
-        (df["peak_sway_N"].abs() <= max_sway_N)
-        & (df["peak_yaw_Nm"].abs() <= max_yaw_Nm)
+        within_limit_each(df["peak_sway_N"].abs(), max_sway_N)
+        & within_limit_each(df["peak_yaw_Nm"].abs(), max_yaw_Nm)
     )
     return df
 

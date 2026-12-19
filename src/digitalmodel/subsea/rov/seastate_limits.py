@@ -59,6 +59,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class SeaStateResult:
@@ -122,7 +124,7 @@ def seastate_operability(
     hs_oplim = alpha * hs_limit                  # eq. (4)
     utilisation = hs / hs_oplim                   # eq. (2)
     margin = hs_oplim - hs                        # eq. (3)
-    operable = hs <= hs_oplim                     # eq. (1)
+    operable = within_limit(hs, hs_oplim)                     # eq. (1)
 
     return SeaStateResult(
         hs=hs,
@@ -314,5 +316,5 @@ def rao_based_operability(
         v_oplim=v_oplim,
         utilisation=v_significant / v_oplim,
         margin=v_oplim - v_significant,
-        operable=v_significant <= v_oplim,
+        operable=within_limit(v_significant, v_oplim),
     )

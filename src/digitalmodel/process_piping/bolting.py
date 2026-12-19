@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import math
 
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common.limits import within_limit
 from ._basis import citations, positive, nonnegative
 
 
@@ -136,14 +137,14 @@ def check_bolt_up(joint: BoltUp) -> BoltUpResult:
     seating_stress = load / joint.gasket_contact_area_m2
     operating_stress = (retained - end_force) / joint.gasket_contact_area_m2
     checks = {
-        "bolt_minimum": joint.target_bolt_stress_pa >= joint.minimum_bolt_stress_pa,
-        "bolt_maximum": joint.target_bolt_stress_pa <= joint.maximum_bolt_stress_pa,
-        "flange_load": load <= joint.flange_load_limit_n,
-        "seating_gasket": seating_stress >= joint.gasket_seating_min_pa,
-        "operating_gasket": operating_stress >= joint.gasket_operating_min_pa,
-        "gasket_maximum": seating_stress <= joint.gasket_max_pa,
-        "appendix2_seating": load >= seating,
-        "appendix2_operating": retained >= operating,
+        "bolt_minimum": within_limit(joint.minimum_bolt_stress_pa, joint.target_bolt_stress_pa),
+        "bolt_maximum": within_limit(joint.target_bolt_stress_pa, joint.maximum_bolt_stress_pa),
+        "flange_load": within_limit(load, joint.flange_load_limit_n),
+        "seating_gasket": within_limit(joint.gasket_seating_min_pa, seating_stress),
+        "operating_gasket": within_limit(joint.gasket_operating_min_pa, operating_stress),
+        "gasket_maximum": within_limit(seating_stress, joint.gasket_max_pa),
+        "appendix2_seating": within_limit(seating, load),
+        "appendix2_operating": within_limit(operating, retained),
     }
     return BoltUpResult(
         load,

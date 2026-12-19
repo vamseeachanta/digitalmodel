@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 
 def _signals(times, values):
     t, y = np.asarray(times, dtype=float), np.asarray(values, dtype=float)
@@ -99,7 +101,7 @@ def _criterion(metric, limit):
         return "NOT EVALUATED"
     if not np.isfinite([value, maximum]).all():
         return "NOT EVALUATED"
-    return "PASS" if value <= maximum else "FAIL"
+    return "PASS" if within_limit(value, maximum) else "FAIL"
 
 
 def classify_case(metrics, limits, *, run_status="completed"):
