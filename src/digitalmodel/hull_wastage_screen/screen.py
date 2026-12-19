@@ -187,6 +187,10 @@ def global_screen(block, items, local, family):
         gross.append(g)
         measured.append(m)
         if zone == "neutral_axis":
+            # The zone area resists vertical shear. No projection factor is
+            # inferred, so a horizontal plate cannot earn area credit.
+            if member["orientation"] != "vertical":
+                raise ValueError("neutral_axis zone members must be vertical")
             # CSR 2025 Ch13 Sec2 [2.2.2 b]: area at gross - selected fraction * tc.
             reference = float(decimal(offered) - decimal(corrosion_fraction) * decimal(item["corrosion_mm"]))
             if reference <= 0:

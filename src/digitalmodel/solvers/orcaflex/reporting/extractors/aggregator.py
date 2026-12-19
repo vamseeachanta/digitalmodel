@@ -5,6 +5,8 @@ These functions are used by the CLI ``--html-report`` flag to aggregate data
 from all Line objects in a loaded simulation file into a single
 ``OrcaFlexAnalysisReport``.
 """
+import logging
+
 try:
     import OrcFxAPI as ofx
 except ImportError:
@@ -23,6 +25,8 @@ from .results_extractor import extract_static_results, extract_dynamic_results
 from .materials_extractor import extract_materials_for_lines
 from .boundary_conditions_extractor import extract_boundary_conditions
 from .loads_extractor import extract_loads
+
+logger = logging.getLogger(__name__)
 
 
 def build_report_from_model(
@@ -59,16 +63,18 @@ def build_report_from_model(
     primary_line = _select_primary_line(lines)
 
     # Geometry from primary line
-    geometry = _safe_extract(extract_geometry, primary_line, "geometry")
+    geometry = _safe_extract(extract_geometry, primary_line, label="geometry")
 
     # Materials deduplicated across all lines
-    materials = _safe_extract(extract_materials_for_lines, lines, "materials")
+    materials = _safe_extract(extract_materials_for_lines, lines, label="materials")
 
     # Boundary conditions from primary line
-    bc = _safe_extract(extract_boundary_conditions, primary_line, "boundary_conditions")
+    bc = _safe_extract(
+        extract_boundary_conditions, primary_line, label="boundary_conditions"
+    )
 
     # Mesh aggregated across all lines
-    mesh = _safe_extract(extract_mesh_all_lines, lines, "mesh")
+    mesh = _safe_extract(extract_mesh_all_lines, lines, label="mesh")
 
     # Static results: per-line tensions
     static_results = _extract_static_results_all(lines, primary_line)
@@ -77,7 +83,7 @@ def build_report_from_model(
     dynamic_results = _extract_dynamic_results_all(lines, model)
 
     # Loads from model environment
-    loads = _safe_extract(extract_loads, model, "loads")
+    loads = _safe_extract(extract_loads, model, label="loads")
 
     orcaflex_version = _safe_attr(model, "version") or _safe_attr(model, "OrcaFlexVersion")
 
@@ -105,17 +111,22 @@ def extract_mesh_all_lines(lines: list) -> MeshData:
     """Aggregate mesh segments from all lines into a single MeshData."""
     all_segments = []
     all_ratios = []
+    ratio_arcs = []  # arc length of the segment ahead of each ratio
     offset = 0.0
 
     for line in lines:
         try:
             md = extract_mesh(line)
-            for seg in md.segments:
-                all_segments.append(
-                    SegmentData(arc_length_m=seg.arc_length_m + offset, length_m=seg.length_m)
-                )
+            line_segments = [
+                SegmentData(arc_length_m=seg.arc_length_m + offset, length_m=seg.length_m)
+                for seg in md.segments
+            ]
+            ratios = md.quality.adjacent_ratios or []
+            all_segments.extend(line_segments)
+            all_ratios.extend(ratios)
+            # A line has one ratio fewer than segments.
+            ratio_arcs.extend(seg.arc_length_m for seg, _ in zip(line_segments, ratios))
             offset += sum(s.length_m for s in md.segments)
-            all_ratios.extend(md.quality.adjacent_ratios or [])
         except Exception:
             continue
 
@@ -123,7 +134,7 @@ def extract_mesh_all_lines(lines: list) -> MeshData:
         return MeshData(total_segment_count=0)
 
     worst = max(all_ratios) if all_ratios else 1.0
-    worst_arc = all_segments[all_ratios.index(worst)].arc_length_m if all_ratios else 0.0
+    worst_arc = ratio_arcs[all_ratios.index(worst)] if all_ratios else 0.0
 
     return MeshData(
         total_segment_count=len(all_segments),
@@ -235,7 +246,7 @@ def _select_primary_line(lines: list) -> object:
 
 def _extract_static_results_all(lines: list, primary_line: object) -> StaticResultsData:
     """Build StaticResultsData from primary line profile + per-line tensions."""
-    base = _safe_extract(extract_static_results, primary_line, "static_results")
+    base = _safe_extract(extract_static_results, primary_line, label="static_results")
     if base is None:
         base = StaticResultsData(end_tensions_kn={})
 
@@ -285,10 +296,11 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
 
 
 def _safe_extract(fn, *args, label: str = ""):
-    """Call fn(*args); return None and swallow exceptions."""
+    """Call ``fn(*args)``; log a failure and return ``None``."""
     try:
         return fn(*args)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not extract %s: %s", label or fn.__name__, exc)
         return None
 
 

@@ -444,7 +444,7 @@ PLAUSIBLE: dict[str, tuple[float, float]] = {
 #: both factor-1000 corruptions).
 _TYPICAL: dict[str, float] = {
     "top_tension_n": 2.0e6,
-    "env_force_n": 1.796e7,
+    "env_force_n": 6.699e6,
     "thrust_n": 8.0e5,
     "mooring_mbl_kn": 6978.0,
     "sling_tension_kn": 1894.5,
@@ -555,14 +555,15 @@ def test_drift_off_kn_to_n_seam_go_nogo_flip():
     the exact #1375 silent-"station held" failure.
 
     Hand-calc of the env force (designer empirical model, kN then x1000):
-        F_wave = 0.5*1025*9.81*Hs^2*B/1000 = 0.5*1025*9.81*8^2*40/1000 = 12870.72 kN
+        F_wave = 1025*9.81*Hs^2*B*R^2/16/1000 = 1025*9.81*8^2*40/16/1000 = 1608.84 kN
+          (R = 1, full-reflection bound; #4864)
         F_curr = 0.5*1025*1.0*(L*T)*V^2/1000 = 0.5*1025*3750*1.5^2/1000 = 4324.21875 kN
         F_wind = 0.5*1.225*1.0*A*V^2/1000 = 0.5*1.225*2000*25^2/1000   = 765.625 kN
-        F_tot  = 17960.56375 kN  ->  f_env_n = 17,960,563.75 N
+        F_tot  = 6698.68375 kN  ->  f_env_n = 6,698,683.75 N
 
     Mutation proof: with eta=1.0 and 1.0 MN surviving thrust the correct N
-    conversion gives f_net = 1.696e7 N > 0 (a drift/NO-GO verdict). Had the seam
-    dropped the x1000 (kN read as N), f_env would be 17,960 N < 1.0 MN thrust ->
+    conversion gives f_net = 5.699e6 N > 0 (a drift/NO-GO verdict). Had the seam
+    dropped the x1000 (kN read as N), f_env would be 6,699 N < 1.0 MN thrust ->
     f_net <= 0 -> STATION_HELD reported while the vessel is actually drifting off.
     """
     condition = EnvironmentalConditions(
@@ -590,7 +591,7 @@ def test_drift_off_kn_to_n_seam_go_nogo_flip():
     }
 
     f_env_n, _components_kn = environmental_force_n(condition, config)
-    expected_f_env_n = 17_960_563.75
+    expected_f_env_n = 6_698_683.75
     assert math.isclose(f_env_n, expected_f_env_n, rel_tol=1e-6)
     assert _in_window("env_force_n", f_env_n)
 

@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from enum import Enum
 from datetime import datetime
 import itertools
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -419,6 +419,7 @@ class SensitivityAnalysisService:
             
             # Evaluate responses
             response_samples = []
+            evaluated_parameters = []
             
             self.logger.info(f"Running {n_samples} Monte Carlo simulations...")
             
@@ -430,17 +431,20 @@ class SensitivityAnalysisService:
                     future = executor.submit(self._safe_response_evaluation, response_function, params, i)
                     futures.append(future)
                 
-                for future in as_completed(futures):
+                # Submission order keeps each response with its own parameters,
+                # also when some evaluations fail.
+                for params, future in zip(parameter_samples, futures):
                     result = future.result()
                     if result is not None:
                         response_samples.append(result)
+                        evaluated_parameters.append(params)
             
             if len(response_samples) == 0:
                 raise ValueError("No successful response evaluations")
             
             # Convert to DataFrame for analysis
             response_df = pd.DataFrame(response_samples)
-            parameter_df = pd.DataFrame(parameter_samples[:len(response_samples)])
+            parameter_df = pd.DataFrame(evaluated_parameters)
             
             # Perform sensitivity analysis
             sensitivity_results = {}

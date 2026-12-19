@@ -218,7 +218,7 @@ def build_document(cfg: dict[str, Any] | None = None):
          'determine aggregate anode requirements and compare published monitoring readings. '
          'The key results are summarized below.\n\n' + STATUS + '\n\n'
          '- Aggregate sizing is conditional on the stated inputs.\n'
-         '  - The installed count is 569; the independent cylinder estimate requires 575 anodes.\n'
+         '  - The installed count is 569; the independent cylinder estimate requires 595 anodes.\n'
          '- Local protection requires separate attention.\n'
          '  - The two lowest monitored levels fail the stated potential criterion at day 518. '
          'Arrange a retrofit assessment and repeat surveys after intervention.'),
@@ -231,7 +231,8 @@ def build_document(cfg: dict[str, Any] | None = None):
          'Design life is 25 years and temperature is 10 °C; these are ' + ASSUMPTION + '. '
          'Capacity, utilisation, net alloy interpretation and the two electrode potentials are also '
          'assumed. Equivalent-cylinder radius is calculated from nominal mass, length and '
-         'an assumed alloy density of 2750 kg/m³. The −0.800 V protection criterion is a stated assumption. '
+         'an assumed alloy density of 2750 kg/m³. The depleted anode is a cylinder of the '
+         'remaining alloy at 90 % of the published length. The −0.800 V protection criterion is a stated assumption. '
          'The paper gives a 0.25 V driving voltage, but not the separate electrode potentials. '
          'No standard citation is used to qualify the assumed −0.800 V criterion. '
          'The depth diagram shows the available monitoring data; a realistic member elevation '
@@ -246,8 +247,8 @@ def build_document(cfg: dict[str, Any] | None = None):
          + CRITERION + ' Missing or invalid inputs stop report generation with a reason.'),
         ('The calculated phase currents and anode counts are presented in Appendix A. '
          'Printed outputs give passing aggregate checks for the installed arrangement. '
-         'The independent equivalent-cylinder estimate fails initial current output at 569 anodes '
-         'and requires 575. These are different output bases, not interchangeable verdicts.'),
+         'The independent equivalent-cylinder estimate fails initial and final current output at '
+         '569 anodes and requires 595. These are different output bases, not interchangeable verdicts.'),
         ('The printed demand totals are reproduced within 0.1 %. Aggregate capacity does not '
          'establish protection at each member. At day 518, the two lowest monitored levels '
          'remain more positive than the stated −0.800 V criterion. The measured-potential '
@@ -263,7 +264,7 @@ def build_document(cfg: dict[str, Any] | None = None):
          'anode condition before selecting quantities and an intervention date. Repeat potential '
          'surveys at the same positions after intervention. A reading at or more positive than '
          '−0.800 V triggers investigation under the stated assumption. For aggregate design '
-         'using the cylinder estimate, increase the count by six, to 575; recheck geometry, '
+         'using the cylinder estimate, increase the count by 26, to 595; recheck geometry, '
          'attachments and distribution before use.'),
         ('The public paper and standard edition are identified below.\n\n'
          f'## {reference_number}.1 Publications\n\n'

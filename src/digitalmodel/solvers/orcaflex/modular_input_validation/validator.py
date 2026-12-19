@@ -327,9 +327,12 @@ class ModularInputValidator:
             if result.level_2.status == ValidationStatus.FAIL:
                 return ValidationStatus.FAIL
 
-        # If Level 3 has critical issues, overall is FAIL
+        # If Level 3 failed or has critical issues, overall is FAIL
         if result.level_3:
-            if result.level_3.critical_issues > 0:
+            if (
+                result.level_3.status == ValidationStatus.FAIL
+                or result.level_3.critical_issues > 0
+            ):
                 return ValidationStatus.FAIL
 
         # Check for warnings across all levels

@@ -95,6 +95,19 @@ def test_environmental_force_is_newtons_not_kilonewtons():
         (comps["wave_drift_kn"] + comps["current_kn"] + comps["wind_kn"]) * 1000.0)
 
 
+def test_wave_drift_uses_full_reflection_bound_and_config_reflection_4864():
+    cfg = load_config()
+    _, comps = environmental_force_n(_cond(hs=3.0), cfg)
+    beam = float(cfg["vessel"]["beam_m"])
+    # rho g Hs² B R² / 16 with R = 1 (kN)
+    assert comps["wave_drift_kn"] == pytest.approx(
+        1025 * 9.81 * 3.0**2 * beam / 16 / 1000, rel=1e-12)
+    cfg_half = {**cfg, "vessel": {**cfg["vessel"], "wave_drift_reflection": 0.5}}
+    _, half = environmental_force_n(_cond(hs=3.0), cfg_half)
+    assert half["wave_drift_kn"] == pytest.approx(
+        0.25 * comps["wave_drift_kn"], rel=1e-12)
+
+
 def test_blackout_case_is_not_reported_station_held():
     # total thruster loss under real metocean must drift off, never "station held"
     r = _screen(DPState(thrusters_online=0, total_available_thrust_n=0.0), _cond())

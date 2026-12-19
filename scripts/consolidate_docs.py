@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
-# Directory mappings: eng/<key> -> modules/<value>
+# Directory mappings: eng/<key> -> domains/<value>
 # ---------------------------------------------------------------------------
 DIR_MAP = {
     # Overlapping (merge into existing)
@@ -224,7 +224,7 @@ def setup_logging(log_file: Path) -> logging.Logger:
 
 def process_directory_mapped_files(
     eng_dir: Path,
-    modules_dir: Path,
+    domains_dir: Path,
     dry_run: bool,
     logger: logging.Logger,
 ) -> tuple[int, int, int]:
@@ -237,13 +237,13 @@ def process_directory_mapped_files(
     collisions = 0
     errors = 0
 
-    for eng_subdir, modules_subdir in DIR_MAP.items():
+    for eng_subdir, target_subdir in DIR_MAP.items():
         src_dir = eng_dir / eng_subdir
         if not src_dir.exists():
             continue
 
-        dst_dir = modules_dir / modules_subdir
-        logger.info(f"\n--- {eng_subdir}/ -> {modules_subdir}/ ---")
+        dst_dir = domains_dir / target_subdir
+        logger.info(f"\n--- {eng_subdir}/ -> {target_subdir}/ ---")
 
         for src_file in sorted(src_dir.rglob("*")):
             if not src_file.is_file():
@@ -267,7 +267,7 @@ def process_directory_mapped_files(
                 prefix = "[DRY RUN] " if dry_run else ""
                 logger.info(
                     f"  {prefix}MOVE: {src_file.relative_to(eng_dir)}"
-                    f" -> modules/{modules_subdir}/{rel}"
+                    f" -> {dst_file.relative_to(domains_dir.parent).as_posix()}"
                 )
                 moved += 1
             except Exception as e:
@@ -279,7 +279,7 @@ def process_directory_mapped_files(
 
 def process_ref_files(
     eng_dir: Path,
-    modules_dir: Path,
+    domains_dir: Path,
     dry_run: bool,
     logger: logging.Logger,
 ) -> tuple[int, int, int]:
@@ -303,7 +303,7 @@ def process_ref_files(
             continue
 
         target_subdir = classify_ref_file(src_file.name)
-        dst_file = modules_dir / target_subdir / src_file.name
+        dst_file = domains_dir / target_subdir / src_file.name
 
         try:
             if dst_file.exists():
@@ -321,7 +321,7 @@ def process_ref_files(
             prefix = "[DRY RUN] " if dry_run else ""
             logger.info(
                 f"  {prefix}MOVE: ref/{src_file.name}"
-                f" -> modules/{target_subdir}/{src_file.name}"
+                f" -> {dst_file.relative_to(domains_dir.parent).as_posix()}"
             )
             moved += 1
         except Exception as e:
@@ -333,7 +333,7 @@ def process_ref_files(
 
 def process_root_files(
     eng_dir: Path,
-    modules_dir: Path,
+    domains_dir: Path,
     dry_run: bool,
     logger: logging.Logger,
 ) -> tuple[int, int, int]:
@@ -353,7 +353,7 @@ def process_root_files(
             continue
 
         target_subdir = classify_root_file(src_file.name)
-        dst_file = modules_dir / target_subdir / src_file.name
+        dst_file = domains_dir / target_subdir / src_file.name
 
         try:
             if dst_file.exists():
@@ -371,7 +371,7 @@ def process_root_files(
             prefix = "[DRY RUN] " if dry_run else ""
             logger.info(
                 f"  {prefix}MOVE: {src_file.name}"
-                f" -> modules/{target_subdir}/{src_file.name}"
+                f" -> {dst_file.relative_to(domains_dir.parent).as_posix()}"
             )
             moved += 1
         except Exception as e:
@@ -410,7 +410,7 @@ def main() -> None:
     # Setup paths
     project_root = Path(__file__).resolve().parent.parent
     eng_dir = project_root / "docs" / "eng"
-    modules_dir = project_root / "docs" / "modules"
+    domains_dir = project_root / "docs" / "domains"
     log_file = Path(__file__).resolve().parent / "consolidate_docs_log.txt"
 
     # Setup logging
@@ -423,22 +423,22 @@ def main() -> None:
     mode_label = "[DRY RUN] " if args.dry_run else ""
     logger.info(f"{mode_label}Starting docs/eng/ -> docs/domains/ consolidation")
     logger.info(f"Source: {eng_dir}")
-    logger.info(f"Target: {modules_dir}")
+    logger.info(f"Target: {domains_dir}")
     logger.info("=" * 80)
 
     # 1. Process directory-mapped files
     dir_moved, dir_collisions, dir_errors = process_directory_mapped_files(
-        eng_dir, modules_dir, args.dry_run, logger
+        eng_dir, domains_dir, args.dry_run, logger
     )
 
     # 2. Process ref/ files
     ref_moved, ref_collisions, ref_errors = process_ref_files(
-        eng_dir, modules_dir, args.dry_run, logger
+        eng_dir, domains_dir, args.dry_run, logger
     )
 
     # 3. Process root-level eng/ files
     root_moved, root_collisions, root_errors = process_root_files(
-        eng_dir, modules_dir, args.dry_run, logger
+        eng_dir, domains_dir, args.dry_run, logger
     )
 
     # Totals

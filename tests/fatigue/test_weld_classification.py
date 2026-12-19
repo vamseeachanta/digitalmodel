@@ -70,8 +70,46 @@ class TestWeldClassification:
         """Unknown description should still return a result."""
         detail = WeldDetail(description="Some unusual geometry")
         result = classify_weld_detail(detail)
-        assert result.dnv_class  # not empty
-        assert result.confidence in ("high", "medium", "low")
+        assert result.dnv_class == "D"
+        assert result.confidence == "low"
+        assert result.dnv_table == ""
+
+    @pytest.mark.parametrize("description", ["", "plate", "Some unusual geometry"])
+    def test_no_evidence_is_never_base_material(self, description):
+        result = classify_weld_detail(WeldDetail(description=description))
+        assert (result.dnv_class, result.confidence) == ("D", "low")
+
+    @pytest.mark.parametrize(("description", "expected"), [
+        ("T-joint between plates", "F"),
+        ("Tee joint", "F"),
+        ("CHS brace to chord", "T"),
+        ("Tubular T-joint brace-to-chord", "T"),
+        ("cruciform plate joint", "F"),
+        ("cope hole in plate", "E"),
+        ("bracket on plate", "F1"),
+        ("Butt weld with backing strip", "F"),
+        ("Butt-joint with no backing strip", "D"),
+        ("Butt weld at cope hole", "E"),
+        ("Partial penetration butt weld", "W3"),
+        ("Partial penetration fillet weld", "W3"),
+        ("Rolled plate", "B1"),
+        ("Plain plate, no welds", "B1"),
+        ("Rolled plate with welded bracket", "F1"),
+    ])
+    def test_description_only(self, description, expected):
+        assert classify_weld_detail(WeldDetail(description=description)).dnv_class == expected
+
+    def test_backing_strip_overrides_a_better_butt_class(self):
+        detail = WeldDetail(
+            description="Full penetration butt weld on permanent backing strip",
+            joint_type="butt", ground_flush=True, inspected=True,
+        )
+        assert classify_weld_detail(detail).dnv_class == "F"
+
+    def test_partial_penetration_butt_is_root_failure(self):
+        result = classify_weld_detail(WeldDetail(joint_type="butt", full_penetration=False))
+        assert result.dnv_class == "W3"
+        assert "backing" not in result.notes
 
 
 class TestDetailCategoryListing:

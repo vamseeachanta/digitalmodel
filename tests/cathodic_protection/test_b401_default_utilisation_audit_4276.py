@@ -58,8 +58,12 @@ def test_short_standoff_uses_selected_edition_in_both_routes(edition, section):
     assert direct.utilization_factor_source == req["utilization_factor_source"] == source
     assert direct.utilization_factor_citation.section == section
     assert any(label.endswith(section) for label in req["citations"])
+    # DNV-RP-B401 (2010) 7.9.3-7.9.4, recomputed by hand: the final volume
+    # comes from the 5 kg mass, not the declared 0.10 m cross-section.
+    # V_f = 0.15 x 5 / 2750 = 2.7273e-4 m3, L_f = 0.27 m,
+    # r_f = sqrt(2.7273e-4 / (pi 0.27)) = 0.017931 m.
     assert result["current_output_verification"]["equivalent_radius_final_m"] == pytest.approx(
-        0.10 * math.sqrt(1 - 0.85), abs=1e-6
+        math.sqrt(0.15 * 5 / (2750 * math.pi * 0.9 * 0.30)), abs=1e-6
     )
 
 
@@ -91,7 +95,9 @@ def test_mass_based_fresh_radius_selects_short_standoff():
     assert verification["radius_source"] == "mass"
     assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(5.153, abs=0.0005)
     assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == 0.85
-    final_radius = 0.10 * math.sqrt(1 - 0.85)
+    # 7.9.4, recomputed by hand: V_f = 0.15 pi 0.10^2 0.30, L_f = 0.27 m,
+    # r_f = 0.10 sqrt(0.15 / 0.9) = 0.040825 m.
+    final_radius = 0.10 * math.sqrt((1 - 0.85) / 0.9)
     assert verification["equivalent_radius_final_m"] == pytest.approx(final_radius, abs=1e-6)
     assert verification["anode_resistance_final_ohm"] == direct.final_anode_resistance_ohm
 

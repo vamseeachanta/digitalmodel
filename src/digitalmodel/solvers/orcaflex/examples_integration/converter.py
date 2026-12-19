@@ -49,12 +49,12 @@ class YamlConverter:
             try:
                 if self.use_mock:
                     # Mock conversion for testing
-                    yaml_path = Path(str(path).replace('.dat', '.yml').replace('.sim', '.yml'))
+                    yaml_path = Path(path).with_suffix('.yml')
                     results.append(('mock', str(path)))
                 else:
                     # Real conversion using OrcFxAPI
                     self.ofx.LoadData(str(path))
-                    yaml_path = Path(str(path).replace('.dat', '.yml').replace('.sim', '.yml'))
+                    yaml_path = Path(path).with_suffix('.yml')
                     self.ofx.SaveData(str(yaml_path))
                     results.append(('success', str(path)))
                     

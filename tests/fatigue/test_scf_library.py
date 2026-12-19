@@ -205,7 +205,7 @@ class TestEfthymiouTYAxialGolden:
 # -- Test: K-joint SCF --------------------------------------------------------
 
 class TestEfthymiouKJoint:
-    """K-joint balanced axial SCF (DNV-RP-C203 Table B-6)."""
+    """K-joint balanced axial SCF (DNV-RP-C203 App. B Table B-3)."""
 
     def test_k_joint_scf_positive(self):
         """K-joint SCFs must be >= 1.0."""
@@ -226,7 +226,60 @@ class TestEfthymiouKJoint:
         geom_large = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=200)
         scf_small = efthymiou_k_axial(geom_small).governing
         scf_large = efthymiou_k_axial(geom_large).governing
-        assert scf_small != scf_large
+        # ATAN(8*zeta) grows with the gap, and so does Eqn 20.
+        assert scf_small < scf_large
+
+    def test_k_joint_published_values(self):
+        """Eqns 20-21: beta=0.5, gamma=10, tau=0.5, zeta=0.1, theta=60, hand worked."""
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=100)
+        # 0.53589*3.16228*(0.67-0.25+0.58) = 1.69462; *sin60 = 1.46758
+        # 1.64 + 0.29*1.30134*atan(0.8)(=0.67474) = 1.89464 -> 2.7805
+        # brace: (1.97-1.57*0.84090)*1.10190*0.90421*2.7805 + 1 = 2.80
+        result = efthymiou_k_axial(geom)
+        assert result.scf_chord == pytest.approx(2.7805, abs=0.002)
+        assert result.scf_brace == pytest.approx(2.800, abs=0.002)
+
+    def test_k_joint_zero_gap(self):
+        """zeta=0 removes the gap term: 1.69462*sin60*1.64 = 2.4068."""
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60)
+        assert efthymiou_k_axial(geom).scf_chord == pytest.approx(2.4068, abs=0.002)
+
+    def test_overlap_k_joint_is_rejected(self):
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=-20)
+        with pytest.raises(ValueError, match="Overlap"):
+            efthymiou_k_axial(geom)
+
+
+class TestEfthymiouTYBendingPublished:
+    """In-plane and out-of-plane bending, DNV-RP-C203 App. B Table B-1, Eqns 8-11."""
+
+    def test_ipb_published_values(self):
+        """beta=0.5, gamma=10, tau=0.5, theta=90."""
+        result = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=50, d=500, t=25))
+        # Eqn 8: 1.45*0.5*0.5^0.85*10^0.66 = 0.725*0.55478*4.57088 = 1.8385
+        # Eqn 9: 1 + 0.65*0.5*0.5^0.4*10^0.705 = 1 + 0.325*0.75786*5.06991 = 2.2487
+        assert result.scf_chord == pytest.approx(1.8385, abs=0.002)
+        assert result.scf_brace == pytest.approx(2.2487, abs=0.002)
+
+    def test_ipb_angle_exponents(self):
+        """sin^0.7 on the chord; sin^(0.06*gamma-1.16) on the brace."""
+        sin30 = 0.5
+        square = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=25, d=500, t=25))
+        oblique = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=25, d=500, t=25, theta=30))
+        assert oblique.scf_chord / square.scf_chord == pytest.approx(sin30**0.7, abs=1e-3)
+        assert (oblique.scf_brace - 1) / (square.scf_brace - 1) == pytest.approx(
+            sin30 ** (0.06 * 20 - 1.16), abs=1e-3
+        )
+
+    @pytest.mark.parametrize("length", [0, 6000])
+    def test_opb_brace_follows_the_chord_saddle(self, length):
+        """Eqn 11 = tau^-0.54 gamma^-0.05 (0.99-0.47b+0.08b^4) x Eqn 10 (with F3)."""
+        result = efthymiou_ty_opb(
+            TubularJointGeometry(D=1000, T=50, d=500, t=25, L=length)
+        )
+        # 1.45397 * 0.89125 * 0.76 = 0.98485
+        assert result.scf_brace / result.scf_chord == pytest.approx(0.98485, abs=1e-3)
+        assert result.scf_brace > 3.0
 
 
 # -- Test: Plate SCFs - butt weld misalignment --------------------------------
@@ -248,6 +301,17 @@ class TestButtWeldMisalignment:
         """Different thicknesses (no misalignment) should increase SCF."""
         scf = scf_butt_weld_misalignment(t1=25.0, t2=35.0, e=0.0)
         assert scf > 1.0
+
+    @pytest.mark.parametrize(("t1", "t2", "e", "expected"), [
+        (20.0, 20.0, 3.0, 1.45),       # Eqn 3.1.1 form: 1 + 3*3/20
+        (10.0, 20.0, 0.0, 1.7836),     # 1 + 6*5/(10*(1+2^1.5))
+        (25.0, 35.0, 0.0, 1.4517),     # 1 + 6*5/(25*(1+1.4^1.5))
+        (15.0, 30.0, 2.0, 1.9926),     # 1 + 6*(2+7.5)/(15*(1+2^1.5))
+    ])
+    def test_published_butt_weld_values(self, t1, t2, e, expected):
+        """DNV-RP-C203 Eqn 3.1.2, without the delta_0 allowance, in either order."""
+        assert scf_butt_weld_misalignment(t1, t2, e) == pytest.approx(expected, abs=2e-3)
+        assert scf_butt_weld_misalignment(t2, t1, e) == scf_butt_weld_misalignment(t1, t2, e)
 
     def test_zero_thickness_raises(self):
         """Zero plate thickness should raise ValueError."""

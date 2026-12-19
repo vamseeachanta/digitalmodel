@@ -47,12 +47,17 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
+      # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
+      # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+          activate-environment: true
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Select test files
         id: select
@@ -123,3 +128,4 @@ jobs:
         run: |
           echo "PR tests: $RESULT"
           test "$RESULT" = success
+

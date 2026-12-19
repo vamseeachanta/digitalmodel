@@ -78,6 +78,12 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         }
         
         if model is None:
+            # #4951: an unloadable or unusable simulation used to return a
+            # clean result with no data, so the run counted it as processed.
+            result['error'] = (
+                "simulation could not be loaded or is not in a usable state "
+                "(see log)"
+            )
             return result
             
         # Print statement removed - now handled by OutputController
@@ -91,6 +97,8 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         except Exception as e:
             logging.error(f"RangeGraph error for {file_name}: {str(e)}")
             result['range_data'] = None
+            # #4951: recorded as a file failure, not only logged.
+            result['error'] = f"RangeGraph: {e}"
             
         # Process summary
         if cfg["orcaflex"]["postprocess"].get("summary", {}).get("flag", False):
@@ -101,11 +109,11 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         # Process linked statistics
         if cfg["orcaflex"]["postprocess"].get("linked_statistics", {}).get("flag", False):
             result['linked_statistics'] = opp_ls.get_linked_statistics(
-                cfg, model, file_name
+                cfg, model_dict, file_name
             )
             
         # Process time series
-        if cfg["orcaflex"]["postprocess"]["time_series"]["flag"]:
+        if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
             if "time_series_settings" in cfg and cfg["time_series_settings"].get("data"):
                 opp_ts.get_time_series_data(cfg, model_dict, file_name)
                 
@@ -161,6 +169,36 @@ def aggregate_results(results: List[Dict], cfg: dict) -> Dict:
             })
             
     return aggregated
+
+
+def failed_files(results: List[Dict]) -> List[Dict]:
+    """Return ``{'file_name', 'error'}`` for every per-file result that failed."""
+    return [
+        {'file_name': str(r.get('file_name')), 'error': str(r['error'])}
+        for r in results
+        if r.get('error')
+    ]
+
+
+class PostProcessFilesFailed(RuntimeError):
+    """One or more simulation files failed post-processing.
+
+    Results from the files that succeeded are saved before this is raised;
+    the failures are listed in ``failures`` and in
+    ``cfg[cfg["meta"]["basename"]]["failed_files"]`` when that key exists.
+    """
+
+    def __init__(self, failures: List[Dict], total: int):
+        self.failures = failures
+        self.total = total
+        listed = "; ".join(
+            f"{f['file_name']}: {f['error']}" for f in failures[:5]
+        )
+        more = "" if len(failures) <= 5 else f"; and {len(failures) - 5} more"
+        super().__init__(
+            f"{len(failures)} of {total} simulation files failed "
+            f"post-processing: {listed}{more}"
+        )
 
 
 class OrcaFlexPostProcess:
@@ -285,6 +323,20 @@ class OrcaFlexPostProcess:
                 ] = data['stop_time']
         return load_matrix
 
+    def _raise_if_files_failed(self, results: List[Dict], cfg: dict) -> None:
+        """Fail the run when any file failed (#4951).
+
+        Per-file errors used to be logged while the configuration came back
+        as a success, even when every file failed; the CSV was only missing
+        rows. Successful files are already saved when this runs.
+        """
+        failures = failed_files(results)
+        basename = cfg.get("meta", {}).get("basename")
+        if basename and isinstance(cfg.get(basename), dict):
+            cfg[basename]["failed_files"] = failures
+        if failures:
+            raise PostProcessFilesFailed(failures, len(results))
+
     def _handle_process_error(self, file_name: str, error: Exception, cfg: dict):
         """Handle and log processing errors."""
         error_msg = f"Error processing {file_name}: {str(error)}"
@@ -390,13 +442,13 @@ class OrcaFlexPostProcess:
         with ProcessPoolExecutor(max_workers=num_workers) as executor:
             # Submit all tasks
             future_to_file = {
-                executor.submit(process_single_file, args): args[0] 
+                executor.submit(process_single_file, args): args[:2]
                 for args in file_args
             }
             
             # Collect results with progress tracking
             for future in as_completed(future_to_file):
-                file_name = future_to_file[future]
+                file_name, file_index = future_to_file[future]
                 output_controller.file_started(file_name)
                 try:
                     result = future.result()
@@ -412,7 +464,7 @@ class OrcaFlexPostProcess:
                     self._handle_process_error(file_name, e, cfg)
                     results.append({
                         'file_name': file_name,
-                        'file_index': file_args[0][1],
+                        'file_index': file_index,
                         'error': str(e)
                     })
         
@@ -433,7 +485,8 @@ class OrcaFlexPostProcess:
         
         # Finish output control
         output_controller.finish_processing()
-        
+
+        self._raise_if_files_failed(results, cfg)
         return cfg
 
     def _post_process_sequential_with_output(self, cfg, output_controller):
@@ -475,7 +528,8 @@ class OrcaFlexPostProcess:
         # Store for later use
         self.RangeAllFiles = aggregated['RangeAllFiles']
         self.HistogramAllFiles = aggregated['histogram_all_files']
-        
+
+        self._raise_if_files_failed(results, cfg)
         return cfg
 
     def _post_process_sequential(self, cfg):
@@ -528,7 +582,8 @@ class OrcaFlexPostProcess:
         
         # Finish output control
         output_controller.finish_processing()
-        
+
+        self._raise_if_files_failed(results, cfg)
         return cfg
 
     def get_cfg_with_linked_statistics_master_data(self, cfg):

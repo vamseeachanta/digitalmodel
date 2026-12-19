@@ -624,9 +624,9 @@ class ComparativeAnalysisService:
         """Assess performance category based on differences"""
         if abs(percent_diff) < 5 and abs(effect_size) < 0.2:
             return "equivalent"
-        elif percent_diff > 10 and effect_size > 0.5:
+        elif percent_diff > 10 and abs(effect_size) > 0.5:
             return "significantly_better"
-        elif percent_diff < -10 and effect_size > 0.5:
+        elif percent_diff < -10 and abs(effect_size) > 0.5:
             return "significantly_worse"
         elif percent_diff > 5:
             return "better"
