@@ -1,4 +1,5 @@
 """Tests for Go/No-Go integration into the pipeline."""
+import math
 import sys
 import importlib.util
 from pathlib import Path
@@ -25,7 +26,8 @@ class TestGoNoGoDecision:
         cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
         self.results = jl.run_jumper_analysis(cfg)
         self.decision = gng.evaluate_go_no_go(
-            "GoM tieback Manifold-to-PLET", self.results
+            "GoM tieback Manifold-to-PLET", self.results,
+            conditions={"hs_m": 0.5},
         )
 
     def test_returns_decision(self):
@@ -263,12 +265,15 @@ class TestIssue472Criteria:
         assert fail_names.index("Minimum bend radius factor (R/OD)") < \
             fail_names.index("Splash zone Hs")
 
-    def test_default_conditions_backward_compatible(self):
-        """No conditions dict -> splash-zone defaults to benign 0.0 m PASS."""
-        decision = gng.evaluate_go_no_go("legacy-call", self.results)
+    def test_missing_hs_is_not_a_pass(self):
+        """No conditions dict -> splash-zone FAIL and NO_GO (#5143), not a
+        benign 0.0 m PASS."""
+        decision = gng.evaluate_go_no_go("no-weather-window", self.results)
         splash = self._criterion(decision, "Splash zone Hs")
-        assert splash.value == 0.0
-        assert splash.state == gng.CriterionState.PASS
+        assert math.isnan(splash.value)
+        assert splash.state == gng.CriterionState.FAIL
+        assert "No splash-zone Hs" in splash.description
+        assert decision.overall_state == gng.DecisionState.NO_GO
 
 
 class TestPipePropertiesSensitivity:
@@ -286,7 +291,11 @@ class TestPipePropertiesSensitivity:
             "pipe_properties": pipe,
             "weight_check": {"grand_total_kg": 46032.0},
         }
-        return gng.evaluate_go_no_go("pipe-sensitivity", results)
+        return gng.evaluate_go_no_go(
+            "pipe-sensitivity", results, conditions={"hs_m": 0.5},
+            sz_crane_swl_te=77.5, dz_crane_swl_te=100.0,
+            dynamic_factor=1.3, sling_mbl_te=1200.0,
+        )
 
     def _criterion(self, decision, name):
         match = [c for c in decision.criteria if c.name == name]
@@ -316,3 +325,109 @@ class TestPipePropertiesSensitivity:
         crit = self._criterion(decision, "Minimum bend radius compliance")
         assert crit.value == pytest.approx(1.27, abs=1e-6)
         assert crit.state == gng.CriterionState.PASS
+
+
+class TestIssue5143DynamicFactorOnLoad:
+    """#5143: the dynamic factor multiplies the static load, not the crane
+    capacity (API Spec 2C 5th ed. Sec. 3.1.2(a); API RP 2A-WSD 21st ed.
+    Sec. 2.4.2.c). Values from the issue table: SZ crane 77.5 t, factor 1.3.
+    """
+
+    SZ_SWL = 77.5
+    FACTOR = 1.3
+
+    def _decision(self, lift_te, **kw):
+        results = {"weight_check": {"grand_total_kg": lift_te * 1000.0}}
+        args = dict(
+            conditions={"hs_m": 0.5},
+            sz_crane_swl_te=self.SZ_SWL, dz_crane_swl_te=100.0,
+            dynamic_factor=self.FACTOR, sling_mbl_te=1200.0,
+            crane_swl_uc_limit=2.0,  # isolate the dynamic check
+        )
+        args.update(kw)
+        return gng.evaluate_go_no_go("lift", results, **args)
+
+    def _crit(self, decision, name):
+        return next(c for c in decision.criteria if c.name == name)
+
+    @pytest.mark.parametrize(
+        "lift_te, expected_uc, expected_state",
+        [
+            (46.0, 0.772, "PASS"),
+            (60.0, 1.006, "FAIL"),
+            (77.5, 1.300, "FAIL"),
+            (90.0, 1.510, "FAIL"),
+        ],
+    )
+    def test_sz_dynamic_utilisation_pins_issue_table(
+        self, lift_te, expected_uc, expected_state
+    ):
+        crit = self._crit(
+            self._decision(lift_te), "Crane dynamic capacity utilisation (SZ)"
+        )
+        # Closed form: static load x factor / SWL.
+        assert crit.value == pytest.approx(lift_te * self.FACTOR / self.SZ_SWL)
+        assert crit.value == pytest.approx(expected_uc, abs=5e-4)
+        assert crit.state.name == expected_state
+
+    def test_dz_dynamic_utilisation_uses_factor_on_load(self):
+        crit = self._crit(
+            self._decision(90.0), "Crane dynamic capacity utilisation (DZ)"
+        )
+        assert crit.value == pytest.approx(90.0 * 1.3 / 100.0)  # 1.17
+        assert crit.state.name == "FAIL"
+
+    def test_crane_inputs_change_the_result(self):
+        small = self._crit(self._decision(46.0, sz_crane_swl_te=50.0),
+                           "Crane dynamic capacity utilisation (SZ)")
+        assert small.value == pytest.approx(46.0 * 1.3 / 50.0)
+        higher_factor = self._crit(self._decision(46.0, dynamic_factor=1.5),
+                                   "Crane dynamic capacity utilisation (SZ)")
+        assert higher_factor.value == pytest.approx(46.0 * 1.5 / 77.5)
+
+    def test_job_values_read_from_analysis_config(self):
+        cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
+        results = jl.run_jumper_analysis(cfg)
+        weight_te = results["weight_check"]["grand_total_kg"] / 1000.0
+        decision = gng.evaluate_go_no_go(
+            "cfg", results, conditions={"hs_m": 0.5}
+        )
+        crit = self._crit(decision, "Crane dynamic capacity utilisation (SZ)")
+        assert crit.value == pytest.approx(
+            weight_te * cfg.ddf / cfg.crane_sz_swl_te
+        )
+
+    def test_missing_weight_refuses(self):
+        with pytest.raises(ValueError, match="no total lift weight"):
+            gng.evaluate_go_no_go(
+                "no-weight", {}, conditions={"hs_m": 0.5},
+                sz_crane_swl_te=77.5, dz_crane_swl_te=100.0,
+                dynamic_factor=1.3, sling_mbl_te=1200.0,
+            )
+
+    def test_zero_weight_refuses(self):
+        with pytest.raises(ValueError, match="must be positive"):
+            self._decision(0.0)
+
+    def test_missing_crane_data_refuses(self):
+        results = {"weight_check": {"grand_total_kg": 46000.0}}
+        with pytest.raises(ValueError, match="SZ crane SWL"):
+            gng.evaluate_go_no_go("no-crane", results, conditions={"hs_m": 0.5})
+
+    def test_sling_factor_four_on_static_load(self):
+        """API RP 2A-WSD Sec. 2.4.2.f: 4 on the static sling load."""
+        ok = self._crit(self._decision(46.0, sling_mbl_te=200.0,
+                                       sling_static_load_te=46.0),
+                        "Sling safety factor (MBL / static sling load)")
+        assert ok.limit == 4.0
+        assert ok.value == pytest.approx(200.0 / 46.0)  # 4.35
+        assert ok.state.name == "PASS"
+        low = self._crit(self._decision(46.0, sling_mbl_te=150.0,
+                                        sling_static_load_te=46.0),
+                         "Sling safety factor (MBL / static sling load)")
+        assert low.value == pytest.approx(150.0 / 46.0)  # 3.26 < 4
+        assert low.state.name != "PASS"
+
+    def test_no_dnv_rp_h103_section_references_remain(self):
+        decision = self._decision(46.0)
+        assert all("H103" not in c.reference for c in decision.criteria)
