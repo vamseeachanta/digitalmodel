@@ -96,9 +96,11 @@ likewise carries no standards attribution (generic formula, project default).
   the raw data files. Patterns are generic and contain no private identifiers
   or licensed values.
 * **Layer B** (in-context): every public row matched against the PRIVATE
-  `.legal-deny-list.yaml` with case/separator normalization. Name its folder with
-  `WORKSPACE_HUB_ROOT`, or `workspace_root` in `paths.json`. Skips loudly when no
-  list is found.
+  `.legal-deny-list.yaml` with case/separator normalization. The list is in the
+  private fleet-ops repository. A checkout beside this one or in the home folder is
+  found; set `FLEET_OPS_ROOT` for any other place, and a missing list then fails.
+  `WORKSPACE_HUB_ROOT`, or `workspace_root` in `paths.json`, may name another folder.
+  Skips loudly when no list is found.
 
 **Merge-gate procedure:** Layer B must run GREEN with the private list configured
 **before the branch is first pushed** (exposure happens at push, not merge).

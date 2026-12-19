@@ -7,9 +7,11 @@ Two layers (plan D4):
   public-safe — no client tokens, no internal share names.
 * Layer B (in-context only): matches every public row against the PRIVATE
   deny list, with case/separator normalization to close fixed-string evasion
-  gaps. The folder that holds ``.legal-deny-list.yaml`` is named by
-  ``WORKSPACE_HUB_ROOT`` or ``workspace_root`` in ``paths.json``; an old
-  workspace-hub checkout is still found. Skips loudly when no list is found; a
+  gaps. The list is ``.legal-deny-list.yaml`` in the private fleet-ops
+  repository. A checkout beside this one or in the home folder is found;
+  ``FLEET_OPS_ROOT`` names another one, and then a missing list FAILS.
+  ``WORKSPACE_HUB_ROOT``, or ``workspace_root`` in ``paths.json``, may name
+  another folder that holds the list. Skips loudly when no list is found; a
   green in-context run BEFORE the first push is part of the merge gate.
 
 Failure output never echoes a private pattern — only its group and index.
@@ -66,18 +68,33 @@ def test_layer_a_public_rows_structurally_clean():
 
 # -- Layer B: private deny list (in-context hard gate) -----------------------------
 
-_KNOWN_HUB_ROOTS = (
+DENY_LIST_NAME = ".legal-deny-list.yaml"
+
+#: Private checkouts searched when nothing is configured. fleet-ops holds the list;
+#: the workspace-hub entries only bridge the time until that repository is archived.
+_KNOWN_ROOTS = (
+    Path(__file__).resolve().parents[3] / "fleet-ops",
+    Path.home() / "ws" / "fleet-ops",
+    Path.home() / "fleet-ops",
     Path(__file__).resolve().parents[3] / "workspace-hub",
     Path.home() / "workspace-hub",
 )
 
 
 def _deny_list_path() -> Path | None:
-    env = os.environ.get("WORKSPACE_HUB_ROOT")
-    configured = env or read_checkout_config().get("workspace_root")
-    candidates = ([Path(configured)] if configured else []) + list(_KNOWN_HUB_ROOTS)
+    fleet_ops = os.environ.get("FLEET_OPS_ROOT")
+    if fleet_ops:
+        # Named explicitly, so a missing list fails: never fall back, never skip.
+        path = Path(fleet_ops) / DENY_LIST_NAME
+        if not path.is_file():
+            pytest.fail(f"FLEET_OPS_ROOT is set but holds no {DENY_LIST_NAME}")
+        return path
+    configured = os.environ.get("WORKSPACE_HUB_ROOT") or read_checkout_config().get(
+        "workspace_root"
+    )
+    candidates = ([Path(configured)] if configured else []) + list(_KNOWN_ROOTS)
     for base in candidates:
-        path = base / ".legal-deny-list.yaml"
+        path = base / DENY_LIST_NAME
         if path.is_file():
             return path
     return None
@@ -120,8 +137,7 @@ def test_layer_b_private_deny_list_scan():
         pytest.skip(
             "private .legal-deny-list.yaml not available (standalone mode) — "
             "this test is the in-context HARD MERGE GATE and must run green "
-            "before the branch is pushed: set WORKSPACE_HUB_ROOT, or "
-            "workspace_root in paths.json, to the folder that holds the list"
+            "before the branch is pushed: set FLEET_OPS_ROOT to a fleet-ops checkout"
         )
     patterns = _deny_patterns(deny_path)
     assert patterns, "deny list parsed to zero patterns — parser drift?"
@@ -144,5 +160,25 @@ def test_private_deny_list_location_from_config(tmp_path, monkeypatch):
     config.parent.mkdir(parents=True)
     config.write_text(json.dumps({"workspace_root": str(base)}), encoding="utf-8")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("FLEET_OPS_ROOT", raising=False)
     monkeypatch.delenv("WORKSPACE_HUB_ROOT", raising=False)
     assert _deny_list_path() == deny_list
+
+
+def test_private_deny_list_is_read_from_fleet_ops(tmp_path, monkeypatch):
+    for name in ("fleet-ops", "other"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / DENY_LIST_NAME).write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("WORKSPACE_HUB_ROOT", str(tmp_path / "other"))
+    monkeypatch.setenv("FLEET_OPS_ROOT", str(tmp_path / "fleet-ops"))
+    assert _deny_list_path() == tmp_path / "fleet-ops" / DENY_LIST_NAME
+
+
+def test_named_fleet_ops_checkout_without_the_list_fails(tmp_path, monkeypatch):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / DENY_LIST_NAME).write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("WORKSPACE_HUB_ROOT", str(other))
+    monkeypatch.setenv("FLEET_OPS_ROOT", str(tmp_path / "fleet-ops"))
+    with pytest.raises(pytest.fail.Exception, match="holds no"):
+        _deny_list_path()
