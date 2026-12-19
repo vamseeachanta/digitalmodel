@@ -382,6 +382,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/notebooks/`](../docs/notebooks/) | Executable notebooks demonstrate fatigue curve lookup and free-span vibration analysis. | — | — |
 | [`docs/operations/`](../docs/operations/) | The deployment guide explains how to record and assess parity between deployments. | — | — |
 | [`docs/plans/`](../docs/plans/) | The issue index and individual plans describe proposed repository changes. | — | — |
+| [`docs/plans/assets/`](../docs/plans/assets/) | The decision pages record the scope and approval questions for the fitness-for-service program. | — | — |
 | [`docs/plans/evidence/`](../docs/plans/evidence/) | Test failure records, triage notes and review findings support individual implementation plans. | — | — |
 | [`docs/plans/parametric-refresh/`](../docs/plans/parametric-refresh/) | The authoring guides specify parametric atlases, historical provenance and handling of licensed solver libraries. | — | — |
 | [`docs/plans/reviews/`](../docs/plans/reviews/) | Issue-specific review and verification records document findings on plans and implementations. | — | — |
