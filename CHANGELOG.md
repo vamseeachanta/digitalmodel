@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
+  `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
+  input for boolean, non-finite or non-positive values and for a block
+  coefficient above 1.0. New keyword-only `require_rule_length=True` on
+  `wave_bending_moment` refuses a rule length outside IACS UR S11 90-500 m
+  (default still flags it with `length_applicable=False`). The MCP worked case
+  (L 200 m, B 32 m, Cb 0.80: C 9.75, M_hog 1,896,960 kN·m, M_sag
+  -2,059,200 kN·m) is pinned in `tests/naval_architecture/test_hull_girder_strength.py`.
+
 - naval_architecture (#4979): stability, weight and flotation helpers refuse
   nonfinite or out-of-range input instead of returning a favourable number.
   Results that change: `flooded_gm` divides the lost inertia by volume, not by
