@@ -509,14 +509,17 @@ class OrcaflexUtilities:
     def get_wave_peak_enhancement_factor_by_region(self, cfg_peakedness):
         cfg_tempate = {"region": "Gayana", "tp": 10}
 
-        peakedness = 0
-        if cfg_peakedness["region"] == "Gayana":
-            if cfg_peakedness["tp"] < 10:
-                peakedness = 2
-            else:
-                peakedness = 8
-
-        return peakedness
+        if cfg_peakedness["region"] != "Gayana":
+            # The previous fallback returned 0, which is not a JONSWAP peak
+            # enhancement factor (gamma >= 1) and fed Tz and Hmax (#4966).
+            raise ValueError(
+                f"No peak enhancement factor is tabulated for region "
+                f"{cfg_peakedness['region']!r}"
+            )
+        tp = float(cfg_peakedness["tp"])
+        if not math.isfinite(tp) or tp <= 0:
+            raise ValueError(f"tp must be positive and finite, got {cfg_peakedness['tp']!r}")
+        return 2 if tp < 10 else 8
 
     def get_theoretical_wave_peak_enhancement_factor(self, cfg_peakedness):
         cfg_tempate = {"hs": 2.5, "tp": 10}
