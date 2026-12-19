@@ -386,16 +386,19 @@ class RiserModel:
         stress, ratio = self._von_mises(self._combine("moment", offset_m, surface_current_m_s))
         conductor_moment = math.nan
         if self.conductor is not None:
+            # Signed mudline loads: the shear over the stack height plus the
+            # flex-joint moment. They can oppose each other (an up-current
+            # offset), so each is applied separately; the beam-on-elastic-
+            # foundation solution is linear in shear and head moment.
             joint_moment = self.string.lower_flex_joint_stiffness_nm_rad * float(slope[0])
-            arm = self.string.lower_flex_joint_height_m
-            if abs(shear) > 0:
-                arm = max(0.0, arm + joint_moment / shear)
-            conductor_moment = solve_conductor_moment(
-                shear_n=abs(shear),
-                stand_off_m=arm,
+            head_moment = shear * self.string.lower_flex_joint_height_m + joint_moment
+            soil = dict(
                 soil_modulus_n_per_m2=self.conductor.soil_modulus_n_m2,
                 ei_nm2=self.conductor.ei_nm2,
-            ).max_moment_nm
+            )
+            per_shear = solve_conductor_moment(shear_n=1.0, stand_off_m=0.0, **soil).moment_nm
+            per_moment = solve_conductor_moment(shear_n=1.0, stand_off_m=1.0, **soil).moment_nm - per_shear
+            conductor_moment = float(np.max(np.abs(shear * per_shear + head_moment * per_moment)))
         return ResponseState(
             offset_m=offset_m,
             surface_current_m_s=surface_current_m_s,

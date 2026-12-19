@@ -141,6 +141,36 @@ def test_conductor_moment_includes_the_flex_joint_moment():
     assert expected > 18.0 * state.shear_on_stack_n
 
 
+def hetenyi_peak(shear, head_moment, conductor=CONDUCTOR):
+    """|M(x)| peak, M = M0 e^-bx (cos bx + sin bx) + (H/b) e^-bx sin bx (Hetenyi, 1946)."""
+    beta = (conductor.soil_modulus_n_m2 / (4.0 * conductor.ei_nm2)) ** 0.25
+    x = np.linspace(0.0, 8.0 / beta, 20001)
+    e, c, s = np.exp(-beta * x), np.cos(beta * x), np.sin(beta * x)
+    return float(np.max(np.abs(head_moment * e * (c + s) + shear / beta * e * s)))
+
+
+@pytest.mark.parametrize("scale", [1.0, -1.0, -0.05, 0.0])
+def test_conductor_takes_signed_shear_and_flex_joint_moment(scale):
+    """An opposing or zero shear keeps the flex-joint moment (review of #4916).
+
+    The stack shear is rescaled so that it runs with (1), against (-1, -0.05) or
+    without (0) the flex-joint moment. The earlier equivalent arm
+    max(0, h + M_fj / H) dropped the flex-joint moment in the last three cases.
+    """
+    stiffness = math.degrees(100.0e3)
+    m = model(lower=stiffness, conductor=CONDUCTOR)
+    for unit in (m._unit_offset, m._unit_current):
+        unit["shear"] = unit["shear"] * scale
+    state = m.response(40.0, 0.5)
+    shear = state.shear_on_stack_n
+    joint = stiffness * math.radians(state.lower_angle_deg)
+    assert joint != 0.0 and (scale >= 0) == (shear * joint >= 0)
+    expected = hetenyi_peak(shear, shear * 18.0 + joint)
+    assert state.conductor_moment_nm == pytest.approx(expected, rel=1e-3)
+    if scale == 0.0:
+        assert state.conductor_moment_nm == pytest.approx(abs(joint), rel=1e-9)
+
+
 def test_conductor_is_not_evaluated_without_data():
     m = model()
     assert math.isnan(m.utilisation(m.response(10.0, 0.0), LIMITS)["conductor_bending"])
