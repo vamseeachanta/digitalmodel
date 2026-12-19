@@ -20,7 +20,7 @@ from digitalmodel.viv_screening.inputs import parse_in_line, parse_inputs
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
 DETAILED_TOOL = "SHEAR7/VIVANA-class detailed VIV analysis"
-CF_LOCK_IN_VR = (4.0, 8.0)
+CF_LOCK_IN_VR = (3.0, 16.0)  # DNV-RP-C205 (October 2010) Sec. 9.1.7, risers and pipelines
 IL_LOCK_IN_VR = (1.0, 3.5)
 DAMAGE_COLUMNS = (
     "stress_range_MPa",
@@ -118,18 +118,6 @@ def _unmodelled_response(rows: list[dict], in_line) -> list[str]:
                 "Declare in_line.safety_class and in_line.span_type to assess it "
                 "by DNV-RP-F105 Sec. 4.3"
             )
-        between = (IL_LOCK_IN_VR[1], CF_LOCK_IN_VR[0])
-        if any(
-            row["Vr_hi"] > between[0]
-            and row["Vr_lo"] < between[1]
-            and not (row["cf_lock_in"] or row["il_lock_in"])
-            for row in rows
-        ):
-            reasons.append(
-                f"T8: a mode has a reduced velocity between the in-line and cross-flow "
-                f"bands, {between[0]:g} to {between[1]:g}. DNV-RP-F105 puts it inside "
-                "both responses (4.3.5 and Figure 4-5), so it is not clear of VIV"
-            )
         return reasons
     if any(in_line.cross_flow_possible(row["Vr_lo"], row["Vr_hi"]) for row in rows):
         return [
@@ -222,8 +210,8 @@ def _escalation_reasons(
     # indeterminate response, not zero fatigue (#3283 V02).
     if any(row["cf_lock_in"] and not row["A_over_D"] > 0 for row in rows):
         reasons.append(
-            "T7: cross-flow lock-in with zero modelled A/D (band edge or "
-            "suppressed response); response is indeterminate"
+            "T7: cross-flow lock-in with zero modelled A/D (reduced velocity outside 4 to 8, "
+            "which the response curve covers, or suppressed response); response is indeterminate"
         )
     return reasons
 

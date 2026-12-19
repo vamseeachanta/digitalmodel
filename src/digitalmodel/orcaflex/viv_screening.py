@@ -10,7 +10,9 @@ pass/fail assessment.
 Does NOT require OrcFxAPI — all calculations are analytical.
 
 References:
-    - DNV-RP-C205 (2019): Environmental Conditions and Environmental Loads, Section 9
+    - DNV-RP-C205 (2019): Environmental Conditions and Environmental Loads, Section 9.
+      The lock-in band and the stability parameter follow the October 2010 edition,
+      Sec. 9.1.7 and 9.1.8; the 2019 edition is not held.
     - DNV-RP-F105 (2017): Free Spanning Pipelines (VIV of pipeline spans)
     - Blevins (1990): Flow-Induced Vibrations
 """
@@ -89,6 +91,12 @@ def strouhal_number(reynolds: float) -> float:
 # estimate_response_amplitude; these endpoints are not a verified standard limit.
 CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 
+# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7. The clause gives no
+# mass ratio that divides them. This module screens risers and pipelines in water, which
+# the clause names as low mass ratio.
+CF_LOCK_IN_VR_LOW_MASS_RATIO = (3.0, 16.0)   # risers, pipelines
+CF_LOCK_IN_VR_HIGH_MASS_RATIO = (4.0, 8.0)   # wind exposed structures
+
 
 class VIVScreeningInput(BaseModel):
     """Input for VIV screening assessment.
@@ -105,8 +113,8 @@ class VIVScreeningInput(BaseModel):
                                description="Mass ratio m* = (m + m_a) / (rho * pi/4 * D^2)")
     damping_ratio: float = Field(0.01, ge=0.0, description="Structural damping ratio zeta")
     lock_in_vr_range: Tuple[float, float] = Field(
-        CF_RESPONSE_VR_RANGE,
-        description="Reduced velocity range for cross-flow lock-in",
+        CF_LOCK_IN_VR_LOW_MASS_RATIO,
+        description="Reduced velocity range for cross-flow lock-in, DNV-RP-C205 (2010) 9.1.7",
     )
 
     @field_validator("lock_in_vr_range", mode="before")
@@ -171,18 +179,19 @@ class VIVScreeningInput(BaseModel):
 
     @property
     def stability_parameter(self) -> float:
-        """Stability parameter Ks = 2 * m* * zeta.
+        """Stability parameter Ks = 2 m_e delta / (rho D^2), with delta = 2 pi zeta.
 
-        High Ks (>16) means VIV suppressed.
-        Reference: DNV-RP-C205 Section 9.1.3.
+        With m* = m_e / (rho pi D^2 / 4), added mass included, this is pi^2 m* zeta.
+        Reference: DNV-RP-C205 (October 2010) Sec. 9.1.8; the same equation as
+        DNV-RP-F105 (February 2006) Sec. 4.1.8.
         """
-        return 2.0 * self.mass_ratio * self.damping_ratio
+        return math.pi**2 * self.mass_ratio * self.damping_ratio
 
     def check_reduced_velocity(self, natural_freq: float) -> Dict:
         """Check if reduced velocity falls in lock-in range.
 
         Vr = V / (fn * D)
-        Cross-flow lock-in typically: 4 < Vr < 8.
+        Cross-flow lock-in: 3 < Vr < 16 for risers and pipelines (``lock_in_vr_range``).
         In-line lock-in typically: 1 < Vr < 3.5.
 
         Args:
@@ -440,21 +449,24 @@ def viv_screening(
         fn = beam.natural_frequency(mode_n)
         check = viv_input.check_reduced_velocity(fn)
         check["mode"] = mode_n
-        check["a_d_ratio"] = estimate_response_amplitude(
-            viv_input.current_speed / (fn * viv_input.outer_diameter),
-            viv_input.outer_diameter, viv_input.stability_parameter,
-        )
-
         # Between the two bands DNV-RP-F105 (2006) still gives an in-line response
         # (4.3.5, to V_R = 4.5) and a cross-flow one (Figure 4-5, from V_R = 2).
         vr = viv_input.current_speed / (fn * viv_input.outer_diameter)
+        # The response curve covers 4 to 8 only. In the rest of the lock-in band the
+        # response is not established, which is not the same as zero.
+        modelled = CF_RESPONSE_VR_RANGE[0] <= vr <= CF_RESPONSE_VR_RANGE[1]
+        check["a_d_ratio"] = None if check["cross_flow_lock_in"] and not modelled else (
+            estimate_response_amplitude(
+                vr, viv_input.outer_diameter, viv_input.stability_parameter))
         between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
         if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False
-            if check["a_d_ratio"] > largest_response:
+            # A flagged mode without an established response ranks above a zero one.
+            response = 1e-9 if check["a_d_ratio"] is None else check["a_d_ratio"]
+            if response > largest_response:
                 critical_mode = mode_n
                 critical_vr = check["reduced_velocity"]
-                largest_response = check["a_d_ratio"]
+                largest_response = response
 
         details.append(check)
 

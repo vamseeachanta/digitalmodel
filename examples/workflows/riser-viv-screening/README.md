@@ -20,9 +20,9 @@ exposure is 0.05. All values are synthetic inputs retained in `input.yml`.
 
 The design life is 20 years and the explicit design fatigue factor is 3.0, giving
 a required screening life of 60 years. Mode 1 is cross-flow locked and mode 2 is
-in-line locked. The amplitude ratio of 0.5221 gives a cross-flow stress range of
-46.989 megapascals. The computed damage rate is 0.0928336563 per year and the
-screening life is 10.77195535 years, below the 60-year requirement; the verdict is
+in-line locked. The amplitude ratio of 0.5111 gives a cross-flow stress range of
+46.002 megapascals. The computed damage rate is 0.0834879778 per year and the
+screening life is 11.97777244 years, below the 60-year requirement; the verdict is
 `fail`. The in-line flag does not carry an in-line damage estimate.
 The summary field `il_lock_in_unassessed` is true whenever any mode is
 in-line locked and false otherwise.
@@ -36,9 +36,14 @@ lock-in direction is flagged requires escalation instead of a guessed damage.
 A scalar current or a nonempty profile of depth and speed pairs is required.
 Profiles are screened by their minimum and maximum speeds; spatial mode shapes
 and current shear are not resolved. The optional mode count defaults to 10 and
-the optional S-N curve to F1 in seawater with cathodic protection. Custom
-cross-flow lock-in ranges are rejected because the reused amplitude relation
-supports only reduced velocities from 4 to 8.
+the optional S-N curve to F1 in seawater with cathodic protection.
+
+The cross-flow lock-in band is a reduced velocity of 3 to 16, which DNV-RP-C205
+(October 2010), Sec. 9.1.7, gives for low mass ratios such as risers and
+pipelines. Other bands are rejected. The reused amplitude relation covers only 4
+to 8: a mode locked in outside that interval has no established response and
+escalates. The stability parameter is Ks = 2 mₑ δ / (ρ D²) with δ = 2πζ
+(Sec. 9.1.8 of the same document).
 
 ### In-line fatigue
 
@@ -65,9 +70,6 @@ reduced velocities of 2 and 16. This workflow does not model that response, so a
 case with a mode in that range can return `fail` or `escalate`, not `pass`. The
 committed example does not declare the block, so its results do not change.
 
-A mode with a reduced velocity between 3.5 and 4.0 is outside both lock-in bands
-used here, but inside both DNV-RP-F105 responses. It escalates.
-
 The applicability checks require detailed SHEAR7/VIVANA-class analysis when
 modal stress is missing, a cross-flow amplitude ratio exceeds 0.8, three or more
 unique modes are locked, the last checked frequency is below the maximum-current
@@ -76,8 +78,9 @@ shedding frequency, or the maximum-current Reynolds number lies outside 300 to
 A non-escalating `pass` is a screening comparison only; a sheared-current
 response remains outside this damage estimate.
 
-The methods reference DNV-RP-C205 (2019), Section 9 and its simplified Figure 9-3
-amplitude relation; DNV-RP-F105 (2017), Section 4 for natural frequency; and
+The methods reference DNV-RP-C205 (October 2010), Sec. 9.1.7 and 9.1.8, for the
+cross-flow band and the stability parameter; a simplified amplitude relation
+after DNV-RP-C205 Figure 9-3; DNV-RP-F105 (2017), Section 4 for natural frequency; and
 DNV-RP-C203 for the reused S-N curve and Palmgren-Miner calculation. The Reynolds
 window and escalation thresholds are workflow applicability criteria specified
 by the approved plan, rather than newly derived standard limits.
@@ -95,9 +98,9 @@ contract's unit suffixes. Annual cycles omit the design-life multiplier.
 
 | Output | SHA-256 |
 | --- | --- |
-| `results/input.yml` | `8699d6380784b5cfab83065c22772e59a37a385483a578fd613341b304eaa41e` |
-| `results/input_viv_screening.csv` | `47e91bd4d61ec96aa19e77cb755d070c9b7b6b87c7712cc6e757344b4358b939` |
-| `results/input_viv_screening_summary.csv` | `b585eb03e31d64a9adfb9abd6f001730a0109ed25aff81506dbeced14c7a71a1` |
+| `results/input.yml` | `ae5e852f48abb3686adaa6eefd7f08391e801d539f65d4f3a743b40e97666fcf` |
+| `results/input_viv_screening.csv` | `be06be07273fba6ac62cee4dac4b8e0dc1707ac8700be501c37d9886b215dbce` |
+| `results/input_viv_screening_summary.csv` | `7c0defd01c1d865d5206576cef89b779f36117e3379301ec4104426b30f71700` |
 
 Table 1. Regenerated synthetic example outputs at the time of this check.
 

@@ -64,7 +64,7 @@ def test_profiles_and_mode_values(results, index):
             assert run["effective_tension_N"] == pytest.approx(tension)
             assert len(run["modes"]) == settings["n_modes"]
             assert run["modes"][-1]["Vr_hi"] < 1
-            peak = math.exp(-0.3 * env["mass_ratio"] * env["damping_ratio"])
+            peak = math.exp(-0.15 * math.pi**2 * env["mass_ratio"] * env["damping_ratio"])
             for n, mode in enumerate(run["modes"], 1):
                 check_mode(mode, n, length, od, bore, mass, tension, speeds, peak)
 
@@ -84,7 +84,7 @@ def check_mode(mode, n, length, od, bore, mass, tension, speeds, peak):
         assert abs(mode["difference_percent"]) <= 5
     low, high = min(speeds) / (beam * od), max(speeds) / (beam * od)
     assert [mode["Vr_lo"], mode["Vr_hi"]] == pytest.approx([low, high], rel=1e-10)
-    cf = max(4, low) <= min(8, high)
+    cf = max(3, low) <= min(16, high)
     il = max(1, low) <= min(3.5, high)
     assert (mode["cf_lock_in"], mode["il_lock_in"]) == (cf, il)
     vr = max(low, min(high, 6 if cf else 2.25))
@@ -93,7 +93,7 @@ def check_mode(mode, n, length, od, bore, mass, tension, speeds, peak):
     else:
         assert mode["governing_Vr"] is None
     # Unrounded A/D in the damage path (#3283 V03); the JSON keeps 12 digits.
-    expected = peak * (8 - vr) * (vr - 4) / 4 if cf else 0
+    expected = peak * (8 - vr) * (vr - 4) / 4 if cf and 4 < vr < 8 else 0
     assert mode["A_over_D"] == pytest.approx(expected, rel=1e-11, abs=1e-12)
 
 
@@ -113,6 +113,11 @@ def test_escalation_and_sensitivity(results):
                 if any(m["A_over_D"] > 0.8 for m in locked):
                     reasons.append("T2: cross-flow A/D exceeds 0.8 screening confidence limit")
                 reasons.append("T3: three or more unique modes locked in (CF and IL combined)")
+                if any(m["cf_lock_in"] and m["A_over_D"] == 0 for m in locked):
+                    reasons.append(
+                        "T7: cross-flow lock-in with zero modelled A/D (reduced velocity outside "
+                        "4 to 8, which the response curve covers, or suppressed response); "
+                        "response is indeterminate")
                 assert run["escalation"] == "; ".join(reasons)
                 assert run["screening_status"] == "escalate"
                 assert run["screening_damage_rate_per_year"] is None
@@ -121,16 +126,18 @@ def test_escalation_and_sensitivity(results):
     # Both directions lock at mode 4. The unique count excludes the unlocked first mode.
     slab = results[1]["profiles"][2]["runs"]
     assert slab[0]["modes"][3]["cf_lock_in"] and slab[0]["modes"][3]["il_lock_in"]
-    assert [r["excited_count"] for r in slab] == [34, 37, 31]
+    assert [r["excited_count"] for r in slab] == [35, 38, 32]
     assert [r["highest_excited_Hz"] for r in slab] == pytest.approx([1.31381123, 1.29196244, 1.30507530])
 
 
 def test_report_criteria_and_schematics(results):
     report = (OUTPUT / "viv-worked-configurations.md").read_text(encoding="utf-8")
     source = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
-    assert source[22:24] == ["CF_LOCK_IN_VR = (4.0, 8.0)", "IL_LOCK_IN_VR = (1.0, 3.5)"]
+    assert source[22:24] == [
+        "CF_LOCK_IN_VR = (3.0, 16.0)  # DNV-RP-C205 (October 2010) Sec. 9.1.7, risers and pipelines",
+        "IL_LOCK_IN_VR = (1.0, 3.5)"]
     assert f"{builder.WORKFLOW}:23-24" in report
-    assert "[4, 8]" in report and "[1, 3.5]" in report and "endpoints included" in report
+    assert "[3, 16]" in report and "[1, 3.5]" in report and "endpoints included" in report
     assert "Fatigue damage from VIV is not established" in report and "cited S-N curve" in report
     assert report.index("## Reproduce") < report.index("## Run-it-yourself prompt")
     for case in results:

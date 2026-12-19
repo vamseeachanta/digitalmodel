@@ -283,9 +283,9 @@ def test_mixed_lock_in_preserves_example_totals(tmp_path):
     assert result["lock_in_modes"] == [1, 2]
     assert result["cf_lock_in_count"] == result["il_lock_in_count"] == 1
     assert result["screening_status"] == "fail"
-    # Unrounded A/D 0.52211389 (was rounded to 0.5221 before #3283 V03).
-    assert result["screening_damage_rate_per_year"] == 0.09284600890335798
-    assert result["screening_life_years"] == 10.770522199192051
+    # Ks = pi^2 m* zeta by DNV-RP-C205 (2010) 9.1.8 (#5193); it was 2 m* zeta.
+    assert result["screening_damage_rate_per_year"] == 0.08348797780543514
+    assert result["screening_life_years"] == 11.977772444440488
     assert result.get("il_lock_in_unassessed") is True
     summary = pd.read_csv(result["summary_csv"]).iloc[0]
     assert bool(summary["il_lock_in_unassessed"]) is True
@@ -336,7 +336,8 @@ def test_il_mode_beyond_requested_modes_cannot_clear_screen(tmp_path, screening_
     rows = pd.read_csv(truncated["results_csv"])
     assert rows["f_n_Hz"].tolist() == pytest.approx([f1, 4 * f1])
     assert rows["Vr_hi"].tolist() == pytest.approx([15.2, 3.8])
-    assert truncated["lock_in_modes"] == []
+    # Both modes are in the 3 to 16 cross-flow band, outside the amplitude curve.
+    assert truncated["lock_in_modes"] == [1, 2]
     # f_3 = 9 f_1, so the unexamined third mode is inside inclusive IL [1, 3.5].
     assert 1 < speed / (9 * f1 * 0.5) < 3.5
     assert_escalated(truncated, "T4", "modal coverage incomplete")
@@ -344,9 +345,8 @@ def test_il_mode_beyond_requested_modes_cannot_clear_screen(tmp_path, screening_
     assert_escalated(run_input(tmp_path, screening_input), "T4")
     settings["n_modes"] = 4
     complete = run_input(tmp_path, screening_input)
-    assert complete["lock_in_modes"] == [3]
-    # In-line-only lock-in is not assessed for fatigue, so it cannot pass (#3283 V01).
-    assert_escalated(complete, "T6")
+    assert complete["lock_in_modes"] == [1, 2, 3]
+    assert_escalated(complete, "T3", "T7")
     assert pd.read_csv(complete["results_csv"]).iloc[-1]["Vr_hi"] == pytest.approx(0.95)
 
 
