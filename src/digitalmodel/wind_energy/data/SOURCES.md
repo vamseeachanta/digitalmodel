@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `ndbc_44008_2023_hourly.csv.gz` | NOAA National Data Buoy Center, station 44008 (Nantucket, 3 m discus buoy, 40.50 N 69.25 W, 73 m water depth), standard meteorological data 2023: https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz | United States Government work, public domain (https://www.weather.gov/disclaimer) | 17 Dec 2026 |
 | `iea15mw_power_ct.csv` | IEA Wind TCP Task 37, IEA-15-240-RWT, `Documentation/IEA-15-240-RWT_tabular.xlsx`, sheet "Rotor Performance", repository IEAWindTask37/IEA-15-240-RWT at commit 28ae083 | Apache-2.0 | 17 Dec 2026 |
+| `lillgrund_row_power.csv`, `lillgrund_layout.csv`, `swt23_93_power_ct.csv` | PyWake (DTU Wind Energy), wheel `py_wake-2.6.5-py3-none-any.whl` from PyPI, https://files.pythonhosted.org/packages/7f/93/fe1b27c7a20ee2535aadaf6333d7458b0aacc39aecea5a4fb80c920d8b7f/py_wake-2.6.5-py3-none-any.whl (sha256 10937e333a514a83d555d41b216bffc3835145a842d6203bd06c71ef001c455a): `py_wake/validation/data/Lillgrund_WFdata_wd{105,120,207,222}_Row{4,6,B,D}.dat` (measured rows) and `py_wake/validation/lillgrund.py` (layout, SWT-2.3-93 power and Ct table) | MIT, Copyright (c) 2018 TOPFARM | 19 Dec 2026 |
 
 ## Inputs of the `foundation` cost basis
 
@@ -126,3 +127,37 @@ repository (`worldenergydata.metocean.ndbc`) or directly from the URL above.
 
 Table: completeness of the ISD wind record of station 992790 by calendar year;
 18 years used, 136,706 hours.
+
+## Lillgrund measured row power (wake check, #5199)
+
+- Farm: Lillgrund, 48 Siemens SWT-2.3-93 turbines (92.6 m rotor, 65 m hub),
+  4.3 D apart along rows B and D (aligned with 222 deg) and 3.3 D along rows
+  4 and 6 (aligned with 120 deg). Positions are UTM easting and
+  northing as packaged in PyWake.
+- Measured data: one file per direction and row, columns turbine position,
+  mean power over the first turbine's mean power, standard deviation over
+  the first turbine's mean power, number of 10 minute samples. Header of each
+  file: `wd=<direction>+-2.5 deg, U=9+-0.5 m/s`. Rows B and D at 207 and
+  222 deg, rows 4 and 6 at 105 and 120 deg; turbines missing from the layout
+  or without data are `nan` in the source and left out here (56 values, 48 of
+  them downstream of the first turbine).
+- The values are tabulated in the source files, not read off a figure; the
+  reading error is the rounding to 4 decimals (0.00005). The statistical
+  error of each mean, standard deviation over the square root of the sample
+  count, is 0.004 to 0.019.
+- PyWake's validation case runs these files at 9 m/s and turbulence intensity
+  4.8 %. Its validation suite compares against the same three farms
+  (Wieringermeer, Lillgrund, Horns Rev) as van der Laan et al., "The
+  k-epsilon-fP model applied to wind farms", Wind Energy 18 (2015) 2065-2084,
+  doi:10.1002/we.1804. That the files come from that paper is not
+  established: the paper could not be read from this session (publisher and
+  repository hosts blocked) and the PyWake files name no provenance beyond
+  their headers, so the measurement filtering (stability, availability) is
+  not established either.
+- Turbine index of each row (layout order): B 14, 13, 12, 11, 10, 9, 8, 7;
+  D 29, 28, 27, -, 26, 25, 24, 23; 6 2, 9, 17, 25, 32, 37, 42, 46;
+  4 4, 11, 19, -, -, 39, 44 (from `py_wake/validation/validation.py`).
+- Addresses tried and blocked from this session: osti.gov, orbit.dtu.dk,
+  core.ac.uk, wes.copernicus.org, iopscience.iop.org, arxiv.org, zenodo.org,
+  gitlab.windenergy.dtu.dk; the PyWake 2.6.20 wheel no longer carries the
+  validation data.

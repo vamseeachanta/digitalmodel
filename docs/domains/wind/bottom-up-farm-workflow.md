@@ -212,6 +212,28 @@ Items that keep an allowance, and the evidence a build-up still lacks:
   model matches the measured row efficiencies to an RMS error of 0.036 and the
   Jensen model 0.052. With the +/- 2.5 deg bin only, the second turbine reads
   0.50 against 0.67 measured.
+- Lillgrund, a farm not used for tuning (`wake_validation.py`; measured row
+  power from the PyWake 2.6.5 validation data, MIT licence, see
+  `data/SOURCES.md`): 48 SWT-2.3-93 turbines at 3.3 D and 4.3 D spacing, free
+  stream 9 m/s, directions 105, 120, 207 and 222 deg +/- 2.5 deg, two rows
+  each, 48 measured downstream turbines. With the constants tuned to Horns
+  Rev 1 unchanged (k 0.027 Gaussian, 0.04 Jensen, direction spread 5 deg), the
+  RMS error of the power ratio is 0.132 for the Gaussian model (mean error
+  +0.056, power over-predicted) and 0.094 for Jensen (mean error -0.010),
+  against 0.036 and 0.052 at Horns Rev 1. The largest errors are in the
+  207 deg rows, which run at an angle through the farm: the Gaussian model
+  gives 0.57 at the last turbine of row D against 0.28 measured. The
+  standard error of each measured mean is 0.004 to 0.019.
+- Sensitivity only (the reference case keeps its constants): over direction
+  spreads of 0 to 10 deg the Lillgrund error is lowest at 5.5 to 6 deg, 0.131
+  Gaussian and 0.090 Jensen. Refitting k at 5 deg gives 0.115 (Gaussian,
+  k 0.020) and 0.091 (Jensen, k 0.032). On a grid of spread (1 deg steps)
+  and k (0.005 steps) the lowest errors are 0.104 (Gaussian, 8 deg,
+  k 0.015) and 0.083 (Jensen, 6 deg, k 0.030). No value of the direction
+  spread brings the Lillgrund error to the Horns Rev level, so the shortfall
+  is not a direction-spread calibration. Its cause (superposition, ambient
+  turbulence, the near-wake form at 3.3 to 4.3 D) is not established by this
+  comparison.
 - Arany et al. (2017) worked example, section 3.3.1: 50-year wind 35.7 m/s,
   gust 8.1 m/s and gust thrust 1.63 MN reproduced.
 - Morison inertia load against the closed form rho Cm (pi D^2/4) g H tanh(kh)/2
