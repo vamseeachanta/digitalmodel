@@ -39,7 +39,9 @@ class _Model:
 
     def SaveData(self, p):
         _Model.calls.append(("SaveData", Path(p).name))
-        Path(p).write_text("General:\n  StageDuration: [8, 16]\n" + "#" * 120)
+        Path(p).write_text(
+            "General:\n  StageDuration: [8, 16]\n" + "#" * 120, encoding="utf-8"
+        )
 
 
 @pytest.fixture
@@ -86,6 +88,14 @@ def test_batch_converter_loads_sim_as_simulation_and_reports_collisions(
     assert stats["status"] == "partial"
     assert len(stats["not_converted"]) == 1
     assert stats["files_by_type"] == {"dat": 2, "sim": 1}
+
+
+def test_batch_converter_forwards_api_available(tmp_path, standin_api):
+    """run_full_conversion.py reads converter.api_available (lines 56, 113)."""
+    conv = OrcaFlexBatchConverter(tmp_path, tmp_path / "yaml", validate=False)
+    assert conv.api_available is True
+    mock = OrcaFlexBatchConverter(tmp_path, tmp_path / "yaml2", use_mock=True)
+    assert mock.api_available is False
 
 
 def test_download_test_mode_does_not_import_from_tests_tree(monkeypatch):

@@ -56,6 +56,11 @@ class OrcaFlexBatchConverter:
         )
 
     @property
+    def api_available(self) -> bool:
+        """True when OrcFxAPI was imported (read by run_full_conversion.py)."""
+        return self._converter.api_available
+
+    @property
     def conversion_stats(self) -> Dict[str, Any]:
         return self._converter.stats
 

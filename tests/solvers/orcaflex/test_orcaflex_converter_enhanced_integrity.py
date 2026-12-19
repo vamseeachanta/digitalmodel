@@ -30,7 +30,9 @@ class _StandInModel:
 
     def SaveData(self, path):
         _StandInModel.calls.append(("SaveData", Path(path).name))
-        Path(path).write_text("General:\n  StageDuration: [8, 16]\n" + "#" * 120)
+        Path(path).write_text(
+            "General:\n  StageDuration: [8, 16]\n" + "#" * 120, encoding="utf-8"
+        )
 
 
 @pytest.fixture
@@ -52,7 +54,7 @@ def no_api(monkeypatch):
 
 def _touch(path: Path, text: str = "x" * 50) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
