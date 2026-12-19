@@ -4,7 +4,9 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.citations.registry import get_dnv_f103_reference
+from digitalmodel.cathodic_protection.b401_tables import AnodeEnvironment, AnodeMaterial
 from digitalmodel.cathodic_protection.f103_tables import (
+    anode_capacity as f103_anode_capacity,
     protection_potential as _f103_protection_potential,
 )
 
@@ -113,13 +115,12 @@ class CathodicProtection:
         # Calculate total current demand
         current_demand = self._dnv_current_demand(inputs, pipeline_geometry, current_densities, coating_breakdown)
 
-        # Get anode current capacity
-        anode_current_capacity = self.get_anode_current_capacity(cfg)
-
-        # Calculate anode requirements (mass, count)
+        # Calculate anode requirements (mass, count); the capacity reported
+        # is the one used for sizing (#4276 item 28).
         anode_requirements = self._dnv_anode_requirements(
             inputs, current_demand
         )
+        anode_current_capacity = anode_requirements["anode_capacity_Ah_kg"]
 
         # Calculate anode spacing along pipeline
         anode_spacing = self._dnv_anode_spacing(
@@ -474,6 +475,44 @@ class CathodicProtection:
             "outer_surface_area_m2": round(outer_area, 3),
         }
 
+    _F103_2010_ANODE_MATERIALS = {
+        "aluminium": "Al-based", "aluminum": "Al-based", "al": "Al-based",
+        "zinc": "Zn-based", "zn": "Zn-based",
+    }
+
+    def _f103_2010_anode_capacity(self, inputs):
+        """One design capacity for sizing and reporting (#4276 item 28).
+
+        ``anode.anode_capacity_Ah_kg`` is a project input; otherwise F103
+        (2010) defers to DNV-RP-B401 (2010) Table 10-6 (ambient
+        temperature), seawater for non-buried and sediments for buried lines.
+        F103 (2010) Table 5-1 is a current-density table, not a capacity table.
+        """
+        anodes = inputs.get("anode", {})
+        if anodes.get("anode_capacity_Ah_kg") is not None:
+            value = float(anodes["anode_capacity_Ah_kg"])
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError("anode.anode_capacity_Ah_kg must be finite and positive")
+            return value, "inputs.anode.anode_capacity_Ah_kg"
+        material = str(anodes.get("material", "aluminium")).strip().casefold()
+        alloy = self._F103_2010_ANODE_MATERIALS.get(material)
+        if alloy is None:
+            raise ValueError(
+                f"anode.material {anodes.get('material')!r} is not tabulated in DNV-RP-B401 "
+                "(2010) Table 10-6; supply anode.anode_capacity_Ah_kg with its basis"
+            )
+        burial = self._table_key(
+            inputs.get("pipeline", {}).get("burial_condition", "buried"),
+            self._F103_2010_TABLE_5_1, "pipeline.burial_condition",
+        )
+        environment = AnodeEnvironment.SEDIMENT if burial == "buried" else AnodeEnvironment.SEAWATER
+        cited = f103_anode_capacity(AnodeMaterial(alloy), environment, "2010")
+        source = (
+            f"{cited.citation.code_id} {cited.citation.revision} {cited.citation.section} "
+            f"({alloy}, {environment.value}), via DNV-RP-F103 2010"
+        )
+        return float(cited.value), source
+
     def _dnv_anode_requirements(self, inputs, current_demand):
         """
         Calculate anode mass and count requirements for cathodic protection system.
@@ -499,14 +538,7 @@ class CathodicProtection:
         individual_mass_kg = anodes.get("individual_anode_mass_kg", 300.0)
         contingency_factor = anodes.get("contingency_factor", 1.10)  # 10% spares
 
-        # DNV RP-F103 Table 5-1: Anode electrochemical capacities by material
-        # These values represent theoretical capacity in Ampere-hours per kilogram
-        capacities_Ah_kg = {
-            "aluminium": 2000.0,  # Al-Zn-In alloy (typical offshore grade)
-            "zinc": 780.0,        # Zinc anodes
-            "magnesium": 1100.0   # Magnesium anodes
-        }
-        capacity = capacities_Ah_kg.get(anode_material, capacities_Ah_kg["aluminium"])
+        capacity, capacity_source = self._f103_2010_anode_capacity(inputs)
 
         # Extract total charge requirement from current demand calculations
         total_charge_Ah = current_demand["total_charge_Ah"]
@@ -534,6 +566,7 @@ class CathodicProtection:
             "individual_anode_mass_kg": round(individual_mass_kg, 3),
             "anode_material": anode_material,
             "anode_capacity_Ah_kg": round(capacity, 3),
+            "anode_capacity_source": capacity_source,
             "utilization_factor": round(utilization_factor, 6),
             "contingency_factor": round(contingency_factor, 6),
         }

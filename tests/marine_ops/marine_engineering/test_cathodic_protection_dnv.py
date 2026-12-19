@@ -316,7 +316,9 @@ class TestDNVAnodeRequirements:
         # No anode_current_capacity parameter!
         result = cp_calculator._dnv_anode_requirements(inputs, current_demand)
 
-        assert result["total_anode_mass_kg"] == pytest.approx(780.738, abs=0.001)
+        # Buried line: DNV-RP-B401 (2010) Table 10-6 Al-Zn-In in sediments,
+        # 1,500 Ah/kg (#4276 item 28); 780.738 kg at 2,000 Ah/kg * 2000/1500.
+        assert result["total_anode_mass_kg"] == pytest.approx(1040.984, abs=0.001)
         assert result["actual_total_mass_kg"] == pytest.approx(1200.0, abs=0.001)
         assert result["anode_count"] == 3
         assert result["individual_anode_mass_kg"] == pytest.approx(400.0, abs=0.001)
@@ -564,7 +566,8 @@ class TestDNVOrchestration:
         result = cp_calculator.DNV_RP_F103_2010(dnv_base_config)
 
         anode_requirements = result["results"]["anode_requirements"]
-        assert anode_requirements["total_anode_mass_kg"] == pytest.approx(780.738, abs=0.001)
+        # 1,500 Ah/kg buried (B401 2010 Table 10-6, #4276 item 28).
+        assert anode_requirements["total_anode_mass_kg"] == pytest.approx(1040.984, abs=0.001)
         assert anode_requirements["anode_count"] == 3
 
         anode_spacing = result["results"]["anode_spacing_m"]
@@ -643,7 +646,7 @@ class TestDNVOrchestration:
         result = cp_calculator.DNV_RP_F103_2010(short_config)
 
         assert result["results"]["anode_requirements"]["total_anode_mass_kg"] == pytest.approx(
-            78.074, abs=0.001
+            104.098, abs=0.001  # 78.074 * 2000/1500, buried (#4276 item 28)
         )
         assert result["results"]["anode_requirements"]["anode_count"] == 1
         assert result["results"]["design_life_years"] == 25.0

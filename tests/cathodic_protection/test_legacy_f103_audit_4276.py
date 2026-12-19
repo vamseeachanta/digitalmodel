@@ -94,3 +94,30 @@ def test_evenly_spaced_anodes_still_govern_at_the_midpoint():
     assert spacing["anode_count"] > 2
     att = results["attenuation_analysis"]
     assert att["governing_distance_m"] == pytest.approx(spacing["spacing_m"] / 2.0, abs=1e-3)
+
+
+@pytest.mark.parametrize("burial, capacity", [("buried", 1500.0), ("non_buried", 2000.0)])
+def test_one_capacity_is_reported_and_used_for_mass(burial, capacity):
+    # Item 28: F103 (2010) defers to DNV-RP-B401 (2010) Table 10-6 (fixture
+    # dnv-rp-b401 2011 table-005): Al-Zn-In 2,000 Ah/kg in seawater, 1,500
+    # Ah/kg in sediments. The route reported 1,730 Ah/kg (an ABS
+    # temperature formula) and sized with a fixed 2,000 Ah/kg.
+    results = _run(_cfg(burial=burial))
+    req = results["anode_requirements"]
+    assert results["anode_current_capacity_Ah_kg"] == capacity
+    assert req["anode_capacity_Ah_kg"] == capacity
+    charge = results["current_demand_A"]["total_charge_Ah"]
+    assert req["total_anode_mass_kg"] == pytest.approx(charge / (capacity * 0.85), abs=1e-3)
+    assert "Table 10-6" in req["anode_capacity_source"]
+
+
+def test_capacity_input_overrides_and_untabulated_alloy_is_rejected():
+    cfg = _cfg()
+    cfg["inputs"]["anode"]["anode_capacity_Ah_kg"] = 1800.0
+    req = _run(cfg)["anode_requirements"]
+    assert req["anode_capacity_Ah_kg"] == 1800.0
+    assert req["anode_capacity_source"] == "inputs.anode.anode_capacity_Ah_kg"
+    cfg = _cfg()
+    cfg["inputs"]["anode"]["material"] = "magnesium"
+    with pytest.raises(ValueError, match="anode_capacity_Ah_kg"):
+        _run(cfg)
