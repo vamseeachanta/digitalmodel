@@ -8,7 +8,6 @@ from math import isfinite, pi, sqrt
 from numbers import Real
 from typing import Dict, List
 import yaml
-from digitalmodel.common.yaml_dump import NoAliasDumper
 from pathlib import Path
 import logging
 
@@ -270,7 +269,7 @@ class OrcaFlexModelGenerator:
         output_file.parent.mkdir(parents=True, exist_ok=True)
 
         with open(output_file, 'w') as f:
-            yaml.dump(model, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
+            yaml.dump(model, f, default_flow_style=False, sort_keys=False)
 
         logger.info(f"Generated OrcaFlex model: {output_file}")
         logger.info(f"  - {len(line_types)} line types")
