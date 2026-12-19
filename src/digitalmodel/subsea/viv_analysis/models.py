@@ -9,6 +9,12 @@ from typing import List, Dict, Optional, Tuple
 from enum import Enum
 import numpy as np
 
+from digitalmodel.viv_lock_in_bands import (
+    CF_LOCK_IN_VR_HIGH_MASS_RATIO,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_VR,
+)
+
 
 class BoundaryCondition(Enum):
     """Boundary conditions for beam vibration."""
@@ -304,10 +310,14 @@ STROUHAL_NUMBERS = {
     'helical_strake': 0.16,
 }
 
-# Reduced velocity ranges for lock-in (DNV-RP-C205)
+# Reduced velocity ranges for lock-in. The cross-flow and in-line bands are the shared
+# definitions in ``digitalmodel.viv_lock_in_bands`` (#5287): cross-flow is the DNV-RP-C205
+# (October 2010) Sec. 9.1.7 low mass ratio band, 3 to 16, for submerged members. The
+# wind exposed band, 4 to 8, is ``cross_flow_high_mass_ratio``.
 LOCK_IN_RANGES = {
-    'cross_flow': (4.0, 8.0),      # Cross-flow VIV
-    'in_line': (1.0, 3.5),          # In-line VIV
+    'cross_flow': CF_LOCK_IN_VR_LOW_MASS_RATIO,                 # Cross-flow VIV, submerged
+    'cross_flow_high_mass_ratio': CF_LOCK_IN_VR_HIGH_MASS_RATIO,  # Cross-flow VIV, wind exposed
+    'in_line': IL_LOCK_IN_VR,                                    # In-line VIV
     'critical': (5.0, 7.0),         # Most critical range
 }
 

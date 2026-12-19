@@ -16,12 +16,12 @@ from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.orcaflex.viv_screening import estimate_response_amplitude
 from digitalmodel.viv_screening.inputs import parse_in_line, parse_inputs
+from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_VR
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
 DETAILED_TOOL = "SHEAR7/VIVANA-class detailed VIV analysis"
-CF_LOCK_IN_VR = (3.0, 16.0)  # DNV-RP-C205 (October 2010) Sec. 9.1.7, risers and pipelines
-IL_LOCK_IN_VR = (1.0, 3.5)
+CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO  # C205 (2010) Sec. 9.1.7, risers and pipelines
 DAMAGE_COLUMNS = (
     "stress_range_MPa",
     "cycles_per_year",

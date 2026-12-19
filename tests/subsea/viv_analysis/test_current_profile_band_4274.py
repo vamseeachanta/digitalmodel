@@ -8,7 +8,8 @@ EI d4y/dx4 + m d2y/dt2 = 0 and both pinned end conditions, so
 
 L = 50 m, D = 0.5 m, t = 0.02 m, E = 207 GPa, rho_s = 7850 kg/m3,
 Ca = 1.0, rho_w = 1025 kg/m3. A reduced velocity Vr corresponds to the
-current U = Vr f_1 D. The lock-in band is the screen's default [4, 8].
+current U = Vr f_1 D. The profile-algorithm tests pass the band [4, 8]
+explicitly (the C205 wind exposed band); the screen's default is [3, 16] (#5287).
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from digitalmodel.subsea.viv_analysis.screening import VIVScreening
 
 L, D, T = 50.0, 0.5, 0.02
 E, RHO_S, RHO_W, CA = 207e9, 7850.0, 1025.0, 1.0
+BAND = dict(vr_min=4.0, vr_max=8.0)
 
 
 def _hand_f1() -> float:
@@ -73,7 +75,7 @@ def test_linear_profile_crossing_band_is_lock_in(member, screen):
         CurrentProfileType.LINEAR, surface_velocity=_u(5.0),
         velocity_gradient=(_u(10.0) - _u(5.0)) / L,
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status == "lock-in"
     assert 4.0 <= result.reduced_velocity <= 8.0
     details = result.details["current_profile_screen"]
@@ -90,7 +92,7 @@ def test_custom_peak_between_samples_is_lock_in(member, screen):
         depths=[0.0, 24.0, 25.0, 26.0, 50.0],
         velocities=[_u(2.0), _u(2.0), _u(6.0), _u(2.0), _u(2.0)],
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status == "lock-in"
     (start, end), = result.details["current_profile_screen"]["lock_in_depth_intervals"]
     assert (start, end) == pytest.approx((24.5, 25.5), rel=1e-9)
@@ -106,10 +108,33 @@ def test_custom_knot_touching_band_edge_is_lock_in(member, screen):
         depths=[24.0, 25.0, 26.0],
         velocities=[2.0 * scale, 4.0 * scale, 2.0 * scale],
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status == "lock-in"
     assert result.reduced_velocity == 4.0
     assert result.details["current_profile_screen"]["lock_in_depth_intervals"] == [(25.0, 25.0)]
+
+
+def test_default_band_locks_whole_linear_profile_5287(member, screen):
+    # Vr 5 to 10 lies inside the default [3, 16] over the whole length.
+    profile = CurrentProfile(
+        CurrentProfileType.LINEAR, surface_velocity=_u(5.0),
+        velocity_gradient=(_u(10.0) - _u(5.0)) / L,
+    )
+    result = screen.screen_with_current_profile(member, profile)
+    assert result.lock_in_status == "lock-in"
+    (start, end), = result.details["current_profile_screen"]["lock_in_depth_intervals"]
+    assert (start, end) == pytest.approx((0.0, L), rel=1e-9)
+
+
+def test_default_band_flags_power_law_surface_point_5287(member, screen):
+    # Surface Vr = 10 is outside [4, 8] but inside the default [3, 16].
+    profile = CurrentProfile(
+        CurrentProfileType.POWER_LAW, surface_velocity=_u(10.0),
+        reference_depth=500.0, power_exponent=1.0,
+    )
+    result = screen.screen_with_current_profile(member, profile)
+    assert result.lock_in_status == "lock-in"
+    assert result.reduced_velocity == pytest.approx(10.0, rel=1e-9)
 
 
 def test_power_law_surface_point_screened_separately(member, screen):
@@ -119,7 +144,7 @@ def test_power_law_surface_point_screened_separately(member, screen):
         CurrentProfileType.POWER_LAW, surface_velocity=_u(10.0),
         reference_depth=500.0, power_exponent=1.0,
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status != "lock-in"
     assert result.reduced_velocity == pytest.approx(10.0, rel=1e-9)
     assert result.details["current_profile_screen"]["lock_in_depth_intervals"] == []
@@ -131,7 +156,7 @@ def test_power_law_reaching_band_near_surface_is_lock_in(member, screen):
         CurrentProfileType.POWER_LAW, surface_velocity=_u(10.0),
         reference_depth=1.0, power_exponent=1.0,
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status == "lock-in"
     (start, end), = result.details["current_profile_screen"]["lock_in_depth_intervals"]
     assert (start, end) == pytest.approx((0.4, 0.8), rel=1e-9)
@@ -142,7 +167,7 @@ def test_profile_below_band_reports_nearest_value(member, screen):
         CurrentProfileType.LINEAR, surface_velocity=_u(1.0),
         velocity_gradient=(_u(2.0) - _u(1.0)) / L,
     )
-    result = screen.screen_with_current_profile(member, profile)
+    result = screen.screen_with_current_profile(member, profile, **BAND)
     assert result.lock_in_status == "safe"
     assert result.reduced_velocity == pytest.approx(2.0, rel=1e-9)
     assert result.details["lock_in_margin"] == pytest.approx(-2.0, rel=1e-9)
@@ -155,7 +180,7 @@ def test_invalid_custom_speed_rejected(member, screen, bad):
         depths=[0.0, 50.0], velocities=[_u(10.0), bad],
     )
     with pytest.raises(ValueError, match="velocit"):
-        screen.screen_with_current_profile(member, profile)
+        screen.screen_with_current_profile(member, profile, **BAND)
 
 
 def test_linear_profile_reaching_negative_speed_rejected(member, screen):
@@ -163,7 +188,7 @@ def test_linear_profile_reaching_negative_speed_rejected(member, screen):
         CurrentProfileType.LINEAR, surface_velocity=0.1, velocity_gradient=-0.01,
     )
     with pytest.raises(ValueError, match="velocit"):
-        screen.screen_with_current_profile(member, profile)
+        screen.screen_with_current_profile(member, profile, **BAND)
 
 
 def test_unordered_custom_depths_rejected(member, screen):
@@ -172,7 +197,7 @@ def test_unordered_custom_depths_rejected(member, screen):
         depths=[10.0, 0.0], velocities=[0.1, 0.2],
     )
     with pytest.raises(ValueError, match="depths"):
-        screen.screen_with_current_profile(member, profile)
+        screen.screen_with_current_profile(member, profile, **BAND)
 
 
 # --- item 20: power-law reference depth -----------------------------------

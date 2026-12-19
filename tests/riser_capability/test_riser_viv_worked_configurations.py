@@ -132,11 +132,14 @@ def test_escalation_and_sensitivity(results):
 
 def test_report_criteria_and_schematics(results):
     report = (OUTPUT / "viv-worked-configurations.md").read_text(encoding="utf-8")
-    source = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
-    assert source[22:24] == [
-        "CF_LOCK_IN_VR = (3.0, 16.0)  # DNV-RP-C205 (October 2010) Sec. 9.1.7, risers and pipelines",
-        "IL_LOCK_IN_VR = (1.0, 3.5)"]
-    assert f"{builder.WORKFLOW}:23-24" in report
+    source = (builder.ROOT / builder.BANDS).read_text(encoding="utf-8").splitlines()
+    assert source[18:21] == [
+        "CF_LOCK_IN_VR_LOW_MASS_RATIO: Band = (3.0, 16.0)  # risers, pipelines, submerged members",
+        "CF_LOCK_IN_VR_HIGH_MASS_RATIO: Band = (4.0, 8.0)  # wind exposed structures",
+        "IL_LOCK_IN_VR: Band = (1.0, 3.5)"]
+    workflow = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
+    assert workflow[23].startswith("CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO")
+    assert f"{builder.BANDS}:19-21" in report
     assert "[3, 16]" in report and "[1, 3.5]" in report and "endpoints included" in report
     assert "Fatigue damage from VIV is not established" in report and "cited S-N curve" in report
     assert report.index("## Reproduce") < report.index("## Run-it-yourself prompt")

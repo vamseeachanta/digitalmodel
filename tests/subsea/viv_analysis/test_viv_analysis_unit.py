@@ -370,7 +370,26 @@ class TestVIVScreening:
         (9.0, (False, -1.0, "safe")),
         (10.0, (False, -2.0, "safe")),
     ])
-    def test_signed_lock_in_margin(self, viv_screening, velocity, expected):
+    def test_signed_lock_in_margin_wind_exposed_band(self, viv_screening, velocity, expected):
+        # DNV-RP-C205 (2010) Sec. 9.1.7 band for wind exposed structures, 4 to 8.
+        band = LOCK_IN_RANGES['cross_flow_high_mass_ratio']
+        assert band == (4.0, 8.0)
+        assert viv_screening.check_lock_in(velocity, *band) == expected
+
+    @pytest.mark.parametrize("velocity, expected", [
+        (2.0, (False, -1.0, "safe")),
+        (2.5, (False, -0.5, "marginal")),
+        (3.0, (True, 0.0, "lock-in")),
+        (3.5, (True, 0.5, "lock-in")),     # #5287: was "marginal" with 4 to 8
+        (8.5, (True, 5.5, "lock-in")),     # was "marginal"
+        (10.0, (True, 6.0, "lock-in")),    # was "safe"
+        (12.0, (True, 4.0, "lock-in")),    # #5287: was "safe"
+        (16.0, (True, 0.0, "lock-in")),
+        (16.5, (False, -0.5, "marginal")),
+        (17.0, (False, -1.0, "safe")),
+    ])
+    def test_signed_lock_in_margin_default_band(self, viv_screening, velocity, expected):
+        """Default band is DNV-RP-C205 (2010) Sec. 9.1.7 low mass ratio, 3 to 16 (#5287)."""
         assert viv_screening.check_lock_in(velocity) == expected
 
     def test_lock_in_rejects_timedelta(self, viv_screening):
@@ -521,10 +540,26 @@ class TestVIVScreening:
         assert "suppression" in result.recommendation.lower()
 
     def test_recommendation_safe(self, basic_riser, viv_screening):
-        result = viv_screening.screen_member(basic_riser, current_velocity=0.5, mode=1)
+        # V_r = 0.958, more than 1 below the 3 to 16 band.
+        result = viv_screening.screen_member(basic_riser, current_velocity=0.2, mode=1)
+        assert result.reduced_velocity == pytest.approx(0.957563, rel=1e-5)
         assert result.lock_in_status == "safe"
         assert result.is_susceptible is False
         assert "REQUIRED" not in result.recommendation
+
+    def test_default_band_moves_basic_riser_to_marginal_5287(self, basic_riser, viv_screening):
+        """At 0.5 m/s, V_r = 2.394: safe against 4 to 8, marginal against 3 to 16."""
+        new = viv_screening.screen_member(basic_riser, current_velocity=0.5, mode=1)
+        old = viv_screening.screen_member(
+            basic_riser, current_velocity=0.5, mode=1,
+            vr_min=LOCK_IN_RANGES['cross_flow_high_mass_ratio'][0],
+            vr_max=LOCK_IN_RANGES['cross_flow_high_mass_ratio'][1],
+        )
+        assert new.reduced_velocity == pytest.approx(2.393907, rel=1e-5)
+        assert (new.lock_in_status, old.lock_in_status) == ("marginal", "safe")
+        assert new.safety_factor == pytest.approx(3.0 / 2.393907, rel=1e-5)
+        assert old.safety_factor == pytest.approx(4.0 / 2.393907, rel=1e-5)
+        assert new.details['direction'] == old.details['direction'] == "cross-flow"
 
 
 # ============================================================================
@@ -671,10 +706,29 @@ class TestConstants:
         assert 'in_line' in LOCK_IN_RANGES
         assert 'critical' in LOCK_IN_RANGES
 
-        # Cross-flow lock-in typically 4-8
-        cf_min, cf_max = LOCK_IN_RANGES['cross_flow']
-        assert cf_min == pytest.approx(4.0)
-        assert cf_max == pytest.approx(8.0)
+        # DNV-RP-C205 (2010) Sec. 9.1.7: 3 to 16 for low mass ratios (submerged
+        # members), 4 to 8 for wind exposed structures (#5287).
+        assert LOCK_IN_RANGES['cross_flow'] == (3.0, 16.0)
+        assert LOCK_IN_RANGES['cross_flow_high_mass_ratio'] == (4.0, 8.0)
+        assert LOCK_IN_RANGES['in_line'] == (1.0, 3.5)
+
+    def test_one_shared_band_definition(self):
+        """Every VIV screening module reads the same band objects (#5287)."""
+        import importlib
+
+        from digitalmodel import viv_lock_in_bands as bands
+        orcaflex_viv = importlib.import_module("digitalmodel.orcaflex.viv_screening")
+        workflow = importlib.import_module("digitalmodel.viv_screening.workflow")
+        from digitalmodel.orcaflex.viv_screening import VIVScreeningInput
+
+        assert LOCK_IN_RANGES['cross_flow'] is bands.CF_LOCK_IN_VR_LOW_MASS_RATIO
+        assert LOCK_IN_RANGES['cross_flow_high_mass_ratio'] is bands.CF_LOCK_IN_VR_HIGH_MASS_RATIO
+        assert LOCK_IN_RANGES['in_line'] is bands.IL_LOCK_IN_VR
+        assert orcaflex_viv.CF_LOCK_IN_VR_LOW_MASS_RATIO is bands.CF_LOCK_IN_VR_LOW_MASS_RATIO
+        assert orcaflex_viv.IL_LOCK_IN_VR is bands.IL_LOCK_IN_VR
+        assert VIVScreeningInput().lock_in_vr_range == bands.CF_LOCK_IN_VR_LOW_MASS_RATIO
+        assert workflow.CF_LOCK_IN_VR is bands.CF_LOCK_IN_VR_LOW_MASS_RATIO
+        assert workflow.IL_LOCK_IN_VR is bands.IL_LOCK_IN_VR
 
 
 # ============================================================================

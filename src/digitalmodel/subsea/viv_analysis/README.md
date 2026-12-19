@@ -23,7 +23,7 @@ Vortex-Induced Vibration (VIV) analysis for risers and tubular members including
 
 ✅ **VIV Susceptibility Screening** (`screening.py`)
 - Reduced velocity calculation: V_r = V / (f_n * D)
-- Lock-in detection (V_r = 4-8 range)
+- Lock-in detection (cross-flow V_r = 3-16, DNV-RP-C205 (2010) Sec. 9.1.7 low mass ratio; 4-8 for wind exposed members by argument)
 - Safety factor evaluation per DNV-RP-C205
 
 ✅ **VIV Fatigue Calculator** (`fatigue.py`)
