@@ -1,12 +1,21 @@
 """Units of an OrcaFlex model, read from the model and never assumed.
 
-OrcaFlex general data hold the units of the model (``ForceUnits``,
-``LengthUnits``, ``MassUnits``). A unit that cannot be read is reported as
-``"unknown"`` instead of a default such as kN.
+``UnitsSystem`` in the OrcaFlex general data is ``SI``, ``US`` or ``User``.
+Choosing SI or US fixes the units (OrcaFlex help, "General data"): metres,
+tonnes and kN for SI; feet, kips and kips for US. Only a ``User`` model names
+its units one by one in ``LengthUnits``, ``MassUnits`` and ``ForceUnits``; an
+exported SI or US model does not carry those names. A unit that cannot be read
+is reported as ``"unknown"`` instead of a default such as kN.
 """
 from typing import Optional
 
 UNKNOWN = "unknown"
+
+# Units fixed by the units system (OrcaFlex help, "General data").
+FIXED_UNITS = {
+    "SI": {"force": "kN", "length": "m", "mass": "te"},
+    "US": {"force": "kips", "length": "ft", "mass": "kips"},
+}
 
 
 def _read_unit(general: object, name: str) -> Optional[str]:
@@ -29,11 +38,15 @@ def model_units(model: object, **overrides: Optional[str]) -> dict:
         general = getattr(model, "general")
     except Exception:
         general = None
-    units = {
-        "force": _read_unit(general, "ForceUnits"),
-        "length": _read_unit(general, "LengthUnits"),
-        "mass": _read_unit(general, "MassUnits"),
-    }
+    system = (_read_unit(general, "UnitsSystem") or "").upper()
+    if system in FIXED_UNITS:
+        units = dict(FIXED_UNITS[system])
+    else:
+        units = {
+            "force": _read_unit(general, "ForceUnits"),
+            "length": _read_unit(general, "LengthUnits"),
+            "mass": _read_unit(general, "MassUnits"),
+        }
     for key, value in overrides.items():
         if value:
             units[key] = value

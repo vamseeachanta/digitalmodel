@@ -155,6 +155,37 @@ class TestUnits:
             res = extract_dynamic_results(line, period=1)
         assert {e.units for e in res.envelopes} == {"unknown"}
 
+    @pytest.mark.parametrize(
+        "system, force, moment, mass_per_length",
+        [("SI", "kN", "kN·m", "te/m"), ("US", "kips", "kips·ft", "kips/ft")],
+    )
+    def test_units_fixed_by_units_system(self, system, force, moment, mass_per_length):
+        """An SI or US model gives UnitsSystem only, not the single unit names."""
+        from digitalmodel.solvers.orcaflex.reporting.extractors.materials_extractor import (
+            extract_materials,
+        )
+        from digitalmodel.solvers.orcaflex.reporting.extractors.results_extractor import (
+            extract_dynamic_results,
+        )
+        line = _line()
+        line.model.general.UnitsSystem = system
+        assert not hasattr(line.model.general, "ForceUnits")
+        with patch(f"{PKG}.extractors.results_extractor.ofx", MagicMock()):
+            res = extract_dynamic_results(line, period=1)
+        with patch(f"{PKG}.extractors.materials_extractor.ofx", MagicMock()):
+            lt = extract_materials(line).line_types[0]
+        assert [e.units for e in res.envelopes] == [force, moment]
+        assert lt.mass_per_length_units == mass_per_length
+
+    def test_user_units_system_reads_single_unit_names(self):
+        from digitalmodel.solvers.orcaflex.reporting.extractors.model_units import (
+            model_units,
+        )
+        line = _line(force_units="lbf", length_units="ft", mass_units="lbm")
+        line.model.general.UnitsSystem = "User"
+        assert model_units(line.model) == {"force": "lbf", "length": "ft", "mass": "lbm"}
+        assert model_units(line.model, force="N")["force"] == "N"
+
     def test_static_units_from_model_shown_in_report(self):
         from digitalmodel.solvers.orcaflex.reporting.extractors.results_extractor import (
             extract_static_results,
