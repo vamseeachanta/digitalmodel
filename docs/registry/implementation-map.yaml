@@ -35885,33 +35885,6 @@ rejected_candidates:
   line: 124
   reason: *a0957e52299
   families: [*a60c0aff48e, *ada1ca9f368]
-- path: tests/solvers/test_solver_concurrency.py
-  symbol:
-  reason: *a0957e52299
-  families: [*ada1ca9f368]
-- path: &aa38d2ba220 tests/solvers/test_solver_performance.py
-  symbol:
-  reason: *a0957e52299
-  families: *abfd1fc8fc7
-- path: *aa38d2ba220
-  symbol: TestSolverExecutionTime
-  line: 151
-  reason: *a0957e52299
-  families: [*a60c0aff48e, *ada1ca9f368]
-- path: *aa38d2ba220
-  symbol: TestPerformanceTargets
-  line: 314
-  reason: *a0957e52299
-  families: [*a60c0aff48e]
-- path: &a7767450a92 tests/solvers/test_solver_stress.py
-  symbol:
-  reason: *a0957e52299
-  families: *abfd1fc8fc7
-- path: *a7767450a92
-  symbol: TestRecoveryAndStability
-  line: 558
-  reason: *a0957e52299
-  families: [*a7fa80f5c67]
 - path: &a0da53b6a48 tests/specialized/cathodic_protection/test_abs_cathodic_protection_calcs.py
   symbol:
   reason: *a060311478d
@@ -36462,10 +36435,6 @@ rejected_candidates:
   line: 761
   reason: *a0957e52299
   families: *a4e9ab42df0
-- path: tests/test_attenuation_formula_check.py
-  symbol:
-  families: [*a794c4a707f]
-  reason: *aba6a311013
 - path: tests/test_automation/core/discovery.py
   symbol:
   reason: *a0957e52299
