@@ -275,3 +275,20 @@ def test_aq08_mean_drift_keeps_sign():
         phase=np.array([[np.pi, 0.0], [0.0, np.pi]]),
     )
     np.testing.assert_allclose(comp.get_mean_drift(), [-3e5, -4e5], rtol=1e-12)
+
+
+def test_aq02_second_body_is_judged_on_its_own_unit_blocks():
+    diagonal = [100.0] * 3 + [1e8] * 3 + [-100.0, 100, 100] + [1e8] * 3
+    sets = _matrix_set([0.3], lambda w: np.diag(diagonal))
+    report = CoefficientValidator().validate(
+        NS(added_mass=sets, damping=sets, raos=None)
+    )
+    assert len([e for e in report.errors if "egative" in e]) == 2
+
+
+def test_aq02_noise_within_the_same_unit_block_is_tolerated():
+    sets = _matrix_set([0.3], lambda w: np.diag([-0.5, 100.0, 100, -1e5, 1e8, 1e8]))
+    report = CoefficientValidator().validate(
+        NS(added_mass=sets, damping=sets, raos=None)
+    )
+    assert report.errors == []

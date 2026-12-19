@@ -96,6 +96,23 @@ def test_aq12_deck4_reads_pmas_written_with_negative_products():
     assert inertia == {"I44": 1.0e9, "I55": 2.0e9, "I66": 3.0e9}
 
 
+@pytest.mark.parametrize(
+    "coefficients",
+    [
+        "1.000e+09",
+        "1.000e+09-1.000e+08-2.000e+08",
+        "1.0E9 0. 0. 2.0E9 0.",
+        " 1.000e+09-1.000e+08-2.000e+08 2.000e+09-3.000e+08 3.000e+09 1.0",
+        " 1.000e+09-1.000e+08      oops 2.000e+09-3.000e+08 3.000e+09",
+    ],
+)
+def test_aq12_deck4_incomplete_or_malformed_card_is_rejected(coefficients):
+    """One number must never be split into several to make up six values."""
+    card = "     1PMAS     98000 " + coefficients.lstrip()
+    with pytest.raises(ValueError, match="Malformed deck 4 PMAS"):
+        AqwaDATFiles()._parse_deck4([card])
+
+
 def test_aq13_mes_unstructured_errors_mark_file(tmp_path):
     (tmp_path / "run1.MES").write_text(
         " **** ERROR **** SOLUTION DIVERGED\n *** FATAL ERROR: matrix singular\n"

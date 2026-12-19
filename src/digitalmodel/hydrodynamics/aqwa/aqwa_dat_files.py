@@ -649,11 +649,8 @@ class AqwaDATFiles:
     _DECK3_RECORD = re.compile(
         rf"^\s*(\d+)?\s*(PMAS)?\s+(\d+)\s+({_NUM})\s*$", re.IGNORECASE
     )
-    # Deck 4 PMAS coefficients occupy fixed 10-character fields. A negative
-    # value written as .3e fills its whole field, so adjacent fields can touch
-    # (1.000e+09-1.000e+08); the leading sign then separates the numbers.
     _DECK4_PMAS = re.compile(
-        r"^\s*(\d+)?\s*PMAS\s+(\d+)" + rf"\s*({_NUM})" * 6 + r"\s*$",
+        r"^\s*(\d+)?\s*PMAS\s+(\d+)" + rf"\s+({_NUM})" * 6 + r"\s*$",
         re.IGNORECASE,
     )
     _CARD_HEADER = re.compile(r"^\s*\d*\s*[A-Z]{3,4}(?:\s+\d+)?\s*$", re.IGNORECASE)
@@ -687,15 +684,35 @@ class AqwaDATFiles:
                 raise ValueError("Deck 3 contains no mass record")
         return total_mass
 
+    @classmethod
+    def _pmas_coefficients(cls, line: str) -> Optional[List[float]]:
+        """Six inertia coefficients of a PMAS card, or ``None`` if malformed.
+
+        The card has a 20-column prefix and six 10-column fields, as written
+        by ``get_dc_04_body``. A negative value fills its whole field, so
+        adjacent fields need not be separated by a space. Cards whose values
+        are separated by spaces but not column-aligned are also accepted.
+        """
+        record = cls._DECK4_PMAS.match(line)
+        if record:
+            return [cls._to_float(value) for value in record.groups()[2:]]
+        card = line.rstrip()
+        if not re.fullmatch(r"\s*(?:\d+)?\s*PMAS\s+\d+", card[:20], re.IGNORECASE):
+            return None
+        fields = [card[20 + 10 * i : 30 + 10 * i].strip() for i in range(6)]
+        if card[80:] or not all(re.fullmatch(cls._NUM, field) for field in fields):
+            return None
+        return [cls._to_float(field) for field in fields]
+
     def _parse_deck4(self, deck_lines: Iterable[str]) -> Dict[str, float]:
         inertia_map = {}
         for line in deck_lines:
             stripped = line.strip()
             if not stripped or stripped.startswith("*"):
                 continue
-            record = self._DECK4_PMAS.match(line)
-            if record:
-                Ixx, _, _, Iyy, _, Izz = [self._to_float(v) for v in record.groups()[2:]]
+            coefficients = self._pmas_coefficients(line)
+            if coefficients is not None:
+                Ixx, _, _, Iyy, _, Izz = coefficients
                 inertia_map["I44"] = inertia_map.get("I44", 0.0) + Ixx
                 inertia_map["I55"] = inertia_map.get("I55", 0.0) + Iyy
                 inertia_map["I66"] = inertia_map.get("I66", 0.0) + Izz

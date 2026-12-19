@@ -110,22 +110,22 @@ class CoefficientValidator(ValidatorInterface):
     def _negative_threshold(self, m: np.ndarray) -> np.ndarray:
         """Magnitude below zero tolerated on each diagonal entry.
 
-        The tolerance is relative to comparable coefficients only:
-        ``tolerance * max(|block|)`` over the finite entries of the diagonal
-        block holding that entry (translation 0-2, rotation 3-5 for a 6x6
-        matrix). Translation, rotation and coupling terms carry different
-        units, so a large rotational term must not hide a negative
-        translational diagonal. Other matrix sizes use the whole matrix.
+        The tolerance is ``tolerance * max(|m|)`` over finite entries with the
+        same units as the diagonal entry: the translation block (surge, sway,
+        heave) or the rotation block (roll, pitch, yaw) of each body. Numerical
+        noise is not flagged, and large rotational entries cannot hide a
+        negative translational diagonal. A matrix whose size is not a multiple
+        of six has no known unit layout, so no negative value is tolerated.
         """
-        m = np.asarray(m, dtype=float)
-        n = m.shape[0] if m.ndim == 2 else 0
-        blocks = [slice(0, 3), slice(3, 6)] if n == 6 else [slice(0, n)]
-        thresholds = np.zeros(n)
-        for block in blocks:
-            sub = m[block, block]
-            finite = np.abs(sub[np.isfinite(sub)])
-            scale = float(finite.max()) if finite.size else 0.0
-            thresholds[block] = self.tolerance * scale
+        size = m.shape[0]
+        thresholds = np.zeros(size)
+        if size % 6:
+            return thresholds
+        rotation = np.arange(size) % 6 >= 3
+        for kind in (~rotation, rotation):
+            block = np.abs(m[np.ix_(kind, kind)])
+            finite = block[np.isfinite(block)]
+            thresholds[kind] = self.tolerance * (finite.max() if finite.size else 0.0)
         return thresholds
 
     def _validate_added_mass(self, added_mass: AddedMassSet) -> Tuple[List[str], List[str]]:
