@@ -56,8 +56,9 @@ def _levels(char, od, wt, minimum, fca, rsfa, rt_min):
                  "pit_couples": pit_couple_data(char)})
     l1 = screen_pitting_level1(char, t_min_in=minimum, fca_in=fca, rt_min=rt_min)
     l2 = assess_pitting_level2_equivalent_lta(
-        char, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa, fca_in=fca)
-    if l2["verdict"] == "NOT_EVALUATED":
+        char, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa, fca_in=fca,
+        rt_min=rt_min)
+    if l2["verdict"] == "NOT_EVALUATED" and l2.get("equivalent_lta") is None:
         return l1, {"rsf": None, "verdict": "not evaluated",
                     "assessment_basis": l2["assessment_basis"],
                     "pit_couples": l2["pit_couples"],
@@ -92,7 +93,7 @@ def _applicability(grid, char, minimum, fca, rt_min, l2):
     checks.append((pits.size > 0 and np.ptp(pits) > 0, "pitting.nonuniform_depth",
                    "Nonuniform pit depths: mean-depth equivalent-LTA conservatism is not established."))
     for failed, flag, note in checks:
-        if failed:
+        if failed and flag not in result.flags:
             result = merge(result, Applicability(ok=False, flags=[flag], notes=[note]))
     return result
 
@@ -129,6 +130,10 @@ def _assess(block):
     )
     if not applicability.ok:
         decision["governing_criterion"] += " " + " ".join(applicability.notes)
+    for note in (l2.get("not_evaluated") or {}).values():
+        # Disclosed, not escalated: this screening disposition is not a
+        # measured-component acceptance (#3279 A08).
+        decision["governing_criterion"] += " Not evaluated: " + note
     for key in ("remaining_life_yr", "rsf", "margin"):
         if not np.isfinite(decision[key]):
             decision[key] = None

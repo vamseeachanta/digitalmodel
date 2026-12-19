@@ -30,6 +30,9 @@ References:
 
 from __future__ import annotations
 
+import math
+from numbers import Real
+
 _SUPPORTED_CODES = {"B31.8", "B31.4", "ASME_VIII_DIV1"}
 
 # Default design factors (conservative — override via constructor kwargs)
@@ -46,15 +49,17 @@ class Level1Screener:
         design_pressure_psi: Internal design / operating pressure (psi).
         smys_psi: Specified minimum yield strength (psi).
             Required for B31.4 and B31.8.
-        allowable_stress_psi: Allowable design stress (psi).
-            Required for ASME_VIII_DIV1.  If not supplied, defaults to
-            SMYS / 3.5 (conservative ASME rule-of-thumb).
+        allowable_stress_psi: Allowable design stress (psi) at the design
+            temperature.  Required for ASME_VIII_DIV1; no strength-based
+            default is substituted (#3279 A02).
         b31_design_factor: Override the B31.4 / B31.8 design factor F
             (default 0.72).
         weld_joint_efficiency: ASME VIII weld joint efficiency E (default 1.0).
 
     Raises:
-        ValueError: If design_code is not in the supported set.
+        ValueError: If design_code is not in the supported set, or a supplied
+            dimension, pressure, strength or factor is not finite and positive
+            (factors must lie in (0, 1]) (#3279 A01).
     """
 
     def __init__(
@@ -82,19 +87,16 @@ class Level1Screener:
             )
 
         self._code = normalised_code
-        self._od = nominal_od_in
-        self._pressure = design_pressure_psi
-        self._smys = smys_psi
-        self._b31_df = b31_design_factor
-        self._weld_eff = weld_joint_efficiency
-
-        if allowable_stress_psi is not None:
-            self._s_allow = allowable_stress_psi
-        elif smys_psi is not None:
-            # Conservative default: S = SMYS / 3.5 (approx. ASME low-alloy)
-            self._s_allow = smys_psi / 3.5
-        else:
-            self._s_allow = None
+        self._od = _positive_finite(nominal_od_in, "nominal_od_in")
+        self._pressure = _positive_finite(design_pressure_psi, "design_pressure_psi")
+        self._smys = (None if smys_psi is None
+                      else _positive_finite(smys_psi, "smys_psi"))
+        self._b31_df = _factor(b31_design_factor, "b31_design_factor")
+        self._weld_eff = _factor(weld_joint_efficiency, "weld_joint_efficiency")
+        # An omitted allowable stress is missing material/temperature evidence;
+        # it is not replaced by a strength-based default (#3279 A02).
+        self._s_allow = (None if allowable_stress_psi is None
+                         else _positive_finite(allowable_stress_psi, "allowable_stress_psi"))
 
     # ------------------------------------------------------------------
     # Public interface
@@ -130,6 +132,7 @@ class Level1Screener:
                 margin_in (float): t_mm - t_min (positive = acceptable margin)
                 design_code (str): Design code used
         """
+        tmm_in = _nonnegative_finite(tmm_in, "tmm_in")  # zero = through-wall
         t_min_val = self.t_min()
         margin = tmm_in - t_min_val
         verdict = "ACCEPT" if tmm_in >= t_min_val else "FAIL_LEVEL_1"
@@ -175,8 +178,8 @@ class Level1Screener:
         """
         if self._s_allow is None:
             raise ValueError(
-                "allowable_stress_psi or smys_psi must be provided for "
-                "design_code='ASME_VIII_DIV1'."
+                "allowable_stress_psi at the design temperature must be provided "
+                "for design_code='ASME_VIII_DIV1'; no SMYS-based default is applied."
             )
         r = self._od / 2.0
         denominator = self._s_allow * self._weld_eff - 0.6 * self._pressure
@@ -186,3 +189,31 @@ class Level1Screener:
                 "(S*E - 0.6*P <= 0).  Check inputs."
             )
         return (self._pressure * r) / denominator
+
+
+def _positive_finite(value, name: str) -> float:
+    """Return ``value`` as a float; reject booleans, non-finite and nonpositive."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a finite positive number; got {value!r}")
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be finite and positive; got {value!r}")
+    return value
+
+
+def _nonnegative_finite(value, name: str) -> float:
+    """Return ``value`` as a float; reject booleans, non-finite and negative."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a finite nonnegative number; got {value!r}")
+    value = float(value)
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"{name} must be finite and nonnegative; got {value!r}")
+    return value
+
+
+def _factor(value, name: str) -> float:
+    """A design / joint factor in (0, 1]."""
+    value = _positive_finite(value, name)
+    if value > 1.0:
+        raise ValueError(f"{name} must lie in (0, 1]; got {value!r}")
+    return value

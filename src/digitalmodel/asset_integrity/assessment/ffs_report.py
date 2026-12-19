@@ -35,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
+from .ffs_decision import ASSET_CLASSES, Verdict, action_for
 
 _VERDICT_COLORS = {
     "ACCEPT": "#2e7d32",  # green
@@ -77,6 +78,69 @@ _CSS = (
     "@media print{.no-print{display:none}}"
     "</style>"
 )
+
+
+def _check_action(decision: Mapping[str, Any]) -> None:
+    """Reject an ``action`` that is not the class wording of ``verdict``."""
+    action = decision.get("action")
+    if action is None:
+        return
+    verdict = decision.get("verdict")
+    try:
+        shared = Verdict(verdict)
+    except ValueError:
+        raise ValueError(
+            f"Decision verdict {verdict!r} is not a recognised verdict; the "
+            f"supplied action {action!r} cannot be validated."
+        ) from None
+    asset_class = decision.get("asset_class")
+    if asset_class:
+        expected = {action_for(shared, asset_class)}
+    else:
+        expected = {policy.actions[shared] for policy in ASSET_CLASSES.values()}
+        expected.add(str(verdict))
+    if str(action) not in expected:
+        raise ValueError(
+            f"Decision action {action!r} conflicts with verdict {verdict!r}; "
+            f"expected one of {sorted(expected)}."
+        )
+
+
+def _combined_applicability(
+    supplied: Optional[Applicability], embedded: Any,
+) -> Optional[Applicability]:
+    """Union of the supplied record and the one embedded in the decision.
+
+    A raised record stays raised even without flags or notes: ``ok`` is the
+    conjunction of the inputs and every flag is kept whether or not it has a
+    note (#3279 A24).
+    """
+    records = [supplied]
+    if isinstance(embedded, Applicability):
+        records.append(embedded)
+    elif isinstance(embedded, Mapping):
+        records.append(Applicability(
+            ok=bool(embedded.get("ok", True)),
+            flags=list(embedded.get("flags", []) or []),
+            notes=list(embedded.get("notes", []) or []),
+        ))
+    present = [r for r in records if r is not None]
+    if not present:
+        return None
+    flags: list = []
+    notes: list = []
+    for record in present:
+        record_flags = list(record.flags)
+        if not record.ok and not record_flags:
+            record_flags = ["applicability.not_ok"]
+        record_notes = list(record.notes)
+        for index, flag in enumerate(record_flags):
+            if flag in flags:
+                continue
+            flags.append(flag)
+            notes.append(str(record_notes[index]) if index < len(record_notes)
+                         else f"{flag} raised (no note supplied).")
+    return Applicability(ok=not flags, flags=flags, notes=notes)
 
 
 class FFSReport:
@@ -220,10 +284,16 @@ class FFSReport:
             repair_recommendation: optional composite-repair screening payload
                 for REPAIR verdicts.
             applicability: validity record from the strength methods; raised
-                flags are listed in the report footer (#1094).
+                flags are listed in the report footer (#1094).  Flags embedded
+                in ``decision["applicability"]`` are always included, and any
+                raised flag withholds the Level 2 ACCEPT badge (#3279 A24).
 
         Returns:
             Complete HTML document as a string.
+
+        Raises:
+            ValueError: if ``decision["action"]`` is not the asset-class
+                wording of ``decision["verdict"]`` (#3279 A23).
         """
         today = assessment_date or datetime.utcnow().strftime("%Y-%m-%d")
         nominal_id = (
@@ -231,8 +301,11 @@ class FFSReport:
         )
 
         verdict = decision.get("verdict", "UNKNOWN")
-        # asset-class wording for the report (#2205); falls back to the verdict
+        # asset-class wording for the report (#2205); falls back to the verdict.
+        # A supplied action must be the wording of the verdict, never a relabel.
+        _check_action(decision)
         verdict_label = str(decision.get("action") or verdict)
+        applicability = _combined_applicability(applicability, decision.get("applicability"))
         rsf = decision.get("rsf", float("nan"))
         rsf_a = decision.get("rsf_a", float("nan"))
         rsf = float("nan") if rsf is None else rsf
@@ -289,8 +362,13 @@ class FFSReport:
                 smys_psi,
                 corrosion_rate_in_per_yr,
             ),
-            FFSReport._section_level1(t_mm, t_min_in, design_code),
-            FFSReport._section_level2(rsf, rsf_a, t_am, t_mm, decision),
+            FFSReport._section_level1(
+                t_mm, t_min_in, design_code,
+                level1_verdict=decision.get("level1_verdict"),
+            ),
+            FFSReport._section_level2(
+                rsf, rsf_a, t_am, t_mm, decision, applicability=applicability,
+            ),
             FFSReport._section_remaining_life(
                 t_mm, t_min_in, remaining_life, corrosion_rate_in_per_yr
             ),
@@ -475,7 +553,7 @@ class FFSReport:
                 "<h3>Applicability flags raised</h3>"
                 "<p>The defect lies outside the calibrated range of the "
                 "strength method(s) below; the numeric results are reported "
-                "for reference only and the verdict is ESCALATE.</p>"
+                "for reference only and no acceptance is issued.</p>"
                 f"<ul>{items}</ul></div>\n"
             )
         return (
@@ -569,12 +647,15 @@ class FFSReport:
         )
 
     @staticmethod
-    def _section_level1(t_mm: float, t_min: float, code: str) -> str:
+    def _section_level1(
+        t_mm: float, t_min: float, code: str, *, level1_verdict: Optional[str] = None,
+    ) -> str:
         margin = t_mm - t_min
-        verdict = "ACCEPT" if t_mm >= t_min else "FAIL"
-        color = _VERDICT_COLORS.get(
-            "ACCEPT" if t_mm >= t_min else "REPAIR", _DEFAULT_COLOR
-        )
+        # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
+        # when supplied; the raw wall comparison cannot override it (#3279 A24).
+        passed = t_mm >= t_min and level1_verdict in (None, "ACCEPT")
+        verdict = "ACCEPT" if passed else "FAIL"
+        color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
         return (
             "<div class='section'>\n"
             "<h2>3. Level 1 Assessment (API 579 Part 4/5 §4.3 / §5.3)</h2>\n"
@@ -596,13 +677,21 @@ class FFSReport:
         t_am: float,
         t_mm: float,
         decision: dict,
+        *,
+        applicability: Optional[Applicability] = None,
     ) -> str:
         rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
         verdict = (("ACCEPT" if rsf >= rsf_a else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
+        # An ACCEPT badge needs a qualified method and an accepting Level 2
+        # verdict; a raised flag or other Level 2 outcome withholds it (#3279 A24).
+        if verdict == "ACCEPT" and (
+                (applicability is not None and not applicability.ok)
+                or decision.get("level2_verdict", "ACCEPT") != "ACCEPT"):
+            verdict = "NOT_EVALUATED"
         color = _DEFAULT_COLOR if verdict == "NOT_EVALUATED" else _VERDICT_COLORS.get(
-            "ACCEPT" if rsf >= rsf_a else "REPAIR", _DEFAULT_COLOR
+            "ACCEPT" if verdict == "ACCEPT" else "REPAIR", _DEFAULT_COLOR
         )
         folias = decision.get("folias_factor")
         folias_str = (f"{folias:.4f}" if folias is not None and math.isfinite(folias)
