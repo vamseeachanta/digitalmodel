@@ -114,7 +114,9 @@ class MooringRouter(BaseRouter):
     - lines: OrcaFlex Line dicts with multi-section definitions
     - winches: OrcaFlex Winch dicts (when pretension is specified)
 
-    Line types are deduplicated by (segment_type, diameter, grade) tuple.
+    Line types are deduplicated by name: segment type, diameter, chain grade
+    and every override that changes the line-type data (see
+    :meth:`_linetype_name`). A shared name with different data is rejected.
     """
 
     def route(self, spec: MooringSystem, *, stage_count: int | None = None) -> dict[str, Any]:
@@ -435,11 +437,23 @@ class MooringRouter(BaseRouter):
     def _linetype_name(seg: MooringSegment) -> str:
         """Generate a consistent line type name for deduplication.
 
-        Format: {type}_{diameter_mm}mm[_{grade}][_mu{friction}]. A seabed
-        friction override is part of the name so that de-duplication by name
-        cannot merge it with the material default or with another override
-        (#3989). The coefficient is written with ``repr`` (shortest string
-        that round-trips the float), so distinct values give distinct names.
+        Format: {type}_{diameter_mm}mm[_{grade}][_mbl{kN}][_ea{kN}][_mu{friction}].
+        Each segment override that changes the exported line-type data is part
+        of the name, so that de-duplication by name cannot merge it with the
+        material default or with another override:
+
+        * ``_mbl``: chain ``breaking_load``, which replaces the grade formula
+          (#4015). Wire and polyester names carry no ``_mbl`` suffix because
+          their breaking load is the primary input, not an override; two rope
+          segments of one diameter with different breaking loads are rejected
+          by :meth:`route` rather than merged.
+        * ``_ea``: ``axial_stiffness`` for every material, which replaces the
+          diameter-based EA (#4015).
+        * ``_mu``: ``seabed_lateral_friction`` (#3989).
+
+        Values are written with ``repr`` (shortest string that round-trips the
+        float), so distinct values give distinct names. A segment without
+        overrides keeps the unsuffixed name.
         """
         d_mm = round(seg.diameter * 1000)
         if seg.type == MooringSegmentType.CHAIN:
@@ -449,6 +463,10 @@ class MooringRouter(BaseRouter):
             name = f"wire_{d_mm}mm"
         else:
             name = f"polyester_{d_mm}mm"
+        if seg.type == MooringSegmentType.CHAIN and seg.breaking_load:
+            name += f"_mbl{float(seg.breaking_load)!r}"
+        if seg.axial_stiffness:
+            name += f"_ea{float(seg.axial_stiffness)!r}"
         if seg.seabed_lateral_friction is not None:
             name += f"_mu{float(seg.seabed_lateral_friction)!r}"
         return name
