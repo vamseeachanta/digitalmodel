@@ -1,6 +1,6 @@
 {
   "demo_id": "demo_05",
-  "git_sha": "a4a2019ec0688208775fa9a5530ab953509a8bb5",
+  "git_sha": "95a16b5c3faa8395392ad8fe54998d8660aa1514",
   "input_ref": "examples/demos/gtm/inputs/demo_05_jumper.yml",
   "n_error": 0,
   "n_go": 180,
@@ -70,5 +70,5 @@
   },
   "run_id": "baseline",
   "total_cases": 300,
-  "utc": "2026-12-19T15:14:48.248329+00:00"
+  "utc": "2026-12-19T15:17:20.001533+00:00"
 }
