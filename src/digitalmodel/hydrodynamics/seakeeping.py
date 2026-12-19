@@ -20,6 +20,8 @@ References:
 """
 
 import math
+from collections.abc import Mapping
+from numbers import Real
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
@@ -156,8 +158,9 @@ def operability_analysis(
             - ``hs``: significant wave height (m)
             - ``tp``: peak period (s)
             - ``probability``: occurrence probability (0-1)
-        criteria: Dict mapping DOF name to maximum allowable significant
-            amplitude. Currently a single DOF is applied (first key).
+        criteria: Dict mapping the DOF of ``rao_amplitudes`` to its maximum
+            allowable significant amplitude. Exactly one entry is required:
+            the single RAO array cannot be checked against several DOF limits.
         spectrum_type: Wave spectrum type ('jonswap', 'pm', 'bretschneider').
         gamma: JONSWAP peakedness parameter.
 
@@ -190,8 +193,23 @@ def operability_analysis(
     if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
         raise ValueError("RAO frequencies must be strictly increasing")
 
-    ws = WaveSpectra()
+    # HY-04: one RAO array is evaluated against exactly one criterion. Using
+    # only the first of several criteria would drop the others silently.
+    if not isinstance(criteria, Mapping) or len(criteria) != 1:
+        raise ValueError(
+            "criteria must hold exactly one DOF limit matching the supplied RAO; "
+            f"got {criteria!r}. Evaluate each DOF with its own RAO."
+        )
     criterion_value = next(iter(criteria.values()))
+    if isinstance(criterion_value, bool) or not (
+        isinstance(criterion_value, Real) and math.isfinite(criterion_value)
+        and criterion_value > 0
+    ):
+        raise ValueError(
+            f"criterion value must be a finite positive number, got {criterion_value!r}"
+        )
+
+    ws = WaveSpectra()
 
     operable_weight = 0.0
     total_weight = 0.0

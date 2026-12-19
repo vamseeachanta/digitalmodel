@@ -9,6 +9,10 @@ from typing import Dict, List, Tuple, Optional
 from scipy.interpolate import interp1d, interp2d, RegularGridInterpolator
 from .models import RAOData, MatrixDOF
 
+# Relative tolerance for treating a target as on the tabulated grid edge
+# (absorbs rounding of grid-edge queries, e.g. 6-decimal atlas points).
+_GRID_RTOL = 1e-6
+
 
 class CoefficientsInterpolator:
     """
@@ -32,6 +36,78 @@ class CoefficientsInterpolator:
             return 'linear'
         return method
 
+    @staticmethod
+    def _check_frequency_coverage(
+        source_freqs: np.ndarray, target_freqs: np.ndarray
+    ) -> None:
+        """Refuse target frequencies outside the tabulated range (HY-03).
+
+        Amplitudes and coefficients are not extrapolated: linear or cubic
+        extrapolation of an RAO produces negative or inflated amplitudes.
+        """
+        source = np.asarray(source_freqs, dtype=float)
+        target = np.asarray(target_freqs, dtype=float)
+        if not np.all(np.isfinite(target)):
+            raise ValueError("target frequencies must be finite")
+        if target.size == 0:
+            return
+        f_min, f_max = float(np.min(source)), float(np.max(source))
+        tol = _GRID_RTOL * max(abs(f_min), abs(f_max), 1.0)
+        outside = target[(target < f_min - tol) | (target > f_max + tol)]
+        if outside.size:
+            raise ValueError(
+                f"target frequencies {outside.tolist()} are outside the tabulated "
+                f"range [{f_min}, {f_max}] rad/s; extrapolation is not supported"
+            )
+
+    @staticmethod
+    def _wrap_phase_like_source(
+        phase_deg: np.ndarray, source_phases: np.ndarray
+    ) -> np.ndarray:
+        """Re-wrap phases to the source convention: [0, 360) or (-180, 180]."""
+        phase = np.asarray(phase_deg, dtype=float)
+        if np.nanmin(source_phases) >= 0.0:
+            wrapped = np.mod(phase, 360.0)
+            # np.mod of a tiny negative value rounds to 360.0
+            return np.where(wrapped >= 360.0, 0.0, wrapped)
+        return phase
+
+    @staticmethod
+    def _phase_from_phasor(cos_part: np.ndarray, sin_part: np.ndarray) -> np.ndarray:
+        """Phase (deg) of an interpolated unit phasor (PS-18).
+
+        Interpolating the phasor rather than the wrapped angle keeps a
+        170 deg / -170 deg pair at 180 deg instead of 0 deg. A phasor whose
+        magnitude collapses (opposite phases on adjacent samples) has no
+        defined phase, and the interpolation is refused.
+        """
+        magnitude = np.hypot(cos_part, sin_part)
+        if np.any(magnitude < 1e-6):
+            raise ValueError(
+                "RAO phase is undefined between samples with opposite phases; "
+                "the phase grid is too coarse for interpolation"
+            )
+        return np.rad2deg(np.arctan2(sin_part, cos_part))
+
+    @classmethod
+    def _interpolate_phase_values(
+        cls,
+        source_freqs: np.ndarray,
+        source_phases_deg: np.ndarray,
+        target_freqs: np.ndarray,
+        method: str,
+    ) -> np.ndarray:
+        """Interpolate a phase series (deg) across frequency via its phasor."""
+        radians = np.deg2rad(np.asarray(source_phases_deg, dtype=float))
+        cos_part = cls._interpolate_values(
+            source_freqs, np.cos(radians), target_freqs, method
+        )
+        sin_part = cls._interpolate_values(
+            source_freqs, np.sin(radians), target_freqs, method
+        )
+        phase = cls._phase_from_phasor(cos_part, sin_part)
+        return cls._wrap_phase_like_source(phase, source_phases_deg)
+
     @classmethod
     def _interpolate_values(
         cls,
@@ -40,12 +116,19 @@ class CoefficientsInterpolator:
         target_freqs: np.ndarray,
         method: str
     ) -> np.ndarray:
-        """Interpolate a 1D value series across frequency."""
+        """Interpolate a 1D value series across frequency (no extrapolation)."""
         if len(source_freqs) == 0:
             raise ValueError("At least one source frequency is required for interpolation.")
+        cls._check_frequency_coverage(source_freqs, target_freqs)
         if len(source_freqs) == 1:
             return np.full(np.shape(target_freqs), source_values[0], dtype=float)
 
+        # Targets within the grid-edge tolerance are evaluated at the edge.
+        target_freqs = np.clip(
+            np.asarray(target_freqs, dtype=float),
+            np.min(source_freqs),
+            np.max(source_freqs),
+        )
         interp_kind = cls._resolve_interp1d_kind(method, len(source_freqs))
         interpolator = interp1d(
             source_freqs,
@@ -100,7 +183,7 @@ class CoefficientsInterpolator:
             target_frequencies,
             method
         )
-        phase_interp = self._interpolate_values(
+        phase_interp = self._interpolate_phase_values(
             self.rao_data.frequencies,
             rao_phase,
             target_frequencies,
@@ -135,32 +218,73 @@ class CoefficientsInterpolator:
         rao_amp = self.rao_data.amplitudes[:, :, dof.value]
         rao_phase = self.rao_data.phases[:, :, dof.value]
 
-        # Create 2D interpolators
-        interp_amp = RegularGridInterpolator(
-            (self.rao_data.frequencies, self.rao_data.directions),
-            rao_amp,
-            method=method,
-            bounds_error=False,
-            fill_value=None
-        )
+        target_frequencies = np.asarray(target_frequencies, dtype=float)
+        self._check_frequency_coverage(self.rao_data.frequencies, target_frequencies)
+        directions, column_index, wrapped_dirs = self._heading_grid(target_directions)
+        rao_amp = rao_amp[:, column_index]
+        rao_phase_rad = np.deg2rad(rao_phase[:, column_index])
+        grid = (np.asarray(self.rao_data.frequencies, dtype=float), directions)
 
-        interp_phase = RegularGridInterpolator(
-            (self.rao_data.frequencies, self.rao_data.directions),
-            rao_phase,
-            method=method,
-            bounds_error=False,
-            fill_value=None
-        )
+        def _grid_interpolator(values: np.ndarray) -> RegularGridInterpolator:
+            # Coverage is checked above, so out-of-grid points raise.
+            return RegularGridInterpolator(grid, values, method=method, bounds_error=True)
 
         # Create target grid
-        freq_grid, dir_grid = np.meshgrid(target_frequencies, target_directions, indexing='ij')
-        points = np.column_stack([freq_grid.ravel(), dir_grid.ravel()])
+        freq_grid, dir_grid = np.meshgrid(target_frequencies, wrapped_dirs, indexing='ij')
+        f_min, f_max = grid[0][0], grid[0][-1]
+        points = np.column_stack([
+            np.clip(freq_grid.ravel(), f_min, f_max),
+            np.clip(dir_grid.ravel(), directions[0], directions[-1]),
+        ])
 
-        # Interpolate
-        amp_interp = interp_amp(points).reshape(freq_grid.shape)
-        phase_interp = interp_phase(points).reshape(freq_grid.shape)
+        # Interpolate amplitude directly; phase through its unit phasor (PS-18)
+        amp_interp = _grid_interpolator(rao_amp)(points).reshape(freq_grid.shape)
+        cos_part = _grid_interpolator(np.cos(rao_phase_rad))(points)
+        sin_part = _grid_interpolator(np.sin(rao_phase_rad))(points)
+        phase_interp = self._wrap_phase_like_source(
+            self._phase_from_phasor(cos_part, sin_part), rao_phase
+        ).reshape(freq_grid.shape)
 
         return amp_interp, phase_interp
+
+    def _heading_grid(
+        self, target_directions: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Wrap target headings modulo 360 onto the tabulated heading grid (HY-03).
+
+        The first tabulated heading is repeated at +360 deg when the remaining
+        gap is no wider than the largest tabulated heading spacing, so headings
+        are periodic. Headings that fall in a wider untabulated sector are
+        refused; symmetry is not assumed.
+
+        Returns (grid headings, source column index per grid heading,
+        wrapped target headings).
+        """
+        source = np.asarray(self.rao_data.directions, dtype=float)
+        targets = np.asarray(target_directions, dtype=float)
+        if not np.all(np.isfinite(targets)):
+            raise ValueError("target directions must be finite")
+        order = np.argsort(source)
+        directions = source[order]
+        column_index = order
+        d0 = directions[0]
+        if directions.size > 1:
+            gap = d0 + 360.0 - directions[-1]
+            if 0.0 < gap <= np.max(np.diff(directions)) + 1e-9:
+                directions = np.append(directions, d0 + 360.0)
+                column_index = np.append(column_index, order[0])
+        wrapped = d0 + np.mod(targets - d0, 360.0)
+        # Targets just below d0 + 360 by round-off belong to d0.
+        wrapped = np.where(np.isclose(wrapped, d0 + 360.0), d0, wrapped)
+        tol = _GRID_RTOL * max(abs(directions[-1]), 1.0)
+        outside = targets[wrapped > directions[-1] + tol]
+        if outside.size:
+            raise ValueError(
+                f"target directions {outside.tolist()} deg are outside the tabulated "
+                f"heading coverage [{directions[0]}, {directions[-1]}] deg; "
+                "extrapolation is not supported"
+            )
+        return directions, column_index, wrapped
 
     def interpolate_all_dofs(
         self,
