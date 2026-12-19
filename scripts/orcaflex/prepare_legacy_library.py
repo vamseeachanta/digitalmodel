@@ -89,7 +89,7 @@ def validator_source_digests() -> dict[str, str]:
     source = ROOT / "src/digitalmodel/solvers/orcaflex"
     return {name: sha256((source / name).read_bytes()).hexdigest()
             for name in ("yaml_validator.py", "yaml_timestep_validation.py",
-                         "starting_shape_validation.py")}
+                         "starting_shape_validation.py", "section_names.py")}
 
 
 def validation_cache_path(cache_dir: Path, item: dict) -> Path:

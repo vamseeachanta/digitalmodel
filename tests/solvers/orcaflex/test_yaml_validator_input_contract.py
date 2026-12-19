@@ -200,8 +200,8 @@ def test_comment_only_template_is_outside_strict_input_scope(tmp_path):
     path = tmp_path / "model.yml"
     path.write_text("# General:\n#   UnitsSystem: SI\n", encoding="utf-8")
     default = validate_orcaflex_yaml(path)
-    assert default.valid
-    assert any("null/empty" in issue.message for issue in default.warnings)
+    assert not default.valid  # nothing was read, so nothing was validated (#4955)
+    assert any("null/empty" in issue.message for issue in default.errors)
     strict = validate_orcaflex_yaml(path, strict_profile=True)
     assert not strict.valid
     assert any("Document contains no model or fragment" in issue.message

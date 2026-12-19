@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
+from ..section_names import SECTION_NAMES
 from ..yaml_utils import load_yaml_document
 
 
@@ -14,17 +15,6 @@ class FormatType(str, Enum):
     SPEC = "spec"
     MODULAR = "modular"
     SINGLE = "single"
-
-
-# Top-level keys that indicate a single OrcaFlex model file
-_ORCAFLEX_SECTION_KEYS = {
-    'General', 'Environment', 'VesselTypes', 'LineTypes',
-    'Vessels', 'Lines', '6DBuoys', 'Buoys', 'BuoyTypes',
-    'Shapes', 'Constraints', 'Links', 'Winches', 'Supports',
-    'SupportTypes', 'MorisonElementTypes', '3DBuoys', 'Groups',
-    'VariableData', 'TurbineTypes', 'Turbines', 'DragChainTypes',
-    'DragChains', 'FlexJoints', 'SolidFrictionCoefficients',
-}
 
 
 def detect_format(path: Path) -> FormatType:
@@ -81,7 +71,7 @@ def detect_format(path: Path) -> FormatType:
         return FormatType.SPEC
 
     # Single: has OrcaFlex section keys
-    if top_keys & _ORCAFLEX_SECTION_KEYS:
+    if top_keys & SECTION_NAMES:
         return FormatType.SINGLE
 
     raise ValueError(
