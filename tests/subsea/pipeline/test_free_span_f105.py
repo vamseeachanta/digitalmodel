@@ -290,14 +290,23 @@ class TestSpanVIVAmplitude:
         sigma = amp.stress_from_amplitude(0.0, 0.43)
         assert sigma == 0.0
 
-    def test_stress_positive_when_amplitude_positive(self, ref_input):
-        """Non-zero amplitude → positive stress."""
+    def test_reference_span_has_positive_cf_response(self, ref_input):
+        """The reference span responds cross-flow (response stage alone)."""
+        assert self._build(ref_input).cf_amplitude_over_D() > 0.0
+
+    def test_stress_from_fixed_amplitude_matches_hand_value(self, ref_input):
+        """Fixed A/D = 0.5, pinned first mode (#4274 item 57).
+
+        Peak curvature (pi/L)**2 A with A = 0.5 D; full range at the extreme
+        fibre 2 E (D/2) (pi/L)**2 A = E D A (pi/L)**2.
+        """
         amp = self._build(ref_input)
-        A_over_D = amp.cf_amplitude_over_D()
         freq = SpanNaturalFrequency(ref_input).fn_IL()
-        sigma = amp.stress_from_amplitude(A_over_D, freq, mode="CF")
-        if A_over_D > 0:
-            assert sigma > 0.0
+        d, length, e = 0.2731, 34.0, 207e9
+        expected = e * d * (0.5 * d) * (math.pi / length) ** 2 / 1e6
+        assert amp.stress_from_amplitude(0.5, freq, mode="CF") == pytest.approx(
+            expected, rel=1e-12,
+        )
 
     def test_amplitude_bounded(self, ref_input):
         """F105 amplitude/D is physically bounded: IL < 0.25, CF < 1.5."""

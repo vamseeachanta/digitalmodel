@@ -56,6 +56,7 @@ import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
 
@@ -276,7 +277,8 @@ def command_run(args: argparse.Namespace) -> int:
     if files:
         command = [sys.executable, "-m", "pytest", *files, "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                    "--no-header", "-q", "--tb=line", f"--junitxml={args.junit}", "-o", "junit_family=xunit2"]
-        if args.workers:
+        # Worker start-up (a few seconds) costs more than it saves on a small selection.
+        if args.workers and len(files) > SERIAL_MAX_FILES:
             command += ["-n", args.workers]
         code = subprocess.run(command, cwd=ROOT).returncode
     seconds = round(time.monotonic() - started, 1)

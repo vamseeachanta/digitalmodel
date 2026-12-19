@@ -204,8 +204,8 @@ The module supports 4 default vessel configurations:
 
 - **ABS_E_AIR**: ABS E curve in air environment
 - **ABS_F_AIR**: ABS F curve in air environment
-- **DNV_D_AIR**: DNV D curve in air environment
-- **DNV_C_SEAWATER**: DNV C curve in seawater with cathodic protection
+- **DNV_D_AIR**: DNV D curve in air, DNV-RP-C203 (October 2011) Table 2-1
+- **DNV_C_SEAWATER**: DNV C curve in seawater with cathodic protection, DNV-RP-C203 (October 2011) Table 2-2 (knee at 10^6 cycles, m2 = 5 below it)
 
 ## Scaling Methodology
 

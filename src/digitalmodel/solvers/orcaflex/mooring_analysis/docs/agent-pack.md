@@ -13,6 +13,17 @@
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Behaviour update, 2026-12-19 (issue #4952). These changes supersede the corresponding statements below; the hand cases are in [tests/solvers/orcaflex/test_mooring_iteration_4952.py].
+
+- `natural_periods.natural_period(mass_kg, added_mass_kg, stiffness_n_per_m)` is the single natural-period definition, T = 2 pi sqrt((m + ma) / k) in SI units. `NaturalPeriodAnalyzer` (uncoupled route and mass matrix), `stiffness.estimate_natural_periods` and `mooring.py` `calculate_mooring_stiffness_3d` use it. Zero stiffness gives infinity; negative or unknown stiffness gives NaN.
+- `VesselMassProperties` has no default added mass. Exactly one of `added_mass` (six terms: t, t, t, t m², t m², t m²) or `added_mass_factor` (total / structural, at least 1) shall be given; otherwise `set_vessel_properties` raises `ValueError`.
+- `set_stiffness_matrix(stiffness, units)` declares the units: `"SI"` (N/m, N/rad, N m/rad, the default) or `"kN"` (kN/m, kN/rad, kN m/rad). The matrix is stored in SI. This resolves the unit part of U2 for this route.
+- `calculate_natural_periods_from_stiffness` takes a `VesselMassProperties` with inertias and added mass. The vessel-type inertia table and length formula are removed: they had no source.
+- `estimate_natural_periods(matrix, mass, added_mass)` takes surge, sway and heave added mass in tonnes and returns translational periods only; rotational periods are not established without moments of inertia (the 0.0 placeholders are removed).
+- `StiffnessAnalyzer` defaults to `include_rotational=False`, the 3x3 translation block that `mooring.py` writes. Six-DOF assembly remains available with `include_rotational=True` and names the missing columns.
+- `FenderForcesAnalyzer.calculate_utilization` reports NaN utilisation and margin for a fender without a design capacity, lists it in `FenderMetrics.unrated_fenders` and adds a recommendation; zero utilisation and full margin are no longer reported for it.
+- `ComprehensiveMooringAnalyzer.analyze_directory`, `analyze_files`, `compare_groups` and `ReportGenerator.generate_markdown_report`, `generate_html_report` raise `NotImplementedError` and write no file; the markdown report no longer states that the analysis completed successfully.
+
 ## 1. Purpose and scope
 
 `NaturalPeriodAnalyzer` calculates periods from a supplied stiffness matrix and mass properties; its convenience function estimates inertias rather than reading a solver model. [src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py:L137-L185] [src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py:L331-L373]

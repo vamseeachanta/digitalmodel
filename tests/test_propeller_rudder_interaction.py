@@ -126,9 +126,9 @@ class TestSodingForces:
         assert 1e4 < abs(result.F_sway) < 1e7
 
     def test_yaw_sign_convention(self, esso_osaka, esso_rudder):
-        """Positive delta → negative yaw (turns bow to starboard)."""
+        """Positive delta pushes the aft rudder to starboard, so the bow turns to port."""
         result = soding_forces(8.0, 1.5, 15.0, esso_osaka, esso_rudder)
-        assert result.F_yaw < 0.0
+        assert result.F_yaw > 0.0
 
     def test_surge_always_negative_or_zero(self, esso_osaka, esso_rudder):
         """Rudder drag always opposes forward motion (F_surge ≤ 0)."""

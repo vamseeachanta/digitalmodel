@@ -719,6 +719,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/workflows/rudder-stock-torque/`](../examples/workflows/rudder-stock-torque/) | This example estimates preliminary rudder-stock torque from a vessel and rudder case. | — | — |
 | [`examples/workflows/scour-assessment/`](../examples/workflows/scour-assessment/) | This example checks sediment motion and an armour criterion around a pipeline. | — | — |
 | [`examples/workflows/skills/`](../examples/workflows/skills/) | This placeholder reserves a usage example for the digitalmodel.workflows.skills module. | — | — |
+| [`examples/workflows/slay-ils-screening/`](../examples/workflows/slay-ils-screening/) | This example screens pipe strain at the ends of a rigid in-line structure during S-lay. | — | — |
 | [`examples/workflows/slope-stability/`](../examples/workflows/slope-stability/) | This example defines soil layers, ground geometry, and water properties for a slope stability calculation. | — | — |
 | [`examples/workflows/sn-curve/`](../examples/workflows/sn-curve/) | This example evaluates a selected fatigue stress-life curve at specified stress ranges. | — | — |
 | [`examples/workflows/sn-curve-comparison/`](../examples/workflows/sn-curve-comparison/) | This example compares several fatigue stress-life curves across the same stress range. | — | — |

@@ -1,7 +1,7 @@
 """API RP 1111 wall thickness design code implementation."""
 
 # ABOUTME: API RP 1111 offshore hydrocarbon pipeline design code strategy implementation
-# ABOUTME: Edition-aware factors for 3rd Ed (1999) and 4th Ed (2015), burst/collapse/propagation
+# ABOUTME: Edition-aware factors for 3rd Ed (1999) and 5th Ed (2015), burst/collapse/propagation
 
 import math
 import logging
@@ -22,7 +22,9 @@ logger = logging.getLogger(__name__)
 # Edition-keyed design factor tables.
 # Keys are edition years; values are dicts of design factors.
 # 3rd Edition (1999, reaffirmed 2009): tighter propagation design factor (0.72)
-# 4th Edition (2015): relaxed propagation design factor to 0.80
+# 5th Edition (September 2015; docs/standards/subsea-pipelines-inventory.yaml,
+# API RP 1111 record): propagation design factor 0.80. Factor values are
+# unverified against the edition text (#4277 U5).
 EDITION_FACTORS: Dict[int, Dict[str, float]] = {
     1999: {"f_d": 0.72, "f_c": 0.80, "f_p": 0.72},
     2015: {"f_d": 0.72, "f_c": 0.80, "f_p": 0.80},
@@ -30,7 +32,7 @@ EDITION_FACTORS: Dict[int, Dict[str, float]] = {
 
 EDITION_METADATA: Dict[int, CodeEdition] = {
     1999: CodeEdition(DesignCode.API_RP_1111, 1999, "3rd Edition"),
-    2015: CodeEdition(DesignCode.API_RP_1111, 2015, "4th Edition"),
+    2015: CodeEdition(DesignCode.API_RP_1111, 2015, "5th Edition"),
 }
 
 LATEST_EDITION = 2015
@@ -41,11 +43,11 @@ class ApiRp1111Strategy:
     """API RP 1111 offshore hydrocarbon pipeline design checks.
 
     Supports edition-aware factor lookup. When no edition is specified,
-    defaults to the latest edition (4th Ed, 2015).
+    defaults to the latest edition (5th Ed, 2015).
 
     Available editions:
         - 1999: 3rd Edition (reaffirmed 2009)
-        - 2015: 4th Edition
+        - 2015: 5th Edition
     """
 
     code_name = "API-RP-1111"
@@ -78,6 +80,8 @@ class ApiRp1111Strategy:
         loads: DesignLoads,
         factors: DesignFactors,
     ) -> Dict[str, Tuple[float, Dict[str, float]]]:
+        # A section with no remaining wall carries no pressure (#4277 item 18).
+        geometry.validate_remaining_wall()
         results = {}
         results["burst"] = self._check_burst(geometry, material, loads)
         results["collapse"] = self._check_collapse(geometry, material, loads)

@@ -4,6 +4,7 @@ Mesh section builder.
 import plotly.graph_objects as go
 from .utils import wrap_section, build_table, _escape
 from ..models import OrcaFlexAnalysisReport
+from ..models.mesh import MESH_ADJACENT_RATIO_LIMIT
 
 
 def _build_mesh_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str = "cdn") -> str:
@@ -36,7 +37,8 @@ def _build_mesh_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str = "cd
         indices = list(range(len(ratios)))
         
         fig_ratio = go.Figure(go.Scatter(x=indices, y=ratios, mode='lines+markers', line=dict(color='#e67e22')))
-        fig_ratio.add_hline(y=3.0, line_dash="dash", line_color="red", annotation_text="Limit (3.0)")
+        fig_ratio.add_hline(y=MESH_ADJACENT_RATIO_LIMIT, line_dash="dash", line_color="red",
+                            annotation_text=f"Limit ({MESH_ADJACENT_RATIO_LIMIT})")
         
         fig_ratio.update_layout(
             title="Adjacent Segment Length Ratio",
@@ -51,12 +53,23 @@ def _build_mesh_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str = "cd
     quality_table_html = ""
     if mesh.quality:
         q = mesh.quality
-        verdict_badge = "badge-pass" if q.verdict == "PASS" else "badge-warning" if q.verdict == "WARNING" else "badge-fail"
+        # The supplied verdict is compared with the ratio; a PASS is not shown
+        # for a ratio at or above the limit (#4960).
+        shown = q.shown_verdict
+        shown_norm = shown.strip().upper()
+        verdict_badge = "badge-pass" if shown_norm == "PASS" else "badge-warning" if shown_norm == "WARNING" else "badge-fail"
+        conflict_badge = ""
+        if q.has_conflict:
+            conflict_badge = (
+                ' <span class="badge badge-warning" title="Supplied verdict '
+                f'{_escape(q.verdict)} contradicts ratio {q.max_adjacent_ratio:.2f} '
+                f'against limit {MESH_ADJACENT_RATIO_LIMIT}">⚠️ CONFLICT</span>'
+            )
         q_rows = [
             ["Total Segment Count", str(mesh.total_segment_count)],
             ["Max Adjacent Ratio", f"{q.max_adjacent_ratio:.2f}"],
             ["Worst Ratio Location [m]", f"{q.worst_ratio_arc_length_m:.1f}"],
-            ["Quality Verdict", f'<span class="badge {verdict_badge}">{_escape(q.verdict)}</span>']
+            ["Quality Verdict", f'<span class="badge {verdict_badge}">{_escape(shown)}</span>{conflict_badge}']
         ]
         quality_table_html = build_table(["Metric", "Value"], q_rows)
 

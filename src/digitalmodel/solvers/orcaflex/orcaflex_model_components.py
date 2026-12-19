@@ -866,6 +866,11 @@ class OrcaflexModelComponents:
             "No.of Tensioners"
         ].iloc[0]
         if type == "tensioner":
+            if self.riser_model.no_of_tensioners != 6:
+                raise NotImplementedError(
+                    "Hang-off positions are defined for 6 tensioners only, got "
+                    f"{self.riser_model.no_of_tensioners}"
+                )
             if self.riser_model.no_of_tensioners == 6:
                 self.tensioner_vessel_hang_off_locations.append(
                     [

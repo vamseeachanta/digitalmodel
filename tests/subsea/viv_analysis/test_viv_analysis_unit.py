@@ -4,6 +4,7 @@ ABOUTME: Comprehensive unit tests for VIV Analysis Module covering natural frequ
 vortex shedding, screening, and fatigue calculations per DNV-RP-C205 and DNV-RP-F105.
 """
 
+import math
 import pytest
 import numpy as np
 from decimal import Decimal
@@ -541,9 +542,12 @@ class TestVIVFatigueCalculator:
             member=basic_riser, viv_amplitude_ratio=A_D,
         )
 
-        assert stress_range > 0
-        # Stress should be in reasonable range (MPa)
-        assert 0.1 < stress_range < 1000
+        # Hand calculation (#4274 item 57): pinned first mode, peak curvature
+        # A (pi/L)**2 with A = (A/D) D = 0.25 m; full range at the extreme
+        # fibre 2 E (D/2) A (pi/L)**2 = 2 * 207e9 * 0.25 * 0.25 * (pi/50)**2.
+        expected = 2 * 207e9 * 0.25 * 0.25 * (math.pi / 50.0) ** 2 / 1e6
+        assert expected == pytest.approx(102.1504, abs=5e-4)
+        assert stress_range == pytest.approx(expected, rel=1e-12)
 
     def test_damage_calculation(self, fatigue_calculator):
         """Test fatigue damage calculation"""

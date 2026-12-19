@@ -1430,6 +1430,8 @@ entries:
     purpose: This example checks sediment motion and an armour criterion around a pipeline.
   - path: examples/workflows/skills/
     purpose: This placeholder reserves a usage example for the digitalmodel.workflows.skills module.
+  - path: examples/workflows/slay-ils-screening/
+    purpose: This example screens pipe strain at the ends of a rigid in-line structure during S-lay.
   - path: examples/workflows/slope-stability/
     purpose: This example defines soil layers, ground geometry, and water properties for a slope stability calculation.
   - path: examples/workflows/sn-curve/
