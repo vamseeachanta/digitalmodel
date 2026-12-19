@@ -70,7 +70,9 @@ class SailCoefficients:
         if not self.rig.strip():
             raise ValueError("SailCoefficients.rig must be named")
         if not self.source.strip():
-            raise ValueError("SailCoefficients.source must name where the data came from")
+            raise ValueError(
+                "SailCoefficients.source must name where the data came from"
+            )
         if len(self.awa_deg) < 2:
             raise ValueError("SailCoefficients needs at least 2 apparent wind angles")
         if len(self.cl) != len(self.awa_deg) or len(self.cd) != len(self.awa_deg):
@@ -137,7 +139,9 @@ class SailForces:
     heeling_moment_nm: float
 
 
-def apparent_wind(ship_speed_mps: float, tws_mps: float, twa_deg: float) -> ApparentWind:
+def apparent_wind(
+    ship_speed_mps: float, tws_mps: float, twa_deg: float
+) -> ApparentWind:
     """Apparent wind speed and angle (deg off the bow, [0, 180])."""
     if ship_speed_mps < 0.0:
         raise ValueError("ship_speed_mps must be non-negative")
@@ -227,7 +231,9 @@ def thrust_per_area_table(
     for aws in aws_mps:
         row = []
         for awa in awa_deg:
-            forces = sail_forces_apparent(coefficients, 1.0, aws, awa, air_density_kg_m3)
+            forces = sail_forces_apparent(
+                coefficients, 1.0, aws, awa, air_density_kg_m3
+            )
             row.append(forces.thrust_n)
         table.append(row)
     return table
