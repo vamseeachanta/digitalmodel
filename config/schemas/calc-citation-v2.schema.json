@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:digitalmodel:calc-citation:v2",
+  "title": "Calculation citation v2",
+  "description": "Structural validation only. Calculation qualification requires independent resolver evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "code_id", "publisher", "revision", "section",
+    "wiki_path", "source_sibling", "amendment"
+  ],
+  "properties": {
+    "schema_version": {"const": 2},
+    "code_id": {"$ref": "#/$defs/nonblank"},
+    "publisher": {"$ref": "#/$defs/nonblank"},
+    "revision": {"$ref": "#/$defs/nonblank", "description": "Edition identifier only."},
+    "amendment": {
+      "type": "object",
+      "oneOf": [
+        {
+          "required": ["state", "label"],
+          "properties": {
+            "state": {"const": "known"},
+            "label": {"$ref": "#/$defs/nonblank"}
+          },
+          "additionalProperties": false
+        },
+        {
+          "required": ["state"],
+          "properties": {"state": {"enum": ["none", "unknown"]}},
+          "additionalProperties": false
+        }
+      ]
+    },
+    "section": {"$ref": "#/$defs/nonblank"},
+    "wiki_path": {
+      "type": "string",
+      "pattern": "^wikis/",
+      "not": {"pattern": "\\\\|[\\r\\n]|/\\s*(/|$)|/\\.\\.?(/|$)"}
+    },
+    "source_sibling": {"$ref": "#/$defs/nonblank"},
+    "source_project": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/nonblank"}]},
+    "note": {"type": "string"},
+    "doc_key": {
+      "description": "SHA-256 of lawfully held source bytes. Omit for an unbound citation.",
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "maxLength": 71
+    }
+  },
+  "$defs": {
+    "nonblank": {"type": "string", "pattern": "\\S"}
+  }
+}

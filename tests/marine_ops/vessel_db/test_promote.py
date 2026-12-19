@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import shutil
 
 import pytest
@@ -36,12 +37,30 @@ def test_promote_writes_all_outputs(tmp_base):
 
 def test_promote_reports_withheld_public_provenance(tmp_base):
     """Private citations must not silently qualify uncited public numeric data."""
+    raw = tmp_base / "raw" / "install__crane_deck.json"
+    data = json.loads(raw.read_text(encoding="utf-8"))
+    data["records"].append({
+        "name": "PRIVATE-PROBE",
+        "vessel_type": "Monohull crane vessel",
+        "fields": {"main_block_swl_t": 1234, "deck_area_m2": "estimated:900 (generic assumption)"},
+        "citations": [{"source": "private provenance", "access": "private"}],
+    })
+    raw.write_text(json.dumps(data), encoding="utf-8")
     result = promote(base=tmp_base)
     violations = validate_provenance(tmp_base)
-    assert result["provenance_violations"] == len(violations) == 11
-    assert all(v.record == "HLV-A" for v in violations)
+    assert result["provenance_violations"] == len(violations) == 1
+    assert (violations[0].record, violations[0].field_name) == ("PRIVATE-PROBE", "main_block_swl_t")
     report = (tmp_base / "processed" / "PROVENANCE_REPORT.md").read_text(encoding="utf-8")
-    assert "HLV-A" in report
+    assert "PRIVATE-PROBE" in report
+
+
+def test_withheld_record_marks_uncited_numbers_as_generic(tmp_base):
+    """HLV-A has no public source; its numbers are generic assumptions, not cited values."""
+    data = json.loads((tmp_base / "raw" / "install__crane_deck.json").read_text(encoding="utf-8"))
+    hlv = next(r for r in data["records"] if r["name"] == "HLV-A")
+    assert all(c.get("access") == "private" for c in hlv["citations"])
+    assert hlv["fields"]["main_block_swl_t"].startswith("estimated:4000 (generic assumption")
+    assert validate_provenance(tmp_base) == []
 
 
 def test_estimated_gyradii_carry_basis(tmp_base):

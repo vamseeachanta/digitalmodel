@@ -57,7 +57,7 @@ Table 3. Tension budget. Criterion: applied top tension >= T_SRmin, margin 748.1
 
 ## Static response
 
-Uniform current load w = 0.5 rho Cd D U^2 = 0.5 x 1025.0 x 1.2 x 0.5334 x 0.5^2 = 82.01 N/m (rho, Cd and U assumed; D cited), collinear with the vessel offset. The constant tension of the beam-column is the mid-length effective tension, 2040.4 kN (screening simplification). Flex-joint angle criteria name API RP 16Q as the method basis; the limit values are inputs marked assumed (Table 1). The maximum-limit check covers the static angle only.
+Uniform current load w = 0.5 rho Cd D U^2 = 0.5 x 1025.0 x 1.2 x 0.5334 x 0.5^2 = 82.01 N/m (rho, Cd and U assumed; D cited), collinear with the vessel offset. The constant tension of the beam-column is the mid-length effective tension, 2040.4 kN (screening simplification; Table 4a gives the varying-tension values). Flex-joint angle criteria name API RP 16Q as the method basis; the limit values are inputs marked assumed (Table 1). The maximum-limit check covers the static angle only.
 
 | Offset | Lower angle (deg) | Closed form (deg) | Upper angle (deg) | Max moment (kN.m) | Comparator | Mean limit 2.0 deg (margin) | Max limit 4.0 deg (margin) |
 |---|---|---|---|---|---|---|---|
@@ -66,6 +66,16 @@ Uniform current load w = 0.5 rho Cd D U^2 = 0.5 x 1025.0 x 1.2 x 0.5334 x 0.5^2 
 | 4 % (30.48 m) | 3.144 | 3.144 | 1.439 | 9.72 | pass | violation (-1.144) | pass (+0.856) |
 
 Table 4. Static response at ratio 1.3. Comparator: closed form in the builder docstring, relative tolerance 1e-09. The 2 % margin is small and depends on the assumed current.
+
+Tension varying along the riser (#4860). The effective tension falls linearly from 3241.7 kN at the top to 839.1 kN at the lower flex joint (Table 3). The constant mid-length tension of Table 4 understates the lower flex-joint angle; Table 4a gives the same cases with the varying tension (`solve_static_response(..., bottom_tension_n=...)`). The taut-string value is the hand comparator; the beam value lies below it by the pinned-end bending layer.
+
+| Offset | Lower angle, constant T (deg) | Lower angle, varying T (deg) | Taut string (deg) | Upper angle, varying T (deg) | Max moment, varying T (kN.m) | Mean limit 2.0 deg (margin) | Max limit 4.0 deg (margin) |
+|---|---|---|---|---|---|---|---|
+| 1 % (7.62 m) | 1.425 | 2.638 | 2.881 | -0.348 | 47.24 | violation (-0.638) | pass (+1.362) |
+| 2 % (15.24 m) | 1.998 | 3.785 | 4.095 | -0.031 | 60.36 | violation (-1.785) | pass (+0.215) |
+| 4 % (30.48 m) | 3.144 | 6.078 | 6.522 | 0.603 | 86.60 | violation (-4.078) | violation (-2.078) |
+
+Table 4a. Static response at ratio 1.3 with effective tension varying linearly from top to bottom. Taut string: T y' = C - w z with C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb), lower angle C/Tb.
 
 Closed-form limits at the base tension: pure offset 30.48 m gives lower and upper angles 0.040000 and 0.040000 rad against rigid tilt X/L = 0.040000 rad and maximum moment 0 N.m against zero; pure current gives 0.014876 rad against the closed form 0.014876 rad and the string limit wL/(2T) = 0.015314 rad.
 

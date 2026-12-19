@@ -281,7 +281,10 @@ def _von_mises_utilisation(
         design_factor=design_factor,
     )
     n = response.z_m.size
-    tensions_kn = np.full(n, tension_n / 1000.0)  # constant screening tension
+    if response.tension_n is not None:
+        tensions_kn = np.asarray(response.tension_n, dtype=float) / 1000.0  # T(z), #4860
+    else:
+        tensions_kn = np.full(n, tension_n / 1000.0)  # constant screening tension
     moments_knm = response.bending_moment_nm / 1000.0
     results = check_api_rp_2rd(pipe, response.z_m, tensions_kn, moments_knm)
     return max(r.utilisation for r in results)
@@ -320,8 +323,15 @@ def compute_operating_envelope(
     dynamic: bool = False,
     atlas_root: Optional[Path] = None,
     conductor: Optional["ConductorInput"] = None,
+    bottom_tension_n: Optional[float] = None,
 ) -> EnvelopeResult:
     """Sweep offset x current x seastate → envelope surface. See module docstring.
+
+    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N].
+    When given, ``tension_n`` is the tension at the upper flex joint and the
+    static response uses tension varying linearly between the two. When
+    omitted, ``tension_n`` is one constant tension, which understates the lower
+    flex-joint angle of a riser whose tension falls towards the seabed.
 
     ``dynamic=True`` engages the solver-tier (#1346): the von Mises utilisation
     is multiplied by the dynamic amplification factor from the
@@ -361,6 +371,7 @@ def compute_operating_envelope(
                 tension_n=tension_n,
                 ei_nm2=section.ei_nm2,
                 current_load_n_per_m=w,
+                bottom_tension_n=bottom_tension_n,
             )
             static_angle_deg = max(abs(resp.angle_lower_deg), abs(resp.angle_upper_deg))
             vm = _von_mises_utilisation(

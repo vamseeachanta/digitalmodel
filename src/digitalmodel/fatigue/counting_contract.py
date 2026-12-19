@@ -595,17 +595,6 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
             "RainflowFatigue._rainflow_algorithm",
         ),
-        damage_entry_points=(
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "compute_fatigue_life",
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "ScatterDiagramFatigue.compute",
-        ),
-        damage_hold=(
-            "the damage of one tension history is reported as design-life damage "
-            "without scaling by its duration, and the chain and wire curves do "
-            "not state whether their range is a tension (kN) or a stress (MPa)."
-        ),
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
