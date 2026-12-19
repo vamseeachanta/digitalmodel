@@ -357,15 +357,17 @@ class WireRopeDatabaseClient(BaseAPIClient):
             'Name': name,
             'Category': 'GeneralLineType',
 
-            'Mass per unit length': rope['mass_per_meter'],
-            'Submerged mass per unit length': rope['submerged_mass_per_meter'],
+            # OrcaFlex SI units system: m, te, s, kN. Masses kg/m to te/m
+            # (six decimals, 1 g/m); forces stay in kN.
+            'Mass per unit length': round(rope['mass_per_meter'] / 1000, 6),
+            'Submerged mass per unit length': round(rope['submerged_mass_per_meter'] / 1000, 6),
             'Outside diameter': rope['diameter'] / 1000,
 
-            'EA': rope['axial_stiffness_ea'] * 1000,
+            'EA': rope['axial_stiffness_ea'],  # kN
             'EI': 0.0,  # Wire rope has minimal bending stiffness
             'GJ': 0.0,  # Minimal torsional stiffness
 
-            'Minimum breaking load': rope['minimum_breaking_load'] * 1000,
+            'Minimum breaking load': rope['minimum_breaking_load'],  # kN
 
             'Construction': rope['construction'],
             'Standards': ', '.join(rope['standards']),

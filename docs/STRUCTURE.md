@@ -8,28 +8,14 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | --- | --- | --- | --- |
 | [`.claude/`](../.claude/) | Collects repository guidance, skills, hooks and configuration for Claude-assisted development. | — | — |
 | [`.claude/cli/`](../.claude/cli/) | Implements interactive commands and progress reporting for the agent CLI. | — | — |
-| [`.claude/context/`](../.claude/context/) | Defines project patterns and team conventions used as agent context. | — | — |
-| [`.claude/helpers/`](../.claude/helpers/) | Provides setup and checkpoint scripts for local agent workflows. | — | — |
 | [`.claude/hooks/`](../.claude/hooks/) | Runs pre-task preparation and captures corrections during agent sessions. | — | — |
-| [`.claude/instructions/`](../.claude/instructions/) | Describes how to analyze the product, plan work and execute tasks. | — | — |
 | [`.claude/integration/`](../.claude/integration/) | Provides Python helpers for assembling context, updating prompts and refreshing workflows. | — | — |
-| [`.claude/knowledge/`](../.claude/knowledge/) | Collects reusable observations drawn from repository changes. | — | — |
-| [`.claude/knowledge/patterns/`](../.claude/knowledge/patterns/) | Records the development patterns identified in a reviewed commit. | — | — |
 | [`.claude/learning/`](../.claude/learning/) | Configures how agent learnings are captured and reported. | — | — |
-| [`.claude/memory/`](../.claude/memory/) | Retains repository-specific context for use in later sessions. | — | — |
 | [`.claude/product/`](../.claude/product/) | Describes the product mission, architecture, technology stack and roadmap. | — | — |
-| [`.claude/progress/`](../.claude/progress/) | Provides the template for recording work progress. | — | — |
-| [`.claude/requirements/`](../.claude/requirements/) | Documents the requirements process and user-story format. | — | — |
-| [`.claude/resources/`](../.claude/resources/) | Catalogs agent definitions and templates available for reuse. | — | — |
 | [`.claude/rules/`](../.claude/rules/) | Defines repository rules for engineering prose, formatting, geometry validation and package releases. | — | — |
 | [`.claude/skills/`](../.claude/skills/) | Indexes repository skills and provides workflow and engineering instructions. | — | — |
-| [`.claude/skills/converted-agents/`](../.claude/skills/converted-agents/) | Stores skill definitions converted from existing agent descriptions. | — | — |
 | [`.claude/skills/engineering/`](../.claude/skills/engineering/) | Provides engineering skills for solver modeling, CAD, meshing and cathodic protection. | — | — |
-| [`.claude/specs/`](../.claude/specs/) | Directs readers to the central location for repository specifications. | — | — |
 | [`.claude/standards/`](../.claude/standards/) | Defines conventions for code, data files, tests and repository maintenance. | — | — |
-| [`.claude/sub-agents/`](../.claude/sub-agents/) | Defines the development subagent role. | — | — |
-| [`.claude/work-queue/`](../.claude/work-queue/) | Retains review evidence for queued work. | — | — |
-| [`.claude/work-queue/assets/`](../.claude/work-queue/assets/) | Stores a work item's review iteration record. | — | — |
 | [`.claude/workflows/`](../.claude/workflows/) | Describes development workflows and how to document their execution. | — | — |
 | [`.claude/workflows/implementation/`](../.claude/workflows/implementation/) | Provides planning, change documentation and implementation tracking templates. | — | — |
 | [`.codex/`](../.codex/) | Records the repository's pointer to shared skills for Codex. | — | — |
@@ -39,9 +25,6 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`.github/ci/`](../.github/ci/) | Tracks flaky checks for continuous integration. | — | — |
 | [`.github/codeql/`](../.github/codeql/) | Configures the scope of CodeQL analysis. | — | — |
 | [`.github/workflows/`](../.github/workflows/) | Defines automation for tests, documentation, releases and repository checks. | — | — |
-| [`.planning/`](../.planning/) | Collects issue implementation plans and supporting review evidence. | — | — |
-| [`.planning/plan-approved/`](../.planning/plan-approved/) | Retains issue plans filed under the plan-approved workflow stage. | — | — |
-| [`.planning/quick/`](../.planning/quick/) | Preserves focused review notes and test output for individual changes. | — | — |
 | [`assets/`](../assets/) | Supplies vessel specification files, project logos and static resources for web pages. | — | — |
 | [`assets/data/`](../assets/data/) | Stores heavy-lift and pipelay vessel specifications with schemas and provenance. | — | — |
 | [`assets/logo/`](../assets/logo/) | Supplies the project logo in vector and raster formats. | — | — |
@@ -64,6 +47,8 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/drilling_riser_envelope/7ca25705d065/`](../atlases/drilling_riser_envelope/7ca25705d065/) | The synthetic grid illustrates lookup of dynamic amplification of drilling riser equivalent stress pending a licensed solver run. | — | — |
 | [`atlases/drilling_riser_operability/`](../atlases/drilling_riser_operability/) | This family groups lookup tables for governing drilling riser utilisation. | — | — |
 | [`atlases/drilling_riser_operability/229487678a1a/`](../atlases/drilling_riser_operability/229487678a1a/) | The grid screens static drilling riser utilisation using the 2025 edition of API Standard 2RD. | — | — |
+| [`atlases/drilling_riser_operability/23440a4a34b0/`](../atlases/drilling_riser_operability/23440a4a34b0/) | The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the conductor moment sign correction. The values are unchanged. | — | — |
+| [`atlases/drilling_riser_operability/5088068026b4/`](../atlases/drilling_riser_operability/5088068026b4/) | The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the mooring input checks. The values are unchanged. | — | — |
 | [`atlases/drilling_riser_operability/bcc370f46b9c/`](../atlases/drilling_riser_operability/bcc370f46b9c/) | The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD. | — | — |
 | [`atlases/esp_pump_hydraulics/`](../atlases/esp_pump_hydraulics/) | This family groups lookup tables for governing hydraulic utilisation of an electric submersible pump. | — | — |
 | [`atlases/esp_pump_hydraulics/c00e2cfda4f9/`](../atlases/esp_pump_hydraulics/c00e2cfda4f9/) | The grid and surrogate tabulate governing hydraulic utilisation of an electric submersible pump for code revision 385e674f alongside the validation record. | — | — |
@@ -185,6 +170,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
+| [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
 | [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joints with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
@@ -257,6 +243,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/domains/blender/`](../docs/domains/blender/) | The Blender guides cover automation, extensions and handling of drawing files. | — | — |
 | [`docs/domains/catenary/`](../docs/domains/catenary/) | The records trace the consolidation, integration and migration of catenary analysis tools. | — | — |
 | [`docs/domains/cathodic_protection/`](../docs/domains/cathodic_protection/) | Design notes and benchmark reports cover coatings, anode materials and cathodic protection calculations. | — | — |
+| [`docs/domains/cfd/`](../docs/domains/cfd/) | The evaluation note and benchmark inputs cover free-surface flow solvers used beside OpenFOAM. | — | — |
 | [`docs/domains/charts/`](../docs/domains/charts/) | Animations and plots visualise hydrodynamic added mass and coupling across frequencies. | — | — |
 | [`docs/domains/coiled-tubing/`](../docs/domains/coiled-tubing/) | Hydraulics theory, equipment data and reference materials support coiled tubing analysis. | — | — |
 | [`docs/domains/connections/`](../docs/domains/connections/) | The notes and diagram explain flange classes. | — | — |
@@ -336,6 +323,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/domains/reporting/`](../docs/domains/reporting/) | The guides describe calculation report layouts, evidence checks and report assembly. | — | — |
 | [`docs/domains/reservoir/`](../docs/domains/reservoir/) | The notes and figures cover well-test derivatives, stratigraphy and petroleum economics. | — | — |
 | [`docs/domains/rigging/`](../docs/domains/rigging/) | Illustrations and checklists document sling selection, rigging arrangements and lift points. | — | — |
+| [`docs/domains/riser/`](../docs/domains/riser/) | Reports the fleet-wide riser screening run of December 2026 with its charts. | — | — |
 | [`docs/domains/riser_analysis/`](../docs/domains/riser_analysis/) | The index and schematic illustrate a riser stack-up. | — | — |
 | [`docs/domains/risers/`](../docs/domains/risers/) | The references document riser installation, damping, component costing and global model evidence. | — | — |
 | [`docs/domains/risk/`](../docs/domains/risk/) | The reference and illustration present an aviation safety timeline. | — | — |
@@ -646,6 +634,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/workflows/fpso-spread-mooring/`](../examples/workflows/fpso-spread-mooring/) | This example supplies vessel particulars and mooring geometry for a floating production vessel. | — | — |
 | [`examples/workflows/free-span-atlas-query/`](../examples/workflows/free-span-atlas-query/) | This example queries pipeline free-span screening results by span, section dimensions, and current speed. | — | — |
 | [`examples/workflows/free-span-f105/`](../examples/workflows/free-span-f105/) | This example screens a pipeline free span for vortex-induced vibration under DNV-RP-F105. | — | — |
+| [`examples/workflows/hanging-monopile/`](../examples/workflows/hanging-monopile/) | This example couples a monopile hanging from a crane with the sway of its jack-up as the pile is lowered. | — | — |
 | [`examples/workflows/hull-girder-report-pack/`](../examples/workflows/hull-girder-report-pack/) | This report example separates calculated still-water hull-girder demand from unresolved strength inputs. | — | — |
 | [`examples/workflows/hull-resistance/`](../examples/workflows/hull-resistance/) | This example estimates vessel resistance from hull geometry. | — | — |
 | [`examples/workflows/hull-seakeeping/`](../examples/workflows/hull-seakeeping/) | This example screens natural periods and wave response from vessel particulars. | — | — |
@@ -828,6 +817,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`scripts/review/`](../scripts/review/) | Collects issue review records and supporting evidence. | — | — |
 | [`scripts/review/results/`](../scripts/review/results/) | Retains reviewer findings, syntheses and baseline test output for individual issues. | — | — |
 | [`scripts/riser_capability/`](../scripts/riser_capability/) | Builds riser inventory and capability registers and reports worked configurations. | — | — |
+| [`scripts/riser_capability/fleet_brute_force/`](../scripts/riser_capability/fleet_brute_force/) | Runs the open-source riser screens across the public fleet and writes the report. | — | — |
 | [`scripts/riser_database/`](../scripts/riser_database/) | Builds riser database tables from the listed sources. | — | — |
 | [`scripts/riser_study/`](../scripts/riser_study/) | Records and derives wall thickness inputs for the riser study. | — | — |
 | [`scripts/risers/`](../scripts/risers/) | Replays analytical riser cases and compares them with closed-form results. | — | — |
@@ -877,6 +867,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/infrastructure/`](../src/digitalmodel/infrastructure/) | Provides shared configuration, solver interfaces and runtime services for engineering modules. | — | — |
 | [`src/digitalmodel/installation/`](../src/digitalmodel/installation/) | Generates installation pamphlets with calculations and risk references. | — | — |
 | [`src/digitalmodel/lifting_lug/`](../src/digitalmodel/lifting_lug/) | Evaluates lifting-lug mechanics and welded connections and reports the assessment. | — | — |
+| [`src/digitalmodel/marine_operations/`](../src/digitalmodel/marine_operations/) | Analyzes single-tug towing, including bollard pull, drift force, configuration options and design checks. | — | — |
 | [`src/digitalmodel/marine_ops/`](../src/digitalmodel/marine_ops/) | Groups marine operations, installation, vessel and production analysis workflows. | — | — |
 | [`src/digitalmodel/materials/`](../src/digitalmodel/materials/) | Provides material grades, properties and lookup functions for engineering assessments. | — | — |
 | [`src/digitalmodel/mooring_fatigue/`](../src/digitalmodel/mooring_fatigue/) | Calculates fatigue damage in chain and steel wire mooring lines from load histories. | — | — |
@@ -901,6 +892,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/reporting/`](../src/digitalmodel/reporting/) | Renders engineering results as self-contained HTML reports using reusable sections. | — | — |
 | [`src/digitalmodel/reservoir/`](../src/digitalmodel/reservoir/) | Models stratigraphy and estimates reservoir volumes. | — | — |
 | [`src/digitalmodel/residual/`](../src/digitalmodel/residual/) | Fits a bounded correction to numerical predictions and measures residual error. | — | — |
+| [`src/digitalmodel/riser/`](../src/digitalmodel/riser/) | Calculates effective tension and buckling of a vertical pipe inside a riser or BOP bore. | — | — |
 | [`src/digitalmodel/riser_bom/`](../src/digitalmodel/riser_bom/) | Builds and costs a riser bill of materials from configuration data and supplied rates. | — | — |
 | [`src/digitalmodel/riser_configuration_screen/`](../src/digitalmodel/riser_configuration_screen/) | Screens static riser configurations using simplified calculations. | — | — |
 | [`src/digitalmodel/riser_database/`](../src/digitalmodel/riser_database/) | Loads riser data and retrieves component properties and code-check factors. | — | — |
@@ -918,6 +910,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/subsea/`](../src/digitalmodel/subsea/) | Models subsea equipment, risers, moorings, pipelines and their cross sections. | — | — |
 | [`src/digitalmodel/synthetic_rope_mooring_fatigue/`](../src/digitalmodel/synthetic_rope_mooring_fatigue/) | Evaluates fatigue for synthetic rope in mooring systems. | — | — |
 | [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads and fire heat flux against selected criteria. | — | — |
+| [`src/digitalmodel/thermal/`](../src/digitalmodel/thermal/) | Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results. | — | — |
 | [`src/digitalmodel/tug/`](../src/digitalmodel/tug/) | Evaluates tug performance, towing loads, fendering and emissions. | — | — |
 | [`src/digitalmodel/uncertainty/`](../src/digitalmodel/uncertainty/) | Samples uncertain inputs and evaluates and summarizes the resulting model outputs. | — | — |
 | [`src/digitalmodel/usecase_registry/`](../src/digitalmodel/usecase_registry/) | Lists solver analysis use cases and their preparation and dispatch requirements. | — | — |
@@ -929,6 +922,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/web/`](../src/digitalmodel/web/) | Implements web application authentication, views and engineering result interfaces. | — | — |
 | [`src/digitalmodel/well/`](../src/digitalmodel/well/) | Provides workflows for well barriers, construction, intervention and tubular design. | — | — |
 | [`src/digitalmodel/well_access/`](../src/digitalmodel/well_access/) | Compares well-access strategies using intervention rates, resource availability and lifecycle logistics. | — | — |
+| [`src/digitalmodel/wind_energy/`](../src/digitalmodel/wind_energy/) | Builds a wind farm workflow from atmosphere, wind resource, power curve, costing and installation layers. | — | — |
 | [`src/digitalmodel/workflow_api/`](../src/digitalmodel/workflow_api/) | Exposes an in-process interface for running engineering workflows and recording result provenance. | — | — |
 | [`src/digitalmodel/workflows/`](../src/digitalmodel/workflows/) | Automates engineering workflows and coordinates model generation and validation. | — | — |
 | [`tests/`](../tests/) | Collects automated checks, input fixtures and reference outputs for the package and its supporting workflows. | — | — |
@@ -971,14 +965,18 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/engineering_validation/pipe_sizing/`](../tests/engineering_validation/pipe_sizing/) | Checks pipe sizing formulas and design-code cases and records the validation results. | — | — |
 | [`tests/fatigue/`](../tests/fatigue/) | Tests fatigue damage calculations, design curves and references for fatigue methods. | — | — |
 | [`tests/field_development/`](../tests/field_development/) | Checks field concept selection, architecture, cost models and related interfaces. | — | — |
+| [`tests/field_development/data/`](../tests/field_development/data/) | Holds LNG export cost references and train inputs for field development tests. | — | — |
 | [`tests/fire_safety/`](../tests/fire_safety/) | Tests foam-system sizing and its firefighting criteria library. | — | — |
 | [`tests/fixtures/`](../tests/fixtures/) | Collects reusable engineering test inputs, recorded outputs and reference values. | — | — |
 | [`tests/fixtures/cathodic_protection/`](../tests/fixtures/cathodic_protection/) | Supplies YAML inputs for cathodic protection workflows across several offshore asset types. | — | — |
+| [`tests/fixtures/data_procurement/`](../tests/fixtures/data_procurement/) | Provides example metocean and vessel procurement configurations for tests. | — | — |
+| [`tests/fixtures/free_span/`](../tests/fixtures/free_span/) | Provides a synthetic jumper modal export for free-span tests. | — | — |
 | [`tests/fixtures/geotechnical/`](../tests/fixtures/geotechnical/) | Provides worked slope-stability spreadsheets with source and license records. | — | — |
 | [`tests/fixtures/orcaflex/`](../tests/fixtures/orcaflex/) | Supplies OrcaFlex overbend and sagbend model files for pipelay tests. | — | — |
 | [`tests/fixtures/reporting/`](../tests/fixtures/reporting/) | Supplies result data, report metadata and HTML snapshots for rendering tests. | — | — |
 | [`tests/fixtures/solver/`](../tests/fixtures/solver/) | Pairs native hydrodynamic solver results with spreadsheet references for comparison. | — | — |
 | [`tests/fixtures/test_vectors/`](../tests/fixtures/test_vectors/) | Provides expected numerical values and inputs for engineering calculation tests. | — | — |
+| [`tests/fixtures/windio/`](../tests/fixtures/windio/) | Provides a WindIO rotor definition for wind turbine tests. | — | — |
 | [`tests/floating_wind/`](../tests/floating_wind/) | Tests floating wind turbine concepts, floater models and economic workflows. | — | — |
 | [`tests/geotechnical/`](../tests/geotechnical/) | Checks soil, slope and foundation calculations against fixtures and solver benchmarks. | — | — |
 | [`tests/geotechnical/slope_input_labels/`](../tests/geotechnical/slope_input_labels/) | Checks slope input labels and spreadsheet formula evidence against reference fixtures. | — | — |
@@ -993,6 +991,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/hydrodynamics/capytaine/`](../tests/hydrodynamics/capytaine/) | Tests Capytaine benchmark cases, diffraction model setup and export. | — | — |
 | [`tests/hydrodynamics/diffraction/`](../tests/hydrodynamics/diffraction/) | Checks diffraction benchmarks against stored reference cases and expected results. | — | — |
 | [`tests/hydrodynamics/fender_design/`](../tests/hydrodynamics/fender_design/) | Tests fender selection methods, coefficient bases, catalog import and parameter sweeps. | — | — |
+| [`tests/hydrodynamics/fixtures/`](../tests/hydrodynamics/fixtures/) | Provides Lloyd's reference data for hydrodynamics tests. | — | — |
 | [`tests/hydrodynamics/hull_library/`](../tests/hydrodynamics/hull_library/) | Tests hull geometry generation and exchange between line drawings, surfaces and export files. | — | — |
 | [`tests/hydrodynamics/parametric_hull_analysis/`](../tests/hydrodynamics/parametric_hull_analysis/) | Tests hull parameter sweeps, depth effects, forward speed and chart production. | — | — |
 | [`tests/hydrodynamics/passing_ship/`](../tests/hydrodynamics/passing_ship/) | Tests passing-ship forces, model configuration and campaign preparation. | — | — |
@@ -1002,6 +1001,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/hydrostatics/`](../tests/hydrostatics/) | Tests hydrostatic pressure calculations for fluid columns. | — | — |
 | [`tests/hygiene/`](../tests/hygiene/) | Checks the format of tracked TODO annotations. | — | — |
 | [`tests/infrastructure/`](../tests/infrastructure/) | Tests shared application services, numerical utilities and runtime behavior. | — | — |
+| [`tests/infrastructure/base_solvers/`](../tests/infrastructure/base_solvers/) | Tests fatigue and VIV base-solver components, including cycle-rate audits. | — | — |
 | [`tests/infrastructure/common/`](../tests/infrastructure/common/) | Tests shared data and visualization helpers. | — | — |
 | [`tests/infrastructure/contracts/`](../tests/infrastructure/contracts/) | Checks the API contracts of infrastructure components. | — | — |
 | [`tests/infrastructure/core/`](../tests/infrastructure/core/) | Tests caching, configuration, database management and provenance tracking. | — | — |
@@ -1021,11 +1021,13 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/marine_ops/`](../tests/marine_ops/) | Tests marine installation, production, vessel and operational analysis workflows. | — | — |
 | [`tests/marine_ops/artificial_lift/`](../tests/marine_ops/artificial_lift/) | Tests artificial lift diagnostics, rod-pump behavior and dynamometer card benchmarks. | — | — |
 | [`tests/marine_ops/fowt_quasi_static/`](../tests/marine_ops/fowt_quasi_static/) | Tests geometry, mooring, dependencies and reporting in the quasi-static floating wind workflow. | — | — |
+| [`tests/marine_ops/fowt_raft/`](../tests/marine_ops/fowt_raft/) | Tests the floating wind turbine RAFT adapter. | — | — |
 | [`tests/marine_ops/installation/`](../tests/marine_ops/installation/) | Tests marine lifting and installation decisions, vessel motions and load distribution. | — | — |
 | [`tests/marine_ops/marine_analysis/`](../tests/marine_ops/marine_analysis/) | Checks marine analysis charts, vessel response quality and visualization imports. | — | — |
 | [`tests/marine_ops/marine_engineering/`](../tests/marine_ops/marine_engineering/) | Tests marine engineering calculations including static catenary solutions. | — | — |
 | [`tests/marine_ops/reservoir/`](../tests/marine_ops/reservoir/) | Tests the reservoir modeling interface used by marine operations. | — | — |
 | [`tests/marine_ops/vessel_db/`](../tests/marine_ops/vessel_db/) | Checks vessel capability records, confidence and operational screening decisions. | — | — |
+| [`tests/marine_ops/w2w_gangway/`](../tests/marine_ops/w2w_gangway/) | Tests walk-to-work gangway relative motion and operability with a spar scenario fixture. | — | — |
 | [`tests/materials/`](../tests/materials/) | Tests material grades, pipe properties and fitness-for-service material lookups. | — | — |
 | [`tests/metocean/`](../tests/metocean/) | Tests handling of network failures in live meteorological and oceanographic data checks. | — | — |
 | [`tests/motion_forecast/`](../tests/motion_forecast/) | Tests vessel motion forecast conventions, consistency and decision criteria. | — | — |
@@ -1068,6 +1070,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/reporting/golden/`](../tests/reporting/golden/) | Stores reference HTML reports for comparison with generated output. | — | — |
 | [`tests/reservoir/`](../tests/reservoir/) | Tests stratigraphy and reservoir volume calculations. | — | — |
 | [`tests/residual/`](../tests/residual/) | Tests numerical residual correction and error measurement. | — | — |
+| [`tests/riser/`](../tests/riser/) | Tests effective tension and buckling of pipe inside a riser or bore. | — | — |
 | [`tests/riser_bom/`](../tests/riser_bom/) | Tests riser bill-of-materials inputs, configuration adapters and cost calculations. | — | — |
 | [`tests/riser_capability/`](../tests/riser_capability/) | Checks the riser database register, inventory and worked riser configurations. | — | — |
 | [`tests/riser_configuration_screen/`](../tests/riser_configuration_screen/) | Tests the static riser configuration screening workflow. | — | — |
@@ -1117,6 +1120,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/structural/fatigue_apps/`](../tests/structural/fatigue_apps/) | Checks load scaling and conversion of tension into stress for fatigue applications. | — | — |
 | [`tests/structural/fe/`](../tests/structural/fe/) | Tests finite element workflows for elastic buckling and equivalent stress. | — | — |
 | [`tests/structural/jacket_topside/`](../tests/structural/jacket_topside/) | Tests jacket and topside member screening, tubular geometry and load scaling. | — | — |
+| [`tests/structural/load_path/`](../tests/structural/load_path/) | Tests load balance and beams on supports. | — | — |
 | [`tests/structural/offshore_resilience/`](../tests/structural/offshore_resilience/) | Tests offshore structural health, installation readiness and lifecycle planning. | — | — |
 | [`tests/structural/ovality/`](../tests/structural/ovality/) | Checks the pipe ovality workflow. | — | — |
 | [`tests/structural/parachute/`](../tests/structural/parachute/) | Tests parachute canopy loads, frame geometry and structural response. | — | — |
@@ -1164,6 +1168,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/test_failure_recovery_temp/`](../tests/test_failure_recovery_temp/) | Preserves malformed input and recorded outputs from failed-run recovery exercises. | — | — |
 | [`tests/test_failure_recovery_temp/output/`](../tests/test_failure_recovery_temp/output/) | Stores failed-run lists and rerun configurations from recovery tests. | — | — |
 | [`tests/test_wall_thickness_codes/`](../tests/test_wall_thickness_codes/) | Checks pipe wall thickness and collapse calculations across design codes. | — | — |
+| [`tests/thermal/`](../tests/thermal/) | Tests the lumped thermal-resistance network. | — | — |
 | [`tests/tug/`](../tests/tug/) | Tests tug performance calculations, fender geometry and towline inputs. | — | — |
 | [`tests/uncertainty/`](../tests/uncertainty/) | Tests uncertainty sampling, experimental design and propagation through model evaluations. | — | — |
 | [`tests/unit/`](../tests/unit/) | Collects focused unit checks for hull geometry, hydrodynamics, marine operations and structural calculations. | — | — |
@@ -1175,6 +1180,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/verification/`](../tests/verification/) | Checks the verification script for OrcaFlex campaigns. | — | — |
 | [`tests/visualization/`](../tests/visualization/) | Tests CAD design tables, vessel geometry and visualization tools. | — | — |
 | [`tests/visualization/design_tools/`](../tests/visualization/design_tools/) | Tests design tables, CAD geometry, finite element integration and hull hydrostatics. | — | — |
+| [`tests/weather_window/`](../tests/weather_window/) | Tests weather windows from marine forecasts. | — | — |
 | [`tests/web/`](../tests/web/) | Tests authentication examples, web application routes and engineering result handling. | — | — |
 | [`tests/well/`](../tests/well/) | Tests well barriers, drilling, intervention, completion and tubular design. | — | — |
 | [`tests/well/barriers/`](../tests/well/barriers/) | Checks well barrier leak paths, permanent barriers and worked probability examples. | — | — |
@@ -1183,6 +1189,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/well/intervention/`](../tests/well/intervention/) | Tests well intervention screening. | — | — |
 | [`tests/well/tubulars/`](../tests/well/tubulars/) | Tests casing design, tubular stress, capacity and design envelopes. | — | — |
 | [`tests/well_access/`](../tests/well_access/) | Tests well-access screening and calibration data handling. | — | — |
+| [`tests/wind_energy/`](../tests/wind_energy/) | Tests the wind energy physics layers and workflow. | — | — |
 | [`tests/workflow_api/`](../tests/workflow_api/) | Checks the deterministic workflow API against expected results and provenance contracts. | — | — |
 | [`tests/workflow_api/goldens/`](../tests/workflow_api/goldens/) | Supplies expected JSON results for deterministic engineering workflow comparisons. | — | — |
 | [`tests/workflows/`](../tests/workflows/) | Tests workflow automation, model generation and solver integration. | — | — |

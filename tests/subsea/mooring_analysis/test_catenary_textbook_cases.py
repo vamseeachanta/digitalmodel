@@ -27,7 +27,7 @@ from math import acosh, atan, degrees, inf, isfinite, nextafter, sqrt
 import pytest
 from click.testing import CliRunner
 
-from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer
+from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer, LiftOffError
 from digitalmodel.subsea.mooring_analysis.cli import cli
 from digitalmodel.subsea.mooring_analysis.models import (
     MOORING_MATERIALS, LineType, MooringLineProperties,
@@ -252,7 +252,11 @@ def test_stiffness_rejects_arc_longer_than_line():
     """Grounded derivatives require enough total length for the suspended arc."""
     analyzer = CatenaryAnalyzer(water_depth=100.0)
     line = _line(length=300.0)
-    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+    # s = 458.258 m, so the solution itself is refused for this line.
+    with pytest.raises(LiftOffError, match="458.258 m exceeds the available line length"):
+        analyzer.solve_catenary(line, horizontal_tension=981.0)
+    # The derivative refuses a solution that belongs to a longer line.
+    result = analyzer.solve_catenary(_line(length=500.0), horizontal_tension=981.0)
     with pytest.raises(ValueError, match="suspended arc exceeds line length"):
         analyzer.calculate_stiffness(line, result)
 
@@ -284,7 +288,7 @@ def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path, length, weight,
         "--line-weight", weight, *tension_args, "-o", str(out),
     ])
     assert result.exit_code != 0
-    assert "suspended arc exceeds line length" in result.output
+    assert "the line lifts off" in result.output
     assert not out.exists()
 
 
@@ -347,8 +351,11 @@ def test_stiffness_rejects_liftoff_excess_beyond_roundoff():
     line = _line(length=2000.0)
     analyzer = CatenaryAnalyzer(water_depth=100.0)
     limit = analyzer.check_touchdown(line, horizontal_distance=0.0)
-    result = analyzer.solve_catenary(line, limit["liftoff_horizontal_tension"] * (1 + 1e-8))
+    tension = limit["liftoff_horizontal_tension"] * (1 + 1e-8)
+    with pytest.raises(LiftOffError):
+        analyzer.solve_catenary(line, tension)
 
+    result = analyzer.solve_catenary(_line(length=2001.0), tension)
     assert result.arc_length > line.length
     with pytest.raises(ValueError, match="suspended arc exceeds line length"):
         analyzer.calculate_stiffness(line, result)
@@ -370,7 +377,9 @@ def test_stiffness_identifies_unset_library_line_length(material_name):
 def test_stiffness_rejects_negative_total_line_length():
     line = _line(length=-1.0)
     analyzer = CatenaryAnalyzer(water_depth=100.0)
-    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+    with pytest.raises(ValueError, match="Line length must be"):
+        analyzer.solve_catenary(line, horizontal_tension=981.0)
 
+    result = analyzer.solve_catenary(_line(length=500.0), horizontal_tension=981.0)
     with pytest.raises(ValueError, match="positive total line length"):
         analyzer.calculate_stiffness(line, result)

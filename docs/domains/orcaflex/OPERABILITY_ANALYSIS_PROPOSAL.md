@@ -8,7 +8,7 @@ Based on the completed 1-year return period implementation, this document propos
 
 ## Current State
 
-### ✅ What We Have:
+### ✅ Available:
 
 1. **Return Period Data Structure**:
    - `Operating` - Generic daily operations (Hs=2.0-2.5m)
@@ -346,7 +346,7 @@ class OperabilityAnalyzer:
 
 **Files to Create**:
 1. `scripts/analyze_operability_results.py`
-2. `src/digitalmodel/modules/orcaflex/operability_analysis.py`
+2. `src/digitalmodel/solvers/orcaflex/operability_analysis.py`
 
 **Expected Outcome**:
 - Automated operability envelope generation
@@ -482,7 +482,7 @@ python scripts/analyze_operability_results.py \
    - If yes, which return period? (typically 10-year)
 
 4. **Priority**:
-   - Should we proceed with Phase 1 immediately?
+   - Should Phase 1 proceed immediately?
    - Or wait for feedback on full proposal?
 
 ---

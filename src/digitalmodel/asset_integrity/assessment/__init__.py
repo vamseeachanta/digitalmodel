@@ -51,6 +51,8 @@ from .pitting import (
     assess_pitting,
     assess_pitting_level2_equivalent_lta,
     characterize_pit_field,
+    crack_examination_action,
+    pit_couple_data,
     screen_pitting_level1,
 )
 from .ffs_coordinator import (
@@ -88,5 +90,7 @@ __all__ = [
     "assess_pitting",
     "assess_pitting_level2_equivalent_lta",
     "characterize_pit_field",
+    "crack_examination_action",
+    "pit_couple_data",
     "screen_pitting_level1",
 ]

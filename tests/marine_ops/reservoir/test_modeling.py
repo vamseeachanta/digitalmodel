@@ -1157,3 +1157,44 @@ class TestReservoirModel:
         # Should be parseable ISO format strings
         datetime.fromisoformat(summary['model_info']['created'])
         datetime.fromisoformat(summary['model_info']['last_updated'])
+
+
+@pytest.mark.parametrize(
+    "model,b",
+    [
+        ("exponential", 0.0),
+        ("hyperbolic", 0.4),
+        ("harmonic", 1.0),
+    ],
+)
+def test_arps_fit_and_off_grid_integral(model, b):
+    """Recover an exact decline on irregular dates, including a partial day."""
+    forecast = ProductionForecast()
+    start = datetime(2024, 1, 1)
+    qi, d = 400, 0.02
+    days = np.array([0.0, 1.5, 5.0, 13.0, 30.0])
+    rates = qi / (1 + b * d * days) ** (1 / b) if b else qi * np.exp(-d * days)
+    forecast.add_production_data(
+        [
+            ProductionData("W", start + timedelta(days=t), oil_rate=q)
+            for t, q in zip(days, rates)
+        ]
+    )
+    params = forecast.arps_decline_analysis(model, b_factor=b)
+    assert params["initial_rate"] == pytest.approx(qi)
+    assert params["decline_rate"] == pytest.approx(d)
+    assert params["r_squared"] == pytest.approx(1)
+
+    result = forecast.forecast_production(37)
+    assert result["time_days"] == [0, 30, 37]
+    assert result["cumulative_oil_stb"][0] == 0
+    if b == 0:
+        expected = qi / d * (1 - np.exp(-37 * d))
+    elif b == 1:
+        expected = qi / d * np.log(1 + 37 * d)
+    else:
+        expected = qi / (d * (1 - b)) * (1 - (1 + b * d * 37) ** (1 - 1 / b))
+    assert result["eur_stb"] == pytest.approx(expected)
+    assert result["cumulative_oil_stb"][-1] == result["eur_stb"]
+    assert forecast.forecast_production(7)["time_days"] == [0, 7]
+    assert forecast.forecast_production(0)["eur_stb"] == 0

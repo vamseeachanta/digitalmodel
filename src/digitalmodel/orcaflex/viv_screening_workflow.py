@@ -35,6 +35,8 @@ import pandas as pd
 
 from digitalmodel.orcaflex.viv_screening import (
     CF_RESPONSE_VR_RANGE,
+    DECLARED_BEAM_INPUTS,
+    DECLARED_SCREENING_INPUTS,
     BeamProperties,
     VIVScreeningInput,
     viv_screening,
@@ -74,12 +76,13 @@ class VIVParametricScreeningWorkflow:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         params = cfg.get("viv_parametric_screening", {}) or {}
-        vin = VIVScreeningInput(**(params.get("input") or {}))
+        _require_declared(params)
+        vin = VIVScreeningInput(**params["input"])
         if vin.lock_in_vr_range != CF_RESPONSE_VR_RANGE:
             raise ValueError(
                 f"lock_in_vr_range must be {CF_RESPONSE_VR_RANGE} for the cross-flow response model"
             )
-        beam = BeamProperties(**(params.get("beam") or {}))
+        beam = BeamProperties(**params["beam"])
         n_modes = params.get("n_modes", 10)
 
         res = viv_screening(vin, beam, n_modes=n_modes)
@@ -105,6 +108,20 @@ class VIVParametricScreeningWorkflow:
             "outputs": {key: str(path) for key, path in written.items()},
         }
         return cfg
+
+
+def _require_declared(params: dict[str, Any]) -> None:
+    """Reject illustrative model defaults standing in for case data (#3283 V09)."""
+    missing = []
+    for block, names in (("input", DECLARED_SCREENING_INPUTS), ("beam", DECLARED_BEAM_INPUTS)):
+        values = params.get(block) or {}
+        if not isinstance(values, dict):
+            raise ValueError(f"viv_parametric_screening {block} must be a mapping")
+        missing += [f"{block}.{name}" for name in names if values.get(name) is None]
+    if missing:
+        raise ValueError(
+            "viv_parametric_screening requires declared physical inputs: " + ", ".join(missing)
+        )
 
 
 def _screening_payload(

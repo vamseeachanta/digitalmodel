@@ -29,7 +29,7 @@ reservoir/
 ### Basic Reservoir Properties
 
 ```python
-from digitalmodel.marine_ops.reservoir import create_sandstone_reservoir
+from digitalmodel.marine_ops.reservoir.properties import create_sandstone_reservoir
 
 # Create a sandstone reservoir
 reservoir = create_sandstone_reservoir(
@@ -52,7 +52,8 @@ print(f"Pore Volume: {pore_volume:,.0f} acre-ft")
 ### Well Log Analysis
 
 ```python
-from digitalmodel.marine_ops.reservoir import LogAnalysis, LogCurve
+from digitalmodel.marine_ops.reservoir import LogAnalysis
+from digitalmodel.marine_ops.reservoir.analysis import LogCurve
 
 # Create log analysis
 log_analysis = LogAnalysis('WELL-001')
@@ -76,7 +77,8 @@ print(f"Average porosity: {net_pay['average_porosity']:.1%}")
 ### Material Balance Analysis
 
 ```python
-from digitalmodel.marine_ops.reservoir import ReservoirModel, ProductionData
+from digitalmodel.marine_ops.reservoir import ReservoirModel
+from digitalmodel.marine_ops.reservoir.modeling import ProductionData
 from datetime import datetime, timedelta
 
 # Create reservoir model
@@ -111,7 +113,8 @@ print(f"Cumulative production: {mb_results['cumulative_oil']:,.0f} STB")
 ### Stratigraphic Correlation
 
 ```python
-from digitalmodel.marine_ops.reservoir import StratigraphicAnalysis, WellData
+from digitalmodel.marine_ops.reservoir import StratigraphicAnalysis
+from digitalmodel.marine_ops.reservoir.modeling import WellData
 
 # Create stratigraphic analysis
 strat_analysis = StratigraphicAnalysis()
@@ -139,7 +142,7 @@ plt.show()
 Comprehensive examples are available in the `examples/` directory:
 
 - **reservoir_analysis_examples.py**: Complete workflow demonstrations
-- Run with: `python examples/reservoir_analysis_examples.py`
+- Run with: `python examples/domains/reservoir/reservoir_analysis_examples.py`
 
 ## Testing
 

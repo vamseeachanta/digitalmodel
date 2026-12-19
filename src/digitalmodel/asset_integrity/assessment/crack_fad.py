@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from numbers import Real
 from typing import Optional
 
 
@@ -258,12 +259,30 @@ def assess_crack_like_flaw(
     Toughness: pass measured ``k_mat`` (MPa*sqrt(m)), or ``cvn_joules`` for
     the Annex J lower-bound fallback.  The governing (max) K of the deepest
     and surface points is used.
+
+    Raises ``ValueError`` before the FAD is evaluated when toughness, yield,
+    tensile strength (must exceed yield), modulus, width or the flaw
+    dimensions are not finite and positive, a stress is non-finite, or the
+    governing K is not positive (compressive / unsupported load signs)
+    (#3279 A26).
     """
+    for name, value in (("a_mm", a_mm), ("c_mm", c_mm), ("t_mm", t_mm),
+                        ("sigma_y_mpa", sigma_y_mpa), ("sigma_u_mpa", sigma_u_mpa),
+                        ("e_mpa", e_mpa), ("width_mm", width_mm)):
+        _require_positive(value, name)
+    for name, value in (("sigma_m_mpa", sigma_m_mpa), ("sigma_b_mpa", sigma_b_mpa)):
+        _require_finite(value, name)
+    if sigma_u_mpa <= sigma_y_mpa:
+        raise ValueError("sigma_u_mpa must exceed sigma_y_mpa for the Option-1 curve.")
+    if k_mat is not None:
+        _require_positive(k_mat, "k_mat")
     notes: list = []
     if k_mat is None:
         if cvn_joules is None:
             raise ValueError("supply k_mat or cvn_joules.")
+        _require_positive(cvn_joules, "cvn_joules")
         k_mat = kmat_from_charpy(cvn_joules, thickness_mm=t_mm)
+        _require_positive(k_mat, "k_mat (Annex J correlation)")
         notes.append(
             f"K_mat={k_mat:.1f} MPa*sqrt(m) from CVN={cvn_joules:.0f} J "
             "(BS 7910 Annex J lower bound)."
@@ -274,6 +293,11 @@ def assess_crack_like_flaw(
     k_surf = newman_raju_k(a_mm, c_mm, t_mm, sigma_m_mpa, sigma_b_mpa,
                            width_mm=width_mm, phi_deg=0.0)
     k_applied = max(k_deep, k_surf)
+    if not math.isfinite(k_applied) or k_applied <= 0.0:
+        raise ValueError(
+            "The governing stress intensity is not positive; compressive or "
+            "unsupported load signs are outside this FAD assessment."
+        )
     if k_surf > k_deep:
         notes.append("surface point governs (shallow/long flaw regime).")
 
@@ -284,7 +308,7 @@ def assess_crack_like_flaw(
     cutoff = lr_max(sigma_y_mpa, sigma_u_mpa)
     f_lr = fad_curve_option1(lr, sigma_y_mpa, sigma_u_mpa, e_mpa)
     acceptable = lr <= cutoff and kr <= f_lr
-    margin = (f_lr / kr) if kr > 0 else float("inf")
+    margin = f_lr / kr  # kr > 0 is guaranteed by the checks above
     if lr > cutoff:
         notes.append(f"Lr={lr:.3f} beyond cutoff Lr_max={cutoff:.3f} "
                      "(plastic collapse governs).")
@@ -320,6 +344,11 @@ def critical_flaw_depth_mm(
     Level-1 chart).  Returns 0.0 when even a vanishing depth is unacceptable.
     Depth is additionally capped so a/c stays within Newman-Raju validity.
     """
+    _require_positive(length_mm, "length_mm")
+    _require_positive(t_mm, "t_mm")
+    _require_positive(tol_mm, "tol_mm")
+    if not (0.0 < max_depth_fraction < 1.0):
+        raise ValueError("max_depth_fraction must lie in (0, 1).")
     c_mm = length_mm / 2.0
     hi_cap = min(max_depth_fraction * t_mm, c_mm)  # a <= c validity
     kwargs = dict(c_mm=c_mm, t_mm=t_mm, sigma_m_mpa=sigma_m_mpa,
@@ -345,3 +374,16 @@ def critical_flaw_depth_mm(
         else:
             hi = mid
     return lo
+
+
+def _require_finite(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number; got {value!r}")
+    return float(value)
+
+
+def _require_positive(value, name: str) -> float:
+    value = _require_finite(value, name)
+    if value <= 0.0:
+        raise ValueError(f"{name} must be positive; got {value!r}")
+    return value

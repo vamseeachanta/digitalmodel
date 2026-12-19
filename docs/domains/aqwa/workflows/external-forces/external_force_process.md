@@ -51,7 +51,7 @@ math        : katex
 
 ## References
 
-[An AQWA Utils Example explained](docs\ansys\aqwa\external_force\external_force_util_example.md)
+[An AQWA Utils Example explained](external_force_util_example.md)
 
 ---
 
@@ -185,7 +185,7 @@ TBA
 -
 - Need additional logging to track External forces used to prove the case?
 
-<img src="..\..\tutorials\03_dat\002_ship_with_pier\fender_as_ext_force.PNG" alt="geometry_schematic" width="300"/>
+<img src="../../examples/03_dat/002_ship_with_pier/fender_as_ext_force.PNG" alt="geometry_schematic" width="300"/>
 
 ```markdown
 TBA

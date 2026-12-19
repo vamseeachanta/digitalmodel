@@ -13,10 +13,17 @@ import pandas as pd
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.rainflow import rainflow_count, stress_histogram
 from digitalmodel.fatigue.sn_curves import get_sn_curve
+from digitalmodel.riser_fatigue.validation import finite_number
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SUPPORTED_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE"}
+LOAD_ROUTES = (
+    "stress_range_bins",
+    "tension_range_bins",
+    "stress_history_MPa",
+    "tension_history_kN",
+)
 SYNTHETIC_MATERIALS = {"SYNTHETIC", "SYNTHETIC-ROPE", "POLYESTER", "NYLON", "HMPE"}
 
 
@@ -86,6 +93,11 @@ def _evaluate_line(
 
 
 def _stress_bins(line: dict[str, Any]) -> list[dict[str, float]]:
+    supplied = [route for route in LOAD_ROUTES if line.get(route) is not None]
+    if len(supplied) > 1:
+        raise ValueError(
+            "mooring_fatigue line must use one load input, got " + ", ".join(supplied)
+        )
     if line.get("stress_range_bins") is not None:
         bins = [_stress_bin_from_stress(item) for item in line["stress_range_bins"]]
         return _require_bins(bins)
@@ -135,9 +147,13 @@ def _stress_bin_from_stress(item: dict[str, Any]) -> dict[str, float]:
 
 
 def _history_bins(values: list[Any], line: dict[str, Any]) -> list[dict[str, float]]:
-    cycles = rainflow_count(np.asarray(values, dtype=float))
+    samples = np.asarray(values, dtype=float)
+    if not np.isfinite(samples).all():
+        raise ValueError("mooring_fatigue history samples must be finite")
+    # One history covers an unknown share of the design life, so the count is required.
+    repeat_count = _first_float(line, ("n_repeats", "n_histories"), "n_repeats")
+    cycles = rainflow_count(samples)
     histogram = stress_histogram(cycles, n_bins=int(line.get("n_bins", 20)))
-    repeat_count = float(line.get("n_repeats", line.get("n_histories", 1.0)))
     histogram["cycles"] = histogram["cycles"] * repeat_count
     return [
         {
@@ -173,7 +189,7 @@ def _damage_rows(
 
 
 def _material(line: dict[str, Any]) -> str:
-    material = str(line.get("material", "CHAIN")).strip().upper().replace(" ", "-")
+    material = _required_text(line, "material").upper().replace(" ", "-")
     if material in SYNTHETIC_MATERIALS:
         raise ValueError("mooring_fatigue synthetic ropes are out of scope")
     if material not in SUPPORTED_MATERIALS:
@@ -182,8 +198,17 @@ def _material(line: dict[str, Any]) -> str:
 
 
 def _curve_settings(settings: dict[str, Any]) -> tuple[str, str]:
-    curve = settings.get("sn_curve") or {}
-    return str(curve.get("curve", "D")), str(curve.get("environment", "seawater_cp"))
+    curve = settings.get("sn_curve")
+    if not isinstance(curve, dict):
+        raise ValueError("mooring_fatigue sn_curve requires curve and environment")
+    return _required_text(curve, "curve"), _required_text(curve, "environment")
+
+
+def _required_text(source: dict[str, Any], name: str) -> str:
+    value = source.get(name)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"mooring_fatigue {name} is required")
+    return value.strip()
 
 
 def _lines(settings: dict[str, Any]) -> list[dict[str, Any]]:
@@ -211,20 +236,18 @@ def _positive_float(settings: dict[str, Any], name: str) -> float:
     value = settings.get(name)
     if value is None:
         raise ValueError(f"mooring_fatigue {name} is required")
-    value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"mooring_fatigue {name} must be positive")
-    return value
+    return finite_number(value, f"mooring_fatigue {name}")
 
 
 def _first_float(source: dict[str, Any], aliases: tuple[str, ...], label: str) -> float:
-    for alias in aliases:
-        if source.get(alias) is not None:
-            value = float(source[alias])
-            if value <= 0.0:
-                raise ValueError(f"mooring_fatigue {label} must be positive")
-            return value
-    raise ValueError(f"mooring_fatigue {label} is required")
+    supplied = [alias for alias in aliases if source.get(alias) is not None]
+    if not supplied:
+        raise ValueError(f"mooring_fatigue {label} is required")
+    if len(supplied) > 1:
+        raise ValueError(
+            f"mooring_fatigue {label} is given more than once: " + ", ".join(supplied)
+        )
+    return finite_number(source[supplied[0]], f"mooring_fatigue {label}")
 
 
 def _fatigue_life_years(design_life_years: float, damage: float) -> float:

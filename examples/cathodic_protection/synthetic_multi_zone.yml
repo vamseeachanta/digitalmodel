@@ -1,0 +1,47 @@
+# Synthetic two-zone cathodic protection input; no structure or material is implied.
+# Both zones use the arbitrary inputs of synthetic_design.yml; only the area differs.
+# Every zone states its full basis and units: nothing is inherited or defaulted.
+# Hand calculation:
+#   zone_a 120 m2: 1.2 A, 105,120 Ah, 87.6 kg (see synthetic_design.yml)
+#   zone_b 240 m2: twice zone_a = 2.4 A, 210,240 Ah, 175.2 kg
+#   totals: 3.6 A, 315,360 Ah, 262.8 kg
+# Run: python -m digitalmodel.cathodic_protection.cli design --config <this file>
+zones:
+  - name: zone_a
+    design:
+      area_m2: 120.0
+      current_density_A_m2: 0.05
+      coating_fraction: 0.2
+      design_life_years: 10.0
+      electrochemical_capacity_Ah_kg: 1500.0
+      utilisation: 0.8
+      basis_description: >-
+        Synthetic mean demand over the design life; all inputs are assumed
+        for arithmetic demonstration only. No environmental or material basis
+        is claimed. Preliminary screening requires further engineering checks.
+      units:
+        area_m2: m2
+        current_density_A_m2: A/m2
+        coating_fraction: "1"
+        design_life_years: year
+        electrochemical_capacity_Ah_kg: Ah/kg
+        utilisation: "1"
+  - name: zone_b
+    design:
+      area_m2: 240.0
+      current_density_A_m2: 0.05
+      coating_fraction: 0.2
+      design_life_years: 10.0
+      electrochemical_capacity_Ah_kg: 1500.0
+      utilisation: 0.8
+      basis_description: >-
+        Synthetic mean demand over the design life; all inputs are assumed
+        for arithmetic demonstration only. No environmental or material basis
+        is claimed. Preliminary screening requires further engineering checks.
+      units:
+        area_m2: m2
+        current_density_A_m2: A/m2
+        coating_fraction: "1"
+        design_life_years: year
+        electrochemical_capacity_Ah_kg: Ah/kg
+        utilisation: "1"

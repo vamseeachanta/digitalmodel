@@ -562,7 +562,7 @@ repos:
     hooks:
       - id: validate-orcaflex-input
         name: Validate OrcaFlex Modular Input Files
-        entry: python -m digitalmodel.orcaflex.modular_input_validation
+        entry: python -m digitalmodel.solvers.orcaflex.modular_input_validation.cli
         language: python
         files: '\.(yml|yaml)$'
         pass_filenames: true
@@ -597,7 +597,7 @@ jobs:
 
       - name: Run validation
         run: |
-          python -m digitalmodel.orcaflex.modular_input_validation \
+          python -m digitalmodel.solvers.orcaflex.modular_input_validation.cli \
             --report-all \
             --output-dir validation_results/ \
             specs/modules/orcaflex/modular-input-file/output/*.yml
@@ -788,7 +788,7 @@ This validation framework provides:
 ---
 
 **Reference Implementation:**
-`src/digitalmodel/modules/orcaflex/modular_input_validation/` (CALM Buoy)
+`src/digitalmodel/solvers/orcaflex/modular_input_validation/` (CALM Buoy)
 
 **Specification:**
 `specs/modules/orcaflex/modular-input-file/ENHANCED_VALIDATION_SPEC.md`

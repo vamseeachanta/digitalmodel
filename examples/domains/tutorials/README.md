@@ -226,11 +226,8 @@ All tutorials include:
 
 - [Tutorial 1 - Getting Started](01_getting_started.ipynb)
 - [Tutorial 2 - Catenary Deep Dive](02_catenary_deep_dive.ipynb)
-- [Tutorial 3 - Wave Spectra](03_wave_spectra.ipynb)
-- [Tutorial 4 - Mooring Design](04_mooring_design.ipynb)
-- [Tutorial 5 - Environmental Loading](05_environmental_loading.ipynb)
-- [Tutorial 6 - FPSO Analysis](06_fpso_complete_analysis.ipynb)
-- [Tutorial 7 - Advanced Optimization](07_advanced_optimization.ipynb)
+
+Tutorials 3 to 7 (wave spectra, mooring design, environmental loading, FPSO analysis, optimization) are planned; no notebook exists yet.
 
 ## 📝 Practice Exercises
 

@@ -43,6 +43,8 @@ config-driven path remains at
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
+from numbers import Real
 
 # RSF at/below which the Level-2 closed-form re-rating is no longer applicable;
 # the component is in repair/replace territory and needs a Level-3 / engineering
@@ -100,6 +102,11 @@ def should_escalate_to_level3(
       treatment cannot represent.
     * **Level 2 fails** — ``rsf < rsf_a`` with no viable re-rate (the Level-2
       assessment itself does not pass).
+    * **Strength not established** — ``rsf`` or ``rsf_a`` is missing or not
+      finite (``rsf_a`` must also be positive), the Level 2 verdict is present
+      but not ``ACCEPT``, the Level 1 verdict is present but neither
+      ``ACCEPT`` nor ``FAIL_LEVEL_1``, or either result carries a raised
+      ``applicability`` record (#3279 A21).
 
     Args:
         level1_result: dict from the Level 1 screener (uses ``verdict`` if
@@ -117,12 +124,28 @@ def should_escalate_to_level3(
         ``reasons`` is a list of human-readable trigger strings (empty when not
         triggered).
     """
-    rsf = float(level2_result.get("rsf", 0.0))
-    rsf_a = float(level2_result.get("rsf_a", 0.0))
+    floor = _finite(rsf_floor)
+    if floor is None or floor < 0.0:
+        raise ValueError(f"rsf_floor must be finite and nonnegative; got {rsf_floor!r}")
+    rsf = _finite(level2_result.get("rsf"))
+    rsf_a = _finite(level2_result.get("rsf_a"))
+    if rsf_a is not None and rsf_a <= 0.0:
+        rsf_a = None
 
     reasons: list = []
 
-    if rsf < float(rsf_floor):
+    if rsf is None:
+        reasons.append(
+            f"RSF={level2_result.get('rsf')!r} is missing or not finite — Level 2 "
+            "strength is not established; a Level 3 / detailed assessment is required."
+        )
+    if rsf_a is None:
+        reasons.append(
+            f"RSFa={level2_result.get('rsf_a')!r} is missing, not finite or not "
+            "positive — the Level 2 acceptance criterion is not established."
+        )
+
+    if rsf is not None and rsf < floor:
         reasons.append(
             f"RSF={rsf:.3f} is below the Level-2 re-rating floor of "
             f"{float(rsf_floor):.2f} — the closed-form re-rating no longer "
@@ -154,14 +177,55 @@ def should_escalate_to_level3(
     # Level 2 itself fails with no viable re-rate. Only meaningful when an RSFa
     # is supplied (rsf_a > 0); guard against a still-passing case that already
     # tripped the floor above.
-    if rsf_a > 0.0 and rsf < rsf_a:
+    numeric_fail = rsf is not None and rsf_a is not None and rsf < rsf_a
+    if numeric_fail:
         reasons.append(
             f"Level 2 fails: RSF={rsf:.3f} is below RSFa={rsf_a:.2f} with no "
             "viable re-rate — a Level 3 assessment is required to qualify "
             "continued service."
         )
 
+    l2_verdict = level2_result.get("verdict")
+    if l2_verdict is not None and l2_verdict != "ACCEPT" and not numeric_fail:
+        reasons.append(
+            f"Level 2 verdict is {l2_verdict!r}, not ACCEPT — the closed-form "
+            "result does not qualify continued service."
+        )
+    l1_verdict = level1_result.get("verdict")
+    if l1_verdict is not None and l1_verdict not in ("ACCEPT", "FAIL_LEVEL_1"):
+        reasons.append(
+            f"Level 1 verdict {l1_verdict!r} is not a recognised screening "
+            "outcome — the screening basis is not established."
+        )
+    for label, result in (("Level 1", level1_result), ("Level 2", level2_result)):
+        flags = _raised_flags(result.get("applicability"))
+        if flags:
+            reasons.append(
+                f"{label} applicability flag(s) raised [{', '.join(flags)}] — the "
+                "closed-form method is outside its qualified range."
+            )
+
     return bool(len(reasons) > 0), reasons
+
+
+def _finite(value) -> float | None:
+    """A finite float, or ``None`` for a missing, nonnumeric or non-finite value."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return None
+    value = float(value)
+    return value if math.isfinite(value) else None
+
+
+def _raised_flags(record) -> list:
+    """Flags of a raised Applicability object or ``{ok, flags}`` mapping."""
+    if record is None:
+        return []
+    ok = record.get("ok", True) if isinstance(record, dict) else getattr(record, "ok", True)
+    flags = (record.get("flags", []) if isinstance(record, dict)
+             else getattr(record, "flags", []))
+    if ok and not flags:
+        return []
+    return [str(f) for f in flags] or ["applicability.not_ok"]
 
 
 def escalate_to_level3(
@@ -200,8 +264,10 @@ def escalate_to_level3(
     Returns:
         A fully-populated :class:`Level3Handoff`.
     """
-    rsf = float(level2_result.get("rsf", 0.0))
-    rsf_a = float(level2_result.get("rsf_a", 0.0))
+    rsf = _finite(level2_result.get("rsf"))
+    rsf_a = _finite(level2_result.get("rsf_a"))
+    if rsf_a is not None and rsf_a <= 0.0:
+        rsf_a = None
 
     triggered, triggers = should_escalate_to_level3(
         level1_result,
@@ -212,7 +278,9 @@ def escalate_to_level3(
         rsf_floor=rsf_floor,
     )
 
-    severe_metal_loss = (rsf < float(rsf_floor)) or (rsf_a > 0.0 and rsf < rsf_a)
+    # Unknown strength is treated like severe loss for the analysis plan.
+    severe_metal_loss = (rsf is None or rsf_a is None or rsf < float(rsf_floor)
+                         or rsf < rsf_a)
 
     # --- Recommended analyses, selected from the active triggers -------------
     recommended_analysis: list = []

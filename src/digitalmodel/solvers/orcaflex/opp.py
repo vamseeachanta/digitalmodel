@@ -101,11 +101,11 @@ def process_single_file(args: Tuple[str, int, dict]) -> Dict:
         # Process linked statistics
         if cfg["orcaflex"]["postprocess"].get("linked_statistics", {}).get("flag", False):
             result['linked_statistics'] = opp_ls.get_linked_statistics(
-                cfg, model, file_name
+                cfg, model_dict, file_name
             )
             
         # Process time series
-        if cfg["orcaflex"]["postprocess"]["time_series"]["flag"]:
+        if cfg["orcaflex"]["postprocess"].get("time_series", {}).get("flag", False):
             if "time_series_settings" in cfg and cfg["time_series_settings"].get("data"):
                 opp_ts.get_time_series_data(cfg, model_dict, file_name)
                 
@@ -390,13 +390,13 @@ class OrcaFlexPostProcess:
         with ProcessPoolExecutor(max_workers=num_workers) as executor:
             # Submit all tasks
             future_to_file = {
-                executor.submit(process_single_file, args): args[0] 
+                executor.submit(process_single_file, args): args[:2]
                 for args in file_args
             }
             
             # Collect results with progress tracking
             for future in as_completed(future_to_file):
-                file_name = future_to_file[future]
+                file_name, file_index = future_to_file[future]
                 output_controller.file_started(file_name)
                 try:
                     result = future.result()
@@ -412,7 +412,7 @@ class OrcaFlexPostProcess:
                     self._handle_process_error(file_name, e, cfg)
                     results.append({
                         'file_name': file_name,
-                        'file_index': file_args[0][1],
+                        'file_index': file_index,
                         'error': str(e)
                     })
         

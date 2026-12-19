@@ -11,6 +11,8 @@
 | Quality manager role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package validates cable, umbilical and rigid-pipeline cross-section definitions, loads and dumps fixtures, and renders deterministic Markdown, HTML and SVG reports. [src/digitalmodel/subsea/cross_sections/__init__.py:L1-L42]
@@ -174,7 +176,7 @@ rg -n 'read_text|write_text|encoding|newline' src/digitalmodel/subsea/cross_sect
 No explicit external-text int()/float() conversion, empty-result cache write, epoch fallback or percentage default was found by the recorded sweep and full-file read; numeric text coercion is delegated to Pydantic and file parsers. This does not establish locale-independent I/O or byte-stable report files; S44/S45 record those implicit text behaviours. [src/digitalmodel/subsea/cross_sections/schema.py:L51-L72] [src/digitalmodel/subsea/cross_sections/io.py:L14-L28]
 
 Additional pitfalls: the report text describes #2516 as deferred flexible-pipe mechanics, and fixture provenance describes #2514 as representative assumptions; those issue bodies currently concern other generator defects, so these links are not reliable engineering evidence, issue pending (6). No detection check exists. Current issue bodies: digitalmodel, #2516, “docs(orcaflex): resolve generator standards citation metadata”, and #2514, “feat(orcaflex): validate starting shapes against their line geometry”, inspected 2026-11-07. [src/digitalmodel/subsea/cross_sections/reporting.py:L111-L119] [src/digitalmodel/subsea/cross_sections/reporting.py:L165-L171] [src/digitalmodel/subsea/cross_sections/fixtures/66kv_inter_array_cable.yml:L16-L19]
-The issues found through module-name searches are catalogue and audit leads, not proof of an incident in this package; #1792 covers source cataloguing, #1793 covers flexible-pipe follow-up, and #1817 covers the wider audit. The documented arithmetic examples explicitly describe their limited contribution to #1817. [docs/examples/radial-layer-area-and-mass.md:L36-L40]
+The issues found through module-name searches are catalogue and audit leads, not proof of an incident in this package; #1792 covers source cataloguing, #1793 covers flexible-pipe follow-up (closed as completed 2026-11-16; this package's calculations still exclude unbonded flexible pipes [src/digitalmodel/subsea/cross_sections/calculations.py:L4-L8] (main 205ab782a), and flexible-pipe layer builders live in subsea/flexible_pipes [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L1-L15] (main 205ab782a)), and #1817 covers the wider audit. The documented arithmetic examples explicitly describe their limited contribution to #1817. [docs/examples/radial-layer-area-and-mass.md:L36-L40]
 
 ## 7. Lessons log
 
@@ -261,7 +263,7 @@ Every row below is assigned to the engineering calculations maintainers; draft r
 | O6 historical issue references | Source text uses links that do not substantiate their descriptions; do not use them as method authority. [src/digitalmodel/subsea/cross_sections/reporting.py:L111-L119] [src/digitalmodel/subsea/cross_sections/fixtures/66kv_inter_array_cable.yml:L16-L19] | issue pending (6) |
 | O7 QA evidence and branch coverage | G5 signature/fingerprint record, missing-data formatting, exception paths, non-UTF-8 fixture I/O (S44), JSON round-trip, file newline translation (S45) and log linkage remain unimplemented or untested; section 6 marks the individual detection gaps. [src/digitalmodel/subsea/cross_sections/reporting.py:L24-L35] [tests/subsea/cross_sections/test_fixtures.py:L88-L94] | issue pending (7) |
 | O8 source basis | UNVERIFIED source-content and standards bibliographic locator statement in section 3; do not qualify representative fixtures as independently validated. [src/digitalmodel/subsea/cross_sections/fixtures/concrete_coated_pipeline.yml:L18-L21] [tests/subsea/cross_sections/test_fixtures.py:L76-L85] | #1792 |
-| O9 wider mechanics / audit | Closed-form examples establish this elementary scope only; broader flexible-pipe mechanics and wider coverage remain separate. [src/digitalmodel/subsea/cross_sections/calculations.py:L108-L110] [docs/examples/radial-layer-area-and-mass.md:L36-L40] | #1793; #1817 |
+| O9 wider mechanics / audit | Closed-form examples establish this elementary scope only; broader flexible-pipe mechanics and wider coverage remain separate. [src/digitalmodel/subsea/cross_sections/calculations.py:L108-L110] [docs/examples/radial-layer-area-and-mass.md:L36-L40] | #1793 (closed 2026-11-16; unbonded flexible pipes still excluded here); #1817 |
 
 Windows test portability is also open under O7, issue pending (7): test_calculations.py reads the UTF-8 worked example with implicit locale encoding, and test_reporting.py replaces the child environment with only PYTHONPATH, omitting SYSTEMROOT. The second-provider review reports 90 passed / 6 failed on Windows with cp1252 and UTF-8 mode off, or 93 passed / 3 failed with UTF-8 mode on; these runs were not repeated here. They concern test portability and do not establish a CLI defect with a complete environment. [tests/subsea/cross_sections/test_calculations.py:L135-L139] [tests/subsea/cross_sections/test_reporting.py:L90-L140]
 

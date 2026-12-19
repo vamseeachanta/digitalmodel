@@ -1,15 +1,23 @@
 # Standard library imports
+import copy
 import logging
 import os
 from pathlib import Path
 
 # Third party imports
+import numpy as np
 import pandas as pd
 
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
 from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesComponentsAdapter as TimeSeriesComponents
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
+from digitalmodel.solvers.orcaflex.rainflow_bins import (
+    rainflow_bin_edges,
+    rainflow_bin_starts,
+    rainflow_histogram,
+    rainflow_settings,
+)
 
 # #3838: routed through the facade instead of `import OrcFxAPI`, so the binding
 # is not loaded before a version can be selected.
@@ -47,19 +55,17 @@ class OPPTimeSeries:
             self.post_process_RAOs(model, FileObjectName)
 
     def get_time_series_data(self, cfg, model_dict, file_name):
-        model = model_dict["model"]
         time_series_cfg_output = {"groups": []}
 
         ts_groups = cfg["time_series_settings"]["groups"]
         for ts_group in ts_groups:
             group_label = ts_group["Label"]
             df = pd.DataFrame()
-            for ts_cfg in ts_group["Columns"]:
-                if ts_cfg["SimulationPeriod"][1] is None:
-                    ts_cfg["SimulationPeriod"][1] = model_dict["stop_time"]
-                    logging.debug(
-                        f"SimulationPeriod[1] set to {model_dict['stop_time']}"
-                    )
+            failed_labels = []
+            for column_cfg in ts_group["Columns"]:
+                # Work on a copy: the configuration is shared by all files, and
+                # an open end time must resolve to each file's own stop time.
+                ts_cfg = copy.deepcopy(column_cfg)
                 if ts_cfg["SimulationPeriod"][1] is None:
                     ts_cfg["SimulationPeriod"][1] = model_dict["stop_time"]
                     logging.debug(
@@ -73,13 +79,15 @@ class OPPTimeSeries:
                     if "time" not in list(df.columns):
                         df["time"] = times
                     df[ts_label] = time_series
-                except:
+                except Exception as exc:
                     logging.error(
-                        f"Error getting time series data for {ts_label} in group {group_label}"
+                        f"Error getting time series data for {ts_label} in group {group_label}: {exc}"
                     )
-                    df["time"] = []
-                    df[ts_label] = []
-                    continue
+                    failed_labels.append(ts_label)
+            if "time" not in df.columns:
+                df["time"] = []
+            for ts_label in failed_labels:
+                df[ts_label] = np.nan
             # Save by filename
             file_name_stem = Path(file_name).stem
             output_file_name = os.path.join(
@@ -100,8 +108,7 @@ class OPPTimeSeries:
         cfg_output = {"time_series": time_series_cfg_output, "file_name": file_name}
         if "time_series" not in cfg[basename]:
             cfg[basename]["time_series"] = []
-        else:
-            cfg[basename]["time_series"].append(cfg_output)
+        cfg[basename]["time_series"].append(cfg_output)
 
     def get_time_series_from_orcaflex_run(self, model_dict, cfg_time_series):
         """Gets time series data from an OrcaFlex run
@@ -294,11 +301,9 @@ class OPPTimeSeries:
         return cfg_time_series_array
 
     def prepare_histogram_bins_for_output(self):
-        rain_flow_settings = self.cfg["default"]["Analysis"]["rain_flow"]
-        start_range = rain_flow_settings["range"][0]
-        end_range = rain_flow_settings["range"][1]
-        no_of_bins = rain_flow_settings["bins"]
-        bins = list(np.linspace(start_range, end_range, no_of_bins + 1))
+        rain_flow_settings = rainflow_settings(self.cfg)
+        bins = list(rainflow_bin_edges(rain_flow_settings))
+        no_of_bins = len(bins) - 1
         self.detailed_histograms_array = []
         no_of_files = len(self.simulation_filenames)
         for time_series_index in range(0, len(self.cfg.time_series)):
@@ -363,13 +368,8 @@ class OPPTimeSeries:
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        bins = list(
-            range(
-                self.cfg["default"]["rain_flow"]["range"][0],
-                self.cfg["default"]["rain_flow"]["range"][1],
-                self.cfg["default"]["rain_flow"]["bins"],
-            )
-        )
+        # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
+        bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=["bins"])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
@@ -460,15 +460,7 @@ class OPPTimeSeries:
         rain_flow_half_cycles = OrcFXAPIObject.RainflowHalfCycles(
             VariableName, TimePeriod, objectExtra=objectExtra
         )
-        bins = self.cfg["default"]["Analysis"]["rain_flow"]["bins"]
-        rainflow_range = self.cfg["default"]["Analysis"]["rain_flow"]["range"]
-        histogram_object = np.histogram(
-            rain_flow_half_cycles,
-            bins=bins,
-            range=(rainflow_range[0], rainflow_range[1]),
-        )
-
-        return histogram_object[0]
+        return rainflow_histogram(rain_flow_half_cycles, rainflow_settings(self.cfg))
 
     def get_detailed_histogram_df_columns(
         self, rain_flow_settings, AddSummaryColumnsArray

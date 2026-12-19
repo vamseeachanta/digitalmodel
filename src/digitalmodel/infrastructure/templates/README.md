@@ -225,8 +225,8 @@ To contribute new templates or improvements:
 For help with templates:
 
 1. **Check the validation report** for specific error guidance
-2. **Review example files** in `examples/input_files/`
-3. **Consult the Template Guide** at `docs/TEMPLATE_GUIDE.md`
+2. **Review example files** in `examples/domains/input_files/`
+3. **Consult the Template Guide** at `docs/domains/project-docs/TEMPLATE_GUIDE.md`
 4. **Ask the community** via GitHub discussions
 5. **Report issues** through GitHub issues
 

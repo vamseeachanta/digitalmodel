@@ -548,7 +548,8 @@ class CampaignGenerator:
         Args:
             output_dir: Root directory for all generated run directories.
             force: If True, overwrite existing run directories.
-            resume: If True, skip runs where the sentinel file already exists.
+            resume: If True, skip runs where the sentinel file already exists
+                and regenerate directories that lack it.
             spec_only: If True, emit per-run spec.yml only (no master.yml /
                 includes/), plus a top-level manifest.yml mapping run name to
                 combo parameters.
@@ -581,31 +582,46 @@ class CampaignGenerator:
         run_dirs: list[Path] = []
         errors: list[str] = []
         skipped = 0
+        names: set[str] = set()
         manifest_runs: list[dict] = []
         sentinel = "spec.yml" if spec_only else "master.yml"
 
         for i, combo in enumerate(combos):
             if i >= limit:
                 break
-            spec = self.spec.base.model_copy(deep=True)
-            spec = _apply_overrides(spec, combo, self.spec.campaign)
-            naming_combo = _resolve_combo_for_naming(combo, self.spec.campaign.sweeps)
-            name = self.spec.output_naming.format(
-                base_name=spec.metadata.name, **naming_combo
-            )
-            run_dir = output_dir / name
+            label = f"combination {i + 1} {combo}"
+            try:
+                spec = self.spec.base.model_copy(deep=True)
+                spec = _apply_overrides(spec, combo, self.spec.campaign)
+                naming_combo = _resolve_combo_for_naming(combo, self.spec.campaign.sweeps)
+                name = self.spec.output_naming.format(
+                    base_name=spec.metadata.name, **naming_combo
+                )
+                if name in names:
+                    raise ValueError(
+                        f"run name '{name}' is already used by another combination; "
+                        "output_naming must tell every combination apart"
+                    )
+                names.add(name)
+                label = f"run '{name}'"
+                run_dir = output_dir / name
 
-            if run_dir.exists():
-                if resume and (run_dir / sentinel).exists():
+                if run_dir.exists() and not force:
+                    # resume regenerates a directory left incomplete, that is
+                    # without its sentinel file
+                    if not resume or (run_dir / sentinel).exists():
+                        logger.warning("Skipping existing directory: %s", name)
+                        skipped += 1
+                        continue
+                elif resume and (run_dir / sentinel).exists():
                     logger.info("Skipping (resume): %s", name)
                     skipped += 1
                     continue
-                elif not force:
-                    logger.warning("Skipping existing directory: %s", name)
-                    skipped += 1
-                    continue
 
-            try:
+                if not self.spec.campaign.sweeps:
+                    # Typed axes edit the spec in place, which runs no
+                    # validators; a sweep, applied last, validates the whole spec
+                    ProjectInputSpec.model_validate(dump_authored(spec, mode="json"))
                 if spec_only:
                     run_dir.mkdir(parents=True, exist_ok=True)
                     # mode="json" serialises enums (RollerType, ChainGrade, ...)
@@ -637,7 +653,7 @@ class CampaignGenerator:
                     logger.info("Generated: %s", name)
                 run_dirs.append(run_dir)
             except Exception as exc:
-                msg = f"Failed to generate run '{name}': {exc}"
+                msg = f"Failed to generate {label}: {exc}"
                 logger.error(msg)
                 errors.append(msg)
 
@@ -653,9 +669,12 @@ class CampaignGenerator:
         matrix_summary: dict[str, list] = {}
         if combos:
             for key in combos[0]:
-                matrix_summary[key] = sorted(
-                    set(c[key] for c in combos), key=str
-                )
+                # Sweep values may be lists, which a set cannot hold
+                values: list = []
+                for c in combos:
+                    if c[key] not in values:
+                        values.append(c[key])
+                matrix_summary[key] = sorted(values, key=str)
 
         return CampaignResult(
             run_count=len(run_dirs),

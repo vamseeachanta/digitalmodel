@@ -57,8 +57,17 @@ class Level1YAMLValidator:
             result.status = ValidationStatus.FAIL
             return result
 
+        # An empty or scalar document holds no model
+        if not content or not isinstance(content, (dict, list)):
+            result.syntax_errors.append(
+                f"No OrcaFlex sections found in {file_path.name}: "
+                "the document is empty or is not a mapping"
+            )
+            result.status = ValidationStatus.FAIL
+            return result
+
         # Extract sections
-        if content and isinstance(content, dict):
+        if isinstance(content, dict):
             result.sections = list(content.keys())
 
         # Extract and validate includefiles

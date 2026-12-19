@@ -19,7 +19,7 @@ Successfully created a comprehensive Blender automation module for the digitalmo
 ### ✅ Module Structure Created
 
 ```
-src/blender_automation/
+src/digitalmodel/solvers/blender_automation/
 ├── __init__.py                 # Module exports and version
 ├── README.md                   # Comprehensive documentation
 ├── core/                       # Core Blender operations
@@ -167,7 +167,7 @@ Created 6 test modules with extensive coverage:
 
 ### ✅ Documentation Created
 
-#### 1. Module README (src/blender_automation/README.md)
+#### 1. Module README (src/digitalmodel/solvers/blender_automation/README.md)
 - Comprehensive feature overview
 - Installation instructions
 - Quick start guide
@@ -309,17 +309,17 @@ The module is designed to integrate with marine engineering workflows:
 
 ### Run All Tests
 ```bash
-pytest tests/blender_automation/ -v
+pytest tests/solvers/blender_automation/ -v
 ```
 
 ### Run Specific Test
 ```bash
-pytest tests/blender_automation/test_blender_wrapper.py -v
+pytest tests/solvers/blender_automation/test_blender_wrapper.py -v
 ```
 
 ### Run with Coverage
 ```bash
-pytest --cov=src/blender_automation tests/blender_automation/
+pytest --cov=src/digitalmodel/solvers/blender_automation tests/solvers/blender_automation/
 ```
 
 ## Next Steps

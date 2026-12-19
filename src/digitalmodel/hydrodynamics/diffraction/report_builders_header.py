@@ -10,6 +10,7 @@ Imports from report_data_models ONLY (no circular deps).
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional
 
 import plotly.graph_objects as go
@@ -126,7 +127,7 @@ def _build_header_html(data: DiffractionReportData) -> str:
         nav_html = data.benchmark_html_sections["navigation"]
 
     return f"""\
-<div class="report-header">
+<div class="report-header" id="header">
   <h1>{title}</h1>
   {subtitle_html}
   <div class="meta">
@@ -176,6 +177,23 @@ def _build_toc_html(data: DiffractionReportData) -> str:
   </ul>
 </div>
 """
+
+
+def _drop_dead_toc_entries(sections: List[str]) -> List[str]:
+    """Remove contents entries whose section is not in the rendered report.
+
+    Benchmark sections replace some standard sections and empty sections are
+    omitted, so the entry list alone cannot tell which anchors exist.
+    """
+    anchors = set(re.findall(r'\sid="([^"]+)"', "".join(sections)))
+    return [
+        re.sub(
+            r'<li><a href="#([^"]+)">[^<]*</a></li>',
+            lambda m: m.group(0) if m.group(1) in anchors else "",
+            section,
+        ) if 'id="toc"' in section else section
+        for section in sections
+    ]
 
 
 def _build_executive_summary_html(data: DiffractionReportData) -> str:

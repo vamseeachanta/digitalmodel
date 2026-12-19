@@ -28,6 +28,9 @@ from .wave_spectra import WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
+SPECTRUM_STEP_PER_PEAK = 0.01
+"""Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
+
 
 def compute_response_spectrum(
     rao_amplitudes: np.ndarray,
@@ -39,6 +42,7 @@ def compute_response_spectrum(
 
     Args:
         rao_amplitudes: RAO amplitude array (dimensionless or m/m, deg/m).
+            Complex transfer values are accepted; their magnitude is used.
         wave_spectrum: Wave spectral density array (m^2*s).
 
     Returns:
@@ -52,7 +56,7 @@ def compute_response_spectrum(
             f"RAO and wave spectrum arrays must have same length "
             f"(got {len(rao_amplitudes)} and {len(wave_spectrum)})"
         )
-    return rao_amplitudes ** 2 * wave_spectrum
+    return np.abs(rao_amplitudes) ** 2 * wave_spectrum
 
 
 def spectral_moments(
@@ -142,7 +146,11 @@ def operability_analysis(
     and checks against the criteria.
 
     Args:
-        rao_freqs: Frequency array for the RAO (rad/s).
+        rao_freqs: Strictly increasing frequency array for the RAO (rad/s).
+            Spacing may be nonuniform: the wave spectrum is built on a uniform
+            grid over the same band, fine enough for the spectral peak, and the response is integrated on the
+            union of that grid and the RAO frequencies, with the RAO and the
+            spectrum linearly interpolated by frequency.
         rao_amplitudes: RAO amplitude array at those frequencies.
         scatter_diagram: List of dicts, each with keys:
             - ``hs``: significant wave height (m)
@@ -159,7 +167,9 @@ def operability_analysis(
             - ``sea_state_results``: per-sea-state breakdown
 
     Raises:
-        ValueError: If any probability is negative.
+        ValueError: If any probability is negative, or if the RAO frequencies
+            are not strictly increasing, do not match the amplitudes, or
+            contain masked or nonfinite samples.
     """
     # Validate probabilities
     for entry in scatter_diagram:
@@ -168,6 +178,17 @@ def operability_analysis(
                 f"Scatter diagram probability must be non-negative, "
                 f"got {entry['probability']}"
             )
+
+    if np.ma.is_masked(rao_freqs) or np.ma.is_masked(rao_amplitudes):
+        raise ValueError("RAO frequencies and amplitudes must not contain masked samples")
+    rao_freqs = np.asarray(rao_freqs, dtype=float)
+    rao_amplitudes = np.asarray(rao_amplitudes)
+    if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
+        raise ValueError("RAO frequencies and amplitudes must be 1-D and equal length")
+    if not np.all(np.isfinite(rao_freqs)) or not np.all(np.isfinite(rao_amplitudes)):
+        raise ValueError("RAO frequencies and amplitudes must be finite")
+    if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
+        raise ValueError("RAO frequencies must be strictly increasing")
 
     ws = WaveSpectra()
     criterion_value = next(iter(criteria.values()))
@@ -185,7 +206,10 @@ def operability_analysis(
         # Generate wave spectrum on the RAO frequency grid
         freq_min = float(rao_freqs[0])
         freq_max = float(rao_freqs[-1])
-        n_points = len(rao_freqs)
+        # The sea state sets the resolution: a step of at most 1% of the peak
+        # frequency resolves the spectrum whatever the number of RAO samples.
+        step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
+        n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
 
         if spectrum_type == "jonswap":
             omega, S_wave = ws.jonswap(
@@ -205,10 +229,23 @@ def operability_analysis(
         else:
             raise ValueError(f"Unknown spectrum type: {spectrum_type}")
 
-        # Response spectrum and m0
-        S_resp = compute_response_spectrum(rao_amplitudes, S_wave)
-        moments = spectral_moments(omega, S_resp, orders=[0])
-        m0 = moments[0]
+        # The spectrum grid is uniform over the RAO band; the RAO may be
+        # nonuniform. Integrate on the union of both grids so every supplied
+        # RAO node is kept, with both factors of |H(w)|^2 * S(w) linearly
+        # interpolated to the same w.
+        grid = np.union1d(omega, rao_freqs)
+        rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
+        S_on_grid = np.interp(grid, omega, S_wave)
+        rao_mid = (rao_on_grid[:-1] + rao_on_grid[1:]) / 2.0
+        S_mid = (S_on_grid[:-1] + S_on_grid[1:]) / 2.0
+
+        # |H(w)|^2 * S(w) is cubic between nodes, so Simpson's rule on each
+        # interval integrates it exactly. The trapezoid rule overestimates m0
+        # for a narrow resonance.
+        S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
+        S_resp_mid = compute_response_spectrum(rao_mid, S_mid)
+        m0 = float(np.sum(
+            np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
         is_operable = sig_amp <= criterion_value

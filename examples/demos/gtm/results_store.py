@@ -95,6 +95,10 @@ _CASE_COLUMNS: List[tuple[str, str]] = [
     ("status", "TEXT"),
     ("max_allowable_span_m", "REAL"),
     ("m_eff_kg_per_m", "REAL"),
+    # --- resolved inputs and the meaning of max_allowable_span_m ---
+    ("c_n", "REAL"),
+    ("od_exposed_m", "REAL"),
+    ("max_allowable_span_status", "TEXT"),
 ]
 
 _CASE_COL_NAMES = [name for name, _ in _CASE_COLUMNS]
@@ -155,6 +159,14 @@ def _e_over_d_token(value: Any) -> str:
             "decimal value and the mid-water gap must be the float inf."
         )
     return str(f)
+
+
+def _real(value: Any) -> float | None:
+    """REAL cell: None for a missing value (no onset span), else float."""
+    if value is None or value == "":
+        return None
+    number = float(value)
+    return None if math.isnan(number) else number
 
 
 def _json_safe(obj: Any) -> Any:
@@ -264,7 +276,7 @@ def _typed_case_row(run_id: str, raw: Dict[str, Any]) -> tuple:
         if name in _INT_COLS:
             values.append(int(v))
         elif name in _REAL_COLS:
-            values.append(float(v))
+            values.append(_real(v))
         else:  # TEXT
             values.append(str(v))
     return tuple(values)
@@ -332,7 +344,7 @@ def _write_cases_csv(path: Path, run_id: str, df: "pd.DataFrame") -> None:
                 elif name in _INT_COLS:
                     out.append(int(raw[name]))
                 elif name in _REAL_COLS:
-                    out.append(float(raw[name]))
+                    out.append(_real(raw[name]))  # None is written as an empty cell
                 else:
                     out.append(str(raw[name]))
             writer.writerow(out)

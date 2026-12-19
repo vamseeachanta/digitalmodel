@@ -16,7 +16,11 @@ References:
 import numpy as np
 import pandas as pd
 from typing import Tuple, List, Optional, Dict, Any
-from digitalmodel.structural.rainflow_cycles import RainflowCycle, count_reversals
+from digitalmodel.structural.rainflow_cycles import (
+    RainflowCycle,
+    count_reversals,
+    extract_reversals,
+)
 import logging
 
 logger = logging.getLogger(__name__)
@@ -56,17 +60,20 @@ class RainflowCounter:
         logger.debug(f"Extracted {len(reversals)} reversal points")
         
         # Perform rainflow counting
-        self.cycles = self._rainflow_algorithm(reversals, reversal_indices)
+        # Work on a local list: threads can share one counter, and reading back
+        # self.cycles here could return another thread's cycles.
+        cycles = self._rainflow_algorithm(reversals, reversal_indices)
         if self.gate_value is not None:
-            self.cycles = [
-                cycle for cycle in self.cycles
+            cycles = [
+                cycle for cycle in cycles
                 if cycle.range_value >= self.gate_value
             ]
-            logger.debug(f"After gate filter: {len(self.cycles)} cycles remain")
-        logger.info(f"Identified {len(self.cycles)} cycles")
+            logger.debug(f"After gate filter: {len(cycles)} cycles remain")
+        self.cycles = cycles
+        logger.info(f"Identified {len(cycles)} cycles")
         
         # Convert to range-count format
-        ranges, counts = self._aggregate_cycles(self.cycles)
+        ranges, counts = self._aggregate_cycles(cycles)
         
         return ranges, counts
     
@@ -80,43 +87,8 @@ class RainflowCounter:
         Returns:
             Tuple of (reversal_values, reversal_indices)
         """
-        reversals = []
-        indices = []
-        
-        # Handle empty data
-        if len(data) == 0:
-            return np.array([]), np.array([])
-        
-        # Ensure we start with a reversal point
-        reversals.append(data[0])
-        indices.append(0)
-        
-        # Find local maxima and minima
-        for i in range(1, len(data) - 1):
-            # Check if peak (local maximum)
-            if data[i] > data[i-1] and data[i] > data[i+1]:
-                reversals.append(data[i])
-                indices.append(i)
-            # Check if valley (local minimum)
-            elif data[i] < data[i-1] and data[i] < data[i+1]:
-                reversals.append(data[i])
-                indices.append(i)
-        
-        # Ensure we end with a reversal point
-        if len(data) > 1:
-            reversals.append(data[-1])
-            indices.append(len(data) - 1)
-        
-        # Remove consecutive duplicate values
-        cleaned_reversals = []
-        cleaned_indices = []
-        
-        for i in range(len(reversals)):
-            if i == 0 or abs(reversals[i] - reversals[i-1]) > 1e-10:
-                cleaned_reversals.append(reversals[i])
-                cleaned_indices.append(indices[i])
-        
-        return np.array(cleaned_reversals), np.array(cleaned_indices)
+        reversals, indices = extract_reversals(data)
+        return np.array(reversals), np.array(indices)
     
     def _apply_gate_filter(self, reversals: np.ndarray, 
                           indices: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:

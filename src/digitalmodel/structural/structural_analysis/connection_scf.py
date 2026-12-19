@@ -279,6 +279,7 @@ def assess_connection(
     full_penetration: bool = True,
     ground_flush: bool = False,
     inspected: bool = False,
+    attachment_length_mm: float | None = None,
 ) -> ConnectionSCFResult:
     """Assess a loaded connection: S-N detail class + SCF + hot-spot stress.
 
@@ -300,6 +301,8 @@ def assess_connection(
         ``"cruciform"``, ``"butt"``, ``"fillet"``, ``"tubular"``...).
     transverse_load, full_penetration, ground_flush, inspected : bool
         Weld attributes forwarded to the classifier.
+    attachment_length_mm : float, optional
+        Length of a longitudinal attachment; sets its C203 class (E to G).
     """
     classification = classify_weld_detail(
         WeldDetail(
@@ -309,6 +312,7 @@ def assess_connection(
             full_penetration=full_penetration,
             ground_flush=ground_flush,
             inspected=inspected,
+            attachment_length_mm=attachment_length_mm,
         )
     )
     return ConnectionSCFResult(

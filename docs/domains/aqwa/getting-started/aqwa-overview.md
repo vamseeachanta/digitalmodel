@@ -1,4 +1,4 @@
-ANSYS AQWA Documentaiton link
+ANSYS AQWA documentation link
 <https://ansyshelp.ansys.com/account/secured?returnurl=/Views/Secured/prod_page.html?pn=Aqwa&pid=Aqwa&lang=en>
 
 |  Program | Analysis Type |  Solver  |

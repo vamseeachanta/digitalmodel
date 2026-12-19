@@ -220,7 +220,7 @@ def test_anode_bank_report_preserves_unequal_sides_and_names_both_lengths() -> N
     figures = [b for s in spec.sections for b in s.blocks if isinstance(b, FigureBlock)]
     assert len(figures) == 2
     table = _tables(spec)["Protected length and far-end potential"]
-    assert "F103 Eq. (20) length" in table.columns
+    assert "Isolated-bank protected length" in table.columns
     assert "Fixed-load extension length" in table.columns
     assert len(table.rows) == 2
 
@@ -893,6 +893,41 @@ def test_measured_failure_options_recheck_each_density_based_quantity() -> None:
     for phrase in ["trigger is met", "more positive than -0.800 V", "interval is not evaluated",
                    "wall-thickness", "per-level anode distribution", "remaining life at that reading"]:
         assert phrase in text
+
+
+@pytest.mark.parametrize("stored_zero", [False, True], ids=["absent", "legacy-zero"])
+def test_measured_failure_options_without_connected_loads(stored_zero) -> None:
+    """Published zone sources alone retain density-based verification options."""
+    cfg = _run("published_jacket_84m")
+    structure = cfg["inputs"]["structure"]
+    structure["connected_current_allowances"] = []
+    cfg = run_cathodic_protection(cfg)
+    assert cfg["results"]["input_sources"]
+    assert "connected_current_allowance_A" not in cfg["results"]
+    if stored_zero:
+        cfg["results"]["connected_current_allowance_A"] = 0.0
+
+    tables = _tables(anode_design_report(cfg))
+    design = dict(
+        (row[0], row[1])
+        for row in tables["Increase at design: demand and recheck"].rows
+    )
+    basis = structure["verification_evidence"]["higher_density_basis"]["zones"]
+    for phase in ("initial", "mean", "final"):
+        expected = sum(
+            zone["area_m2"]
+            * basis.get(zone["zone"], zone["effective_current_density_A_m2"])[phase]
+            for zone in structure["zones"]
+        )
+        assert float(design[f"{phase.capitalize()} demand"]) == pytest.approx(
+            expected, abs=0.0005
+        )
+    assert design["Published outputs recheck"] == "PASS"
+    retrofit = dict(
+        (row[0], row[1])
+        for row in tables["Retrofit: lower-zone addition and recheck"].rows
+    )
+    assert retrofit["Published outputs all-check recheck"] == "PASS"
 
 
 def test_option_errors_do_not_stop_verification_report(monkeypatch) -> None:

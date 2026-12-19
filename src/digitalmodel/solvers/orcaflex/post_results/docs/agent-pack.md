@@ -11,6 +11,8 @@
 | Quality manager role | Riser and mooring quality manager |
 | Status | DRAFT; independent review outstanding |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package labels itself legacy OrcaFlex post-results processing. [src/digitalmodel/solvers/orcaflex/post_results/__init__.py:L1-L1]
@@ -125,7 +127,7 @@ rg -n 'int\(|float\(|[Uu]nit|[Cc]ache|[Ff]actor|[Ll]ife|ArcLength|yscale|RowsToR
 
 | ID | Symptom/cause at code revision | Detection and follow-up |
 | --- | --- | --- |
-| S01 | Import failure is reduced to a print; later calls can reach an unbound vendor name. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L3-L6] | no detection check exists; #1631 documents the broader class; issue pending (1) |
+| S01 | Import failure is reduced to a print; later calls can reach an unbound vendor name. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L3-L6] | no detection check exists; #1631 documented the broader class and is now closed, but its plan left this module as follow-on work and the print-and-continue import is still present [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L3-L6] (main 205ab782a); issue pending (1) |
 | S02 | Any summary-list lookup exception creates an empty frame, not just an out-of-range lookup. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L29-L33] | no detection check exists; issue pending (1) |
 | S03 | Range object-selection exceptions silently choose the file object. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L61-L65] | no detection check exists; issue pending (1) |
 | S04 | Any range request exception retries with an unspecified arc range, possibly changing the selected region. [src/digitalmodel/solvers/orcaflex/post_results/postProcess.py:L76-L99] | no detection check exists; issue pending (1) |

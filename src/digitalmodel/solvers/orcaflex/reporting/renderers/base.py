@@ -1,6 +1,8 @@
 """
 Base renderer strategy for OrcaFlex reports.
 """
+import html
+import logging
 from typing import List, Dict, Any, Union
 from ..models import OrcaFlexAnalysisReport
 from ..section_builders import (
@@ -22,6 +24,8 @@ from ..section_builders import (
     _build_summary_html,
     _build_appendices_html
 )
+
+logger = logging.getLogger(__name__)
 
 
 class BaseRenderer:
@@ -86,6 +90,7 @@ class BaseRenderer:
                     sections_html.append(wrap_section(anchor, title, "", empty=True))
                 # Conditional sections remain absent when builder returns ""
             except Exception as e:
-                sections_html.append(f'<section id="{anchor}"><div class="section-card badge-fail">Error rendering section {anchor}: {e}</div></section>')
+                logger.exception("Could not render report section %s", anchor)
+                sections_html.append(f'<section id="{anchor}"><div class="section-card badge-fail">Error rendering section {anchor}: {html.escape(str(e))}</div></section>')
         
         return header_html + '<div class="container">' + "".join(sections_html) + '</div>'

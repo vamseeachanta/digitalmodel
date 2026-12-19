@@ -110,8 +110,12 @@ class FPSOMooringWorkflow:
 
     def _output(self, loads, summary: dict, results: list) -> dict:
         return _json_safe({
+            "analysis_type": "prescribed_offset",
+            # The lines are checked at a prescribed offset, so the resultant is unbalanced.
+            "environmental_residual_kN": loads.total_force,
+            "environmental_load_basis": "vector resultant of wave, current and wind loads",
             "environmental_loads": asdict(loads),
-            "summary": summary,
+            "summary": {**summary, "status_basis": "prescribed-offset line check"},
             "line_results": [asdict(result) for result in results],
         })
 
@@ -151,5 +155,7 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, tuple):
         return [_json_safe(item) for item in value]
     if isinstance(value, np.generic):
-        return value.item()
+        value = value.item()
+    if isinstance(value, float) and not np.isfinite(value):
+        return None  # JSON has no NaN; a zero resultant has no bearing
     return value

@@ -22,6 +22,9 @@ mooring:
   chain_diameter: 120.0
   chain_grade: R4
   chain_link_type: Studless
+  # Public chain table has no records: use the formula chain as an explicit
+  # empirical screening input (certification not specified; #4278 item 21).
+  chain_source: empirical_screening
   water_depth: 1500.0
   line_length: 2000.0
   pretension: 1500000.0

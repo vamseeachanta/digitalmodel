@@ -10,7 +10,7 @@
 #   BD-2: span_lengths_m items are bare INTEGERS (not floats) — preserved through to output.
 #   BD-3: the jumper mid-water gap is `.inf` exactly (YAML float infinity), NOT bare `inf`.
 #   BD-5: boundary_condition is an engineering LABEL ("pinned"); the loader maps it to the
-#         coefficient (pinned -> C_N_PINNED == 3.5596) imported from the demo module — the
+#         coefficient (pinned -> C_N_PINNED == pi^2) imported from the demo module — the
 #         coefficient is never hardcoded here.
 
 meta:

@@ -232,7 +232,8 @@ public data columns, so the leak surface is unchanged.
 a Hetényi beam-on-elastic-foundation loaded by the riser lower-flex-joint shear
 `H` (added to `RiserResponse.shear_lower_n = T·X/L + w·L/2`) acting over the
 BOP/LMRP **stand-off** arm: the applied end moment `M0 = H·h_stack` dominates the
-soil-reaction peak, so the wellhead moment peaks at the mudline. The envelope
+soil-reaction peak. Both act in the same sense, so the moment peaks a short way
+below the mudline, at `tan(βx) = 1/(1 + 2β·h_stack)`, above `M0`. The envelope
 gains a `wh_moment` limit (`M_conductor / conductor_moment_capacity`) and refines
 the flex-joint limit to the governing `min(operating-limit, hardware-rating)`.
 Two rated-capacity columns (`conductor_moment_capacity_kn_m`,

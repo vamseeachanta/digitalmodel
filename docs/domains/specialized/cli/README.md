@@ -1,17 +1,6 @@
 # cli
 
-> Part of `digitalmodel.specialized`
+> `digitalmodel.specialized.cli`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.specialized.cli import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/specialized/cli](../../../../src/digitalmodel/specialized/cli/)
+- Tests: [tests/specialized/cli](../../../../tests/specialized/cli/)

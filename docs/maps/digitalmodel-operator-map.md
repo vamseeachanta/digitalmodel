@@ -26,6 +26,22 @@ native load/run proof, numerical qualification and engineering approval separate
 Resolve issues using their full repository-qualified URL; solver code remains here,
 licensed execution transport outside this repo, and cross-repository deployment in workspace-hub.
 
+### Generic turret-moored FPSO readiness
+
+**Ready for forward YAML generation on C03** ([#1788](https://github.com/vamseeachanta/digitalmodel/issues/1788)).
+The [regression](../../tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py)
+builds [spec.yml](../domains/orcaflex/library/model_library/c03_turret_moored_fpso/spec.yml),
+follows `master.yml` into a single native YAML file and checks all 13 sections
+against the monolithic export. The [semantic diff](../domains/orcaflex/library/model_library/c03_turret_moored_fpso/semantic_diff.yml)
+allows five saved view omissions (C1), 37 exact integer-to-float conversions (C2)
+and one dormant constant-wind field (C3). Reference failures, validation errors
+and any further differences block readiness. This evidence covers the C03 inputs
+only. Native loading, statics, dynamics and reverse extraction remain outside the proof.
+
+```sh
+PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py
+```
+
 ## Source / Tests / Docs Routing
 
 | Module | Source | Tests | Docs | Issue routing | Key dependencies |
@@ -48,11 +64,13 @@ licensed execution transport outside this repo, and cross-repository deployment 
 | `hydrodynamics` | `src/digitalmodel/hydrodynamics/` | `tests/hydrodynamics/` | `docs/domains/hydrodynamics/` | Wave spectra, RAOs, [paired AQWA and OrcaWave diffraction inputs](../domains/diffraction/README.md#paired-benchmark-inputs), hull library, solver bridges | NumPy, SciPy, OrcaWave/AQWA context |
 | `infrastructure` | `src/digitalmodel/infrastructure/` | `tests/infrastructure/` | `docs/domains/infrastructure/` | Base configs, services, validators, transformations | YAML configs, shared services |
 | `marine_ops` | `src/digitalmodel/marine_ops/` | `tests/marine_ops/` | `docs/domains/marine_ops/` | Marine operations, RAO readers, installation and operational analysis. [Vessel point accelerations](../../src/digitalmodel/marine_ops/installation/motion_accelerations.py) from ABS design cases, harmonic motions or complex RAOs with JONSWAP/PM | metocean and vessel data |
+| `marine_operations` | `src/digitalmodel/marine_operations/` | `tests/marine_ops/marine_engineering/test_towing.py` | `src/digitalmodel/marine_operations/towing/README.md` | Single-tug towing: bollard pull, drift force, towline analysis, dynamics and design checks | vessel and metocean data |
 | `floating_wind` | `src/digitalmodel/floating_wind/` | `tests/floating_wind/` | `docs/domains/README.md` | Floating-wind global sizing & concept screening (semi/spar/TLP/barge); `floating_wind_sizing` workflow | hydrostatics, parametric sweeps, OrcaWave/OrcaFlex (solver tier) |
+| `wind_energy` | `src/digitalmodel/wind_energy/` | `tests/wind_energy/` | `docs/domains/wind/bottom-up-farm-workflow.md` | Bottom-up wind farm workflow from shared physics layers: wind profile, Weibull resource, power curve, Jensen and Gaussian wakes, Airy and Morison wave load, screening monopile, weather-limited installation, bottom-up capex and LCOE | NumPy; NDBC metocean; IEA 15 MW reference turbine; NREL ORBIT unit rates; reuses `weather_window`, `floating_wind.economics` and the free-span dispersion solver |
 | `hydrostatics` | `src/digitalmodel/hydrostatics/` | `tests/hydrostatics/` | `docs/domains/README.md` | Fluid-column hydrostatics; seabed/hydrostatic pressure and offshore pressure-unit conversions | NumPy |
 | `mooring_resilience` | `src/digitalmodel/mooring_resilience/` | `tests/` | `docs/domains/README.md` | Mooring-system resilience screening (intact/damaged tension, foundation, fatigue) over pre-computed atlases | mooring atlases, API RP 2SK / DNV-OS-E301 |
 | `motion_forecast` | `src/digitalmodel/motion_forecast/` | `tests/motion_forecast/` | `docs/domains/README.md` | Short-horizon vessel/structure motion forecast, operability go/no-go (#1358) | NumPy, RAO/hydrodynamics |
-| `naval_architecture` | `src/digitalmodel/naval_architecture/` | `tests/naval_architecture/` | `docs/domains/README.md` | Stability, hull form, compliance, gyradius calculations, loading computer (#1035), [barge longitudinal strength](../../src/digitalmodel/naval_architecture/barge_longitudinal_strength.py) (#4668) with still-water bending, midship section modulus and inertia utilisation | naval architecture standards, ABS Steel Barges (2024) 3-2-1 |
+| `naval_architecture` | `src/digitalmodel/naval_architecture/` | `tests/naval_architecture/` | `docs/domains/README.md` | Stability, hull form, compliance, gyradius calculations, loading computer (#1035), [barge longitudinal strength](../../src/digitalmodel/naval_architecture/barge_longitudinal_strength.py) (#4668) with still-water bending, midship section modulus and inertia utilisation and [inclining experiment reduction](../../src/digitalmodel/naval_architecture/inclining_experiment.py) for lightship displacement, VCG and LCG (ASTM F1321, USCG NVIC 17-91) | naval architecture standards, ABS Steel Barges (2024) 3-2-1 |
 | `reporting` | `src/digitalmodel/reporting/` | `tests/reporting/` | `docs/domains/README.md` | Shared report block library / backbone (report-as-backbone, #1018) | pydantic, HTML rendering |
 | `nde` | `src/digitalmodel/nde/` | `tests/nde/` | `docs/domains/README.md` | Non-destructive examination workflows and checks | inspection standards |
 | `orcaflex` | `src/digitalmodel/orcaflex/` | `tests/orcaflex/` | `docs/domains/orcaflex/` | Public OrcaFlex APIs, reporting, model and post-processing utilities | OrcFxAPI where licensed, YAML |
@@ -91,6 +109,7 @@ licensed execution transport outside this repo, and cross-repository deployment 
 | `fatg_spectral_fatigue` | `src/digitalmodel/fatg_spectral_fatigue/` | `tests/fatigue/test_fatg.py` | `docs/domains/fatigue/fatg-legacy-spectral-fatigue.md` | Legacy FATG closed-form spectral fatigue (RAO x Bretschneider x scatter x S-N Miner) | fatigue standards |
 | `foam_system` | `src/digitalmodel/foam_system/` | `tests/fire_safety/test_foam_system_sizing.py` | `docs/domains/fire_safety/foam-system-sizing.md` | Foam/fire-suppression sizing screening (cited criteria demand, concentrate + reserve, proportioner duty, tree-network hydraulics) | config-cited standards (NFPA 11 / SOLAS FSS / ABS MODU) |
 | `technical_safety` | `src/digitalmodel/technical_safety/` | `tests/technical_safety/` | `docs/domains/fire_safety/technical-safety-screens.html` | Ship-impact energy and fire heat-flux screening from edition-cited criteria; screening only, not design acceptance | config-cited standards (NORSOK S-DP-001), PyYAML |
+| `thermal` | `src/digitalmodel/thermal/lumped_network.py` | `tests/thermal/test_lumped_network.py` | `src/digitalmodel/thermal/README.md` | <a name="thermal"></a>Steady-state thermal resistance networks for electronics cooling and CFD temperature hand checks | Python standard library |
 | `passing_ship_forces` | `src/digitalmodel/passing_ship_forces/` | `tests/hydrodynamics/test_wang_passing_ship.py` | `docs/domains/hydrodynamics/wang-passing-ship-forces.md` | Wang (1975) passing-ship surge/sway/yaw forces on a moored vessel (legacy VBA/MathCAD port, image-method finite depth) | NumPy, slender-body theory |
 | `hull_wastage_screen` | `src/digitalmodel/hull_wastage_screen/` | `tests/asset_integrity/hull_wastage_screen/` | `docs/domains/ship-design/hull-wastage-screen.html` | Representative thickness wastage screening, section properties and elastic plate arithmetic; class acceptance is not established | shared FFS decisions, hull-girder section properties, plate metal-loss solver |
 | `hull_girder_screening` | `src/digitalmodel/hull_girder_screening/` | `tests/naval_architecture/test_hull_girder_screening.py` | `docs/domains/ship-design/hull-girder-strength-screening.md` | Hull-girder still-water SF/BM screening vs allowable curves, IACS UR S11 wave BM/SF + total (sw+wave) utilisation, section-modulus check (box / Bonjean-table / direct buoyancy); report-pack demo in `examples/workflows/hull-girder-report-pack/` | NumPy, PNA/Hughes longitudinal strength, IACS UR S11 |

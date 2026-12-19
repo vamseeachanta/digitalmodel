@@ -1,6 +1,4 @@
-# ABOUTME: Composes supplied diagonal added rotational inertia with point-mass rigid inertia
-# ABOUTME: Bookkeeping only; added-inertia coefficients are caller inputs, not predicted here
-"""Effective rotational inertia from rigid point-mass inertia plus supplied added inertia.
+"""Effective rotational inertia from rigid inertia and diagonal added moments.
 
 For each uncoupled rotational mode about a centroidal axis, the inertia term of
 the single-degree-of-freedom equation of motion is I_eff = I_rigid + A, where
@@ -8,24 +6,23 @@ I_rigid is the rigid-body inertia and A the added inertia at one frequency.
 The effective radius is reported as k_eff = sqrt(I_eff / M) with M the rigid
 mass, so the added inertia appears as a change of radius at constant mass.
 
-This module does not predict, verify or interpolate added-inertia coefficients.
+Use supplied coefficients or the fully submerged elliptical cylinder model.
 Coupling terms, signed coefficients, reference-point translation and
-frequency-dependent natural-mode solution are outside its contract. The
-results are not substituted into the rigid-body period functions of
-``seakeeping.py``.
+frequency-dependent natural-mode solution are excluded. Pass the effective
+result explicitly as ``inertia`` to use it in a seakeeping period calculation.
 """
 
 import math
-from dataclasses import dataclass
 from collections.abc import Iterable
+from dataclasses import dataclass, replace
 
 from digitalmodel.naval_architecture.gyradius import (
-    PointMassGyradiusResult,
+    CentroidalGyradiusResult,
     _point_mass_radius,
 )
 
 AXIS_CONVENTION = (
-    "x longitudinal, y transverse, z up; axes parallel to the point-mass "
+    "x longitudinal, y transverse, z up; axes parallel to the input "
     "coordinate axes through the rigid mass centroid"
 )
 INPUT_UNVERIFIED_LIMITATION = (
@@ -42,7 +39,7 @@ class EffectiveRotationalInertiaResult:
     origin in m.
     """
 
-    rigid: PointMassGyradiusResult
+    rigid: CentroidalGyradiusResult
     added_ixx_kg_m2: float
     added_iyy_kg_m2: float
     added_izz_kg_m2: float
@@ -105,7 +102,7 @@ def _nonnegative(value: object, name: str) -> float:
 
 
 def effective_rotational_inertia(
-    rigid: PointMassGyradiusResult,
+    rigid: CentroidalGyradiusResult,
     *,
     added_ixx_kg_m2: float,
     added_iyy_kg_m2: float,
@@ -114,10 +111,11 @@ def effective_rotational_inertia(
     origin_m: Iterable[float],
     source_id: str,
 ) -> EffectiveRotationalInertiaResult:
-    """Add supplied diagonal rotational added inertia to point-mass rigid inertia.
+    """Add supplied diagonal rotational added inertia to rigid inertia.
 
     Args:
-        rigid: Result of ``gyradius_from_point_masses``.
+        rigid: Result of ``gyradius_from_point_masses`` or
+            ``gyradius_from_mass_distribution``.
         added_ixx_kg_m2, added_iyy_kg_m2, added_izz_kg_m2: Finite non-negative
             added inertias about the rigid centroidal x, y and z axes, kg.m2.
         frequency_rad_s: Finite non-negative angular frequency at which the
@@ -128,12 +126,14 @@ def effective_rotational_inertia(
             provenance; it does not establish verification.
 
     Raises:
-        TypeError: ``rigid`` is not a ``PointMassGyradiusResult``.
+        TypeError: ``rigid`` is not a ``CentroidalGyradiusResult``.
         ValueError: Invalid inertia, frequency, origin or source identifier,
             origin not equal to the rigid centroid, or a nonfinite sum.
     """
-    if not isinstance(rigid, PointMassGyradiusResult):
-        raise TypeError("rigid must be a PointMassGyradiusResult")
+    if not isinstance(rigid, CentroidalGyradiusResult):
+        raise TypeError(
+            "rigid must be a CentroidalGyradiusResult or PointMassGyradiusResult"
+        )
 
     added = (
         _nonnegative(added_ixx_kg_m2, "added_ixx_kg_m2"),
@@ -157,9 +157,7 @@ def effective_rotational_inertia(
     if not isinstance(source_id, str) or not source_id.strip():
         raise ValueError("source_id must be a nonempty string")
 
-    effective = tuple(
-        i + a for i, a in zip((rigid.ixx, rigid.iyy, rigid.izz), added)
-    )
+    effective = tuple(i + a for i, a in zip((rigid.ixx, rigid.iyy, rigid.izz), added))
     if not all(math.isfinite(value) for value in effective):
         raise ValueError("effective inertia must be finite")
 
@@ -170,4 +168,55 @@ def effective_rotational_inertia(
         frequency_rad_s=frequency,
         origin_m=origin,
         source_id=source_id.strip(),
+    )
+
+
+def submerged_cylinder_inertia(
+    rigid: CentroidalGyradiusResult,
+    *,
+    length_m: float,
+    breadth_m: float,
+    height_m: float,
+    density_kg_m3: float,
+    centre_m: Iterable[float],
+    frequency_rad_s: float,
+) -> EffectiveRotationalInertiaResult:
+    """Strip estimate for a long, fully submerged elliptical cylinder along x.
+
+    The cylinder centre must coincide with the rigid CG. Supply full outside
+    dimensions and fluid density. DNV-RP-C205 (Oct 2010), Table D-1 gives
+    sectional roll inertia and heave/sway added masses per unit length
+    for an ellipse in unbounded ideal fluid. Integrating the latter against
+    x² from -L/2 to L/2 gives the pitch/yaw moments. A circle adds no roll
+    inertia. Frequency labels the evaluation and does not affect this model.
+    """
+    for name, value in (
+        ("length_m", length_m),
+        ("breadth_m", breadth_m),
+        ("height_m", height_m),
+        ("density_kg_m3", density_kg_m3),
+    ):
+        if _finite_real(value, name) <= 0:
+            raise ValueError(f"{name} must be positive")
+    a, b = breadth_m / 2, height_m / 2
+    scale = density_kg_m3 * math.pi * length_m
+    try:
+        roll = scale * (a**2 - b**2) ** 2 / 8
+        pitch = scale * a**2 * length_m**2 / 12
+        yaw = scale * b**2 * length_m**2 / 12
+    except OverflowError as exc:
+        raise ValueError("added inertia must be finite") from exc
+    result = effective_rotational_inertia(
+        rigid,
+        added_ixx_kg_m2=roll,
+        added_iyy_kg_m2=pitch,
+        added_izz_kg_m2=yaw,
+        frequency_rad_s=frequency_rad_s,
+        origin_m=centre_m,
+        source_id="DNV-RP-C205 (2010) Table D-1, elliptical cylinder strips",
+    )
+    return replace(
+        result,
+        limitation="Long submerged cylinder in unbounded fluid. End effects, "
+        "free surface, boundaries and frequency dependence are excluded.",
     )

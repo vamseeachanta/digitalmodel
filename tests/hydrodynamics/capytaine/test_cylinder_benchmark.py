@@ -12,12 +12,10 @@ The OrcaWave reference data is stored in OrcaFlex units:
   - RAO translation: m/m, RAO rotation: deg/m
 """
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-import yaml
 
 cpt = pytest.importorskip("capytaine")
 
@@ -28,6 +26,9 @@ from digitalmodel.hydrodynamics.capytaine import (
     MeshFormat,
     WaveConditions,
     run_bem_analysis,
+)
+from digitalmodel.hydrodynamics.capytaine.cylinder_benchmark import (
+    load_cylinder_reference,
 )
 
 # ---------------------------------------------------------------------------
@@ -51,34 +52,7 @@ MESH_PATH = (
 
 def _load_reference_data():
     """Load OrcaWave reference hydrodynamic data for case 2.1."""
-    with open(HYDRO_DATA_PATH) as f:
-        data = yaml.safe_load(f)
-
-    # Use first solver entry (OrcaWave .owd)
-    solver_key = list(data["solvers"].keys())[0]
-    solver_data = data["solvers"][solver_key]
-
-    omegas = np.array(data["grid"]["frequencies_rad_s"])
-
-    # Added mass: list of 6x6 matrices per frequency, units = te
-    am_raw = solver_data["added_mass"]
-    added_mass = np.array(am_raw) * 1000.0  # te → kg
-
-    # Damping: list of 6x6 matrices per frequency, units = kN·s/m
-    damp_raw = solver_data["damping"]
-    damping = np.array(damp_raw) * 1000.0  # kN·s/m → N·s/m
-
-    # RAO surge magnitude: [n_freq × n_heading]
-    surge_rao = np.array(solver_data["raos"]["surge"]["magnitude"])
-    heave_rao = np.array(solver_data["raos"]["heave"]["magnitude"])
-
-    return {
-        "omegas": omegas,
-        "added_mass": added_mass,  # (n_freq, 6, 6) in kg
-        "damping": damping,  # (n_freq, 6, 6) in N·s/m
-        "surge_rao": surge_rao,  # (n_freq, n_heading) m/m
-        "heave_rao": heave_rao,  # (n_freq, n_heading) m/m
-    }
+    return load_cylinder_reference(HYDRO_DATA_PATH)
 
 
 # ---------------------------------------------------------------------------
@@ -250,3 +224,27 @@ class TestCylinderSymmetry:
         assert np.all(rel_diff < 0.05), (
             f"Roll/pitch asymmetry: max relative diff = {rel_diff.max():.4f}"
         )
+
+
+def test_finer_mesh_is_closer_to_the_reference(reference):
+    """Surge and heave at 2.5 rad/s on 240 and 960 panels, from the same generator."""
+    omega = 2.5
+    index = int(np.argmin(np.abs(reference["omegas"] - omega)))
+    assert reference["omegas"][index] == pytest.approx(omega)
+    held = [reference["added_mass"][index, 0, 0], reference["added_mass"][index, 2, 2],
+            reference["damping"][index, 2, 2]]
+    errors = []
+    for factor in (1, 2):
+        mesh = cpt.mesh_vertical_cylinder(
+            radius=1.0, length=1.0, center=(0, 0, 0),
+            resolution=(5 * factor, 24 * factor, 10 * factor)).immersed_part()
+        body = cpt.FloatingBody(mesh=mesh)
+        body.add_translation_dof(name="Surge")
+        body.add_translation_dof(name="Heave")
+        surge, heave = (cpt.BEMSolver().solve(cpt.RadiationProblem(
+            body=body, omega=omega, radiating_dof=dof, water_depth=np.inf, rho=1000.0,
+            g=9.80665)) for dof in ("Surge", "Heave"))
+        values = [surge.added_masses["Surge"], heave.added_masses["Heave"],
+                  heave.radiation_dampings["Heave"]]
+        errors.append(np.abs(np.array(values) / held - 1.0))
+    assert np.all(errors[1] < errors[0])

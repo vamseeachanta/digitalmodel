@@ -72,3 +72,21 @@ functions:
     description: "Multi-vessel screening and ranking"
     inputs: [vessels, structures, criteria, tp_range_s]
     outputs: [VesselScreeningResult]
+  - name: natural_modes
+    clause: "N/A (structural dynamics)"
+    equation: "det(K - w² M) = 0 for q = [hull sway, pile sway, pile rotation]"
+    description: "Coupled natural periods of a jack-up and the monopile in its crane and gripper at one tip depth"
+    inputs: [system, tip_depth_m]
+    outputs: [Modes]
+  - name: response
+    clause: "MacCamy & Fuchs (1954) on the pile; Morison inertia on the legs"
+    equation: "(K + i w C - w² M) q = F(w)"
+    description: "Gripper force and leg base shear per metre of wave amplitude"
+    inputs: [system, place, waves]
+    outputs: [Response]
+  - name: simulate
+    clause: "N/A (Newmark average acceleration)"
+    equation: "M(t) q'' + C(t) q' + K(t) q = F(t)"
+    description: "Time-domain lowering of the pile in an irregular sea"
+    inputs: [system, time_s, tip_depth_m, hs_m, tp_s, gamma, seeds]
+    outputs: [Lowering]

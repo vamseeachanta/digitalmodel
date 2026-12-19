@@ -30,24 +30,25 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 
 ### Cathodic Protection Maturity
 
-**Current state:** 4 implementation files covering 3 international standards plus fuel system CP:
+**Current state:** 66 Python modules in `cathodic_protection/`. The original four standard files remain:
 - `dnv_rp_b401.py` -- offshore structure CP design (anode sizing, coating breakdown, zone-based calculations)
 - `api_rp_1632.py` -- underground pipeline CP (Dwight resistance, current demand, anode life)
 - `iso_15589_2.py` -- offshore pipeline CP (bracelet anodes, attenuation length)
 - `fuel_system_cp.py` -- impressed current system design (ground bed, rectifier)
 
-72 passing tests across the 3 standards. Module exports ~30 public functions.
+Later additions include DNV-RP-F103, DNV-RP-F106 coating helpers, API 651 tank bottoms and the ABS GN Ships hull route (`abs_ships.py`, #2271). `tests/cathodic_protection/` collects 3,563 tests (2026-12-19).
 
 **Target state:** Higher maturity, defined as:
 1. All standard clauses within implemented standards have corresponding code
 2. Worked-example tests from standard appendices validate each clause implementation
-3. ABS Guide for Building and Classing Ships/Offshore Installations full implementation (currently configured only in README, no code)
+3. ABS Guide for Building and Classing Ships/Offshore Installations full implementation (ships hull route merged in #2271; offshore installations route not established)
 
 **Work remaining:**
 - [ ] Audit DNV-RP-B401, API RP 1632, and ISO 15589-2 for missing clauses within implemented scope
 - [ ] Add worked-example tests from each standard's appendices
-- [ ] Implement ABS GN for Building and Classing Ships/Offshore Installations CP requirements
-- [ ] Add module entry to `docs/registry/module-routing.yaml` with full capabilities and gaps
+- [x] Implement ABS GN Ships hull CP requirements (#2271)
+- [ ] Implement ABS GN Offshore Installations CP requirements
+- [x] Add module entry to `docs/registry/module-routing.yaml` (#2220)
 - [ ] Create manifest.yaml with clause-level traceability
 
 **Calculator potential:** High -- CP sizing (anode quantity, coating breakdown factor, current demand) is a natural web calculator for aceengineer.com. Similar in complexity to the existing wall-thickness calculator.
@@ -56,14 +57,14 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 
 ### Structural Fatigue -- Efthymiou SCF Gap
 
-**Current state:** Production maturity. 221 S-N curves from 17 standards, spectral methods (Dirlik, Tovo-Benasciutti), scatter diagram fatigue damage, 808+ passing tests.
-**Key gap:** Efthymiou SCF parametric equations for tubular joints not implemented. Stress transfer function composition missing.
+**Current state:** Production maturity. 221 S-N curves from 17 standards, spectral methods (Dirlik, Tovo-Benasciutti), scatter diagram fatigue damage; `tests/structural/fatigue/` collects 1,012 tests (2026-12-19). Efthymiou SCF equations for T/Y, K and KT tubular joints are in `fatigue/scf_library.py`, with exponent correction and short-chord factors F1 to F3 merged in #1133, #1139 and #4223.
+**Key gap:** Stress transfer function composition missing.
 **Calculator potential:** High -- fatigue-life and fatigue-sn-curve calculators already exist on aceengineer.com.
 
 ### Subsea Pipeline -- Installation and Free-Span
 
 **Current state:** Stable maturity across `subsea/pipeline/` and `subsea/on_bottom_stability/` (DNV-RP-F109, 5 functions, 20 tests). Pipe capacity (burst, collapse, propagation) in `structural/pipe_capacity/`. Wall thickness across codes (nine registered strategies in `structural/analysis/wall_thickness_codes/`, sizing in `subsea/pipeline/pipeline_pressure_workflow.py`): see the [wall thickness road map](docs/domains/pipelines/roadmaps/wall-thickness.md).
-**Key gap:** Installation window weather criteria not implemented. Free-span VIV full response model missing (screening exists in `subsea/viv_analysis/`).
+**Key gap:** Weather-window workability screening exists in `weather_window/` (#925; marine forecast input #4856); pipeline-installation-specific weather criteria are not established. DNV-RP-F105 in-line and cross-flow amplitude response is in `subsea/pipeline/free_span/span_viv_response.py` (originating PR not identified; later fixes #4372, #4383).
 **Calculator potential:** Medium -- on-bottom stability calculator already exists on aceengineer.com.
 
 ### Asset Integrity / API 579
@@ -74,27 +75,35 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 
 ### Geotechnical -- Soil Models, Anchors, Scour
 
-**Current state:** 13 functions covering pile axial capacity (API RP 2GEO) and basic geotechnical calculations. 23 tests.
-**Key gap:** Soil constitutive models (clay, sand, calcareous), anchor design (DNVGL-RP-E301/E303, API RP 2SK), scour assessment (DNV-RP-F107), and shallow foundation design (DNV-RP-C212) all missing.
+**Current state:** 33 Python modules: pile axial capacity (API RP 2GEO), p-y curves, mudmat bearing capacity (Brinch Hansen / DNV-RP-C212, #910), drag and suction anchor capacity on a NAVFAC basis (`anchors.py`), scour screening on an FHWA HEC-18 basis (`scour.py`), slope stability, spudcan and liquefaction. `tests/geotechnical/` collects 2,176 tests (2026-12-19).
+**Key gap:** Soil constitutive models (clay, sand, calcareous), anchor design to DNVGL-RP-E301/E303 and API RP 2SK clauses, and scour assessment to DNV-RP-F107 are not implemented.
 **Calculator potential:** Medium -- pile capacity and scour screening are natural calculator candidates.
 
 ### Mooring Analysis -- Fatigue and Optimization
 
 **Current state:** Stable maturity in `subsea/mooring_analysis/`. Catenary line analysis, spread mooring, CALM/SALM buoy design, OrcaFlex model generation, safety factor checks per DNV-OS-E301 and API RP 2SK.
-**Key gap:** Mooring line fatigue not implemented. Clump weight and buoy optimization not automated.
+**Key gap:** Mooring line fatigue screening exists as workflows: metallic chain and wire in `mooring_fatigue/` (#778) and fibre rope in `synthetic_rope_mooring_fatigue/` (#786); it is not integrated in `subsea/mooring_analysis/`. Clump weight and buoy optimization not automated. Floating wind checks take a specified mooring system as input. See the [criteria for comparing mooring types by depth](docs/domains/wind/roadmaps/floating-mooring-type-selector.md).
 **Calculator potential:** High -- mooring line preliminary sizing is a good candidate for aceengineer.com.
 
 ## Tier 3: Backlog
 
 ### Hydrodynamics
 
-**Current state:** 825 functions across 8 sub-modules (production maturity for top-level, AQWA, and diffraction). Wave spectra, RAO analysis, passing ship, hull library, Capytaine BEM solver, planing hull seakeeping. Zero standards mapped in capability register despite extensive code.
+**Current state:** 14 sub-packages (production maturity for top-level, AQWA, and diffraction). Wave spectra, RAO analysis, passing ship, hull library, Capytaine BEM solver, planing hull seakeeping. Zero standards mapped in capability register despite extensive code.
 **Backlog reason:** Functional and mature but needs capability map population before gap analysis is meaningful.
 
 ### Naval Architecture
 
-**Current state:** 20 functions. Basic hull form and stability calculations.
+**Current state:** 82 Python modules. Hull form, stability and related calculations.
 **Backlog reason:** No standards mapped, no active client demand.
+
+### Ship Resistance CFD
+
+The [ship resistance CFD road map](docs/domains/cfd/roadmaps/ship-resistance-cfd.md)
+puts a KCS validation in OpenFOAM against public tank data first, with three
+grids, a grid uncertainty and one version and host class. The standard case and
+its checks become code next, and a client hull runs only after both. The
+research basis is [current practice](docs/domains/cfd/ship-resistance-cfd-practice.md).
 
 ### Production Engineering
 
@@ -123,7 +132,7 @@ and increase wave height before expanding to the full matrix.
 
 ### Category A -- Blocks Current Work
 
-1. ~~**0/150 structural tests runnable.**~~ Closed — the suite this figure described is `tests/marine_ops/marine_engineering/`, not `tests/structural/`. On 2026-11-01, with the gates' assetutilities git overlay, it ran 437 passed, 2 skipped, 9 xfailed. Full-suite collection with `-m "not solver and not slow"`: 34,584 tests, 0 collection errors. Issues (b) RAOPlotter import and (c) PYTHONPATH were fixed earlier; issue (a), the `extract_hydro_coefficients` bare import, was fixed in `validate_phase2.py` (2026-10-08). `TEST_STATUS_DASHBOARD.md` is stale (generated 2025-10-03).
+1. ~~**0/150 structural tests runnable.**~~ Closed — the suite this figure described is `tests/marine_ops/marine_engineering/`, not `tests/structural/`. On 2026-11-01, with the gates' assetutilities git overlay, it ran 437 passed, 2 skipped, 9 xfailed. Full-suite collection with `-m "not solver and not slow"`: 34,584 tests, 0 collection errors. Issues (b) RAOPlotter import and (c) PYTHONPATH were fixed earlier; issue (a), the `extract_hydro_coefficients` bare import, was fixed in `validate_phase2.py` (2026-10-08). `tests/structural/analysis/TEST_STATUS_DASHBOARD.md` is stale (generated 2025-10-03).
 
 2. ~~**pyproject.toml version mismatch.**~~ Closed — pyproject.toml, __init__.py, and CHANGELOG now all read 2.1.0 (2026-09-10).
 
