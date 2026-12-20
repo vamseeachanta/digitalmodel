@@ -38,6 +38,7 @@ from digitalmodel.cathodic_protection.dnv_rp_f103 import (
 from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     protected_length as _f103_protected_length,
 )
+from digitalmodel.common import validate as _v
 
 # Module constants are derived from the cited B401 table lookups at import
 # time (issue #2207). The Al-based seawater values at ambient anode
@@ -416,6 +417,8 @@ def flush_anode_resistance(
     float
         Anode-to-electrolyte resistance [ohm].
     """
+    _v.positive("H_in", H_in)
+    _v.positive("r_eq_in", r_eq_in)
     warnings.warn(
         "flush_anode_resistance is deprecated: it now evaluates the DNV-RP-B401 "
         "Table 10-7 flush-mounted formulas (long rho / (L + W) when L >= 4W and "

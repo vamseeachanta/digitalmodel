@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, non_negative, positive
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
+from digitalmodel.common import validate as _v
 
 
 # ---------------------------------------------------------------------------
@@ -421,6 +422,7 @@ def dnv_system_pressure_test(p_d: float, factor: float = 1.25) -> float:
     Raises:
         ValueError: If p_d is not positive.
     """
+    _v.positive("factor", factor)
     if p_d <= 0.0:
         raise ValueError(f"p_d must be > 0, got {p_d}")
     return factor * p_d
@@ -484,6 +486,8 @@ def api_water_pressure(
     Returns:
         Hydrostatic pressure [MPa].
     """
+    _v.positive("rho_sw", rho_sw)
+    _v.positive("g", g)
     non_negative("depth", depth)
     return rho_sw * g * depth / 1.0e6
 
@@ -513,6 +517,10 @@ def api_elastic_collapse_pressure(
     Returns:
         Elastic collapse pressure p_e [MPa].
     """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.positive("E", E)
+    _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
     return 2.0 * E * (t / D) ** 3 / (1.0 - nu ** 2)
 
 
@@ -547,6 +555,11 @@ def api_collapse_pressure(
     Returns:
         Characteristic collapse pressure p_c [MPa].
     """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.positive("SMYS", SMYS)
+    _v.positive("E", E)
+    _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
     p_y = 2.0 * SMYS * (t / D)
     p_e = api_elastic_collapse_pressure(D=D, t=t, E=E, nu=nu)
     return (p_y * p_e) / math.sqrt(p_y ** 2 + p_e ** 2)
@@ -596,6 +609,10 @@ def api_external_collapse_check(
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
         ``p_allowable``.
     """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.positive("SMYS", SMYS)
+    _v.positive("rho_sw", rho_sw)
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)
 
@@ -696,6 +713,7 @@ def api_combined_loading_external_check(
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``epsilon_b``, ``p_c``.
     """
+    _v.non_negative("p_i", p_i)
     _require_api_inputs(
         {"epsilon": epsilon, "p_e": p_e, "p_i": p_i, "ovality": ovality},
         {"D": D, "t": t, "SMYS": SMYS},
@@ -779,6 +797,9 @@ def api_combined_loading_internal_check(
     Raises:
         ValueError: If ``p_i`` is below ``p_e``.
     """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.non_negative("p_e", p_e)
     _require_net_internal_pressure(p_i, p_e)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
@@ -826,6 +847,7 @@ def api_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_p [MPa].
     """
+    _v.positive("SMYS", SMYS)
     return 24.0 * SMYS * (t / D) ** 2.4
 
 
@@ -850,6 +872,9 @@ def api_transition_water_depth(
     Returns:
         Transition water depth [m].
     """
+    _v.positive("SMYS", SMYS)
+    _v.positive("rho_sw", rho_sw)
+    _v.positive("g", g)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     return p_p * 1.0e6 / (rho_sw * g)
 
@@ -877,6 +902,11 @@ def api_arrestor_limit(
         Dict with ``design_factor`` f_p, ``pressure`` f_p p_p [MPa] and
         ``water_depth`` [m], the depth at which an empty pipe reaches it.
     """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.positive("SMYS", SMYS)
+    _v.positive("rho_sw", rho_sw)
+    _v.positive("g", g)
     pressure = FP_ARRESTOR * api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     return {
         "design_factor": FP_ARRESTOR,

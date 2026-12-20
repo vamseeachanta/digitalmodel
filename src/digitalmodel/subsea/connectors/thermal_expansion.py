@@ -32,6 +32,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .section_properties import PipeSection
+from digitalmodel.common import validate as _v
 
 
 @dataclass
@@ -74,6 +75,10 @@ def thermal_expansion_load(
     -------
     ThermalResult
     """
+    _v.finite("delta_temperature", delta_temperature)
+    _v.positive("length", length)
+    _v.positive("thermal_expansion_coeff", thermal_expansion_coeff)
+    _v.positive("youngs_modulus", youngs_modulus)
     if not 0.0 <= restraint_factor <= 1.0:
         raise ValueError("restraint_factor must be in [0, 1]")
 

@@ -23,6 +23,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_ovality_reduction_factor,
     api_water_pressure,
 )
+from digitalmodel.common import validate as _v
 
 #: Largest D/t for Equation (13), API RP 1111 (2009) Section 4.3.2.2.
 MAX_D_OVER_T: float = 50.0
@@ -43,6 +44,7 @@ def slay_sagbend_bending_strain(D: float, R_sagbend: float) -> float:
     Returns:
         Sagbend bending strain [-].
     """
+    _v.positive("D", D)
     if R_sagbend <= 0:
         raise ValueError(f"R_sagbend must be positive, got {R_sagbend}")
     return D / (2.0 * R_sagbend)
@@ -58,6 +60,7 @@ def slay_overbend_bending_strain(D: float, R_overbend: float) -> float:
     Returns:
         Overbend bending strain [-].
     """
+    _v.positive("D", D)
     if R_overbend <= 0:
         raise ValueError(f"R_overbend must be positive, got {R_overbend}")
     return D / (2.0 * R_overbend)
@@ -172,6 +175,8 @@ def slay_bending_check(
     Raises:
         ValueError: If only part of the check inputs is given, or one is invalid.
     """
+    _v.positive("D", D)
+    _v.positive("rho_sw", rho_sw)
     strains = {
         "sagbend": slay_sagbend_bending_strain(D=D, R_sagbend=R_sagbend),
         "overbend": slay_overbend_bending_strain(D=D, R_overbend=R_overbend),
