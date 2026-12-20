@@ -52,7 +52,10 @@ def test_upright_ring_pontoon_by_hand():
     assert r.kg_m == pytest.approx(kg, rel=1e-12)
     fsc = 8 * RHO * 16 * 11**3 / 12 / (RHO * v)  # slack tanks, b = 11 m across
     assert r.free_surface_correction_m == pytest.approx(fsc, rel=1e-12)  # 0.474 m
+    fsc_long = 8 * RHO * 11 * 16**3 / 12 / (RHO * v)  # 16 m along x
+    assert r.free_surface_correction_long_m == pytest.approx(fsc_long, rel=1e-12)  # 1.003 m
     assert r.gm_trans_m == pytest.approx(kb + i / v - kg - fsc, rel=1e-12)  # 4.598 m
+    assert r.gm_long_m == pytest.approx(kb + i / v - kg - fsc_long, rel=1e-12)  # 4.069 m
     assert r.notes == ()
     assert "no class rule" in r.limits[0]
 
@@ -140,3 +143,21 @@ def test_missing_input_is_refused_by_name(name):
 def test_draft_outside_the_columns_is_refused():
     with pytest.raises(ValueError, match="between pontoon_height_m and column_top_m"):
         _example(draft_m=6.0)
+
+
+def test_tank_full_to_its_usable_height_keeps_its_free_surface():
+    """At fill 1 the water stands at 98 % of the tank height: still slack (Codex review)."""
+    from digitalmodel.naval_architecture.semisub_stability import free_surface_correction
+
+    semi = _example()
+    trans, long = free_surface_correction(semi, 1.0, 30_700.8)
+    assert trans == pytest.approx(8 * RHO * 16 * 11**3 / 12 / 30_700.8, rel=1e-12)
+    assert long == pytest.approx(8 * RHO * 11 * 16**3 / 12 / 30_700.8, rel=1e-12)
+    full = _example(tanks=[dict(t, usable_fraction=1.0) for t in EXAMPLE_INPUT["tanks"]])
+    assert free_surface_correction(full, 1.0, 30_700.8) == (0.0, 0.0)  # pressed full
+
+
+def test_overlapping_ring_cross_pontoons_are_refused():
+    with pytest.raises(ValueError, match="cross pontoons would overlap"):
+        _example(column_spacing_long_m=20.0, pontoon_width_m=30.0, column_width_m=12.0,
+                 column_length_m=12.0)

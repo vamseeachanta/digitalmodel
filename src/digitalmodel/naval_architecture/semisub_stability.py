@@ -166,6 +166,9 @@ class SemiInput:
             raise ValueError("column_spacing_trans_m must exceed pontoon_width_m")
         if self.column_spacing_long_m <= self.column_length_m:
             raise ValueError("column_spacing_long_m must exceed column_length_m")
+        if self.pontoon == "ring" and self.column_spacing_long_m <= self.pontoon_width_m:
+            raise ValueError("column_spacing_long_m must exceed pontoon_width_m: the ring's cross "
+                             "pontoons would overlap")
         if not self.pontoon_height_m < self.draft_m < self.column_top_m:
             raise ValueError("draft_m must lie between pontoon_height_m and column_top_m")
         object.__setattr__(self, "tanks", tuple(self.tanks))
@@ -275,6 +278,7 @@ class SemiStabilityResult:
     bm_long_m: float
     kg_m: float
     free_surface_correction_m: float
+    free_surface_correction_long_m: float
     gm_trans_m: float
     gm_long_m: float
     ballast: BallastBalance
@@ -311,13 +315,24 @@ def ballast_balance(semi: SemiInput, displacement_t: float) -> BallastBalance:
         ballast_kg_m=kg, ballast_lcg_m=lcg, ballast_tcg_m=tcg)
 
 
-def free_surface_correction(semi: SemiInput, fill_fraction: float, displacement_t: float) -> float:
-    """``sum(rho_t l b^3 / 12) / Delta`` over slack tanks (0 < fill < 1); metres."""
-    if not 0.0 < fill_fraction < 1.0:
-        return 0.0
-    fsm = sum(t.density_t_m3 * (t.x_m[1] - t.x_m[0]) * (t.y_m[1] - t.y_m[0]) ** 3 / 12.0
-              for t in semi.tanks)
-    return fsm / displacement_t
+def free_surface_correction(semi: SemiInput, fill_fraction: float,
+                            displacement_t: float) -> tuple[float, float]:
+    """Transverse and longitudinal corrections, metres, over the slack tanks.
+
+    Transverse ``sum(rho_t l b^3 / 12) / Delta`` and longitudinal ``sum(rho_t b l^3 / 12) /
+    Delta`` (``l`` along x, ``b`` along y). A tank is slack while its water stands below the
+    tank top: ``0 < fill_fraction x usable_fraction < 1``, so a tank full to its usable height
+    keeps its free surface.
+    """
+    trans = long = 0.0
+    if fill_fraction > 1.0:
+        return trans, long  # the ballast does not fit; no ballast is added
+    for t in semi.tanks:
+        if 0.0 < fill_fraction * t.usable_fraction < 1.0:
+            length, breadth = t.x_m[1] - t.x_m[0], t.y_m[1] - t.y_m[0]
+            trans += t.density_t_m3 * length * breadth ** 3 / 12.0
+            long += t.density_t_m3 * breadth * length ** 3 / 12.0
+    return trans / displacement_t, long / displacement_t
 
 
 def flooded_equilibrium(hull, space: FloodedSpace, displacement_t: float, *, lcg_from_ap_m: float,
@@ -409,7 +424,7 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
         if abs(ballast.ballast_tcg_m) > 1e-9:
             notes.append(f"the ballast TCG is {ballast.ballast_tcg_m:+.3f} m; G is kept on the "
                          "centreline (stated limit)")
-    fsc = free_surface_correction(semi, ballast.fill_fraction, disp)
+    fsc, fsc_long = free_surface_correction(semi, ballast.fill_fraction, disp)
     pos = float_damaged(hull, (), disp, 0.0, lcg_m=lcg - semi.x_ap, vcg_m=kg, x_ap=semi.x_ap,
                         lpp=semi.length_m, rho_t_m3=rho)
     if abs(pos.draft_mid_m - semi.draft_m) > 1e-3 + abs(pos.trim_by_stern_m):
@@ -425,8 +440,8 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
     return SemiStabilityResult(
         displacement_t=disp, volume_m3=v, waterplane_area_m2=pos.waterplane_area_m2, kb_m=kb,
         lcb_m=float(pos.buoyancy_centre[0]), bm_trans_m=bm_t, bm_long_m=bm_l, kg_m=kg,
-        free_surface_correction_m=fsc, gm_trans_m=kb + bm_t - kg - fsc,
-        gm_long_m=kb + bm_l - kg - fsc, ballast=ballast, flooded=flooded, notes=tuple(notes))
+        free_surface_correction_m=fsc, free_surface_correction_long_m=fsc_long,
+        gm_trans_m=kb + bm_t - kg - fsc, gm_long_m=kb + bm_l - kg - fsc_long, ballast=ballast, flooded=flooded, notes=tuple(notes))
 
 
 def box_volume_below(semi: SemiInput, draft_m: float) -> float:
