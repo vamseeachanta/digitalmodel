@@ -29,6 +29,12 @@ Design:
       Ambient: {Outer_Pipe: 50}
       Operating: {Outer_Pipe: 82}
       Maximum: NULL
+    # Made-up loads, no source document (#4637 item 1). The two numbers are
+    # round imperial values converted exactly to SI: 300,000 lbf x 4.4482216 =
+    # 1,334,466 N and 300,000 lbf-ft x 1.3558179 = 406,745.4 N.m. They are
+    # therefore in N and N.m, while these fields are read as kN and kN.m, so the
+    # case is refused ("above the search ceiling"). Values left unchanged until a
+    # source or an owner decision sets them.
     BendingMoment: 406745.5
     AxialForce: NULL
     EffectiveTension: 1334466
