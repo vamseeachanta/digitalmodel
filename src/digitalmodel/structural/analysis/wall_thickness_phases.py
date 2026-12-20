@@ -38,6 +38,7 @@ from digitalmodel.structural.analysis.wall_thickness_parametric import (
     _von_mises_utilisation_grid,
 )
 from digitalmodel.common.inputs import require_inputs
+from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
 
 logger = logging.getLogger(__name__)
 
@@ -352,10 +353,11 @@ class PhaseAnalysisRunner:
 _CHECK_COLORS = {
     "pressure_containment": "#1f77b4",
     "collapse": "#ff7f0e",
-    "propagation_buckling": "#2ca02c",
+    # No green: a bar's colour names its check, not a pass (#5438).
+    "propagation_buckling": "#9467bd",
     "combined_loading": "#d62728",
     "burst": "#1f77b4",
-    "propagation": "#2ca02c",
+    "propagation": "#9467bd",
 }
 
 
@@ -726,10 +728,12 @@ def generate_phase_report(
     tm_html = tm_fig.to_html(full_html=False, include_plotlyjs=False)
 
     # Summary table HTML
-    table_html = summary_df.to_html(
+    # Utilisation keeps the digits that separate it from 1.000 beside a FAIL;
+    # a missing value reads "not evaluated" (#5438).
+    table_html = format_result_table(summary_df).to_html(
         index=False,
         classes="summary-table",
-        float_format=lambda x: f"{x:.3f}" if isinstance(x, float) else str(x),
+        na_rep=NOT_EVALUATED,
     )
 
     # Pipe info

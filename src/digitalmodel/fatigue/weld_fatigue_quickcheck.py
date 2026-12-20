@@ -303,6 +303,12 @@ def result_to_html(result: WeldFatigueResult) -> str:
         border=0,
     )
     notes = "".join(f"<li>{n}</li>" for n in result.notes) or "<li>none</li>"
+    # Damage and life factor keep the digits that stop a fail reading as its
+    # limit (1.0000 / 1.00, life factor 1.000) beside the FAIL badge (#5438).
+    from digitalmodel.reporting.display import format_ratio
+
+    damage_text = format_ratio(result.total_damage, 4, limit=result.allowable_damage)
+    life_factor_text = format_ratio(result.life_factor, 3)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Weld-Fatigue Quick-Check — {result.weld_class}</title>
@@ -326,8 +332,8 @@ def result_to_html(result: WeldFatigueResult) -> str:
  <tr><td><b>Design life</b></td><td>{result.design_life_years} yr
      (block {result.block_years} yr)</td></tr>
  <tr><td><b>Total Miner damage</b></td>
-     <td>{result.total_damage:.4f} / {result.allowable_damage:.2f} allowable</td></tr>
- <tr><td><b>Life factor</b></td><td>{result.life_factor:.3f}</td></tr>
+     <td>{damage_text} / {result.allowable_damage:.2f} allowable</td></tr>
+ <tr><td><b>Life factor</b></td><td>{life_factor_text}</td></tr>
 </table>
 <h2>Per-bin breakdown</h2>
 {rows}

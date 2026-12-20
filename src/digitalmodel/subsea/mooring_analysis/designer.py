@@ -5,6 +5,7 @@ calculations, and intact/damaged condition analysis.
 """
 
 from dataclasses import dataclass, replace
+import math
 from math import isclose
 
 import numpy as np
@@ -14,7 +15,7 @@ from typing import List, Dict, Tuple, Optional
 import logging
 
 from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
 
 from .models import (
     CatenaryResult,
@@ -30,6 +31,10 @@ from .models import (
     MooringType
 )
 from .catenary import CatenaryAnalyzer
+
+
+#: Summary text for a line result that was not evaluated (#5438).
+NOT_EVALUATED = "not evaluated"
 
 logger = logging.getLogger(__name__)
 
@@ -629,27 +634,63 @@ class MooringDesigner:
                 by_load_case[result.load_case] = []
             by_load_case[result.load_case].append(result)
 
-        # Overall statistics
+        # Overall statistics. A result with no finite tension (safety factor
+        # 0) was not evaluated: it reads "not evaluated" and is never hidden
+        # behind the evaluated minimum or shown with its placeholder
+        # utilisation (#5438).
         all_pass = all(r.passes for r in results)
-        min_sf = min(r.safety_factor for r in results if r.safety_factor > 0)
-        max_util = max(r.utilization for r in results)
-        avg_sf = np.mean([r.safety_factor for r in results if r.safety_factor > 0])
+        evaluated = [r for r in results if r.safety_factor > 0]
 
-        # Critical line (highest utilization)
-        critical_result = max(results, key=lambda r: r.utilization)
+        def required(r):
+            return r.details.get('strength_factor')
+
+        def shown_sf(r):
+            if r.safety_factor <= 0:
+                return NOT_EVALUATED
+            if required(r) is None:
+                return round(r.safety_factor, 2)
+            # A safety factor below its requirement never reads as it.
+            return display_round(r.safety_factor, 2, required(r))
+
+        def demand_ratio(r):
+            # Required over actual safety factor; above 1 the line fails.
+            if r.safety_factor <= 0:
+                return math.inf
+            return (required(r) or 1.0) / r.safety_factor
+
+        def least_sf(group):
+            rated = [r for r in group if r.safety_factor > 0]
+            if not rated:
+                return NOT_EVALUATED
+            return shown_sf(min(rated, key=lambda r: r.safety_factor))
+
+        # Governing line: the largest required/actual safety factor, which is
+        # the case that decides the verdict (#5438).
+        critical_result = max(results, key=demand_ratio)
+        max_util = (
+            round(max(r.utilization for r in evaluated), 3)
+            if evaluated else NOT_EVALUATED
+        )
+        avg_sf = (
+            round(float(np.mean([r.safety_factor for r in evaluated])), 2)
+            if evaluated else NOT_EVALUATED
+        )
 
         summary = {
             'overall_status': 'PASS' if all_pass else 'FAIL',
             'n_load_cases': len(by_load_case),
             'n_results': len(results),
-            'min_safety_factor': round(min_sf, 2),
-            'max_utilization': round(max_util, 3),
-            'avg_safety_factor': round(avg_sf, 2),
+            'min_safety_factor': least_sf(results),
+            'max_utilization': max_util,
+            'avg_safety_factor': avg_sf,
             'critical_line': {
                 'line_id': critical_result.line_id,
                 'load_case': critical_result.load_case,
-                'safety_factor': round(critical_result.safety_factor, 2),
-                'utilization': round(critical_result.utilization, 3)
+                'safety_factor': shown_sf(critical_result),
+                'utilization': (
+                    round(critical_result.utilization, 3)
+                    if critical_result.safety_factor > 0 else NOT_EVALUATED
+                ),
             },
             'by_load_case': {
                 lc: {
@@ -661,7 +702,7 @@ class MooringDesigner:
                         r.details['analysis_method'] for r in res if 'analysis_method' in r.details
                     }),
                     'all_pass': all(r.passes for r in res),
-                    'min_sf': round(min(r.safety_factor for r in res if r.safety_factor > 0), 2)
+                    'min_sf': least_sf(res),
                 }
                 for lc, res in by_load_case.items()
             }

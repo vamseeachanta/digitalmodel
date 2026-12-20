@@ -1136,6 +1136,7 @@ HOSTED_JOBS = (
     ("pages.yml", "build"),
     ("pages.yml", "deploy"),
     ("capability-card-links.yml", "card-links"),
+    ("capability-datasets-published.yml", "datasets"),
     ("pr-fast.yml", "pr-tests"),
     ("quality-gates.yml", "quality-gates"),
     ("text-encoding.yml", "text-encoding"),

@@ -174,10 +174,18 @@ class StiffnessAnalyzer:
             'y/z': k_y / k_z if k_z > 0 else np.inf
         }
         
-        # Calculate anisotropy factor
-        anisotropy_factor = max(stiffness_ratios.values()) / min(
-            [v for v in stiffness_ratios.values() if v != np.inf]
-        ) if any(v != np.inf for v in stiffness_ratios.values()) else 1.0
+        # Anisotropy factor: k_max / k_min of the diagonal translational terms,
+        # independent of axis order. Unbounded when one direction has no
+        # positive stiffness, undefined when none has (#4966).
+        diagonal = np.array([k_x, k_y, k_z], dtype=float)
+        if not np.isfinite(diagonal).all():
+            anisotropy_factor = np.nan
+        elif (diagonal > 0).all():
+            anisotropy_factor = diagonal.max() / diagonal.min()
+        elif (diagonal > 0).any():
+            anisotropy_factor = np.inf
+        else:
+            anisotropy_factor = np.nan
         
         return StiffnessMetrics(
             stiffness_matrix=stiffness_matrix,

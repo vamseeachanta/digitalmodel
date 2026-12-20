@@ -21,6 +21,9 @@ OPAQUE_STEPS = {
     # Compares the published capabilities page with the census file; runs no test.
     "capabilities-surface-monitor": "018517ba252fe4da5c2f",
     "capability-card-links": "aba52666a5a1423219cd",
+    # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
+    # capabilities domain command also selects, with the Hub comparison opted in.
+    "capability-datasets-published": "3a19bbbed4760d58e128",
     "docs": "353d11fe0834ad4c8bc1",
     "full-matrix-sweep": "d1154645af1ff8a56a3d",
     "gmsh-meshing-tests": "065d5ece4617d25c88ad",

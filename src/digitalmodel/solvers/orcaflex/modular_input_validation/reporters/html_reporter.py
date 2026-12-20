@@ -241,6 +241,8 @@ class HTMLReporter:
         passed = sum(1 for r in results if r.overall_status == ValidationStatus.PASS)
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
+        # #5438: unknown, skipped and incomplete results are counted, never dropped.
+        unevaluated = total - passed - warned - failed
         total_issues = sum(len(r.issues) for r in results)
 
         return f"""
@@ -261,6 +263,10 @@ class HTMLReporter:
             <p class="value fail">{failed}</p>
         </div>
         <div class="summary-card">
+            <h3>Not evaluated</h3>
+            <p class="value">{unevaluated}</p>
+        </div>
+        <div class="summary-card">
             <h3>Total Issues</h3>
             <p class="value">{total_issues}</p>
         </div>
@@ -273,9 +279,9 @@ class HTMLReporter:
             status_class = f"status-{result.overall_status.value}"
             status_badge = f'<span class="status-badge {status_class}">{result.overall_status.value.upper()}</span>'
 
-            level_1_status = result.level_1.status.value if result.level_1 else 'N/A'
-            level_2_status = result.level_2.status.value if result.level_2 else 'N/A'
-            level_3_status = result.level_3.status.value if result.level_3 else 'N/A'
+            level_1_status = result.level_1.status.value if result.level_1 else 'not evaluated'
+            level_2_status = result.level_2.status.value if result.level_2 else 'not evaluated'
+            level_3_status = result.level_3.status.value if result.level_3 else 'not evaluated'
 
             issues_count = len(result.issues)
             critical_count = sum(1 for i in result.issues if i.severity == Severity.CRITICAL)

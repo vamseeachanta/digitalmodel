@@ -61,8 +61,13 @@ def _evaluate(arrays, metadata):
     return results
 
 
+def _missing(value):
+    return value is None or value != value
+
+
 def _number(value):
-    return 'undefined' if value is None else f'{value:.5g}'
+    """A missing or NaN metric reads 'not evaluated' (#5438)."""
+    return 'not evaluated' if _missing(value) else f'{value:.5g}'
 
 
 def _metrics_table(results, metadata):
@@ -73,8 +78,12 @@ def _metrics_table(results, metadata):
         for origin, group in groups.items():
             for lead, methods in group.items():
                 ar = methods['autoregression']['rmse']
-                baseline = min(methods['persistence']['rmse'], methods['history_mean']['rmse'])
-                verdict = 'Lower observed RMSE' if ar < baseline else 'No advantage over best naive baseline'
+                naive = [methods['persistence']['rmse'], methods['history_mean']['rmse']]
+                if _missing(ar) or any(_missing(v) for v in naive):
+                    verdict = 'not evaluated'
+                else:
+                    verdict = ('Lower observed RMSE' if ar < min(naive)
+                               else 'No advantage over best naive baseline')
                 for method, metrics in methods.items():
                     cells = [escape(channel), origin, lead, method, unit, _number(metrics['rmse']),
                              _number(metrics['bias']), _number(metrics['correlation']),

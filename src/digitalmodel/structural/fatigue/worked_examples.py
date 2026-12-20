@@ -45,6 +45,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
 from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
 
@@ -593,13 +594,21 @@ def _histogram_chart_json(result: ExampleResult) -> str:
 
 def _summary_html(result: ExampleResult) -> str:
     dff_damage = result.damage * result.dff
-    status_color = "green" if result.passes else "red"
-    status_text = "PASS" if result.passes else "FAIL"
-    life_str = f"{result.life_years:.1f} years" if np.isfinite(result.life_years) else "∞"
+    # A missing damage reads NOT EVALUATED, never FAIL beside "nan"; D x DFF
+    # keeps the digits that stop a fail reading 1.0000 (#5438).
+    if is_missing(dff_damage):
+        status_color, status_text = "#555", "NOT EVALUATED"
+    else:
+        status_color = "green" if result.passes else "red"
+        status_text = "PASS" if result.passes else "FAIL"
+    if is_missing(result.life_years):
+        life_str = NOT_EVALUATED
+    else:
+        life_str = f"{result.life_years:.1f} years" if np.isfinite(result.life_years) else "∞"
     return (
         f"<table class='summary-table'><tbody>"
-        f"<tr><td>Miner Damage (design life)</td><td><b>{result.damage:.6f}</b></td></tr>"
-        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {dff_damage:.4f}</b></td></tr>"
+        f"<tr><td>Miner Damage (design life)</td><td><b>{format_value(result.damage, '.6f')}</b></td></tr>"
+        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {format_ratio(dff_damage, 4)}</b></td></tr>"
         f"<tr><td>Estimated Fatigue Life</td><td><b>{life_str}</b></td></tr>"
         f"<tr><td>Design Life</td><td>{result.design_life_years:.0f} years</td></tr>"
         f"<tr><td>SCF</td><td>{result.scf:.2f}</td></tr>"
@@ -622,11 +631,12 @@ def _damage_table_html(result: ExampleResult) -> str:
     for r in top:
         rows.append(
             f"<tr>"
-            f"<td>{r.get('stress_range', 0):.1f}</td>"
-            f"<td>{r.get('cycles_applied', 0):.2e}</td>"
-            f"<td>{r.get('cycles_allowable', 0):.2e}</td>"
-            f"<td>{r.get('damage_increment', 0):.6f}</td>"
-            f"<td>{r.get('cumulative_damage', 0):.6f}</td>"
+            # A missing entry reads "not evaluated", never 0 (#5438).
+            f"<td>{format_value(r.get('stress_range'), '.1f')}</td>"
+            f"<td>{format_value(r.get('cycles_applied'), '.2e')}</td>"
+            f"<td>{format_value(r.get('cycles_allowable'), '.2e')}</td>"
+            f"<td>{format_value(r.get('damage_increment'), '.6f')}</td>"
+            f"<td>{format_value(r.get('cumulative_damage'), '.6f')}</td>"
             f"</tr>"
         )
     rows_html = "\n".join(rows)

@@ -10,6 +10,7 @@ import click
 import numpy as np
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 from .wall_thickness import (
     DesignCode,
@@ -127,14 +128,26 @@ def check(od, wt, grade, pi, pe, moment, tension, code, safety_class, corrosion,
     click.echo("-" * 70)
 
     click.echo("  Individual Checks:")
+    # A utilisation keeps the digits that stop a fail reading 1.000; a missing
+    # one reads "not evaluated" and never PASS (#5438).
+    statuses = []
     for check_name, util in result.checks.items():
-        status_str = "PASS" if within_limit(util, 1.0) else "FAIL"
-        click.echo(f"    {check_name:<30s}  utilisation={util:.3f}  [{status_str}]")
+        if is_missing(util):
+            status_str = "NOT EVALUATED"
+        else:
+            status_str = "PASS" if within_limit(util, 1.0) else "FAIL"
+        statuses.append(status_str)
+        click.echo(f"    {check_name:<30s}  utilisation={format_ratio(util, 3)}  [{status_str}]")
 
     click.echo("-" * 70)
-    status_label = "PASS" if result.is_safe else "FAIL"
-    click.echo(f"  Governing Check:    {result.governing_check}")
-    click.echo(f"  Max Utilisation:    {result.max_utilisation:.3f}")
+    if not result.is_safe or "FAIL" in statuses:
+        status_label = "FAIL"
+    elif not statuses or "NOT EVALUATED" in statuses:
+        status_label = "NOT EVALUATED"
+    else:
+        status_label = "PASS"
+    click.echo(f"  Governing Check:    {result.governing_check or NOT_EVALUATED}")
+    click.echo(f"  Max Utilisation:    {format_ratio(result.max_utilisation, 3)}")
     click.echo(f"  Overall Status:     {status_label}")
     click.echo("=" * 70)
     click.echo("")

@@ -70,7 +70,7 @@ def test_an_unevaluated_location_keeps_the_report_from_passing():
     assert report.summary["overall_status"] == "NOT_EVALUATED"
     assert report.summary["not_evaluated_count"] == 1
     assert report.summary["fail_count"] == 0
-    assert "| n/a |" in report_to_markdown(report)
+    assert "| not evaluated |" in report_to_markdown(report)
     assert damage_barchart_data(report)["colors"] == ["green", "grey"]
     assert generate_report([good]).summary["overall_status"] == "PASS"
     assert generate_report([good, blank, bad]).summary["overall_status"] == "FAIL"

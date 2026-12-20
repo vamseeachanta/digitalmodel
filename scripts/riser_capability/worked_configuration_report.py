@@ -12,12 +12,12 @@ REVISIONS = (
 
 def number(value):
     """Keep absent evidence distinct from a numerical zero."""
-    return "not established" if value is None else format(value, ".6g")
+    return "not established" if value is None or value != value else format(value, ".6g")
 
 
 def percentage(value):
     """Display percentage comparisons to one decimal without negative zero."""
-    if value is None:
+    if value is None or value != value:  # NaN is absent evidence, not "nan" (#5438)
         return "not established"
     return format(value, ".1f") if round(value, 1) else "0.0"
 

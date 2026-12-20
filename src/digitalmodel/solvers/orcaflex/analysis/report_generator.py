@@ -248,12 +248,10 @@ class ReportGenerator:
         
         values = ['k_axial', 'force_magnitude', 'k_x', 'k_y']
         df = df.assign(**_numeric(df, values))
-        group_stats = df.groupby(['configuration', 'line_group']).agg({
-            'k_axial': 'mean',
-            'force_magnitude': 'mean',
-            'k_x': 'mean',
-            'k_y': 'mean'
-        }).round(1)
+        # A missing value makes the group mean missing ("not evaluated"),
+        # not a mean over the remaining lines (#4966).
+        group_stats = df.groupby(['configuration', 'line_group'])[values].agg(
+            lambda column: column.mean(skipna=False)).round(1)
         
         self.report.append("### 3.1 Average Properties by Line Group\n")
         
