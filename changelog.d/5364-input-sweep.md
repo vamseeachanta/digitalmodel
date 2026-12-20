@@ -1,0 +1,1 @@
+- Add an offline audit of NaN and negative inputs, save the 20 December findings, and defer section analysis imports until needed (#5364).
