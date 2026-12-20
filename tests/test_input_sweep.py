@@ -265,3 +265,20 @@ def test_member_checks_require_stress_magnitudes():
     for check in (combined_axial_bending_uc, member_checks, hydrostatic_pressure_checks):
         with pytest.raises(ValueError, match="fa"):
             check(section, replace(loads, fa=-15))
+
+
+def test_fender_deflection():
+    fender = dynmoor.Fender(0, 0, (1, 2, 3, 4), (5, 10, 15, 20))
+    assert dynmoor.fender_forces([fender], 0.5, 0)[0] == -2500
+    with pytest.raises(ValueError, match="sway_ft"):
+        dynmoor.fender_forces([fender], nan, 0)
+
+
+def test_passing_sweep_rejects_invalid_length_before_tracking():
+    args = dict(mode="perpendicular", nsteps=1, start_step=1, direction=-1, speed_knots=6,
+                moored_length_ft=600, moored_beam_ft=100, moored_displacement_kips=30000,
+                passing_length_ft=650, passing_beam_ft=100, water_depth_ft=50,
+                separation_ft=800, passing_draft_ft=35, passing_displacement_kips=140000)
+    assert dynmoor.passing_ship_sweep(**args)[0].x_over_l == 2
+    with pytest.raises(ValueError, match="moored_length_ft"):
+        dynmoor.passing_ship_sweep(**dict(args, moored_length_ft=nan))

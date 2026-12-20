@@ -1087,6 +1087,18 @@ class Fender:
         )
 
 
+def _require_finite(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+
+
+def _require_positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
 def fender_forces(
     fenders: Sequence[Fender], sway_ft: float, yaw_rad: float, side: int = 1
 ):
@@ -1095,8 +1107,10 @@ def fender_forces(
     ``side`` is ISIDE: fenders engage for positive local deflection when
     ``side >= 0``, negative when ``side < 0``.
     """
+    _require_finite(sway_ft=sway_ft, yaw_rad=yaw_rad, side=side)
     per_fender: list[float] = []
     for fen in fenders:
+        _require_finite(station_x_ft=fen.station_x_ft, initial_gap_ft=fen.initial_gap_ft)
         y = sway_ft + fen.station_x_ft * yaw_rad - fen.initial_gap_ft
         engaged = (y < 0.0) if side < 0 else (y > 0.0)
         if not engaged:
@@ -1153,6 +1167,7 @@ def wind_height_coefficient(height_ft: float) -> float:
     The legacy cascade leaves CH undefined at exactly 50 ft; this port
     treats ``height <= 50`` as 1.0.
     """
+    _require_finite(height_ft=height_ft)
     ch = 1.0
     for threshold, value in _WCOEF_STEPS:
         if height_ft > threshold:
@@ -1253,6 +1268,13 @@ def parship_forces(
     foot and the passing-side Simpson step uses integer division
     (implicit-INTEGER ``L2`` in blank COMMON); ``PI = 3.1415279``.
     """
+    _require_positive(
+        moored_length_ft=moored_length_ft, passing_length_ft=passing_length_ft,
+        separation_ft=separation_ft, water_depth_ft=water_depth_ft,
+        moored_midship_area_ft2=moored_midship_area_ft2,
+        passing_midship_area_ft2=passing_midship_area_ft2,
+    )
+    _require_finite(stagger_ft=stagger_ft, speed_fps=speed_fps)
     l1 = moored_length_ft
     a1 = moored_midship_area_ft2
     a2 = passing_midship_area_ft2
@@ -1377,6 +1399,14 @@ def pership_forces(
     zero outside ``-2 <= x/L <= 2`` (the caller's cutoff in the legacy
     time loop).
     """
+    _require_positive(
+        moored_length_ft=moored_length_ft, passing_length_ft=passing_length_ft,
+        moored_displacement_kips=moored_displacement_kips,
+        passing_displacement_kips=passing_displacement_kips,
+        passing_draft_ft=passing_draft_ft, water_depth_ft=water_depth_ft,
+        separation_ft=separation_ft,
+    )
+    _require_finite(stagger_ft=stagger_ft, speed_fps=speed_fps)
     dr = passing_displacement_kips / moored_displacement_kips
     t_over_wd = passing_draft_ft / water_depth_ft
     cls_over_sl = separation_ft / moored_length_ft
@@ -1459,6 +1489,13 @@ def passing_ship_sweep(
     """
     if mode not in ("parallel", "perpendicular"):
         raise ValueError(f"mode must be parallel or perpendicular, got {mode!r}")
+    _require_positive(moored_length_ft=moored_length_ft, separation_ft=separation_ft,
+                      moored_beam_ft=moored_beam_ft, passing_beam_ft=passing_beam_ft)
+    _require_finite(current_knots=current_knots, current_direction_deg=current_direction_deg)
+    if direction not in (-1, 1):
+        raise ValueError("direction must be -1 or 1")
+    if not math.isfinite(speed_knots) or speed_knots < 0:
+        raise ValueError("speed_knots must be finite and >= 0")
     if mode == "parallel":
         if separation_ft <= passing_beam_ft / 2.0 + moored_beam_ft / 2.0:
             raise ValueError(
