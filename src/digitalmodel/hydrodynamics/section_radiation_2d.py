@@ -79,6 +79,9 @@ def first_irregular_wavenumber(beam: float, draft: float) -> float:
     The interior Dirichlet eigenvalue ``K = (pi / B) coth(pi d / B)``; used as a
     guide for other sections of similar beam and draught.
     """
+    for name, value in (("beam", beam), ("draft", draft)):
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     return math.pi / beam / math.tanh(math.pi * draft / beam)
 
 

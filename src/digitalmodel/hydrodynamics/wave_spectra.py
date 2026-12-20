@@ -97,6 +97,7 @@ def default_frequency_grid(
     finer grid and confirming the quantity of interest changes by less than
     its tolerance. Moments of order four and above remain cutoff-dependent.
     """
+    _require_finite("Peak period tp", tp, positive=True)
     default_points = LEGACY_N_POINTS if freq_max is not None else DEFAULT_N_POINTS_TP_GRID
     if freq_max is None:
         freq_max = DEFAULT_FREQ_MAX_PEAK_MULTIPLE * 2 * np.pi / tp
