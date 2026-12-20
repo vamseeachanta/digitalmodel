@@ -1176,6 +1176,11 @@ def _library_params(curve_id: str) -> Dict[str, float]:
     }
     if rec.m2 is not None and rec.log_a2 is not None:
         params.update(A2=10.0**rec.log_a2, m2=rec.m2, knee_cycles=rec.n_transition)
+    else:
+        # Single slope down to the stress-based fatigue limit, with no cap on the
+        # cycle count: AWS E' at 20 MPa is 10^11.30 / 20^3 = 2.494e7 cycles,
+        # which the default 1e7 cap cut to 1e7 (2.49x the damage).
+        params["cutoff_cycles"] = float("inf")
     return params
 
 

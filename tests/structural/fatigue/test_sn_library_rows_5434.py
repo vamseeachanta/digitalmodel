@@ -59,3 +59,15 @@ def test_signal_processing_bs_rows_agree_with_standard_curves(name):
         assert float(signal.get_allowable_cycles(stress)) == pytest.approx(
             float(standard.get_allowable_cycles(stress)), rel=1e-9
         )
+
+
+@pytest.mark.parametrize("name, record, stress", [("E1", "AWS-D1.1:E':air", 20.0),
+                                                  ("E", "AWS-D1.1:E:air", 32.0)])
+def test_aws_life_above_ten_million_cycles_is_not_capped(name, record, stress):
+    # Codex review on #5446: E' at 20 MPa is 2.494e7 cycles, not the 1e7 default cap.
+    rec = get_library_curve(record)
+    expected = 10.0**rec.log_a1 * stress ** (-rec.m1)
+    assert expected > 1e7
+    curve = StandardSNCurves.get_curve("AWS", name)
+    assert curve.get_allowable_cycles(stress) == pytest.approx(expected, rel=1e-12)
+    assert curve.get_allowable_cycles(rec.endurance_limit) == float("inf")
