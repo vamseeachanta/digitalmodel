@@ -29,6 +29,7 @@ from typing import List, Optional, Tuple, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+from digitalmodel.common.inputs import require_inputs
 
 
 # ---------------------------------------------------------------------------
@@ -330,6 +331,10 @@ def shear_stress_correction(
     float
         Equivalent stress range (MPa).
     """
+    require_inputs(  # #5364
+        delta_sigma=(delta_sigma, 'nonnegative'),
+        delta_tau=(delta_tau, 'nonnegative'),
+    )
     return round(math.sqrt(delta_sigma ** 2 + 3.0 * delta_tau ** 2), 3)
 
 
@@ -361,4 +366,9 @@ def multiaxial_damage_interaction(
         Combined interaction damage parameter.
         Must be ≤ 1.0 to pass.
     """
+    require_inputs(  # #5364
+        damage_normal=(damage_normal, 'nonnegative'),
+        damage_shear=(damage_shear, 'nonnegative'),
+        exponent=(exponent, 'positive'),
+    )
     return round(damage_normal ** exponent + damage_shear ** exponent, 6)

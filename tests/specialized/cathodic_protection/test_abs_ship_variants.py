@@ -284,17 +284,22 @@ def test_abs_ship_variant_coverage_80pct():
 
 def test_abs_ship_variant_coverage_100pct():
     """
-    100% coating coverage: no disbonding current contribution from uncoated area.
-    Uncoated area must be zero; disbonding current must be zero.
+    100% coating coverage: no permanently bare area, so no bare current.
+    Disbondment exposes steel under the coating and applies to the coated
+    area (#4276 item 36), so it is i_bare x (f - 1) x A_coated, not zero.
     """
     cp = CathodicProtection()
     cfg = _make_abs_ship_cfg(total_area=3000.0, area_coverage=100.0)
     cp.ABS_gn_ships_2018(cfg)
 
     r = cfg["cathodic_protection"]["current_demand_A"]
+    densities = cfg["cathodic_protection"]["current_densities_mA_m2"]
     assert math.isclose(r["areas_m2"]["uncoated"], 0.0, abs_tol=1e-6)
-    assert math.isclose(r["disbonding"]["mean"],  0.0, abs_tol=1e-6)
-    assert math.isclose(r["disbonding"]["final"], 0.0, abs_tol=1e-6)
+    assert math.isclose(r["uncoated"]["initial"], 0.0, abs_tol=1e-6)
+    assert math.isclose(r["disbonding"]["mean"],
+                        densities["mean_uncoated_disbonding"] * 3000.0 / 1000.0, rel_tol=1e-6)
+    assert math.isclose(r["disbonding"]["final"],
+                        densities["final_uncoated_disbonding"] * 3000.0 / 1000.0, rel_tol=1e-6)
 
 
 # ---------------------------------------------------------------------------

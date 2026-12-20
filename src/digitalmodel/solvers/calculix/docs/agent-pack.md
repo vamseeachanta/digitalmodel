@@ -214,7 +214,7 @@ git grep -n -E 'def .*von_mises|class INPWriter|def export_mesh_inp|def (write_d
 | `surface_crack_post.solve` | Separate native launcher, resource limits and receipt; map gap. [scripts/studies/surface_crack_post.py:L91-L117] |
 | `surface_crack_post.read_fields` | Delegates to the listed package parser; helper, not another parser implementation. [scripts/studies/surface_crack_post.py:L120-L122] |
 | `compute_von_mises` | Independent three-dimensional equivalent-stress arithmetic; map gap. [src/digitalmodel/infrastructure/base_solvers/structural/utils/post_processing.py:L13-L51] |
-| `panel_buckling._von_mises` | Independent plane-stress equivalent-stress arithmetic; map gap. [src/digitalmodel/structural/structural_analysis/panel_buckling.py:L155-L161] |
+| `panel_buckling._von_mises` | Independent plane-stress equivalent-stress arithmetic; map gap. [src/digitalmodel/structural/structural_analysis/panel_buckling.py:L172-L178] |
 
 Other equivalent-stress-named definitions found by this additional grep remain classification follow-ups, rather than an exhaustive claim of independent implementations; issue pending (4).
 

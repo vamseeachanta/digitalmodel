@@ -12,6 +12,7 @@ stretch, current, dynamics, local module bend stiffness or safety factors enter.
 from dataclasses import dataclass
 import math
 from typing import Callable, Iterable
+from digitalmodel.common import validate as _v
 
 
 def _positive(name: str, value: float) -> None:
@@ -114,6 +115,8 @@ def sweep_simple(
     or a=(s²-d²)/(2d). Each control contributes one independently solved case.
     Invalid candidates are retained with a reason rather than dropped.
     """
+    for _i, _tension in enumerate(top_tensions):
+        _v.positive(f"top_tensions[{_i}]", _tension)
     _positive("water_depth", water_depth)
     _positive("weight", weight)
     cases, rejected = [], []

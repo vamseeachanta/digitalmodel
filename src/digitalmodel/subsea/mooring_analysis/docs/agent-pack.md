@@ -850,11 +850,11 @@ The following location ledger includes every mapped entry for the three families
 | `KnowledgeIntegrator._extract_configurations`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L104-L121] |
 | `EnvironmentBuilder.build`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L171-L249] |
 | `extract_loads`; mapped independent | [src/digitalmodel/solvers/orcaflex/reporting/extractors/loads_extractor.py:L12-L60] |
-| `calculate_dual_chute_drag`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L81-L100] |
-| `assess_all_load_cases`; mapped caller | [src/digitalmodel/structural/parachute/chute_assessment.py:L131-L186] |
-| `simulate_deployment_transient`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L189-L293] |
-| `export_results_yaml`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L296-L321] |
-| `calculate_drag_force`; mapped independent | [src/digitalmodel/structural/parachute/parachute_drag.py:L37-L74] |
+| `calculate_dual_chute_drag`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L82-L101] |
+| `assess_all_load_cases`; mapped caller | [src/digitalmodel/structural/parachute/chute_assessment.py:L144-L206] |
+| `simulate_deployment_transient`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L209-L313] |
+| `export_results_yaml`; mapped independent | [src/digitalmodel/structural/parachute/chute_assessment.py:L316-L341] |
+| `calculate_drag_force`; mapped independent | [src/digitalmodel/structural/parachute/parachute_drag.py:L38-L81] |
 | `design_verification`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/cli.py:L159-L324] |
 | `MooringDesigner.calculate_environmental_loads`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/designer.py:L60-L124] |
 | `build_wind_model.force`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L1094-L1096] |

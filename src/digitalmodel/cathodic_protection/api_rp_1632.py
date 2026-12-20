@@ -14,6 +14,7 @@ from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 # ---------------------------------------------------------------------------
 # Protection criteria (API RP 1632 §4.2)
@@ -87,6 +88,7 @@ def anode_resistance_vertical_rod(rho: float, L: float, d: float) -> float:
     float
         Anode-to-electrolyte resistance [ohm].
     """
+    _v.positive("rho", rho)
     return (rho / (2.0 * math.pi * L)) * (math.log(8.0 * L / d) - 1.0)
 
 
@@ -107,6 +109,8 @@ def current_demand(surface_area_m2: float, current_density_mA_m2: float) -> floa
     float
         Required current [A].
     """
+    _v.non_negative("surface_area_m2", surface_area_m2)
+    _v.non_negative("current_density_mA_m2", current_density_mA_m2)
     return surface_area_m2 * current_density_mA_m2 / 1000.0
 
 
@@ -134,6 +138,7 @@ def current_per_anode(
     float
         Output current per anode [A].
     """
+    _v.positive("rho", rho)
     e_drive = anode_driving_voltage(anode_type)
     r_a = anode_resistance_vertical_rod(rho, L, d)
     return e_drive / (2.0 * r_a)
@@ -171,6 +176,9 @@ def number_of_anodes(
     int
         Required number of anodes (rounded up).
     """
+    _v.non_negative("surface_area_m2", surface_area_m2)
+    _v.non_negative("current_density_mA_m2", current_density_mA_m2)
+    _v.positive("rho", rho)
     i_demand = current_demand(surface_area_m2, current_density_mA_m2)
     i_anode = current_per_anode(anode_type, rho, L, d)
     return math.ceil(i_demand / i_anode)
@@ -197,6 +205,8 @@ def anode_life_years(
     float
         Anode life [years].
     """
+    _v.positive("W_anode_kg", W_anode_kg)
+    _v.positive("I_per_anode_A", I_per_anode_A)
     capacity = ANODE_CAPACITY[anode_type]
     return (W_anode_kg * capacity) / (I_per_anode_A * 8760.0)
 

@@ -78,6 +78,13 @@ def kramers_kronig_added_mass(
     """
     w = np.asarray(frequencies, dtype=float)
     b = np.asarray(damping, dtype=float)
+    if not np.all(np.isfinite(w)) or (w.size and w[0] < 0) or np.any(np.diff(w) <= 0):
+        raise ValueError(
+            "frequencies must be finite, >= 0 rad/s and strictly increasing, "
+            f"got {w!r}"
+        )
+    if not np.all(np.isfinite(b)):
+        raise ValueError(f"damping must be finite, got {b!r}")
     w0, wn = w[0], w[-1]
     out = np.empty(len(w) - 2)
     for m, x in enumerate(w[1:-1]):
@@ -100,10 +107,13 @@ def kramers_kronig_error(
     """Relative Kramers-Kronig residual of one A(w), B(w) pair.
 
     The residual A(w) - KK(w), less its mean (the fitted A(inf)), is divided
-    by the larger of the variation of A, the variation of KK and ``scale``.
+    by the larger of the variation of A, the variation of KK and ``scale``
+    (finite and >= 0, else ValueError).
     Returns NaN for non-finite input and None when the grid is too short or
     has negative or repeated frequencies.
     """
+    if not (np.isfinite(scale) and scale >= 0.0):
+        raise ValueError(f"scale must be finite and >= 0, got {scale!r}")
     w = np.asarray(frequencies, dtype=float)
     a = np.asarray(added_mass, dtype=float)
     b = np.asarray(damping, dtype=float)

@@ -657,7 +657,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py` | `AQWAInputParser._parse_solver_options` [src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py:L190-L209]; `OrcaWaveInputParser._parse_solver_options` [src/digitalmodel/hydrodynamics/diffraction/reverse_parsers.py:L557-L588] |
 | `src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py` | `export_gdf` [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L41-L86]; `export_orcawave` [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L94-L125] |
 | `src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py` | `_subdivide_once` [src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py:L85-L185] |
-| `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` | `CathodicProtection.ABS_gn_offshore_2018` [src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py:L811-L903] |
+| `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` | `CathodicProtection.ABS_gn_offshore_2018` [src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py:L851-L946] |
 | `src/digitalmodel/solvers/benchmark/cases.py` | `diffraction_spec` [src/digitalmodel/solvers/benchmark/cases.py:L127-L155] |
 | `tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py` | `_spec` [tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py:L23-L61] |
 | `tests/hydrodynamics/diffraction/test_spec_converter_packaging.py` | `_spec_with_aux` [tests/hydrodynamics/diffraction/test_spec_converter_packaging.py:L38-L63] |

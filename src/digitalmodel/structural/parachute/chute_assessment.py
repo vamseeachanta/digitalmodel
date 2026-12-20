@@ -17,6 +17,7 @@ from digitalmodel.structural.parachute.stroud_sizing import (
     StroudRecommendation,
     recommend_stroud_chute,
 )
+from digitalmodel.common.inputs import require_inputs
 
 
 @dataclass
@@ -107,6 +108,12 @@ def calculate_aero_lift(
     rho: float,
 ) -> float:
     """Aerodynamic lift force (lbs) at given speed."""
+    require_inputs(  # #5364
+        speed_mph=(speed_mph, 'nonnegative'),
+        cl=(cl, 'finite'),
+        frontal_area_ft2=(frontal_area_ft2, 'positive'),
+        rho=(rho, 'positive'),
+    )
     v = mph_to_fps(speed_mph)
     return 0.5 * rho * v**2 * cl * frontal_area_ft2
 
@@ -118,6 +125,12 @@ def calculate_tire_traction(
     mu: float,
 ) -> TractionAssessment:
     """Effective tire friction capacity accounting for aero lift/downforce."""
+    require_inputs(  # #5364
+        vehicle_weight_lbs=(vehicle_weight_lbs, 'positive'),
+        aero_lift_lbs=(aero_lift_lbs, 'finite'),
+        downforce_lbs=(downforce_lbs, 'nonnegative'),
+        mu=(mu, 'nonnegative'),
+    )
     effective_normal = vehicle_weight_lbs - aero_lift_lbs + downforce_lbs
     friction = mu * effective_normal
     liftoff = effective_normal < 0
@@ -142,6 +155,13 @@ def assess_all_load_cases(
     cd_dual: float = 1.4,
 ) -> list[LoadCaseResult]:
     """Assess all WRK-1362 load cases and identify governing case."""
+    require_inputs(  # #5364
+        vehicle_weight_lbs=(vehicle_weight_lbs, 'positive'),
+        mu=(mu, 'nonnegative'),
+        downforce_lbs=(downforce_lbs, 'nonnegative'),
+        frontal_area_ft2=(frontal_area_ft2, 'positive'),
+        cl=(cl, 'finite'),
+    )
     cases = []
 
     # Case 1: single chute at 200 MPH

@@ -34,9 +34,9 @@ def test_uniform_loss(field):
     valid = check(PLATE, STEEL, 2, sigma_x=320)
     assert valid.utilization == pytest.approx(3.16244858825)
     assert not valid.passes
-    geometry = replace(PLATE, **{field: nan}) if field in ("width", "thickness") else PLATE
-    material = replace(STEEL, yield_strength=nan) if field == "yield_strength" else STEEL
     with pytest.raises(ValueError, match=field):
+        geometry = replace(PLATE, **{field: nan}) if field in ("width", "thickness") else PLATE
+        material = replace(STEEL, yield_strength=nan) if field == "yield_strength" else STEEL
         check(geometry, material, nan if field == "metal_loss_mm" else 2, sigma_x=320)
 
 
@@ -45,9 +45,9 @@ def test_local_loss(field):
     check = plate.assess_plate_local_loss
     valid = check(PLATE, STEEL, 2, 600, 300, sigma_x=243)
     assert valid.utilization == pytest.approx(0.88175313711)
-    geometry = replace(PLATE, **{field: nan}) if field != "yield_strength" else PLATE
-    material = replace(STEEL, yield_strength=nan) if field == "yield_strength" else STEEL
     with pytest.raises(ValueError, match=field):
+        geometry = replace(PLATE, **{field: nan}) if field != "yield_strength" else PLATE
+        material = replace(STEEL, yield_strength=nan) if field == "yield_strength" else STEEL
         check(geometry, material, 2, 600, 300, sigma_x=243)
 
 

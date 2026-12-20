@@ -25,6 +25,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.common.validate import positive
+from digitalmodel.common import validate as _v
 
 G = 9.80665
 
@@ -146,6 +147,15 @@ def environmental_force_n(
     air_density: float = 1.225,
 ) -> float:
     """Collinear wind, current and mean wave-drift force on a vessel moving at a speed."""
+    _v.positive("water_density", water_density)
+    _v.positive("air_density", air_density)
+    for name in ("wind_area_m2", "wind_coefficient", "current_area_m2", "current_coefficient",
+                 "exposed_length_m"):
+        _v.non_negative(f"vessel.{name}", getattr(vessel, name))
+    _v.finite("weather.wind_m_s", weather.wind_m_s)
+    _v.finite("weather.current_m_s", weather.current_m_s)
+    _v.non_negative("weather.hs_m", weather.hs_m)
+    _v.finite("vessel_speed_m_s", vessel_speed_m_s)
     wind = weather.wind_m_s - vessel_speed_m_s
     current = weather.current_m_s - vessel_speed_m_s
     air = 0.5 * air_density * vessel.wind_coefficient * vessel.wind_area_m2
@@ -218,6 +228,12 @@ def watch_circles(
     """Step back from the point of disconnect by the EDS time, then the preparation time."""
     if disconnect_sequence_s < 0 or preparation_s < 0:
         raise ValueError("times must be non-negative")
+    _v.non_negative("disconnect_sequence_s", disconnect_sequence_s)
+    _v.non_negative("preparation_s", preparation_s)
+    _v.non_negative("disconnect_offset_m", disconnect_offset_m)
+    for name in ("time_s", "offset_m", "speed_m_s"):
+        if not np.isfinite(np.asarray(getattr(track, name), dtype=float)).all():
+            raise ValueError(f"track.{name} must be finite")
     at = track.time_to(disconnect_offset_m)
     if at is None:
         return WatchCircles("limit_not_reached", disconnect_offset_m, *([None] * 5))

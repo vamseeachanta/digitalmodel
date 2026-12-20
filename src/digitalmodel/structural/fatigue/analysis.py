@@ -53,6 +53,7 @@ from .frequency_domain import (
     FrequencyDomainBase, DirlikMethod, TovoBenasciuttiMethod,
     NarrowBandMethod, ResponsePSDCalculator
 )
+from digitalmodel.common.inputs import require_inputs
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -1033,6 +1034,7 @@ def quick_frequency_domain_analysis(stress_psd: np.ndarray,
     AnalysisResults
         Analysis results
     """
+    require_inputs(duration=(duration, 'positive'))  # #5364
     config = FatigueAnalysisConfig(
         sn_standard=sn_standard,
         sn_curve_class=sn_curve_class,
