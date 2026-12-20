@@ -8,7 +8,7 @@ digitalmodel.alt_fuel_ship_sizing.tonnage,tonnage,total_enclosed_volume_m3,NaN,c
 digitalmodel.alt_fuel_ship_sizing.wind_assist,fold_twa_deg,twa_deg,negative,1.0,1.0,unchanged,open
 digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,NaN,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
 digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,negative,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
-digitalmodel.asset_integrity.applicability,check_upper_limit,value,negative,ok=True,ok=False,pass from fail,open
+digitalmodel.asset_integrity.applicability,check_upper_limit,value,negative,ok=True,ok=False,pass from fail,harmless - generic comparator; a value below the upper limit is inside the range
 digitalmodel.asset_integrity.assessment.crack_fad,assess_crack_like_flaw,sigma_b_mpa,negative,kr=0.07736240700007954,kr=0.07794860481577323,changed number,open
 digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,open
 digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,negative,0.0,0.5722715576101317,zero,open
@@ -167,9 +167,9 @@ digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,width_
 digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,D_in,negative,-1872.0,1872.0,changed number,open
 digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,smys_psi,negative,-1872.0,1872.0,changed number,open
 digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,t_in,negative,-1872.0,1872.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,gamma_m,negative,acceptable=True,acceptable=False,pass from fail,open
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,gamma_m,negative,acceptable=True,acceptable=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,length_mm,negative,inputs.length_mm=-800.0,inputs.length_mm=800.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,sigma_x_mpa,negative,acceptable=True,acceptable=False,pass from fail,open
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,sigma_x_mpa,negative,acceptable=True,acceptable=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
 digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,width_mm,negative,inputs.width_mm=-800.0,inputs.width_mm=800.0,changed number,open
 digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.length_mm,negative,inputs.length_mm=-2400.0,inputs.length_mm=2400.0,changed number,open
 digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.sigma_x_mpa,negative,inputs.sigma_x_mpa=-150.0,inputs.sigma_x_mpa=150.0,changed number,open
@@ -378,7 +378,7 @@ digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,width_m,neg
 digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,I_per_anode_A,negative,-6.2785388127853885,6.2785388127853885,changed number,open
 digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,W_anode_kg,negative,-6.2785388127853885,6.2785388127853885,changed number,open
 digitalmodel.cathodic_protection.api_rp_1632,anode_resistance_vertical_rod,rho,negative,-4.754105552398839,4.754105552398839,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,check_protection_potential,measured_potential_V_CSE,negative,pass=True,pass=False,pass from fail,open
+digitalmodel.cathodic_protection.api_rp_1632,check_protection_potential,measured_potential_V_CSE,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
 digitalmodel.cathodic_protection.api_rp_1632,current_demand,current_density_mA_m2,negative,-0.215,0.215,changed number,open
 digitalmodel.cathodic_protection.api_rp_1632,current_demand,surface_area_m2,negative,-0.215,0.215,changed number,open
 digitalmodel.cathodic_protection.api_rp_1632,current_per_anode,rho,negative,-0.026293063673549957,0.026293063673549957,changed number,open
@@ -401,7 +401,7 @@ digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,total_current_
 digitalmodel.cathodic_protection.iccp_design,cable_sizing,temperature_c,negative,min_area_mm2=73.74,min_area_mm2=87.5,changed number,open
 digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_anode_V,negative,2.5316455696202524,3.1645569620253164,changed number,open
 digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_struct_V,negative,0.6329113924050639,3.1645569620253164,changed number,open
-digitalmodel.cathodic_protection.iso_15589_2,check_protection_potential,measured_V_AgAgCl,negative,pass=True,pass=False,pass from fail,open
+digitalmodel.cathodic_protection.iso_15589_2,check_protection_potential,measured_V_AgAgCl,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
 digitalmodel.cathodic_protection.iso_15589_2,initial_current_density,T_seawater_C,negative,200.0,150.0,changed number,open
 digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,depth_m,NaN,90.0,70.0,changed number,open
 digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,temperature_c,NaN,120.0,70.0,changed number,open
@@ -441,8 +441,8 @@ digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_y,negativ
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,t,negative,-39.97040325158949,43.30127018922194,changed number,open
 digitalmodel.code_checks.dnv_os_f101,propagation_check,net_external_pressure,negative,net_external_pressure=-1.0,net_external_pressure=1.0,changed number,harmless - net pressure is signed and negative for internal overpressure
 digitalmodel.code_checks.storage_tanks.defaults,api650_11th_material,design_temperature_c,negative,design_temperature_c=-20.0,design_temperature_c=20.0,changed number,open
-digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,open
-digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,open
+digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
+digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
 digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,NaN,delta_v=0.4,delta_v=0.4,unchanged,open
 digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,negative,delta_v=0.4,delta_v=0.4,unchanged,open
 digitalmodel.corrosion.galvanic_screening,screen_couple,environments.harsh_marine,negative,allowable_delta_v=-0.15,allowable_delta_v=0.15,changed number,open
@@ -1167,13 +1167,13 @@ digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.w,negative,F_su
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][0],negative,panels[0].edge_ratio=3.0,panels[0].edge_ratio=2.23606797749979,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][1],negative,panels[0].corner_angles_deg[0]=36.86989764584402,panels[0].corner_angles_deg[0]=45.0,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][2],negative,panels[0].min_projected_jacobian=-1.1547005383792515,panels[0].min_projected_jacobian=-1.0,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,open
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][1],negative,panels[0].edge_ratio=2.82842712474619,panels[0].edge_ratio=2.23606797749979,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][2],negative,panels[0].edge_ratio=2.449489742783178,panels[0].edge_ratio=2.23606797749979,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][0],negative,panels[0].panel_index=0.0,panels[0].panel_index=0.0,unchanged,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][2],negative,panels[0].edge_ratio=1.732050807568877,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,open
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][2],negative,panels[0].min_projected_jacobian=0.0,panels[0].min_projected_jacobian=-1.0,zero,open
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][0],negative,panels[1].min_projected_jacobian=0.9045340337332909,panels[1].min_projected_jacobian=0.8164965809277259,changed number,open
@@ -1326,7 +1326,7 @@ digitalmodel.hydrostatics.fluid_column,ppg_to_kg_m3,density_ppg,negative,-2156.8
 digitalmodel.hydrostatics.fluid_column,psi_to_pa,pressure_psi,negative,-137894896.5098802,137894896.5098802,changed number,open
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,reference_temperature_c,negative,131.25019671941797,1.0,changed number,open
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,test_temperature_c,negative,0.0076190361995248255,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,reference_temperature_c,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,reference_temperature_c,negative,passes=True,passes=False,pass from fail,harmless - -25 C is inside the documented reference range of -50 to 200 C
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,test_temperature_c,negative,test_temperature_c=-25.0,test_temperature_c=25.0,changed number,open
 digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[0],negative,1.85,1.9300000000000002,changed number,open
 digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[1],negative,1.4300000000000002,1.9300000000000002,changed number,open
@@ -1378,7 +1378,7 @@ digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,effective_tension_
 digitalmodel.installation.pipelay.integrity,bending_strain_from_radius,outer_diameter,negative,-0.001,0.001,changed number,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,bend_radius,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,NaN,passes=True,passes=False,pass from fail,fixed
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,factor_of_safety,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
@@ -1488,7 +1488,7 @@ digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_productio
 digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,pump_efficiency,negative,-133.8,133.8,changed number,open
 digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,runtime_fraction,negative,-133.8,133.8,changed number,open
 digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,spm,negative,-133.8,133.8,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,rods_parted,static_peak_load_lbs,negative,True,False,pass from fail,open
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,rods_parted,static_peak_load_lbs,negative,True,False,pass from fail,fixed - PRO-58
 digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,separator_capacity_bpd,quiet_zone_area_sqin,negative,-50.0,50.0,changed number,open
 digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,oil_rate,negative,-25.0,75.0,changed number,open
 digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,theoretical_production,negative,0.0,75.0,zero,open
@@ -2118,10 +2118,10 @@ digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,
 digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yr_prime,negative,5.099999999999999e-05,9.9e-05,changed number,open
 digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yv_prime,negative,0.005024,9.9e-05,changed number,open
 digitalmodel.naval_architecture.maneuverability,drift_angle,lwl_m,negative,-40.138604888211624,40.138604888211624,changed number,open
-digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nr_prime,negative,True,False,pass from fail,open
-digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nv_prime,negative,True,False,pass from fail,open
-digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yr_prime,negative,True,False,pass from fail,open
-digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yv_prime,negative,True,False,pass from fail,open
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
 digitalmodel.naval_architecture.maneuverability,nomoto_steady_yaw_rate,rudder_angle_deg,negative,-0.18325957145940458,0.18325957145940458,changed number,open
 digitalmodel.naval_architecture.maneuverability,rudder_lift_coefficient,rudder_angle_deg,negative,-0.9763450747559707,0.9763450747559707,changed number,open
 digitalmodel.naval_architecture.maneuverability,rudder_normal_force,rho_kg_m3,negative,-1000753.70162487,1000753.70162487,changed number,open
@@ -2376,7 +2376,7 @@ digitalmodel.process_piping.line_sizing,size_line,flow.elevation_change_m,negati
 digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,NaN,0.14,0.14,unchanged,open
 digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,negative,0.14,0.14,unchanged,open
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,bhp_per_stage_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,dynamic_fluid_level_m,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,open
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,dynamic_fluid_level_m,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,open
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,negative,checks[2].allowable=-2000.0,checks[2].allowable=2000.0,changed number,open
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_stages,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,open
@@ -2384,7 +2384,7 @@ digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per_day,negative,flow_rate_m3_per_day=1200.0,flow_rate_m3_per_day=1200.0,unchanged,open
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,open
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,negative,checks[1].allowable=-250.0,checks[1].allowable=250.0,changed number,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,wellhead_pressure_kpa,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,open
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,wellhead_pressure_kpa,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
 digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,NaN,10.0,10.0,unchanged,open
 digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,negative,10.0,10.0,unchanged,open
 digitalmodel.production_engineering.marginal_well_economics,monthly_rate,decline_rate_per_yr,negative,10.0,10.0,unchanged,open
@@ -2490,7 +2490,7 @@ digitalmodel.reservoir.volumetrics,ooip_stb,inputs.oil_saturation,negative,-4848
 digitalmodel.reservoir.volumetrics,ooip_stb,inputs.porosity,negative,-48487500.0,48487500.0,changed number,open
 digitalmodel.reservoir.volumetrics,recoverable_stb,ooip,negative,-25000000.0,25000000.0,changed number,open
 digitalmodel.reservoir.volumetrics,recoverable_stb,recovery_factor,negative,-25000000.0,25000000.0,changed number,open
-digitalmodel.residual.skill,is_significant,rmse_after,negative,True,False,pass from fail,open
+digitalmodel.residual.skill,is_significant,rmse_after,negative,True,False,pass from fail,fixed - PRO-58
 digitalmodel.residual.skill,rmse,a,negative,2.0,0.0,changed number,open
 digitalmodel.residual.skill,rmse,b,negative,2.0,0.0,changed number,open
 digitalmodel.residual.skill,skill_gain,rmse_after,negative,2.0,0.0,changed number,open
@@ -2857,9 +2857,9 @@ digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_f
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveTp,negative,2.5,2.5,unchanged,open
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,NaN,2.5,2.5,unchanged,open
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,negative,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,NaN,True,False,pass from fail,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,negative,True,False,pass from fail,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,value,NaN,True,False,pass from fail,open
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,NaN,True,False,pass from fail,fixed - PRO-58
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,negative,True,False,pass from fail,harmless - a negative lower bound is a valid range
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,value,NaN,True,False,pass from fail,fixed - PRO-58
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.a,negative,a=-1.0,a=1.0,changed number,open
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.c,negative,b.c=-2.0,b.c=2.0,changed number,open
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.d,NaN,a=1.0,a=1.0,unchanged,open
@@ -2931,19 +2931,19 @@ digitalmodel.structural.fatigue.sn_definitions,intercept_cycles_pa_m,definition.
 digitalmodel.structural.fatigue.sn_definitions,stress_range_pa,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,open
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.fatigue.worked_examples,mooring_chain,dff,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,dff,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.fatigue.worked_examples,scr_touchdown,dff,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[0],negative,[0][0]=1.2,[0][0]=0.8,changed number,open
 digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[1],negative,[0][0]=0.7,[0][0]=0.8,changed number,open
 digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[2],negative,[0][0]=0.3,[0][0]=0.8,changed number,open
@@ -2979,12 +2979,12 @@ digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,Fy
 digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fa,negative,A=-0.835,A=2.505,changed number,open
 digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fb,negative,A=-0.835,A=2.505,changed number,open
 digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fh,negative,A=4.175,A=2.505,changed number,open
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,fa,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,fa,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.effective_length,negative,allowable_stress=21.60467716142496,allowable_stress=21.599999999999998,changed number,open
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.elastic_modulus,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.elastic_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.wall_thickness,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.yield_strength,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.wall_thickness,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,fa,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
@@ -3099,10 +3099,10 @@ digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,downf
 digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,mu,negative,friction_capacity_lbs=-2480.0,friction_capacity_lbs=2480.0,changed number,open
 digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,vehicle_weight_lbs,negative,effective_normal_lbs=-4100.0,effective_normal_lbs=3100.0,changed number,open
 digitalmodel.structural.parachute.deployment_checks,clevis,force,negative,pin_shear.demand_psi=2.5464790894703255,pin_shear.demand_psi=2.5464790894703255,unchanged,open
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[0],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,open
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[0],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed forces enter by magnitude; the sweep replaced the negative baseline -20 by -1, a smaller load"
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[1],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,open
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[2],negative,von_mises_yield.demand_psi=25.531196520454376,von_mises_yield.demand_psi=27.622454633866266,changed number,open
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[3],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,open
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[3],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed torque enters by magnitude; the sweep replaced the negative baseline -12 by -1, a smaller load"
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[4],negative,von_mises_yield.demand_psi=26.253478911678943,von_mises_yield.demand_psi=27.622454633866266,changed number,open
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[5],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,open
 digitalmodel.structural.parachute.frame_geometry_3d,build_gt1r_frame_3d,bend_clr,negative,members[10].bend_clr=-5.25,members[10].bend_clr=5.25,changed number,open
@@ -3142,7 +3142,7 @@ digitalmodel.structural.pipe_capacity.api_std_2rd,is_finite_real,value,negative,
 digitalmodel.structural.pipe_capacity.api_std_2rd,resolve_pressure_value,value,negative,-1.0,1.0,changed number,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,axial_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,collapse_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_moment,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_moment,negative,passes=True,passes=False,pass from fail,"harmless - the signed moment enters as |Md|; the sweep replaced -1207.9 by -1, a smaller moment"
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_tension,negative,utilisation=1.0006720224217573,utilisation=1.000671840337349,changed number,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_m,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_sc,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
@@ -3153,9 +3153,9 @@ digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,co
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,bursting_resistance_value,negative,utilisation=2.0,utilisation=2.0,unchanged,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_moment,negative,utilisation=2.0,utilisation=2.0,unchanged,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_tension,negative,utilisation=2.0,utilisation=2.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_m,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_sc,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,moment_resistance,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_sc,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,moment_resistance,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,accidental,negative,-1253.8000000000002,-1252.8000000000002,changed number,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,environmental,negative,-575.5,-1252.8000000000002,changed number,open
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,functional,negative,-679.7,-1252.8000000000002,changed number,open
@@ -3252,7 +3252,7 @@ digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stre
 digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_04t_mpa,negative,-434.5,233.5,changed number,open
 digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_10t_mpa,negative,434.5,233.5,changed number,open
 digitalmodel.structural.structural_analysis.connection_scf,misalignment_scf,eccentricity_mm,negative,1.45,1.45,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,axial_stress_mpa,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,axial_stress_mpa,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
 digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,gamma_m,negative,flange_buckling_util=-127.23914241804776,flange_buckling_util=127.23914241804776,changed number,open
 digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.flange_width_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
 digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.thickness_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
@@ -3286,8 +3286,8 @@ digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_trippi
 digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.poissons_ratio,negative,tripping_capacity_mpa=0.48231344333352266,tripping_capacity_mpa=0.4820493785370821,changed number,open
 digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
 digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,sigma_x,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,applied_shear_mpa,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,applied_shear_mpa,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
 digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,NaN,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
 digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
 digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.poissons_ratio,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
@@ -3352,9 +3352,9 @@ digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_lo
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_y,negative,level=2.0,level=2.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,negative,utilization=0.525030696935984,utilization=0.5250193279943697,changed number,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,fca_mm,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,fca_mm,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,NaN,level=1.0,level=1.0,unchanged,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.thickness,NaN,passes=True,passes=False,pass from fail,fixed
@@ -3362,17 +3362,17 @@ digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_un
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,negative,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,metal_loss_mm,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
@@ -3384,7 +3384,7 @@ digitalmodel.subsea.capping_stack.containment_capacity,check_containment,reservo
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,column_density,negative,60504247.5,0.0,changed number,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,datum_to_mudline_tvd,negative,60504247.5,0.0,changed number,open
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,reservoir_pressure,negative,0.0,0.0,unchanged,fixed
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.daf,negative,feasible=True,feasible=False,pass from fail,open
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.daf,negative,feasible=True,feasible=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
@@ -3404,7 +3404,7 @@ digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[0],negativ
 digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],NaN,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,open
 digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],negative,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,open
 digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[2],negative,cases[0].control_value=40.0,cases[0].control_value=40.0,unchanged,open
-digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,allowable_stress,negative,passed=True,passed=False,pass from fail,open
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,allowable_stress,negative,passed=True,passed=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,radius,NaN,pass,,not classified,fixed
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,NaN,pass,,not classified,fixed
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,negative,passed=True,passed=False,pass from fail,fixed
@@ -3447,14 +3447,14 @@ digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_tensio
 digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
 digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
 digitalmodel.subsea.lift_design_basis,finite_number,value,negative,True,True,unchanged,open
-digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,p_header,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,open
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,p_header,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].dp_jumper,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,open
 digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].p_tree,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,open
-digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].dp_jumper,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,open
-digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].p_tree,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,open
-digitalmodel.subsea.manifolds.pressure_balance,well_balance,dp_jumper,NaN,feasible=True,feasible=False,pass from fail,open
-digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_header,NaN,feasible=True,feasible=False,pass from fail,open
-digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_tree,NaN,feasible=True,feasible=False,pass from fail,open
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].dp_jumper,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].p_tree,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,dp_jumper,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_header,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_tree,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,horizontal_distance_ft,negative,[0]=0.00015230484360873042,[0]=1.9998476951563913,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.angle_deg,negative,[1]=0.9825475935627165,[1]=1.0174524064372834,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.fairlead_x_ft,negative,[0]=-0.00015230484360873042,[0]=1.9998476951563913,changed number,open
@@ -3681,16 +3681,16 @@ digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,E,negative,
 digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,SMYS,negative,-21.628178005671646,21.628178005671646,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,nu,negative,21.628178005671646,21.628178005671646,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,t,negative,21.628178005671646,21.628178005671646,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,NaN,pass=True,pass=False,pass from fail,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,negative,pass=True,pass=False,pass from fail,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,SMYS,negative,p_c=-0.09999984539231636,p_c=0.09999984539231636,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,epsilon,negative,utilization=133.2,utilization=133.2,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,NaN,utilization=133.2,utilization=133.2,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,negative,utilization=133.2,utilization=133.2,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,NaN,utilization=133.2,utilization=133.2,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,negative,utilization=161.77147274512075,utilization=133.2,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,NaN,pass=True,pass=False,pass from fail,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,negative,pass=True,pass=False,pass from fail,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,NaN,utilization=0.0,utilization=0.6575728761954029,zero,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,negative,utilization=0.17235404815947233,utilization=0.6575728761954029,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,M,negative,pass=True,pass=True,unchanged,open
@@ -3712,8 +3712,8 @@ digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,rho_s
 digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,t,negative,pass=True,pass=True,unchanged,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_ovality_reduction_factor,ovality,negative,-0.05263157894736842,0.047619047619047616,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,SMYS,negative,p_p=-4.528432516036695,p_p=4.528432516036695,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,depth,negative,pass=True,pass=False,pass from fail,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,rho_sw,negative,pass=True,pass=False,pass from fail,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,depth,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,rho_sw,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_pressure,SMYS,negative,-4.528432516036695,4.528432516036695,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,SMYS,negative,-450.35504000762734,450.35504000762734,changed number,open
 digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,g,negative,-450.35504000762734,450.35504000762734,changed number,open
@@ -3789,10 +3789,10 @@ digitalmodel.tug.bollard_pull,escort_force,bp_ahead_t,negative,speed_kn=4.0,spee
 digitalmodel.tug.bollard_pull,escort_force,drag_coefficient,negative,braking_force_t=-11.949869137923837,braking_force_t=11.949869137923837,changed number,open
 digitalmodel.tug.bollard_pull,escort_force,lift_coefficient,negative,steering_force_t=-21.24421180075349,steering_force_t=21.24421180075349,changed number,open
 digitalmodel.tug.emissions,imo_tier_iii_nox_limit,rated_rpm,NaN,2.0,3.4,changed number,open
-digitalmodel.tug.fendering,berthing_energy,eccentricity_coefficient,negative,adequate=True,adequate=False,pass from fail,open
+digitalmodel.tug.fendering,berthing_energy,eccentricity_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
 digitalmodel.tug.fendering,berthing_energy,fender_rated_energy_kj,negative,fender_rated_energy_kj=-10.0,fender_rated_energy_kj=10.0,changed number,open
-digitalmodel.tug.fendering,berthing_energy,mass_coefficient,negative,adequate=True,adequate=False,pass from fail,open
-digitalmodel.tug.fendering,berthing_energy,softness_coefficient,negative,adequate=True,adequate=False,pass from fail,open
+digitalmodel.tug.fendering,berthing_energy,mass_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
+digitalmodel.tug.fendering,berthing_energy,softness_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
 digitalmodel.tug.stability_girting,angle_of_vanishing_stability,gz_curve[0][0],NaN,63.75,63.75,unchanged,open
 digitalmodel.tug.stability_girting,angle_of_vanishing_stability,gz_curve[0][0],negative,63.75,63.75,unchanged,open
 digitalmodel.tug.stability_girting,angle_of_vanishing_stability,gz_curve[0][1],NaN,63.75,63.75,unchanged,open
@@ -3982,7 +3982,10 @@ digitalmodel.tug.stability_girting,critical_towline_force,gz_curve[9][1],negativ
 digitalmodel.tug.stability_girting,critical_towline_force,tow_point_lever_m,NaN,0.0,56.13251344128798,zero,open
 digitalmodel.tug.stability_girting,heeling_arm_curve,tow_point_lever_m,negative,[0][1]=-0.07500000000000001,[0][1]=0.07500000000000001,changed number,open
 digitalmodel.tug.stability_girting,heeling_arm_curve,towline_force_t,negative,[0][1]=-0.07500000000000001,[0][1]=0.07500000000000001,changed number,open
-digitalmodel.tug.stability_girting,is_self_righting,threshold_deg,negative,True,False,pass from fail,open
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[1][1],NaN,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[1][1],negative,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[2][1],NaN,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
+digitalmodel.tug.stability_girting,is_self_righting,threshold_deg,negative,True,False,pass from fail,fixed - PRO-58
 digitalmodel.tug.towline,bridle_forces,rise_m,negative,[0].vertical_t=-2.0,[0].vertical_t=0.0,changed number,open
 digitalmodel.tug.towline,snapback_recoil_energy,line_load_t,negative,612.915625,612.915625,unchanged,open
 digitalmodel.tug.towline,speed_amplification_factor,assist_speed_kn,NaN,1.0,3.3855999999999993,changed number,open
@@ -4037,12 +4040,12 @@ digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],nega
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],NaN,workability_pct=0.0,workability_pct=50.0,zero,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],NaN,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],negative,screening_status=pass,screening_status=fail,pass from fail,open
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],negative,screening_status=pass,screening_status=fail,pass from fail,fixed - on main before PRO-58: a negative height is a missing reading and breaks the spell
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],NaN,calm_hours_pct=50.0,calm_hours_pct=75.0,changed number,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
 digitalmodel.weather_window.workflow,assess_weather_window,required_duration_hours,NaN,workability_pct=0.0,workability_pct=50.0,zero,open
 digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,NaN,operation_fits_window=True,operation_fits_window=True,unchanged,open
-digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,negative,screening_status=pass,screening_status=fail,pass from fail,open
+digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,negative,screening_status=pass,screening_status=fail,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.weather_window.workflow,assess_weather_window,time_step_hours,NaN,num_viable_windows=0.0,num_viable_windows=1.0,zero,open
 digitalmodel.weather_window.workflow,calm_hours_pct,record_hours,negative,-600.0,600.0,changed number,fixed
 digitalmodel.weather_window.workflow,calm_hours_pct,windows[0],negative,400.0,600.0,changed number,open
@@ -4330,7 +4333,7 @@ digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[0],negat
 digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[1],negative,[3].aws_mps=-2.0,[3].aws_mps=2.0,changed number,open
 digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[2],negative,[6].aws_mps=-3.0,[6].aws_mps=3.0,changed number,open
 digitalmodel.wind_propulsion.performance,unit_coefficient_table,rho,negative,[0].q_pa=-0.6125,[0].q_pa=0.6125,changed number,open
-digitalmodel.workflows.installation_response_metrics,classify_case,metrics.peak.value,negative,status=pass,status=fail,pass from fail,open
+digitalmodel.workflows.installation_response_metrics,classify_case,metrics.peak.value,negative,status=pass,status=fail,pass from fail,harmless - caller-supplied maximum on a signed value; a negative peak is below the maximum
 digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[0],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
 digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[1],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
 digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[2],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
