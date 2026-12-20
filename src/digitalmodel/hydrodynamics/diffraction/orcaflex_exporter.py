@@ -16,6 +16,7 @@ import numpy as np
 from pathlib import Path
 from typing import Dict
 
+from digitalmodel.common.yaml_dump import NoAliasDumper, NoAliasSafeDumper
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     kg_to_tonnes,
     rad_per_s_to_period_s,
@@ -236,7 +237,9 @@ class OrcaFlexExporter:
         )
         data = {"General": {"UnitsSystem": "SI", "Comments": comments}, "VesselTypes": [vessel]}
         path = self.output_dir / f"{self.vessel_name}_native.yml"
-        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        path.write_text(
+            yaml.dump(data, Dumper=NoAliasSafeDumper, sort_keys=False), encoding="utf-8"
+        )
         return path
 
     def export_vessel_type(self) -> Path:
@@ -271,7 +274,7 @@ class OrcaFlexExporter:
         }
 
         with open(output_file, 'w') as f:
-            yaml.dump(vessel_type, f, default_flow_style=False, sort_keys=False)
+            yaml.dump(vessel_type, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
         print(f"Vessel type exported: {output_file}")
         return output_file

@@ -18,4 +18,4 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
-    assert atlas.atlas_id == "e52ce8d145d6"
+    assert atlas.atlas_id == "dd1501725780"

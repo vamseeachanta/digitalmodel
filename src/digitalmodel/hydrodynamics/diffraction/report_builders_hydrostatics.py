@@ -131,7 +131,11 @@ def _build_stability_html(data: DiffractionReportData) -> str:
         rog_rows = []
         for key, label in [("r_xx", "r_xx (roll)"), ("r_yy", "r_yy (pitch)"), ("r_zz", "r_zz (yaw)")]:
             if key in rog:
-                rog_rows.append(f"<tr><td>{label}</td><td>{rog[key]:.4f} m</td></tr>")
+                value = (
+                    "Not evaluated (mass or inertia is not positive)"
+                    if rog[key] is None else f"{rog[key]:.4f} m"
+                )
+                rog_rows.append(f"<tr><td>{label}</td><td>{value}</td></tr>")
         if rog_rows:
             rog_html = (
                 '<h3 style="margin-top:1em;">Radii of Gyration</h3>'

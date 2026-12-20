@@ -128,10 +128,36 @@ class CurrentProfile:
 
 @dataclass(frozen=True)
 class RiserSection:
+    """Steel riser section, with an optional separate diameter for current drag.
+
+    ``outer_diameter_m`` and ``wall_thickness_m`` are the steel pipe; they set
+    the bending stiffness and the API STD 2RD stress check. ``drag_diameter_m``
+    is the diameter that the current acts on (#4873), for example the outer
+    diameter of the buoyancy foam on a foamed joint. ``None`` (default) takes
+    the steel outer diameter, which is the bare-pipe case and the behaviour
+    before #4873.
+    """
+
     outer_diameter_m: float
     wall_thickness_m: float
     youngs_modulus_pa: float = 2.07e11
     smys_pa: float = 4.48e8
+    drag_diameter_m: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if self.drag_diameter_m is not None and (
+            not math.isfinite(self.drag_diameter_m) or self.drag_diameter_m <= 0.0
+        ):
+            raise ValueError(
+                f"drag_diameter_m must be finite and > 0, got {self.drag_diameter_m!r}"
+            )
+
+    @property
+    def hydrodynamic_diameter_m(self) -> float:
+        """Diameter for the current drag load [m]: ``drag_diameter_m`` or the steel OD."""
+        if self.drag_diameter_m is None:
+            return self.outer_diameter_m
+        return self.drag_diameter_m
 
     @property
     def inner_diameter_m(self) -> float:
@@ -358,7 +384,9 @@ def compute_operating_envelope(
         k: np.full(shape, np.nan)
         for k in ("flexjoint_angle", "von_mises", "stroke", "moonpool", "wh_moment")
     }
-    diameter = section.outer_diameter_m
+    # Current drag acts on the hydrodynamic diameter (foam OD on a foamed joint,
+    # #4873); stiffness and stress use the steel section.
+    diameter = section.hydrodynamic_diameter_m
 
     for i, off_pct in enumerate(offsets):
         x_offset = watch_circle_radius_m(float(off_pct), water_depth_m)

@@ -59,10 +59,13 @@ def load_cylinder_reference(path: Path, source: str = REFERENCE_SOURCE) -> dict[
     if source not in data["solvers"]:
         raise ValueError(f"reference source {source!r} is not in the file")
     entry = data["solvers"][source]
-    if data["metadata"]["vessel_name"] != "Test01_cylinder" or entry["water_depth"] != -1.0:
+    # -1.0 is the infinite-depth mark of files written before "infinite" was used.
+    if (data["metadata"]["vessel_name"] != "Test01_cylinder"
+            or entry["water_depth"] not in (-1.0, "infinite")):
         raise ValueError("the file does not hold the infinite-depth cylinder case")
     reference = {
-        "omegas": np.array(data["grid"]["frequencies_rad_s"], dtype=float),
+        "omegas": np.array(
+            (data["grid"] or entry["grid"])["frequencies_rad_s"], dtype=float),
         "added_mass": np.array(entry["added_mass"], dtype=float) * 1000.0,
         "damping": np.array(entry["damping"], dtype=float) * 1000.0,
         "surge_rao": np.array(entry["raos"]["surge"]["magnitude"], dtype=float),

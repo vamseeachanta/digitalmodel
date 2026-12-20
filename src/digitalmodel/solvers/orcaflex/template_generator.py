@@ -19,6 +19,7 @@ Example:
 import argparse
 import sys
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 import logging
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
@@ -283,7 +284,7 @@ class TemplateGenerator:
                 f.write("%YAML 1.1\n")
                 f.write(f"# Generated from: {base_file.name} + {variation_file.name}\n")
                 f.write("---\n")
-                yaml.dump(content, f, default_flow_style=False, sort_keys=False)
+                yaml.dump(content, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
             logger.info(f"Generated model: {output_file}")
             return {'success': True, 'output_file': str(output_file)}

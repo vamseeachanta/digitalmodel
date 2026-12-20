@@ -78,6 +78,13 @@ class Criterion:
     normalisation: str
     rationale: str
 
+    def __post_init__(self) -> None:
+        t = self.threshold
+        if (isinstance(t, bool) or not isinstance(t, (int, float))
+                or not math.isfinite(t) or not 0 < t < 1):
+            raise ValueError(
+                f"threshold must be a finite fraction between 0 and 1, got {t!r}")
+
 
 _PEAK = "peak magnitude of that mode over the solved frequency grid"
 
@@ -145,6 +152,11 @@ class ConvergenceEvidence:
     comparable: bool
     basis: str
 
+    def __post_init__(self) -> None:
+        if type(self.comparable) is not bool:
+            raise ValueError(
+                f"comparable must be True or False, got {self.comparable!r}")
+
 
 #: A program's own mesh-convergence residual must be at most this fraction of
 #: the tier for the tier to resolve agreement from convergence noise. With a
@@ -178,7 +190,7 @@ def convergence_from_self_study(
                              f"non-negative, got {r!r}")
     limit = fraction * criteria[category].threshold
     worst = max(residual_a, residual_b)
-    ok = worst <= limit
+    ok = bool(worst <= limit)
     return ConvergenceEvidence(
         comparable=ok,
         basis=(f"{basis}; own-mesh residuals {100 * residual_a:.2f}% and "
