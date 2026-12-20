@@ -153,10 +153,10 @@ def write_decompose_par_dict(case_dir: Path | str, spec: DecompositionSpec,
     """Write ``system/[region/]decomposeParDict``; an existing different file is refused."""
     path = _region(Path(case_dir) / "system", region) / "decomposeParDict"
     text = _dict_text(spec)
-    if path.exists() and not overwrite and path.read_text() != text:
+    if path.exists() and not overwrite and path.read_text(encoding="utf-8") != text:
         raise DecompositionError(f"{path.name} exists with other content; pass overwrite=True")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -166,7 +166,7 @@ def read_decompose_par_dict(path: Path) -> DecompositionSpec:
     Only the ``<method>Coeffs`` (or generic ``coeffs``) block is read, so the
     unused blocks that tutorial dictionaries carry for other methods are ignored.
     """
-    text = _COMMENT.sub("", Path(path).read_text())
+    text = _COMMENT.sub("", Path(path).read_text(encoding="utf-8"))
     method = re.search(r"^\s*method\s+(\w+)\s*;", text, re.MULTILINE)
     count = re.search(r"^\s*numberOfSubdomains\s+([0-9]+)\s*;", text, re.MULTILINE)
     if method is None or count is None:
@@ -312,7 +312,7 @@ def pin_partition(case_dir: Path | str, cell_decomposition: Path | str,
 
 def solver_version_from_log(log_path: Path | str) -> str | None:
     """``Version:`` and ``Build`` from a solver log banner, joined; ``None`` if absent."""
-    text = Path(log_path).read_text(errors="replace")[:20000]
+    text = Path(log_path).read_text(encoding="utf-8", errors="replace")[:20000]
     version = re.search(r"Version:\s*([^\s|]+)", text)
     build = re.search(r"^Build\s*:\s*(.+?)\s*$", text, re.MULTILINE)
     if not version:
@@ -345,7 +345,7 @@ def record_decomposition(case_dir: Path | str, solver_version: str, region: str 
         "partition_sha256": None if labels is None else partition_sha256(labels),
         "solver_version": solver_version.strip(),
     }
-    (case / RECORD_NAME).write_text(json.dumps(record, indent=1) + "\n")
+    (case / RECORD_NAME).write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
     return record
 
 
@@ -394,7 +394,7 @@ def _cli_record(a: argparse.Namespace) -> int:
 
 
 def _cli_compare(a: argparse.Namespace) -> int:
-    result = compare_records(*(json.loads(Path(p).read_text()) for p in (a.a, a.b)))
+    result = compare_records(*(json.loads(Path(p).read_text(encoding="utf-8")) for p in (a.a, a.b)))
     print(result.message())
     return 0 if result.comparable else 1
 
