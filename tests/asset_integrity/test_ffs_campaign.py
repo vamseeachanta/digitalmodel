@@ -92,8 +92,9 @@ def test_offline_workflow_matches_published_report():
     assert "http" not in report and "<script" not in report
     assert report.count("Composite Repair Recommendation") == 1  # PIPE-04 (#5415)
     for item in ("TAKE_MORE", "Densify readings (×3)", "RBI rank register",
-                 "Next inspection", "Type A", "Type B", "3.75"):
+                 "Next inspection", "Type B", "3.75"):
         assert item in report
+    assert "Type A" not in report  # PIPE-03 re-rates since #5415 (PRO-121)
 
 
 def test_explicit_zero_rate_and_escaped_identifiers(campaign):
