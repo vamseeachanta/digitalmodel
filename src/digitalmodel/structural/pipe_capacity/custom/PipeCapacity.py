@@ -587,6 +587,39 @@ class PipeCapacity(APIStd2RDCollapseInverse):
 
         return minimum_thickness, pressure
 
+    def api_std_2rd_k(self, pipe_flag, specification_code, load_condition):
+        """Burst factor k of API STD 2RD for this pipe, with no silent choice.
+
+        ``DesignFactors[code][load condition].k`` is a number, or a table by pipe
+        specification (API 5L, API 5CT, ASME). ``k_basis`` beside it names the
+        row; without it the lowest k governs (the lower burst capacity and the
+        larger minimum wall). The k used and its basis are recorded in the
+        result under ``k_used`` (#5415, PRO-121). Before, the API 5L row was
+        taken for every pipe.
+        """
+        factors = self.cfg["DesignFactors"][specification_code][load_condition]
+        table = factors["k"]
+        named = factors.get("k_basis")
+        if not isinstance(table, dict):
+            k, row, basis = float(table), None, "single k given"
+        elif named is not None:
+            if named not in table:
+                raise ValueError(
+                    f"DesignFactors.{specification_code}.{load_condition}.k_basis "
+                    f"{named!r} is not a row of k; rows: {sorted(table)}"
+                )
+            k, row, basis = float(table[named]), named, "k_basis names the row"
+        else:
+            k = min(float(v) for v in table.values())
+            row = ", ".join(sorted(name for name, v in table.items() if float(v) == k))
+            basis = "k_basis not given: the lowest k governs (lower burst capacity)"
+        update_deep_dictionary(
+            self.cfg,
+            {self.cfg["basename"]: {pipe_flag: {load_condition: {specification_code: {
+                "k_used": {"k": k, "row": row, "basis": basis}}}}}},
+        )
+        return k
+
     def evaluate_burst_pressure_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
@@ -595,9 +628,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         ]
         pressure = (
             self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-            * self.cfg["DesignFactors"][specification_code][load_condition]["k"][
-                "API 5L"
-            ]
+            * self.api_std_2rd_k(pipe_flag, specification_code, load_condition)
             * (
                 self.cfg[pipe_flag]["Material"]["SMYS"]
                 + self.cfg[pipe_flag]["Material"]["SMUS"]
@@ -669,9 +700,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                     pipe_flag
                 ]
             )
-            / self.cfg["DesignFactors"][specification_code][load_condition]["k"][
-                "API 5L"
-            ]
+            / self.api_std_2rd_k(pipe_flag, specification_code, load_condition)
             / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
             / (
                 self.cfg[pipe_flag]["Material"]["SMYS"]

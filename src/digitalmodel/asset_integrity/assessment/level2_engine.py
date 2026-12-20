@@ -13,12 +13,14 @@ Two assessment paths:
 GML (General Metal Loss, Part 4):
   RSF = t_am / t_c
   where t_am = area-averaged measured thickness over the assessment region,
-        t_c  = future thickness (= t_min for conservatism at current FCA = 0).
+        t_c  = t_min (the Part 4 comparison with the required wall).
   Simplified per API 579 Part 4 Level 2 Section 4.4.2.
 
 LML (Local Metal Loss, Part 5):
   RSF = t_mm / (t_c * (1 - (1 - Rt) / Mt))     [equivalent to Part 5 eq.]
-  where Rt  = (t_mm) / t_c                       (thickness ratio)
+  where Rt  = (t_mm - FCA) / t_c                 (thickness ratio)
+        t_c = the basis with the lower RSF of t_min and t_rd - FCA, t_rd the
+              mean wall outside the flaw (#5415; the Part 5 text is not held)
         Mt  = Folias (bulging) factor (Eq. 4.20 / Table 4.4)
         L_a = longitudinal flaw length (derived from flaw bounding box)
 
@@ -103,6 +105,7 @@ class Level2Engine:
         *,
         row_spacing_in: float | None = None,
         flaw_length_in: float | None = None,
+        fca_in: float = 0.0,
     ) -> None:
         normalised = assessment_type.strip().upper()
         if normalised not in _SUPPORTED_TYPES:
@@ -131,6 +134,7 @@ class Level2Engine:
             finite_number({"flaw_length_in": flaw_length_in}, "flaw_length_in")
             if flaw_length_in is not None else None
         )
+        self._fca = finite_number({"fca_in": fca_in}, "fca_in", positive=False)
 
     # ------------------------------------------------------------------
     # Public interface
@@ -251,15 +255,34 @@ class Level2Engine:
         # True area-average over all valid cells (unbiased vs df.mean().mean()).
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
 
-        # t_c: future thickness outside the flaw = t_min (conservative)
-        t_c = self._t_min
+        # t_c basis (#5415, PRO-121): the cited clause (API 579-1 2021 Part 5)
+        # takes t_c from the wall away from the flaw less the future corrosion
+        # allowance. That clause is not held in this repository, so both bases
+        # are evaluated and the lower RSF governs: t_c = t_min, and
+        # t_c = t_rd - FCA with t_rd the mean of the cells outside the flaw.
+        threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
+        cells = grid_df.to_numpy(dtype=float)
+        remote = cells[np.isfinite(cells) & (cells >= threshold)]
+        t_rd = float(remote.mean()) if remote.size else None
+        t_mm_future = t_mm - self._fca
+        bases = {"t_min": self._t_min}
+        if t_rd is not None and t_rd - self._fca > 0.0:
+            bases["t_rd - FCA"] = t_rd - self._fca
 
         spacing_assumed = (self._row_spacing is None and self._flaw_length is None
                            and len(grid_df) == 1)
         l_a, lam, mt = self._lml_geometry(grid_df, allow_assumed_spacing=True)
 
-        # Thickness ratio Rt = t_mm / t_c (t_c validated finite and positive)
-        rt = min(t_mm / t_c, 1.0)  # cap at 1.0
+        def _rsf(t_c: float) -> tuple[float, float]:
+            # Rt = (t_mm - FCA) / t_c, capped at 1; RSF per Part 5 Eq. (5.13).
+            ratio = min(max(t_mm_future, 0.0) / t_c, 1.0)
+            denom = 1.0 - (1.0 - ratio) / mt
+            return ratio, (min(ratio / denom, 1.0) if denom > 0 else 0.0)
+
+        by_basis = {name: _rsf(t_c) for name, t_c in bases.items()}
+        t_c_basis = min(by_basis, key=lambda name: by_basis[name][1])
+        t_c = bases[t_c_basis]
+        rt = by_basis[t_c_basis][0]
 
         # Applicability (finding #1094-11): beyond lambda = 20 M_t is frozen at
         # the Table 4.4 limit.  That is flagged rather than returned silently --
@@ -290,13 +313,8 @@ class Level2Engine:
                 "A single axial index does not establish physical pitch; supply row_spacing_in.",
             ))
 
-        # RSF per API 579 Part 5 Level 2 Eq. (5.13)
-        denominator = 1.0 - (1.0 - rt) / mt
-        if denominator <= 0:
-            rsf = 0.0
-        else:
-            rsf = rt / denominator
-        rsf = min(rsf, 1.0)
+        # RSF per API 579 Part 5 Level 2 Eq. (5.13), on the governing basis.
+        rsf = by_basis[t_c_basis][1]
 
         verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
 
@@ -310,6 +328,15 @@ class Level2Engine:
             "folias_factor": mt,
             "flaw_length_in": l_a,
             "rt": rt,
+            "t_c_in": t_c,
+            "t_c_basis": t_c_basis,
+            "t_rd_in": t_rd,
+            "fca_in": self._fca,
+            "rsf_by_t_c_basis": {name: v[1] for name, v in by_basis.items()},
+            "t_c_basis_note": (
+                "API 579-1 (2021) Part 5 is not held in this repository; the lower "
+                "RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)"
+            ),
             "lambda": lam,
             "applicability": applicability,
             "not_evaluated": not_evaluated,
