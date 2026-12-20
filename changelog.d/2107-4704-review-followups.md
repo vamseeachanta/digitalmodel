@@ -1,0 +1,1 @@
+- Review follow-ups (#2107, #4704): the AQWA deck check counts Deck 1 `STRC` cards, so a multi-body deck that shares one `ELM1` and one `FDR1` header is reported as not checked rather than `checked`. The topside study script runs without `topside_weight`, and reads GZ at 30 degrees from the curve, since the criterion name changes when GZ at 30 degrees is below 0.2 m.
