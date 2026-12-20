@@ -80,7 +80,7 @@ Within each formula and edition, every member agrees to floating-point precision
 | Section | thin-wall plastic modulus (D − t)²t / exact (D³ − d³)/6 | −1.90 %, exactly t³/3 | yes |
 | S-N | free-span screening cut-off at the fatigue limit / two-slope curve | infinite life below 52.63 MPa (D) and 41.52 MPa (F) | yes; infinite life is the unsafe side for variable-amplitude damage |
 | Rainflow | `structural.fatigue.rainflow` default range merging / exact | damage +0.17 % | yes; higher damage than the exact count |
-| Spectra | band renormalisation (Hs²/16 over the grid) / full spectrum | +0.589 % on the 0.05–6.0 rad/s grid | stated in `orcaflex.environment`; see open findings for `hydrodynamics.wave_spectra` |
+| Spectra | band renormalisation (Hs²/16 over the grid) / full spectrum | +0.589 % on the 0.05–6.0 rad/s grid | stated in `orcaflex.environment` and, since PRO-119, in `hydrodynamics.wave_spectra` |
 | Spectra | DNV-RP-C205 (2014) normaliser 1 − 0.287 ln γ / full spectrum | m0 −1.753 % at γ = 7 | yes; lower energy |
 | Wave number | g = 9.81 / g = 9.80665 | k −0.0342 % | now stated in each member |
 | Wave number | deep water ω²/g / finite depth | ratio tanh(kh) | yes |
@@ -94,10 +94,6 @@ The following members are left unchanged. Each row gives the reason:
 
 | Group | Member | Difference | Reason |
 |---|---|---|---|
-| Section | `orcaflex.code_check_engine.APIRP2RDInput.plastic_moment` | −50.0 % against exact (D³ − d³)/6 | The property has no caller, and the error is on the lower-capacity side. Correcting it changes the source fingerprint of the operability atlas and the code-check atlas, both committed. A rebuild is a separate reviewed step. |
-| Spectra | `hydrodynamics.wave_spectra.WaveSpectra` docstrings | band renormalisation not stated | Same reason: the file is a fingerprinted source of a committed atlas. |
-| Drag | `drilling_riser.envelope.CurrentProfile.drag_load_n_per_m` | ρ = 1025 and Cd = 1.2 fixed and not stated | Same reason. |
-| S-N | `fatigue.sn_curves.get_sn_curve` (pyLife) | life +0.1536 % below the knee | log a2 is rebuilt from the knee (15.6067 for D in air, against 15.606 tabulated). A `WoehlerCurve` cannot hold the tabulated value, so a fix changes the interface. An owner decision is needed. |
 | S-N | `calm_buoy_fatigue.CHAIN_SN_SEAWATER` | life ×2.617 against DNVGL-OS-E301 (2018) Table 4 | Its docstring already states "source not established". |
 | Collapse | `DnvStF101Strategy`, `WallThicknessAnalyzer`, ISO 13623 and PD 8010-2 solvers | +1.247e-7 relative | A 1 Pa bisection bracket, by design and pinned by tests (#1920). |
 | Collapse | ISO 13623 without α_U, PD 8010-2 without α_fab | not compared | The standards' text is not held, so the omissions are not established either way. |
@@ -107,6 +103,95 @@ The following members are left unchanged. Each row gives the reason:
 
 Table 4. Findings left open, with the reason and the evidence still missing.
 
+Four rows of this table were closed by PRO-119; see the second part below.
+
 Two items found in passing are not part of this job:
 - `calm_buoy_fatigue.OrcaFlexTensionReader` refers to an undefined name `io` (ruff F821 at three lines, also on main).
 - `docs/registry/implementation-map.yaml` has stale entries on main. The entries for the three edited dispersion files are refreshed here.
+
+## Second part (PRO-119)
+
+### Leftovers of the first part
+
+| Item | Main | Now | Unsafe side on main |
+|---|---|---|---|
+| `orcaflex.code_check_engine.APIRP2RDInput.plastic_moment` | SMYS·k_T·t(D² + d²)/4, −50.0 % against (D³ − d³)/6 | SMYS·k_T·(D³ − d³)/6, equal to `DNVOSF201Input.plastic_moment_resistance` to 1e-9 | no: lower capacity; the property has no caller |
+| `fatigue.sn_curves.get_sn_curve` (pyLife), seawater with CP and in air | knee at (SD, ND = 1e6 or 1e7); log a2 rebuilt from the knee is up to 0.000667 above the table, life below the knee up to +0.1536 % (B1, B2: +0.0576 %) | SD kept; ND lowered to 10^(log a2 − m2·log SD) where the rebuilt log a2 exceeds the table (B1, B2, C1, D, F, F3, W1). Below the knee the life equals Table 2-1/2-2; above it the life is 0.1534 % shorter (B1, B2: 0.0576 %). F1 and W3, whose tabulated log a2 is the higher one, and the classes without an offset keep ND | yes: longer life below the knee |
+| `hydrodynamics.wave_spectra.WaveSpectra` | band renormalisation not stated | stated in the class docstring, with its size against the full-spectrum and DNV-RP-C205 forms | not applicable |
+| `drilling_riser.envelope.CurrentProfile.drag_load_n_per_m` | ρ = 1025 and Cd = 1.2 fixed and not stated | stated in the docstring | not applicable |
+
+Table 5. Leftovers of Table 4, closed.
+
+The pyLife change follows the desk decision of 20 Dec 2026: the life must never be longer than the one from the shared curve (`fatigue.sn_library`), and the `WoehlerCurve` interface is kept. A `WoehlerCurve` holds one knee and no second intercept, so the knee cycles carry the table rounding. The shorter life above the knee is the stated difference.
+
+Atlas rebuild, `python -m digitalmodel.parametric.refresh --apply` and `scripts/parametric/build_drilling_riser_operability_atlas.py`:
+
+| Atlas | Old id | New id | grid.parquet | validation.json |
+|---|---|---|---|---|
+| code_check (api-rp-2rd-riser) | b17bb4533347 | 8c9ebd4c9b54 | byte-identical | byte-identical |
+| drilling_riser_operability | 669b6421a02c | 982c2e1c718a | byte-identical | byte-identical |
+| spectral_fatigue | 1bf57be204c7 | 52e99ba5bdab | byte-identical | byte-identical |
+| riser_fatigue | 7066dddf4f0d | f26049f4ead5 | byte-identical | byte-identical |
+| mooring_fatigue | 944e46c340e7 | 61baa0489121 | byte-identical | byte-identical |
+
+Table 6. Rebuilt atlases. Only the atlas id, code version and content fingerprint in `manifest.yaml` and `surrogate.json` change.
+
+The two fatigue grids are unchanged because their curves are not affected: the riser-fatigue atlas uses class F1 with cathodic protection, whose tabulated log a2 is above the rebuilt value, and the mooring-fatigue atlas uses DNVGL-OS-E301 chain and rope curves.
+
+`fatigue.weld_fatigue_quickcheck`, which the MCP tool `sn_fatigue_life` on aceengineer.com ports, does not use the one-knee curve: it takes its allowable cycles from the shared curve of `fatigue.sn_library` (log a1 at and above the knee stress, the tabulated log a2 below it), so both segments give the Table 2-1/2-2 value (desk, 20 Dec 2026). Its reference case (class F in air, 90 MPa, above the knee) keeps damage 0.2544881338. Below the knee its life falls by up to 0.1536 % to the table value; the website port is job PRO-131.
+
+### Six more groups
+
+The script `scripts/audits/duplicate_engines/strength_geotech_motion_heat.py` adds six groups: weld and bolt strength, padeye, tubular joint, soil resistance, vessel motion and heat transfer. It writes one CSV per group, `strength_geotech_motion_heat_<group>.csv`, from 50 seeded cases with the columns used above. `tests/structural/test_duplicate_engines_strength_geotech_motion_heat.py` holds one test per group, 6 in all. Where a quantity has one implementation, the comparator is an independent closed-form hand value; that check confirms the transcription only and is not a second implementation.
+
+No member is corrected in these groups: no two members that claim the same formula and edition differ beyond floating-point precision or their stated rounding or tolerance.
+
+Statements of basis are added to 8 members: seakeeping `natural_roll/heave/pitch_period` and `VesselClient.calculate_natural_periods` (g = 9.81), `flange_analysis.calculations.analyze` (0.785 and 3.14), `parachute.deployment_checks.Hardware` (0.707 throat), `parachute.member_check.bolt_shear_check` and `weld_throat_check`, and the three pipeline `get_friction_force` methods. Three of the six tests fail on main, on these statements only. The parachute module report is rebuilt for its source hashes; its numbers are unchanged.
+
+Groups that agree:
+- **Weld throat shear** P/(L·a): 3 members, 2.2e-16.
+- **Bolt and pin shear** V/(n·πd²/4): 3 members, 2.2e-16.
+- **PCC-1-2019 sec. 12 bolt load and torque:** 1 member, against a hand value.
+- **Padeye nominal stresses:**
+  - pin bearing P/(d·t): 5 members;
+  - net tension: 3 members;
+  - tear-out on 2(R − Dh/2)·t: 5 members, including both code-check modules divided by their coefficient;
+  - loose-fit contact bearing 0.18√(P(1/d − 1/D)Eβ/t): DNV 2.7-3 A.3 and DNVGL-ST-N001 P.2.7 with β = 1.
+- **Tubular joint strength:**
+  - API RP 2A-WSD (2007) Eq. 4.3-1 T/Y axial, IPB and OPB: 1 member, against a hand value;
+  - Efthymiou T/Y axial chord saddle × F1 (DNV-RP-C203 App. B): 2 members, the library within its 3-decimal rounding.
+- **Soil resistance:**
+  - API RP 2GEO alpha method: 3 members per unit friction, 2 integrated;
+  - Nc·Su·A full-base end bearing: 4 members;
+  - sand min(βσ', f_lim): 2 members;
+  - Brinch Hansen Nq and Nγ: 2 members;
+  - pipe-soil Coulomb friction μ·W: 5 members.
+- **Vessel motion:**
+  - SDOF period 2π√((m + a)/k): 6 members, the capytaine member within its 1e-6 iteration tolerance;
+  - roll and pitch from the gyradius: 2 members at matched g;
+  - deep-water encounter frequency: 2 members;
+  - undamped amplification: 2 members.
+- **Heat transfer:** `thermal.lumped_network` matches hand values for cylinder conduction, insulated-pipe U-value, Dittus–Boelter, Gnielinski and flat plate (laminar and turbulent). `lh2_fuel_chain` U·A·ΔT agrees with `node_temperature`.
+
+| Group | Pair | Size | Basis stated |
+|---|---|---|---|
+| Gasket loads | ASME VIII-1 (2019) App. 2 with 0.785 and 3.14 (`flange_analysis`) / 2023 with π (`process_piping.bolting`) | Wm1 and Wm2 −0.0507 % | now stated in `analyze` |
+| Fillet throat | 0.707·leg (`Hardware` default) / leg/√2 | throat −0.0151 % | now stated |
+| Padeye tear-out | DNVGL-ST-N001 (2016) P.2.8, coefficient 1.7 / DNV 2.7-3 (2011) A.4, coefficient 2.0 | −15.0 % | yes, clauses in output |
+| Padeye contact bearing | N001 P.2.7.4 β = 0.5 / 0.7 / 1.0 / DNV 2.7-3 A.3 | ×√β: −29.29 % / −16.33 % / 0 | yes |
+| Natural periods | g = 9.81 (seakeeping, vessel client) / g = 9.80665 | T −0.0171 % | now stated |
+| Client heave | box with A33 = M, 2π√(T_d/(0.5g)) / waterplane form without added mass | form-dependent | yes |
+| Duct convection | Dittus–Boelter (heating) / Gnielinski | −30.75 % to +7.94 % | yes |
+
+Table 7. Differences in the six new groups that come from a different standard, edition or stated variant. Sizes are the extreme over the 50 cases.
+
+| Group | Member | Difference | Reason |
+|---|---|---|---|
+| Gasket loads | `flange_analysis.calculations.analyze` | Wm1 and Wm2 −0.0507 % against π | If App. 2-5(c) uses π, the lower required bolt load lies on the unsafe side. The App. 2-5(c) text is not held; the PVEng (2008) example pinned in the tests uses the rounded factors. An owner decision is needed. |
+| Fillet throat | `parachute.deployment_checks.Hardware.weld_throat_in` | throat −0.0151 % | Rounding on the higher-demand side. A change alters the generated parachute report values. |
+| Pipe-soil friction | `buckling_common`, `lateral_buckling`, `upheaval_buckling` `get_friction_force` | not established | The normal force is μ × "mass in water". Whether that input is a mass or a weight per length is not established; the unit convention of the `pipe_properties` mass entries is the missing evidence. |
+| Tubular joint | `jacket_topside.joint_checks.joint_strength_uc` | single implementation | No ISO 19902, NORSOK N-004 or DNV joint-strength member exists in src/, so no cross-standard comparison is possible. The API RP 2A-WSD text is not held; the hand check reproduces the equations in the code. |
+| Vessel motion | diffraction RAOs | not compared | Only SDOF amplification is compared. Comparing RAOs needs solver output. |
+| Heat transfer | pipe cooldown | not established | No cooldown implementation exists in src/. |
+
+Table 8. Findings left open in the six new groups, with the reason and the evidence still missing.

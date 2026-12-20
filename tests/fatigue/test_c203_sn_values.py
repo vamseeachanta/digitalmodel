@@ -249,21 +249,31 @@ def test_sn_curves_free_corrosion_single_slope_m3(cls):
 def test_sn_curves_seawater_cp_knee_at_1e6(cls):
     m1, _, log_a1_cp, log_a2, _, _ = TABLE_2_1_2_2[cls]
     wc = sn_curves.get_sn_curve(cls, "seawater_cp")
-    assert wc.ND == 1e6
-    assert wc.SD == pytest.approx(10 ** ((log_a1_cp - 6.0) / m1), rel=1e-9)
+    sd = 10 ** ((log_a1_cp - 6.0) / m1)
+    assert wc.SD == pytest.approx(sd, rel=1e-9)
     assert wc.k_2 == 5.0
-    # below the knee the curve follows the tabulated m2 segment
+    # The knee stays at 1e6 cycles unless the rounded log a2 lies below the
+    # value rebuilt from the knee; then ND drops to the m2 segment at SD (#5433).
+    assert wc.ND == pytest.approx(min(1e6, 10 ** (log_a2 - 5.0 * math.log10(sd))), rel=1e-9)
+    assert 0.998 < wc.ND / 1e6 <= 1.0
+    # below the knee the curve follows the tabulated m2 segment, or lies under it
     s = 0.8 * wc.SD
-    assert float(wc.cycles(s)) == pytest.approx(10**log_a2 * s**-5.0, rel=2e-3)
+    tabulated = 10**log_a2 * s**-5.0
+    assert float(wc.cycles(s)) <= tabulated * (1.0 + 1e-12)
+    assert float(wc.cycles(s)) == pytest.approx(tabulated, rel=1e-3)
 
 
 def test_sn_curves_d_cp_hand_calc():
-    """D (CP) at 60 MPa. pyLife anchors the m2 segment at the knee stress from
-    log a1 (SD = 83.432 MPa at ND = 1e6): N = 1e6 * (60 / 83.432)^-5 = 5.199e6,
-    within 0.2 % of the tabulated m2 segment (5.191e6; table rounding)."""
+    """D (CP) at 60 MPa, below the knee (SD = 83.432 MPa).
+
+    Table 2-2: N = 10^(15.606 - 5 log10(60)) = 5.191e6. Anchoring the m2
+    segment at (SD, 1e6) gave 1e6 * (60 / 83.432)^-5 = 5.199e6, 0.1536 % longer
+    (unsafe side); the knee cycles are now lowered to 0.998466e6 so the curve
+    follows the tabulated segment (#5433)."""
     wc = sn_curves.get_sn_curve("D", "seawater_cp")
-    assert float(wc.cycles(60.0)) == pytest.approx(5.199e6, rel=1e-3)
-    assert float(wc.cycles(60.0)) == pytest.approx(5.191e6, rel=2e-3)
+    assert float(wc.cycles(60.0)) == pytest.approx(10 ** (15.606 - 5.0 * math.log10(60.0)), rel=1e-9)
+    assert float(wc.cycles(60.0)) == pytest.approx(5.1909e6, rel=1e-4)
+    assert wc.ND == pytest.approx(0.998466e6, rel=1e-6)
 
 
 def test_sn_curves_w2_log_a2():

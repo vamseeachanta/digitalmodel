@@ -145,15 +145,16 @@ def test_sn_life_members_agree_on_each_shared_curve():
                         name,
                         s,
                     )
-                # pyLife (fatigue.sn_curves, stated in its module docstring) anchors the
-                # m2 segment at the knee: below it N is longer by the exact factor
-                # 10**(log ND + m2*(log a1 - log ND)/m1 - log a2), +0.1536 % for D and F.
+                # pyLife (fatigue.sn_curves) keeps SD and lowers ND where the rounded
+                # log a2 lies below the value rebuilt from the knee (#5433): below
+                # the knee N equals the shared curve; above it N is shorter by the
+                # factor ND'/ND, 0.998466 for D and F. Never longer (desk decision).
                 n_py = float(np.asarray(pylife.cycles(float(s))).ravel()[0])
-                if env != "free_corrosion" and s < knee:
-                    log_nd = math.log10(pylife.ND)
-                    log_a1 = p.log_a1_air if env == "air" else p.log_a1_cp
-                    factor = 10 ** (log_nd + p.m2 * (log_a1 - log_nd) / p.m1 - p.log_a2)
-                    assert factor == pytest.approx(1.001536, abs=5e-7)
+                assert n_py <= n_ref * (1.0 + RTOL), (cls, env, s)
+                if env != "free_corrosion" and s >= knee:
+                    n_knee = c203.N_KNEE_AIR if env == "air" else c203.N_KNEE_SEAWATER_CP
+                    factor = pylife.ND / n_knee
+                    assert factor == pytest.approx(0.998466, abs=5e-7)
                     assert _rel(n_py, n_ref * factor) <= RTOL, (cls, env, s)
                 else:
                     assert _rel(n_py, n_ref) <= RTOL, (cls, env, s)

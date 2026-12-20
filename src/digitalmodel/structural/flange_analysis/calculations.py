@@ -46,7 +46,12 @@ def citations():
 
 
 def analyze(settings):
-    """Calculate minimum bolt loads and areas (in, lbf, psi)."""
+    """Calculate minimum bolt loads and areas (in, lbf, psi).
+
+    Basis: H = 0.785 G^2 P, Hp = 2 b 3.14 G m P and Wm2 = 3.14 b G y keep the
+    rounded factors of the PVEng (2008) example pinned in the tests; math.pi
+    gives loads 0.0507 % higher (see process_piping.bolting).
+    """
     settings = _validated(settings)
     references = citations()
     gasket, bolts = settings["gasket"], settings["bolts"]

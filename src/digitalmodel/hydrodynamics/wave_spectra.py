@@ -127,6 +127,15 @@ class WaveSpectra:
     Default grids use 15 x peak frequency and 200 points. An explicit freq_max
     retains the legacy 100-point default; an explicit n_points is always used.
 
+    Normalisation (basis statement, #5433): every spectrum here is band
+    renormalised. The sampled grid is scaled so that its trapezoidal m0 equals
+    Hs^2/16; energy outside the grid is moved into it. Neither the analytic
+    full-spectrum m0 of the shape nor the DNV-RP-C205 (2014) JONSWAP normaliser
+    1 - 0.287 ln(gamma) is used. On the 0.05 to 6.0 rad/s grid the band form
+    gives m0 up to 0.589 % above the full-spectrum form, and the DNV-RP-C205
+    normaliser gives m0 1.753 % below it at gamma = 7
+    (docs/audits/duplicate-engines-2026-12-20.md, Table 3).
+
     Reference: DNV-RP-C205 Environmental Conditions and Environmental Loads
     """
 
@@ -181,6 +190,9 @@ class WaveSpectra:
         raw_shape=None,
     ) -> np.ndarray:
         """Scale a discrete spectrum so its integrated energy matches the target Hs.
+
+        This is the band renormalisation stated in the class docstring: the
+        trapezoidal m0 over the sampled grid is set to Hs^2/16.
 
         When ``tp`` and ``raw_shape`` (the unnormalised spectrum as a function of
         frequency) are given, the sampled band is first checked to contain the

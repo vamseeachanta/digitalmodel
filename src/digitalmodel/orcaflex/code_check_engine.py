@@ -119,11 +119,16 @@ class APIRP2RDInput(_PipeInput):
 
     @property
     def plastic_moment(self) -> float:
-        """Plastic moment capacity Mp (N.m)."""
-        return (self.outer_diameter**2 * self.wall_thickness / 4.0 +
-                self.wall_thickness * self.inner_diameter**2 / 4.0) * self.smys * self.temperature_derating
-        # Simplified: Mp = SMYS * (D^2*t - ... ) — use standard formula
-        # More accurate: Mp = SMYS * (OD^3 - ID^3) / 6
+        """Plastic moment capacity Mp (N.m) of the full tube.
+
+        Mp = SMYS * k_T * (D^3 - d^3) / 6, the exact plastic section modulus
+        of a circular tube. The earlier form t (D^2 + d^2) / 4 was half of
+        that to within t^3 terms (#5433). No check in this module calls it.
+        """
+        return (
+            (self.outer_diameter**3 - self.inner_diameter**3) / 6.0
+            * self.smys * self.temperature_derating
+        )
 
     @property
     def yield_tension(self) -> float:

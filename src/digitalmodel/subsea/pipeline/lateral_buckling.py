@@ -55,6 +55,11 @@ class LateralBuckling:
         self.save_buckling_strain_plot(cfg, csv_groups.copy())
 
     def get_friction_force(self, cfg):
+        """Coulomb friction per length, mu x system mass in water (no standard stated).
+
+        Basis: the normal force is read from system_properties mass in water; whether
+        that entry is a mass or a weight per length is not established here.
+        """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
 

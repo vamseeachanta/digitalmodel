@@ -77,6 +77,7 @@ def natural_roll_period(
 
     T_roll = 2 * pi * k_xx / sqrt(g * GM)
     With neither inertia nor kxx_m, retain the 0.40 * beam estimate.
+    Basis: g = 9.81 m/s2 (module constant G), not 9.80665; T is 0.0171 % shorter.
 
     Args:
         beam_m: ship beam in meters
@@ -99,6 +100,7 @@ def natural_heave_period(
     """Natural heave period (seconds).
 
     T_heave = 2 * pi * sqrt(m / (rho * g * Awp))
+    Basis: rho = 1025 kg/m3 and g = 9.81 m/s2 (module constants); no added mass.
     """
     positive(
         displacement_tonnes=displacement_tonnes, waterplane_area_m2=waterplane_area_m2
@@ -162,6 +164,7 @@ def natural_pitch_period(
 
     T_pitch = 2 * pi * k_yy / sqrt(g * GML)
     With neither inertia nor kyy_m, retain the 0.25 * LWL estimate.
+    Basis: g = 9.81 m/s2 (module constant G), not 9.80665; T is 0.0171 % shorter.
 
     Args:
         lwl_m: waterline length in meters, used for the legacy radius estimate.

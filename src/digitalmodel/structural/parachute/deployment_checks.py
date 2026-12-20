@@ -58,7 +58,11 @@ def tube_end(actions, section, fy_psi, intensity_allowable_psi):
 
 @dataclass(frozen=True)
 class Hardware:
-    """Trial geometry and project stress limits, all replaceable assumptions."""
+    """Trial geometry and project stress limits, all replaceable assumptions.
+
+    Basis of weld_throat_in: equal-leg fillet, 0.707 x 0.120 in leg; 0.707 is
+    1/sqrt(2) rounded, so the throat is 0.0151 % smaller than leg/sqrt(2).
+    """
 
     bolt_diameter_in: float = 8 / 25.4
     bolt_area_in2: float = 36.6 / 25.4**2
