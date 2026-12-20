@@ -82,6 +82,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         "wind_pressure_kpa": wind.wind_pressure_kpa,
         "heeling_arm_m": wind.heeling_arm_m,
         "gz_curve": [{"heel_deg": heel, "gz_m": gz} for heel, gz in gz_curve],
+        "inputs_not_used": _not_used("vessel", vessel, _PLATFORM_VESSEL_NOT_USED),
     }
 
 
@@ -180,6 +181,7 @@ def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
             hull["lwl_m"], hull["beam_m"], hull["draft_m"],
             coefficients["cp"], hull["cstern"],
         ),
+        "inputs_not_used": _not_used("hull", hull, _HULL_RESISTANCE_NOT_USED),
     }
 
 
@@ -318,3 +320,20 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
             "yaw": rigid.yaw,
         }
     return result
+
+
+# #5415: supplied inputs the methods above do not read, named beside the result.
+_PLATFORM_VESSEL_NOT_USED = {
+    "waterplane_area_m2": "not used: GM = KB + I_wp / V - KG takes BM from "
+    "waterplane_inertia_m4; the area is only checked to be positive",
+}
+_HULL_RESISTANCE_NOT_USED = {
+    "cm": "not used: Cm is computed from midship_area_m2 / (beam_m x draft_m) "
+    "and that value enters the Holtrop-Mennen resistance",
+}
+
+
+def _not_used(where: str, block: Any, reasons: dict[str, str]) -> list[dict[str, str]]:
+    from digitalmodel.common.workflow_inputs import inputs_not_used
+
+    return inputs_not_used(where, block, reasons)

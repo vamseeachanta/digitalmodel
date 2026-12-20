@@ -70,7 +70,7 @@ class FatigueAnalysis:
             N = self.get_cycles_to_failure(fatigue_curve, s)
             damage += n / N
 
-        cfg.update({"fatigue_analysis": {"damage": damage}})
+        cfg.update({"fatigue_analysis": {"damage": damage, "inputs_not_used": _sn_not_used(cfg)}})
 
         return cfg
 
@@ -375,3 +375,24 @@ def _branch_laws(curve):
             "and no log10 intercepts with stated knees"
         )
     return _log10_branch_laws(curve, slope_count)
+
+
+# The S-N damage applies no thickness correction: the S-N curve rows give no
+# thickness exponent or reference thickness, so a supplied thickness changes
+# no result (#5415).
+_SN_NOT_USED = {
+    "thickness": (
+        "not read: no thickness correction is applied; the S-N curve row gives "
+        "no thickness exponent or reference thickness"
+    ),
+}
+
+
+def _sn_not_used(cfg):
+    """Entries of ``inputs.SN`` that the S-N damage does not read (#5415)."""
+    from digitalmodel.common.workflow_inputs import inputs_not_used
+
+    not_used = []
+    for index, sn in enumerate(cfg["inputs"]["SN"]):
+        not_used += inputs_not_used(f"inputs.SN[{index}]", sn, _SN_NOT_USED)
+    return not_used

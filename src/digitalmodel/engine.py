@@ -157,6 +157,14 @@ def engine(
     else:
         raise ValueError("basename not found in cfg")
 
+    # Refuse a misspelled top-level or default key before it is merged with the
+    # module base configuration, where no router could see it (#5415, PRO-107).
+    # config_flag=False hands cfg to the router as given, without a merge.
+    if embed or config_flag:
+        from digitalmodel.common.input_keys import check_input_keys
+
+        check_input_keys(cfg, basename)
+
     if embed:
         # ---- EMBEDDABLE RUN PATH (workspace-hub#3307; mirrors #3297) ----
         # The entrypoint #3285's digitalmodel-bound run_workflow calls. Dispatches
@@ -422,6 +430,15 @@ def engine(
         )
 
         cfg_base = span_rectification(cfg_base)
+        # Inputs the screen does not read, beside the result (#5415, PRO-107).
+        if isinstance(cfg_base.get("span_rectification"), dict):
+            from digitalmodel.subsea.pipeline.span_rectification_inputs import (
+                span_rectification_inputs_not_used,
+            )
+
+            cfg_base["span_rectification"]["inputs_not_used"] = span_rectification_inputs_not_used(
+                cfg_base["span_rectification"]
+            )
     elif basename == "pipelay":
         from digitalmodel.pipelay.workflow import router as pipelay
 
@@ -459,6 +476,11 @@ def engine(
     elif basename == "viv_analysis":
         viv = VIVAnalysis()
         cfg_base = viv.router(cfg_base)
+        # Inputs the tubular member screen does not read, beside the result (#5415, PRO-107).
+        if isinstance(cfg_base.get("viv"), dict):
+            from digitalmodel.subsea.viv_analysis.input_keys import tubular_inputs_not_used
+
+            cfg_base["viv"]["inputs_not_used"] = tubular_inputs_not_used(cfg_base)
     elif basename == "parametric_run":
         from digitalmodel.workflows.parametric_run import router as parametric_run
 
@@ -737,6 +759,11 @@ def engine(
 
         scour = ScourWorkflow()
         cfg_base = scour.router(cfg_base)
+        # Inputs the scour screen does not read, beside the result (#5415, PRO-107).
+        if isinstance(cfg_base.get("scour"), dict):
+            from digitalmodel.geotechnical.scour_inputs import scour_inputs_not_used
+
+            cfg_base["scour"]["inputs_not_used"] = scour_inputs_not_used(cfg_base["scour"])
     elif basename == "mudmat_bearing_capacity":
         from digitalmodel.geotechnical.cfg_workflows import (
             MudmatBearingCapacityWorkflow,
