@@ -433,6 +433,13 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
     v = pos.volume_m3
     kb = float(pos.buoyancy_centre[2])
     bm_t, bm_l = pos.i_trans_m4 / v, pos.i_long_m4 / v
+    # GM at the solved waterplane: I / V + n . (B - G). At level trim n . (B - G) = KB - KG; when
+    # trimmed, KB - KG is n . (B - G) cos(trim), which overstated GM with B below G (review
+    # note on website #455, PRO-166).
+    b_minus_g = float(pos.plane_normal @ (pos.buoyancy_centre - pos.g_m))
+    if abs(pos.trim_angle_deg) > 0.01:
+        notes.append(f"the intact condition is trimmed {pos.trim_by_stern_m:.3f} m by the stern "
+                     f"({abs(pos.trim_angle_deg):.2f} deg); GM and BM are taken at that waterplane")
     flooded = tuple(
         flooded_equilibrium(hull, space, disp, lcg_from_ap_m=lcg - semi.x_ap, kg_fluid_m=kg + fsc,
                             x_ap=semi.x_ap, lpp=semi.length_m, rho_t_m3=rho)
@@ -441,7 +448,7 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
         displacement_t=disp, volume_m3=v, waterplane_area_m2=pos.waterplane_area_m2, kb_m=kb,
         lcb_m=float(pos.buoyancy_centre[0]), bm_trans_m=bm_t, bm_long_m=bm_l, kg_m=kg,
         free_surface_correction_m=fsc, free_surface_correction_long_m=fsc_long,
-        gm_trans_m=kb + bm_t - kg - fsc, gm_long_m=kb + bm_l - kg - fsc_long, ballast=ballast, flooded=flooded, notes=tuple(notes))
+        gm_trans_m=bm_t + b_minus_g - fsc, gm_long_m=bm_l + b_minus_g - fsc_long, ballast=ballast, flooded=flooded, notes=tuple(notes))
 
 
 def box_volume_below(semi: SemiInput, draft_m: float) -> float:
