@@ -6850,9 +6850,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
         "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
-        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
         "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
         "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
         "src/digitalmodel/hydrodynamics/wave_spectra.py": "a03ee3352d00fc6bc3767120bbb4de37ef5fb68e070c093449033967392a6092"
@@ -7845,9 +7845,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
         "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
-        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
         "examples/workflows/mooring-fatigue/input.yml": "3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1",
         "src/digitalmodel/mooring_fatigue/curves.py": "5f4691bce4b287787e772f090bfb9377f67ca74c9ad31b6dd8273e1eabb7f85a",
         "src/digitalmodel/fatigue/sn_curves.py": "d736f5d74a7ade852f524f6e0123e2e01b33c5480f9d46aeedb888f563893d2b",
@@ -7993,9 +7993,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
         "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
-        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
         "examples/workflows/riser-fatigue/input.yml": "e91b3ae6c0f1aa92cf73f854a5de7c6e88569b147a8da4cf9f4f9778a37a525a",
         "src/digitalmodel/riser_fatigue/workflow.py": "c684be2e65707804d6feac178125103d60b16da563e161e35ce168e722496e7e",
         "src/digitalmodel/riser_fatigue/touchdown.py": "8526925bd4f427ef0648a22150c021e09c0f80f7ee9cac3a898737fbbbef0852",
