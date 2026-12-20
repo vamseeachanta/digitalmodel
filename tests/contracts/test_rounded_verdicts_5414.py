@@ -11,6 +11,7 @@ import pytest
 
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
     ChainDatabaseClient,
+    chain_mbl_kn,
 )
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.connector_db_client import (
     ConnectorDatabaseClient,
@@ -41,7 +42,7 @@ def test_chain_short_of_the_required_mbl_is_not_selected():
     client = ChainDatabaseClient()
     chain, mbl = _first_rounded_up(
         client.chain_database,
-        lambda c: 3 * c["diameter"] ** 2 * client.GRADE_FACTORS[c["grade"]] / 1000,
+        lambda c: chain_mbl_kn(c["grade"], c["diameter"]) if c["minimum_breaking_load"] is not None else 0.0,
     )
     required = round(mbl, 1)  # main stored this rounded MBL and selected the chain
     found = client.find_by_design_load(required, grade=chain["grade"], safety_factor=1.0)
