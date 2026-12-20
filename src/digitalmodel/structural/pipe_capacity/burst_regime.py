@@ -37,18 +37,28 @@ def required_wall_in_its_regime(
     """
     if thin_wall <= 0 and thick_wall <= 0:
         return 0.0
-    for name, wall in (("thin-wall", thin_wall), ("thick-wall", thick_wall)):
-        if not math.isfinite(wall) or not 0 < wall < od / 2:
-            raise ValueError(
-                f"{name} required wall must be finite, positive and below OD/2 "
-                f"({od / 2}), got {wall!r}"
-            )
-    if is_thin(thin_wall):
+    # Only the selected solution is checked: a thin-wall candidate at or
+    # above OD/2 is simply outside the thin regime when the thick-wall
+    # solution is valid.
+    if _valid_wall(thin_wall, od) and is_thin(thin_wall):
         return thin_wall
+    if not _valid_wall(thick_wall, od):
+        raise ValueError(
+            f"thick-wall required wall must be finite, positive and below OD/2 "
+            f"({od / 2}), got {thick_wall!r}"
+        )
     wall = max(thick_wall, od / transition)
     while is_thin(wall):  # floating-point steps over the boundary
         wall = math.nextafter(wall, math.inf)
+    if not _valid_wall(wall, od):
+        raise ValueError(
+            f"required wall at the regime transition must be below OD/2 ({od / 2}), got {wall!r}"
+        )
     return wall
+
+
+def _valid_wall(wall: float, od: float) -> bool:
+    return math.isfinite(wall) and 0 < wall < od / 2
 
 
 def rp1111_burst_pressure(
