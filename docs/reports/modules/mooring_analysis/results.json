@@ -105,8 +105,8 @@
   "touchdown": {
     "has_touchdown": true,
     "liftoff_horizontal_tension": 1716.75,
-    "margin": 3.826414087122771,
-    "max_horizontal_reach": 588.8264140871228,
+    "margin": 3.8264140871226573,
+    "max_horizontal_reach": 588.8264140871227,
     "required_horizontal_distance": 585.0
   }
 }
