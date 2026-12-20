@@ -45,7 +45,9 @@ def _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2) -> None:
         _require_finite(name, value, positive=True)
 
 
-def _wang_double_integral(integrand, L1: float, L2: float) -> float:
+def _wang_double_integral(
+    integrand, L1: float, L2: float, tolerance: float = _QUAD_EPS
+) -> float:
     """Integrate over both hulls; raise when quadrature does not converge.
 
     The previous implementation returned 0.0 on any exception, which reported
@@ -53,6 +55,7 @@ def _wang_double_integral(integrand, L1: float, L2: float) -> float:
     warnings are raised as errors and the returned error estimate is checked
     against the requested tolerance.
     """
+    tolerance = _require_finite("tolerance", tolerance, positive=True)
     with warnings.catch_warnings():
         warnings.simplefilter("error", integrate.IntegrationWarning)
         try:
@@ -60,8 +63,8 @@ def _wang_double_integral(integrand, L1: float, L2: float) -> float:
                 integrand,
                 -L2 / 2, L2 / 2,   # outer: xi over passing vessel
                 -L1 / 2, L1 / 2,   # inner: eta over moored vessel
-                epsabs=_QUAD_EPS,
-                epsrel=_QUAD_EPS,
+                epsabs=tolerance,
+                epsrel=tolerance,
             )
         except integrate.IntegrationWarning as exc:
             raise ArithmeticError(
@@ -71,10 +74,11 @@ def _wang_double_integral(integrand, L1: float, L2: float) -> float:
         raise ArithmeticError(
             f"passing-ship force integral is non-finite (result={result}, error={error})"
         )
-    if error > max(_QUAD_EPS, _QUAD_EPS * abs(result)):
+    allowed = max(tolerance, tolerance * abs(result))
+    if error > allowed:
         raise ArithmeticError(
             f"passing-ship force integral error estimate {error:.3e} exceeds "
-            f"tolerance {max(_QUAD_EPS, _QUAD_EPS * abs(result)):.3e}"
+            f"tolerance {allowed:.3e}"
         )
     return result
 
@@ -239,6 +243,7 @@ def calculate_surge_force_infinite(
     *,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
+    tolerance: float = _QUAD_EPS,
 ) -> float:
     """
     Calculate surge force on moored vessel (infinite depth).
@@ -257,6 +262,7 @@ def calculate_surge_force_infinite(
         A1: Moored vessel midship area [m²]
         L2: Passing vessel length [m]
         A2: Passing vessel midship area [m²]
+        tolerance: Absolute and relative quadrature tolerance
 
     Returns:
         Surge force [N]
@@ -276,7 +282,7 @@ def calculate_surge_force_infinite(
         return g_kernel(xi, eta, x, y, L1, L2)
 
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
-    result = _wang_double_integral(integrand, L1, L2)
+    result = _wang_double_integral(integrand, L1, L2, tolerance)
 
     force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
     return force
@@ -288,6 +294,7 @@ def calculate_sway_force_infinite(
     *,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
+    tolerance: float = _QUAD_EPS,
 ) -> float:
     """
     Calculate sway force on moored vessel (infinite depth).
@@ -302,6 +309,7 @@ def calculate_sway_force_infinite(
         A1: Moored vessel midship area [m²]
         L2: Passing vessel length [m]
         A2: Passing vessel midship area [m²]
+        tolerance: Absolute and relative quadrature tolerance
 
     Returns:
         Sway force [N]
@@ -321,7 +329,7 @@ def calculate_sway_force_infinite(
         return f_kernel(xi, eta, x, y, L1, L2)
 
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
-    result = _wang_double_integral(integrand, L1, L2)
+    result = _wang_double_integral(integrand, L1, L2, tolerance)
 
     force = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
     return force
@@ -333,6 +341,7 @@ def calculate_yaw_moment_infinite(
     *,
     L1: float = None, A1: float = None,
     L2: float = None, A2: float = None,
+    tolerance: float = _QUAD_EPS,
 ) -> float:
     """
     Calculate yaw moment on moored vessel (infinite depth).
@@ -347,6 +356,7 @@ def calculate_yaw_moment_infinite(
         A1: Moored vessel midship area [m²]
         L2: Passing vessel length [m]
         A2: Passing vessel midship area [m²]
+        tolerance: Absolute and relative quadrature tolerance
 
     Returns:
         Yaw moment [N·m]
@@ -366,7 +376,7 @@ def calculate_yaw_moment_infinite(
         return eta * f_kernel(xi, eta, x, y, L1, L2)
 
     _validate_force_inputs(U, y, x, rho, L1, A1, L2, A2)
-    result = _wang_double_integral(integrand, L1, L2)
+    result = _wang_double_integral(integrand, L1, L2, tolerance)
 
     moment = (2.0 / 3.0) * rho * U**2 * A1 * A2 * result
     return moment
@@ -395,7 +405,7 @@ def require_placeholder_accepted(accepted: bool, option: str) -> None:
 
 def finite_depth_correction(
     h: float, T: float, L: float, y: float, mode: str = 'surge',
-    *, accept_placeholder: bool = False,
+    *, accept_placeholder: bool = False, n_terms: int = 10,
 ) -> float:
     """
     Calculate finite water depth correction factor.
@@ -407,6 +417,7 @@ def finite_depth_correction(
         y: Lateral separation [m]
         mode: Force mode ('surge', 'sway', or 'yaw')
         accept_placeholder: must be True to obtain the factor (see Note)
+        n_terms: number of harmonic terms in the sum
     
     Returns:
         Correction factor (multiply infinite depth force by this)
@@ -436,6 +447,8 @@ def finite_depth_correction(
             "the finite-depth correction is not defined for a grounded hull"
         )
     require_placeholder_accepted(accept_placeholder, "accept_placeholder")
+    if isinstance(n_terms, bool) or not isinstance(n_terms, int) or n_terms < 1:
+        raise ValueError(f"n_terms must be an integer of at least 1, got {n_terms!r}")
 
     # Depth ratio
     h_T = h / T
@@ -449,7 +462,6 @@ def finite_depth_correction(
     
     # Harmonic summation for finite depth
     # Simplified implementation - actual formulation from Wang's paper needed
-    n_terms = 10  # Number of harmonic terms
     correction = 1.0
     
     for n in range(1, n_terms + 1):
