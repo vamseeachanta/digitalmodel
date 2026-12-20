@@ -405,4 +405,5 @@ def test_extractor_excludes_a_rating_above_the_unit_designation(tmp_path, descri
     surface = manifest["sources"]["surface_unit_catalog"]
     assert surface["lookup_eligible_rows"] == 0
     text = (tmp_path / "v1" / "surface_unit_catalog.csv").read_text()
-    assert "lookup_excluded" in text and "in the unit designation" in text
+    assert ",quarantined," in text and "in the unit designation" in text
+    assert "lookup_excluded" not in text.split("A-C-")[1].splitlines()[0]

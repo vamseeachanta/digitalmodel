@@ -225,3 +225,33 @@ def test_quarantined_surface_rows_are_marked_and_not_returned():
     # A key with an eligible and a quarantined row returns only the eligible one.
     rows = find_surface_units("A", "AMER C-640-256-144 (KB&KLB-117-53)")
     assert rows and all(u.lookup_disposition == "lookup_eligible" for u in rows)
+
+
+def test_a_row_the_extractor_quarantined_stays_refused(monkeypatch):
+    """Codex review on #5436: the extractor writes "quarantined"; the loader refuses it."""
+    import dataclasses
+
+    from digitalmodel.marine_ops.artificial_lift import reference_catalog as rc
+
+    catalog = load_catalog()
+    units = tuple(
+        dataclasses.replace(u, lookup_disposition="quarantined",
+                            lookup_exclusion_reason="stroke pin 1 = 99 more than 5 % beyond maximum stroke 30")
+        if u.model_key == "T5F30-5B-D16B" else u
+        for u in catalog.surface_units
+    )
+    patched = dataclasses.replace(catalog, surface_units=units)
+    monkeypatch.setattr(rc, "load_catalog", lambda version="v1": patched)
+    with pytest.raises(rc.QuarantinedCatalogRowError, match="stroke pin 1 = 99"):
+        rc.find_surface_units("A", "T5F30-5B-D16B", source_catalog="surface_unit_catalog")
+
+
+def test_catalog_dataclass_default_is_built_per_instance():
+    """A mappingproxy class default fails dataclass creation on Python 3.11."""
+    import dataclasses
+
+    from digitalmodel.marine_ops.artificial_lift.reference_catalog import ReferenceCatalog
+
+    field = {f.name: f for f in dataclasses.fields(ReferenceCatalog)}["quarantined_rods"]
+    assert field.default is dataclasses.MISSING
+    assert dict(field.default_factory()) == {}

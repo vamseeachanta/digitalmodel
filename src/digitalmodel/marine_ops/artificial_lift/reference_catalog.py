@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field as dataclass_field, fields
 from decimal import Decimal, InvalidOperation
 import hashlib
 from functools import lru_cache
@@ -112,7 +112,9 @@ class ReferenceCatalog:
     _rod_index: Mapping
     # Rows of rod_details.csv that a quarantine rule refuses, by lookup key;
     # each value is (RodProperties, reason). They are not in ``rods`` (#5432).
-    quarantined_rods: Mapping = MappingProxyType({})
+    # default_factory: a mappingproxy default is refused by dataclasses on
+    # Python 3.11, which hashes it only from 3.12.
+    quarantined_rods: Mapping = dataclass_field(default_factory=lambda: MappingProxyType({}))
 
     def rod_properties(self, grade, diameter_in) -> RodProperties:
         key = (_grade_key(grade), _diameter_key(diameter_in))
