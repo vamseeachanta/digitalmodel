@@ -128,17 +128,19 @@ def test_item5_just_below_critical_load_remains_positive(bc):
 
 @pytest.mark.parametrize("bc", list(BC))
 @pytest.mark.parametrize("factor", [0.999999999, 1.0, 1.01, 2.0])
-def test_item5_frequency_clamp_and_explicit_stability(bc, factor):
+def test_item5_buckled_span_has_no_frequency(bc, factor):
     inp = pipe(bc=bc)
     unloaded = SpanNaturalFrequency(inp)
     pcr = unloaded.critical_compressive_load_N
     assert pcr == pytest.approx(euler_root(bc)**2 * stiffness(inp) / inp.span_length_m**2)
     calc = SpanNaturalFrequency(replace(inp, effective_axial_force_N=-factor * pcr))
     assert calc.is_axially_stable is (factor < 1.0)
-    result = calc.compute()
     if factor >= 1.0:
-        assert calc.fn_IL() == calc.fn_CF() == result.fn_IL_hz == result.fn_CF_hz == 0.0
+        for frequency in (calc.fn_IL, calc.fn_CF, calc.compute):
+            with pytest.raises(ValueError, match="axial stability limit"):
+                frequency()
     else:
+        result = calc.compute()
         assert result.fn_IL_hz > 0.0
         assert result.fn_CF_hz > 0.0
 

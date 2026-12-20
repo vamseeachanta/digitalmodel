@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.common.units import KPA_PER_PSI
 from digitalmodel.units import Q_
 
 
@@ -24,8 +25,6 @@ PSI_TO_KPA = LBF_TO_N / INCH_TO_M**2 / 1e3
 # The rounded NIST force entry has seven significant figures; 2e-7 bounds
 # its rounding relative to the unit registry's more precise definitions.
 REFERENCE_REL = 2e-7
-# Existing stiffness/strength factors differ from NIST by less than 2 ppm.
-LEGACY_REL = 2e-6
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +42,7 @@ def component():
     # Execute the actual class and real unit helper only. No model builder or
     # licensed binding is imported, and no spreadsheet is read.
     isolated = ast.Module(body=[definition], type_ignores=[])
-    namespace = {"Q_": Q_}
+    namespace = {"Q_": Q_, "KPA_PER_PSI": KPA_PER_PSI}
     exec(compile(isolated, str(source), "exec"), namespace)
     return namespace["VerticalRiser"]({})
 
@@ -105,16 +104,14 @@ def test_other_component_properties_keep_existing_behavior(component):
     for key, length_power in (("EI", 4), ("EA", 2), ("GJ", 4)):
         assert converted[key] == pytest.approx(
             original[key] * PSI_TO_KPA * INCH_TO_M**length_power,
-            rel=LEGACY_REL,
+            rel=REFERENCE_REL,
         )
     assert converted["SMYS"] == pytest.approx(
-        original["SMYS"] * PSI_TO_KPA, rel=LEGACY_REL
+        original["SMYS"] * PSI_TO_KPA, rel=REFERENCE_REL
     )
-    # SMUS is currently converted twice because the method aliases its input.
-    # This characterizes existing behavior, not a dimensionally correct result;
-    # correcting that separate strength defect is outside the modulus change.
+    # 60 psi x 6.894757 = 413.6854 kPa. The factor was applied twice before.
     assert converted["SMUS"] == pytest.approx(
-        original["SMUS"] * PSI_TO_KPA**2, rel=2 * LEGACY_REL
+        original["SMUS"] * PSI_TO_KPA, rel=REFERENCE_REL
     )
     for key in ("MassPerUnitLength", "PoissonRatio", "geometry"):
         assert converted[key] == original[key]

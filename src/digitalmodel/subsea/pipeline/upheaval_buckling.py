@@ -14,6 +14,7 @@ from assetutilities.engine import engine as au_engine
 # Reader imports
 from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -531,7 +532,7 @@ class UpheavalBuckling:
         plot_yml["master_settings"]["groups"]["columns"] = columns
 
         length_in_to_m = 0.0254
-        stress_psi_to_mpa = 0.00689476
+        stress_psi_to_mpa = MPA_PER_PSI
         transform = [
             {"column": "length", "scale": length_in_to_m, "shift": 0},
             {

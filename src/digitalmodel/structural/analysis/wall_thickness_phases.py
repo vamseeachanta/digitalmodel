@@ -68,8 +68,8 @@ def compute_hydrostatic_pressure(
     Returns:
         Hydrostatic pressure in Pascals.
     """
-    if water_depth < 0:
-        raise ValueError(f"water depth must be >= 0, got {water_depth}")
+    if not (math.isfinite(water_depth) and water_depth >= 0):
+        raise ValueError(f"water depth must be finite and >= 0, got {water_depth}")
     return rho * g * water_depth
 
 

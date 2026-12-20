@@ -10,6 +10,8 @@ from typing import Dict, List, Tuple, Any, Optional
 import numpy as np
 from pathlib import Path
 
+from .models.rao_data import rao_period_to_frequency
+
 
 class OrcaFlexFileError(Exception):
     """Exception raised for OrcaFlex file parsing errors."""
@@ -226,7 +228,7 @@ class OrcaFlexReader:
         elif 'Periods' in rao_data:
             # Convert periods to frequencies
             periods = rao_data['Periods']
-            frequencies = [2 * np.pi / p if p > 0 else 0 for p in periods]
+            frequencies = [rao_period_to_frequency(p) for p in periods]
         elif 'RAOs' in rao_data:
             # Extract from the RAO data structure
             periods_set = set()
@@ -240,7 +242,7 @@ class OrcaFlexReader:
                                 periods_set.add(row[0])  # First column is period/frequency
             
             # Convert periods to frequencies (assuming periods in seconds)
-            frequencies = [2 * np.pi / p if p > 0 else 0 for p in periods_set]
+            frequencies = [rao_period_to_frequency(p) for p in periods_set]
         
         if not frequencies:
             raise OrcaFlexFileError("No frequencies found in RAO data")
@@ -272,7 +274,7 @@ class OrcaFlexReader:
                         #              heave_amp, heave_phase, roll_amp, roll_phase, 
                         #              pitch_amp, pitch_phase, yaw_amp, yaw_phase]
                         period = row[0]
-                        frequency = 2 * np.pi / period if period > 0 else 0
+                        frequency = rao_period_to_frequency(period)
                         
                         if heading not in data_lookup:
                             data_lookup[heading] = {}

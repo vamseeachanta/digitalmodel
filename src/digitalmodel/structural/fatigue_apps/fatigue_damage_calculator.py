@@ -21,6 +21,7 @@ import logging
 from math import log10
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.common.limits import within_limit
@@ -189,6 +190,9 @@ class FatigueDamageCalculator:
         """
         if len(stress_ranges) == 0:
             return 0.0
+        non_negative_values("stress_ranges", stress_ranges)
+        non_negative_values("cycle_counts", cycle_counts)
+        non_negative("time_duration", time_duration)
         
         total_damage = 0.0
         damage_contributions = []
@@ -241,6 +245,8 @@ class FatigueDamageCalculator:
         Returns:
             Dictionary with fatigue life results
         """
+        positive("time_duration", time_duration)
+        non_negative("occurrence_weight", occurrence_weight)
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
         
@@ -386,7 +392,8 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
     total_annual_damage = 0.0
     
     for config, results in configurations.items():
-        weight = weights.get(config, 1.0)
+        weight = non_negative(f"weight of {config}", weights.get(config, 1.0))
+        non_negative(f"annual_damage of {config}", results['annual_damage'])
         total_annual_damage += results['annual_damage'] * weight
     
     # Calculate combined fatigue life

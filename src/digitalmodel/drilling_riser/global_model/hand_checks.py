@@ -25,6 +25,8 @@ from typing import Iterable, Sequence
 import numpy as np
 from scipy.linalg import eigh
 
+from digitalmodel.common.validate import non_negative, positive
+
 from .method_provenance import hand_check_provenance as hand_check_provenance
 from .spec import LineSection, RiserGlobalModelSpec
 
@@ -122,6 +124,12 @@ def tensioned_beam_periods(segments: Sequence[BeamSegment], n_modes: int, *,
     n_el = len(segments)
     if n_el < 2:
         raise ValueError("need at least two elements")
+    for s in segments:
+        positive("length_m", s.length_m)
+        non_negative("ei_nm2", s.ei_nm2)
+        non_negative("mass_per_m_kg", s.mass_per_m_kg)  # single massless elements are allowed
+    if not any(s.mass_per_m_kg for s in segments) and not any((point_masses or {}).values()):
+        raise ValueError("the beam has no mass: a natural period is not defined")
     ndof = 2 * (n_el + 1)
     K = np.zeros((ndof, ndof))
     M = np.zeros((ndof, ndof))

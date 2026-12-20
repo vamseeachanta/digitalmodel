@@ -1,6 +1,7 @@
 import logging
 
 from digitalmodel.units import Q_
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class OrcaflexModelComponents():
@@ -476,7 +477,7 @@ class OrcaflexModelComponents():
         model.update({"IncludeAxialContentsInertia": "Yes"})
         model.update({"ContentsDensity": self.riser_model.cfg['Material']['Fluid']['Rho'] / 1000})
         model.update({"ContentsPressureRefZ": "~"})
-        model.update({"ContentsPressure": self.riser_model.cfg['FEASettings']['DesignPressure']['Surface'] * 6.894745})
+        model.update({"ContentsPressure": self.riser_model.cfg['FEASettings']['DesignPressure']['Surface'] * KPA_PER_PSI})
         model.update({"ContentsFlowRate": 0})
         model.update({"IncludedInStatics": "Yes"})
         model.update({"StaticsStep1": "Catenary"})

@@ -29,6 +29,8 @@ import json
 
 from .sn_curves import SNCurveBase, MeanStressCorrection
 
+from digitalmodel.common.validate import non_negative_values
+
 logger = logging.getLogger(__name__)
 
 # Type aliases
@@ -57,6 +59,13 @@ class DamageState:
     crack_propagation_damage: float = 0.0
     temperature_effects: float = 1.0
     environment_effects: float = 1.0
+
+
+def _checked(cycles_df: pd.DataFrame) -> pd.DataFrame:
+    """Refuse a negative or non-finite range or count; skipping it would hide damage."""
+    for column in ('range', 'count'):
+        non_negative_values(f"cycle {column}", cycles_df[column])
+    return cycles_df
 
 
 class DamageAccumulationBase(ABC):
@@ -148,6 +157,8 @@ class LinearDamageAccumulation(DamageAccumulationBase):
             df['mean'] = 0.0
         if 'count' not in df.columns:
             df['count'] = 1.0
+
+        _checked(df)
 
         # Apply mean stress correction if specified
         if self.mean_stress_correction and hasattr(sn_curve, 'material'):
@@ -305,6 +316,8 @@ class ModifiedMinersRule(LinearDamageAccumulation):
         else:
             df = cycles.copy()
 
+        _checked(df)
+
         # Sort by stress range if sequence sensitive
         if self.sequence_sensitive:
             # High-to-low sequence is more damaging
@@ -394,6 +407,8 @@ class NonlinearDamageAccumulation(DamageAccumulationBase):
             df = pd.DataFrame(cycles, columns=['range', 'mean', 'count'])
         else:
             df = cycles.copy()
+
+        _checked(df)
 
         if self.model == 'marco_starkey':
             return self._marco_starkey_damage(df, sn_curve)

@@ -1443,7 +1443,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/domains/orcaflex/templates/risers/scr_catenary/README.md:L1-L389].
 - [docs/domains/orcaflex/templates/risers/scr_hybrid/README.md:L1-L146].
 - [docs/domains/orcaflex/QUICKSTART_MODEL_GENERATOR.md:L1-L319].
-- [docs/domains/orcaflex/property_routing/walkthrough_examples.md:L1-L291].
+- [docs/domains/orcaflex/property_routing/walkthrough_examples.md:L1-L254].
 - [docs/domains/orcaflex/SEMANTIC_DIFF_TAXONOMY.md:L1-L455].
 - [docs/domains/orcaflex/MODULAR_GENERATOR_METHODS.md:L1-L585].
 - [docs/domains/SPEC_AUDIT_REPORT.md:L1-L185].
