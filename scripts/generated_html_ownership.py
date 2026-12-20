@@ -79,6 +79,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
         "byte reproduction, digest bindings and independent hand integrals"
     ),
+    "scripts/reports/build_river_currents_module_report.py": (
+        "renders the river-currents analysis under docs/reports/modules/river_currents, "
+        "not docs/api; tests/reporting/test_river_currents_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_bemrosetta_module_report.py": (
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "
         "not docs/api; tests/reporting/test_bemrosetta_module_report.py verifies "

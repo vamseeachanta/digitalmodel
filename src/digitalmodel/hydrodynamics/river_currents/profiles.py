@@ -22,6 +22,7 @@ References
 
 from __future__ import annotations
 
+import numbers
 from typing import Optional, Union
 
 import numpy as np
@@ -262,9 +263,14 @@ def river_velocity_profile(
         height above the bed (m, 0 = bed, ``total_depth`` = surface).
 
     Raises:
-        ValueError: If ``n_points < 2``, ``model`` is unknown, an input of the
-            chosen model is missing, or a value is non-finite or out of range.
+        ValueError: If ``n_points`` is not an integer or is below 2, ``model``
+            is unknown, an input of the chosen model is missing, a value is
+            non-finite or out of range, or the log-law roughness length is not
+            below ``total_depth``.
     """
+    # A float count reached np.linspace and raised a TypeError (#3328 F2).
+    if isinstance(n_points, bool) or not isinstance(n_points, numbers.Integral):
+        raise ValueError(f"n_points must be an integer, got {n_points!r}")
     if n_points < 2:
         raise ValueError("n_points must be >= 2")
 
@@ -279,6 +285,19 @@ def river_velocity_profile(
     missing = [name for name, value in required.items() if value is None]
     if missing:
         raise ValueError(f"model {model!r} requires {', '.join(missing)}")
+
+    if model == "log_law":
+        _require_positive(
+            shear_velocity=shear_velocity, roughness_height=roughness_height
+        )
+        # With z0 >= H every sampled height is clamped to z0 and the profile
+        # came back as all zeros, a zero current load without a message
+        # (#3328 F1). log_law_depth_averaged already refuses this case.
+        if total_depth <= roughness_height:
+            raise ValueError(
+                f"total_depth {total_depth} m must be > roughness_height "
+                f"{roughness_height} m for the log-law profile"
+            )
 
     heights = np.linspace(0.0, total_depth, n_points)
     if model == "power_law":
