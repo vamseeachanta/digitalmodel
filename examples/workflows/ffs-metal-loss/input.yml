@@ -9,7 +9,8 @@ default:
 # Phase-1 FFS metal-loss coordinator (assess_component). The grid is a 6x6
 # measurement lattice with a 2-cell deep local thin spot -> routes LML and the
 # measurement-sufficiency engine flags it under-sampled (TAKE_MORE) -- the #1066
-# "catch the under-measured ACCEPT" case.
+# "catch the under-measured result" case. Since #5415 (t_c from the wall outside
+# the spot) the verdict is RE_RATE at RSF 0.803; it was ACCEPT at RSF 1.000.
 ffs_assessment:
   input_units: in
   component:

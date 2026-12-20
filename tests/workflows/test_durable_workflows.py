@@ -2023,9 +2023,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["ffs"]
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
-        assert result["verdict"] == "ACCEPT"
-        # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
-        # is provisional, so clearance is withheld (#3279 A11)
+        # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803
+        # (was 1.000 with t_c = t_min), below RSFa 0.9, so the line re-rates.
+        assert result["verdict"] == "RE_RATE"
+        assert result["rsf"] == pytest.approx(0.8032, abs=1e-4)
+        # the measurement-sufficiency catch: an under-measured result is
+        # provisional, so clearance is withheld (#3279 A11)
         assert result["sufficiency_status"] == "TAKE_MORE"
         assert result["passes"] is False
         assert result["t_nominal_in"] == pytest.approx(0.5)
