@@ -30,6 +30,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import root
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.marine_ops.marine_analysis.catenary import multi_segment as ms
 
 FORMULA = (
@@ -46,6 +47,7 @@ REQUIRED = ("water_depth", "lines", "load")
 LINE_REQUIRED = ("name", "fairlead", "segments", "pretension")
 SEGMENT_REQUIRED = ("name", "length", "weight_per_length", "ea", "mbl")
 LOAD_REQUIRED = ("magnitude", "heading_deg")
+HULL_POINT_REQUIRED = ("name", "point")
 
 
 def _require(mapping: Any, keys: tuple[str, ...], where: str) -> None:
@@ -79,6 +81,8 @@ class Line:
 
 def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float, list[dict]]:
     _require(inputs, REQUIRED, "inputs")
+    # #5484: a misspelled key (azimuth for azimuth_deg) is refused, not ignored.
+    refuse_unknown_keys("inputs", inputs, REQUIRED + ("hull_points",))
     depth = _number(inputs["water_depth"], "water_depth", positive=True)
     lines_in = inputs["lines"]
     if not isinstance(lines_in, list) or len(lines_in) < 3:
@@ -86,6 +90,7 @@ def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float
     lines = []
     for i, raw in enumerate(lines_in):
         _require(raw, LINE_REQUIRED, f"lines[{i}]")
+        refuse_unknown_keys(f"lines[{i}]", raw, LINE_REQUIRED + ("azimuth_deg",))
         name = str(raw["name"])
         fl = raw["fairlead"]
         if not (isinstance(fl, (list, tuple)) and len(fl) == 3):
@@ -99,6 +104,7 @@ def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float
         segments = []
         for j, sraw in enumerate(segs):
             _require(sraw, SEGMENT_REQUIRED, f"lines[{i}].segments[{j}]")
+            refuse_unknown_keys(f"lines[{i}].segments[{j}]", sraw, SEGMENT_REQUIRED)
             segments.append(
                 ms.LineSegment(
                     str(sraw["name"]),
@@ -121,6 +127,7 @@ def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float
     if len(set(names)) != len(names):
         raise ValueError("lines: names must be unique")
     _require(inputs["load"], LOAD_REQUIRED, "load")
+    refuse_unknown_keys("load", inputs["load"], LOAD_REQUIRED)
     magnitude = _number(inputs["load"]["magnitude"], "load.magnitude")
     if magnitude < 0:
         raise ValueError("load.magnitude must not be negative")
@@ -128,7 +135,8 @@ def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float
     load = magnitude * np.array([math.cos(heading), math.sin(heading)])
     hull_points = inputs.get("hull_points") or []
     for k, hp in enumerate(hull_points):
-        _require(hp, ("name", "point"), f"hull_points[{k}]")
+        _require(hp, HULL_POINT_REQUIRED, f"hull_points[{k}]")
+        refuse_unknown_keys(f"hull_points[{k}]", hp, HULL_POINT_REQUIRED)
         if not (isinstance(hp["point"], (list, tuple)) and len(hp["point"]) == 3):
             raise ValueError(f"hull_points[{k}]: point must be [x, y, z]")
     return depth, lines, load, heading, hull_points

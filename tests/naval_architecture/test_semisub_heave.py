@@ -167,3 +167,20 @@ def test_review_notes_duplicate_names_sparse_reference_and_deep_water():
     deep = heave_screen(_four_column(damping_kn_s_m=500.0, water_depth_m=math.inf))
     finite = heave_screen(_four_column(damping_kn_s_m=500.0, water_depth_m=5000.0))
     assert finite.rao_m_m[0] == pytest.approx(deep.rao_m_m[0], rel=1e-9)
+
+
+def test_added_mass_with_no_submerged_member_is_refused_by_name():
+    """PRO-163 (#5484): the added mass is shared among the fully submerged members. With
+    none it was dropped without a message and the natural period read short."""
+    spar = (Member("column", 0.0, 0.0, -120.0, 10.0, diameter_m=20.0),)
+    with pytest.raises(ValueError, match="added_mass_t: no member is fully submerged"):
+        HeaveInput(members=spar, mass_t=40_000.0, added_mass_t=5_000.0)
+    with pytest.raises(ValueError, match="added_mass_t: no member is fully submerged"):
+        HeaveInput.from_dict({"mass_t": 40_000.0, "added_mass_t": 5_000.0, "members": [
+            {"name": "column", "x_m": 0.0, "y_m": 0.0, "z_bottom_m": -120.0, "z_top_m": 10.0,
+             "diameter_m": 20.0}]})
+    # Zero added mass says the same as no submerged member and is kept.
+    r = heave_screen(HeaveInput(members=spar, mass_t=40_000.0, added_mass_t=0.0))
+    assert r.added_mass_t == 0.0
+    assert r.natural_period_s == pytest.approx(
+        2 * math.pi * math.sqrt(40_000.0 / (RHO * G * math.pi * 100.0)), rel=1e-12)
