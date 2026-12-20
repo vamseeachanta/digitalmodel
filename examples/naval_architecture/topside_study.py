@@ -12,17 +12,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import yaml  # noqa: E402
 
+from digitalmodel.naval_architecture.damage_stability import interpolate_gz  # noqa: E402
 from digitalmodel.naval_architecture.topside_gz import topside_study  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-ROWS = (
-    "Area under GZ to 30°",
-    "Area under GZ to 40°",
-    "Area 30° to 40°",
-    "GZ at 30°",
-    "Angle of max GZ",
-    "Initial GM",
+FAMILIES = (
+    ("equal_kg", "Equal KG"),
+    ("adjusted_kg", "KG adjusted for topside steel"),
 )
+
+
+def _number(value, digits: int) -> str:
+    return "n/a" if value is None else f"{value:.{digits}f}"
 
 
 def table(cases) -> str:
@@ -33,12 +34,20 @@ def table(cases) -> str:
     )
     lines = [head, "|" + "---|" * 11]
     for c in cases:
-        v = {row["name"]: row["value"] for row in c["imo_part_a_2_2"]["criteria"]}
+        # The criterion names follow the curve (the GZ row is named after the
+        # angle of maximum GZ when GZ at 30° is below 0.20 m, and the area rows
+        # after any downflooding angle), so the areas are read by position and
+        # GZ at 30° from the curve itself.
+        area_30, area_40, area_30_40 = (
+            row["value"] for row in c["imo_part_a_2_2"]["criteria"][:3]
+        )
+        gz_30 = interpolate_gz(c["angles_deg"], c["gz_m"], 30.0)
         lines.append(
             f"| {c['topside_deg']:+.0f} | {c['kg_m']:.3f} | {c['gm_m']:.3f} | "
             f"{c['max_gz_m']:.3f} | {c['angle_of_max_gz_deg']:.0f} | "
             f"{c['deck_edge_immersion_deg']:.1f} | {c['deck_breadth_m']:.3f} | "
-            f"{v[ROWS[0]]:.4f} | {v[ROWS[1]]:.4f} | {v[ROWS[2]]:.4f} | {v[ROWS[3]]:.3f} |"
+            f"{_number(area_30, 4)} | {_number(area_40, 4)} | "
+            f"{_number(area_30_40, 4)} | {gz_30:.3f} |"
         )
     return "\n".join(lines)
 
@@ -48,11 +57,13 @@ def main(study=HERE / "topside_study.yml", out=HERE):
     result = topside_study(config)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), sharey=True)
-    for ax, key, title in (
-        (axes[0], "equal_kg", "Equal KG"),
-        (axes[1], "adjusted_kg", "KG adjusted for topside steel"),
-    ):
+    # The adjusted-KG family exists only when the YAML gives topside_weight.
+    families = [(key, title) for key, title in FAMILIES if key in result]
+    fig, axes = plt.subplots(
+        1, len(families), figsize=(5.5 * len(families), 4.2), sharey=True, squeeze=False
+    )
+    axes = axes[0]
+    for ax, (key, title) in zip(axes, families):
         for case in result[key]:
             ax.plot(
                 case["angles_deg"], case["gz_m"], label=f"{case['topside_deg']:+.0f}°"
@@ -62,15 +73,16 @@ def main(study=HERE / "topside_study.yml", out=HERE):
         ax.set_xlabel("Heel (deg)")
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("GZ (m)")
-    axes[1].legend(title="Topside angle", fontsize=8)
+    axes[-1].legend(title="Topside angle", fontsize=8)
     fig.tight_layout()
     fig.savefig(out / "topside-gz-family.png", dpi=110)
-    text = (
-        "### Equal KG\n\n" + table(result["equal_kg"]) + "\n\n"
-        "### KG adjusted for topside steel\n\n" + table(result["adjusted_kg"]) + "\n"
+    plt.close(fig)
+    text = "\n".join(
+        f"### {title}\n\n" + table(result[key]) + "\n" for key, title in families
     )
     (out / "topside-study-tables.md").write_text(text, encoding="utf-8")
     print(text)
+    return text
 
 
 if __name__ == "__main__":

@@ -636,6 +636,20 @@ def api_ovality_reduction_factor(ovality: float) -> float:
 # API RP 1111 (2009): Combined Bending and External Pressure (Section 4.3.2.2)
 # ---------------------------------------------------------------------------
 
+def _require_api_inputs(finite: dict[str, float], positive: dict[str, float]) -> None:
+    """Refuse NaN everywhere, and zero or negative sizes and strengths.
+
+    A NaN or negative diameter or wall makes ``epsilon_b`` or ``p_c`` not
+    positive, and the bending or pressure term would then drop to zero.
+    """
+    for name, value in finite.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    for name, value in positive.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
 def api_combined_loading_external_check(
     epsilon: float,
     p_e: float,
@@ -682,6 +696,12 @@ def api_combined_loading_external_check(
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``epsilon_b``, ``p_c``.
     """
+    _require_api_inputs(
+        {"epsilon": epsilon, "p_e": p_e, "p_i": p_i, "ovality": ovality},
+        {"D": D, "t": t, "SMYS": SMYS},
+    )
+    if t >= D / 2.0:
+        raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
     f_i = _api_factor("condition", condition, _BENDING_FACTORS)
     f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)
@@ -905,6 +925,10 @@ def api_propagating_buckle_check(
         - ``p_p_allowable`` (float): p_p / DF_PROPAGATION [MPa].
         - ``arrestors_required`` (bool): True when check fails.
     """
+    _require_api_inputs({}, {"D": D, "t": t, "SMYS": SMYS, "rho_sw": rho_sw})
+    # api_water_pressure returns 0 for a depth <= 0, which would pass any pipe.
+    if not math.isfinite(depth) or depth < 0.0:
+        raise ValueError(f"depth must be finite and >= 0 m, got {depth}")
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     p_p_allowable = p_p / DF_PROPAGATION

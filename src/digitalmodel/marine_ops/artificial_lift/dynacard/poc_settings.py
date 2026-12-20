@@ -35,6 +35,7 @@ Bommer & Podio, *The Beam Lift Handbook* (UT Austin):
 
 from __future__ import annotations
 
+import math
 from typing import List, Optional
 
 import numpy as np
@@ -336,5 +337,16 @@ def rods_parted(
     Rods are parted when the static peak polished-rod load is below the
     calculated buoyant rod-string weight (steel ~0.87 x air weight in
     fresh water); above it, they are not.
+
+    The peak load must be finite and >= 0 lbf, the air weight finite and > 0 lbf,
+    and the buoyancy factor in (0, 1]; a NaN load would otherwise read as intact.
     """
+    if not math.isfinite(static_peak_load_lbs) or static_peak_load_lbs < 0:
+        raise ValueError(
+            f"static_peak_load_lbs must be finite and >= 0, got {static_peak_load_lbs}"
+        )
+    if not math.isfinite(rod_weight_air_lbs) or rod_weight_air_lbs <= 0:
+        raise ValueError(f"rod_weight_air_lbs must be finite and > 0, got {rod_weight_air_lbs}")
+    if not 0 < buoyancy_factor <= 1:
+        raise ValueError(f"buoyancy_factor must be in (0, 1], got {buoyancy_factor}")
     return static_peak_load_lbs < rod_weight_air_lbs * buoyancy_factor
