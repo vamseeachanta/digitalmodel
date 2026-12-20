@@ -14,6 +14,10 @@ Input contract::
       script: model.inp        # prepared APDL script (relative to the config dir)
       output_directory: out
       dry_run: false
+      require_known_release: true  # default; unknown launcher release fails closed
+
+The outputs record the launcher basename, discovery source, detected release
+and failure class, never the full launcher path (digitalmodel #1524).
 """
 
 from __future__ import annotations
@@ -52,6 +56,9 @@ class AnsysWorkflow:
             timeout_seconds=int(settings.get("timeout_seconds", 7200)),
             executable_path=settings.get("executable_path"),
             extra_args=settings.get("extra_args"),
+            # Licensed-run lane: an unknown or conflicting release fails closed
+            # before launch (digitalmodel #1524).
+            require_known_release=bool(settings.get("require_known_release", True)),
         )
 
         status = str(getattr(result.status, "value", result.status)).lower()
@@ -63,6 +70,11 @@ class AnsysWorkflow:
             "result_files": [str(p) for p in getattr(result, "result_files", []) or []],
             "return_code": getattr(result, "return_code", None),
             "retained_supervisor_token": getattr(result, "retained_supervisor_token", None),
+            # Redacted provenance: launcher basename, discovery source, release.
+            "launcher_name": getattr(result, "launcher_name", None),
+            "discovery_source": getattr(result, "discovery_source", None),
+            "release": getattr(result, "release", None),
+            "failure_kind": getattr(result, "failure_kind", None),
         }
         if status == "failed":
             raise RuntimeError(

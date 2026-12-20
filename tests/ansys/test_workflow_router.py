@@ -123,7 +123,7 @@ def test_workflow_cleanup_token_allows_settlement_retry(tmp_path, monkeypatch, u
             raise OSError("synthetic read failure")
         return read(stream)
 
-    monkeypatch.setattr(ANSYSRunner, "_detect_executable", lambda self: Path("synthetic"))
+    monkeypatch.setattr(ANSYSRunner, "_detect_executable", lambda self: Path("ansys261"))
     monkeypatch.setattr(module, "_read", read_capture)
     monkeypatch.setattr(module, "supervisor_factory", Supervisor)
     monkeypatch.setattr(module, "_UNSETTLED", retained)
