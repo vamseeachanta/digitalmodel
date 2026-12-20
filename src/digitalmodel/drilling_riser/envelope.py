@@ -116,6 +116,12 @@ class CurrentProfile:
         """Uniform static drag per unit length: w = 1/2 rho Cd D U^2 (SI).
 
         Uses the surface speed; the dormant depth profile is not yet integrated.
+
+        Basis (#5433): rho = 1025 kg/m^3 (sea water) and Cd = 1.2 (sub-critical
+        Cd of a bare riser, as used by AMJIG) are fixed module constants, not
+        inputs. A caller that needs another density, a Reynolds-number
+        dependent Cd or the drag diameter of buoyancy modules must scale the
+        result or use another drag member.
         """
         return (
             0.5

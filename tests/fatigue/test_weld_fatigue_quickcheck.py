@@ -1,11 +1,15 @@
 """
 Tests for the weld-fatigue S-N quick-check (DNV-RP-C203), issue #818.
 
-Hand-verified anchors (all in the m=3 region, S > SD, so the single-slope
-form  N = a * S^(-m)  applies exactly):
+Hand-verified anchors (all in the m=3 region, S > SD):
 
   * Class F in air, log10(a1) = 11.855, m = 3 (DNV-RP-C203 Table 2-1):
         N(90 MPa) = 10^(11.855 - 3*log10(90)) = 982_364 cycles.
+  * The engine's pyLife curve lowers the knee cycles so that its life is never
+    longer than either tabulated segment (#5433). For F the table's log a2 =
+    15.091 is 0.000667 below the value rebuilt from the knee, so above the knee
+    the engine gives N x 10^(15.091 - 15.09167) = 0.998466 N (0.1534 % fewer
+    cycles, shorter life): 980_857 cycles at 90 MPa.
   * Two-bin Miner sum at 90 MPa (above) is hand-checked below.
 """
 
@@ -24,6 +28,8 @@ from digitalmodel.fatigue.weld_fatigue_quickcheck import (
 
 LOG_A1_F_AIR = 11.855  # DNV-RP-C203 Table 2-1, class F in air
 M = 3.0
+# ND' / ND for class F in air: 10^(log a2 - 5 log10(SD)) / 1e7, SD = 10^((11.855 - 7) / 3)
+KNEE_FACTOR_F_AIR = 10 ** (15.091 - 5.0 * (11.855 - 7.0) / 3.0 - 7.0)
 
 
 def _hand_N(stress: float, log_a: float = LOG_A1_F_AIR, m: float = M) -> float:
@@ -41,8 +47,10 @@ def test_single_stress_range_N_hand_verified():
         block_years=1.0,
     )
     n_engine = float(res.bins["allowable_cycles"].iloc[0])
-    assert n_engine == pytest.approx(982_364.07, rel=1e-5)
-    assert n_engine == pytest.approx(_hand_N(90.0), rel=1e-9)
+    assert KNEE_FACTOR_F_AIR == pytest.approx(0.998466, rel=1e-6)
+    assert n_engine == pytest.approx(980_857.1, rel=1e-6)
+    assert n_engine == pytest.approx(KNEE_FACTOR_F_AIR * _hand_N(90.0), rel=1e-9)
+    assert n_engine <= _hand_N(90.0)  # never longer than Table 2-1
 
 
 def test_clearly_safe_case_damage_far_below_one():
@@ -89,7 +97,7 @@ def test_two_bin_histogram_miner_sum_hand_verified():
     )
     n120 = _hand_N(120.0)
     n90 = _hand_N(90.0)
-    expected = 4.0e4 / n120 + 2.0e5 / n90
+    expected = (4.0e4 / n120 + 2.0e5 / n90) / KNEE_FACTOR_F_AIR
     assert res.total_damage == pytest.approx(expected, rel=1e-9)
     # sanity: the per-bin damages add up to the total.
     assert res.bins["damage"].sum() == pytest.approx(res.total_damage, rel=1e-12)

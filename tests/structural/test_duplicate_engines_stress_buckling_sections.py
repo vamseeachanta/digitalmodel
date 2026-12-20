@@ -403,7 +403,7 @@ def test_tubular_section_members_agree():
         PipeProperties,
     )
     from digitalmodel.marine_ops.jackup_failure_sequence import member_capacity
-    from digitalmodel.orcaflex.code_check_engine import DNVOSF201Input
+    from digitalmodel.orcaflex.code_check_engine import APIRP2RDInput, DNVOSF201Input
     from digitalmodel.structural.jacket_topside.member_checks import TubularSection
     from digitalmodel.structural.parachute.frame_model import tube_section_properties
     from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd import (
@@ -523,12 +523,12 @@ def test_tubular_section_members_agree():
                 "exact (D^3-d^3)/6": exact,
                 "DNVOSF201Input.plastic_moment_resistance": f201.plastic_moment_resistance
                 / f201.characteristic_yield,
+                # was t(D^2 + d^2)/4, half the exact value, on main before #5433
+                "APIRP2RDInput.plastic_moment": APIRP2RDInput(
+                    outer_diameter=d, wall_thickness=t, smys=1.0, smts=2.0
+                ).plastic_moment,
             }
         )
-        # APIRP2RDInput.plastic_moment uses t(D^2 + d^2)/4, half the exact value
-        # (lower capacity). It has no caller; correcting it changes the source
-        # fingerprint of two committed atlases, so it is listed as open in
-        # docs/audits/duplicate-engines-2026-12-20.md and not compared here.
         # Thin-wall variant (D - t)^2 t (DNV-OS-F101/F201 form) differs from exact by t^3/3.
         thin = plastic_moment_capacity(d, t, 1.0)
         assert f201_mp(d, t, 1.0, 1.0) == pytest.approx(thin, rel=REL)

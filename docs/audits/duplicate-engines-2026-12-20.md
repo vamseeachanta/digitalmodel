@@ -80,7 +80,7 @@ Within each formula and edition, every member agrees to floating-point precision
 | Section | thin-wall plastic modulus (D − t)²t / exact (D³ − d³)/6 | −1.90 %, exactly t³/3 | yes |
 | S-N | free-span screening cut-off at the fatigue limit / two-slope curve | infinite life below 52.63 MPa (D) and 41.52 MPa (F) | yes; infinite life is the unsafe side for variable-amplitude damage |
 | Rainflow | `structural.fatigue.rainflow` default range merging / exact | damage +0.17 % | yes; higher damage than the exact count |
-| Spectra | band renormalisation (Hs²/16 over the grid) / full spectrum | +0.589 % on the 0.05–6.0 rad/s grid | stated in `orcaflex.environment`; see open findings for `hydrodynamics.wave_spectra` |
+| Spectra | band renormalisation (Hs²/16 over the grid) / full spectrum | +0.589 % on the 0.05–6.0 rad/s grid | stated in `orcaflex.environment` and, since PRO-119, in `hydrodynamics.wave_spectra` |
 | Spectra | DNV-RP-C205 (2014) normaliser 1 − 0.287 ln γ / full spectrum | m0 −1.753 % at γ = 7 | yes; lower energy |
 | Wave number | g = 9.81 / g = 9.80665 | k −0.0342 % | now stated in each member |
 | Wave number | deep water ω²/g / finite depth | ratio tanh(kh) | yes |
@@ -94,10 +94,6 @@ The following members are left unchanged. Each row gives the reason:
 
 | Group | Member | Difference | Reason |
 |---|---|---|---|
-| Section | `orcaflex.code_check_engine.APIRP2RDInput.plastic_moment` | −50.0 % against exact (D³ − d³)/6 | The property has no caller, and the error is on the lower-capacity side. Correcting it changes the source fingerprint of the operability atlas and the code-check atlas, both committed. A rebuild is a separate reviewed step. |
-| Spectra | `hydrodynamics.wave_spectra.WaveSpectra` docstrings | band renormalisation not stated | Same reason: the file is a fingerprinted source of a committed atlas. |
-| Drag | `drilling_riser.envelope.CurrentProfile.drag_load_n_per_m` | ρ = 1025 and Cd = 1.2 fixed and not stated | Same reason. |
-| S-N | `fatigue.sn_curves.get_sn_curve` (pyLife) | life +0.1536 % below the knee | log a2 is rebuilt from the knee (15.6067 for D in air, against 15.606 tabulated). A `WoehlerCurve` cannot hold the tabulated value, so a fix changes the interface. An owner decision is needed. |
 | S-N | `calm_buoy_fatigue.CHAIN_SN_SEAWATER` | life ×2.617 against DNVGL-OS-E301 (2018) Table 4 | Its docstring already states "source not established". |
 | Collapse | `DnvStF101Strategy`, `WallThicknessAnalyzer`, ISO 13623 and PD 8010-2 solvers | +1.247e-7 relative | A 1 Pa bisection bracket, by design and pinned by tests (#1920). |
 | Collapse | ISO 13623 without α_U, PD 8010-2 without α_fab | not compared | The standards' text is not held, so the omissions are not established either way. |
@@ -107,6 +103,39 @@ The following members are left unchanged. Each row gives the reason:
 
 Table 4. Findings left open, with the reason and the evidence still missing.
 
+Four rows of this table were closed by PRO-119; see the second part below.
+
 Two items found in passing are not part of this job:
 - `calm_buoy_fatigue.OrcaFlexTensionReader` refers to an undefined name `io` (ruff F821 at three lines, also on main).
 - `docs/registry/implementation-map.yaml` has stale entries on main. The entries for the three edited dispersion files are refreshed here.
+
+## Second part (PRO-119)
+
+### Leftovers of the first part
+
+| Item | Main | Now | Unsafe side on main |
+|---|---|---|---|
+| `orcaflex.code_check_engine.APIRP2RDInput.plastic_moment` | SMYS·k_T·t(D² + d²)/4, −50.0 % against (D³ − d³)/6 | SMYS·k_T·(D³ − d³)/6, equal to `DNVOSF201Input.plastic_moment_resistance` to 1e-9 | no: lower capacity; the property has no caller |
+| `fatigue.sn_curves.get_sn_curve` (pyLife), seawater with CP and in air | knee at (SD, ND = 1e6 or 1e7); log a2 rebuilt from the knee is up to 0.000667 above the table, life below the knee up to +0.1536 % (B1, B2: +0.0576 %) | SD kept; ND lowered to 10^(log a2 − m2·log SD) where the rebuilt log a2 exceeds the table (B1, B2, C1, D, F, F3, W1). Below the knee the life equals Table 2-1/2-2; above it the life is 0.1534 % shorter (B1, B2: 0.0576 %). F1 and W3, whose tabulated log a2 is the higher one, and the classes without an offset keep ND | yes: longer life below the knee |
+| `hydrodynamics.wave_spectra.WaveSpectra` | band renormalisation not stated | stated in the class docstring, with its size against the full-spectrum and DNV-RP-C205 forms | not applicable |
+| `drilling_riser.envelope.CurrentProfile.drag_load_n_per_m` | ρ = 1025 and Cd = 1.2 fixed and not stated | stated in the docstring | not applicable |
+
+Table 5. Leftovers of Table 4, closed.
+
+The pyLife change follows the desk decision of 20 Dec 2026: the life must never be longer than the one from the shared curve (`fatigue.sn_library`), and the `WoehlerCurve` interface is kept. A `WoehlerCurve` holds one knee and no second intercept, so the knee cycles carry the table rounding. The shorter life above the knee is the stated difference.
+
+Atlas rebuild, `python -m digitalmodel.parametric.refresh --apply` and `scripts/parametric/build_drilling_riser_operability_atlas.py`:
+
+| Atlas | Old id | New id | grid.parquet | validation.json |
+|---|---|---|---|---|
+| code_check (api-rp-2rd-riser) | b17bb4533347 | 8c9ebd4c9b54 | byte-identical | byte-identical |
+| drilling_riser_operability | 669b6421a02c | 982c2e1c718a | byte-identical | byte-identical |
+| spectral_fatigue | 1bf57be204c7 | 52e99ba5bdab | byte-identical | byte-identical |
+| riser_fatigue | 7066dddf4f0d | f26049f4ead5 | byte-identical | byte-identical |
+| mooring_fatigue | 944e46c340e7 | 61baa0489121 | byte-identical | byte-identical |
+
+Table 6. Rebuilt atlases. Only the atlas id, code version and content fingerprint in `manifest.yaml` and `surrogate.json` change.
+
+The two fatigue grids are unchanged because their curves are not affected: the riser-fatigue atlas uses class F1 with cathodic protection, whose tabulated log a2 is above the rebuilt value, and the mooring-fatigue atlas uses DNVGL-OS-E301 chain and rope curves.
+
+The MCP tool `sn_fatigue_life` on aceengineer.com ports `weld_fatigue_quickcheck`, which uses this curve. Its reference case (class F in air, 90 MPa, above the knee) moves from damage 0.2544881338 to 0.2548790875 (×1/0.998466). `tests/contracts/mcp_ported_functions.yaml` is updated; the website port still anchors the knee at 1e7 cycles and needs the same change.

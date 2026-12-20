@@ -49,7 +49,10 @@ def test_reference_case_matches_code(tmp_path, curve, line, expected):
 
 def test_class_d_overstates_chain_life_16_times(tmp_path):
     welded = _run(tmp_path, {**CLASS_D, "welded_detail_override": "comparison"})
-    assert _cycles(welded) == pytest.approx(3_476_000, rel=5e-4)
+    # 65.03 MPa is below the D (CP) knee, 83.43 MPa: Table 2-2 gives
+    # 10^(15.606 - 5 log10(65.03)) = 3.471e6. Before #5433 the pyLife curve
+    # rebuilt log a2 from the knee and gave 3.476e6 (0.1536 % longer).
+    assert _cycles(welded) == pytest.approx(3_471_100, rel=5e-4)
     assert _cycles(welded) / _cycles(_run(tmp_path, E301)) == pytest.approx(15.9, abs=0.1)
 
 
