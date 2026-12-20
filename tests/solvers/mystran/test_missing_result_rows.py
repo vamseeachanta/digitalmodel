@@ -83,3 +83,16 @@ def test_unreadable_displacement_row_is_refused(tmp_path):
     # main ended the block at grid 2 and lost grid 3 (3.0E-04), reporting 0.0.
     with pytest.raises(ValueError, match="grid 2 has a non-numeric value"):
         _parse(tmp_path, DISP.format(t2="1.0-104"))
+
+
+def test_failed_reparse_does_not_leave_a_partial_result(tmp_path):
+    # Review finding on #5403: after a good parse (t2 max 3.0E-04), a reparse
+    # that raises must not let the getters return its partial result.
+    parser = _parse(tmp_path, DISP.format(t2="1.0E-04"))
+    assert parser.get_max_displacement("t2") == 3.0e-4
+    bad = DISP.format(t2="1.0E-04").replace("3.0E-04", "3.0-104")
+    with pytest.raises(ValueError, match="grid 3"):
+        parser.parse_f06_text(bad)
+    assert parser._parsed is False
+    with pytest.raises(FileNotFoundError):  # it re-reads the F06, not grids 1-2
+        parser.get_max_displacement("t2")
