@@ -36,10 +36,12 @@ wind heeling moment. No class rule or criterion is applied or claimed as satisfi
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Mapping, Optional, Sequence
 
 import numpy as np
+
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 
 from .compartment_flooding import (ClosedBody, Compartment, added_weight_equilibrium_from_geometry,
                                    box_body, damaged_stability, float_damaged)
@@ -123,6 +125,10 @@ class FloodedSpace:
     z_m: tuple[float, float]
     permeability: float = 0.95
 
+    def __post_init__(self) -> None:
+        for axis in ("x_m", "y_m", "z_m"):
+            object.__setattr__(self, axis, _range(f"compartment {self.name!r} {axis}", getattr(self, axis)))
+
     def compartment(self) -> Compartment:
         return Compartment(self.name, box_body(self.x_m, self.y_m, self.z_m), self.permeability)
 
@@ -176,10 +182,33 @@ class SemiInput:
         names = [t.name for t in self.tanks]
         if len(set(names)) != len(names):
             raise ValueError("tank names must be unique")
+        if len({c.name for c in self.compartments}) != len(self.compartments):
+            raise ValueError("compartment names must be unique")
+        self._check_spaces()
+
+    def _check_spaces(self) -> None:
+        """Sum intersections with the disjoint hull boxes, allowing shared faces."""
+        def overlap(a, b):
+            return math.prod(max(0.0, min(hi, end) - max(lo, start))
+                             for (lo, hi), (start, end) in zip(a, b))
+
+        boxes = self.boxes()
+        tanks = []
+        for space in (*self.tanks, *self.compartments):
+            bounds = space.x_m, space.y_m, space.z_m
+            inside = math.fsum(overlap(bounds, box) for box in boxes)
+            if not math.isclose(inside, overlap(bounds, bounds), rel_tol=1e-12):
+                raise ValueError(f"space {space.name!r} extends outside the hull")
+            if isinstance(space, Tank):
+                for name, other in tanks:
+                    if overlap(bounds, other) > 0:
+                        raise ValueError(f"tanks {space.name!r} and {name!r} overlap")
+                tanks.append((space.name, bounds))
 
     @classmethod
     def from_dict(cls, data: Mapping) -> "SemiInput":
         """Build from plain data; a missing required input is refused by name."""
+        refuse_unknown_keys("semi", data, (f.name for f in fields(cls)))
         required = ("pontoon", "column_length_m", "column_width_m", "column_spacing_long_m",
                     "column_spacing_trans_m", "column_top_m", "pontoon_width_m",
                     "pontoon_height_m", "draft_m", "weight_t", "kg_m")
@@ -290,15 +319,21 @@ class SemiStabilityResult:
 
 
 def ballast_balance(semi: SemiInput, displacement_t: float) -> BallastBalance:
-    """Water needed to reach the draft against the usable tank volume, one tank unavailable."""
+    """Reserve with one tank unavailable. Negative ballast gives a weight deficit in tonnes."""
     required = displacement_t - semi.weight_t
     usable = [t.usable_volume_m3 * t.density_t_m3 for t in semi.tanks]
-    total = sum(usable)
+    total = math.fsum(usable)
     if semi.tanks:
         without = [(total - u, t.name) for u, t in zip(usable, semi.tanks)]
         remaining, worst = min(without)
     else:
         remaining, worst = 0.0, None
+    # Subtracting the light weight from displacement loses precision on the
+    # displacement scale. A few ulps can switch a full or empty tank to slack.
+    boundary = min((0.0, remaining, total), key=lambda mass: abs(required - mass))
+    if abs(required - boundary) <= 4 * math.ulp(displacement_t):
+        required = boundary
+    margin = remaining - required if required >= 0.0 else required
     fill = required / total if total > 0.0 and required > 0.0 else 0.0
     kg = lcg = tcg = None
     if required > 0.0 and 0.0 < fill <= 1.0:
@@ -310,8 +345,8 @@ def ballast_balance(semi: SemiInput, displacement_t: float) -> BallastBalance:
         lcg, tcg, kg = (float(c) for c in moments / required)
     return BallastBalance(
         required_t=required, usable_t=total, worst_unavailable_tank=worst,
-        usable_with_one_unavailable_t=remaining, margin_with_one_unavailable_t=remaining - required,
-        fill_fraction=fill, sufficient_with_one_unavailable=remaining >= required,
+        usable_with_one_unavailable_t=remaining, margin_with_one_unavailable_t=margin,
+        fill_fraction=fill, sufficient_with_one_unavailable=margin >= 0.0,
         ballast_kg_m=kg, ballast_lcg_m=lcg, ballast_tcg_m=tcg)
 
 
@@ -415,7 +450,7 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
     if ballast.required_t < 0.0:
         notes.append(f"the weight exceeds the displacement at the draft by {-ballast.required_t:.1f} t; "
                      "no ballast is added and the upright figures are for the stated draft")
-    if ballast.fill_fraction > 1.0:
+    if ballast.required_t > ballast.usable_t:
         notes.append("the tanks cannot hold the ballast needed for the draft")
     kg, lcg = semi.kg_m, semi.lcg_m
     if ballast.ballast_kg_m is not None:
@@ -453,10 +488,8 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
 
 def box_volume_below(semi: SemiInput, draft_m: float) -> float:
     """Displaced volume of the hull boxes below a level waterline at ``draft_m``."""
-    total = 0.0
-    for (x0, x1), (y0, y1), (z0, z1) in semi.boxes():
-        total += (x1 - x0) * (y1 - y0) * max(0.0, min(z1, draft_m) - z0)
-    return total
+    return math.fsum((x1 - x0) * (y1 - y0) * max(0.0, min(z1, draft_m) - z0)
+                     for (x0, x1), (y0, y1), (z0, z1) in semi.boxes())
 
 
 # Invented proportions for the example and the tests; not a real unit.
