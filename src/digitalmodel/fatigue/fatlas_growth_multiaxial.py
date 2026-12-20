@@ -36,6 +36,7 @@ from .multiaxial_fatigue import (
     principal_stress_range,
     von_mises_equivalent,
 )
+from digitalmodel.common.inputs import require_inputs
 
 DADN_SHA256: Final[str] = (
     "90f1324b5b60a6039a7641c2d811d8d7f06f901e0ee3ee493e939fd3cb9d2d83"
@@ -131,6 +132,7 @@ K_FINDLEY: Final[float] = 0.3
 
 def equivalent_ranges(d_sigma: float, d_tau: float) -> dict[str, float]:
     """Equivalent stress range of each library criterion (MPa)."""
+    require_inputs(d_sigma=(d_sigma, 'nonnegative'), d_tau=(d_tau, 'nonnegative'))  # #5364
     state = StressState(sigma_x=d_sigma, tau_xy=d_tau)
     return {
         "von_mises": von_mises_equivalent(state).equivalent_stress_range,
@@ -146,6 +148,11 @@ def equivalent_ranges(d_sigma: float, d_tau: float) -> dict[str, float]:
 
 def interaction_life(n_sigma: float, n_tau: float, exponent: float) -> float:
     """Life N at which ``(N/N_sigma)^e + (N/N_tau)^e = 1``."""
+    require_inputs(  # #5364
+        n_sigma=(n_sigma, 'positive'),
+        n_tau=(n_tau, 'positive'),
+        exponent=(exponent, 'positive'),
+    )
     return (n_sigma**-exponent + n_tau**-exponent) ** (-1.0 / exponent)
 
 

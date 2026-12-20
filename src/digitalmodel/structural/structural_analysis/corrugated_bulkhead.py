@@ -88,6 +88,11 @@ class CorrugatedBulkheadGeometry:
     web_thickness_mm: float = 0.0  # t_w — defaults to flange thickness if <= 0
 
     def __post_init__(self) -> None:
+        # #5364: min() skips a NaN that is not first, so check each dimension.
+        dims = (self.flange_width_mm, self.web_width_mm, self.thickness_mm, self.span_mm,
+                self.web_thickness_mm, self.corrugation_angle_deg)
+        if not all(math.isfinite(value) for value in dims):
+            raise ValueError("corrugation dimensions and angle must be finite")
         if (
             min(
                 self.flange_width_mm, self.web_width_mm, self.thickness_mm, self.span_mm

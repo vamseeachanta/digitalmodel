@@ -37,6 +37,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     _von_mises_utilisation_grid,
 )
+from digitalmodel.common.inputs import require_inputs
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ def compute_hydrostatic_pressure(
     Returns:
         Hydrostatic pressure in Pascals.
     """
+    require_inputs(rho=(rho, 'positive'), g=(g, 'positive'))  # #5364
     if water_depth < 0:
         raise ValueError(f"water depth must be >= 0, got {water_depth}")
     return rho * g * water_depth

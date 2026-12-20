@@ -38,6 +38,7 @@ from .panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
     StiffenedPanelGeometry,
 )
+from digitalmodel.common.inputs import require_inputs
 
 # No edition of CN 30.1 is on record for the formulas that cite it (#4639), so
 # it is marked rather than guessed.
@@ -75,6 +76,7 @@ def web_shear_buckling_coefficient(depth_mm: float, length_mm: float) -> float:
     ``k_tau = 4.0 + 5.34*(d/a)^2`` for ``a/d < 1`` (short panel),
     with ``d`` the shorter (depth) and ``a`` the panel length.
     """
+    require_inputs(depth_mm=(depth_mm, 'positive'), length_mm=(length_mm, 'positive'))  # #5364
     d, a = depth_mm, length_mm
     if a / d >= 1.0:
         return 5.34 + 4.0 * (d / a) ** 2
@@ -145,6 +147,7 @@ def girder_tripping_capacity(
     When ``bracket_spacing_mm`` is given it sets the torsional restraint length
     ``L_T`` — closer tripping brackets raise ``fT``.
     """
+    require_inputs(sigma_x=(sigma_x, 'finite'))  # #5364
     if bracket_spacing_mm is not None:
         girder = replace(girder, torsional_restraint_spacing=bracket_spacing_mm)
     analyzer = StiffenedPanelBucklingAnalyzer(material)

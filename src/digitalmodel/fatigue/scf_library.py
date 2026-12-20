@@ -35,6 +35,7 @@ from ._scf_details import (
     scf_fillet_weld_toe as scf_fillet_weld_toe,
     scf_shoulder_fillet as scf_shoulder_fillet,
 )
+from digitalmodel.common.inputs import require_inputs
 
 
 # ---------------------------------------------------------------------------
@@ -136,6 +137,7 @@ def short_chord_factor_f1(beta: float, gamma: float, alpha: float) -> float:
     gamma : float — chord radius/thickness ratio D/(2T).
     alpha : float — chord length parameter 2L/D.
     """
+    require_inputs(beta=(beta, 'fraction'))  # #5364
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (0.83 * beta - 0.56 * beta**2 - 0.02) * gamma**0.23 * math.exp(
@@ -155,6 +157,7 @@ def short_chord_factor_f2(beta: float, gamma: float, alpha: float) -> float:
     ``beta=d/D``, ``gamma=D/(2T)``, ``alpha=2L/D``. For ``alpha >= 12``,
     return exactly 1.0. F2 corrects both axial saddles, never the crowns.
     """
+    require_inputs(beta=(beta, 'fraction'))  # #5364
     if alpha >= 12.0:
         return 1.0
     return 1.0 - (1.43 * beta - 0.97 * beta**2 - 0.03) * gamma**0.04 * math.exp(
