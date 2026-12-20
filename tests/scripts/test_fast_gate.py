@@ -350,7 +350,9 @@ def test_the_atlas_basis_is_the_one_the_fingerprint_hashes():
         row = refresh._row(workflow)
         assert {row["input"], *refresh.SOURCE_FILES.get(row["basename"], [])} <= basis, workflow
     assert all((ROOT / path).is_file() for path in basis)
-    assert "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py" not in basis
+    # An excused module runs in a response but cannot change a value (#5452): not hashed.
+    assert "src/digitalmodel/citations/resolver.py" in refresh.EXCUSED_SOURCE_FILES
+    assert "src/digitalmodel/citations/resolver.py" not in basis
 
 
 @pytest.mark.parametrize("changed, browser", [
