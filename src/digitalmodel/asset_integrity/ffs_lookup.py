@@ -51,6 +51,7 @@ from ..structural.structural_analysis.models import MARINE_GRADES, PlateGeometry
 from ..structural.structural_analysis.plate_metal_loss_ffs import (
     assess_plate_uniform_loss,
 )
+from digitalmodel.common import validate as _v
 
 # Barlow MAOP design factor (ASME B31.8 location class 1, hoop-controlled).
 _DESIGN_FACTOR = 0.72
@@ -137,6 +138,9 @@ def _record(domain, inputs, metric, metric_name, acceptable, governing,
 # ---------------------------------------------------------------------------
 def barlow_maop_psi(D_in: float, t_in: float, smys_psi: float) -> float:
     """Design MAOP = design_factor * 2*SMYS*t/D (Barlow)."""
+    _v.positive("D_in", D_in)
+    _v.positive("t_in", t_in)
+    _v.positive("smys_psi", smys_psi)
     return _DESIGN_FACTOR * 2.0 * smys_psi * t_in / D_in
 
 

@@ -9,292 +9,295 @@ digitalmodel.alt_fuel_ship_sizing.wind_assist,fold_twa_deg,twa_deg,negative,1.0,
 digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,NaN,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
 digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,negative,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
 digitalmodel.asset_integrity.applicability,check_upper_limit,value,negative,ok=True,ok=False,pass from fail,harmless - generic comparator; a value below the upper limit is inside the range
-digitalmodel.asset_integrity.assessment.crack_fad,assess_crack_like_flaw,sigma_b_mpa,negative,kr=0.07736240700007954,kr=0.07794860481577323,changed number,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,negative,0.0,0.5722715576101317,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_y_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_y_mpa,negative,0.0,0.5722715576101317,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,e_mpa,negative,4.529081798840301e+89,0.5586209513892045,changed number,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_u_mpa,NaN,0.5586209513892045,0.5586209513892045,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_u_mpa,negative,0.0,0.5586209513892045,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_y_mpa,negative,0.0,0.5586209513892045,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.a_mm,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.a_mm,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.c_mm,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.c_mm,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_applied,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_applied,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_mat,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_mat,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.kr,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.lr,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.margin,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.margin,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.sigma_ref_mpa,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.sigma_ref_mpa,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.t_mm,NaN,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.t_mm,negative,True,True,unchanged,open
-digitalmodel.asset_integrity.assessment.crack_fad,lr_max,sigma_u_mpa,negative,0.0,1.0,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,lr_max,sigma_y_mpa,negative,-0.0,1.0,zero,open
-digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,sigma_b_mpa,negative,5.2267825272193,5.252251709035918,changed number,open
-digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,sigma_m_mpa,negative,-5.252251709035918,5.252251709035918,changed number,open
-digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,width_mm,negative,5.252251709035918,5.252251709035918,unchanged,open
-digitalmodel.asset_integrity.assessment.fe_crack_growth,scalar,name,NaN,1.0,1.0,unchanged,open
-digitalmodel.asset_integrity.assessment.fe_crack_growth,scalar,name,negative,1.0,1.0,unchanged,open
-digitalmodel.asset_integrity.assessment.ffs_decision,decide,margin,NaN,applicability.ok=True,applicability.ok=True,unchanged,open
-digitalmodel.asset_integrity.assessment.ffs_decision,decide,margin,negative,margin=-0.1,margin=0.1,changed number,open
-digitalmodel.asset_integrity.assessment.ffs_decision,decide,remaining_life_yr,NaN,applicability.ok=True,applicability.ok=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_ratio,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_ratio,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.background_median_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.background_median_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.largest_pit_cells,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.largest_pit_cells,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_ratio,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_ratio,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.nominal_wt_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.nominal_wt_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_count,negative,pit_count=-3.0,pit_count=3.0,changed number,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_mean_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_mean_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_min_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_min_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_threshold_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_threshold_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_count,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_fraction,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_fraction,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_col_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_col_count,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_length_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_length_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_row_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_row_count,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.row_spacing_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.row_spacing_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_avg_pit_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_avg_pit_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_min_pit_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_min_pit_in,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.total_valid_cells,NaN,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.total_valid_cells,negative,pit_count=3.0,pit_count=3.0,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_ratio,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_ratio,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.background_median_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.background_median_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.largest_pit_cells,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.largest_pit_cells,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_ratio,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_ratio,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.nominal_wt_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.nominal_wt_in,negative,rt_deepest_pit=-1.0,rt_deepest_pit=1.0,changed number,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_mean_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_mean_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_min_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_min_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_threshold_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_threshold_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_fraction,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_fraction,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_col_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_col_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_length_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_length_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_row_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_row_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.row_spacing_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.row_spacing_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_avg_pit_in,NaN,deep_pit_criterion_pass=True,deep_pit_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_avg_pit_in,negative,t_avg_pit_in=-1.0,t_avg_pit_in=1.0,changed number,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_min_pit_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_min_pit_in,negative,rt_deepest_pit=-1.0,rt_deepest_pit=1.0,changed number,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.total_valid_cells,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.total_valid_cells,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,rt_min,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,rt_min,negative,rt_min=-0.2,rt_min=0.2,changed number,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,t_min_in,NaN,deep_pit_criterion_pass=True,deep_pit_criterion_pass=True,unchanged,open
-digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,t_min_in,negative,t_min_in=-1.0,t_min_in=1.0,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[0],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[1],negative,mean_difference=-1.0,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[2],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[3],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[4],negative,mean_difference=-0.8571428571428571,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[5],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[6],negative,mean_difference=-1.7142857142857142,mean_difference=-1.4285714285714286,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,invariance_family,rates[0],negative,[0].assumed_rate=-1.0,[0].assumed_rate=0.0,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,invariance_family,rates[1],negative,[1].assumed_rate=-6.0,[1].assumed_rate=6.0,changed number,open
-digitalmodel.asset_integrity.campaign_comparability,reference_set_size,max_articles,NaN,246.0,246.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,digest,negative,input_digest=-1.0,input_digest=1.0,changed number,open
-digitalmodel.asset_integrity.common.run_status,check_record,enabled,NaN,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,enabled,negative,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,flag,NaN,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,flag,negative,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,name,NaN,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.run_status,check_record,name,negative,input_digest=1.0,input_digest=1.0,unchanged,open
-digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.a,negative,a=-1.0,a=1.0,changed number,open
-digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.b,NaN,a=1.0,a=1.0,unchanged,open
-digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.b,negative,a=1.0,a=1.0,unchanged,open
-digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,u.b,negative,b=-3.0,b=3.0,changed number,open
-digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,u.c,negative,c=-4.0,c=4.0,changed number,open
-digitalmodel.asset_integrity.corroded_pipe,rstreng_effective_area,positions_in[0],negative,failure_pressure_psi=2128.4119025336418,failure_pressure_psi=2284.490838371044,changed number,open
-digitalmodel.asset_integrity.custom.API579.plotContourf,f,x,negative,-0.31429748171013006,0.18037951456042278,changed number,open
-digitalmodel.asset_integrity.custom.API579.plotContourf,f,y,negative,-0.31429748171013006,0.18037951456042278,changed number,open
-digitalmodel.asset_integrity.dnv_rp_f101,dnv_f101_interacting,defects[0][0],negative,capacity_pressure_psi=1193.7870934801142,capacity_pressure_psi=714.1041507018235,changed number,open
-digitalmodel.asset_integrity.dnv_rp_f101,dnv_f101_interacting,defects[1][0],negative,capacity_pressure_psi=714.1041507018235,capacity_pressure_psi=714.1041507018235,unchanged,open
-digitalmodel.asset_integrity.dnv_rp_f101,epsilon_d_fractile,std_rel_depth,negative,0.0,0.0,unchanged,open
-digitalmodel.asset_integrity.dnv_rp_f101,gamma_d_factor,std_rel_depth,negative,1.0,1.0,unchanged,open
-digitalmodel.asset_integrity.dnv_rp_f101,length_correction_factor,L,negative,2.6832815729997477,2.6832815729997477,unchanged,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,D,negative,D_in=-20.0,D_in=20.0,changed number,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,design_factor,negative,mawp_psi[0]=-1872.0,mawp_psi[0]=1872.0,changed number,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,t,negative,mawp_psi[0]=0.0,mawp_psi[0]=1872.0,zero,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,t_min_in,negative,t_min_in=-0.2,t_min_in=0.2,changed number,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,length_mm,negative,length_mm=-2400.0,length_mm=2400.0,changed number,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,width_mm,NaN,max_acceptable_loss_mm[0]=16.0,max_acceptable_loss_mm[0]=8.971,changed number,open
-digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,width_mm,negative,width_mm=-800.0,width_mm=800.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,D_in,negative,-1872.0,1872.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,smys_psi,negative,-1872.0,1872.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,t_in,negative,-1872.0,1872.0,changed number,open
+digitalmodel.asset_integrity.assessment.crack_fad,assess_crack_like_flaw,sigma_b_mpa,negative,kr=0.07736240700007954,kr=0.07794860481577323,changed number,harmless - membrane and bending stresses are signed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,negative,0.0,0.5722715576101317,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_y_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_y_mpa,negative,0.0,0.5722715576101317,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,e_mpa,negative,4.529081798840301e+89,0.5586209513892045,changed number,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_u_mpa,NaN,0.5586209513892045,0.5586209513892045,unchanged,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_u_mpa,negative,0.0,0.5586209513892045,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_option1,sigma_y_mpa,negative,0.0,0.5586209513892045,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.a_mm,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.a_mm,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.c_mm,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.c_mm,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_applied,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_applied,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_mat,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.k_mat,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.kr,negative,True,True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.lr,negative,True,True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.margin,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.margin,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.sigma_ref_mpa,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.sigma_ref_mpa,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.t_mm,NaN,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,inside_fad,result.t_mm,negative,True,True,unchanged,"harmless - field not read by the FAD test, which uses Lr and Kr"
+digitalmodel.asset_integrity.assessment.crack_fad,lr_max,sigma_u_mpa,negative,0.0,1.0,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,lr_max,sigma_y_mpa,negative,-0.0,1.0,zero,fixed
+digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,sigma_b_mpa,negative,5.2267825272193,5.252251709035918,changed number,harmless - membrane and bending stresses are signed
+digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,sigma_m_mpa,negative,-5.252251709035918,5.252251709035918,changed number,harmless - membrane and bending stresses are signed
+digitalmodel.asset_integrity.assessment.crack_fad,newman_raju_k,width_mm,negative,5.252251709035918,5.252251709035918,unchanged,fixed
+digitalmodel.asset_integrity.assessment.fe_crack_growth,scalar,name,NaN,1.0,1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.assessment.fe_crack_growth,scalar,name,negative,1.0,1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.assessment.ffs_decision,decide,margin,NaN,applicability.ok=True,applicability.ok=True,unchanged,harmless - margin is signed; NaN or unknown life is treated as unknown and cannot pass
+digitalmodel.asset_integrity.assessment.ffs_decision,decide,margin,negative,margin=-0.1,margin=0.1,changed number,harmless - margin is signed; NaN or unknown life is treated as unknown and cannot pass
+digitalmodel.asset_integrity.assessment.ffs_decision,decide,remaining_life_yr,NaN,applicability.ok=True,applicability.ok=True,unchanged,harmless - margin is signed; NaN or unknown life is treated as unknown and cannot pass
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_ratio,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.avg_pit_depth_ratio,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.background_median_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.background_median_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.largest_pit_cells,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.largest_pit_cells,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_ratio,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.max_pit_depth_ratio,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.nominal_wt_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.nominal_wt_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_count,negative,pit_count=-3.0,pit_count=3.0,changed number,fixed
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_mean_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_mean_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_min_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_spacing_min_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_threshold_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pit_threshold_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_count,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_fraction,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_cell_fraction,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_col_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_col_count,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_length_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_length_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_row_count,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.pitted_region_row_count,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.row_spacing_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.row_spacing_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_avg_pit_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_avg_pit_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_min_pit_in,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.t_min_pit_in,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.total_valid_cells,NaN,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,pit_couple_data,characterization.total_valid_cells,negative,pit_count=3.0,pit_count=3.0,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_ratio,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.avg_pit_depth_ratio,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.background_median_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.background_median_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.largest_pit_cells,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.largest_pit_cells,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_ratio,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.max_pit_depth_ratio,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.nominal_wt_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.nominal_wt_in,negative,rt_deepest_pit=-1.0,rt_deepest_pit=1.0,changed number,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_mean_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_mean_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_min_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_spacing_min_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_threshold_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pit_threshold_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_fraction,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_cell_fraction,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_col_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_col_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_length_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_length_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_row_count,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.pitted_region_row_count,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.row_spacing_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.row_spacing_in,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_avg_pit_in,NaN,deep_pit_criterion_pass=True,deep_pit_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_avg_pit_in,negative,t_avg_pit_in=-1.0,t_avg_pit_in=1.0,changed number,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_min_pit_in,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.t_min_pit_in,negative,rt_deepest_pit=-1.0,rt_deepest_pit=1.0,changed number,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.total_valid_cells,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,characterization.total_valid_cells,negative,average_criterion_pass=True,average_criterion_pass=True,unchanged,"harmless - field not read by this function, or NaN is the documented no-observation value"
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,rt_min,NaN,average_criterion_pass=True,average_criterion_pass=True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,rt_min,negative,rt_min=-0.2,rt_min=0.2,changed number,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,t_min_in,NaN,deep_pit_criterion_pass=True,deep_pit_criterion_pass=True,unchanged,fixed
+digitalmodel.asset_integrity.assessment.pitting,screen_pitting_level1,t_min_in,negative,t_min_in=-1.0,t_min_in=1.0,changed number,fixed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[0],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[1],negative,mean_difference=-1.0,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[2],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[3],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[4],negative,mean_difference=-0.8571428571428571,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[5],negative,mean_difference=-1.5714285714285714,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,gauge_from_short_interval,differences[6],negative,mean_difference=-1.7142857142857142,mean_difference=-1.4285714285714286,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,invariance_family,rates[0],negative,[0].assumed_rate=-1.0,[0].assumed_rate=0.0,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,invariance_family,rates[1],negative,[1].assumed_rate=-6.0,[1].assumed_rate=6.0,changed number,harmless - differences and rates are signed
+digitalmodel.asset_integrity.campaign_comparability,reference_set_size,max_articles,NaN,246.0,246.0,unchanged,fixed
+digitalmodel.asset_integrity.common.run_status,check_record,digest,negative,input_digest=-1.0,input_digest=1.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,enabled,NaN,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,enabled,negative,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,flag,NaN,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,flag,negative,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,name,NaN,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.run_status,check_record,name,negative,input_digest=1.0,input_digest=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.a,negative,a=-1.0,a=1.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.b,NaN,a=1.0,a=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,d.b,negative,a=1.0,a=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,u.b,negative,b=-3.0,b=3.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.update_deep,update_deep_dictionary,u.c,negative,c=-4.0,c=4.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.yml_utilities,update_deep,d,NaN,a=1.0,a=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.yml_utilities,update_deep,d,negative,a=1.0,a=1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.common.yml_utilities,update_deep,u.a,negative,a=-1.0,a=1.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.corroded_pipe,rstreng_effective_area,positions_in[0],negative,failure_pressure_psi=2128.4119025336418,failure_pressure_psi=2284.490838371044,changed number,harmless - axial positions are signed coordinates
+digitalmodel.asset_integrity.custom.API579.plotContourf,f,x,negative,-0.31429748171013006,0.18037951456042278,changed number,harmless - plotting helper; coordinates are signed
+digitalmodel.asset_integrity.custom.API579.plotContourf,f,y,negative,-0.31429748171013006,0.18037951456042278,changed number,harmless - plotting helper; coordinates are signed
+digitalmodel.asset_integrity.dnv_rp_f101,dnv_f101_interacting,defects[0][0],negative,capacity_pressure_psi=1193.7870934801142,capacity_pressure_psi=714.1041507018235,changed number,harmless - axial positions are signed coordinates
+digitalmodel.asset_integrity.dnv_rp_f101,dnv_f101_interacting,defects[1][0],negative,capacity_pressure_psi=714.1041507018235,capacity_pressure_psi=714.1041507018235,unchanged,harmless - axial positions are signed coordinates
+digitalmodel.asset_integrity.dnv_rp_f101,epsilon_d_fractile,std_rel_depth,negative,0.0,0.0,unchanged,fixed
+digitalmodel.asset_integrity.dnv_rp_f101,gamma_d_factor,std_rel_depth,negative,1.0,1.0,unchanged,fixed
+digitalmodel.asset_integrity.dnv_rp_f101,length_correction_factor,L,negative,2.6832815729997477,2.6832815729997477,unchanged,fixed
+digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,D,negative,D_in=-20.0,D_in=20.0,changed number,fixed
+digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,design_factor,negative,mawp_psi[0]=-1872.0,mawp_psi[0]=1872.0,changed number,fixed
+digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,t,negative,mawp_psi[0]=0.0,mawp_psi[0]=1872.0,zero,fixed
+digitalmodel.asset_integrity.ffs_acceptance_curves,general_metal_loss_curves,t_min_in,negative,t_min_in=-0.2,t_min_in=0.2,changed number,fixed
+digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,length_mm,negative,length_mm=-2400.0,length_mm=2400.0,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,width_mm,NaN,max_acceptable_loss_mm[0]=16.0,max_acceptable_loss_mm[0]=8.971,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.ffs_acceptance_curves,plate_acceptance_curve,width_mm,negative,width_mm=-800.0,width_mm=800.0,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,D_in,negative,-1872.0,1872.0,changed number,fixed
+digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,smys_psi,negative,-1872.0,1872.0,changed number,fixed
+digitalmodel.asset_integrity.ffs_lookup,barlow_maop_psi,t_in,negative,-1872.0,1872.0,changed number,fixed
 digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,gamma_m,negative,acceptable=True,acceptable=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,length_mm,negative,inputs.length_mm=-800.0,inputs.length_mm=800.0,changed number,open
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,length_mm,negative,inputs.length_mm=-800.0,inputs.length_mm=800.0,changed number,fixed - refused on main before PRO-69
 digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,sigma_x_mpa,negative,acceptable=True,acceptable=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
-digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,width_mm,negative,inputs.width_mm=-800.0,inputs.width_mm=800.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.length_mm,negative,inputs.length_mm=-2400.0,inputs.length_mm=2400.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.sigma_x_mpa,negative,inputs.sigma_x_mpa=-150.0,inputs.sigma_x_mpa=150.0,changed number,open
-digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.width_mm,negative,inputs.width_mm=-800.0,inputs.width_mm=800.0,changed number,open
-digitalmodel.asset_integrity.inspection_planning,corrosion_rate_mm_yr,current_mm,negative,3.9,0.5,changed number,open
-digitalmodel.asset_integrity.inspection_planning,corrosion_rate_mm_yr,previous_mm,negative,-3.9,0.5,changed number,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.HIGH,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.HIGH,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.LOW,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.LOW,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.MEDIUM,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.MEDIUM,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.code_max_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.code_max_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.high_corrosion_rate_mm_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.high_corrosion_rate_mm_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.reference_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.reference_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[0],NaN,[0]=2.0,[0]=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,rsf,NaN,[0]=5.0,[0]=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,rsf,negative,[0]=5.0,[0]=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,pof_category,rsf_a,NaN,[0]=5.0,[0]=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.HIGH,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.HIGH,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.LOW,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.LOW,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.MEDIUM,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.MEDIUM,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.code_max_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.code_max_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.high_corrosion_rate_mm_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.high_corrosion_rate_mm_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.reference_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.reference_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.HIGH,NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.HIGH,negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.LOW,NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.LOW,negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.MEDIUM,NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.MEDIUM,negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.high_corrosion_rate_mm_yr,NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.high_corrosion_rate_mm_yr,negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[0],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[0],negative,pof_category=1.0,pof_category=5.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[1],negative,pof_category=2.0,pof_category=5.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[2],negative,pof_category=3.0,pof_category=5.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[3],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[3],negative,pof_category=4.0,pof_category=5.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.reference_interval_yr,NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[0],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[0],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[1],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[2],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[0],NaN,pof_subscores.rsf_margin=2.0,pof_subscores.rsf_margin=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[0],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[1],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[2],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[3],NaN,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[3],negative,pof_category=5.0,pof_category=5.0,unchanged,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,rsf,NaN,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,rsf,negative,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,open
-digitalmodel.asset_integrity.rbi_screening,screen_component,rsf_a,NaN,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,open
-digitalmodel.asset_integrity.riser_joint_ffs,acceptable_water_depth_ft,design_factor,negative,-5051.971067373595,5051.971067373595,changed number,open
-digitalmodel.asset_integrity.riser_joint_ffs,level1_flaw_envelope,max_length_in,negative,max_acceptable_length_in[0]=0.0,max_acceptable_length_in[0]=40.0,zero,open
-digitalmodel.asset_integrity.rsf_calculations,remaining_life,power_law_exponent,NaN,remaining_years=22.5,remaining_years=22.5,unchanged,open
-digitalmodel.asset_integrity.rsf_calculations,remaining_life,power_law_exponent,negative,remaining_years=22.5,remaining_years=22.5,unchanged,open
-digitalmodel.asset_integrity.rstreng_2d,rstreng_2d_river_bottom,axial_positions_in[0],negative,axial_positions_in[0]=-1.0,axial_positions_in[0]=0.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,finite,name,NaN,1.0,1.0,unchanged,open
-digitalmodel.asset_integrity.tank_settlement,finite,name,negative,1.0,1.0,unchanged,open
-digitalmodel.asset_integrity.tank_settlement,finite,value,negative,-1.0,1.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[0],negative,chord_deviations_mm[1]=-4.25,chord_deviations_mm[1]=-5.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[1],negative,chord_deviations_mm[1]=-2.0,chord_deviations_mm[1]=-5.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[2],negative,chord_deviations_mm[2]=-4.0,chord_deviations_mm[2]=-2.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[3],negative,chord_deviations_mm[1]=-3.0,chord_deviations_mm[1]=-5.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,reference_elevation_mm,negative,drop_mm=11.0,drop_mm=10.0,changed number,open
-digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,shell_elevation_mm,negative,drop_mm=-1.0,drop_mm=10.0,changed number,open
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,width_mm,negative,inputs.width_mm=-800.0,inputs.width_mm=800.0,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.length_mm,negative,inputs.length_mm=-2400.0,inputs.length_mm=2400.0,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.sigma_x_mpa,negative,inputs.sigma_x_mpa=-150.0,inputs.sigma_x_mpa=150.0,changed number,harmless - compression is positive; a tensile stress cannot buckle the plate
+digitalmodel.asset_integrity.ffs_lookup,evaluate_query,params.width_mm,negative,inputs.width_mm=-800.0,inputs.width_mm=800.0,changed number,fixed - refused on main before PRO-69
+digitalmodel.asset_integrity.inspection_planning,corrosion_rate_mm_yr,current_mm,negative,3.9,0.5,changed number,fixed
+digitalmodel.asset_integrity.inspection_planning,corrosion_rate_mm_yr,previous_mm,negative,-3.9,0.5,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.HIGH,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.HIGH,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.LOW,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.LOW,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.MEDIUM,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.band_interval_cap_yr.MEDIUM,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.code_max_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.code_max_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.high_corrosion_rate_mm_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.high_corrosion_rate_mm_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.life_ratio_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.reference_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.reference_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.risk_band_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[0],NaN,[0]=2.0,[0]=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,params.rsf_margin_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,pof_category,rsf,NaN,[0]=5.0,[0]=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,rsf,negative,[0]=5.0,[0]=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,pof_category,rsf_a,NaN,[0]=5.0,[0]=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.HIGH,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.HIGH,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.LOW,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.LOW,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.MEDIUM,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.band_interval_cap_yr.MEDIUM,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.code_max_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.code_max_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.high_corrosion_rate_mm_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.high_corrosion_rate_mm_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.life_ratio_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.reference_interval_yr,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.reference_interval_yr,negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.risk_band_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[3],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,risk_band,params.rsf_margin_edges[3],negative,[0]=1.0,[0]=1.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.HIGH,NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.HIGH,negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.LOW,NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.LOW,negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.MEDIUM,NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.band_interval_cap_yr.MEDIUM,negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.high_corrosion_rate_mm_yr,NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.high_corrosion_rate_mm_yr,negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[0],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[0],negative,pof_category=1.0,pof_category=5.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[1],negative,pof_category=2.0,pof_category=5.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[2],negative,pof_category=3.0,pof_category=5.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[3],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.life_ratio_edges[3],negative,pof_category=4.0,pof_category=5.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.reference_interval_yr,NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[0],NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[0],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[1],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.risk_band_edges[2],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[0],NaN,pof_subscores.rsf_margin=2.0,pof_subscores.rsf_margin=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[0],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[1],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[1],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[2],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[2],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[3],NaN,pof_category=5.0,pof_category=5.0,unchanged,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,params.rsf_margin_edges[3],negative,pof_category=5.0,pof_category=5.0,unchanged,harmless - parameter not read on this path
+digitalmodel.asset_integrity.rbi_screening,screen_component,rsf,NaN,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,rsf,negative,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,fixed
+digitalmodel.asset_integrity.rbi_screening,screen_component,rsf_a,NaN,pof_subscores.rsf_margin=5.0,pof_subscores.rsf_margin=1.0,changed number,fixed
+digitalmodel.asset_integrity.riser_joint_ffs,acceptable_water_depth_ft,design_factor,negative,-5051.971067373595,5051.971067373595,changed number,fixed
+digitalmodel.asset_integrity.riser_joint_ffs,level1_flaw_envelope,max_length_in,negative,max_acceptable_length_in[0]=0.0,max_acceptable_length_in[0]=40.0,zero,fixed
+digitalmodel.asset_integrity.rsf_calculations,remaining_life,power_law_exponent,NaN,remaining_years=22.5,remaining_years=22.5,unchanged,harmless - exponent not read unless the power-law model is chosen; the model checks its own inputs
+digitalmodel.asset_integrity.rsf_calculations,remaining_life,power_law_exponent,negative,remaining_years=22.5,remaining_years=22.5,unchanged,harmless - exponent not read unless the power-law model is chosen; the model checks its own inputs
+digitalmodel.asset_integrity.rstreng_2d,rstreng_2d_river_bottom,axial_positions_in[0],negative,axial_positions_in[0]=-1.0,axial_positions_in[0]=0.0,changed number,harmless - axial positions are signed coordinates
+digitalmodel.asset_integrity.tank_settlement,finite,name,NaN,1.0,1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.tank_settlement,finite,name,negative,1.0,1.0,unchanged,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.tank_settlement,finite,value,negative,-1.0,1.0,changed number,harmless - generic helper that accepts values of either sign
+digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[0],negative,chord_deviations_mm[1]=-4.25,chord_deviations_mm[1]=-5.0,changed number,harmless - elevations are signed
+digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[1],negative,chord_deviations_mm[1]=-2.0,chord_deviations_mm[1]=-5.0,changed number,harmless - elevations are signed
+digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[2],negative,chord_deviations_mm[2]=-4.0,chord_deviations_mm[2]=-2.0,changed number,harmless - elevations are signed
+digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[3],negative,chord_deviations_mm[1]=-3.0,chord_deviations_mm[1]=-5.0,changed number,harmless - elevations are signed
+digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,reference_elevation_mm,negative,drop_mm=11.0,drop_mm=10.0,changed number,harmless - elevations are signed
+digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,shell_elevation_mm,negative,drop_mm=-1.0,drop_mm=10.0,changed number,harmless - elevations are signed
 digitalmodel.benchmarks.metrics,compute_time_domain_stats,seed,negative,seed=-3.0,seed=3.0,changed number,open
 digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[0],negative,mean=0.525,mean=0.625,changed number,open
 digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[1],negative,mean=0.375,mean=0.625,changed number,open
@@ -1357,24 +1360,24 @@ digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,comput
 digitalmodel.infrastructure.base_solvers.well.wellpath3D,instantTab,x,negative,-1.0,1.0,changed number,open
 digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,NaN,8.0,8.0,unchanged,open
 digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,negative,8.0,8.0,unchanged,open
-digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,NaN,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,open
-digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,negative,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[0],NaN,[0].operability_pct=0.0,[0].operability_pct=16.7,zero,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[0],negative,[0].operability_pct=0.0,[0].operability_pct=16.7,zero,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[1],NaN,[1].operability_pct=0.0,[1].operability_pct=56.5,zero,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[1],negative,[1].operability_pct=0.0,[1].operability_pct=56.5,zero,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[2],NaN,[2].operability_pct=0.0,[2].operability_pct=86.6,zero,open
-digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[2],negative,[2].operability_pct=0.0,[2].operability_pct=86.6,zero,open
-digitalmodel.installation.pipelay.ils.closed_form,sagbend_end_curvature,structure_weight_n,negative,0.25,0.75,changed number,open
-digitalmodel.installation.pipelay.ils.closed_form,sagbend_end_curvature,submerged_weight_n_per_m,negative,-0.25,0.75,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,overbend_check,bending_strain,negative,demand=-0.001858367073271896,demand=0.002141632926728104,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,overbend_check,dynamic_factor,negative,demand=-0.002141632926728104,demand=0.002141632926728104,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,overbend_check,tension_n,negative,demand=0.001858367073271896,demand=0.002141632926728104,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,sagbend_strain_limit,depth_m,negative,0.0018121314504716353,0.001811636465307991,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,sagbend_strain_limit,effective_tension_n,negative,0.0018017427055280317,0.001811636465307991,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,bending_strain,negative,17874931737.1422,87091.29705238996,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,depth_m,negative,7.937325450338491,87091.29705238996,changed number,open
-digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,effective_tension_n,negative,87091.70431503249,87091.29705238996,changed number,open
+digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,NaN,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,fixed - refused on main before PRO-69
+digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,negative,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,fixed - refused on main before PRO-69
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[0],NaN,[0].operability_pct=0.0,[0].operability_pct=16.7,zero,fixed
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[0],negative,[0].operability_pct=0.0,[0].operability_pct=16.7,zero,fixed
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[1],NaN,[1].operability_pct=0.0,[1].operability_pct=56.5,zero,fixed
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[1],negative,[1].operability_pct=0.0,[1].operability_pct=56.5,zero,fixed
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[2],NaN,[2].operability_pct=0.0,[2].operability_pct=86.6,zero,fixed
+digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[2],negative,[2].operability_pct=0.0,[2].operability_pct=86.6,zero,fixed
+digitalmodel.installation.pipelay.ils.closed_form,sagbend_end_curvature,structure_weight_n,negative,0.25,0.75,changed number,fixed
+digitalmodel.installation.pipelay.ils.closed_form,sagbend_end_curvature,submerged_weight_n_per_m,negative,-0.25,0.75,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,overbend_check,bending_strain,negative,demand=-0.001858367073271896,demand=0.002141632926728104,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,overbend_check,dynamic_factor,negative,demand=-0.002141632926728104,demand=0.002141632926728104,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,overbend_check,tension_n,negative,demand=0.001858367073271896,demand=0.002141632926728104,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,sagbend_strain_limit,depth_m,negative,0.0018121314504716353,0.001811636465307991,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,sagbend_strain_limit,effective_tension_n,negative,0.0018017427055280317,0.001811636465307991,changed number,harmless - effective tension is signed (compression in the sagbend)
+digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,bending_strain,negative,17874931737.1422,87091.29705238996,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,depth_m,negative,7.937325450338491,87091.29705238996,changed number,fixed
+digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,effective_tension_n,negative,87091.70431503249,87091.29705238996,changed number,harmless - effective tension is signed (compression in the sagbend)
 digitalmodel.installation.pipelay.integrity,bending_strain_from_radius,outer_diameter,negative,-0.001,0.001,changed number,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,bend_radius,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,NaN,passes=True,passes=False,pass from fail,fixed
@@ -1384,19 +1387,19 @@ digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diamet
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,strain_concentration_factor,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_strain,bending_strain,negative,-0.002,0.002,changed number,fixed
-digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,gravity,negative,-1973.6695053896565,1973.6695053896565,changed number,open
+digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,gravity,negative,-1973.6695053896565,1973.6695053896565,changed number,fixed - refused on main before PRO-69
 digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,outer_diameter,negative,1973.6695053896565,1973.6695053896565,unchanged,fixed
 digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,water_density,negative,-1973.6695053896565,1973.6695053896565,changed number,fixed
-digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,sagbend_radius,negative,-300000.0,300000.0,changed number,open
+digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,sagbend_radius,negative,-300000.0,300000.0,changed number,fixed - refused on main before PRO-69
 digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,submerged_weight_per_length,negative,-300000.0,300000.0,changed number,fixed
 digitalmodel.installation.pipelay.integrity,is_weld_repair_acceptable,minimum_repair_length,negative,pass,,not classified,fixed
 digitalmodel.installation.pipelay.integrity,minimum_route_radius,bottom_tension,negative,-100.0,100.0,changed number,fixed
 digitalmodel.installation.pipelay.integrity,route_radius_factor_of_safety,planned_radius,negative,-1.5,1.5,changed number,fixed
 digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,dry_weight_per_length,negative,-4973.6695053896565,1026.3304946103435,changed number,fixed
-digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,gravity,negative,4973.6695053896565,1026.3304946103435,changed number,open
+digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,gravity,negative,4973.6695053896565,1026.3304946103435,changed number,fixed - refused on main before PRO-69
 digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,outer_diameter,negative,1026.3304946103435,1026.3304946103435,unchanged,fixed
 digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,water_density,negative,4973.6695053896565,1026.3304946103435,changed number,fixed
-digitalmodel.installation.pipelay.integrity,top_lay_tension,sagbend_radius,negative,-200000.0,400000.0,changed number,open
+digitalmodel.installation.pipelay.integrity,top_lay_tension,sagbend_radius,negative,-200000.0,400000.0,changed number,fixed - refused on main before PRO-69
 digitalmodel.installation.pipelay.integrity,top_lay_tension,submerged_weight_per_length,negative,-400000.0,400000.0,changed number,fixed
 digitalmodel.installation.pipelay.integrity,top_lay_tension,water_depth,negative,200000.0,400000.0,changed number,fixed
 digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum_repair_length,NaN,0.3,0.3,unchanged,fixed
@@ -1404,7 +1407,7 @@ digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum
 digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,total_weld_length,negative,0.05,0.3,changed number,fixed
 digitalmodel.installation.pipelay.stress,allowable_bend_radius,outer_diameter,negative,-130.718954248366,130.718954248366,changed number,fixed
 digitalmodel.installation.pipelay.stress,allowable_bend_radius,youngs_modulus,negative,-130.718954248366,130.718954248366,changed number,fixed
-digitalmodel.installation.pipelay.stress,axial_stress,axial_force,negative,-50.0,0.0,changed number,open
+digitalmodel.installation.pipelay.stress,axial_stress,axial_force,negative,-50.0,0.0,changed number,harmless - axial force is signed
 digitalmodel.installation.pipelay.stress,bending_stress_from_radius,outer_diameter,negative,-200.0,200.0,changed number,fixed
 digitalmodel.installation.pipelay.stress,bending_stress_from_radius,youngs_modulus,negative,-200.0,200.0,changed number,fixed
 digitalmodel.installation.pipelay.stress,smys_stress_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
@@ -4221,150 +4224,151 @@ digitalmodel.wind.loads,dynamic_pressure,speed,negative,540.0,540.0,unchanged,op
 digitalmodel.wind.loads,wind_force,coefficient,negative,force=-1080.0,force=1080.0,changed number,open
 digitalmodel.wind.loads,wind_force,speed,negative,pressure=540.0,pressure=540.0,unchanged,open
 digitalmodel.wind.vortex,vortex_check,speed,negative,speed=-5.0,speed=5.0,changed number,open
-digitalmodel.wind_energy.atmosphere,air_density,temperature_c,negative,1.3673727849901942,1.2250122659906946,changed number,open
-digitalmodel.wind_energy.atmosphere,air_density_at_height,height_m,negative,1.0000960075525454,0.9999039994985978,changed number,open
-digitalmodel.wind_energy.atmosphere,air_density_at_height,rho_surface,negative,-0.9999039994985978,0.9999039994985978,changed number,open
-digitalmodel.wind_energy.atmosphere,air_density_at_height,temperature_c,negative,0.9998928435931635,0.9999039994985978,changed number,open
-digitalmodel.wind_energy.atmosphere,log_law,u_ref,negative,-8.0,8.0,changed number,open
-digitalmodel.wind_energy.atmosphere,power_law,alpha,NaN,8.0,8.0,unchanged,open
-digitalmodel.wind_energy.atmosphere,power_law,alpha,negative,8.0,8.0,unchanged,open
-digitalmodel.wind_energy.atmosphere,power_law,u_ref,negative,-8.0,8.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,q.array_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,q.capacity_kw,negative,lines[0].usd=-1000.0,lines[0].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,q.export_circuits,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,q.export_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,q.monopile_mass_t,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,q.n_turbines,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,q.tp_mass_t,negative,lines[0].usd=1000.0,lines[0].usd=1000.0,unchanged,open
-digitalmodel.wind_energy.costing,capital_cost,q.vessel_days.v,negative,lines[7].usd=-1000.0,lines[7].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.array_usd_per_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,r.commissioning_fraction,negative,lines[12].usd=-5000.0,lines[12].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.contingency_fraction,negative,lines[9].usd=-500.0,lines[9].usd=500.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.day_rate_usd.v,negative,lines[7].usd=-1000.0,lines[7].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.decommissioning_fraction,negative,lines[13].usd=-5000.0,lines[13].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.development_usd_per_kw,negative,lines[8].usd=-1000.0,lines[8].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.export_usd_per_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,r.financing_fraction,negative,lines[10].usd=-5000.0,lines[10].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.insurance_fraction,negative,lines[11].usd=-5000.0,lines[11].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.lease_usd_per_kw,negative,lines[8].usd=-1000.0,lines[8].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.monopile_usd_per_t,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.scour_usd_per_kw,negative,groups_usd_per_kw.foundation=0.0,groups_usd_per_kw.foundation=1.0,zero,open
-digitalmodel.wind_energy.costing,capital_cost,r.substation_usd_per_kw,negative,lines[6].usd=-1000.0,lines[6].usd=0.0,changed number,open
-digitalmodel.wind_energy.costing,capital_cost,r.tp_usd_per_t,negative,lines[0].usd=1000.0,lines[0].usd=1000.0,unchanged,open
-digitalmodel.wind_energy.costing,capital_cost,r.turbine_usd_per_kw,negative,lines[0].usd=-1000.0,lines[0].usd=1000.0,changed number,open
-digitalmodel.wind_energy.costing,lcoe_fcr,capex_usd_per_kw,negative,-53.73308498253783,116.59688009313155,changed number,open
-digitalmodel.wind_energy.costing,lcoe_fcr,fcr,negative,-53.73308498253783,116.59688009313155,changed number,open
-digitalmodel.wind_energy.costing,lcoe_fcr,net_mwh_per_mw_yr,negative,-116.59688009313155,116.59688009313155,changed number,open
-digitalmodel.wind_energy.costing,lcoe_fcr,opex_usd_per_kw_yr,negative,53.73308498253783,116.59688009313155,changed number,open
-digitalmodel.wind_energy.costing,port_months,campaign[0].elapsed_days,negative,-12.0,12.0,changed number,open
-digitalmodel.wind_energy.costing,port_months,campaign[1].elapsed_days,NaN,12.0,12.0,unchanged,open
-digitalmodel.wind_energy.costing,port_months,campaign[1].elapsed_days,negative,12.0,12.0,unchanged,open
-digitalmodel.wind_energy.monopile,api_min_wall_mm,diameter_m,negative,-73.65,86.35,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.ct_rated,negative,mean_kn=-581.8857912979015,mean_kn=581.8857912979015,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_mean_speed_ms,negative,etm_kn=788.6078651287255,etm_kn=811.6943598143715,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_weibull_A,negative,eog_kn=7390.573171294146,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_weibull_k,negative,eog_kn=20.719268667384924,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.i_ref,negative,etm_kn=390.23504453382156,etm_kn=811.6943598143715,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.length_scale_m,NaN,eog_kn=4772.436928736575,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.length_scale_m,negative,eog_kn=2826.3037937841973,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.rated_speed_ms,negative,eog_kn=61.84752319628893,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.rho_air,negative,mean_kn=-581.8857912979015,mean_kn=581.8857912979015,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_diameter_m,NaN,u_eog_ms=22.366275597304696,u_eog_ms=8.087777685784145,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_diameter_m,negative,eog_kn=2826.3037937841973,eog_kn=1630.5684960409617,changed number,open
-digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_rpm_max,negative,mean_kn=581.8857912979015,mean_kn=581.8857912979015,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.ca,negative,33.47292276804301,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cd,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cd,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cm,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cm,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.embedment_over_d,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.embedment_over_d,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fixity_depth_over_d,negative,483.3714618896605,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.freq_margin,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.freq_margin,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fy_mpa,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fy_mpa,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_f,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_f,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_m,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_m,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.hub_height_m,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.hub_height_m,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.interface_elevation_m,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.interface_elevation_m,negative,7.5435728209734965,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rna_mass_t,negative,34.14133613734998,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_max,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_max,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_min,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_min,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_base_diameter_m,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_base_diameter_m,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_mass_t,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_mass_t,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_diameter_m,NaN,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_diameter_m,negative,33.16759435470371,33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_elevation_m,negative,81.98745481321426,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tp_mass_t,negative,33.64282697023433,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,inp.water_depth_m,negative,81.98745481321441,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,pile_d_m,negative,433.68707749326194,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_frequency_hz,pile_t_m,negative,36.30409116037619,33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.ca,negative,f1_hz=33.47292276804301,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.cd,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.cd,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.cm,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.cm,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.embedment_over_d,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.embedment_over_d,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.fixity_depth_over_d,negative,f1_hz=483.3714618896605,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.freq_margin,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.freq_margin,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.fy_mpa,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.fy_mpa,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.gamma_f,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.gamma_f,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.gamma_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.gamma_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.hub_height_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.hub_height_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.interface_elevation_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.interface_elevation_m,negative,f1_hz=7.5435728209734965,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.rna_mass_t,negative,f1_hz=34.14133613734998,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_max,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_max,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_min,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_min,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_base_diameter_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_base_diameter_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_mass_t,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_mass_t,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_diameter_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_diameter_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_elevation_m,negative,f1_hz=81.98745481321426,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.tp_mass_t,negative,f1_hz=33.64282697023433,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,inp.water_depth_m,negative,f1_hz=81.98745481321441,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,pile_d_m,negative,f1_hz=433.68707749326194,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile,first_mode,pile_t_m,negative,f1_hz=36.30409116037619,f1_hz=33.16759435470371,changed number,open
-digitalmodel.wind_energy.monopile_checks,can_layout,can_length_m,negative,[0].top_m=15.0,[0].top_m=-44.0,changed number,open
-digitalmodel.wind_energy.monopile_checks,can_layout,embedment_m,negative,[0].bottom_m=-34.0,[0].bottom_m=-46.0,changed number,open
-digitalmodel.wind_energy.monopile_checks,can_layout,interface_m,negative,[6].top_m=-15.0,[6].top_m=-14.0,changed number,open
-digitalmodel.wind_energy.monopile_checks,can_layout,water_depth_m,negative,[0].bottom_m=15.0,[0].bottom_m=-46.0,changed number,open
-digitalmodel.wind_energy.monopile_checks,maccamy_fuchs_cm,ka,negative,2.000422171955125,2.000422171955125,unchanged,open
-digitalmodel.wind_energy.monopile_checks,strength_wall_m,axial_kn,negative,0.000954929658551372,0.0015915494309189536,changed number,open
-digitalmodel.wind_energy.monopile_checks,strength_wall_m,diameter_m,negative,0.000954929658551372,0.0015915494309189536,changed number,open
-digitalmodel.wind_energy.monopile_checks,strength_wall_m,moment_knm,negative,-0.000954929658551372,0.0015915494309189536,changed number,open
-digitalmodel.wind_energy.monopile_checks,strength_wall_m,stress_mpa,negative,-0.0015915494309189536,0.0015915494309189536,changed number,open
-digitalmodel.wind_energy.resource,sector_frequencies,direction_deg,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.wind_energy.resource,sector_index,direction_deg,NaN,4.0,0.0,changed number,open
-digitalmodel.wind_energy.resource,sector_index,direction_deg,negative,0.0,0.0,unchanged,open
-digitalmodel.wind_energy.resource,sector_index,n_sectors,negative,0.0,0.0,unchanged,open
-digitalmodel.wind_energy.wake,direction_weights,half_width_deg,negative,[0][2]=0.0,[0][2]=-1.0,zero,open
-digitalmodel.wind_energy.wake,direction_weights,sigma_deg,negative,[0][0]=0.0,[0][0]=-3.0,zero,open
-digitalmodel.wind_energy.wake,grid_layout,rotation_deg,negative,x[0]=-1679.7441278627373,x[0]=-1680.0,changed number,open
-digitalmodel.wind_energy.wake,grid_layout,spacing_x_m,negative,x[0]=1680.0,x[0]=-1680.0,changed number,open
-digitalmodel.wind_energy.wake,grid_layout,spacing_y_m,negative,x[0]=-1680.0,x[0]=-1680.0,unchanged,open
-digitalmodel.wind_energy.waves,design_wave,depth_m,NaN,[0]=7.44,[0]=7.44,unchanged,open
-digitalmodel.wind_energy.waves,design_wave,depth_m,negative,[0]=-78.0,[0]=7.44,changed number,open
-digitalmodel.wind_energy.waves,design_wave,hs_m,negative,[0]=-7.44,[0]=7.44,changed number,open
+digitalmodel.wind_energy.atmosphere,air_density,temperature_c,negative,1.3673727849901942,1.2250122659906946,changed number,harmless - Celsius temperature is signed
+digitalmodel.wind_energy.atmosphere,air_density_at_height,height_m,negative,1.0000960075525454,0.9999039994985978,changed number,fixed
+digitalmodel.wind_energy.atmosphere,air_density_at_height,rho_surface,negative,-0.9999039994985978,0.9999039994985978,changed number,fixed
+digitalmodel.wind_energy.atmosphere,air_density_at_height,temperature_c,negative,0.9998928435931635,0.9999039994985978,changed number,harmless - Celsius temperature is signed
+digitalmodel.wind_energy.atmosphere,log_law,u_ref,negative,-8.0,8.0,changed number,fixed
+digitalmodel.wind_energy.atmosphere,power_law,alpha,NaN,8.0,8.0,unchanged,fixed
+digitalmodel.wind_energy.atmosphere,power_law,alpha,negative,8.0,8.0,unchanged,fixed
+digitalmodel.wind_energy.atmosphere,power_law,u_ref,negative,-8.0,8.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.array_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.capacity_kw,negative,lines[0].usd=-1000.0,lines[0].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.export_circuits,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.export_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.monopile_mass_t,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.n_turbines,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.tp_mass_t,negative,lines[0].usd=1000.0,lines[0].usd=1000.0,unchanged,fixed
+digitalmodel.wind_energy.costing,capital_cost,q.vessel_days.v,negative,lines[7].usd=-1000.0,lines[7].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.array_usd_per_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.commissioning_fraction,negative,lines[12].usd=-5000.0,lines[12].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.contingency_fraction,negative,lines[9].usd=-500.0,lines[9].usd=500.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.day_rate_usd.v,negative,lines[7].usd=-1000.0,lines[7].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.decommissioning_fraction,negative,lines[13].usd=-5000.0,lines[13].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.development_usd_per_kw,negative,lines[8].usd=-1000.0,lines[8].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.export_usd_per_km,negative,groups_usd_per_kw.electrical=0.0,groups_usd_per_kw.electrical=2.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.financing_fraction,negative,lines[10].usd=-5000.0,lines[10].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.insurance_fraction,negative,lines[11].usd=-5000.0,lines[11].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.lease_usd_per_kw,negative,lines[8].usd=-1000.0,lines[8].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.monopile_usd_per_t,negative,lines[1].usd=-1000.0,lines[1].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.scour_usd_per_kw,negative,groups_usd_per_kw.foundation=0.0,groups_usd_per_kw.foundation=1.0,zero,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.substation_usd_per_kw,negative,lines[6].usd=-1000.0,lines[6].usd=0.0,changed number,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.tp_usd_per_t,negative,lines[0].usd=1000.0,lines[0].usd=1000.0,unchanged,fixed
+digitalmodel.wind_energy.costing,capital_cost,r.turbine_usd_per_kw,negative,lines[0].usd=-1000.0,lines[0].usd=1000.0,changed number,fixed
+digitalmodel.wind_energy.costing,lcoe_fcr,capex_usd_per_kw,negative,-53.73308498253783,116.59688009313155,changed number,fixed
+digitalmodel.wind_energy.costing,lcoe_fcr,fcr,negative,-53.73308498253783,116.59688009313155,changed number,fixed
+digitalmodel.wind_energy.costing,lcoe_fcr,net_mwh_per_mw_yr,negative,-116.59688009313155,116.59688009313155,changed number,fixed
+digitalmodel.wind_energy.costing,lcoe_fcr,opex_usd_per_kw_yr,negative,53.73308498253783,116.59688009313155,changed number,fixed
+digitalmodel.wind_energy.costing,port_months,campaign[0].elapsed_days,negative,-12.0,12.0,changed number,fixed
+digitalmodel.wind_energy.costing,port_months,campaign[1].elapsed_days,NaN,12.0,12.0,unchanged,fixed
+digitalmodel.wind_energy.costing,port_months,campaign[1].elapsed_days,negative,12.0,12.0,unchanged,fixed
+digitalmodel.wind_energy.monopile,api_min_wall_mm,diameter_m,negative,-73.65,86.35,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.ct_rated,negative,mean_kn=-581.8857912979015,mean_kn=581.8857912979015,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_mean_speed_ms,negative,etm_kn=788.6078651287255,etm_kn=811.6943598143715,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_weibull_A,negative,eog_kn=7390.573171294146,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.hub_weibull_k,negative,eog_kn=20.719268667384924,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.i_ref,negative,etm_kn=390.23504453382156,etm_kn=811.6943598143715,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.length_scale_m,NaN,eog_kn=4772.436928736575,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.length_scale_m,negative,eog_kn=2826.3037937841973,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.rated_speed_ms,negative,eog_kn=61.84752319628893,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.rho_air,negative,mean_kn=-581.8857912979015,mean_kn=581.8857912979015,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_diameter_m,NaN,u_eog_ms=22.366275597304696,u_eog_ms=8.087777685784145,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_diameter_m,negative,eog_kn=2826.3037937841973,eog_kn=1630.5684960409617,changed number,fixed
+digitalmodel.wind_energy.monopile,arany_wind_cases,w.rotor_rpm_max,negative,mean_kn=581.8857912979015,mean_kn=581.8857912979015,unchanged,harmless - field not read by the wind cases
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.ca,negative,33.47292276804301,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cd,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cd,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cm,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.cm,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.embedment_over_d,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.embedment_over_d,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fixity_depth_over_d,negative,483.3714618896605,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.freq_margin,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.freq_margin,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fy_mpa,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.fy_mpa,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_f,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_f,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_m,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.gamma_m,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.hub_height_m,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.hub_height_m,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.interface_elevation_m,NaN,33.16759435470371,33.16759435470371,unchanged,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.interface_elevation_m,negative,7.5435728209734965,33.16759435470371,changed number,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rna_mass_t,negative,34.14133613734998,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_max,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_max,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_min,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.rotor_rpm_min,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_base_diameter_m,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_base_diameter_m,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_mass_t,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_mass_t,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_diameter_m,NaN,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_diameter_m,negative,33.16759435470371,33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tower_top_elevation_m,negative,81.98745481321426,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.tp_mass_t,negative,33.64282697023433,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,inp.water_depth_m,negative,81.98745481321441,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,pile_d_m,negative,433.68707749326194,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_frequency_hz,pile_t_m,negative,36.30409116037619,33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.ca,negative,f1_hz=33.47292276804301,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.cd,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.cd,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.cm,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.cm,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.embedment_over_d,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.embedment_over_d,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.fixity_depth_over_d,negative,f1_hz=483.3714618896605,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.freq_margin,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.freq_margin,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.fy_mpa,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.fy_mpa,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.gamma_f,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.gamma_f,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.gamma_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.gamma_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.hub_height_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.hub_height_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.interface_elevation_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.interface_elevation_m,negative,f1_hz=7.5435728209734965,f1_hz=33.16759435470371,changed number,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.rna_mass_t,negative,f1_hz=34.14133613734998,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_max,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_max,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_min,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.rotor_rpm_min,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_base_diameter_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_base_diameter_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_mass_t,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_mass_t,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_diameter_m,NaN,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_diameter_m,negative,f1_hz=33.16759435470371,f1_hz=33.16759435470371,unchanged,harmless - field not read by the frequency model
+digitalmodel.wind_energy.monopile,first_mode,inp.tower_top_elevation_m,negative,f1_hz=81.98745481321426,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.tp_mass_t,negative,f1_hz=33.64282697023433,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,inp.water_depth_m,negative,f1_hz=81.98745481321441,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,pile_d_m,negative,f1_hz=433.68707749326194,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile,first_mode,pile_t_m,negative,f1_hz=36.30409116037619,f1_hz=33.16759435470371,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,can_layout,can_length_m,negative,[0].top_m=15.0,[0].top_m=-44.0,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,can_layout,embedment_m,negative,[0].bottom_m=-34.0,[0].bottom_m=-46.0,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,can_layout,interface_m,negative,[6].top_m=-15.0,[6].top_m=-14.0,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,can_layout,water_depth_m,negative,[0].bottom_m=15.0,[0].bottom_m=-46.0,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,maccamy_fuchs_cm,ka,negative,2.000422171955125,2.000422171955125,unchanged,fixed
+digitalmodel.wind_energy.monopile_checks,strength_wall_m,axial_kn,negative,0.000954929658551372,0.0015915494309189536,changed number,harmless - axial force and moment are signed and used by their magnitude
+digitalmodel.wind_energy.monopile_checks,strength_wall_m,diameter_m,negative,0.000954929658551372,0.0015915494309189536,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,strength_wall_m,moment_knm,negative,-0.000954929658551372,0.0015915494309189536,changed number,harmless - axial force and moment are signed and used by their magnitude
+digitalmodel.wind_energy.monopile_checks,strength_wall_m,stress_mpa,negative,-0.0015915494309189536,0.0015915494309189536,changed number,fixed
+digitalmodel.wind_energy.resource,sector_frequencies,direction_deg,negative,[0]=1.0,[0]=1.0,unchanged,harmless - directions wrap around the compass
+digitalmodel.wind_energy.resource,sector_index,direction_deg,NaN,4.0,0.0,changed number,fixed
+digitalmodel.wind_energy.resource,sector_index,direction_deg,negative,0.0,0.0,unchanged,harmless - directions wrap around the compass
+digitalmodel.wind_energy.resource,sector_index,n_sectors,negative,0.0,0.0,unchanged,fixed
+digitalmodel.wind_energy.wake,direction_weights,half_width_deg,negative,[0][2]=0.0,[0][2]=-1.0,zero,fixed
+digitalmodel.wind_energy.wake,direction_weights,sigma_deg,negative,[0][0]=0.0,[0][0]=-3.0,zero,fixed
+digitalmodel.wind_energy.wake,grid_layout,rotation_deg,negative,x[0]=-1679.7441278627373,x[0]=-1680.0,changed number,harmless - rotation is a signed angle
+digitalmodel.wind_energy.wake,grid_layout,spacing_x_m,negative,x[0]=1680.0,x[0]=-1680.0,changed number,fixed
+digitalmodel.wind_energy.wake,grid_layout,spacing_y_m,negative,x[0]=-1680.0,x[0]=-1680.0,unchanged,fixed
+digitalmodel.wind_energy.wake_validation,lillgrund_errors,sigma_deg,negative,sigma_deg=-5.0,sigma_deg=5.0,changed number,fixed
+digitalmodel.wind_energy.waves,design_wave,depth_m,NaN,[0]=7.44,[0]=7.44,unchanged,fixed
+digitalmodel.wind_energy.waves,design_wave,depth_m,negative,[0]=-78.0,[0]=7.44,changed number,fixed
+digitalmodel.wind_energy.waves,design_wave,hs_m,negative,[0]=-7.44,[0]=7.44,changed number,fixed
 digitalmodel.wind_propulsion.aero,apparent_wind,ship_speed_mps,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,open
 digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,open
 digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,negative,speed_mps=11.180339887498949,speed_mps=11.180339887498949,unchanged,open

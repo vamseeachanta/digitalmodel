@@ -57,6 +57,7 @@ from .dnv_rp_f101 import SMTS_PSI
 from digitalmodel.common.units import PSI_PER_MPA
 
 from .ffs_acceptance_curves import _max_acceptable_length
+from digitalmodel.common import validate as _v
 
 # Seawater hydrostatic gradient (psi per ft of depth) — 64 lb/ft3 seawater.
 SEAWATER_PSI_PER_FT = 0.4444
@@ -202,6 +203,7 @@ def level1_flaw_envelope(
     else ``"established"``.  A provisional envelope is not a measured-basis
     acceptance.
     """
+    _v.positive("max_length_in", max_length_in)
     if region not in ("base", "weld"):
         raise ValueError(f"region must be 'base' or 'weld', got '{region}'.")
     if grade not in SMYS_PSI:
@@ -319,6 +321,7 @@ def acceptable_water_depth_ft(
     scenario uses the fraction of full seawater head that acts as net
     differential (project design basis).
     """
+    _v.positive("design_factor", design_factor)
     if not 0.0 < differential_head_fraction <= 1.0:
         raise ValueError("differential_head_fraction must be in (0, 1].")
     p_c = collapse_pressure_psi(od_in, wt_min_in, SMYS_PSI[grade])["p_c_psi"]

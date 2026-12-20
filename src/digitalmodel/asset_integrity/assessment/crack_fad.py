@@ -53,6 +53,7 @@ from numbers import Real
 from typing import Optional
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +62,8 @@ from digitalmodel.common.limits import within_limit
 # ---------------------------------------------------------------------------
 def lr_max(sigma_y_mpa: float, sigma_u_mpa: float) -> float:
     """Plastic-collapse cutoff Lr_max = flow/yield (BS 7910 Cl. 7.3.2)."""
+    _v.positive("sigma_y_mpa", sigma_y_mpa)
+    _v.positive("sigma_u_mpa", sigma_u_mpa)
     return (sigma_y_mpa + sigma_u_mpa) / (2.0 * sigma_y_mpa)
 
 
@@ -79,6 +82,9 @@ def fad_curve_option1(
     Returns 0.0 beyond the Lr_max cutoff.  ``e_mpa`` must be in the same
     units as ``sigma_y_mpa`` (only the ratio enters).
     """
+    _v.positive("sigma_y_mpa", sigma_y_mpa)
+    _v.positive("sigma_u_mpa", sigma_u_mpa)
+    _v.positive("e_mpa", e_mpa)
     if lr < 0:
         raise ValueError("Lr must be >= 0.")
     cutoff = lr_max(sigma_y_mpa, sigma_u_mpa)
@@ -107,6 +113,8 @@ def fad_curve_api579_level2(
     material-independent (only the cutoff depends on sigma_y, sigma_u); it is
     NOT the BS 7910:2013 Option 1 curve.
     """
+    _v.positive("sigma_y_mpa", sigma_y_mpa)
+    _v.positive("sigma_u_mpa", sigma_u_mpa)
     if lr < 0:
         raise ValueError("Lr must be >= 0.")
     if lr > lr_max(sigma_y_mpa, sigma_u_mpa):
@@ -140,6 +148,8 @@ def newman_raju_k(
         width_mm: plate half-width b (finite-width correction; default ~inf).
         phi_deg: parametric angle around the crack front.
     """
+    if width_mm is not None:
+        _v.positive("width_mm", width_mm)
     if not (0 < a_mm < t_mm):
         raise ValueError("require 0 < a < t.")
     if c_mm <= 0 or a_mm / c_mm > 1.0 + 1e-9:
@@ -334,6 +344,8 @@ def inside_fad(result: CrackFlawAssessment) -> bool:
     A search that bisects on the verdict would return a size 1e-9 relative beyond
     the curve; ``result.acceptable`` is the verdict of a single flaw.
     """
+    _v.non_negative("result.lr", result.lr)
+    _v.non_negative("result.kr", result.kr)
     return result.lr <= result.lr_max and result.kr <= result.f_lr
 
 
