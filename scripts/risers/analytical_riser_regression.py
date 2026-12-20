@@ -54,7 +54,7 @@ PINS: dict[str, SourcePin] = {
     "INTEGRATION_INTERFACE": {"path": "docs/benchmarks/catenary_closed_form/catenary_hand_values.py",
                               "sha256": "ec0a7c5262873566d28c77fa0271086f3f22d83d0a7f5c4b09e65ecfe14a1197"},
     "WEIGHT_MAPPING": {"path": "src/digitalmodel/orcaflex/riser_config.py",
-                       "sha256": "d64f12ed1c758a4047bfe8165a1fb21434b66ef1e1cf1645a2c1243b2a64208d"},
+                       "sha256": "27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326"},
 }
 FAMILIES = {"scr-shallow": "SCR", "scr-deep": "SCR",
             "slwr-shallow": "SLWR", "slwr-deep": "SLWR"}

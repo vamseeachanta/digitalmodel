@@ -2,8 +2,8 @@
   "schema_version": 1,
   "status": "PASS",
   "readiness": "ASSUMED_ANALYTICAL_ONLY",
-  "source_revision": "f81c9b5221f289e0986b92272084f71e04ffb9b5",
-  "utility_sha256": "ed90ed477bcf6393e7975a390ada8d89b11b04d1519dbff93def3e906614fcdd",
+  "source_revision": "6d2f925e705ee6e468f7db86f0e9891b26186e10",
+  "utility_sha256": "c9518d5e73fc09592e8409a4e0ba791184fa199e83b891ae581cbc825418c57f",
   "counts": {
     "assumed_attempted": 4,
     "assumed_completed": 4,
@@ -179,8 +179,8 @@
     },
     "WEIGHT_MAPPING": {
       "path": "src/digitalmodel/orcaflex/riser_config.py",
-      "sha256": "d64f12ed1c758a4047bfe8165a1fb21434b66ef1e1cf1645a2c1243b2a64208d",
-      "bytes": 19470,
+      "sha256": "27dff9fdf32df1f9eb3d055cbf5a229aaa67aee2602e5a22d7256f37ca4bc326",
+      "bytes": 19922,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     }
   },
