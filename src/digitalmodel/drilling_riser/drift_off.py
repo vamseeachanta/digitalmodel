@@ -149,6 +149,7 @@ def watch_circle_limit(
     mode: OperatingMode = OperatingMode.DRILLING,
     offsets_pct=None,
     bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> tuple[float, Optional[str]]:
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
@@ -171,6 +172,7 @@ def watch_circle_limit(
         seastates=[seastate],
         mode=mode,
         bottom_tension_n=bottom_tension_n,
+        constant_tension=constant_tension,
     )
     mask = result.allowable_mask[:, 0, 0]
     allowable_idx = np.nonzero(mask)[0]
@@ -202,13 +204,15 @@ def drift_off_screen(
     t_now_s: float = 0.0,
     mode: OperatingMode = OperatingMode.DRILLING,
     bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> DriftOffResult:
     """Conservative quasi-static drift-off screen. See the module docstring.
 
     ``bottom_tension_n`` (#4860) is the lower flex-joint effective tension [N];
     with it ``tension_n`` is the top tension and the watch circle uses tension
-    varying along the riser. Without it the constant-tension model is used,
-    which understates the lower flex-joint angle.
+    varying along the riser. ``constant_tension=True`` is the explicit choice of
+    the constant-tension model, which understates the lower flex-joint angle
+    and so overstates the watch circle. Exactly one of the two is required.
     """
     config = config or load_config()
     m_eff_low = float(config["m_eff_low_kg"])
@@ -219,7 +223,7 @@ def drift_off_screen(
     r_watch_m, governing = watch_circle_limit(
         condition, section=section, water_depth_m=water_depth_m,
         length_m=length_m, tension_n=tension_n, criteria=criteria, mode=mode,
-        bottom_tension_n=bottom_tension_n,
+        bottom_tension_n=bottom_tension_n, constant_tension=constant_tension,
     )
     f_env_n, components_kn = environmental_force_n(condition, config)
     surviving_thrust_n = float(dp_state.total_available_thrust_n or 0.0)

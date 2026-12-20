@@ -13,7 +13,7 @@ No case is moved between machines, restarted on a different build or kept "in ca
 
 The rules were proven on the DTCHull benchmark (Section 6). The calendar (Section 5) fits the benchmark phase into about two days of compute on the fastest host class, and the target-hull spot checks into about three more.
 
-Companion pages: [open-source cases and speed-ups](open-source-and-speed-ups.md), [current practice](ship-resistance-cfd-practice.md), [road map](roadmaps/ship-resistance-cfd.md).
+Companion pages: [study archive and restore test](study-archive.md), [open-source cases and speed-ups](open-source-and-speed-ups.md), [current practice](ship-resistance-cfd-practice.md), [road map](roadmaps/ship-resistance-cfd.md).
 
 ## 1. The rules
 

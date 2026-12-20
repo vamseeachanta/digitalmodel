@@ -1,12 +1,14 @@
 # Fleet-wide brute-force riser run, December 2026
 
+Revision 3, 20 December 2026. The drilling-riser static response, operating envelope and drift-off screen now use the effective tension varying from the top tension to the lower flex-joint tension (top tension less the apparent weight of riser and contents), and flag angles above 10° ([#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860)). The whole run was repeated.
+
 Revision 2, 19 December 2026. The whole run was repeated after four corrections to the tools. Drillship tensioner passes are withdrawn, the moonpool check no longer uses vessel offset, the drift-off screen uses a lower wave-drift force, and the VIV screen states its S-N curve.
 
 ## Answer
 
-The run covered {{cases}} cases and made {{runs}} tool runs in {{wall}} s. The closed-form tools do their arithmetic correctly: every closed-form comparator agrees within 0.1 %, and no run ended in an unexpected error ({{exceptions}} exceptions). The weak points are modelling choices and missing inputs:
+The run covered {{cases}} cases and made {{runs}} tool runs in {{wall}} s. The closed-form tools do their arithmetic correctly: every closed-form comparator agrees within 0.1 %, and no run ended in an unexpected error ({{exceptions}} exceptions). The varying-tension flex-joint angle has no closed form; its comparator, the string formula with a first-order end layer, agrees within 0.1 % for {{static_compared_close}} of {{static_compared}} distinct inputs and differs by up to {{static_compared_max_pct}} % where the end layer is a large share of the angle (short risers at low bottom tension). On such a case a finite-element beam reproduces the tool to 1e-5 (`tests/drilling_riser/test_varying_tension_default.py`). The weak points are modelling choices and missing inputs:
 
-- **Lower flex-joint angle is understated.** The static tool uses one constant tension. With tension varying along the riser, the angle is {{angle_ratio_bare_min}} to {{angle_ratio_bare_max}} times larger on bare joints. Of the {{static_pass}} cases that pass the 2° mean limit, {{static_pass_lost}} exceed it with varying tension.
+- **Lower flex-joint angle now uses varying tension (revision 3).** Revision 2 used one constant mid-length tension. With tension varying along the riser, the lower angle is {{angle_ratio_bare_min}} to {{angle_ratio_bare_max}} times the revision 2 value on bare joints and {{angle_ratio_foam_min}} to {{angle_ratio_foam_max}} times on foamed joints (cases up to 10° at constant tension). Of the {{static_pass_constant}} cases that passed the 2° mean limit at constant tension, {{static_pass_lost}} now exceed it and {{static_pass_gained}} change the other way; {{static_pass}} pass. {{angle_over_10}} cases have a flex-joint angle above 10° and carry the small-angle flag.
 - **No drillship has a tensioner verdict.** The sources do not settle whether the 3,600 kips in the drillship row is per unit or for the whole system, so all {{drillship_stopped}} drillship cases stop. Revision 1 passed them by reading it as per unit.
 - **Moonpool clearance is not evaluated.** The check now needs the drop from the upper flex joint to the hull bottom, which the public rig table does not give. {{moonpool_cases}} cases have a moonpool size and {{moonpool_checked}} are checked. A pass of the operating envelope does not cover the moonpool.
 - **Foam drag is missing from the operating envelope.** The tool puts current on the 21 in pipe, not the 49 in foam. Of {{foam_pass_tool}} foamed cases inside its angle limit, {{foam_pass_lost}} exceed it with drag on the foam.
@@ -58,7 +60,7 @@ Figure 2. Median over the two mud densities. A foamed riser needs less tension a
 
 ![Effect of varying tension on the lower angle](figures/lower-angle-tension-variation.png)
 
-Figure 3. Each mark is one distinct case with a tool angle up to 10°. A separate beam solution with varying tension confirmed the vertical axis (7.05° against 7.16° for a case where the tool gives 3.42°). {{angle_over_10}} cases return more than 10° (largest {{angle_max}}°) without a warning that the small-angle model no longer holds.
+Figure 3. Each mark is one distinct case with a constant-tension angle up to 10°. For the West Africa case of #4860 (2,500 m, bare joints, 1,200 kg/m³ mud) the tool now gives 7.05°, equal to the separate beam solution; the string formula gives 7.16° and the constant mid-length tension of revision 2 gave 3.42°. {{angle_over_10}} cases have a flex-joint angle above 10° (largest {{angle_max}}°); their results carry the small-angle flag and lie outside the linear model. At constant tension {{angle_over_10_constant}} lower angles exceeded 10° without a flag.
 
 ## Catenary risers
 
@@ -104,7 +106,7 @@ Ranked by effect on a verdict, then by cases affected.
 
 | Rank | Failure | Cases affected | Issue |
 |---|---|---|---|
-| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | {{static_pass_lost}} of {{static_pass}} passes would change; {{angle_over_10}} above 10° | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860) |
+| 1 | Constant tension understated the lower flex-joint angle; no small-angle warning | corrected in revision 3; {{static_pass_lost}} of {{static_pass_constant}} constant-tension passes now fail; {{angle_over_10}} angles above 10° are flagged | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860), corrected |
 | 2 | Moonpool clearance has no input for the flex-joint height above the hull bottom | {{moonpool_cases}} cases with moonpool data, not evaluated | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862), check corrected |
 | 3 | Basis of the drillship tensioner row not confirmed | {{drillship_stopped}} drillship cases without a verdict; {{drillship_fail_total}} exceed capacity if the row is a system total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
 | 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |

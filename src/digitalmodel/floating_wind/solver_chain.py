@@ -384,8 +384,8 @@ def prepare_chain(inputs: ChainInput, out_dir: str | Path) -> ChainBundle:
         if not spectral:
             raise ValueError("spectral wave type required for shared Hs and Tp inputs")
         train.height = lc.hs_m
-        train.period = lc.tp_s
-        # The repository builder selects Tp only from a Tp-only raw train.
+        # The shared sea state gives Tp; the builder writes tp as WaveTp (#4954).
+        train.period, train.tp, train.tz = None, lc.tp_s, None
         # Remove inherited period keys so the shared sea state is authoritative.
         raw = spec.environment.raw_properties
         raw_trains = raw.get("WaveTrains", [])

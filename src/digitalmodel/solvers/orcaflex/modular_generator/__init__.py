@@ -371,7 +371,13 @@ class ModularModelGenerator:
             params['wind_speed'] = env.wind.speed
         if env.waves is not None:
             params['hs'] = env.waves.height
-            params['tp'] = env.waves.period
+            # The period keeps its meaning (#4954): tp or tz for a spectral
+            # wave as given, period for a regular one. No conversion is made.
+            for key in ('tp', 'tz', 'period'):
+                value = getattr(env.waves, key)
+                if value is not None:
+                    params[key] = value
+                    break
             params['wave_direction'] = env.waves.direction
         params['stage_durations'] = self.spec.simulation.stages
         params['time_step'] = self.spec.simulation.time_step

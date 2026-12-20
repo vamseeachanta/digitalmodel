@@ -39,7 +39,10 @@ def test_abs_mooring_factor_source_and_analysis_basis(condition, value, row):
     assert cv.citation.publisher == "ABS"
     assert cv.citation.revision == "2022-04"
     assert cv.citation.section == f"Section 3/7.7, Table 3 ({row})"
-    assert cv.citation.wiki_path.endswith("abs-position-mooring.md")
+    # #4253: the live ABS record is in the engineering-standards wiki.
+    assert cv.citation.wiki_path == (
+        "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
+    )
     assert cv.units == "dimensionless"
 
 
@@ -80,7 +83,7 @@ def test_registry_canonical_wiki_path_form_is_wikis_no_prefix():
     ("code_id", "DNV-OS-E301"), ("publisher", "DNV"), ("revision", "2021-07"),
 ])
 def test_abs_factor_rejects_mismatched_wiki_metadata(tmp_path, field, wrong):
-    relative = Path("knowledge/wikis/engineering/wiki/standards/abs-position-mooring.md")
+    relative = Path("knowledge/wikis/engineering-standards/wiki/standards/abs-position-mooring.md")
     source = (_repo_root() / relative).read_text()
     expected = {"code_id": "ABS-POSITION-MOORING", "publisher": "ABS", "revision": "2022-04"}
     page = tmp_path / relative

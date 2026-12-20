@@ -27,6 +27,7 @@ from typing import Any
 import yaml
 
 from ..yaml_utils import OrcaFlexLoader, read_compound_table
+from .schema.environment import SPECTRAL_WAVE_TYPES, native_wave_type
 from .schema.generic import (
     FIELD_TO_SECTION,
     SECTION_REGISTRY,
@@ -304,13 +305,19 @@ class MonolithicExtractor:
         if height is not None:
             train["height"] = height
 
-        period = wt.get("WaveTz")
-        if period is None:
-            period = wt.get("WaveTp")
-        if period is None:
-            period = wt.get("WavePeriod")
-        if period is not None:
-            train["period"] = period
+        # Spectral trains keep the meaning of their period (#4954): WaveTz is
+        # carried as tz (preferred when both are exported, as the generator
+        # wrote Tz before), WaveTp as tp; regular trains carry WavePeriod.
+        spectral = (
+            isinstance(wave_type, str)
+            and native_wave_type(wave_type) in SPECTRAL_WAVE_TYPES
+        )
+        if spectral and wt.get("WaveTz") is not None:
+            train["tz"] = wt["WaveTz"]
+        elif spectral and wt.get("WaveTp") is not None:
+            train["tp"] = wt["WaveTp"]
+        elif not spectral and wt.get("WavePeriod") is not None:
+            train["period"] = wt["WavePeriod"]
 
         direction = wt.get("WaveDirection")
         if direction is not None:

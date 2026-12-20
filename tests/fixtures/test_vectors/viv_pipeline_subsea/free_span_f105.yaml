@@ -6,8 +6,8 @@ category: "viv_pipeline_subsea"
 subcategory: "free_span_viv"
 equations:
   - name: "Added mass coefficient (seabed proximity)"
-    latex: "C_a(e/D) = 1.5 - 0.5 \\cdot \\min((e/D)/0.8, 1.0) \\quad \\text{for } e/D \\geq 0"
-    description: "Engineering approximation in span_natural_frequency.py: linear interpolation from Ca=1.5 at e/D=0 to Ca=1.0 at e/D=0.8, then constant; not a verified normative fit"
+    latex: "C_a(e/D) = 0.68 + \\frac{1.6}{1 + 5 (e/D)} \\quad \\text{for } 0 \\leq e/D < 0.8"
+    description: "DNV-RP-F105 (February 2006) Sec. 6.9.1; Ca = 1 for e/D of 0.8 and above"
   - name: "DNV-RP-C203 F-class S-N curve (in air)"
     latex: "N = 10^{11.855} \\cdot S^{-3}"
     description: "In-air F-class first branch, S is stress range in MPa and N <= 1e7 cycles; DNV-RP-C203 October 2011 Table 2-1, as transcribed in fatigue/c203_sn_tables.py"
@@ -83,12 +83,12 @@ outputs:
   - name: "Added mass coefficient at e/D=0"
     symbol: "Ca_0"
     unit: "-"
-    test_expected: 1.5
+    test_expected: 2.28
     tolerance: 1.0e-9
   - name: "Added mass coefficient at e/D=0.4"
     symbol: "Ca_04"
     unit: "-"
-    test_expected: 1.25
+    test_expected: 1.2133333333333334
     tolerance: 1.0e-9
   - name: "Added mass coefficient at e/D >= 0.8"
     symbol: "Ca_08"
@@ -96,17 +96,17 @@ outputs:
     test_expected: 1.0
     tolerance: 1.0e-9
 worked_examples:
-  - description: "Added mass coefficient Ca at seabed (e/D=0) = 1.5"
+  - description: "Added mass coefficient Ca at seabed (e/D=0) = 2.28"
     inputs:
       e_over_D: 0.0
     outputs:
-      Ca: 1.5
+      Ca: 2.28
     use_as_test: true
-  - description: "Added mass coefficient Ca at e/D=0.4 (midpoint interpolation) = 1.25"
+  - description: "Added mass coefficient Ca at e/D=0.4 = 0.68 + 1.6 / 3 = 1.2133"
     inputs:
       e_over_D: 0.4
     outputs:
-      Ca: 1.25
+      Ca: 1.2133333333333334
     use_as_test: true
   - description: "Added mass coefficient Ca far from seabed (e/D >= 0.8) = 1.0"
     inputs:
@@ -164,6 +164,6 @@ assumptions:
   - "Seawater with cathodic protection environment for fatigue"
   - "S-N curve class F per DNV-RP-C203"
 references:
-  - "DNV-RP-F105 Free Spanning Pipelines (2017)"
+  - "DNV-RP-F105 Free Spanning Pipelines (February 2006)"
   - "DNV-RP-C203 Fatigue Design of Offshore Steel Structures"
   - "DNV-RP-C205 Environmental Conditions and Environmental Loads"

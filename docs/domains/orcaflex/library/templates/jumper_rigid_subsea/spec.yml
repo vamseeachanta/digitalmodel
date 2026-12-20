@@ -35,7 +35,7 @@ environment:
   waves:
     type: JONSWAP                          # JONSWAP spectrum
     height: 1.5                            # Significant wave height Hs (m)
-    period: 8                              # Zero-crossing period Tz (s)
+    tz: 8                                  # Zero-crossing period Tz (s)
     direction: 180                         # Wave direction (deg)
     gamma: 1.5                             # JONSWAP peak enhancement factor
   current:

@@ -19,7 +19,7 @@ environment:
   waves:
     type: jonswap
     height: 11.2
-    period: 12.9
+    tp: 12.9  # Tp (s), the WaveTp of the raw export below (#4954)
     direction: 180.0
     gamma: 3.3
   current:
