@@ -187,7 +187,7 @@ def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused
         for r in _index()["atlases"]
         if "source_publication" in r
         and history.REGISTRY in r["sources"]
-        and _verifies(r)
+        and _verifies(_with_current_registry(r))
     )
     stale = json.loads(json.dumps(row))
     stale["sources"][history.REGISTRY] = (
@@ -199,6 +199,18 @@ def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused
         history.verify_checkout(stale, ROOT)
     # The same entry already on the base is not re-checked against the tree.
     assert history.unpublished_entries({"atlases": [row]}, {"atlases": [row]}) == []
+
+
+def _with_current_registry(record) -> dict:
+    """The entry with the registry digest of this checkout.
+
+    A branch that adds a registry row changes the registry bytes without
+    rebuilding any atlas, so no committed entry verifies as it stands; every
+    other recorded source and the fingerprint must still verify.
+    """
+    current = json.loads(json.dumps(record))
+    current["sources"][history.REGISTRY] = history.sha256((ROOT / history.REGISTRY).read_bytes())
+    return current
 
 
 def _verifies(record) -> bool:
