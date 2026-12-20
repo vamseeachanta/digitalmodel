@@ -220,9 +220,10 @@ class Level2Engine:
         """
         # True area-average over all valid cells.  ``df.mean().mean()`` averages
         # the column means and is biased when columns hold unequal NaN counts.
-        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
-        t_mm = float(grid_df.min(skipna=True).min())
-        t_c = self._t_min  # conservative: use t_min as the reference (validated > 0)
+        # Future wall basis: FCA is taken from the measured readings (#5415).
+        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float))) - self._fca
+        t_mm = float(grid_df.min(skipna=True).min()) - self._fca
+        t_c = self._t_min  # Part 4 comparison with the required wall (validated > 0)
 
         rsf = min(t_am / t_c, 1.0)  # RSF cannot exceed 1.0
 
@@ -264,6 +265,10 @@ class Level2Engine:
         cells = grid_df.to_numpy(dtype=float)
         remote = cells[np.isfinite(cells) & (cells >= threshold)]
         t_rd = float(remote.mean()) if remote.size else None
+        # The flaw and remote masks use the measured readings; FCA is deducted
+        # afterwards, so corrosion cannot empty the remote region (Codex review
+        # on #5453: a pre-deducted grid lost every remote cell once FCA took the
+        # background below 0.9 nominal, and t_c fell back to t_min).
         t_mm_future = t_mm - self._fca
         bases = {"t_min": self._t_min}
         if t_rd is not None and t_rd - self._fca > 0.0:
@@ -322,8 +327,8 @@ class Level2Engine:
             "verdict": verdict,
             "rsf": rsf,
             "rsf_a": self._rsf_a,
-            "t_am_in": t_am,
-            "t_mm_in": t_mm,
+            "t_am_in": t_am - self._fca,
+            "t_mm_in": t_mm_future,
             "assessment_type": "LML",
             "folias_factor": mt,
             "flaw_length_in": l_a,

@@ -48,3 +48,24 @@ def test_t_min_governs_when_it_gives_the_lower_rsf():
     result = Level2Engine("LML", 12.75, 0.50, 0.17, 0.9, row_spacing_in=1.0).evaluate(
         pd.DataFrame(g))
     assert result["t_c_basis"] == "t_min"
+
+
+@pytest.mark.parametrize("fca", [0.04, 0.06, 0.10])
+def test_more_corrosion_allowance_never_raises_rsf_through_the_coordinator(fca):
+    # Codex review on #5453: with the grid pre-deducted, FCA 0.06 in emptied the
+    # remote region and RSF rose from 0.898 to 1.000.
+    from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
+        FFSComponent, assess_component,
+    )
+
+    g = np.full((6, 6), 0.50)
+    g[2, 3] = 0.30
+    def rsf(allowance):
+        component = FFSComponent(
+            component_id="L", design_code="B31.8", nominal_od_in=12.75,
+            nominal_wt_in=0.50, design_pressure_psi=1000.0, smys_psi=52_000.0,
+            corrosion_rate_in_per_yr=0.005, rsf_a=0.90, fca_in=allowance,
+        )
+        return assess_component(component, g.copy(), row_spacing_in=1.0).rsf
+    assert rsf(fca) <= rsf(fca - 0.02) + 1e-12
+    assert rsf(fca) < 0.95

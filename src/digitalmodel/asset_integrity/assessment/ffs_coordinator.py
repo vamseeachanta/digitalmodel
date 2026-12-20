@@ -284,7 +284,8 @@ def assess_component(
             t_min_in=t_min,
             rsf_a=component.rsf_a,
             row_spacing_in=row_spacing_in,
-        ).evaluate(df - fca)  # future wall basis (#3279 A09)
+            fca_in=fca,
+        ).evaluate(df)  # future wall basis (#3279 A09): the engine deducts FCA (#5415)
 
     # Applicability flags raised by the Level 2 engine (Folias lambda cap);
     # any flag makes the decision ESCALATE instead of a numeric verdict.
