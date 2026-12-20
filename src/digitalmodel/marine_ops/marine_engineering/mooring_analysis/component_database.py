@@ -14,6 +14,9 @@ import pandas as pd
 import numpy as np
 
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
+from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
+    chain_mbl_kn,
+)
 
 
 class ChainGrade(Enum):
@@ -91,11 +94,15 @@ class ChainProperties:
         """
         Calculate properties using Excel formulas.
 
-        Implements Excel formulas from "Chain Data" sheet:
-        - MBL = 21.9*(D^2)/1000 for stud link [kN]
-        - MBL = 19.9*(D^2)/1000 for studless [kN]
-        - Grade factors: R3=1.0, R4=1.12, R5=1.25
+        - MBL [kN] = c d^2 (44 - 0.08 d), d in mm, with the grade
+          coefficient c of ``chain_db_client.CHAIN_MBL_COEFFICIENTS`` (R3
+          0.0223, R3S 0.0249, R4 0.0274, R4S 0.0304, R5 0.0320), for stud
+          link and studless alike (#5432). The former "Chain Data" sheet
+          values 21.9 d^2/1000 (stud link) and 19.9 d^2/1000 (studless) with
+          grade factors 1.0/1.12/1.25 are mass coefficients (kg/m) used as a
+          strength: 141.7 kN for 76 mm R4 against 6001.3 kN.
         - EA = 64,000,000 kN for stud link, 54,400,000 kN for studless
+          (historical "Chain Data" sheet values, unchanged)
 
         Parameters
         ----------
@@ -115,7 +122,7 @@ class ChainProperties:
         --------
         >>> chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUD_LINK)
         >>> print(f"MBL: {chain.mbl:.1f} kN")
-        MBL: 141.8 kN
+        MBL: 6001.3 kN
         """
         # The fits depend on diameter squared, so -D would return the +D chain.
         if not np.isfinite(diameter) or diameter <= 0:
@@ -123,23 +130,14 @@ class ChainProperties:
 
         # Base MBL calculation (diameter in mm)
         if link_type == LinkType.STUD_LINK:
-            mbl_base = 21.9 * (diameter ** 2) / 1000  # kN
             ea = 64_000_000  # kN (64 GPa)
             link_factor = 5.0  # Volume factor for weight calc
         else:
-            mbl_base = 19.9 * (diameter ** 2) / 1000  # kN
             ea = 54_400_000  # kN (54.4 GPa)
             link_factor = 4.5
 
-        # Apply grade factor
-        grade_factors = {
-            ChainGrade.R3: 1.00,
-            ChainGrade.R3S: 1.00,
-            ChainGrade.R4: 1.12,
-            ChainGrade.R4S: 1.12,
-            ChainGrade.R5: 1.25
-        }
-        mbl = mbl_base * grade_factors[grade]
+        # Grade formula of #5426 (#5432): 21.9 d^2 is a mass coefficient.
+        mbl = chain_mbl_kn(ChainGrade(grade).value, diameter)
 
         # Weight calculations (steel density = 7850 kg/m³)
         # Approximate volume per meter based on link geometry
@@ -165,7 +163,7 @@ class ChainProperties:
             certification="not specified",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
-            notes="Calculated from Excel formulas"
+            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA and weight from the historical sheet"
         )
 
     @property

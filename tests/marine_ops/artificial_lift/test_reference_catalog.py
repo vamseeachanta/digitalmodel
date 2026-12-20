@@ -1,4 +1,5 @@
 from decimal import Decimal
+import math
 from math import sqrt
 
 import pytest
@@ -171,3 +172,56 @@ def test_catalog_manifest_is_deeply_immutable():
         catalog.manifest["outputs"]["rod_details.csv"]["row_count"] = 0
     with pytest.raises(TypeError):
         catalog.manifest["transformations"][0] = "tampered"
+
+
+# --- #5432: quarantine of rod and pumping-unit rows at load time ------------
+
+def test_rod_with_the_area_of_another_size_is_refused_by_name():
+    """D 0.813 in lists 0.785 in2; pi * 0.813**2 / 4 = 0.5191 in2, +51.2 %."""
+    from digitalmodel.marine_ops.artificial_lift.reference_catalog import (
+        QuarantinedCatalogRowError,
+    )
+
+    with pytest.raises(QuarantinedCatalogRowError, match=r"D / 0\.813 in.*\+51\.2 %"):
+        rod_properties("D", "0.813")
+
+
+def test_eleven_rod_rows_beyond_three_percent_are_out_of_the_rod_list():
+    catalog = load_catalog()
+    assert len(catalog.quarantined_rods) == 11
+    assert len(catalog.rods) + 11 == 719
+    for row in catalog.rods:
+        nominal = math.pi * float(row.diameter_in) ** 2 / 4
+        assert abs(float(row.area_in2) / nominal - 1) <= 0.03, row
+    # A rounded table area inside the band is kept: 0.601 for 0.875 in (-0.05 %).
+    assert rod_properties("97", "0.875").area_in2 == Decimal("0.601")
+
+
+def test_pumping_unit_rating_above_its_designation_is_refused_by_name():
+    """Am C-25-67-28: structure rating 70 above the 67 of the designation."""
+    from digitalmodel.marine_ops.artificial_lift.reference_catalog import (
+        QuarantinedCatalogRowError,
+    )
+
+    with pytest.raises(QuarantinedCatalogRowError, match="structure rating 70 above 67"):
+        find_surface_units("A", "Am C-25-67-28 (Beam Weights)")
+
+
+def test_pumping_unit_stroke_pin_beyond_maximum_stroke_is_refused_by_name():
+    """Pin 144.1 against 120 maximum is 20 % beyond; the limit is 5 %."""
+    from digitalmodel.marine_ops.artificial_lift.reference_catalog import (
+        QuarantinedCatalogRowError,
+    )
+
+    with pytest.raises(QuarantinedCatalogRowError, match=r"row 217: stroke pin 1 = 144\.1"):
+        find_surface_units("A", "A-C-456-304-120 (Amcot) (TF)")
+
+
+def test_quarantined_surface_rows_are_marked_and_not_returned():
+    catalog = load_catalog()
+    quarantined = [u for u in catalog.surface_units if u.lookup_disposition == "quarantined"]
+    assert len(quarantined) == 100
+    assert all(u.lookup_exclusion_reason for u in quarantined)
+    # A key with an eligible and a quarantined row returns only the eligible one.
+    rows = find_surface_units("A", "AMER C-640-256-144 (KB&KLB-117-53)")
+    assert rows and all(u.lookup_disposition == "lookup_eligible" for u in rows)

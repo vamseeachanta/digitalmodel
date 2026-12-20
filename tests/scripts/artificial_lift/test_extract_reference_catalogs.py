@@ -371,3 +371,38 @@ def test_manifest_output_counts_and_hashes_match(tmp_path):
             for line in path.read_text().splitlines()
             if line and not line.startswith("#")
         ) - 1 == metadata["row_count"]
+
+
+def test_extractor_quarantines_a_rod_area_of_another_size(tmp_path):
+    """#5432: 0.785 in2 listed for 0.813 in; pi * 0.813**2 / 4 = 0.5191 in2."""
+    extractor = _load_extractor()
+    source = _source_tree(tmp_path)
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Sheet1"
+    sheet.append(["Rod Grade", "Rod Area", "Unit Weight", "Modulus of Elast", "Spd of Sound", "Tensil Strength"])
+    sheet.append(["97 - 0.875", 0.601, 2.22, 30.5, 16, 140000])
+    sheet.append(["D - 0.813", 0.785, 2.22, 30.5, 16, 115000])
+    workbook.save(source / "REF/Rod Detail Table.xlsx")
+
+    manifest = extractor.extract_catalogs(source, tmp_path / "v1", "2026-07-29")
+
+    assert manifest["sources"]["rod_details"]["emitted_rows"] == 1
+    assert manifest["sources"]["rod_details"]["quarantined_rows"] == 1
+    quarantined = (tmp_path / "v1" / "rod_details_quarantine.csv").read_text()
+    assert "D - 0.813" in quarantined and "differs from pi*d^2/4" in quarantined
+    assert "D - 0.813" not in (tmp_path / "v1" / "rod_details.csv").read_text()
+
+
+@pytest.mark.parametrize("description", ["A-C-16-40-30", "A-C-12-50-30"])
+def test_extractor_excludes_a_rating_above_the_unit_designation(tmp_path, description):
+    """#5432: the fixture rates the gearbox 16 and the structure 50."""
+    extractor = _load_extractor()
+    manifest = extractor.extract_catalogs(
+        _source_tree(tmp_path, description), tmp_path / "v1", "2026-07-29"
+    )
+
+    surface = manifest["sources"]["surface_unit_catalog"]
+    assert surface["lookup_eligible_rows"] == 0
+    text = (tmp_path / "v1" / "surface_unit_catalog.csv").read_text()
+    assert "lookup_excluded" in text and "in the unit designation" in text

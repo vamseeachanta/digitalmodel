@@ -29,6 +29,9 @@ from digitalmodel.marine_ops.artificial_lift._reference_catalog_manifest import 
     emit_tree as _emit_tree,
     validate_stage as _validate_stage,
 )
+from digitalmodel.marine_ops.artificial_lift._reference_catalog_quarantine import (  # noqa: E402
+    surface_quarantine_reason as _surface_quarantine_reason,
+)
 from digitalmodel.marine_ops.artificial_lift._reference_catalog_schema import (  # noqa: E402
     CATALOG_BOOK,
     CONNECTION_BOOK,
@@ -76,12 +79,14 @@ def _surface_rows(path: Path, sheet: str, catalog: str, mapping: dict):
             else:
                 row[field] = _decimal_text(value)
         eligible = bool(row["manufacturer_key"] and row["model_key"])
+        # Rating or stroke pin the unit name does not support (#5432).
+        quarantine = _surface_quarantine_reason(row) if eligible else ""
         row["lookup_disposition"] = (
-            "lookup_eligible" if eligible else "lookup_excluded"
+            "lookup_eligible" if eligible and not quarantine else "lookup_excluded"
         )
         row["lookup_exclusion_reason"] = (
             f"prohibited {' and '.join(redacted_keys)} key removed"
-            if redacted_keys else _lookup_exclusion_reason(row)
+            if redacted_keys else _lookup_exclusion_reason(row) or quarantine
         )
         rows.append(row)
     return rows, dimensions
