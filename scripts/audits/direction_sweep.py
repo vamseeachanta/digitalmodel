@@ -131,9 +131,9 @@ def last_name(path) -> str:
     return names[-1] if names else ""
 
 
-def direction(values, sign):
+def direction(values, sign, base_index):
     """Largest step against *sign*, relative to the baseline, and the jump ratio."""
-    base = abs(values[FACTORS.index(1.0)]) or 1.0
+    base = abs(values[base_index]) or 1.0
     steps = [b - a for a, b in zip(values, values[1:])]
     wrong = max((-sign * s for s in steps), default=0.0)
     size = wrong / base if wrong > 1e-9 * base else 0.0
@@ -196,27 +196,33 @@ def probe(fn, samples, seconds, counts):
     rows = []
     for path, x in numbers.items():
         kind = classify_input(last_name(path))
-        if kind is None or x == 0 or type(x) is int and kind == "load" and abs(x) < 3:
+        if kind is None or x == 0:
+            continue
+        # An integer input is rounded; a value that rounds onto another is
+        # dropped, not the whole series.
+        samples = []
+        for factor in FACTORS:
+            value = round(x * factor) if type(x) is int else x * factor
+            if value not in samples:
+                samples.append(value)
+        if len(samples) < 3:
+            counts["too few distinct values"] += 1
             continue
         series = []
-        for factor in FACTORS:
-            value = x * factor
-            if type(x) is int:
-                value = round(value)
-                if value == x and factor != 1.0:
-                    break
+        for value in samples:
             result = (
                 valid
-                if factor == 1.0
+                if value == x
                 else sweep.isolated(seconds, sweep.invoke, fn, bound, path, value)
             )
             counts["calls"] += 1
             if isinstance(result, str):
                 break
             series.append(result)
-        if len(series) != len(FACTORS):
+        if len(series) != len(samples):
             counts["incomplete series"] += 1
             continue
+        base_index = samples.index(x)
         for out, out_kind in outputs.items():
             sign = EXPECT.get((kind, out_kind))
             if sign is None:
@@ -226,7 +232,7 @@ def probe(fn, samples, seconds, counts):
                 isinstance(v, (int, float)) and math.isfinite(v) for v in values
             ):
                 continue
-            size, jump = direction(values, sign)
+            size, jump = direction(values, sign, base_index)
             observed = " ".join(f"{v:.6g}" for v in values)
             expected = ("rises" if sign > 0 else "falls") + " or holds"
             name = sweep.label(out) or "result"
