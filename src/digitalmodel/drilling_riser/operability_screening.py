@@ -9,7 +9,8 @@ analytical recompute rather than trusting an interpolated boundary call. An
 out-of-range query escalates, never clamps.
 
 Every verdict carries the atlas configuration it came from (water depth,
-riser length, tension and section; #4870). The atlas holds a few generic
+riser length, tension and section; #4870), including the steel strength and
+stiffness the atlas was built with (#5351). The atlas holds a few generic
 stack-ups at one fixed tension each. A caller that passes its own water depth,
 tension or section receives ESCALATE when they differ from that configuration,
 never a verdict for another riser. :func:`screen_operability_direct` runs the
@@ -56,9 +57,9 @@ class OperabilityScreen:
     light: str          # OPERABLE | INOPERABLE | ESCALATE
     reason: str
     provenance: dict
-    #: Configuration the verdict belongs to (#4870): water_depth_m, length_m,
-    #: tension_n, outer_diameter_m, wall_thickness_m, drag_diameter_m. Empty when
-    #: the config token is not in the atlas.
+    #: Configuration the verdict belongs to (#4870, #5351): water_depth_m,
+    #: length_m, tension_n, outer_diameter_m, wall_thickness_m, drag_diameter_m,
+    #: smys_pa, youngs_modulus_pa. Empty when the config token is not in the atlas.
     configuration: dict = field(default_factory=dict)
 
 
@@ -68,12 +69,32 @@ class OperabilityScreen:
 _MATCH_RTOL = 1e-6
 
 
-def atlas_configuration(config: str) -> dict:
-    """Water depth, length, tensions and section of one atlas config token.
+def _atlas_material() -> dict:
+    """Steel strength and stiffness the atlas is built with (#5351).
 
-    Read from ``operability_configs.yml``, from which the atlas is built (the
-    content fingerprint ties the committed atlas to that file). Returns an
-    empty dict for a token that is not in the file.
+    ``operability_atlas.governing_utilisation`` builds each stack-up's
+    :class:`~digitalmodel.drilling_riser.envelope.RiserSection` from its outer
+    diameter and wall only, so the section takes the class defaults for
+    ``smys_pa`` and ``youngs_modulus_pa``. They are read from the class here so
+    that the two cannot drift apart silently.
+    """
+    from dataclasses import fields
+
+    from digitalmodel.drilling_riser.envelope import RiserSection
+
+    defaults = {f.name: f.default for f in fields(RiserSection)}
+    return {"smys_pa": float(defaults["smys_pa"]),
+            "youngs_modulus_pa": float(defaults["youngs_modulus_pa"])}
+
+
+def atlas_configuration(config: str) -> dict:
+    """Water depth, length, tension, section and steel of one atlas config token.
+
+    Geometry, depth and tension are read from ``operability_configs.yml``, from
+    which the atlas is built (the content fingerprint ties the committed atlas
+    to that file); steel strength and stiffness are the section defaults the
+    build uses (:func:`_atlas_material`). Returns an empty dict for a token that
+    is not in the file.
     """
     from digitalmodel.drilling_riser.operability_atlas import load_config
 
@@ -94,6 +115,7 @@ def atlas_configuration(config: str) -> dict:
         "wall_thickness_m": float(stackup["wall_thickness_m"]),
         # The generic stack-ups are bare pipe: drag on the steel OD.
         "drag_diameter_m": float(stackup.get("drag_diameter_m", od)),
+        **_atlas_material(),
     }
 
 
@@ -149,6 +171,8 @@ def screen_operability(
             outer_diameter_m=section.outer_diameter_m,
             wall_thickness_m=section.wall_thickness_m,
             drag_diameter_m=section.hydrodynamic_diameter_m,
+            smys_pa=section.smys_pa,
+            youngs_modulus_pa=section.youngs_modulus_pa,
         )
     differences = _mismatches(configuration, case)
     if differences:
@@ -256,6 +280,8 @@ def screen_operability_direct(
         "outer_diameter_m": section.outer_diameter_m,
         "wall_thickness_m": section.wall_thickness_m,
         "drag_diameter_m": section.hydrodynamic_diameter_m,
+        "smys_pa": float(section.smys_pa),
+        "youngs_modulus_pa": float(section.youngs_modulus_pa),
     }
     provenance = {
         "atlas_id": None,
