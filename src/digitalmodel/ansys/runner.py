@@ -10,7 +10,20 @@ licensed host (digitalmodel #940):
     requested, the run falls back to DRY_RUN (the workflow then raises, so the
     lane can never record a false finish);
   - metadata-only result (status, paths, return code) — heavy ``.rst``/``.out``
-    files stay on the host.
+    files stay on the host;
+  - redacted launcher provenance: the result records the launcher basename, the
+    discovery source and the detected release, never the full launcher path;
+  - positive completion (digitalmodel #1524): ``COMPLETED`` requires return code
+    zero, a fresh nonempty ``.out`` log, the run-end message totals with zero
+    errors, and no error or licence-failure text in stdout, stderr or the log.
+    Missing or ambiguous evidence fails closed.
+
+Discovery order: explicit configured executable, then the environment variables
+``ANSYS_MAPDL_PATH``, ``MAPDL_PATH``, ``ANSYS_EXECUTABLE``, then the newest
+numeric standard installation, then ``PATH`` (versioned ``ansysNNN`` launchers,
+newest first, then the generic names). The versioned names follow the documented
+``ansysNNN`` command token; the filename installed on a given host is not
+established by this module and is found only by probing.
 
 Invocation is subprocess-based (no PyANSYS hard dependency).
 """
@@ -37,6 +50,33 @@ from digitalmodel.ansys.runner_process import (
 
 # APDL solver error markers (MAPDL may return rc=0 yet write errors to the log).
 _ERROR_MARKERS = ("*** ERROR ***", "SOLUTION NOT CONVERGED", "*** FATAL ***")
+# Licence-failure classification. These are classification patterns for
+# FlexNet/licence denial text, not transcribed MAPDL messages: a false positive
+# only fails a run closed, never passes one.
+_LICENSE_PATTERNS = (
+    re.compile(
+        r"licen[cs]e[^\n]{0,80}?\b(denied|fail(ed|ure)?|unavailable|not available"
+        r"|expired|error|refused)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(no|cannot|could not|unable to)\b[^\n]{0,40}?\blicen[cs]es?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"flex(net|lm)[^\n]{0,40}?\berror\b", re.IGNORECASE),
+)
+# Run-end message totals. The marker comes from the retained MAPDL 2026 R1 log
+# summarised in tests/ansys/fixtures/pressure-coarse-shape-v261.txt (provenance:
+# pressure-coarse-v261-provenance.json, "final zero totals"). The last
+# occurrence must exist and report zero errors.
+_ERROR_TOTAL = re.compile(
+    r"NUMBER\s+OF\s+ERROR\s+MESSAGES\s+ENCOUNTERED\s*=\s*([0-9]+)"
+)
+_RANK = {"license": 0, "solver_error": 1}  # precedence of failure classes
+_STREAM_SCAN_CHARS = 1 << 20  # head and tail of stdout/stderr that are classified
+_LOG_OVERLAP = 256  # characters carried between bounded log reads
+_RELEASE_DIR = re.compile(r"v([0-9]{3})", re.IGNORECASE)
+_VERSIONED_LAUNCHER = re.compile(r"ansys([0-9]{3})(\.exe)?", re.IGNORECASE)
 _DISTRIBUTED_FLAGS = {"-dis", "-mpi", "-machines"}
 _RESULT_SUFFIXES = (".rst", ".rth", ".out", ".mntr", ".db", ".csv")
 
@@ -57,6 +97,9 @@ class ANSYSRunConfig:
     timeout_seconds: int = 7200
     dry_run: bool = False
     extra_args: list[str] = field(default_factory=list)
+    # A licensed workflow refuses a launcher whose release is unknown or
+    # conflicting before any launch (digitalmodel #1524).
+    require_known_release: bool = False
 
     def __post_init__(self) -> None:
         if (
@@ -88,6 +131,68 @@ class ANSYSRunResult:
     error_message: Optional[str] = None
     duration_seconds: float = 0.0
     retained_supervisor_token: Optional[str] = None
+    # Redacted provenance: basename only, never the full host path.
+    launcher_name: Optional[str] = None
+    discovery_source: Optional[str] = None
+    release: Optional[str] = None
+    # license | solver_error | nonzero_exit | missing_log | empty_log |
+    # no_normal_termination | timeout | invocation | unknown_release
+    failure_kind: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class LauncherDiscovery:
+    """Selected launcher with redactable provenance."""
+
+    path: Path
+    source: str
+    release: Optional[str]
+    release_conflict: bool = False
+
+    @property
+    def launcher_name(self) -> str:
+        return self.path.name
+
+
+def _release_evidence(path: Path) -> tuple[Optional[str], bool]:
+    """Release from an exact ``vNNN`` directory and/or an ``ansysNNN`` name.
+
+    Returns ``(release, conflict)``. Two disagreeing sources give ``(None, True)``.
+    """
+    found = set()
+    name = _VERSIONED_LAUNCHER.fullmatch(path.name)
+    if name:
+        found.add(str(int(name.group(1))))
+    for part in path.parts[:-1]:
+        match = _RELEASE_DIR.fullmatch(part)
+        if match:
+            found.add(str(int(match.group(1))))
+    if len(found) == 1:
+        return found.pop(), False
+    return None, len(found) > 1
+
+
+def _describe(path: Path, source: str) -> LauncherDiscovery:
+    release, conflict = _release_evidence(path)
+    return LauncherDiscovery(path, source, release, conflict)
+
+
+def _versioned_path_launchers() -> list[Path]:
+    """``ansysNNN`` launchers on PATH, newest release first."""
+    found: dict[int, Path] = {}
+    for directory in os.get_exec_path():
+        try:
+            entries = sorted(os.listdir(directory))
+        except OSError:
+            continue
+        for entry in entries:
+            match = _VERSIONED_LAUNCHER.fullmatch(entry)
+            if not match:
+                continue
+            candidate = os.path.join(directory, entry)
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                found.setdefault(int(match.group(1)), Path(candidate))
+    return [found[key] for key in sorted(found, reverse=True)]
 
 
 # Standard Windows MAPDL install locations (probed only on Windows).
@@ -108,9 +213,12 @@ def _standard_paths() -> list[Path]:
         for ver_dir in sorted(
             versions, key=lambda path: (int(path.name[1:]), path.name), reverse=True,
         ):
-            exe = ver_dir / "ansys" / "bin" / "winx64" / "MAPDL.exe"
-            if exe.is_file():
-                exes.append(exe)
+            bin_dir = ver_dir / "ansys" / "bin" / "winx64"
+            for name in ("MAPDL.exe", f"ANSYS{ver_dir.name[1:]}.exe"):
+                exe = bin_dir / name
+                if exe.is_file():
+                    exes.append(exe)
+                    break
     return exes
 
 
@@ -120,6 +228,7 @@ class ANSYSRunner:
     def __init__(self, config: Optional[ANSYSRunConfig] = None) -> None:
         self._config = config or ANSYSRunConfig()
         self._result: Optional[ANSYSRunResult] = None
+        self._discovery: Optional[LauncherDiscovery] = None
 
     def run(self, script_path: Path | str) -> ANSYSRunResult:
         """Prepare + execute. Falls back to DRY_RUN if no executable is found."""
@@ -177,10 +286,28 @@ class ANSYSRunner:
             )
             return self._result
 
+        discovery = self._discovery
+        if discovery is None or discovery.path != exe:
+            discovery = _describe(exe, "unattributed")
+        self._result.launcher_name = discovery.launcher_name
+        self._result.discovery_source = discovery.source
+        self._result.release = discovery.release
+        if self._config.require_known_release and discovery.release is None:
+            self._result.status = ANSYSRunStatus.FAILED
+            self._result.failure_kind = "unknown_release"
+            reason = "conflicting" if discovery.release_conflict else "no"
+            self._result.error_message = (
+                f"MAPDL launcher {discovery.launcher_name!r} has {reason} release "
+                "evidence; a licensed run requires a known release"
+            )
+            self._result.duration_seconds = time.monotonic() - start
+            return self._result
+
         try:
             self._execute_solver(exe)
         except (OSError, subprocess.TimeoutExpired) as exc:
             self._result.status = ANSYSRunStatus.FAILED
+            self._result.failure_kind = "invocation"
             self._result.error_message = f"MAPDL invocation failed: execution/evidence I/O: {exc}"
         finally:
             self._result.duration_seconds = time.monotonic() - start
@@ -232,6 +359,7 @@ class ANSYSRunner:
         except OSError as error:
             evidence_error = f"; partial evidence unavailable: {error}"
         self._result.status = ANSYSRunStatus.FAILED
+        self._result.failure_kind = "timeout"
         message = error_message or f"MAPDL timeout after {exc.timeout} seconds"
         self._result.error_message = message + evidence_error
 
@@ -251,48 +379,92 @@ class ANSYSRunner:
             raise
         # Publish a log only after it has been attributed and successfully read.
         self._result.log_file = fresh_log
+        stream_error = _classify_streams(self._result.stdout, self._result.stderr)
+        if stream_error is not None and (
+            error is None or _RANK[stream_error[0]] < _RANK.get(error[0], len(_RANK))
+        ):
+            # Licence, then solver-error text outranks a generic exit/log reason.
+            error = stream_error
         if error is None:
             self._result.status = ANSYSRunStatus.COMPLETED
         else:
             self._result.status = ANSYSRunStatus.FAILED
-            self._result.error_message = error
+            self._result.failure_kind, self._result.error_message = error
 
     def _detect_executable(self) -> Optional[Path]:
         """Prefer explicit config, environment, standard installations, then PATH."""
+        self._discovery = self._discover()
+        return None if self._discovery is None else self._discovery.path
+
+    def _discover(self) -> Optional[LauncherDiscovery]:
         configured = self._config.executable_path
         if configured is not None:
-            return Path(configured).resolve() if Path(configured).is_file() else None
+            if not Path(configured).is_file():
+                return None
+            return _describe(Path(configured).resolve(), "config")
         for env_var in ("ANSYS_MAPDL_PATH", "MAPDL_PATH", "ANSYS_EXECUTABLE"):
             val = os.environ.get(env_var)
             if val and Path(val).is_file():
-                return Path(val)
+                return _describe(Path(val), f"env:{env_var}")
         for std in _standard_paths():
-            return std
+            return _describe(std, "standard")
+        for versioned in _versioned_path_launchers():
+            return _describe(versioned, "path")
         for name in ("mapdl", "ansys", "MAPDL.exe", "ansys.exe"):
             found = shutil.which(name)
             if found:
-                return Path(found)
+                return _describe(Path(found), "path")
         return None
 
-    def _detect_error(self, return_code: int, out_file: Optional[Path]) -> Optional[str]:
+    def _detect_error(
+        self, return_code: int, out_file: Optional[Path]
+    ) -> Optional[tuple[str, str]]:
+        """Classify the exit code and fresh log; ``None`` only on positive evidence."""
         exit_error = (
-            f"MAPDL returned non-zero exit code {return_code}" if return_code else None
+            ("nonzero_exit", f"MAPDL returned non-zero exit code {return_code}")
+            if return_code else None
         )
         if out_file is None:
-            return exit_error or "No fresh MAPDL log was produced by this run"
+            return exit_error or (
+                "missing_log", "No fresh MAPDL log was produced by this run"
+            )
         # Bounded chunks also handle logs with exceptionally long lines. Carry
-        # overlap so an error marker split across reads is still detected.
-        overlap = max(map(len, _ERROR_MARKERS)) - 1
+        # overlap so a marker split across reads is still detected.
         tail = ""
         log_error = None
+        license_error = None
+        nonblank = False
+        last_total = None
         with out_file.open("r", encoding="utf-8", errors="replace") as stream:
             while chunk := stream.read(65536):
+                nonblank = nonblank or bool(chunk.strip())
                 text = tail + chunk
                 for marker in _ERROR_MARKERS:
                     if marker in text:
-                        log_error = f"MAPDL log reported: {marker}"
-                tail = text[-overlap:]
-        return exit_error or log_error
+                        log_error = ("solver_error", f"MAPDL log reported: {marker}")
+                license_error = license_error or _license_failure(text, "log")
+                totals = _ERROR_TOTAL.findall(text)
+                if totals:
+                    last_total = int(totals[-1])
+                tail = text[-_LOG_OVERLAP:]
+        if license_error:
+            return license_error
+        if exit_error or log_error:
+            return exit_error or log_error
+        if not nonblank:
+            return ("empty_log", "MAPDL log is empty; no completion evidence")
+        if last_total is None:
+            return (
+                "no_normal_termination",
+                "MAPDL log has no run-end message totals; normal termination "
+                "is not established",
+            )
+        if last_total:
+            return (
+                "solver_error",
+                f"MAPDL log reported {last_total} error messages at run end",
+            )
+        return None
 
     @staticmethod
     def _snapshot_result_files(output_dir: Path) -> dict[Path, tuple]:
@@ -321,6 +493,34 @@ class ANSYSRunner:
         ]
 
 
+def _license_failure(text: str, where: str) -> Optional[tuple[str, str]]:
+    for pattern in _LICENSE_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            excerpt = " ".join(match.group(0).split())[:120]
+            return ("license", f"MAPDL {where} reported a licence failure: {excerpt!r}")
+    return None
+
+
+def _bounded(text: str) -> str:
+    if len(text) <= 2 * _STREAM_SCAN_CHARS:
+        return text
+    return text[:_STREAM_SCAN_CHARS] + "\n" + text[-_STREAM_SCAN_CHARS:]
+
+
+def _classify_streams(stdout: str, stderr: str) -> Optional[tuple[str, str]]:
+    """Licence and error text on bounded stdout/stderr fails a run closed."""
+    for where, raw in (("stdout", stdout), ("stderr", stderr)):
+        text = _bounded(raw or "")
+        found = _license_failure(text, where)
+        if found:
+            return found
+        for marker in _ERROR_MARKERS:
+            if marker in text:
+                return ("solver_error", f"MAPDL {where} reported: {marker}")
+    return None
+
+
 def run_ansys(
     script_path: Path | str,
     output_dir: Path | str = "output",
@@ -328,6 +528,7 @@ def run_ansys(
     timeout_seconds: int = 7200,
     executable_path: Path | str | None = None,
     extra_args: Optional[list[str]] = None,
+    require_known_release: bool = False,
 ) -> ANSYSRunResult:
     """Run a prepared APDL script through MAPDL (module-level convenience)."""
     config = ANSYSRunConfig(
@@ -336,5 +537,6 @@ def run_ansys(
         timeout_seconds=timeout_seconds,
         dry_run=dry_run,
         extra_args=[] if extra_args is None else extra_args,
+        require_known_release=require_known_release,
     )
     return ANSYSRunner(config).run(script_path)
