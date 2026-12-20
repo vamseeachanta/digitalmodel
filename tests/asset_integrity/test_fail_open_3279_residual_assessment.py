@@ -179,9 +179,17 @@ def _repair_grid():
     return g
 
 
+# #5415 (PRO-121): with t_c from the wall outside the pit, a 1 in long pit at
+# 0.12 in gives RSF 0.68 (RE_RATE). A 0.25 in pitch keeps lambda <= 0.354, so
+# M_t = 1, RSF = 1 and the zero remaining life gives the REPAIR verdict these
+# repair-context tests need.
+_PIT_PITCH_IN = 0.25
+
+
 @pytest.mark.parametrize("context", [None, {}, {"pressure_psi": 500}])
 def test_a32_incomplete_repair_context_is_not_evaluated(context):
-    result = assess_component(_pipe(), _repair_grid(), repair_context=context)
+    result = assess_component(_pipe(), _repair_grid(), repair_context=context,
+                              row_spacing_in=_PIT_PITCH_IN)
     assert result.verdict == "REPAIR"
     rec = result.to_dict()["repair_recommendation"]
     # Was candidate classes C/D with a 10-yr re-inspection interval.
@@ -202,7 +210,8 @@ def test_a32_complete_repair_context_is_screened():
         "pressure_psi": 500.0, "temperature_f": 120.0, "repair_life_yr": 20.0,
         "axial_load": False,
     }
-    rec = assess_component(_pipe(), _repair_grid(), repair_context=context).repair_recommendation
+    rec = assess_component(_pipe(), _repair_grid(), repair_context=context,
+                           row_spacing_in=_PIT_PITCH_IN).repair_recommendation
     assert "status" not in rec
     assert rec["candidate_classes"] == ["C", "D"]
     assert rec["reinspection_interval_yr"] == 10.0

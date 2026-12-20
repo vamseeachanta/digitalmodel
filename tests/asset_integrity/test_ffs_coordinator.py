@@ -120,9 +120,12 @@ def test_to_dict_is_json_friendly():
 
 
 def test_repair_context_adds_recommendation_only_for_repair_verdict():
+    # 0.25 in pitch: lambda <= 0.354 and RSF = 1 on either t_c basis, so the
+    # zero remaining life gives REPAIR (#5415, PRO-121; at 1 in pitch: RE_RATE).
     res = assess_component(
         _pipe(),
         _repair_grid(),
+        row_spacing_in=0.25,
         repair_context={
             "active_leak": True,
             "through_wall_now": True,
