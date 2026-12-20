@@ -35,6 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -187,7 +188,7 @@ class WireRopeDatabaseClient(BaseAPIClient):
             'description': props['description'],
 
             # Mechanical properties
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL (#5414)
             'elongation_at_50_mbl': elongation_50,  # %
             'modulus_of_elasticity': modulus_gpa,  # GPa
 
@@ -302,7 +303,7 @@ class WireRopeDatabaseClient(BaseAPIClient):
 
         suitable_ropes = []
         for rope in candidates:
-            if rope['minimum_breaking_load'] >= required_mbl:
+            if within_limit(required_mbl, rope['minimum_breaking_load']):
                 suitable_ropes.append(rope.copy())
 
         suitable_ropes.sort(key=lambda r: r['diameter'])

@@ -38,6 +38,7 @@ from typing import Dict, Any, List, Optional
 import numpy as np
 
 from digitalmodel.materials import legacy_pipe_db_grades_mpa
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -253,8 +254,8 @@ class PipeSpecificationClient:
             'section_modulus_m3': z,
 
             # Pressure ratings
-            'burst_pressure_mpa': round(burst_pressure, 1),
-            'collapse_pressure_mpa': round(collapse_pressure, 1),
+            'burst_pressure_mpa': float(burst_pressure),  # full value: compared with the required pressure (#5414)
+            'collapse_pressure_mpa': float(collapse_pressure),
         }
 
     def _build_indexes(self):
@@ -339,7 +340,7 @@ class PipeSpecificationClient:
         # Filter by burst pressure
         suitable_pipes = [
             p for p in all_pipes
-            if p['burst_pressure_mpa'] >= required_pressure
+            if within_limit(required_pressure, p['burst_pressure_mpa'])
         ]
 
         # Sort by wall thickness (thinnest first for optimization)

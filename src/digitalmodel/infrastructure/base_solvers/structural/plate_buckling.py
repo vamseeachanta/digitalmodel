@@ -297,11 +297,14 @@ class PlateBuckling:
             ** (1 / plate_properties["c"])
         )
 
+        # Full values: each ratio chooses a resistance formula at 1.0 and enters it, so a
+        # ratio rounded to 0.01 chose the branch and the resistance of a rounded plate
+        # (#5414). The usage factors are rounded for the report as before.
         reduced_slender_ratio = {
-            "reduced_ratio_longtudinal_direction": round(longtudinal_direction, 2),
-            "reduced_ratio_transverse_direction": round(transverse_direction, 2),
-            "reduced_ratio_shear_direction": round(shear_direction, 2),
-            "equivalent_slenderness_ratio": round(equivalent_ratio, 4),
+            "reduced_ratio_longtudinal_direction": float(longtudinal_direction),
+            "reduced_ratio_transverse_direction": float(transverse_direction),
+            "reduced_ratio_shear_direction": float(shear_direction),
+            "equivalent_slenderness_ratio": float(equivalent_ratio),
         }
         return reduced_slender_ratio
 
@@ -548,11 +551,12 @@ class PlateBuckling:
             ** (1 / plate_properties["c"])
         )
 
+        # Full values for the same reason as reduced_slenders_ratio (#5414).
         reduced_ratio = {
-            "ratio_longtudinal_direction": round(longtudinal_direction, 2),
-            "ratio_transverse_direction": round(transverse_direction, 2),
-            "ratio_shear_direction": round(shear_direction, 2),
-            "ratio_equivalent_direction": round(equivalent_direction, 2),
+            "ratio_longtudinal_direction": float(longtudinal_direction),
+            "ratio_transverse_direction": float(transverse_direction),
+            "ratio_shear_direction": float(shear_direction),
+            "ratio_equivalent_direction": float(equivalent_direction),
         }
         return reduced_ratio
 
