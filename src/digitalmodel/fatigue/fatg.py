@@ -62,6 +62,7 @@ import math
 from dataclasses import dataclass, field
 from numbers import Real
 from typing import Optional, Sequence
+from digitalmodel.common.inputs import require_inputs
 
 __all__ = [
     "SECONDS_PER_YEAR",
@@ -199,6 +200,7 @@ def fatg_heading_cycles(
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
+    require_inputs(seconds_per_year=(seconds_per_year, 'positive'))  # #5364
     if not math.isfinite(tz) or tz <= 0.0:
         raise ValueError(f"tz must be finite and positive; got {tz!r}")
     occurrence = validate_occurrence(occurrence)
@@ -231,6 +233,7 @@ def fatg_sea_state_damage(
     stress ``block_factor * direction_factor * sigma_s`` and the heading's
     per-block cycle count against ``N = 10**(log10_a - slope*log10(S))``.
     """
+    require_inputs(seconds_per_year=(seconds_per_year, 'positive'))  # #5364
     _validate_sn_parameters(log10_a, slope)
     if significant_stress_range <= 0.0:
         raise ValueError("significant_stress_range must be positive")

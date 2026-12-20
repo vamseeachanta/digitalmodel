@@ -30,6 +30,7 @@ from digitalmodel.structural.structural_analysis.models import (
 )
 from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.inputs import require_inputs
 
 
 STANDARD = "DNV-RP-C201"
@@ -92,6 +93,12 @@ REFERENCE_LOAD = (150.0, 0.0, 0.0)
 
 def slenderness_beta(width: float, thickness: float, fy: float, E: float) -> float:
     """Plate slenderness beta = (b/t) * sqrt(fy/E)."""
+    require_inputs(  # #5364
+        width=(width, 'positive'),
+        thickness=(thickness, 'positive'),
+        fy=(fy, 'positive'),
+        E=(E, 'positive'),
+    )
     return (width / thickness) * math.sqrt(fy / E)
 
 

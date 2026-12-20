@@ -63,6 +63,7 @@ from digitalmodel.common.limits import within_limit
 
 from .monopile import G, STEEL_RHO, SupportInputs, api_min_wall_mm, first_frequency_hz, first_mode
 from .waves import RHO_SEAWATER, design_wave, kinematics, wave_number
+from digitalmodel.common import validate as _v
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -264,6 +265,10 @@ class UnitWaveLoads:
 
 def strength_wall_m(diameter_m: float, moment_knm: float, axial_kn: float, stress_mpa: float) -> float:
     """Thin-wall thickness for bending plus axial load: (4 M / (pi D^2) + N / (pi D)) / stress."""
+    _v.positive("diameter_m", diameter_m)
+    _v.finite("moment_knm", moment_knm)
+    _v.finite("axial_kn", axial_kn)
+    _v.positive("stress_mpa", stress_mpa)
     return (4.0 * moment_knm / (math.pi * diameter_m**2) + axial_kn / (math.pi * diameter_m)) / (stress_mpa * 1000.0)
 
 
@@ -271,6 +276,7 @@ def strength_wall_m(diameter_m: float, moment_knm: float, axial_kn: float, stres
 
 def maccamy_fuchs_cm(ka) -> np.ndarray:
     """Inertia coefficient 4 / (pi (ka)^2 |H1'(ka)|) of a large cylinder; 2 for small ka."""
+    _v.non_negative_values("ka", ka)
     ka = np.asarray(ka, dtype=float)
     return 4.0 / (np.pi * ka**2 * np.abs(h1vp(1, ka)))
 
@@ -435,6 +441,10 @@ class Can:
 
 def can_layout(water_depth_m: float, embedment_m: float, interface_m: float, can_length_m: float) -> list[Can]:
     """Cans of ``can_length_m`` measured up and down from the mudline, toe first."""
+    _v.positive("water_depth_m", water_depth_m)
+    _v.non_negative("embedment_m", embedment_m)
+    _v.non_negative("interface_m", interface_m)
+    _v.positive("can_length_m", can_length_m)
     up = np.append(np.arange(-water_depth_m, interface_m - 1e-9, can_length_m), interface_m)
     down = np.append(np.arange(-water_depth_m, -water_depth_m - embedment_m + 1e-9, -can_length_m),
                      -water_depth_m - embedment_m)
