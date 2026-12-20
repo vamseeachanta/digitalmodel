@@ -102,3 +102,36 @@ def test_aqwa_vicinay_51mm_follows_the_orq_formula():
         if row["series"].startswith("vicinay"):
             d = float(row["diameter_mm"])
             assert float(row["mbl_kN"]) == pytest.approx(0.0211 * d ** 2 * (44 - 0.08 * d), abs=0.5), row
+
+
+def test_catenary_selection_takes_a_chain_a_catalogue_connector_can_serve():
+    from digitalmodel.data_systems.data_procurement.mooring import MooringClient
+
+    client = MooringClient()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        line = client.design_mooring_line(3100, 200, soil_type="sand", safety_factor=2.0)
+    chain = line["segments"][0]["component"]
+    connector = line["connectors"][0]
+    # The smallest chain by MBL (R5 73 mm) needs WLL above the 3200 kN catalogue
+    # maximum; the selection moves on to a chain a connector can serve.
+    assert connector["working_load_limit"] >= chain["minimum_breaking_load"] / 2
+    assert chain["minimum_breaking_load"] / 2.0 >= 3100
+
+
+def test_validator_reports_a_strength_that_is_not_established():
+    from digitalmodel.data_systems.data_procurement.mooring import MooringClient
+
+    client = MooringClient()
+    r6 = ChainDatabaseClient().get_chain("R6", 76)
+    assert r6["minimum_breaking_load"] is None
+    line = {
+        "mooring_type": "catenary",
+        "water_depth": 100.0,
+        "total_length": 150.0,
+        "design_load": 1000.0,
+        "segments": [{"type": "chain", "component": r6, "length": 100, "name": "Upper Chain"}],
+    }
+    result = client.validate_design(line, safety_factor=1.67)
+    assert result["valid"] is False
+    assert any("not established" in issue for issue in result["issues"])
