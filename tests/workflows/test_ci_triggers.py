@@ -22,8 +22,8 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # the "Domain test aggregate" check.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
-# Main-push workflows whose newer push cancels the older one; manual and scheduled runs never cancel.
-PUSH_CANCELLING = (
+# Every push has its own diff. Each must finish even when another arrives.
+PUSH_ISOLATED = (
     "quality-gates-by-domain.yml",
     "parametric-atlas-drift.yml",
     "docs.yml",
@@ -537,7 +537,7 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_manual_runs_are_never_cancelled(filename: str) -> None:
     """Manual runs keep separate groups identified by run ID."""
     first = concurrency_result(filename, "workflow_dispatch", 101)
@@ -546,16 +546,16 @@ def test_manual_runs_are_never_cancelled(filename: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
-def test_newer_push_cancels_older_push_on_same_ref(filename: str) -> None:
-    """A push run is superseded by a later push to the same branch."""
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
+def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
+    """Neither running nor pending checks share a group across merges."""
     first = concurrency_result(filename, "push", 101)
     second = concurrency_result(filename, "push", 102)
-    assert first == second
-    assert first == (f"{load_workflow(filename)['name']}-push-refs/heads/main", True)
+    assert first == (f"{load_workflow(filename)['name']}-run-101", False)
+    assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
     first = concurrency_result(filename, "schedule", 101)
@@ -1039,11 +1039,11 @@ def test_manifest_history_requirement_matches_domain_mapping() -> None:
 @pytest.mark.parametrize("event,ref,number,expected", (
     ("pull_request", "refs/pull/1/merge", "1", "Repository Structure-1"),
     ("pull_request", "refs/pull/2/merge", "2", "Repository Structure-2"),
-    ("push", "refs/heads/main", None, "Repository Structure-refs/heads/main"),
-    ("push", "refs/heads/topic", None, "Repository Structure-refs/heads/topic"),
-    ("push", "refs/heads/1", None, "Repository Structure-refs/heads/1"),
+    ("push", "refs/heads/main", None, "Repository Structure-run-{run_id}"),
+    ("push", "refs/heads/topic", None, "Repository Structure-run-{run_id}"),
+    ("push", "refs/heads/1", None, "Repository Structure-run-{run_id}"),
     ("workflow_dispatch", "refs/heads/main", None,
-     "Repository Structure-refs/heads/main"),
+     "Repository Structure-run-{run_id}"),
 ))
 def test_repo_structure_cancels_superseded_runs(
     event: str, ref: str, number: str | None, expected: str, run_id: str,
@@ -1055,13 +1055,7 @@ def test_repo_structure_cancels_superseded_runs(
     https://docs.github.com/en/actions/reference/workflow-syntax-for-github-actions#concurrency
     https://docs.github.com/en/actions/reference/evaluate-expressions-in-workflows-and-actions#operators
 
-    Hand substitution: prefix the workflow name and a hyphen to the PR number
-    when present, otherwise to the full ref. Thus PRs 1 and 2 give suffixes
-    '1' and '2'; pushes give 'refs/heads/main', 'refs/heads/topic' and
-    'refs/heads/1'. A manual main run shares the main push group. Synthetic
-    run IDs 101 and 102 never enter the result, so updates supersede work
-    only in the same workflow/ref group. The branch named '1' remains distinct
-    from PR 1. This read-only check allows cancellation for every trigger.
+    PR numbers group updates. Run IDs isolate pushes and manual runs.
     """
     workflow = load_workflow("repo-structure.yml")
     concurrency = workflow["concurrency"]
@@ -1077,8 +1071,9 @@ def test_repo_structure_cancels_superseded_runs(
         lambda match: str(evaluate_expression(match[1], context)),
         concurrency["group"],
     )
-    assert group == expected
-    assert concurrency["cancel-in-progress"] is True
+    assert group == expected.format(run_id=run_id)
+    cancel = concurrency["cancel-in-progress"]
+    assert evaluate_expression(cancel[3:-2], context) is (event == "pull_request")
 
 
 def test_lockfile_change_runs_every_shard() -> None:
@@ -1118,7 +1113,7 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     assert set(triggers) == {"schedule", "workflow_dispatch"}
 
 
-@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+@pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_every_job_has_a_timeout(filename: str) -> None:
     """A stuck job must free its runner."""
     for job_id, job in load_workflow(filename)["jobs"].items():

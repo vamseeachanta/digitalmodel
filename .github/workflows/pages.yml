@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Serialize publications, keeping pending deployments in order.
+  queue: max
 
 env:
   UV_PYTHON: "3.12"
