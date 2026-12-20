@@ -13,8 +13,6 @@ import re
 import tomllib
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[3]
 PKG = ROOT / "src/digitalmodel"
 README = PKG / "solvers/orcaflex/README.md"
@@ -46,7 +44,7 @@ def test_readme_names_registered_spec_to_model_script():
 def test_readme_table_paths_exist():
     section = _selection_section()
     rows = [line for line in section.splitlines() if line.startswith("| ") and "`" in line]
-    paths = [re.findall(r"`([^`]+)`", row)[0] for row in rows]
+    paths = [re.findall(r"`([^`]+)`", row.split("|")[2])[0] for row in rows]
     assert len(paths) >= 8
     for path in paths:
         local = PKG / "solvers/orcaflex" / path
@@ -74,16 +72,13 @@ def test_readme_local_links_resolve():
         assert (README.parent / target).exists(), target
 
 
-def _doc_files():
-    for root in DOC_ROOTS:
-        yield from sorted(p for p in root.rglob("*") if p.suffix in {".md", ".py"})
-
-
-@pytest.mark.parametrize("path", list(_doc_files()), ids=lambda p: p.relative_to(ROOT).as_posix())
-def test_orcaflex_docs_avoid_deprecated_generator_imports(path):
+def test_orcaflex_docs_avoid_deprecated_generator_imports():
     hits = [
-        f"{n}: {line.strip()}"
-        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        f"{path.relative_to(ROOT).as_posix()}:{n}: {line.strip()}"
+        for root in DOC_ROOTS
+        for path in sorted(root.rglob("*"))
+        if path.suffix in {".md", ".py"}
+        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)
         if DEPRECATED.search(line)
     ]
-    assert not hits, hits
+    assert not hits, "\n".join(hits)

@@ -42,7 +42,7 @@ uv pip install -e .
 ### Step 1: List Available Components (30 seconds)
 
 ```python
-from digitalmodel.orcaflex.model_generator import OrcaFlexModelGenerator
+from digitalmodel.solvers.orcaflex.model_generator import OrcaFlexModelGenerator
 
 generator = OrcaFlexModelGenerator()
 
@@ -220,8 +220,8 @@ print("Generated 10 parametric models!")
 Complete workflow from generation to results:
 
 ```python
-from digitalmodel.orcaflex.model_generator import generate_model
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.model_generator import generate_model
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 from digitalmodel.orcaflex.universal import UniversalOrcaFlexRunner
 
 # 1. Generate model from template

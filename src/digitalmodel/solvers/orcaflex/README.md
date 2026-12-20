@@ -33,7 +33,7 @@ The OrcaFlex module provides comprehensive Python integration with OrcaFlex for 
 - **Automation**: Scripts know exactly where to find files
 - **Version Control**: .dat/original tracked, .sim files can be gitignored
 
-See [ORCAFLEX_FOLDER_STANDARD.md](../../../specs/modules/orcaflex/mooring-tension-iteration/ORCAFLEX_FOLDER_STANDARD.md) for complete details.
+The tree above is the complete statement of the folder standard.
 
 ## Which generator to use
 
