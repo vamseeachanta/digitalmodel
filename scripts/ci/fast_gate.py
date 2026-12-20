@@ -35,6 +35,13 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               name the manifest's folder (a report that pins source digests);
             * a changed atlas, or a file an atlas fingerprint hashes, adds the
               tests that fail on a stale atlas (``ATLAS_TESTS``), however slow;
+            * a changed file that a registered workflow reads when it runs
+              (``scripts/ci/workflow_sources.json``, recorded by
+              ``scripts/ci/workflow_sources.py generate``) adds that workflow's
+              reference test node, and a file an atlas's evaluation reads adds
+              that atlas's status check node. The nodes run in parallel over
+              the pytest-xdist workers. Above ``WORKFLOW_MAX`` workflows a fixed
+              sample of ``WORKFLOW_MAX`` runs, and the selection says so;
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
@@ -105,6 +112,50 @@ ATLAS_TESTS = (
     "tests/parametric/test_atlas_provenance_entries.py",
     "tests/workflows/test_durable_workflows.py",
 )
+
+
+# Registered workflows and atlases: the source files each reads when it runs, recorded
+# by running it (scripts/ci/workflow_sources.py). #5441 and #5446 changed results that
+# three workflows pin, outside the workflow folder, and the gate ran none of them (#5451).
+WORKFLOW_SOURCES = "scripts/ci/workflow_sources.json"
+WORKFLOW_TEST = "tests/workflows/test_durable_workflows.py::test_workflow_registry"
+ATLAS_STATUS_TEST = "tests/parametric/test_atlas_status.py::test_atlas_matches_its_sources"
+# About 1 s each over 4 workers keeps the gate inside its limit. Above this many
+# affected workflows, the same fixed sample runs every time (sorted by sha256 of the id).
+WORKFLOW_MAX = 24
+
+
+def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_MAX) -> dict:
+    """Reference test nodes of the workflows and atlases whose recorded sources changed.
+
+    Returns ``nodes`` (pytest node ids), ``reasons`` (per changed path) and
+    ``sampled`` (None, or the affected and run counts when above ``limit``)."""
+    import hashlib
+
+    path = root / WORKFLOW_SOURCES
+    if not path.is_file():
+        return {"nodes": [], "reasons": {}, "sampled": None}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    workflows: set[str] = set()
+    atlases: set[str] = set()
+    reasons: dict[str, str] = {}
+    for raw in changed:
+        changed_path = detector.normalize_root(raw)
+        hit_w = sorted(wid for wid, files in record.get("workflows", {}).items() if changed_path in files)
+        hit_a = sorted(wid for wid, files in record.get("atlases", {}).items() if changed_path in files)
+        if hit_w or hit_a:
+            workflows.update(hit_w)
+            atlases.update(hit_a)
+            reasons[changed_path] = (f"read by {len(hit_w)} registered workflows and "
+                                     f"{len(hit_a)} atlases when they run")
+    sampled = None
+    run = sorted(workflows)
+    if len(run) > limit:
+        run = sorted(sorted(run, key=lambda wid: hashlib.sha256(wid.encode()).hexdigest())[:limit])
+        sampled = {"affected": len(workflows), "run": limit}
+    nodes = [f"{WORKFLOW_TEST}[{wid}]" for wid in run]
+    nodes += [f"{ATLAS_STATUS_TEST}[{wid}]" for wid in sorted(atlases)]
+    return {"nodes": nodes, "reasons": reasons, "sampled": sampled}
 
 
 def load_owners(text: str) -> dict:
@@ -193,13 +244,14 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
 def needs(selected: set[str], owners: dict) -> dict:
     """The selection with the shards it touches and what those shards install."""
     shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
-    involved = sorted(name for name, tests in shards.items() if tests & selected)
+    files = {path.partition("::")[0] for path in selected}  # a node id counts as its file
+    involved = sorted(name for name, tests in shards.items() if tests & files)
     extras = sorted({extra for name in involved for extra in owners["shards"][name].get("extras", [])})
     return {
         "selected": sorted(selected),
         "shards": involved,
         "extras": extras,
-        "node": bool(NODE_TESTS & selected),
+        "node": bool(NODE_TESTS & files),
         "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
         "browser": any(path.startswith(BROWSER_TESTS) for path in selected),
     }
@@ -219,10 +271,13 @@ def run_groups(selected: list[str], owners: dict, serial: list[str],
                 extras_of[path] = extras
     groups: dict[tuple, list[str]] = {}
     for path in sorted(selected):
-        extras = extras_of.get(path, ("test",))
-        groups.setdefault((len(extras), extras, path in serial, path in whole), []).append(path)
-    return [{"extras": list(extras), "serial": alone, "tests": tests, **({"whole": True} if entire else {})}
-            for (_, extras, alone, entire), tests in sorted(groups.items())]
+        # A node id (file::test[param]) runs in a group of nodes, spread test by test.
+        file, node = path.partition("::")[0], "::" in path
+        extras = extras_of.get(file, ("test",))
+        groups.setdefault((len(extras), extras, path in serial, path in whole, node), []).append(path)
+    return [{"extras": list(extras), "serial": alone, "tests": tests,
+             **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
+            for (_, extras, alone, entire, node), tests in sorted(groups.items())]
 
 
 def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
@@ -394,6 +449,13 @@ def command_select(args: argparse.Namespace) -> int:
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                        if path in result["reasons"] else reason)
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
+        runs = recorded_runs(changed)
+        nodes = [node for node in runs["nodes"] if node.partition("::")[0] not in result["selected"]]
+        for path, reason in runs["reasons"].items():
+            result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
+                                       if path in result["reasons"] else reason)
+        result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
+                  "workflow_nodes": nodes, "workflow_sample": runs["sampled"]}
     # A data file no code names can still be pinned by a manifest a test reads.
     skip = bool(args.pr and not named and skip_tests(changed))
     if skip:
@@ -423,6 +485,13 @@ def command_select(args: argparse.Namespace) -> int:
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
     for path, reason in sorted(result["reasons"].items()):
         print(f"  {path}: {reason}")
+    if result.get("workflow_nodes"):
+        print(f"{len(result['workflow_nodes'])} workflow reference and atlas status nodes "
+              f"from {WORKFLOW_SOURCES}")
+    if result.get("workflow_sample"):
+        sample = result["workflow_sample"]
+        print(f"{sample['affected']} registered workflows read a changed file; a fixed sample of "
+              f"{sample['run']} runs here and the nightly full run covers the rest")
     if result.get("deferred_slow"):
         print(f"{len(result['deferred_slow'])} slow unchanged test files left to the nightly run")
     if not current:
@@ -463,10 +532,15 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
     command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
-    if markers and not group.get("whole"):
-        command += ["-m", markers]
+    if markers and not group.get("whole") and not group.get("nodes"):
+        command += ["-m", markers]  # a node named for its sources runs even when marked slow
     if timeout:
         command += [f"--timeout={timeout}"]
+    if group.get("nodes"):
+        # Workflow and atlas nodes share two files; spread them test by test.
+        if workers and len(group["tests"]) > 1:
+            command += ["-n", workers, "--dist", "load"]
+        return command
     # Worker start-up (a few seconds) costs more than it saves on a small selection.
     if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
         # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
