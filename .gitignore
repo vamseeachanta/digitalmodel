@@ -307,6 +307,15 @@ docs/reports/*
 !/docs/reports/modules/passing_ship/results.json
 !/docs/reports/modules/passing_ship/manifest.json
 
+# Retain the deterministic river-currents module report deliverables (#3328).
+!/docs/reports/modules/river_currents/
+/docs/reports/modules/river_currents/*
+!/docs/reports/modules/river_currents/README.md
+!/docs/reports/modules/river_currents/index.html
+!/docs/reports/modules/river_currents/changes.json
+!/docs/reports/modules/river_currents/results.json
+!/docs/reports/modules/river_currents/manifest.json
+
 # Fender design generic method report: report, workbook, results and charts.
 !/docs/reports/modules/fender_design/
 /docs/reports/modules/fender_design/*
@@ -725,6 +734,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_well_tubulars_module_report.py
 !/scripts/reports/build_bemrosetta_module_report.py
 !/scripts/reports/build_passing_ship_module_report.py
+!/scripts/reports/build_river_currents_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
