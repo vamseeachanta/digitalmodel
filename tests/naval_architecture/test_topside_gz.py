@@ -161,3 +161,37 @@ def test_study_yaml_reproduces_both_sets():
     assert all(len(c["gz_m"]) == 91 for c in result["equal_kg"])
     flat = next(c for c in result["adjusted_kg"] if c["topside_deg"] == 0)
     assert flat["kg_m"] == pytest.approx(8.0)
+
+
+def _run_script(config, tmp_path):
+    import importlib.util
+
+    script = STUDY.with_suffix(".py")
+    spec = importlib.util.spec_from_file_location("topside_study_script", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    study = tmp_path / "study.yml"
+    study.write_text(yaml.safe_dump(config), encoding="utf-8")
+    module.main(study, tmp_path / "out")
+    return (tmp_path / "out" / "topside-study-tables.md").read_text(encoding="utf-8")
+
+
+def test_script_runs_without_topside_weight(tmp_path):
+    config = yaml.safe_load(STUDY.read_text(encoding="utf-8"))
+    config.pop("topside_weight")
+    config["topside_deg"] = [0]
+    text = _run_script(config, tmp_path)
+    assert "### Equal KG" in text and "adjusted" not in text
+    assert (tmp_path / "out" / "topside-gz-family.png").is_file()
+
+
+def test_script_table_when_gz_at_30_is_below_the_criterion(tmp_path):
+    # At KG 8.6 m the -10 deg case has GZ below 0.2 m at 30 deg, so the
+    # criterion is named after a later angle; the table reads the curve.
+    config = yaml.safe_load(STUDY.read_text(encoding="utf-8"))
+    config.pop("topside_weight")
+    config.update(kg_m=8.6, topside_deg=[-10])
+    text = _run_script(config, tmp_path)
+    case = topside_case(_hull(), -10.0, 8.6, range(0, 91))
+    assert case["gz_m"][30] < 0.2
+    assert f"| {case['gz_m'][30]:.3f} |" in text
