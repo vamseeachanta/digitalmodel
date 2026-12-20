@@ -122,8 +122,13 @@ class TestBuildSection:
 class TestLoadDiffraction:
     """Tests for _load_diffraction import and error handling."""
 
-    def test_raises_import_error_without_orcfxapi(self, builder):
+    def test_raises_import_error_without_orcfxapi(self, builder, monkeypatch):
         """Without OrcFxAPI installed, _load_diffraction should raise ImportError."""
+        # The solver package binds OrcFxAPI to None when it is absent; force that
+        # state so a licensed host does not open a Diffraction here (#5278).
+        import digitalmodel.hydrodynamics.diffraction.solver as solver
+
+        monkeypatch.setattr(solver, "OrcFxAPI", None)
         with pytest.raises(ImportError, match="OrcFxAPI"):
             builder._load_diffraction()
 
