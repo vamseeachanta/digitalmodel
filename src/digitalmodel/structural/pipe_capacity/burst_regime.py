@@ -1,0 +1,104 @@
+"""Burst pressure and required wall in the regime of the wall itself (#5376, #5381).
+
+The thin- or thick-wall burst formula is chosen by the D/t of the wall being
+assessed or solved for, never by the configured design wall. The required wall
+put back into the burst pressure returns at least the design pressure, and
+returns it exactly unless the answer sits on the capacity jump at the
+transition ratio.
+
+Used by ``asset_integrity/custom/PipeCapacity.py`` and by both
+``structural/pipe_capacity`` copies, so that one calculation serves all three.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Callable
+
+
+def required_wall_in_its_regime(
+    od: float,
+    transition: float,
+    thin_wall: float,
+    thick_wall: float,
+    is_thin: Callable[[float], bool],
+) -> float:
+    """Smallest wall whose own regime's formula meets the design pressure.
+
+    ``thin_wall`` and ``thick_wall`` solve the thin- and thick-wall burst
+    formulas for the design pressure. ``is_thin(t)`` is the regime test that
+    the burst pressure applies to a wall ``t``. Capacity rises with the wall
+    in each regime, and the thin regime holds the thinner walls, so a
+    thin-wall answer inside the thin regime is the minimum. Otherwise the
+    answer lies in the thick regime: the thick-wall solution, or the first
+    wall of the thick regime (D/t at the transition ratio) when that solution
+    falls inside the thin regime. The capacity there is above the design
+    pressure. With no net internal pressure, burst needs no wall: 0.
+    """
+    if thin_wall <= 0 and thick_wall <= 0:
+        return 0.0
+    for name, wall in (("thin-wall", thin_wall), ("thick-wall", thick_wall)):
+        if not math.isfinite(wall) or not 0 < wall < od / 2:
+            raise ValueError(
+                f"{name} required wall must be finite, positive and below OD/2 "
+                f"({od / 2}), got {wall!r}"
+            )
+    if is_thin(thin_wall):
+        return thin_wall
+    wall = max(thick_wall, od / transition)
+    while is_thin(wall):  # floating-point steps over the boundary
+        wall = math.nextafter(wall, math.inf)
+    return wall
+
+
+def rp1111_burst_pressure(
+    od: float, strength: float, transition: float, thickness: float
+) -> float:
+    """API RP 1111 burst of wall ``thickness``; ``strength`` = f_d (SMYS + SMUS).
+
+    Thick-wall form 0.45 f_d (SMYS + SMUS) ln(D / (D - 2t)) for D/t <= the
+    transition ratio, thin-wall form 0.90 f_d (SMYS + SMUS) t / (D - t) above.
+    """
+    if od / thickness <= transition:
+        return 0.45 * strength * math.log(od / (od - 2 * thickness))
+    return 0.90 * strength * (thickness / (od - thickness))
+
+
+def rp1111_required_wall(
+    od: float, strength: float, transition: float, net_pressure: float
+) -> float:
+    """Smallest wall whose API RP 1111 burst pressure meets ``net_pressure``."""
+    thick_wall = 0.5 * (od - od / math.exp(net_pressure / 0.45 / strength))
+    ratio = net_pressure / 0.90 / strength
+    thin_wall = ratio * od / (1 + ratio)
+    return required_wall_in_its_regime(
+        od, transition, thin_wall, thick_wall, lambda wall: od / wall > transition
+    )
+
+
+def barlow_burst_pressure(
+    od: float,
+    stress_hoop: float,
+    transition: float,
+    thickness: float,
+    external_pressure: float,
+) -> float:
+    """Modified Barlow burst of wall ``thickness``, external pressure added back.
+
+    Thin-wall form 2 t S / D for D/t >= the transition ratio, thick-wall form
+    2 t S / (D - t) below it.
+    """
+    if od / thickness >= transition:
+        return 2 * thickness * stress_hoop / od + external_pressure
+    return 2 * thickness * stress_hoop / (od - thickness) + external_pressure
+
+
+def barlow_required_wall(
+    od: float, stress_hoop: float, transition: float, net_pressure: float
+) -> float:
+    """Smallest wall whose modified Barlow burst pressure meets the design pressure."""
+    thin_wall = net_pressure * od / (2 * stress_hoop)
+    thick_wall = net_pressure * od / (2 * stress_hoop + net_pressure)
+    return required_wall_in_its_regime(
+        od, transition, thin_wall, thick_wall, lambda wall: od / wall >= transition
+    )

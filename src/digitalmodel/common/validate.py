@@ -245,3 +245,17 @@ def quantity(name: str, value: object, unit: str) -> float:
             raise ValueError(f"{name} must be finite, got {_describe(converted)}")
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
     return number
+
+
+def non_negative_values(name: str, values: object) -> np.ndarray:
+    """Return a float array whose entries are all finite and at least zero."""
+    try:
+        numbers = np.asarray(values, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be finite and non-negative numbers") from exc
+    bad = ~(np.isfinite(numbers) & (numbers >= 0.0))
+    if bad.any():
+        raise ValueError(
+            f"{name} must be finite and non-negative, got {numbers[bad].flat[0]!r}"
+        )
+    return numbers

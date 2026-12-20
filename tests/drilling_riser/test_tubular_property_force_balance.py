@@ -170,7 +170,7 @@ def test_existing_measured_conversion_discrepancy_magnitudes():
     assert result["MassPerUnitLength"] / exact_mass == pytest.approx(
         0.4536 / Q_(1, "lb").to("kg").magnitude, rel=1e-12, abs=1e-12
     )
-    expected_ratio = 6.894745 / Q_(1, "psi").to("kPa").magnitude
+    expected_ratio = 1.0
     for field, geometric_field in [("EA", "A"), ("EI", "I"), ("GJ", "J")]:
         modulus = result["E"] if field != "GJ" else result["E"] / 2.4
         assert result[field] / (modulus * result[geometric_field]) == pytest.approx(
@@ -187,7 +187,6 @@ def test_measured_mass_against_exact_boundary():
 
 
 @pytest.mark.parametrize("field, geometric_field", [("EA", "A"), ("EI", "I"), ("GJ", "J")])
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Existing component stiffness factor differs from its converted E")
 def test_measured_stiffness_consistent_with_its_modulus(field, geometric_field):
     result = measured_component()
     modulus = result["E"] if field != "GJ" else result["E"] / 2.4

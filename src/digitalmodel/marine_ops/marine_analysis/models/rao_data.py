@@ -11,6 +11,17 @@ import numpy as np
 from datetime import datetime
 
 
+def rao_period_to_frequency(period_s: float) -> float:
+    """Circular frequency 2 pi / T in rad/s for an RAO table row.
+
+    An infinite period is the zero-frequency limit. A zero, negative or NaN
+    period raises ValueError; it is not read as the 0 rad/s row.
+    """
+    if not period_s > 0:
+        raise ValueError(f"RAO period must be positive, got {period_s!r}")
+    return float(2 * np.pi / period_s)
+
+
 class RAOType(Enum):
     """RAO types supported by the unified reader."""
     DISPLACEMENT = "displacement"

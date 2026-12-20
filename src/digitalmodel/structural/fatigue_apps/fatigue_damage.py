@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional, Union
 import logging
 from datetime import datetime
+
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 import yaml
 import json
 
@@ -204,6 +206,8 @@ class FatigueDamageCalculator:
         """
         if len(stress_ranges) == 0:
             return 0.0
+        non_negative_values("stress_ranges", stress_ranges)
+        non_negative_values("cycle_counts", cycle_counts)
         
         total_damage = 0.0
         
@@ -231,6 +235,9 @@ class FatigueDamageCalculator:
         Returns:
             Annual damage value
         """
+        non_negative("damage", damage)
+        positive("duration_seconds", duration_seconds)
+        non_negative("occurrence_percentage", occurrence_percentage)
         # Scale to annual basis
         repetitions_per_year = self.seconds_per_year / duration_seconds
         annual_damage = damage * repetitions_per_year
@@ -250,7 +257,7 @@ class FatigueDamageCalculator:
         Returns:
             Fatigue life in years
         """
-        if annual_damage <= 0:
+        if non_negative("annual_damage", annual_damage) == 0:
             return float('inf')
         
         # Apply safety factor

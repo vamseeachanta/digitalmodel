@@ -256,6 +256,10 @@ MATERIAL_LIBRARY: Dict[str, LineSectionProperties] = {
 }
 
 
+#: Hang-off elevation of the SCR template relative to the waterline (m).
+_SCR_HANG_OFF_Z = -10.0
+
+
 def build_scr_model(
     water_depth: float = 1500.0,
     riser_od: float = 0.273,
@@ -277,8 +281,21 @@ def build_scr_model(
 
     Reference: API RP 2RD, Section 5.
     """
-    # Estimate riser length
-    riser_length = water_depth / math.cos(math.radians(hang_off_angle)) * 1.15
+    # Catenary from the hang-off point to a horizontal touchdown, angle q from
+    # vertical: a = h sin q / (1 - sin q), suspended length S = a / tan q and
+    # touchdown distance X = a asinh(1 / tan q). Weight cancels from the shape.
+    if not 0.0 < hang_off_angle < 90.0:
+        raise ValueError(f"hang_off_angle must be between 0 and 90 deg, got {hang_off_angle}")
+    height = water_depth + _SCR_HANG_OFF_Z
+    if not (math.isfinite(height) and height > 0.0):
+        raise ValueError(f"the hang-off point must be above the seabed, got depth {water_depth}")
+    angle = math.radians(hang_off_angle)
+    parameter = height * math.sin(angle) / (1.0 - math.sin(angle))
+    suspended_length = parameter / math.tan(angle)
+    touchdown_distance = parameter * math.asinh(1.0 / math.tan(angle))
+    # Pipe on the seabed beyond touchdown: the existing 15 % length allowance.
+    grounded_length = 0.15 * suspended_length
+    riser_length = suspended_length + grounded_length
 
     vessel = VesselConfig(name=vessel_name, draft=12.0)
     line = LineConfig(
@@ -288,9 +305,9 @@ def build_scr_model(
         ],
         end_a_connection=LineEndCondition.CONNECTED,
         end_a_object=vessel_name,
-        end_a_position=(0.0, -20.0, -10.0),
+        end_a_position=(0.0, -20.0, _SCR_HANG_OFF_Z),
         end_b_connection=LineEndCondition.ANCHORED,
-        end_b_position=(water_depth / math.tan(math.radians(90.0 - hang_off_angle)) * 0.8, 0.0, 0.0),
+        end_b_position=(touchdown_distance + grounded_length, -20.0, 0.0),
     )
 
     return {

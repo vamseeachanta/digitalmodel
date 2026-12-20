@@ -11,6 +11,8 @@ import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
 
+from digitalmodel.common.validate import non_negative_values
+
 from .curves import resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
@@ -73,6 +75,8 @@ class FatigueDamageCalculator:
                 raise ValueError("A counted cycle needs a numeric stress range") from exc
             if not np.isfinite(ranges.to_numpy(dtype=float)).all():
                 raise ValueError("A counted cycle needs a finite stress range")
+            non_negative_values("cycle range", ranges)
+            non_negative_values("cycle count", cycles_df['count'])
             cycles_df = cycles_df.assign(range=ranges)
         if sn_curve.get('curve_id') == 'BS7608:C:air':
             # The catalogue ID selects the curve type; only a conflicting type is an error.

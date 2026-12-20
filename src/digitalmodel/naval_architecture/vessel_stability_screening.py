@@ -463,6 +463,15 @@ def kn_at_displacement(
         raise ValueError("KN grid: displacements_t and kn_grid_m lengths differ")
     if any(len(row) != len(heel_deg) for row in kn_grid_m):
         raise ValueError("KN grid: every row must match heel_deg length")
+    for name, values in (("heel_deg", heel_deg), ("displacements_t", displacements_t)):
+        if any(not math.isfinite(v) for v in values):
+            raise ValueError(f"KN grid: {name} must be finite")
+    if any(not math.isfinite(v) for row in kn_grid_m for v in row):
+        raise ValueError("KN grid: kn_grid_m must be finite")
+    if displacements_t and displacements_t[0] <= 0.0:
+        raise ValueError(
+            f"KN grid displacements must be > 0, got {displacements_t[0]:g}"
+        )
     if any(b <= a for a, b in zip(displacements_t, displacements_t[1:])):
         raise ValueError("KN grid displacements must be strictly increasing")
     if not displacements_t[0] <= displacement_t <= displacements_t[-1]:

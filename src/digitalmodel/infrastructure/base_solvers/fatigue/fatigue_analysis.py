@@ -5,6 +5,7 @@ import pandas as pd
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
+from digitalmodel.common.validate import non_negative
 from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
 
 wwy = WorkingWithYAML()
@@ -64,8 +65,8 @@ class FatigueAnalysis:
         fatigue_curve = self.get_fatigue_curve(cfg)
         damage = 0
         for sn in cfg["inputs"]["SN"]:
-            s = sn["s"]
-            n = sn["n_cycles"]
+            s = non_negative("s", sn["s"])
+            n = non_negative("n_cycles", sn["n_cycles"])
             N = self.get_cycles_to_failure(fatigue_curve, s)
             damage += n / N
 
@@ -86,8 +87,8 @@ class FatigueAnalysis:
         """
         damage = 0
         for index, row in rainflow_df.iterrows():
-            s = row["range"]
-            n = row["count"]
+            s = non_negative("range", row["range"])
+            n = non_negative("count", row["count"])
             N = self.get_cycles_to_failure(fatigue_curve, s)
 
             damage += n / N

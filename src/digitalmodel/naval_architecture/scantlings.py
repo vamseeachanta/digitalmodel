@@ -77,6 +77,7 @@ def _require_finite_nonnegative(**values: float) -> None:
 
 def material_factor_f1(yield_mpa: float) -> float:
     """DNV material factor ``f1 = ReH / 235`` (>= 1 for higher-strength steel)."""
+    _require_positive(yield_mpa=yield_mpa)
     return yield_mpa / 235.0
 
 

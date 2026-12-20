@@ -39,6 +39,8 @@ from typing import Callable, List, Optional
 
 from loguru import logger
 
+from digitalmodel.common.validate import positive
+
 # Standard gravity (m/s^2), matching the CFD case conventions in this package.
 G_STANDARD: float = 9.80665
 
@@ -532,15 +534,17 @@ def utube_natural_frequency(
 
     Raises:
         ValueError: If ``conduit.effective_length`` is None (no inertial length)
-            or ``tank_plan_area`` is non-positive.
+            or ``tank_plan_area``, ``g`` or the conduit area is not finite and
+            positive.
     """
     if conduit.effective_length is None:
         raise ValueError(
             "conduit.effective_length is required to compute the U-tube natural "
             "frequency; set it to enable the inertial model"
         )
-    if tank_plan_area <= 0.0:
-        raise ValueError(f"tank_plan_area must be positive, got {tank_plan_area}")
+    positive("tank_plan_area", tank_plan_area)
+    positive("g", g)
+    positive("conduit.area", conduit.area)
     return math.sqrt(
         2.0 * g * conduit.area / (conduit.effective_length * tank_plan_area)
     )

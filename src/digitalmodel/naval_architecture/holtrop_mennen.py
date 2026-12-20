@@ -82,11 +82,10 @@ def _validate_non_negative(**kwargs: float) -> None:
 
 def _validate_bulb(abt: float, tf: float, hb: float) -> None:
     """Refuse a bulb outside 0 <= hB <= 0.6 TF (H84 section 2)."""
-    _validate_non_negative(abt=abt)
+    _validate_non_negative(abt=abt, hb=hb)
+    _validate_positive(tf=tf)
     if abt == 0.0:
         return
-    _validate_positive(tf=tf)
-    _validate_non_negative(hb=hb)
     if hb > HB_OVER_TF_MAX * tf:
         raise ValueError(
             f"bulb centre height hb = {hb} exceeds {HB_OVER_TF_MAX} tf = "
@@ -187,7 +186,7 @@ def wave_resistance(
     """
     _validate_positive(lwl=lwl, beam=beam, draft=draft, speed_ms=speed_ms)
     _validate_coefficient(cb=cb, cm=cm, cwp=cwp, cp=cp)
-    _validate_finite(tf=tf, hb=hb)
+    _validate_finite(tf=tf, hb=hb, lcb_pct=lcb_pct, cstern=cstern)
     _validate_bulb(abt, tf, hb)
     _validate_non_negative(at=at)
     if cwp == 1.0:
@@ -239,6 +238,7 @@ def appendage_resistance(
             f"appendage_factors ({len(appendage_factors)}) must match "
             f"appendage_areas ({len(appendage_areas)}) one-to-one"
         )
+    _validate_positive(speed_ms=speed_ms, lwl=lwl)
     if not appendage_areas:
         return 0.0
     for i, (area, factor) in enumerate(zip(appendage_areas, appendage_factors)):
@@ -264,9 +264,9 @@ def bulbous_bow_resistance(
 ) -> float:
     """Bulbous bow resistance RB in N (H82 p. 168)."""
     _validate_bulb(abt, tf, hb)
+    _validate_positive(speed_ms=speed_ms)
     if abt == 0.0:
         return 0.0
-    _validate_positive(speed_ms=speed_ms)
     radicand = G * (tf - hb - 0.25 * math.sqrt(abt)) + 0.15 * speed_ms ** 2
     if radicand <= 0.0:
         raise ValueError(
@@ -288,10 +288,10 @@ def transom_resistance(
 ) -> float:
     """Immersed transom resistance RTR in N (H82 p. 168)."""
     _validate_non_negative(at=at)
+    _validate_positive(speed_ms=speed_ms, beam=beam, lwl=lwl)
+    _validate_coefficient(cwp=cwp)
     if at == 0.0:
         return 0.0
-    _validate_positive(speed_ms=speed_ms, beam=beam)
-    _validate_coefficient(cwp=cwp)
     fn_t = speed_ms / math.sqrt(2.0 * G * at / (beam + beam * cwp))
     c6 = max(0.0, 0.2 * (1.0 - 0.2 * fn_t))
     return 0.5 * RHO_SW * speed_ms ** 2 * at * c6
@@ -353,4 +353,5 @@ def total_resistance(
 
 def effective_power(resistance_n: float, speed_ms: float) -> float:
     """Effective power PE = RT * V (watts)."""
+    _validate_non_negative(resistance_n=resistance_n, speed_ms=speed_ms)
     return resistance_n * speed_ms

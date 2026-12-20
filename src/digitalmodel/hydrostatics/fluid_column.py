@@ -31,6 +31,9 @@ from __future__ import annotations
 
 from typing import Union
 
+from digitalmodel.common.units import PA_PER_PSI
+from digitalmodel.common.validate import non_negative_values
+
 __all__ = [
     "G_STANDARD",
     "PPG_TO_KG_M3",
@@ -54,10 +57,10 @@ ArrayLike = Union[float, "object"]  # float or numpy ndarray (numpy not required
 # Standard gravity (m/s^2)
 G_STANDARD = 9.81
 
-# Unit conversion constants (match the corpus design-sheet factors)
+# Unit conversion constants. The psi factor follows the exact definitions.
 PPG_TO_KG_M3 = 119.826426627972   # 1 lb/US-gal -> kg/m^3
 FT_TO_M = 0.3048                  # 1 ft -> m
-PSI_TO_PA = 6894.74482549401      # 1 psi -> Pa
+PSI_TO_PA = PA_PER_PSI            # 1 psi -> Pa
 PA_TO_PSI = 1.0 / PSI_TO_PA
 # 1 bar = 1e5 Pa  -> psi
 BAR_TO_PSI = 1.0e5 * PA_TO_PSI
@@ -120,6 +123,8 @@ def hydrostatic_pressure(
     float or np.ndarray
         Pressure in pascals (Pa).
     """
+    for name, value in (("density", density), ("height", height), ("gravity", gravity)):
+        non_negative_values(name, value)
     return density * gravity * height
 
 

@@ -6,6 +6,7 @@ from collections import OrderedDict
 
 from digitalmodel.units import Q_
 from assetutilities.common.data import SaveData
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class OrcaflexModelComponents:
@@ -651,7 +652,7 @@ class OrcaflexModelComponents:
                 "ContentsPressure": self.riser_model.cfg["FEASettings"][
                     "DesignPressure"
                 ]["Surface"]
-                * 6.894745
+                * KPA_PER_PSI
             }
         )
         model.update({"ContentsFlowRate": 0})

@@ -78,9 +78,10 @@ def natural_frequency(
         ValueError: If the length is not positive, or if the two routes
             disagree by more than the tolerance.
     """
-    if rod_length_ft <= 0:
+    if not (math.isfinite(rod_length_ft) and rod_length_ft > 0):
         raise ValueError(f"rod length must be positive; got {rod_length_ft}")
-    positive(rod_length_ft=rod_length_ft, sonic_velocity_ft_s=sonic_velocity_ft_s)
+    if not (math.isfinite(sonic_velocity_ft_s) and sonic_velocity_ft_s > 0):
+        raise ValueError(f"sonic velocity must be positive; got {sonic_velocity_ft_s}")
 
     from_constant = NATURAL_FREQUENCY_CONSTANT / rod_length_ft
     from_sonic = NATURAL_FREQUENCY_SONIC_MULTIPLIER * sonic_velocity_ft_s / rod_length_ft
@@ -103,9 +104,10 @@ def taper_adjusted_natural_frequency(
     natural_frequency_spm: float, taper_factor: float = 1.0
 ) -> float:
     """``No' = Fc * No``. ``Fc`` is 1.000 for a single-diameter string."""
-    if taper_factor <= 0:
+    if not (math.isfinite(taper_factor) and taper_factor > 0):
         raise ValueError(f"taper factor must be positive; got {taper_factor}")
-    positive(natural_frequency_spm=natural_frequency_spm)
+    if not (math.isfinite(natural_frequency_spm) and natural_frequency_spm > 0):
+        raise ValueError(f"natural frequency must be positive; got {natural_frequency_spm}")
     return taper_factor * natural_frequency_spm
 
 

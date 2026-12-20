@@ -119,7 +119,7 @@ BAD = {
     ),
     "analyse": (
         lambda: analysis.analyse(**ROD_PUMP, sonic_velocity_ft_s=NAN),
-        "sonic_velocity_ft_s",
+        "sonic velocity",
     ),
     "analyse_card": (
         lambda: card_metrics.analyse_card(CARD_POS, [5000.0, NAN, 8000.0, 4000.0], 8.0),
@@ -147,7 +147,7 @@ BAD = {
     ),
     "natural_frequency": (
         lambda: kinematics.natural_frequency(5000.0, -16300.0, check_agreement=False),
-        "sonic_velocity_ft_s",
+        "sonic velocity",
     ),
     "peak_interval": (
         lambda: kinematics.peak_interval(-50.0),
@@ -156,7 +156,7 @@ BAD = {
     "peak_times": (lambda: kinematics.peak_times(-8.0, 50.0), "strokes_per_minute"),
     "taper_adjusted_natural_frequency": (
         lambda: kinematics.taper_adjusted_natural_frequency(-50.0),
-        "natural_frequency_spm",
+        "natural frequency",
     ),
     "time_at_position": (
         lambda: kinematics.time_at_position(50.0, 100.0, -8.0),

@@ -32,6 +32,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
+from digitalmodel.common.units import KPA_PER_PSI
 from digitalmodel.common.units import length_in_metres
 from digitalmodel.drilling_riser.adapter import normalize_riser_component_record
 from digitalmodel.drilling_riser.section import section_properties, section_properties_imperial
@@ -93,7 +94,7 @@ def component():
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     definition = next(n for n in tree.body if isinstance(n, ast.ClassDef)
                       and n.name == "VerticalRiser")
-    namespace = {"Q_": Q_, "PipeSizing": PipeSizing, "math": math, "logging": logging}
+    namespace = {"Q_": Q_, "KPA_PER_PSI": KPA_PER_PSI, "PipeSizing": PipeSizing, "math": math, "logging": logging}
     exec(compile(ast.Module(body=[definition], type_ignores=[]), str(path), "exec"), namespace)
     # The grade label is required by the existing interface; the arbitrary
     # SMYS and SMUS numbers below are illustrative inputs and are not the
@@ -160,11 +161,8 @@ def test_measured_component_against_independent_hand_values(component):
     inertia = math.pi / 4 * (outer_radius**4 - bore_radius**4)
     displaced_area = (mass_dry - mass_wet) / 1000
     diameter = math.sqrt((2 * bore_radius)**2 + 4 * displaced_area / math.pi)
-    # This coefficient belongs to the existing public conversion method;
-    # it is a behavior being characterized, not a qualified stress constant.
-    # The exact-definition stiffness comparison remains a strict xfail.
-    legacy_stress_factor_kpa_per_psi = 6.894745
-    modulus_kpa = 20e6 * legacy_stress_factor_kpa_per_psi
+    # 1 psi = 0.45359237 x 9.80665 / 0.0254^2 = 6894.757293168 Pa.
+    modulus_kpa = 20e6 * 6.894757293168361
     expected = {
         "ID": 2 * bore_radius, "OD": diameter,
         "MassPerUnitLength": mass_dry, "wet_weight_per_unit_length": mass_wet,
@@ -193,8 +191,6 @@ def test_measured_mass_against_exact_unit_definition(component):
     assert result["MassPerUnitLength"] == pytest.approx(expected_kg_m, rel=1e-12)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="Existing component stiffness uses a rounded stress conversion")
 def test_component_stiffness_against_force_area_units(component):
     component.get_fea_properties(0)
     result = component.pipe_properties[0]["section_properties"]["pipe"]

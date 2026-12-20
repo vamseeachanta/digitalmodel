@@ -143,6 +143,10 @@ def compute_vme_stress(
     float
         Von Mises equivalent stress (psi), always >= 0.
     """
+    for name, value in (("sigma_axial_psi", sigma_axial_psi),
+                        ("sigma_hoop_psi", sigma_hoop_psi), ("tau_psi", tau_psi)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     sa, st, tau = sigma_axial_psi, sigma_hoop_psi, tau_psi
     val = sa**2 + st**2 - sa * st + 3.0 * tau**2
     return math.sqrt(max(0.0, val))
