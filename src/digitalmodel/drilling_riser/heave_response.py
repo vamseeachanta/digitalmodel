@@ -18,7 +18,7 @@ Formula blocks, one function each:
 * ``stop_margin``: up stop - net upstroke; negative means travel past the stop.
 * ``buoyancy_stretch``: F = K_w*z; stretch = F/(n*k); a dynamic factor scales
   the stretch and the load per riser, D*F/n.
-* ``riser_travel`` (PRO-137): set-down sqrt(L^2 + X^2) - L from steady plus
+* ``riser_travel`` (PRO-137): set-down L - sqrt(L^2 - X^2) from steady plus
   dynamic offset, static stretch (T L - w L^2/2)/EA, heave, tide and draft
   change summed into up and down travel, and the margin to each stop.
 
@@ -332,9 +332,9 @@ NEUTRAL_POSITION_BASES = ("tensioned", "untensioned")
 
 RISER_TRAVEL_METHOD = {
     "set_down": (
-        "geometric set-down of the riser top under platform offset X: sqrt(L^2 + X^2) - L, "
-        "evaluated as X^2 / (hypot(L, X) + L) (the form of subsea.riser.ttr_screening); "
-        "Pythagoras, straight riser"
+        "geometric set-down of the top of a straight riser of fixed length L under platform "
+        "offset X, the vertical drop L - sqrt(L^2 - X^2), evaluated as "
+        "X^2 / (L + sqrt(L^2 - X^2)); Pythagoras"
     ),
     "stretch": (
         "static elastic stretch of a riser whose effective tension falls linearly from T_top "
@@ -422,13 +422,15 @@ class RiserTravelResult:
 
 
 def _set_down(length: float, offset: float) -> float:
-    return offset * offset / (math.hypot(length, offset) + length)
+    """Vertical drop of the top of a straight riser of fixed length under offset."""
+    return offset * offset / (length + math.sqrt(length * length - offset * offset))
 
 
 def riser_travel(data: RiserTravelInput) -> RiserTravelResult:
     """Set-down, stretch, up and down travel and the margin to each stop.
 
-    ``down_travel = set_down(X_steady + X_dynamic) + heave + tide + draft``;
+    ``down_travel = set_down(X_steady + X_dynamic) + heave + tide + draft``, with
+    ``set_down(X) = L - sqrt(L^2 - X^2)``;
     ``up_travel = heave + tide + draft (+ stretch when the neutral position is untensioned)``;
     margin = available - demand, and a negative margin is a FAIL, stated in words.
     """
