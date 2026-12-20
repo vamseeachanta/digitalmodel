@@ -25,6 +25,8 @@ _FOAM = RiserSection(outer_diameter_m=0.5334, wall_thickness_m=0.0254, drag_diam
 
 _RSU_A = {
     "water_depth_m": 1500.0, "length_m": 1500.0, "tension_n": 3.0e6,
+    # 3.0 MN less 1,600 N/m over 1,500 m (operability_configs.yml, #4860)
+    "bottom_tension_n": 0.6e6,
     "outer_diameter_m": 0.5334, "wall_thickness_m": 0.0254, "drag_diameter_m": 0.5334,
 }
 
@@ -77,24 +79,25 @@ def test_direct_run_reproduces_an_exact_atlas_node():
     row = grid[(grid["config"] == "rsu_a__drilling") & (grid["offset_pct"] == 3.0)
                & (grid["current_speed_mps"] == 1.0)].iloc[0]
     d = screen_operability_direct(
-        section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
+        section=_BARE, water_depth_m=1500.0, tension_n=3.0e6, bottom_tension_n=0.6e6,
         offset_pct=3.0, current_speed_mps=1.0, tj_stroke_m=12.0,
     )
     assert d.in_range
     assert min(d.governing_utilisation, oa.UTILISATION_CEILING) == pytest.approx(
         row[oa.RESPONSE], rel=1e-12
     )
-    assert d.configuration == _RSU_A
+    assert d.configuration == {**_RSU_A, "tension_model": "varying"}
     assert d.provenance["atlas_id"] is None
 
 
 def test_direct_run_uses_the_case_tension_and_drag():
-    low = screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=2.0e6,
-                                    offset_pct=1.0, current_speed_mps=1.0)
+    weight = 1600.0 * 1500.0  # apparent weight of the generic stack-up over the length
+    low = screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
+                                    bottom_tension_n=3.0e6 - weight, offset_pct=1.0, current_speed_mps=1.0)
     high = screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=4.0e6,
-                                     offset_pct=1.0, current_speed_mps=1.0)
+                                     bottom_tension_n=4.0e6 - weight, offset_pct=1.0, current_speed_mps=1.0)
     foam = screen_operability_direct(section=_FOAM, water_depth_m=1500.0, tension_n=4.0e6,
-                                     offset_pct=1.0, current_speed_mps=1.0)
+                                     bottom_tension_n=4.0e6 - weight, offset_pct=1.0, current_speed_mps=1.0)
     assert high.governing_utilisation < low.governing_utilisation
     assert foam.governing_utilisation > high.governing_utilisation
     assert foam.configuration["drag_diameter_m"] == 1.2446
@@ -105,13 +108,26 @@ def test_direct_run_time_per_point():
     Bound at 100 ms so a slow CI machine does not fail; the measured median is
     printed with -s."""
     screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
-                              offset_pct=2.0, current_speed_mps=0.5)
+                              bottom_tension_n=0.6e6, offset_pct=2.0, current_speed_mps=0.5)
     times = []
     for _ in range(20):
         t0 = time.perf_counter()
         screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
-                                  offset_pct=2.0, current_speed_mps=0.5)
+                                  bottom_tension_n=0.6e6, offset_pct=2.0, current_speed_mps=0.5)
         times.append(time.perf_counter() - t0)
     median = sorted(times)[len(times) // 2]
     print(f"direct run median {median * 1000:.1f} ms")
     assert median < 0.100
+
+
+def test_direct_run_requires_a_tension_model():
+    """#4860: no silent constant tension; the explicit choice is labelled."""
+    with pytest.raises(ValueError, match="bottom_tension_n"):
+        screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
+                                  offset_pct=2.0, current_speed_mps=0.5)
+    constant = screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
+                                         constant_tension=True, offset_pct=2.0, current_speed_mps=0.5)
+    varying = screen_operability_direct(section=_BARE, water_depth_m=1500.0, tension_n=3.0e6,
+                                        bottom_tension_n=0.6e6, offset_pct=2.0, current_speed_mps=0.5)
+    assert constant.configuration["tension_model"] == "constant"
+    assert varying.governing_utilisation > constant.governing_utilisation

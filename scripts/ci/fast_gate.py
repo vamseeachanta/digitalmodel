@@ -33,6 +33,8 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               table it reads) selects those test files; a changed path that a
               committed ``manifest.json`` pins selects the test files that
               name the manifest's folder (a report that pins source digests);
+            * a changed atlas, or a file an atlas fingerprint hashes, adds the
+              tests that fail on a stale atlas (``ATLAS_TESTS``), however slow;
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
@@ -57,6 +59,7 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 from pathlib import Path
@@ -76,6 +79,8 @@ from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
 # The one test that needs the Node formatter (SOURCE_LOCATORS_PRETTIER).
 NODE_TESTS = {"tests/docs/test_source_locators.py"}
+# Tests that print a report to PDF in a browser; the workflow opens it once before them.
+BROWSER_TESTS = "tests/report_pack/"
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
@@ -88,6 +93,13 @@ NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
 PR_MARKERS = "not slow"  # tests over 5 s run nightly only
 PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 NAMED_MAX = 5  # a file name more test files share is too common to select by
+
+# An atlas stores a fingerprint of its basis: the registry's parametric block, the
+# input template and the source files refresh.py lists. A basis change without a
+# rebuild makes the atlas stale, and these tests fail on it.
+ATLAS_REGISTRY = "docs/registry/workflows.yaml"
+ATLAS_REFRESH = "src/digitalmodel/parametric/refresh.py"
+ATLAS_TESTS = ("tests/parametric/test_atlas_coverage.py", "tests/workflows/test_durable_workflows.py")
 
 
 def load_owners(text: str) -> dict:
@@ -184,6 +196,7 @@ def needs(selected: set[str], owners: dict) -> dict:
         "extras": extras,
         "node": bool(NODE_TESTS & selected),
         "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
+        "browser": any(path.startswith(BROWSER_TESTS) for path in selected),
     }
 
 
@@ -290,6 +303,22 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
     return {path: sorted(tests) for path, tests in sorted(found.items())}
 
 
+def atlas_basis(root: Path = ROOT) -> set[str]:
+    """Files whose change can make a committed atlas stale.
+
+    ``SOURCE_FILES`` is read from refresh.py without importing the package, which is
+    not installed when the gate selects."""
+    import yaml
+
+    tree = ast.parse((root / ATLAS_REFRESH).read_text(encoding="utf-8"))
+    (table,) = [node.value for node in tree.body
+                if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "SOURCE_FILES"]
+    rows = yaml.safe_load((root / ATLAS_REGISTRY).read_text(encoding="utf-8"))["workflows"]
+    return {ATLAS_REGISTRY, ATLAS_REFRESH,
+            *(path for paths in ast.literal_eval(table).values() for path in paths),
+            *(row["input"] for row in rows if row.get("parametric"))}
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
@@ -348,6 +377,11 @@ def command_select(args: argparse.Namespace) -> int:
         if any(detector.normalize_root(path).startswith(CI_PATHS) for path in changed):
             always += [path for path in read_list(args.harness)
                        if durations.get(path, 0.0) <= args.harness_slow_seconds]
+        basis = atlas_basis()
+        for path in map(detector.normalize_root, changed):
+            if path in basis or path.startswith("atlases/"):
+                always += ATLAS_TESTS
+                result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)
         for path, tests in named.items():
             result["selected"] = sorted(set(result["selected"]) | set(tests))
@@ -373,6 +407,7 @@ def command_select(args: argparse.Namespace) -> int:
         "count": len(result["selected"]),
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
+        "browser": str(result["browser"]).lower(),
         "history": str(needs_history(result["selected"])).lower(),
         "skip": str(not result["selected"]).lower(),
     })

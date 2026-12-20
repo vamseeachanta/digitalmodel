@@ -72,7 +72,7 @@ def test_each_load_case_drives_screen_and_time_domain(inputs, tmp_path):
     bundle = prepare_chain(ChainInput.model_validate(inputs), tmp_path)
     assert set(bundle.coupled_specs) == {"operating", "parked"}
     parked = bundle.coupled_specs["parked"]["environment"]["waves"]["trains"][0]
-    assert (parked["height"], parked["period"]) == (3, 9)
+    assert (parked["height"], parked["tp"]) == (3, 9)
     turbine = bundle.coupled_specs["operating"]["generic"]["turbines"][0]
     assert turbine == inputs["template"]["generic"]["turbines"][0]
     assert bundle.variant.params == inputs["params"]
@@ -685,7 +685,10 @@ runpy.run_path(runner, run_name='__main__')
 def test_regular_waves_rejected_without_design_wave_conversion(
     inputs, tmp_path, wave_type
 ):
-    inputs["template"]["environment"]["waves"]["type"] = wave_type
+    waves = inputs["template"]["environment"]["waves"]
+    waves["type"] = wave_type
+    # A regular wave takes period, not the spectral tz (#4954).
+    waves["period"] = waves.pop("tz")
     with pytest.raises(ValueError, match="spectral wave type"):
         prepare_chain(ChainInput.model_validate(inputs), tmp_path)
     assert not list(tmp_path.iterdir())

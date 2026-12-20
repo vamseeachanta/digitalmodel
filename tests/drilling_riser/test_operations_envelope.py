@@ -98,7 +98,7 @@ def test_neutral_string_matches_the_constant_tension_solver():
     w = 0.5 * 1025.0 * 1.2446 * 0.5**2
     old = solve_static_response(
         length_m=1500.0, top_offset_m=30.0, tension_n=2.0e6,
-        ei_nm2=foam.ei_nm2, current_load_n_per_m=w,
+        ei_nm2=foam.ei_nm2, current_load_n_per_m=w, constant_tension=True
     )
     state = m.response(30.0, 0.5)
     assert state.lower_angle_deg == pytest.approx(old.angle_lower_deg, rel=2e-3)

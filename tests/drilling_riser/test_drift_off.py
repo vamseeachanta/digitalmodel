@@ -57,7 +57,7 @@ def _cond(current=0.3, hs=3.0, wind=15.0):
 def _screen(dp, cond, *, config=None, x0=5.0, v0=0.0):
     return drift_off_screen(
         dp, cond, section=_SECTION, water_depth_m=_WD, length_m=_LEN,
-        tension_n=_TEN, criteria=_CRIT, config=config, x0_m=x0, v0_mps=v0,
+        tension_n=_TEN, criteria=_CRIT, config=config, x0_m=x0, v0_mps=v0, constant_tension=True
     )
 
 
@@ -68,7 +68,7 @@ def test_watch_circle_limit_is_the_envelope_boundary():
     cond = _cond(current=0.3)
     r_watch, gov = watch_circle_limit(
         cond, section=_SECTION, water_depth_m=_WD, length_m=_LEN,
-        tension_n=_TEN, criteria=_CRIT,
+        tension_n=_TEN, criteria=_CRIT, constant_tension=True
     )
     assert 0.0 < r_watch < _WD  # interior boundary (not degenerate)
     off_pct = 100.0 * r_watch / _WD
@@ -77,7 +77,7 @@ def test_watch_circle_limit_is_the_envelope_boundary():
         section=_SECTION, water_depth_m=_WD, length_m=_LEN, tension_n=_TEN,
         criteria=_CRIT, offsets_pct=[off_pct, off_pct + 0.25],
         current_speeds_mps=[cond.current_speed],
-        seastates=[do.SeaState(hs_m=cond.wave_hs, tp_s=cond.wave_tp)],
+        seastates=[do.SeaState(hs_m=cond.wave_hs, tp_s=cond.wave_tp)], constant_tension=True
     )
     assert bool(res.allowable_mask[0, 0, 0]) and not bool(res.allowable_mask[1, 0, 0])
     assert gov  # a governing limit name is reported

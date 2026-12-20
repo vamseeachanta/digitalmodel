@@ -10,8 +10,9 @@ Covers one uniform outer casing on a TLP or spar with optional inner strings
   and tension factor ``TF = T_top / (w_s L)``;
 * lateral response from
   :func:`digitalmodel.drilling_riser.riser_response.solve_static_response`
-  with pinned ends and the constant base effective tension ``T_base``, the
-  lowest tension in the string. This is a screening choice, not a bound;
+  with pinned ends and the effective tension varying linearly from ``T_base``
+  at the wellhead to ``T_top`` (#4860). ``screening_tension_n`` keeps the base
+  tension, the lowest tension in the string;
 * geometric stroke component ``sqrt(L^2 + X^2) - L``, evaluated as
   ``X^2 / (hypot(L, X) + L)`` to avoid cancellation.
 
@@ -141,8 +142,9 @@ def screen_ttr(
     bore_d = outer_diameter_m - 2.0 * wall_thickness_m
     ei = youngs_modulus_pa * math.pi / 64.0 * (outer_diameter_m**4 - bore_d**4)
     response = solve_static_response(
-        length_m=length_m, top_offset_m=top_offset_m, tension_n=t_base, ei_nm2=ei,
-        current_load_n_per_m=current_load_n_per_m, n_nodes=n_nodes)
+        length_m=length_m, top_offset_m=top_offset_m, tension_n=t_top, ei_nm2=ei,
+        current_load_n_per_m=current_load_n_per_m, n_nodes=n_nodes,
+        bottom_tension_n=t_base)
     x = float(top_offset_m)
     return TTRScreenResult(
         submerged_weight_n_per_m=w_s,

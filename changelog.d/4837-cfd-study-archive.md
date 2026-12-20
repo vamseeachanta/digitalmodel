@@ -1,0 +1,1 @@
+- CFD study archive: one index row per finished run, the retention rule (final fields for quoted runs only) and `scripts/cfd/restore_case.sh`, which rebuilds an archived run and compares mesh cells and the main result within a stated spread (#4837).

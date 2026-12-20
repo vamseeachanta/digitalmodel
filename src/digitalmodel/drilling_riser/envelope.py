@@ -243,6 +243,28 @@ class EnvelopeResult:
     #: only the allowable mask changes with this tag.
     criteria_set: str = "16q"
     criteria_category: str = ""
+    #: ``"varying"`` or ``"constant"``: tension model of the static response (#4860).
+    tension_model: str = "varying"
+    #: True where a flex-joint angle of the static response exceeds the
+    #: small-angle limit (10 deg), shape ``(n_offset, n_current)``; such a point
+    #: lies outside the linear model (#4860).
+    small_angle_exceeded: Optional[np.ndarray] = None
+
+    @property
+    def notes(self) -> tuple:
+        """Statements that qualify the surface: constant tension, small-angle limit (#4860)."""
+        from digitalmodel.drilling_riser.riser_response import CONSTANT_TENSION_NOTE
+
+        out = []
+        if self.tension_model == "constant":
+            out.append(CONSTANT_TENSION_NOTE)
+        if self.small_angle_exceeded is not None and bool(np.any(self.small_angle_exceeded)):
+            out.append(
+                f"{int(np.sum(self.small_angle_exceeded))} offset-current points have a "
+                "flex-joint angle above the 10 deg small-angle limit; the linear model "
+                "is not valid there"
+            )
+        return tuple(out)
 
     @property
     def operable_fraction(self) -> float:
@@ -350,14 +372,17 @@ def compute_operating_envelope(
     atlas_root: Optional[Path] = None,
     conductor: Optional["ConductorInput"] = None,
     bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> EnvelopeResult:
     """Sweep offset x current x seastate → envelope surface. See module docstring.
 
-    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N].
-    When given, ``tension_n`` is the tension at the upper flex joint and the
-    static response uses tension varying linearly between the two. When
-    omitted, ``tension_n`` is one constant tension, which understates the lower
-    flex-joint angle of a riser whose tension falls towards the seabed.
+    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N],
+    for example the top tension less the submerged weight of riser and
+    contents. ``tension_n`` is then the tension at the upper flex joint and the
+    static response uses tension varying linearly between the two.
+    ``constant_tension=True`` is the explicit choice of one constant tension
+    ``tension_n``, which understates the lower flex-joint angle of a riser
+    whose tension falls towards the seabed. Exactly one of the two is required.
 
     ``dynamic=True`` engages the solver-tier (#1346): the von Mises utilisation
     is multiplied by the dynamic amplification factor from the
@@ -388,6 +413,8 @@ def compute_operating_envelope(
     # #4873); stiffness and stress use the steel section.
     diameter = section.hydrodynamic_diameter_m
 
+    small_angle = np.zeros((offsets.size, currents.size), dtype=bool)
+    tension_model = "constant" if constant_tension else "varying"
     for i, off_pct in enumerate(offsets):
         x_offset = watch_circle_radius_m(float(off_pct), water_depth_m)
         setdown = x_offset**2 / (2.0 * length_m)
@@ -400,7 +427,9 @@ def compute_operating_envelope(
                 ei_nm2=section.ei_nm2,
                 current_load_n_per_m=w,
                 bottom_tension_n=bottom_tension_n,
+                constant_tension=constant_tension,
             )
+            small_angle[i, j] = resp.small_angle_exceeded
             static_angle_deg = max(abs(resp.angle_lower_deg), abs(resp.angle_upper_deg))
             vm = _von_mises_utilisation(
                 section, resp, tension_n, criteria.von_mises_design_factor
@@ -517,4 +546,6 @@ def compute_operating_envelope(
         dynamic_provenance=dynamic_provenance,
         criteria_set=criteria.criteria_set,
         criteria_category=criteria.category,
+        tension_model=tension_model,
+        small_angle_exceeded=small_angle,
     )

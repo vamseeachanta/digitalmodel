@@ -1,0 +1,1 @@
+- GTM demo 06 (#2013, part): the cathodic-protection report embeds plotly.js (`plotly_js="inline"`) and loads no CDN script or web font, so its charts draw offline. The committed report was regenerated with `demo_06_marine_structure_cp.py --from-cache` and grows from 51 kB to 3.6 MB.

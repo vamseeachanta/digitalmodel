@@ -302,7 +302,8 @@ class TestModularToSpecConverter:
 
         waves = spec["environment"]["waves"]
         assert waves["height"] == 3.0
-        assert waves["period"] == 8.0
+        assert waves["tz"] == 8.0
+        assert "period" not in waves
         assert waves["direction"] == 180
         assert waves["gamma"] == 2.0
         assert waves["name"] == "Wave1"

@@ -52,6 +52,7 @@
     {"parameter": "t_now_s", "note_section": "4", "caveat": "Screen elapsed time at evaluation is not recorded."},
     {"parameter": "mode", "note_section": "4", "caveat": "No OperatingMode selection for the screening criteria is recorded."},
     {"parameter": "bottom_tension_n", "note_section": "5", "caveat": "Top tension is recorded; the lower flex-joint effective tension is not, and the riser apparent weight needed to derive it is not recorded (#4860)."},
+    {"parameter": "constant_tension", "note_section": "5", "caveat": "The note records no tension model; without a lower flex-joint tension the screen runs only with the explicit constant-tension choice, whose lower flex-joint angle is not conservative (#4860)."},
     {"parameter": "dp_state.thrusters_online", "note_section": "3", "caveat": "Not recorded; the control law description gives no case-specific DPState value."},
     {"parameter": "dp_state.total_available_thrust_n", "note_section": "3", "caveat": "Not recorded; the control law description gives no case-specific DPState value."},
     {"parameter": "dp_state.total_commanded_thrust_n", "note_section": "3", "caveat": "Not recorded; the control law description gives no case-specific DPState value."},

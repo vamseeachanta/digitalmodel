@@ -16,7 +16,8 @@ never a verdict for another riser. :func:`screen_operability_direct` runs the
 exact envelope at the case's own depth, tension and section instead. Measured on 20 Dec 2026 (x86-64,
 Python 3.12): median 2.8 ms and 95th percentile 6.8 ms per point over the
 53,480 drilling cases of the fleet brute-force study, so the direct run is
-preferred over adding depth and tension axes to the atlas.
+preferred over adding depth and tension axes to the atlas. With the tension
+varying along the riser (#4860) the unit-test point takes a median 3.8 ms.
 
 > Screening tool only. The exact ``compute_operating_envelope`` run remains the
 > document of record; the dynamic tier (drift-off / VIV) is separate.
@@ -68,7 +69,7 @@ _MATCH_RTOL = 1e-6
 
 
 def atlas_configuration(config: str) -> dict:
-    """Water depth, length, tension and section of one atlas config token.
+    """Water depth, length, tensions and section of one atlas config token.
 
     Read from ``operability_configs.yml``, from which the atlas is built (the
     content fingerprint ties the committed atlas to that file). Returns an
@@ -80,11 +81,15 @@ def atlas_configuration(config: str) -> dict:
     stackup = load_config()["stackups"].get(stackup_name)
     if stackup is None:
         return {}
+    from digitalmodel.drilling_riser.operability_atlas import stackup_bottom_tension_n
+
     od = float(stackup["outer_diameter_m"])
     return {
         "water_depth_m": float(stackup["water_depth_m"]),
         "length_m": float(stackup["length_m"]),
         "tension_n": float(stackup["tension_n"]),
+        # Lower flex-joint tension from the stack-up weight (#4860).
+        "bottom_tension_n": stackup_bottom_tension_n(stackup),
         "outer_diameter_m": od,
         "wall_thickness_m": float(stackup["wall_thickness_m"]),
         # The generic stack-ups are bare pipe: drag on the steel OD.
@@ -118,10 +123,11 @@ def screen_operability(
     water_depth_m: Optional[float] = None,
     tension_n: Optional[float] = None,
     section=None,
+    bottom_tension_n: Optional[float] = None,
 ) -> OperabilityScreen:
     """Screen one live ``(config, offset_pct, current_speed_mps)`` point.
 
-    ``water_depth_m``, ``tension_n`` and ``section`` (a
+    ``water_depth_m``, ``tension_n`` (top), ``bottom_tension_n`` and ``section`` (a
     :class:`~digitalmodel.drilling_riser.envelope.RiserSection`) describe the
     caller's own riser. Each one given is compared with the atlas
     configuration; any difference returns ESCALATE (``in_range=False``) with
@@ -136,7 +142,8 @@ def screen_operability(
         "tier": atlas.provenance.get("tier"),
         "disclaimer": _DISCLAIMER,
     }
-    case = {"water_depth_m": water_depth_m, "tension_n": tension_n}
+    case = {"water_depth_m": water_depth_m, "tension_n": tension_n,
+            "bottom_tension_n": bottom_tension_n}
     if section is not None:
         case.update(
             outer_diameter_m=section.outer_diameter_m,
@@ -187,8 +194,16 @@ def screen_operability_direct(
     length_m: Optional[float] = None,
     tj_stroke_m: Optional[float] = None,
     criteria=None,
+    bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> OperabilityScreen:
     """Exact static envelope at the case's own depth, tension and section.
+
+    ``tension_n`` is the upper flex-joint tension and ``bottom_tension_n`` the
+    lower flex-joint tension (top tension less the submerged weight of riser
+    and contents). ``constant_tension=True`` is the explicit choice of one
+    constant tension, whose lower flex-joint angle is not conservative
+    (#4860). Exactly one of the two is required.
 
     Runs :func:`~digitalmodel.drilling_riser.envelope.compute_operating_envelope`
     for one ``(offset_pct, current_speed_mps)`` point with the same static
@@ -228,12 +243,16 @@ def screen_operability_direct(
         seastates=[SeaState(hs_m=0.0, tp_s=1.0)],
         rig_limits=RigEnvelopeLimits(tj_stroke_m=tj_stroke_m),
         mode=OperatingMode(mode),
+        bottom_tension_n=bottom_tension_n,
+        constant_tension=constant_tension,
     )
     cell = [v[0, 0, 0] for v in result.per_limit_utilisation.values()]
     configuration = {
         "water_depth_m": float(water_depth_m),
         "length_m": length,
         "tension_n": float(tension_n),
+        "bottom_tension_n": None if bottom_tension_n is None else float(bottom_tension_n),
+        "tension_model": result.tension_model,
         "outer_diameter_m": section.outer_diameter_m,
         "wall_thickness_m": section.wall_thickness_m,
         "drag_diameter_m": section.hydrodynamic_diameter_m,

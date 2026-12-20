@@ -1,5 +1,5 @@
 tool,status,reason,cases,unique_inputs
-viv_screening,escalate,"rules T1,T2,T3",57597,33192
+viv_screening,escalate,"rules T1,T2,T3,T7",56966,32844
 riser_database.rig_lookup,missing_input,rig_riser_interface holds generic classes only; no row is joined to a named rig,53480,29280
 riser_fatigue,missing_input,no stress-range histogram: the drilling-riser tools are static,53480,29280
 drilling_riser.operability_atlas,out_of_range,no atlas configuration at this water depth (atlas holds 1500 m and 2000 m),38080,21120
@@ -11,12 +11,12 @@ drilling_riser.drift_off,missing_input,rig table has no draft_m,1400,840
 riser_configuration_screen,out_of_range,riser_type must be SCR or SLWR,1140,1040
 riser_fatigue,missing_input,no S-N data or layer stress factors for flexible pipe (data/flexible_pipe has no rows),1140,1040
 subsea.catenary_riser,out_of_range,"Unknown material: flexible. Available: ['x65', 'api5l_x65', 'x70', 'api5l_x70']",1140,1040
+viv_screening,escalate,"rules T1,T3,T7",1067,589
 drilling_riser.open_water_rating,missing_input,rig row 'drillship-6g-16x3600k-dat' tensioner capacity basis is unconfirmed,951,9
 drilling_riser.drift_off,missing_input,rig table has no displacement_t,840,560
 riser_fatigue,missing_input,no public motion RAO is held for host type tlp,660,660
 drilling_riser.drift_off,missing_input,"rig table has no beam_m, draft_m, displacement_t",560,280
 riser_fatigue,missing_input,no public motion RAO is held for host type spar,480,480
-viv_screening,escalate,"rules T1,T3",443,248
 drilling_riser.drift_off,missing_input,rig table has no water-depth rating,257,2
 drilling_riser.modal_periods,missing_input,rig table has no water-depth rating,257,2
 drilling_riser.operability_atlas,missing_input,rig table has no water-depth rating,257,2
@@ -28,9 +28,18 @@ drilling_riser.tensioner_capability,missing_input,rig table has no water-depth r
 riser_database.rig_lookup,missing_input,rig table has no water-depth rating,257,2
 riser_fatigue,missing_input,rig table has no water-depth rating,257,2
 viv_screening,missing_input,rig table has no water-depth rating,257,2
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 3 MN, wall 25.4 mm; case mean tension 1.4 MN",208,113
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 3 MN, wall 25.4 mm; case mean tension 2.4 MN",208,113
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 3 MN, wall 25.4 mm; case mean tension 5.0 MN",208,113
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 3 MN, wall 25.4 mm; case mean tension 6.0 MN",208,113
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 4 MN, wall 25.4 mm; case mean tension 1.9 MN",177,91
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 4 MN, wall 25.4 mm; case mean tension 3.2 MN",177,91
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 4 MN, wall 25.4 mm; case mean tension 6.7 MN",177,91
+drilling_riser.operability_atlas,escalate,"atlas escalates near or beyond its range; atlas tension 4 MN, wall 25.4 mm; case mean tension 8.0 MN",177,91
 flexible_catenary_kernels,missing_input,sanctioned-projects table has no water depth for this host,20,2
 riser_configuration_screen,missing_input,sanctioned-projects table has no water depth for this host,20,2
 riser_database.config_lookup,missing_input,sanctioned-projects table has no water depth for this host,20,2
 riser_fatigue,missing_input,sanctioned-projects table has no water depth for this host,20,2
 subsea.catenary_riser,missing_input,sanctioned-projects table has no water depth for this host,20,2
 viv_screening,missing_input,sanctioned-projects table has no water depth for this host,20,2
+viv_screening,escalate,"rules T1,T2,T3",7,7
