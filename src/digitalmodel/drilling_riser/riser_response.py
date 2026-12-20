@@ -49,8 +49,8 @@ Linearly varying tension (``bottom_tension_n`` given, #4860)
 ------------------------------------------------------------
 ``T(z) = Tb + q z``, ``q = (Tt - Tb)/L``, so ``EI y'''' - T y'' - q y' = w``.
 It is solved as two second-order equations (``y'' = u``,
-``EI u'' - T u - q y' = w``) by central finite differences (one banded LU
-solve, unknowns interleaved node by node) on a uniform grid
+``EI u'' - T u - q y' = w``) by central finite differences (block-tridiagonal
+elimination in plain double arithmetic, reproducible bit for bit) on a uniform grid
 whose spacing is a fifth of the shortest bending length ``sqrt(EI/Tt)``,
 twice (spacing h and h/2), with Richardson extrapolation of the end angles.
 
@@ -75,10 +75,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
 
 import numpy as np
-from scipy.linalg import solve_banded
 
 #: Small-angle model limit [deg]: tan(10 deg) = 0.17633 against 0.17453 rad,
 #: a 1.0 % difference (#4860).
@@ -294,44 +294,81 @@ def solve_static_response(
     )
 
 
-def _fd_solve(L, X, tb, q, EI, w, n):
-    """Second-order finite differences on n intervals for y and u = y''.
+@lru_cache(maxsize=64)
+def _fd_basis(L, tb, q, EI, n):
+    """Unit-offset and unit-load solutions of the finite-difference system (#4860).
 
-    Rows: y'' - u = 0 and EI u'' - T u - q y' = w at interior nodes;
-    y(0) = 0, y(L) = X, u(0) = u(L) = 0. Unknowns are interleaved
-    (y_0, u_0, y_1, u_1, ...), which makes the matrix banded with three
-    sub-diagonals and two super-diagonals; it is solved by banded LU.
+    Rows at interior node i, unknowns y_i and v_i = h^2 u_i (u = y''):
+    ``y_{i-1} - 2 y_i + y_{i+1} - v_i = 0`` and, after multiplying by h^4/EI,
+    ``v_{i-1} - (2 + T_i h^2/EI) v_i + v_{i+1} + q h^3/(2 EI) (y_{i-1} - y_{i+1}) = w h^4/EI``,
+    with y(0) = 0, y(L) = X and u(0) = u(L) = 0. The system is block
+    tridiagonal with 2 x 2 blocks; it is eliminated node by node in plain
+    IEEE double arithmetic, without a BLAS or LAPACK call, so the result is
+    the same bit for bit on every machine (the operability atlas pins it).
+    Returns ``(y, u)`` for (X = 1, w = 0) and for (X = 0, w = 1); the system
+    is linear, so any (X, w) is their sum.
+    """
+    h = L / n
+    a = h * h / EI
+    c = q * h**3 / (2.0 * EI)
+    out = []
+    for X, w in ((1.0, 0.0), (0.0, 1.0)):
+        rhs_u = w * h**4 / EI
+        inverses, rights = [], []
+        prev = None
+        for i in range(1, n):
+            t = tb + q * (i * h)
+            b11, b12, b21, b22 = -2.0, -1.0, 0.0, -(2.0 + t * a)
+            d1, d2 = 0.0, rhs_u
+            if i == n - 1:  # known end node (X, 0) moved to the right side
+                d1 -= X
+                d2 += c * X
+            if i > 1:
+                # Schur update with A_i = [[1, 0], [c, 1]] and C_{i-1} = [[1, 0], [-c, 1]]
+                p11, p12, p21, p22, e1, e2 = prev
+                m21, m22 = c * p11 + p21, c * p12 + p22
+                b11 -= p11 - c * p12
+                b12 -= p12
+                b21 -= m21 - c * m22
+                b22 -= m22
+                d1 -= p11 * e1 + p12 * e2
+                d2 -= m21 * e1 + m22 * e2
+            det = b11 * b22 - b12 * b21
+            inv = (b22 / det, -b12 / det, -b21 / det, b11 / det)
+            inverses.append(inv)
+            rights.append((d1, d2))
+            prev = (*inv, d1, d2)
+        y = [0.0] * (n + 1)
+        v = [0.0] * (n + 1)
+        y[n] = X
+        ny, nv = X, 0.0
+        for i in range(n - 1, 0, -1):
+            p11, p12, p21, p22 = inverses[i - 1]
+            d1, d2 = rights[i - 1]
+            if i < n - 1:
+                d1 -= ny
+                d2 -= nv - c * ny
+            ny = p11 * d1 + p12 * d2
+            nv = p21 * d1 + p22 * d2
+            y[i], v[i] = ny, nv
+        y_arr, u_arr = np.array(y), np.array(v) / (h * h)
+        y_arr.flags.writeable = False
+        u_arr.flags.writeable = False
+        out.append((y_arr, u_arr))
+    return tuple(out)
+
+
+def _fd_solve(L, X, tb, q, EI, w, n):
+    """Second-order finite differences on n intervals for y and u = y'' (#4860).
+
+    The solution is ``X`` times the unit-offset basis plus ``w`` times the
+    unit-load basis of :func:`_fd_basis`, cached per riser and grid.
     """
     h = L / n
     z = np.linspace(0.0, L, n + 1)
-    t = tb + q * z
-    size = 2 * (n + 1)
-    lower_bw, upper_bw = 3, 2
-    ab = np.zeros((lower_bw + upper_bw + 1, size))
-    rhs = np.zeros(size)
-
-    def put(r, c, v):
-        ab[upper_bw + r - c, c] = v
-
-    # boundary rows: y_0 = 0, u_0 = 0, y_n = X, u_n = 0
-    for r in (0, 1, 2 * n, 2 * n + 1):
-        put(r, r, 1.0)
-    rhs[2 * n] = X
-    i = np.arange(1, n)
-    ry, ru = 2 * i, 2 * i + 1
-    put(ry, 2 * i - 2, 1.0 / h**2)
-    put(ry, 2 * i, -2.0 / h**2)
-    put(ry, 2 * i + 2, 1.0 / h**2)
-    put(ry, 2 * i + 1, -1.0)
-    put(ru, 2 * i - 1, EI / h**2)
-    put(ru, 2 * i + 1, -2.0 * EI / h**2 - t[i])
-    put(ru, 2 * i + 3, EI / h**2)
-    put(ru, 2 * i - 2, q / (2.0 * h))
-    put(ru, 2 * i + 2, -q / (2.0 * h))
-    rhs[ru] = w
-    sol = solve_banded((lower_bw, upper_bw), ab, rhs, check_finite=False)
-    y, u = sol[0::2], sol[1::2]
-    u[0] = u[-1] = 0.0  # pinned ends: exact zero moment, not the LU round-off
+    (y_x, u_x), (y_w, u_w) = _fd_basis(float(L), float(tb), float(q), float(EI), int(n))
+    y = X * y_x + w * y_w
+    u = X * u_x + w * u_w
     # end slopes, exact for a cubic: y'(0) = (y1 - y0)/h - h (2 u0 + u1)/6
     lower = (y[1] - y[0]) / h - h * (2.0 * u[0] + u[1]) / 6.0
     upper = (y[-1] - y[-2]) / h + h * (2.0 * u[-1] + u[-2]) / 6.0
