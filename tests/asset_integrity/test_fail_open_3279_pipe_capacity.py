@@ -189,6 +189,47 @@ def test_a81_api_rp_16q_uses_evaluated_wall(monkeypatch):
     assert seen == [0.1]
 
 
+def _regime_cfg(code, factors):
+    cfg = _capacity_cfg(code, "internal_pressure")
+    cfg[PIPE]["Material"].update(SMYS=65000.0, SMUS=77000.0)
+    cfg["DesignFactors"][code] = {"internal_pressure": factors,
+                                  "D_over_T_Trasition_Ratio": 30}
+    return cfg
+
+
+def test_a81_api_rp_1111_regime_from_assessed_wall():
+    # OD 12 in, nominal wall 0.5 in (D/t 24), assessed wall 0.3 in (D/t 40),
+    # transition 30, SMYS + SMUS = 142 ksi, Fd 0.72. D/t 40 > 30 selects the
+    # thin-wall form: 0.72 x 0.90 x 142000 x 0.3 / (12 - 0.3) = 2359.385 psi.
+    # The nominal-wall regime gave the log form: 0.72 x 0.45 x 142000 x
+    # ln(12 / 11.4) = 2359.902 psi.
+    code = "API RP 1111-2009"
+    cfg = _regime_cfg(code, {"Fd": 0.72})
+    pressure = PipeCapacity(cfg).evaluate_burst_pressure_API_RP_1111(PIPE, code, 0, 0.3)
+    assert pressure == pytest.approx(0.72 * 0.90 * 142000 * 0.3 / 11.7)
+    assert pressure == pytest.approx(2359.385, abs=1e-3)
+
+
+def test_a81_modified_barlow_regime_from_assessed_wall():
+    # Allowable hoop stress 65000 x 0.72 x 1.0 x 1.0 = 46800 psi; external
+    # pressure 100 psi. Assessed wall 0.3 in (D/t 40 >= 30): thin form
+    # 2 x 0.3 x 46800 / 12 + 100 = 2440.0 psi. The nominal-wall regime (D/t 24)
+    # gave the thick form 2 x 0.3 x 46800 / 11.7 + 100 = 2500.0 psi.
+    code = "ASME B31.4"
+    cfg = _regime_cfg(code, 0.72)
+    pressure = PipeCapacity(cfg).evaluate_burst_pressure_modified_burlow_equation(
+        PIPE, code, 0, 0.3)
+    assert pressure == pytest.approx(2440.0)
+
+
+@pytest.mark.parametrize("thickness", [0.0, -0.1, 6.0, math.nan, math.inf, None, True])
+def test_a81_invalid_assessed_wall_is_refused(thickness):
+    code = "API RP 1111-2009"
+    cfg = _regime_cfg(code, {"Fd": 0.72})
+    with pytest.raises(ValueError, match="assessed wall thickness"):
+        PipeCapacity(cfg).evaluate_burst_pressure_API_RP_1111(PIPE, code, 0, thickness)
+
+
 # --------------------------------------------------------------------------
 # A83: a later design condition must not overwrite the governing result
 # --------------------------------------------------------------------------
