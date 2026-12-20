@@ -192,14 +192,18 @@ class MooringClient:
         - Lower chain: 100-200m (ground chain)
         - Anchor: Drag embedment
         """
-        # Select upper chain
+        # Select upper chain: the smallest suitable chain that a catalogue
+        # connector can serve (#5426)
         upper_chains = self.chain_client.find_by_design_load(design_load,
                                                              safety_factor=safety_factor)
 
         if not upper_chains:
             raise ValueError(f"No chain found for design load {design_load} kN")
 
-        upper_chain = upper_chains[0]  # Smallest suitable chain
+        upper_chain, chain_connectors = self._chain_with_connector(upper_chains)
+        if upper_chain is None:
+            raise ValueError(f"No chain for design load {design_load} kN has a catalogue "
+                             f"connector with WLL >= chain MBL / 2")
 
         # Estimate line lengths
         upper_length = min(200, water_depth * 0.2)  # 20% of depth, max 200m
@@ -247,16 +251,10 @@ class MooringClient:
 
         # Select connectors
         # Upper connector (fairlead to chain)
-        upper_connector = self.connector_client.find_for_chain(
-            upper_chain['grade'],
-            upper_chain['diameter']
-        )[0]
+        upper_connector = chain_connectors[0]
 
-        # Lower connector (chain to anchor)
-        lower_connector = self.connector_client.find_for_chain(
-            lower_chain['grade'],
-            lower_chain['diameter']
-        )[0]
+        # Lower connector (chain to anchor); the lower chain is a copy of the upper
+        lower_connector = chain_connectors[0].copy()
 
         # Build mooring line
         segments = [
@@ -388,7 +386,10 @@ class MooringClient:
         # Select chain
         chains = self.chain_client.find_by_design_load(design_load,
                                                        safety_factor=safety_factor)
-        chain = chains[0] if chains else None
+        chain, chain_connectors = self._chain_with_connector(chains)
+        if chain is None:
+            raise ValueError(f"No chain for design load {design_load} kN has a catalogue "
+                             f"connector with WLL >= chain MBL / 2")
 
         # Select polyester rope
         polyester_ropes = self.synthetic_rope_client.find_by_design_load(
@@ -411,8 +412,7 @@ class MooringClient:
         anchor = anchors[0] if anchors else None
 
         # Connectors
-        connector = self.connector_client.find_for_chain(chain['grade'],
-                                                         chain['diameter'])[0]
+        connector = chain_connectors[0]
 
         segments = [
             {
@@ -447,6 +447,16 @@ class MooringClient:
             'safety_factor': safety_factor
         }
 
+    def _chain_with_connector(self, chains: List[Dict[str, Any]]):
+        """Return the first chain (in the given order) that a catalogue connector
+        can serve, with its connectors; (None, []) when none can (#5426)."""
+        for chain in chains:
+            connectors = self.connector_client.find_for_chain(chain['grade'],
+                                                              chain['diameter'])
+            if connectors:
+                return chain, connectors
+        return None, []
+
     def validate_design(self, mooring_line: Dict[str, Any],
                        safety_factor: float) -> Dict[str, Any]:
         """
@@ -471,6 +481,13 @@ class MooringClient:
 
         for segment in mooring_line['segments']:
             component = segment['component']
+
+            if not component or component.get('minimum_breaking_load') is None:
+                # A strength that no source in this repository confirms, such as
+                # R6 chain (#5426): the capacity is not established.
+                issues.append(f"{segment.get('name', segment['type'])}: minimum breaking load "
+                              f"is not established, so its capacity cannot be checked")
+                continue
 
             if segment['type'] == 'chain':
                 component_capacity = component['minimum_breaking_load'] / safety_factor

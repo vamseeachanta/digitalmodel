@@ -30,6 +30,7 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 import numpy as np
@@ -189,6 +190,8 @@ class WireRopeDatabaseClient(BaseAPIClient):
 
             # Mechanical properties
             'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL (#5414)
+            'confirmed': False,  # #5426: strength not confirmed by a source
+            'strength_basis': 'mbl_factor x d^2; the factor has no source in this repository (6x36 IWRC reads about 3 % above the 6x36ws IWRC rows of data/marine_engineering/aqwa/wire.csv)',
             'elongation_at_50_mbl': elongation_50,  # %
             'modulus_of_elasticity': modulus_gpa,  # GPa
 
@@ -305,6 +308,10 @@ class WireRopeDatabaseClient(BaseAPIClient):
         for rope in candidates:
             if within_limit(required_mbl, rope['minimum_breaking_load']):
                 suitable_ropes.append(rope.copy())
+
+        if suitable_ropes:
+            warnings.warn("the strengths of these wire ropes are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
 
         suitable_ropes.sort(key=lambda r: r['diameter'])
 

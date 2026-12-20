@@ -31,6 +31,7 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 import numpy as np
@@ -218,6 +219,8 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
 
             # Mechanical properties
             'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL (#5414)
+            'confirmed': False,  # #5426: strength not confirmed by a source
+            'strength_basis': 'mbl_factor x d^2; the factor has no source in this repository',
             'elongation_at_50_mbl': props['elongation_50'],  # %
             'elongation_at_100_mbl': props['elongation_100'],  # %
             'creep': 'low',  # Design consideration
@@ -340,6 +343,10 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         for rope in candidates:
             if within_limit(required_mbl, rope['minimum_breaking_load']):
                 suitable_ropes.append(rope.copy())
+
+        if suitable_ropes:
+            warnings.warn("the strengths of these synthetic ropes are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
 
         suitable_ropes.sort(key=lambda r: r['diameter'])
 
