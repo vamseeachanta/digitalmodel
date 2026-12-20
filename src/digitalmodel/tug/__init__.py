@@ -8,5 +8,6 @@ Submodules:
     stability_girting  — towline heeling-arm vs GZ; girting equilibrium & self-righting
     fendering          — fender-height optimization and berthing-energy check
     towline            — towline load, required MBL by cited class rule, snap-back recoil energy
+    jackup_wet_tow     — one or two tugs, loss of a towline and forecast window
     emissions          — hybrid power sizing and fuel/CO2/NOx with IMO Tier III check
 """
