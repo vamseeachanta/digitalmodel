@@ -49,4 +49,4 @@ Functions whose outputs are not named this way, and inputs with other names, wer
 | DNV-RP-C201 Sec. 7.5.2 tripping form: web area enters the warping denominator | 2 |
 | Other quantities named like capacities or margins (electrical resistance, weight allowance, MAWP flag, catenary length, metal-loss margin, inelastic-to-elastic regime) | 8 |
 
-The girder tripping result is the one with an engineering consequence: in the test girder, a 30 % thicker web lowers the tripping capacity by 3.5 %. This follows from the closed form as implemented. Whether a designer expects this is a matter for review of the formula against the edition held, not a code defect found by this sweep.
+The girder tripping result is the one with an engineering consequence: in the test girder, a 30 % thicker web lowers the tripping capacity by 1.0 %, from 326.12 MPa to 322.91 MPa. This follows from the closed form as implemented. Whether a designer expects this is a matter for review of the formula against the edition held, not a code defect found by this sweep.
