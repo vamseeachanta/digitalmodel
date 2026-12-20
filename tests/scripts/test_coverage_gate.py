@@ -235,17 +235,41 @@ def test_collect_refuses_early_stop(option, addopts, tmp_path):
     assert not (tmp_path / "reports").exists()
 
 
-def checkout(path):
+@pytest.fixture(scope="module")
+def clone_template(tmp_path_factory):
+    """One clone of this repository for the module; ``checkout`` copies it.
+
+    A clone of a shallow checkout (the default in CI) cannot hard-link the
+    source objects and writes a new pack: about 10 s and 370 MB for every test
+    that cloned (PRO-133).
+    """
+    path = tmp_path_factory.mktemp("coverage-gate-clone") / "template"
     git(path.parent, "clone", "-q", "--shared", "--no-checkout", "--single-branch",
         "--no-tags", GATE.parents[2], path)
+    return path
+
+
+def _link_pack(source, target):
+    """Hard-link the immutable pack files; copy everything else."""
+    if Path(source).parent.name == "pack":
+        try:
+            os.link(source, target)
+            return target
+        except OSError:
+            pass
+    return shutil.copy2(source, target)
+
+
+def checkout(path, template):
+    shutil.copytree(template / ".git", path / ".git", copy_function=_link_pack)
     git(path, "sparse-checkout", "set", "--no-cone", "/README.md")
     git(path, "checkout", "-q", "HEAD")
 
 
 @pytest.mark.parametrize("body, executed, pytest_code", [("assert 0", 1, 1), ("pass", 2, 0)],
                          ids=["stopped-on-failure", "all-passed"])
-def test_collect_screens_config_early_stop(tmp_path, body, executed, pytest_code):
-    checkout(tmp_path)
+def test_collect_screens_config_early_stop(tmp_path, clone_template, body, executed, pytest_code):
+    checkout(tmp_path, clone_template)
     (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = -x\n", encoding="utf-8")
     (tmp_path / "test_pair.py").write_text(f"def test_one(): {body}\ndef test_two(): {body}\n", encoding="utf-8")
     config = tmp_path / ".coveragerc"
@@ -269,9 +293,9 @@ def test_collect_screens_config_early_stop(tmp_path, body, executed, pytest_code
 
 
 @pytest.fixture
-def bound_caller(tmp_path, monkeypatch):
+def bound_caller(tmp_path, monkeypatch, clone_template):
     caller = tmp_path / "caller"
-    checkout(caller)
+    checkout(caller, clone_template)
     git(caller, "sparse-checkout", "set", "--no-cone", "/LICENSE")
     (caller / "LICENSE").write_text("caller edit\n", encoding="utf-8")
     git_dir = caller / ".git"
@@ -289,9 +313,9 @@ def bound_caller(tmp_path, monkeypatch):
     assert not (caller / "README.md").exists()
 
 
-def test_collect(bound_caller):
+def test_collect(bound_caller, clone_template):
     tmp_path = bound_caller
-    checkout(tmp_path)
+    checkout(tmp_path, clone_template)
     (tmp_path / "README.md").write_text("overlay\n")
     (tmp_path / "inputs").mkdir()
     extra = "inputs/extra config"
@@ -340,8 +364,8 @@ def test_collect(bound_caller):
 
 @pytest.mark.parametrize("setup_only", [False, True])
 @pytest.mark.parametrize("outcome", ["error", "skip", "skip-error"])
-def test_collect_native_phase_evidence(tmp_path, setup_only, outcome):
-    checkout(tmp_path)
+def test_collect_native_phase_evidence(tmp_path, clone_template, setup_only, outcome):
+    checkout(tmp_path, clone_template)
     (tmp_path / ".coveragerc").write_text("[run]\nsource = .\n", encoding="utf-8")
     finalizer = 'pytest.skip("optional")' if outcome == "skip" else 'raise RuntimeError("teardown")'
     call = 'pytest.skip("optional")' if outcome == "skip-error" else "pass"

@@ -19,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -176,6 +177,11 @@ def test_poll_terminates_detached_run_past_declared_budget(tmp_path) -> None:
     # A budget already exhausted at launch.
     proc = _launch_sleeper(case, seconds=60, budget_hours=1.0 / 3600.0)
     pid = proc.pid
+    # Reap the child as soon as it dies, as the launching session does in use.
+    # Unreaped, it stays a zombie that the poller's liveness probe counts as
+    # alive, and each signal waits out its full 5 s grace (PRO-133: 11 s -> 1 s).
+    reaper = threading.Thread(target=proc.wait, daemon=True)
+    reaper.start()
     try:
         time.sleep(1.2)
         result = poll_detached_run(case)
