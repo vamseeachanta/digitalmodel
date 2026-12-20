@@ -412,6 +412,47 @@ def regeneration_record(workflow_id: str, manifest: str, root: Path = ROOT) -> d
     return record
 
 
+def base_index(root: Path = ROOT) -> dict | None:
+    """The provenance index of the base this checkout is measured against (#5404).
+
+    The pull-request gate checks out the merge of the branch into main, a
+    commit with two parents whose first parent is the base tip. Elsewhere the
+    base is the merge base with ``origin/main``. None when neither is known.
+    """
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+    parents = git("rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
+    if len(parents) == 3:
+        base = parents[1]
+    else:
+        merge_base = git("merge-base", "HEAD", "origin/main")
+        if merge_base.returncode:
+            return None
+        base = merge_base.stdout.strip()
+    shown = git("show", f"{base}:{INDEX}")
+    if shown.returncode:
+        return None
+    return json.loads(shown.stdout)
+
+
+def unpublished_entries(index: dict, base: dict) -> list[dict]:
+    """Regeneration entries of ``index`` that the base does not hold unchanged."""
+    known = {json.dumps(row, sort_keys=True) for row in base["atlases"]}
+    return [row for row in index["atlases"]
+            if "source_publication" in row and json.dumps(row, sort_keys=True) not in known]
+
+
+def verify_checkout(record: dict, root: Path = ROOT) -> str:
+    """Check an entry against the checked-out bytes: artifacts, sources, fingerprint.
+
+    In the pull-request gate the checkout is the merge result, so an entry whose
+    sources main changed before the merge fails here instead of on main (#5404).
+    """
+    verify_artifacts(record, root)
+    return verify_sources(record, archive_reader(root))
+
+
 def write_record(record: dict, root: Path = ROOT) -> None:
     """Add ``record`` to the index, replacing an entry for the same manifest."""
     path = Path(root) / INDEX
