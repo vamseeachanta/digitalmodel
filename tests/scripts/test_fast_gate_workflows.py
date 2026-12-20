@@ -126,3 +126,36 @@ def test_page_check_selects_registered_generators_only():
     assert pages.select_generators([]) == pages.GENERATORS
     with pytest.raises(ValueError, match="not a registered generator"):
         pages.select_generators(["scripts/none.py"])
+
+
+@pytest.mark.parametrize("change,script", [
+    ("docs/api/structural/wall-thickness-3d-explorer.json", "build_wall_thickness_3d_page.py"),
+    ("scripts/capabilities/build_wall_thickness_3d.py", "build_wall_thickness_3d_page.py"),
+    ("docs/api/ffs/ffs-showcase.html", "ffs_showcase.py"),
+    ("examples/workflows/pipeline-ffs-assessment/input.yml", "build_pipeline_ffs_report.py"),
+    ("scripts/capabilities/self_elevating_monitoring.html.template", "build_self_elevating_monitoring.py"),
+    ("docs/registry/workflows.yaml", "build_ffs_readiness.py"),
+    ("docs/api/cfd/cases/maccamy_fuchs/mf_results.json", "build_maccamy_fuchs.py"),
+])
+def test_non_imported_page_dependencies(change, script):
+    runs = fast_gate.recorded_runs([change])
+    assert script in {Path(page).name for page in runs["pages"]}
+    assert change in runs["reasons"]
+
+
+def test_page_registry_change_checks_every_generator():
+    assert set(fast_gate.recorded_runs(["scripts/check_generated_html.py"])["pages"]) == set(
+        workflow_sources.page_generators())
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("src/digitalmodel/production_engineering/vlp_correlations.py", "test_production_nde_agent_packs.py"),
+    ("src/digitalmodel/geotechnical/piles.py", "test_implementation_map_families.py"),
+    ("docs/domains/orcaflex/templates/mooring_systems/calm_buoy/base.yml", "test_exact_limit_risers_moorings.py"),
+    ("config/pipe/sample.yml", "test_database_register.py"),
+    ("examples/workflows/riser-worked-configurations/drilling-762m.yml", "test_drilling_riser_worked_configurations.py"),
+])
+def test_publication_check_survives_time_filter(change, expected):
+    paths = fast_gate.publication_tests([change], [])
+    paths.update(node.partition("::")[0] for node in fast_gate.pinned_nodes([change])["nodes"])
+    assert expected in {Path(path).name for path in paths}

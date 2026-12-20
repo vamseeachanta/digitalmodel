@@ -35,11 +35,14 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  UV_PYTHON: "3.12"
 
 jobs:
   focused-tests:
@@ -53,7 +56,7 @@ jobs:
         working-directory: repos/digitalmodel
     steps:
       - name: Checkout digitalmodel
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -129,7 +132,7 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Checkout pinned assetutilities sibling
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: vamseeachanta/assetutilities
           ref: 993f1b5ddc90b56ecf531bedb1b84f5efe096700
@@ -166,7 +169,7 @@ jobs:
           "$RUNNER_TEMP/actionlint/actionlint" .github/workflows/gmsh-meshing-tests.yml
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
           enable-cache: ${{ runner.environment != 'self-hosted' }}

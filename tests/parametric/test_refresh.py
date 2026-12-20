@@ -613,7 +613,7 @@ def test_parametric_tests_have_a_hosted_job():
     # No condition: the workflow runs on main pushes and manual dispatch only.
     assert "if" not in job
     checkout = job["steps"][0]
-    assert checkout["uses"] == "actions/checkout@v4"
+    assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     assert checkout["with"]["fetch-depth"] == 0
     assert "if" not in checkout
     drift_steps = workflow["jobs"]["atlas-drift"]["steps"]

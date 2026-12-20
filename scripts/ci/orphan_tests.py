@@ -19,32 +19,33 @@ import tomllib
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
     # Compares the published capabilities page with the census file; runs no test.
-    "capabilities-surface-monitor": "018517ba252fe4da5c2f",
-    "capability-card-links": "aba52666a5a1423219cd",
+    "capabilities-surface-monitor": "f460ea90974492a19c61",
+    "capability-card-links": "b4c79fdcf50f26fadb50",
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
-    "capability-datasets-published": "3a19bbbed4760d58e128",
-    "docs": "353d11fe0834ad4c8bc1",
-    "full-matrix-sweep": "fc20d5d251f8c5bae584",  # PRO-154: infrastructure-core keeps the full checkout
-    "gmsh-meshing-tests": "065d5ece4617d25c88ad",
-    "pages": "50d2a08a6b213216900a",
+    "capability-datasets-published": "27e2deb25076bb264c82",
+    "docs": "5b00ce3382ecdcd0ce3f",
+    "full-matrix-sweep": "ecba2456c4eaea406800",
+    "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
+    # Calls docs.yml for validation before the strict build and deployment.
+    "pages": "02923b59caf42e8d3677",
     # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "30f73bcf5fb466252e07",
+    "parametric-atlas-drift": "711d4125ea579886a2ea",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    "pr-fast": "371aceee48af49e5c4fc",
-    # A base change only: calls quality-gates.yml; runs no test command of its own.
-    "pr-base-change": "226e2a44e9b3c0cc369d",
-    "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "685cee40662e9ace2362",  # PRO-154: push base from the last finished run
+    "pr-fast": "83510436dd44bc47c512",
+    # A base change calls both quality-gates.yml and pr-fast.yml.
+    "pr-base-change": "467c7b8df18de3809817",
+    "publish": "b40937cfdd7c3fa2f5fd",
+    "quality-gates-by-domain": "f85bf9376c44c216b473",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
-    "quality-gates": "12373d066ddc703d8dd0",
+    "quality-gates": "4b368a9f0d57d11e7997",
     # Builds and caches the PR test environment on main; runs no test.
-    "uv-cache-warm": "3472d974851a79990577",
-    "repo-structure": "8ba88f4f16552c04f33f",
-    "store-data-tests": "8c18f9916cd01e22f8ef",
-    "text-encoding": "2a4e3a6534e6a70424d5",
-    "workflow-automation-tests": "7dfbb48efe7e6b454a4c",
+    "uv-cache-warm": "b182a83d257caf3f3a77",
+    "repo-structure": "6a97fb756779792db896",
+    "store-data-tests": "5afe1d35d464e9cd5a55",
+    "text-encoding": "ccf07ab09822e7c30484",
+    "workflow-automation-tests": "86b7f606943f78d31066",
 }
 
 

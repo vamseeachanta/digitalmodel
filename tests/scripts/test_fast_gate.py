@@ -478,6 +478,19 @@ def test_pr_selects_tests_that_read_a_changed_file_by_path(tmp_path):
     assert fast_gate.named_tests(changed, tmp_path / "missing") == {}
 
 
+def test_scoped_search_keeps_nested_suffix_tests_and_rejects_git_errors(tmp_path):
+    import subprocess
+    root = _named_repo(tmp_path)
+    name = "tests/nested/crane_test.py"
+    (root / name).parent.mkdir()
+    (root / name).write_text('SOURCE = "crane_demo.py"\n', encoding="utf-8")
+    subprocess.run(["git", "add", name], cwd=root, check=True)
+    demo = "examples/demos/lift/crane_demo.py"
+    assert fast_gate.named_tests([demo], root)[demo] == [name, "tests/test_demo.py"]
+    with pytest.raises(subprocess.CalledProcessError):
+        fast_gate.named_tests([demo], root.parent)
+
+
 def test_pr_contracts_run_with_their_slow_tests(monkeypatch, tmp_path):
     result = select_for(monkeypatch, tmp_path, ["README.md"])
     contracts = sorted(fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt"))

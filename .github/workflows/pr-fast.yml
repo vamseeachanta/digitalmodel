@@ -24,11 +24,12 @@ name: PR fast gate
 # quality-gates-by-domain.yml no longer runs on pull requests.
 
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
-  group: pr-fast-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-pr-fast-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -36,6 +37,7 @@ permissions:
 
 # Citation lookups read the knowledge pages committed in this checkout.
 env:
+  UV_PYTHON: "3.12"
   LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
@@ -51,7 +53,7 @@ jobs:
       # so HEAD^1 is the base tip and HEAD is what main will look like. A later
       # step adds the history of main when a selected test reads older commits.
       - name: Checkout the merge commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -59,7 +61,7 @@ jobs:
       # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
       # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: "3.12"
           activate-environment: true
@@ -84,7 +86,7 @@ jobs:
       # Only for the test that formats source locators.
       - name: Set up Node for source locator formatter
         if: steps.select.outputs.node == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -120,8 +122,6 @@ jobs:
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
             --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
@@ -130,7 +130,7 @@ jobs:
 
       - name: Upload selection and results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pr-fast-gate
           path: reports/fast-gate/
