@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from digitalmodel.common.inputs import require_inputs
 
 #: 1 MPa*sqrt(m) in N/mm^1.5.
 N_MM15_PER_MPA_SQRT_M = math.sqrt(1000.0)
@@ -121,6 +122,7 @@ def stress_intensity_factor(stress_range, crack_size, geometry="through_thicknes
     float or ndarray
         Stress intensity factor range DeltaK (MPa*sqrt(m)).
     """
+    require_inputs(stress_range=(stress_range, 'nonnegative'), Y=(Y, 'positive'))  # #5364
     crack_size = np.asarray(crack_size, dtype=float)
 
     if geometry == "through_thickness":
@@ -286,6 +288,7 @@ def inspection_interval(
         - total_history: DataFrame of full crack growth history
         - detectable_history: DataFrame from a_detectable onward
     """
+    require_inputs(safety_factor=(safety_factor, 'positive'))  # #5364
     if a_detectable < a_initial:
         raise ValueError("a_detectable must be >= a_initial.")
     if a_detectable >= a_critical:

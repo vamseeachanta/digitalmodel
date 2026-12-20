@@ -361,11 +361,11 @@ The counted-family grep found 26 matching lines in 12 enclosing definitions, inc
 | 83 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py::KnowledgeIntegrator._extract_configurations` | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L104-L116] |
 | 84 | `src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py::EnvironmentBuilder.build` | [src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L171-L183] |
 | 85 | `src/digitalmodel/solvers/orcaflex/reporting/extractors/loads_extractor.py::extract_loads` | [src/digitalmodel/solvers/orcaflex/reporting/extractors/loads_extractor.py:L12-L24] |
-| 86 | `src/digitalmodel/structural/parachute/chute_assessment.py::calculate_dual_chute_drag` | [src/digitalmodel/structural/parachute/chute_assessment.py:L81-L93] |
-| 87 | `src/digitalmodel/structural/parachute/chute_assessment.py::assess_all_load_cases` | [src/digitalmodel/structural/parachute/chute_assessment.py:L131-L143] |
-| 88 | `src/digitalmodel/structural/parachute/chute_assessment.py::simulate_deployment_transient` | [src/digitalmodel/structural/parachute/chute_assessment.py:L189-L201] |
-| 89 | `src/digitalmodel/structural/parachute/chute_assessment.py::export_results_yaml` | [src/digitalmodel/structural/parachute/chute_assessment.py:L296-L308] |
-| 90 | `src/digitalmodel/structural/parachute/parachute_drag.py::calculate_drag_force` | [src/digitalmodel/structural/parachute/parachute_drag.py:L37-L49] |
+| 86 | `src/digitalmodel/structural/parachute/chute_assessment.py::calculate_dual_chute_drag` | [src/digitalmodel/structural/parachute/chute_assessment.py:L82-L94] |
+| 87 | `src/digitalmodel/structural/parachute/chute_assessment.py::assess_all_load_cases` | [src/digitalmodel/structural/parachute/chute_assessment.py:L144-L156] |
+| 88 | `src/digitalmodel/structural/parachute/chute_assessment.py::simulate_deployment_transient` | [src/digitalmodel/structural/parachute/chute_assessment.py:L209-L221] |
+| 89 | `src/digitalmodel/structural/parachute/chute_assessment.py::export_results_yaml` | [src/digitalmodel/structural/parachute/chute_assessment.py:L316-L328] |
+| 90 | `src/digitalmodel/structural/parachute/parachute_drag.py::calculate_drag_force` | [src/digitalmodel/structural/parachute/parachute_drag.py:L38-L50] |
 | 91 | `src/digitalmodel/subsea/mooring_analysis/cli.py::design_verification` | [src/digitalmodel/subsea/mooring_analysis/cli.py:L159-L171] |
 | 92 | `src/digitalmodel/subsea/mooring_analysis/designer.py::MooringDesigner.calculate_environmental_loads` | [src/digitalmodel/subsea/mooring_analysis/designer.py:L60-L72] |
 | 93 | `src/digitalmodel/subsea/mooring_analysis/dynmoor.py::build_wind_model.force` | [src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L1094-L1096] |

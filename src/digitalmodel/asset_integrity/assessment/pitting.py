@@ -85,6 +85,7 @@ from digitalmodel.common.limits import within_limit
 
 from ..applicability import flagged, merge
 from .level2_engine import Level2Engine
+from digitalmodel.common import validate as _v
 
 # --- Characterization defaults --------------------------------------------
 # Readings below this fraction of nominal WT are pit candidates (>10 % loss).
@@ -341,6 +342,7 @@ def pit_couple_data(characterization: PitFieldCharacterization) -> dict:
     touch or overlap at their bounding diameters.  Depths are as measured;
     FCA is not deducted.  No strength factor is calculated.
     """
+    _v.non_negative("characterization.pit_count", characterization.pit_count)
     c = characterization
     data = {
         "status": _PIT_COUPLE_STATUS,
@@ -470,6 +472,14 @@ def screen_pitting_level1(
         dict with ``verdict`` ('ACCEPT'/'FAIL_LEVEL_1'), both criteria, and
         the numbers behind them.
     """
+    _v.positive("t_min_in", t_min_in)
+    _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
+    if characterization.t_avg_pit_in < 0:  # NaN: no pit observed
+        raise ValueError(f"characterization.t_avg_pit_in must be >= 0, got {characterization.t_avg_pit_in}")
+    if characterization.t_min_pit_in < 0:  # NaN: no pit observed
+        raise ValueError(f"characterization.t_min_pit_in must be >= 0, got {characterization.t_min_pit_in}")
+    _v.positive("characterization.nominal_wt_in", characterization.nominal_wt_in)
+    _v.non_negative("characterization.pit_count", characterization.pit_count)
     c = characterization
     net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0:

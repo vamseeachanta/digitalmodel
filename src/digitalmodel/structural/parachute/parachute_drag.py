@@ -5,6 +5,7 @@ ABOUTME: F = 0.5 * rho * V^2 * Cd * A * Cx (with opening shock factor)
 
 import math
 from dataclasses import dataclass
+from digitalmodel.common.inputs import require_inputs
 
 LBS_TO_NEWTONS = 4.44822
 
@@ -54,6 +55,12 @@ def calculate_drag_force(
     Returns:
         DragResult with force in lbs and N
     """
+    require_inputs(  # #5364
+        chute_diameter_ft=(chute_diameter_ft, 'positive'),
+        cd=(cd, 'nonnegative'),
+        cx=(cx, 'positive'),
+        rho=(rho, 'positive'),
+    )
     if speed_mph < 0:
         raise ValueError("Speed must be non-negative")
 

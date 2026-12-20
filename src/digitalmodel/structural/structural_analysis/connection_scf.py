@@ -53,6 +53,7 @@ from digitalmodel.fatigue.weld_classification import (
     WeldDetail,
     classify_weld_detail,
 )
+from digitalmodel.common.inputs import require_inputs
 
 CODE_REFERENCE = "DNV-RP-C203"
 
@@ -227,6 +228,11 @@ def junction_hotspot_stress(
 
         sigma_hs = 1.67 sigma(0.4t) - 0.67 sigma(1.0t)
     """
+    require_inputs(  # #5364
+        plate_thickness_mm=(plate_thickness_mm, 'positive'),
+        stress_at_04t_mpa=(stress_at_04t_mpa, 'finite'),
+        stress_at_10t_mpa=(stress_at_10t_mpa, 'finite'),
+    )
     return extrapolate_hotspot_linear(
         plate_thickness_mm, stress_at_04t_mpa, stress_at_10t_mpa
     ).hotspot_stress

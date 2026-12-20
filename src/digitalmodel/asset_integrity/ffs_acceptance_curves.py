@@ -40,6 +40,7 @@ from ..structural.structural_analysis.models import MARINE_GRADES, PlateGeometry
 from ..structural.structural_analysis.plate_metal_loss_ffs import (
     max_acceptable_loss as _plate_max_loss,
 )
+from digitalmodel.common import validate as _v
 
 
 # ---------------------------------------------------------------------------
@@ -320,6 +321,10 @@ def general_metal_loss_curves(
     current_t_in: Optional[float] = None, design_factor: float = 0.72,
 ) -> dict:
     """Re-rated MAWP vs FCA and remaining life vs corrosion rate."""
+    _v.positive("D", D)
+    _v.positive("t", t)
+    _v.positive("t_min_in", t_min_in)
+    _v.positive("design_factor", design_factor)
     s_allow = SMYS_PSI[grade] * design_factor
     fca_values = fca_values_in or [round(0.02 * i, 3) for i in range(0, 11)]  # 0..0.2 in
     mawp = [round(2.0 * s_allow * max(t - f, 0.0) / D, 1) for f in fca_values]

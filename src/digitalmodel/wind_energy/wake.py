@@ -28,6 +28,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .power_curve import PowerCurve
+from digitalmodel.common import validate as _v
 
 
 @dataclass
@@ -52,6 +53,9 @@ def grid_layout(n_rows: int, n_cols: int, spacing_x_m: float, spacing_y_m: float
 
     ``rotation_deg`` turns the whole grid clockwise about its centre.
     """
+    _v.positive("spacing_x_m", spacing_x_m)
+    _v.non_negative("spacing_y_m", spacing_y_m)
+    _v.finite("rotation_deg", rotation_deg)
     ix, iy = np.meshgrid(np.arange(n_cols), np.arange(n_rows))
     x = (ix.ravel() - (n_cols - 1) / 2.0) * spacing_x_m
     y = (iy.ravel() - (n_rows - 1) / 2.0) * spacing_y_m
@@ -209,6 +213,8 @@ def direction_weights(sigma_deg: float, half_width_deg: float = 0.0):
     A uniform bin of +/- ``half_width_deg`` convolved with a Gaussian of
     standard deviation ``sigma_deg``. ``sigma_deg = 0`` gives the plain bin.
     """
+    _v.non_negative("sigma_deg", sigma_deg)
+    _v.non_negative("half_width_deg", half_width_deg)
     if sigma_deg <= 0.0:
         off = np.arange(-half_width_deg, half_width_deg + 1e-9, 1.0) if half_width_deg > 0 else np.array([0.0])
         return off, np.full(off.size, 1.0 / off.size)

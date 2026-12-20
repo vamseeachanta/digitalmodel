@@ -244,8 +244,8 @@ def test_separate_explicit_length_boundary_validation(value, unit):
     (1.2, 1.6, 180e9, 0.2), (1.6, 1.2, -180e9, 0.2),
     (float("nan"), 1.2, 180e9, 0.2), (1.6, 1.2, 180e9, -1.2),
 ])
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="Engineering input guard is absent from the existing scalar section API")
-def test_section_api_input_guard_gap(od_m, id_m, modulus_pa, poisson):
+def test_section_api_input_guard(od_m, id_m, modulus_pa, poisson):
+    """The scalar section API refuses ID >= OD, negative E, NaN OD and nu <= -1 (#5364)."""
     with pytest.raises(ValueError):
         section_properties(od_m, id_m, modulus_pa, poisson)
 

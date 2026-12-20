@@ -1156,8 +1156,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `run_wall_thickness_compare` [src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py:L41-L109] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `MTLookupGenerator.generate` [src/digitalmodel/structural/analysis/wall_thickness_lookup.py:L60-L130] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `ParametricSweep.run` [src/digitalmodel/structural/analysis/wall_thickness_parametric.py:L66-L147] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `PipelinePhase.to_design_loads` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L141-L148] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
-| `create_standard_phases` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L156-L220] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `PipelinePhase.to_design_loads` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L143-L150] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
+| `create_standard_phases` [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L158-L222] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `LoadScalingProcessor.process_all_conditions` [src/digitalmodel/structural/fatigue_apps/examples/load_scaling_runner.py:L186-L252] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `IntegratedFatigueProcessor.process_fatigue_condition` [src/digitalmodel/structural/fatigue_apps/integrated_processor.py:L290-L364] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
 | `IntegratedFatigueProcessorWithNaming._process_condition_base` [src/digitalmodel/structural/fatigue_apps/integrated_processor_with_naming.py:L81-L173] | Mapped: Evaluates pressure-area, submerged-weight or stack-up tension terms | independent | not checked | none |
@@ -2019,7 +2019,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `PerformanceProfiler.profile_wave_spectrum.run_spectrum` [scripts/python/digitalmodel/legacy/profile_marine_modules.py:L146-L150] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `freq_analyze` [scripts/python/digitalmodel/orcawave/mcp_orcawave.py:L36-L57] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `_environment_and_simulation` [src/digitalmodel/drilling_riser/global_model/build.py:L430-L471] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `short_chord_factor_f1` [src/digitalmodel/fatigue/scf_library.py:L108-L136] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `short_chord_factor_f1` [src/digitalmodel/fatigue/scf_library.py:L109-L137] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `spectrum_cmd` [src/digitalmodel/hydrodynamics/cli.py:L46-L102] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `operability_analysis` [src/digitalmodel/hydrodynamics/seakeeping.py:L129-L231] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectra._normalize_to_significant_height` [src/digitalmodel/hydrodynamics/wave_spectra.py:L29-L44] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2046,9 +2046,9 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `FPSOMooringFullWorkflow._wave_spectrum` [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L55-L76] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `operation_envelope` [src/digitalmodel/marine_ops/operation_envelope.py:L168-L217] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `_significant_response` [src/digitalmodel/marine_ops/operation_envelope.py:L283-L288] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `synthesize_directional_forecast` [src/digitalmodel/motion_forecast/wave_forecast.py:L111-L156] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `jonswap_spectrum` [src/digitalmodel/motion_forecast/wave_source.py:L21-L46] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `synthesize_forecast` [src/digitalmodel/motion_forecast/wave_source.py:L49-L102] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `synthesize_directional_forecast` [src/digitalmodel/motion_forecast/wave_forecast.py:L119-L180] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `jonswap_spectrum` [src/digitalmodel/motion_forecast/wave_source.py:L22-L60] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `synthesize_forecast` [src/digitalmodel/motion_forecast/wave_source.py:L63-L133] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.tz` [src/digitalmodel/orcaflex/environment.py:L139-L144] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.spectral_density` [src/digitalmodel/orcaflex/environment.py:L146-L174] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `WaveSpectrumParams.to_orcaflex_dict` [src/digitalmodel/orcaflex/environment.py:L176-L184] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2073,8 +2073,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `OrcaflexModelComponents.wave` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L248-L297] | Mapped: Evaluates a wave spectrum or its normalization; AST-equivalent definition after docstring removal | copy | not checked | this pack |
 | `OrcaflexModelComponents.RayleighDampingCoefficients` [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L394-L499] | Mapped: Evaluates a wave spectrum or its normalization; AST-equivalent definition after docstring removal | copy | not checked | this pack |
 | `_evaluate_location` [src/digitalmodel/spectral_fatigue/workflow.py:L79-L127] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L421-L526] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
-| `FatigueAnalysisEngine._perform_frequency_validation` [src/digitalmodel/structural/fatigue/analysis.py:L786-L809] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L422-L527] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
+| `FatigueAnalysisEngine._perform_frequency_validation` [src/digitalmodel/structural/fatigue/analysis.py:L787-L810] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `NarrowBandMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L191-L226] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `DirlikMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L240-L369] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
 | `TovoBenasciuttiMethod.calculate_damage_rate` [src/digitalmodel/structural/fatigue/frequency_domain.py:L382-L468] | Mapped: Evaluates a wave spectrum or its normalization | independent | not checked | none |
@@ -2210,8 +2210,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `design_life_check` [src/digitalmodel/fatigue/damage.py:L42-L88] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `environment_correction` [src/digitalmodel/fatigue/environmental_correction.py:L165-L244] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `apply_environment_to_sn` [src/digitalmodel/fatigue/environmental_correction.py:L251-L292] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatg_sea_state_damage` [src/digitalmodel/fatigue/fatg.py:L211-L238] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatg_annual_damage` [src/digitalmodel/fatigue/fatg.py:L241-L311] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatg_sea_state_damage` [src/digitalmodel/fatigue/fatg.py:L213-L241] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatg_annual_damage` [src/digitalmodel/fatigue/fatg.py:L244-L314] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `_sec_fatigue_locations` [src/digitalmodel/fatigue/fatigue_reporting.py:L376-L399] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `fatigue_life` [src/digitalmodel/fatigue/rainflow.py:L130-L201] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `_compute_sd` [src/digitalmodel/fatigue/sn_curves.py:L56-L58] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2333,16 +2333,16 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `quick_fatigue_analysis` [src/digitalmodel/structural/fatigue/__init__.py:L226-L305] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
 | `get_module_info` [src/digitalmodel/structural/fatigue/__init__.py:L431-L447] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/analysis.py:L39-L39] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._setup_sn_curve` [src/digitalmodel/structural/fatigue/analysis.py:L266-L285] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | wrapper | not checked | none |
-| `FatigueAnalysisEngine._setup_damage_calculator` [src/digitalmodel/structural/fatigue/analysis.py:L287-L300] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._setup_rainflow_counter` [src/digitalmodel/structural/fatigue/analysis.py:L302-L310] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_time_series` [src/digitalmodel/structural/fatigue/analysis.py:L312-L419] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L421-L526] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.calculate_high_stress_range_life` [src/digitalmodel/structural/fatigue/analysis.py:L528-L569] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine.analyze_shear_data` [src/digitalmodel/structural/fatigue/analysis.py:L571-L620] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `FatigueAnalysisEngine._perform_engineering_validation` [src/digitalmodel/structural/fatigue/analysis.py:L733-L784] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `quick_time_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L979-L1022] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `quick_frequency_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L1025-L1062] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._setup_sn_curve` [src/digitalmodel/structural/fatigue/analysis.py:L267-L286] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | wrapper | not checked | none |
+| `FatigueAnalysisEngine._setup_damage_calculator` [src/digitalmodel/structural/fatigue/analysis.py:L288-L301] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._setup_rainflow_counter` [src/digitalmodel/structural/fatigue/analysis.py:L303-L311] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_time_series` [src/digitalmodel/structural/fatigue/analysis.py:L313-L420] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_psd` [src/digitalmodel/structural/fatigue/analysis.py:L422-L527] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.calculate_high_stress_range_life` [src/digitalmodel/structural/fatigue/analysis.py:L529-L570] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine.analyze_shear_data` [src/digitalmodel/structural/fatigue/analysis.py:L572-L621] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `FatigueAnalysisEngine._perform_engineering_validation` [src/digitalmodel/structural/fatigue/analysis.py:L734-L785] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `quick_time_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L980-L1023] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `quick_frequency_domain_analysis` [src/digitalmodel/structural/fatigue/analysis.py:L1026-L1064] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L32-L32] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `LinearDamageAccumulation.calculate_damage` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L109-L217] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `LinearDamageAccumulation._apply_mean_stress_correction` [src/digitalmodel/structural/fatigue/damage_accumulation.py:L219-L256] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2372,7 +2372,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `rainflow_count` [src/digitalmodel/structural/fatigue/rainflow.py:L729-L752] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `rainflow_with_means` [src/digitalmodel/structural/fatigue/rainflow.py:L755-L770] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `scatter_fatigue_damage` [src/digitalmodel/structural/fatigue/scatter_fatigue.py:L102-L255] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `fatigue_assessment` [src/digitalmodel/structural/fatigue/skill.py:L188-L273] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `fatigue_assessment` [src/digitalmodel/structural/fatigue/skill.py:L193-L278] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `main` [src/digitalmodel/structural/fatigue/sn_curve_plotter.py:L397-L415] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `module scope` [src/digitalmodel/structural/fatigue/sn_curves.py:L32-L36] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `StandardSNCurves._find_sn_data_file` [src/digitalmodel/structural/fatigue/sn_curves.py:L442-L453] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
@@ -2423,7 +2423,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `TensionStressConverter.process_batch` [src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py:L271-L334] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `main` [src/digitalmodel/structural/fatigue_apps/tension_stress_conversion.py:L428-L474] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `generate_all_visualizations` [src/digitalmodel/structural/fatigue_apps/visualizer.py:L507-L570] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
-| `narrow_band_damage` [src/digitalmodel/structural/spectral_fatigue.py:L122-L178] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
+| `narrow_band_damage` [src/digitalmodel/structural/spectral_fatigue.py:L129-L191] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `assess_jumper_fatigue` [src/digitalmodel/subsea/connectors/fatigue.py:L62-L106] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
 | `_dnv_params` [src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py:L133-L150] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `get_sn_curve` [src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py:L170-L237] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |

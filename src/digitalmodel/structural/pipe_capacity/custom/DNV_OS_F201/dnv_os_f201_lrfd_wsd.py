@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.inputs import require_inputs
 
 SQRT3 = math.sqrt(3.0)
 
@@ -124,11 +125,21 @@ def yield_strength(smys: float, f_y_temp_derating: float, alpha_u: float) -> flo
         Material strength factor [-] (e.g. 0.96 normal, 1.0 with supplementary
         requirement U).
     """
+    require_inputs(  # #5364
+        smys=(smys, 'positive'),
+        f_y_temp_derating=(f_y_temp_derating, 'nonnegative'),
+        alpha_u=(alpha_u, 'positive'),
+    )
     return (smys - f_y_temp_derating) * alpha_u
 
 
 def tensile_strength(smts: float, f_u_temp_derating: float, alpha_u: float) -> float:
     """Characteristic tensile strength fu = (SMTS - f_u,temp) * alpha_u."""
+    require_inputs(  # #5364
+        smts=(smts, 'positive'),
+        f_u_temp_derating=(f_u_temp_derating, 'nonnegative'),
+        alpha_u=(alpha_u, 'positive'),
+    )
     return (smts - f_u_temp_derating) * alpha_u
 
 
@@ -140,6 +151,12 @@ def plastic_moment_resistance(
     Returns a moment in [stress * length^3]. With diameter/thickness in inches
     and fy in ksi this gives inch-kips.
     """
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        alpha_c=(alpha_c, 'positive'),
+    )
     return f_y * alpha_c * (diameter - t2) ** 2 * t2
 
 
@@ -147,6 +164,12 @@ def plastic_axial_resistance(
     diameter: float, t2: float, f_y: float, alpha_c: float
 ) -> float:
     """Plastic axial-force resistance Tk = fy * alpha_c * pi * (D - t2) * t2."""
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        alpha_c=(alpha_c, 'positive'),
+    )
     return f_y * alpha_c * math.pi * (diameter - t2) * t2
 
 
@@ -183,6 +206,15 @@ def flow_stress_coefficient(
     bursting_resistance_value : float
         Pre-computed bursting resistance Pb.
     """
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        f_u=(f_u, 'positive'),
+        p_internal=(p_internal, 'finite'),
+        p_external=(p_external, 'finite'),
+        bursting_resistance_value=(bursting_resistance_value, 'positive'),
+    )
     d_over_t = diameter / t2
     if p_internal > p_external:
         qh = ((p_internal - p_external) / bursting_resistance_value) * (2.0 / SQRT3)
@@ -283,4 +315,12 @@ def factored_load_effect(
     design = gamma_F * functional + gamma_E * environmental + gamma_A * accidental.
     For WSD use gamma_F = gamma_E = gamma_A = 1 (i.e. the unfactored sum).
     """
+    require_inputs(  # #5364
+        functional=(functional, 'finite'),
+        environmental=(environmental, 'finite'),
+        accidental=(accidental, 'finite'),
+        gamma_f=(gamma_f, 'nonnegative'),
+        gamma_e=(gamma_e, 'nonnegative'),
+        gamma_a=(gamma_a, 'nonnegative'),
+    )
     return gamma_f * functional + gamma_e * environmental + gamma_a * accidental
