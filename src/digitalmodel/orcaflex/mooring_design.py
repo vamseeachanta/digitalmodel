@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from digitalmodel.citations import Citation, CitationResolutionError, CitedValue
 from digitalmodel.citations.registry import (
+    ABS_POSITION_MOORING_WIKI_PATH,
     MooringCondition,
     get_mooring_safety_factor,
 )
@@ -507,7 +508,7 @@ class MooringLineDesign(BaseModel):
         if citation is None:
             raise CitationResolutionError(
                 code_id="ABS-POSITION-MOORING",
-                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
+                wiki_path=ABS_POSITION_MOORING_WIKI_PATH,
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"
@@ -525,7 +526,7 @@ class MooringLineDesign(BaseModel):
         if citation is None:
             raise CitationResolutionError(
                 code_id="ABS-POSITION-MOORING",
-                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
+                wiki_path=ABS_POSITION_MOORING_WIKI_PATH,
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"

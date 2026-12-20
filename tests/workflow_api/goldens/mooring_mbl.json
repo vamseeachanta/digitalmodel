@@ -9,7 +9,7 @@
           "publisher": "ABS",
           "revision": "2022-04",
           "section": "Section 3/7.7, Table 3 (DEC, all intact, dynamic)",
-          "wiki_path": "wikis/engineering/wiki/standards/abs-position-mooring.md"
+          "wiki_path": "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
         }
       ],
       "condition": "intact",
@@ -28,7 +28,7 @@
       "safety_factor": 1.67
     }
   },
-  "result_hash": "63af9d6919364bf6f0a1a889a936aaa862b4f9c443119df63cf846e89494d302",
+  "result_hash": "5dfc1eb6db6f8311ee1aadc91a00449c7dde3c4ec9835d40a1d3c538f115d8ac",
   "standard_revisions": [
     {
       "code_id": "ABS-POSITION-MOORING",
