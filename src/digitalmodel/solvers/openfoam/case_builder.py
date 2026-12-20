@@ -187,6 +187,10 @@ class OpenFOAMCaseBuilder:
         # introduced and nothing is tuned.
         if contract_for(cfg.solver_name).needs_alpha_courant:
             cd["adjustTimeStep"] = "yes"
+            # to_control_dict writes maxCo only for an adjusted step; the
+            # forced adjustment makes it active (adjustTimeStep is the last key,
+            # so the order is unchanged).
+            cd["maxCo"] = cfg.max_co
             cd["maxAlphaCo"] = cfg.max_co
             cd["maxDeltaT"] = cfg.max_delta_t
 

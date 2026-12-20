@@ -1433,7 +1433,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `orcawave_depth_sweep.runner` [src/digitalmodel/parametrics/pilots.py:L100-L120] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `_write_diffraction_inputs` [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `LineType.get_general` [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `load_csv` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `get_data` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `OrcaFlexConfig.to_yaml` [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |

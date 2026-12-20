@@ -140,7 +140,8 @@ class SolverConfig:
         delta_t: Time step (s).
         write_interval: Write frequency (steps or time units).
         adjustable_time_step: Use adjustable Courant-based delta_t.
-        max_co: Maximum Courant number (for adjustable stepping).
+        max_co: Maximum Courant number (for adjustable stepping); written
+            to controlDict only when the time step is adjusted.
         is_multiphase: Whether this is a VOF (two-phase) simulation.
         max_delta_t: Ceiling on the adaptive time step (s). Defaults to
             ``delta_t`` -- the declared step is also the ceiling, so adaptive
@@ -185,7 +186,8 @@ class SolverConfig:
             "timePrecision": 6,
             "runTimeModifiable": "true",
             "adjustTimeStep": "yes" if self.adjustable_time_step else "no",
-            "maxCo": self.max_co,
+            # The Courant cap is used only when the step is adjusted (#2132).
+            **({"maxCo": self.max_co} if self.adjustable_time_step else {}),
         }
 
 
