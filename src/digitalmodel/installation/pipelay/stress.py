@@ -56,6 +56,12 @@ def _require_finite(**quantities: float) -> None:
             raise ValueError(f"{name} must be finite")
 
 
+def _validate_bending_inputs(outer_diameter: float, youngs_modulus: float) -> None:
+    for name, value in (("outer_diameter", outer_diameter), ("youngs_modulus", youngs_modulus)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
 def bending_stress_from_radius(
     outer_diameter: float, bend_radius: float, youngs_modulus: float
 ) -> float:
@@ -84,11 +90,8 @@ def bending_stress_from_radius(
         If an input or the resulting stress is nonfinite, or the radius is
         nonpositive. The message names the invalid quantity.
     """
-    _require_finite(
-        outer_diameter=outer_diameter,
-        bend_radius=bend_radius,
-        youngs_modulus=youngs_modulus,
-    )
+    _validate_bending_inputs(outer_diameter, youngs_modulus)
+    _require_finite(bend_radius=bend_radius)
     if bend_radius <= 0.0:
         raise ValueError("bend_radius must be positive")
     stress = youngs_modulus * (outer_diameter / 2.0) / bend_radius
@@ -249,12 +252,8 @@ def allowable_bend_radius(
         If an input or the resulting radius is nonfinite, SMYS or the computed
         allowable stress is nonpositive, or the fraction is outside its range.
     """
-    _require_finite(
-        outer_diameter=outer_diameter,
-        youngs_modulus=youngs_modulus,
-        smys=smys,
-        allowable_fraction=allowable_fraction,
-    )
+    _validate_bending_inputs(outer_diameter, youngs_modulus)
+    _require_finite(smys=smys, allowable_fraction=allowable_fraction)
     if not 0.0 < allowable_fraction <= 1.0:
         raise ValueError("allowable_fraction must be in (0, 1]")
     if smys <= 0.0:
