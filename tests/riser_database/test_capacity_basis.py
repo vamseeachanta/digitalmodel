@@ -27,10 +27,13 @@ def test_held_capacities_state_a_known_basis():
             assert row.tensioner_capacity_basis in CAPACITY_BASES
 
 
-def test_6g_drillship_basis_is_unconfirmed():
+def test_6g_drillship_basis_is_the_assumed_system_rating():
+    # Desk decision on #4866 (PRO-129): the lower-capacity reading, marked as assumed.
     row = RiserDatabase.load().rig("drillship-6g-16x3600k-dat")
     assert (row.n_tensioners, row.tensioner_capacity_kips) == (16, 3600)
-    assert row.tensioner_capacity_basis == "unconfirmed"
+    assert row.tensioner_capacity_basis == "system"
+    assert "assumed" in row.note
+    assert RiserDatabase.load().rig("drillship-generic-market").tensioner_capacity_basis == "unconfirmed"
 
 
 def _edited_copy(tmp_path, old, new):
