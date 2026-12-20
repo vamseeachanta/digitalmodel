@@ -128,10 +128,36 @@ class CurrentProfile:
 
 @dataclass(frozen=True)
 class RiserSection:
+    """Steel riser section, with an optional separate diameter for current drag.
+
+    ``outer_diameter_m`` and ``wall_thickness_m`` are the steel pipe; they set
+    the bending stiffness and the API STD 2RD stress check. ``drag_diameter_m``
+    is the diameter that the current acts on (#4873), for example the outer
+    diameter of the buoyancy foam on a foamed joint. ``None`` (default) takes
+    the steel outer diameter, which is the bare-pipe case and the behaviour
+    before #4873.
+    """
+
     outer_diameter_m: float
     wall_thickness_m: float
     youngs_modulus_pa: float = 2.07e11
     smys_pa: float = 4.48e8
+    drag_diameter_m: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if self.drag_diameter_m is not None and (
+            not math.isfinite(self.drag_diameter_m) or self.drag_diameter_m <= 0.0
+        ):
+            raise ValueError(
+                f"drag_diameter_m must be finite and > 0, got {self.drag_diameter_m!r}"
+            )
+
+    @property
+    def hydrodynamic_diameter_m(self) -> float:
+        """Diameter for the current drag load [m]: ``drag_diameter_m`` or the steel OD."""
+        if self.drag_diameter_m is None:
+            return self.outer_diameter_m
+        return self.drag_diameter_m
 
     @property
     def inner_diameter_m(self) -> float:
@@ -217,6 +243,28 @@ class EnvelopeResult:
     #: only the allowable mask changes with this tag.
     criteria_set: str = "16q"
     criteria_category: str = ""
+    #: ``"varying"`` or ``"constant"``: tension model of the static response (#4860).
+    tension_model: str = "varying"
+    #: True where a flex-joint angle of the static response exceeds the
+    #: small-angle limit (10 deg), shape ``(n_offset, n_current)``; such a point
+    #: lies outside the linear model (#4860).
+    small_angle_exceeded: Optional[np.ndarray] = None
+
+    @property
+    def notes(self) -> tuple:
+        """Statements that qualify the surface: constant tension, small-angle limit (#4860)."""
+        from digitalmodel.drilling_riser.riser_response import CONSTANT_TENSION_NOTE
+
+        out = []
+        if self.tension_model == "constant":
+            out.append(CONSTANT_TENSION_NOTE)
+        if self.small_angle_exceeded is not None and bool(np.any(self.small_angle_exceeded)):
+            out.append(
+                f"{int(np.sum(self.small_angle_exceeded))} offset-current points have a "
+                "flex-joint angle above the 10 deg small-angle limit; the linear model "
+                "is not valid there"
+            )
+        return tuple(out)
 
     @property
     def operable_fraction(self) -> float:
@@ -324,14 +372,17 @@ def compute_operating_envelope(
     atlas_root: Optional[Path] = None,
     conductor: Optional["ConductorInput"] = None,
     bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> EnvelopeResult:
     """Sweep offset x current x seastate → envelope surface. See module docstring.
 
-    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N].
-    When given, ``tension_n`` is the tension at the upper flex joint and the
-    static response uses tension varying linearly between the two. When
-    omitted, ``tension_n`` is one constant tension, which understates the lower
-    flex-joint angle of a riser whose tension falls towards the seabed.
+    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N],
+    for example the top tension less the submerged weight of riser and
+    contents. ``tension_n`` is then the tension at the upper flex joint and the
+    static response uses tension varying linearly between the two.
+    ``constant_tension=True`` is the explicit choice of one constant tension
+    ``tension_n``, which understates the lower flex-joint angle of a riser
+    whose tension falls towards the seabed. Exactly one of the two is required.
 
     ``dynamic=True`` engages the solver-tier (#1346): the von Mises utilisation
     is multiplied by the dynamic amplification factor from the
@@ -358,8 +409,12 @@ def compute_operating_envelope(
         k: np.full(shape, np.nan)
         for k in ("flexjoint_angle", "von_mises", "stroke", "moonpool", "wh_moment")
     }
-    diameter = section.outer_diameter_m
+    # Current drag acts on the hydrodynamic diameter (foam OD on a foamed joint,
+    # #4873); stiffness and stress use the steel section.
+    diameter = section.hydrodynamic_diameter_m
 
+    small_angle = np.zeros((offsets.size, currents.size), dtype=bool)
+    tension_model = "constant" if constant_tension else "varying"
     for i, off_pct in enumerate(offsets):
         x_offset = watch_circle_radius_m(float(off_pct), water_depth_m)
         setdown = x_offset**2 / (2.0 * length_m)
@@ -372,7 +427,9 @@ def compute_operating_envelope(
                 ei_nm2=section.ei_nm2,
                 current_load_n_per_m=w,
                 bottom_tension_n=bottom_tension_n,
+                constant_tension=constant_tension,
             )
+            small_angle[i, j] = resp.small_angle_exceeded
             static_angle_deg = max(abs(resp.angle_lower_deg), abs(resp.angle_upper_deg))
             vm = _von_mises_utilisation(
                 section, resp, tension_n, criteria.von_mises_design_factor
@@ -489,4 +546,6 @@ def compute_operating_envelope(
         dynamic_provenance=dynamic_provenance,
         criteria_set=criteria.criteria_set,
         criteria_category=criteria.category,
+        tension_model=tension_model,
+        small_angle_exceeded=small_angle,
     )

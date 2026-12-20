@@ -1,0 +1,1 @@
+- FPSO mooring workflow (#2613): the wave spectrum uses the Tp-based default grid (15 x peak frequency, 200 points) instead of a fixed 0.1 to 2.0 rad/s grid. The reported Tz at Hs 4 m, Tp 6 s, gamma 3.3 changes from 5.27 s to 4.68 s (untruncated JONSWAP 4.66 s); m0 and Hs are unchanged.

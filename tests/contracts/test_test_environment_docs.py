@@ -103,6 +103,20 @@ def test_agent_test_command_uses_complete_test_environment():
     assert len(text.splitlines()) <= 40
 
 
+def test_agent_test_command_pins_assetutilities_like_the_makefile():
+    """#5109: --no-sources alone resolves the PyPI assetutilities release,
+    which lacks workflow_api, units and common.path_resolver; the Makefile
+    gates overlay the git tag. The agent command uses the same pin."""
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    command = shlex.split(re.findall(r"^test_command: (.+)$", text, re.M)[0])
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    pins = set(re.findall(r"assetutilities @ git\+[^'\s]+", makefile))
+    assert len(pins) == 1, pins
+    index = command.index("--with-editable")
+    withs = [command[i + 1] for i, arg in enumerate(command[:index]) if arg == "--with"]
+    assert withs == [pins.pop()]
+
+
 def test_make_test_installs_extra_and_accepts_bounded_arguments():
     commands = pytest_commands(recipe("test"))
     assert len(commands) == 1

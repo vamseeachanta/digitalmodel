@@ -1,0 +1,1 @@
+- AQWA (#1521): `run_aqwa()` accepts `executable_path` and passes it to `AQWARunConfig`; the diffraction workflow forwards `diffraction.executable_path` (environment variables expanded) for `run_aqwa`, so a licensed run can select a known installation. Unset keeps auto-detection.

@@ -291,7 +291,10 @@ def batch_solve(spec_paths: Sequence[Path], output_dir: Path
 
 
 def load_reference(case_dir: Path) -> Optional[DiffractionResults]:
-    """Load a populated WAMIT reference; None when absent or only a template."""
+    """Load a populated WAMIT reference; None when absent or only a template.
+
+    Raises ValueError when the file exists but cannot be read as a reference.
+    """
     path = case_dir / "reference_data.yaml"
     if not path.exists():
         return None
@@ -304,8 +307,10 @@ def load_reference(case_dir: Path) -> Optional[DiffractionResults]:
         )
 
         return WamitReferenceLoader.from_yaml(path)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise ValueError(
+            f"{path.name} could not be read: {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def run_l00_validation(
@@ -333,8 +338,14 @@ def run_l00_validation(
         elif dry_run:
             out.append(CaseValidation(c, NOT_RUN, note="dry run: solver not submitted"))
         else:
-            out.append(compare_results(
-                c, solved.get(str(specs[c])), reference_loader(base_dir / c), bands))
+            calc = solved.get(str(specs[c]))
+            try:
+                reference = reference_loader(base_dir / c)
+            except ValueError as exc:
+                status = NOT_RUN if calc is None else NOT_ESTABLISHED
+                out.append(CaseValidation(c, status, note=str(exc)))
+                continue
+            out.append(compare_results(c, calc, reference, bands))
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "validation_report.md").write_text(render_markdown(out), encoding="utf-8")
     (output_dir / "validation_report.html").write_text(render_html(out), encoding="utf-8")

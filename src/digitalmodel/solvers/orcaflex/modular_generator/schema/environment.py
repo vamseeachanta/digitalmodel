@@ -71,14 +71,64 @@ class Seabed(BaseModel):
         return 0 if v is None else v
 
 
+# Spec and OrcaFlex spellings of the wave types the generator writes.
+WAVE_TYPE_MAP = {
+    "dean_stream": "Dean stream",
+    "airy": "Airy",
+    "stokes_5th": "Stokes' 5th",
+    "cnoidal": "Cnoidal",
+    "jonswap": "JONSWAP",
+    "pierson_moskowitz": "Pierson-Moskowitz",
+    "user_defined": "User defined spectrum",
+}
+
+# Regular (deterministic) wave types take WaveHeight + WavePeriod.
+DETERMINISTIC_WAVE_TYPES = {
+    "Dean stream", "Airy", "Stokes' 5th", "Cnoidal",
+    "dean_stream", "airy", "stokes_5th", "cnoidal",
+}
+
+# Spectral wave types take WaveHs + WaveTp or WaveTz.
+SPECTRAL_WAVE_TYPES = {
+    "JONSWAP", "Pierson-Moskowitz", "Torsethaugen", "Ochi-Hubble",
+    "jonswap", "pierson_moskowitz",
+}
+
+# The spellings above, without regard to case or to "_" against a space.
+_WAVE_TYPES_BY_KEY = {
+    name.casefold().replace("_", " "): WAVE_TYPE_MAP.get(name, name)
+    for name in (
+        *WAVE_TYPE_MAP, *WAVE_TYPE_MAP.values(),
+        *sorted(DETERMINISTIC_WAVE_TYPES), *sorted(SPECTRAL_WAVE_TYPES),
+    )
+}
+
+
+def native_wave_type(name: str) -> str:
+    """OrcaFlex name of a wave type; an unknown name is returned unchanged."""
+    return _WAVE_TYPES_BY_KEY.get(name.strip().casefold().replace("_", " "), name)
+
+
 class WaveTrain(BaseModel):
     """Single wave train specification.
 
+    The period field depends on the wave type (#4954):
+
+    - Regular waves (Airy, Dean stream, Stokes' 5th, cnoidal) take ``period``,
+      written as ``WavePeriod``.
+    - Spectral waves (JONSWAP, Pierson-Moskowitz, Torsethaugen, Ochi-Hubble)
+      take exactly one of ``tp`` (spectral peak period, written as ``WaveTp``)
+      or ``tz`` (mean zero-crossing period, written as ``WaveTz``). A bare
+      ``period`` is refused for them: it was documented as Tp and written as
+      Tz, and for a JONSWAP spectrum with gamma 3.3 Tz is 0.78 Tp.
+
     Attributes:
         name: Display name for this wave train.
-        type: Wave theory type (dean_stream, airy, etc.).
+        type: Wave theory type (dean_stream, airy, jonswap, etc.).
         height: Significant wave height Hs (m) or deterministic height.
-        period: Wave period Tp (s) or zero-crossing period Tz.
+        period: Regular-wave period (s). None: 8 s for a regular wave.
+        tp: Spectral peak period Tp (s), spectral waves only.
+        tz: Spectral mean zero-crossing period Tz (s), spectral waves only.
         direction: Wave direction in degrees from North, going to.
         phase: Wave phase in degrees. Must be 0 — non-zero phase is not
             emitted by the EnvironmentBuilder (there is no phase →
@@ -91,7 +141,15 @@ class WaveTrain(BaseModel):
     name: str = "Wave 1"
     type: str = Field(default="airy", description="Wave theory type")
     height: float = Field(default=0, ge=0, description="Wave height Hs (m)")
-    period: float = Field(default=8, gt=0, description="Wave period Tp (s)")
+    period: float | None = Field(
+        default=None, gt=0, description="Regular-wave period (s); None: 8 s"
+    )
+    tp: float | None = Field(
+        default=None, gt=0, description="Spectral peak period Tp (s)"
+    )
+    tz: float | None = Field(
+        default=None, gt=0, description="Spectral zero-crossing period Tz (s)"
+    )
     direction: float = Field(
         default=0, description="Wave direction (deg from North)"
     )
@@ -102,6 +160,45 @@ class WaveTrain(BaseModel):
     gamma: float = Field(
         default=3.3, gt=1, le=7, description="JONSWAP gamma (typically 1-7)"
     )
+
+    @property
+    def is_spectral(self) -> bool:
+        """True for a spectral wave type (JONSWAP, Pierson-Moskowitz, ...)."""
+        return native_wave_type(self.type) in SPECTRAL_WAVE_TYPES
+
+    @property
+    def is_regular(self) -> bool:
+        """True for a regular (deterministic) wave type."""
+        return native_wave_type(self.type) in DETERMINISTIC_WAVE_TYPES
+
+    @property
+    def regular_period(self) -> float:
+        """Period written as WavePeriod for a regular wave (default 8 s)."""
+        return 8 if self.period is None else self.period
+
+    @model_validator(mode="after")
+    def _period_matches_wave_type(self) -> "WaveTrain":
+        """Spectral waves take tp or tz; regular waves take period (#4954)."""
+        if self.is_spectral:
+            if self.period is not None:
+                raise ValueError(
+                    f"wave train {self.name!r}: a spectral wave ({self.type}) takes "
+                    "'tp' (peak period, written as WaveTp) or 'tz' (mean "
+                    "zero-crossing period, written as WaveTz), not a bare "
+                    f"'period' ({self.period} s). The two differ: for JONSWAP "
+                    "with gamma 3.3, Tz = 0.78 Tp. State which one the value is."
+                )
+            if self.tp is not None and self.tz is not None:
+                raise ValueError(
+                    f"wave train {self.name!r}: give 'tp' or 'tz', not both; "
+                    "OrcaFlex derives one from the other and the spectrum shape"
+                )
+        elif self.tp is not None or self.tz is not None:
+            raise ValueError(
+                f"wave train {self.name!r}: 'tp' and 'tz' apply to spectral waves "
+                f"only; wave type {self.type!r} takes 'period'"
+            )
+        return self
 
     @field_validator("type")
     @classmethod
@@ -162,7 +259,10 @@ class Waves(BaseModel):
     def _compat_single_train(cls, data: Any) -> Any:
         """If flat fields provided without trains, wrap into trains[0]."""
         if isinstance(data, dict) and "trains" not in data:
-            flat_keys = {"type", "height", "period", "direction", "phase", "gamma", "name"}
+            flat_keys = {
+                "type", "height", "period", "tp", "tz", "direction", "phase",
+                "gamma", "name",
+            }
             train_fields = {k: data.pop(k) for k in list(data) if k in flat_keys}
             if train_fields:
                 data["trains"] = [train_fields]
@@ -182,9 +282,21 @@ class Waves(BaseModel):
         return self.trains[0].height if self.trains else 0
 
     @property
-    def period(self) -> float:
-        """Wave period of the primary train (s)."""
-        return self.trains[0].period if self.trains else 8
+    def period(self) -> float | None:
+        """Regular-wave period of the primary train (s); None for spectral."""
+        if not self.trains:
+            return 8
+        return self.trains[0].regular_period if self.trains[0].is_regular else self.trains[0].period
+
+    @property
+    def tp(self) -> float | None:
+        """Spectral peak period Tp of the primary train (s), when given."""
+        return self.trains[0].tp if self.trains else None
+
+    @property
+    def tz(self) -> float | None:
+        """Spectral zero-crossing period Tz of the primary train (s), when given."""
+        return self.trains[0].tz if self.trains else None
 
     @property
     def direction(self) -> float:

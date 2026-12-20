@@ -32,31 +32,60 @@ from pydantic import BaseModel, ConfigDict, Field, StrictFloat, field_validator,
 # ---------------------------------------------------------------------------
 
 
-class HullSpec(BaseModel):
+_SEAWATER_KG_M3 = 1025.0
+
+
+class _DerivedDisplacement(BaseModel):
+    """Displacement derived from the hull size unless the caller gives one.
+
+    ``displacement_derived`` marks a computed value. Assigning
+    ``displacement_tonnes`` clears the mark, so an assigned value is never
+    replaced by a derived one.
+    """
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        super().__setattr__(name, value)
+        if name == "displacement_tonnes":
+            super().__setattr__("displacement_derived", False)
+
+    def _derive_displacement(self, water_density: float) -> None:
+        """Set displacement = L·B·T·Cb·rho, in tonnes."""
+        volume = self.loa * self.beam * self.draft * self.block_coefficient
+        self.displacement_tonnes = volume * (water_density / 1000.0)
+        self.displacement_derived = True
+
+    @model_validator(mode="after")
+    def derive_displacement(self):
+        """Compute a missing displacement in seawater at 1025 kg/m³.
+
+        ``PassingShipSpec`` replaces it with one at its own water density.
+        """
+        if self.displacement_tonnes is None:
+            self._derive_displacement(_SEAWATER_KG_M3)
+        return self
+
+
+class HullSpec(_DerivedDisplacement):
     """Hull geometry for a vessel."""
 
     loa: float = Field(..., gt=0, description="Length overall (m)")
     beam: float = Field(..., gt=0, description="Breadth moulded (m)")
     draft: float = Field(..., gt=0, description="Draft (m)")
     block_coefficient: float = Field(
-        0.75,
+        ...,
         gt=0,
         le=1.0,
-        description="Block coefficient Cb (-)",
+        description="Block coefficient Cb (-); no default (PS-12)",
     )
     displacement_tonnes: Optional[float] = Field(
         None,
         gt=0,
         description="Displacement (t); derived from hull geometry if not given",
     )
-
-    @model_validator(mode="after")
-    def derive_displacement(self) -> HullSpec:
-        """Auto-compute displacement from hull dimensions if not provided."""
-        if self.displacement_tonnes is None:
-            volume = self.loa * self.beam * self.draft * self.block_coefficient
-            self.displacement_tonnes = volume * 1.025  # seawater density
-        return self
+    displacement_derived: bool = Field(
+        False,
+        description="True when displacement_tonnes was computed, not supplied",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -203,7 +232,7 @@ class MooredVesselSpec(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-class PassingShipDimensions(BaseModel):
+class PassingShipDimensions(_DerivedDisplacement):
     """Dimensions of the passing vessel."""
 
     loa: float = Field(..., gt=0, description="Length overall (m)")
@@ -214,21 +243,16 @@ class PassingShipDimensions(BaseModel):
         gt=0,
         description="Displacement (t); derived if not given",
     )
+    displacement_derived: bool = Field(
+        False,
+        description="True when displacement_tonnes was computed, not supplied",
+    )
     block_coefficient: float = Field(
-        0.75,
+        ...,
         gt=0,
         le=1.0,
-        description="Block coefficient Cb (-)",
+        description="Block coefficient Cb (-); no default (PS-12)",
     )
-
-    @model_validator(mode="after")
-    def derive_displacement(self) -> PassingShipDimensions:
-        if self.displacement_tonnes is None:
-            volume = (
-                self.loa * self.beam * self.draft * self.block_coefficient
-            )
-            self.displacement_tonnes = volume * 1.025
-        return self
 
 
 class PassingTrack(BaseModel):
@@ -472,6 +496,23 @@ class PassingShipSpec(BaseModel):
         description="Output request specification",
     )
     response_settings: Optional[ResponseSettings] = None
+
+    @model_validator(mode="after")
+    def derive_displacements_at_site_density(self) -> PassingShipSpec:
+        """Compute each derived displacement with the declared water density.
+
+        The hull is copied first, because a caller may use it in other specs.
+        """
+        density = self.environment.water_density
+        if self.moored_vessel.hull.displacement_derived:
+            hull = self.moored_vessel.hull.model_copy()
+            hull._derive_displacement(density)
+            self.moored_vessel = self.moored_vessel.model_copy(update={"hull": hull})
+        if self.passing_ship.dimensions.displacement_derived:
+            size = self.passing_ship.dimensions.model_copy()
+            size._derive_displacement(density)
+            self.passing_ship = self.passing_ship.model_copy(update={"dimensions": size})
+        return self
 
     @classmethod
     def from_yaml(cls, path: Union[str, Path]) -> PassingShipSpec:

@@ -1,0 +1,1 @@
+- OrcaFlex results analysis (#1919): `StatisticalAnalysisService.analyze_distribution` reports skewness, kurtosis and the normality-test statistics and p-values as NaN for constant data, with `is_normal` False and reason `constant_data`, instead of raising SciPy's precision-loss warning (an error under `filterwarnings = error`).

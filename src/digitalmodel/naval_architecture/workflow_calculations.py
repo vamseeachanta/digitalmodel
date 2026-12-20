@@ -158,7 +158,10 @@ def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
     coefficients = _hull_form_coefficients(hull)
     wetted_surface, resistance_n = _holtrop_resistance(hull, speed_ms, coefficients)
 
-    from digitalmodel.naval_architecture.holtrop_mennen import effective_power
+    from digitalmodel.naval_architecture.holtrop_mennen import (
+        effective_power,
+        range_flags,
+    )
     from digitalmodel.naval_architecture.hull_form import (
         displacement_from_cb,
         froude_number,
@@ -173,6 +176,10 @@ def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
         "wetted_surface_m2": wetted_surface,
         "total_resistance_N": resistance_n,
         "effective_power_W": effective_power(resistance_n, speed_ms),
+        "method_range_flags": range_flags(
+            hull["lwl_m"], hull["beam_m"], hull["draft_m"],
+            coefficients["cp"], hull["cstern"],
+        ),
     }
 
 
@@ -217,7 +224,7 @@ def _holtrop_resistance(
 
     abt = float(hull["bulbous_bow_area_m2"])
     at = float(hull["transom_area_m2"])
-    # tf and hb enter only the bulb terms; with abt == 0 they have no effect.
+    # hb enters only the bulb terms; tf also enters the correlation allowance.
     tf = float(hull.get("draft_forward_m", hull["draft_m"]))
     hb = float(hull.get("bulb_centre_height_m", 0.0))
     wetted_surface = wetted_surface_holtrop(

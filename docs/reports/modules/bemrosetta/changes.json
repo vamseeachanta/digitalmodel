@@ -8,5 +8,10 @@
     "revision": "B",
     "date": "2026-12-19",
     "change": "The mesh check reports a mesh with inconsistent, inward or opposed normals, zero-area panels, non-finite vertices or no panels as invalid (issue #4979, AQ-09). The normal check uses the panel winding and the enclosed volume."
+  },
+  {
+    "revision": "C",
+    "date": "2026-12-19",
+    "change": "The GDF reader stores the mirrored axes as the symmetry label (x, y or xy) and refuses malformed vertex lines and panel-count mismatches (issue #4979, AQ-20). Section 5.3 and the findings give the corrected labels."
   }
 ]

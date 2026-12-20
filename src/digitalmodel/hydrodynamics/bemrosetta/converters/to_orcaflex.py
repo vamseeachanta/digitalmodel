@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from loguru import logger
 
 from digitalmodel.hydrodynamics.diffraction import DiffractionResults, OrcaFlexExporter
@@ -178,7 +179,7 @@ class OrcaFlexConverter(BaseConverter):
         vessel_data = self._build_vessel_yaml(results, vessel_name)
 
         with open(output_file, "w") as f:
-            yaml.dump(vessel_data, f, default_flow_style=False, sort_keys=False)
+            yaml.dump(vessel_data, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
         return output_file
 

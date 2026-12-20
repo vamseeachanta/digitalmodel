@@ -584,6 +584,24 @@ class TestRunAqwaConvenience:
         result = run_aqwa(spec, output_dir=tmp_path, dry_run=True)
         assert isinstance(result, AQWARunResult)
 
+    def test_convenience_passes_executable_path(
+        self, ship_raos_spec_path, tmp_path
+    ):
+        """#1521: an explicit executable reaches AQWARunConfig unchanged."""
+        spec = _load_spec(ship_raos_spec_path)
+        exe = tmp_path / "v261" / "aqwa.exe"
+        with patch(
+            "digitalmodel.hydrodynamics.diffraction.aqwa_runner.AQWARunner"
+        ) as runner_cls:
+            run_aqwa(spec, output_dir=tmp_path, executable_path=str(exe))
+        config = runner_cls.call_args.args[0]
+        assert config.executable_path == exe
+        with patch(
+            "digitalmodel.hydrodynamics.diffraction.aqwa_runner.AQWARunner"
+        ) as runner_cls:
+            run_aqwa(spec, output_dir=tmp_path)
+        assert runner_cls.call_args.args[0].executable_path is None
+
     def test_convenience_accepts_timeout(self, ship_raos_spec_path, tmp_path):
         spec = _load_spec(ship_raos_spec_path)
         result = run_aqwa(

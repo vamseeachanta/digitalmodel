@@ -1,12 +1,16 @@
 # ABOUTME: Holtrop-Mennen regression coefficients for resistance prediction
-# ABOUTME: Intermediate coefficients c1-c16, m1, m4, lambda used by holtrop_mennen.py
+# ABOUTME: Intermediate coefficients c1-c16, m1, m2, lambda used by holtrop_mennen.py
 """
-Holtrop-Mennen regression coefficients with term-specific source limits.
+Holtrop-Mennen (1982) regression coefficients.
 
-The c12 and entrance-angle terms implement the public transcription attributed
-to Holtrop & Mennen (1982), pp. 166 and 167 respectively. Primary equations
-were not accessible; equivalence to the 1984 revision is not established.
-The source map is in docs/domains/ship-design/naval-architecture-value-examples.md.
+Source: J. Holtrop and G.G.J. Mennen, "An approximate power prediction method",
+International Shipbuilding Progress 29 (335), 1982, pp. 166-170 (H82). Every
+constant below was checked against the printed equations on pp. 166-168. The
+address of the open copy and the check table are in
+docs/domains/naval_architecture/holtrop-reference-qualification.md.
+
+lcb_pct is the centre of buoyancy forward of 0.5 LWL as a percentage of LWL
+(H82 p. 166), not relative to half the length between perpendiculars.
 """
 
 import math
@@ -23,15 +27,10 @@ def length_of_run(lwl: float, cp: float, lcb_pct: float) -> float:
 
 
 def coeff_c12(t_over_l: float) -> float:
-    """Draft-ratio coefficient c12; 1982 transcription, p. 166.
-
-    Primary equation and 1984 equivalence remain unverified; see the source map.
-    """
+    """Draft-ratio coefficient c12 (H82 p. 166)."""
     if t_over_l < 0.02:
         return 0.479948
     elif t_over_l > 0.05:
-        # Holtrop & Mennen (1982), p. 166, c12 upper branch;
-        # H82 pinned transcription lines 149-150, not primary-paper inspection.
         return t_over_l ** 0.2228446
     else:
         return 48.20 * (t_over_l - 0.02) ** 2.078 + 0.479948
@@ -56,11 +55,7 @@ def half_angle_of_entrance(
     lwl: float, beam: float, cwp: float,
     cp: float, lcb_pct: float, lr: float, cb: float, *, draft: float,
 ) -> float:
-    """Entrance half-angle iE (degrees); 1982 transcription, p. 167.
-
-    H82 lines 176-183 use displacement volume, L*B*T*Cb, in 100*volume/L**3.
-    Primary equation and 1984 equivalence remain unverified; see the source map.
-    """
+    """Entrance half-angle iE in degrees (H82 p. 167), volume = L*B*T*Cb."""
     volume = lwl * beam * draft * cb
     return 1.0 + 89.0 * math.exp(
         -(lwl / beam) ** 0.80856
@@ -76,7 +71,7 @@ def coeff_c1(
     cb: float, cwp: float, cp: float,
     lcb_pct: float, lr: float,
 ) -> float:
-    """Wave coefficient c1; H82 transcription, p. 167, lines 225-226."""
+    """Wave coefficient c1 (H82 p. 167)."""
     _c7 = coeff_c7(beam / lwl)
     ie = half_angle_of_entrance(
         lwl, beam, cwp, cp, lcb_pct, lr, cb, draft=draft,
@@ -88,28 +83,33 @@ def coeff_c1(
     )
 
 
-def coeff_c3(abt: float, beam: float, draft: float, tf: float) -> float:
-    """Bulbous bow coefficient c3."""
+def coeff_c3(
+    abt: float, beam: float, draft: float, tf: float, hb: float,
+) -> float:
+    """Bulbous bow coefficient c3 (H82 p. 167).
+
+    hb is the height of the centre of the bulb area above the keel line.
+    """
     if abt <= 0.0:
         return 0.0
-    return 0.56 * abt ** 1.5 / (beam * draft * (0.31 * math.sqrt(abt) + tf))
+    return 0.56 * abt ** 1.5 / (beam * draft * (0.31 * math.sqrt(abt) + tf - hb))
 
 
 def coeff_c2(c3_val: float) -> float:
-    """c2 = exp(-1.89 * sqrt(c3))."""
+    """c2 = exp(-1.89 * sqrt(c3)) (H82 p. 167)."""
     return math.exp(-1.89 * math.sqrt(c3_val))
 
 
 def coeff_c4(t_over_l: float) -> float:
-    """c4 = T/LWL when T/LWL <= 0.04, else 0.04."""
+    """c4 = TF/LWL up to 0.04, else 0.04; TF is the forward draught (H82 p. 168)."""
     return min(t_over_l, 0.04)
 
 
-def coeff_c5(at: float, beam: float, draft: float, cwp: float) -> float:
-    """Transom coefficient c5."""
+def coeff_c5(at: float, beam: float, draft: float, cm: float) -> float:
+    """Transom coefficient c5, on the midship section area B*T*CM (H82 p. 167)."""
     if at <= 0.0:
         return 1.0
-    return 1.0 - 0.8 * at / (beam * draft * cwp)
+    return 1.0 - 0.8 * at / (beam * draft * cm)
 
 
 def coeff_c16(cp: float) -> float:
@@ -121,20 +121,24 @@ def coeff_c16(cp: float) -> float:
 
 
 def coeff_c15(l3_over_vol: float) -> float:
-    """c15 = f(L^3/nabla) for exponent m4."""
+    """c15 = f(L^3/nabla) for exponent m2 (H82 p. 167).
+
+    H82 prints the upper limit as 1727; the 1984 paper prints 1726.91, where the
+    middle branch reaches zero.
+    """
     if l3_over_vol < 512.0:
         return -1.69385
     elif l3_over_vol > 1726.91:
         return 0.0
     else:
-        return -1.69385 + (l3_over_vol / 2.36) / 512.0
+        return -1.69385 + (l3_over_vol ** (1.0 / 3.0) - 8.0) / 2.36
 
 
 def exponent_m1(
     lwl: float, draft: float, beam: float,
     vol: float, cp: float,
 ) -> float:
-    """Exponent m1 for wave resistance. Holtrop 1984."""
+    """Exponent m1 for wave resistance (H82 p. 167)."""
     _c16 = coeff_c16(cp)
     return (
         0.0140407 * lwl / draft
@@ -142,6 +146,11 @@ def exponent_m1(
         - 4.79323 * beam / lwl
         - _c16
     )
+
+
+def exponent_m2(cp: float, l3_over_vol: float, fn: float) -> float:
+    """Exponent m2, the hump and hollow term of wave resistance (H82 p. 167)."""
+    return coeff_c15(l3_over_vol) * cp ** 2 * math.exp(-0.1 * fn ** (-2))
 
 
 def lambda_wave(lwl: float, beam: float, cp: float) -> float:

@@ -126,3 +126,27 @@ def test_factor_echo_includes_non_governing_external_case(tmp_path):
     provenance_section = note.split("## Provenance\n", 1)[1]
     assert "file modification time" in provenance_section
     assert "not an execution time or a source publication date" in provenance_section
+
+
+def test_f201_example_states_its_pressure_basis_and_gamma_inc(tmp_path):
+    """#4637 item 2: the input states "design pressure = full shut-in pressure;
+    gamma_inc 1.0", and the run applies exactly that: the pressure demand is
+    gamma_dyn (1.0) x (p_i - p_e) with p_i as given, no incidental factor.
+    Operating case: 34.5 MPa - 12.0 MPa = 22.5 MPa."""
+    source = (Path(__file__).resolve().parents[1]
+              / "examples/workflows/riser-screening-f201/input.yml")
+    text = source.read_text()
+    assert "design pressure = full shut-in pressure; gamma_inc 1.0" in text
+    cfg = yaml.safe_load(text)
+    cfg["riser_screening"]["output_dir"] = str(tmp_path)
+    result = run_riser_screening(cfg)["riser_screening"]["result"]
+    gamma_inc = 1.0
+    rows = {row["name"]: row for row in result["cases"]}
+    assert len(rows) == len(cfg["riser_screening"]["load_cases"]) == 4
+    for case in cfg["riser_screening"]["load_cases"]:
+        burst = rows[case["name"]]["details"]["pressure_containment"]
+        assert burst["gamma_dyn"] == 1.0
+        expected = gamma_inc * case["internal_pressure"] - case["external_pressure"]
+        assert burst["p_net"] == pytest.approx(expected, rel=1e-12)
+        assert burst["p_demand"] == pytest.approx(expected, rel=1e-12)
+    assert rows["operating"]["details"]["pressure_containment"]["p_demand"] == pytest.approx(22.5e6)

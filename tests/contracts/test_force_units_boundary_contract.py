@@ -532,7 +532,7 @@ def test_envelope_von_mises_n_to_kn_seam():
         criteria=criteria,
         offsets_pct=[0.0],
         current_speeds_mps=[0.0],
-        seastates=[SeaState(hs_m=0.0, tp_s=8.0)],
+        seastates=[SeaState(hs_m=0.0, tp_s=8.0)], constant_tension=True
     )
     util = float(result.per_limit_utilisation["von_mises"][0, 0, 0])
 
@@ -610,7 +610,7 @@ def test_drift_off_kn_to_n_seam_go_nogo_flip():
         length_m=1500.0,
         tension_n=2.0e6,
         criteria=criteria,
-        config=config,
+        config=config, constant_tension=True
     )
     # correct N conversion -> net drift force > 0 -> a NO-GO verdict
     assert res.status in (DRIFT_OFF, ESCALATE)

@@ -91,9 +91,13 @@ def findings(table):
     envelope, atlas = wide(table, "drilling_riser.operating_envelope"), wide(table, "drilling_riser.operability_atlas")
     drift, rating = wide(table, "drilling_riser.drift_off"), wide(table, "drilling_riser.tensioner_capability")
     bare, foam = static.buoyancy_fraction == 0, static.buoyancy_fraction > 0
-    ratio = static.lower_angle_varying_tension_deg / static.lower_angle_deg
-    small = static.lower_angle_deg <= 10
+    # Revision 3 (#4860): the tool angle uses tension varying along the riser;
+    # the constant mid-length tension of revision 2 is kept for comparison.
+    constant = static.lower_angle_constant_tension_deg
+    ratio = static.lower_angle_deg / constant
+    small = constant <= 10
     passed = static.status == "pass"
+    passed_constant = constant.abs() <= 2
     ship = rating.host_type == "drillship"
     semi = rating.host_type == "semi_submersible"
     total = 3600 * 4.4482216152605 * 15 / 16
@@ -102,6 +106,8 @@ def findings(table):
     viv = table[(table.tool == "viv_screening") & table.modes_checked.notna()]
     particulars = pd.read_csv(DATA / "rigs.csv").set_index("host_id")[["moonpool_length_m", "moonpool_width_m"]]
     pool = envelope.host_id.map(particulars.notna().any(axis=1)).astype(bool)
+    compared = static.drop_duplicates("inputs_sha256")
+    compared = compared[compared.comparator_error.notna()]
     angle = envelope.flexjoint_utilisation[envelope.buoyancy_fraction > 0]
     full = static.utilisation.reindex(angle.index)
     return {
@@ -109,8 +115,14 @@ def findings(table):
         "angle_ratio_bare_min": ratio[bare & small].min(), "angle_ratio_bare_max": ratio[bare & small].max(),
         "angle_ratio_foam_min": ratio[foam & small].min(), "angle_ratio_foam_max": ratio[foam & small].max(),
         "static_cases": len(static), "static_pass": int(passed.sum()),
-        "static_pass_lost": int((passed & (static.lower_angle_varying_tension_deg > 2)).sum()),
-        "angle_over_10": int((static.lower_angle_deg > 10).sum()), "angle_max": static.lower_angle_deg.max(),
+        "static_pass_constant": int(passed_constant.sum()),
+        "static_pass_lost": int((passed_constant & ~passed).sum()),
+        "static_pass_gained": int((~passed_constant & passed).sum()),
+        "angle_over_10": int(static.small_angle_exceeded.astype(bool).sum()),
+        "angle_max": static[["lower_angle_deg", "upper_angle_deg"]].abs().max(axis=1).max(),
+        "angle_over_10_constant": int((constant > 10).sum()),
+        "static_compared": len(compared), "static_compared_close": int((compared.comparator_error <= 1e-3).sum()),
+        "static_compared_max_pct": 100 * compared.comparator_error.max(),
         "moonpool_cases": int(pool.sum()), "moonpool_checked": int(envelope.moonpool_utilisation.notna().sum()),
         "drillship_cases": int(ship.sum()),
         "drillship_stopped": int((rating[ship].status == "missing_input").sum()),
@@ -246,18 +258,19 @@ def chart_touchdown(table):
 
 def chart_angle_ratio(table):
     static = wide(table, "drilling_riser.static_response")
-    static = static[(static.lower_angle_deg <= 10) & (static.depth_basis == "standard depth")].drop_duplicates("inputs_sha256")
+    static = static[(static.lower_angle_constant_tension_deg <= 10)
+                    & (static.depth_basis == "standard depth")].drop_duplicates("inputs_sha256")
     figure, (axis,) = _axes(7.0, 4.6)
     for color, (foam, label) in zip(SERIES, ((0.0, "Bare joints"), (0.9, "90 % foam"))):
         part = static[static.buoyancy_fraction == foam]
-        axis.scatter(part.lower_angle_deg, part.lower_angle_varying_tension_deg, s=22, color=color, edgecolor="#ffffff",
+        axis.scatter(part.lower_angle_constant_tension_deg, part.lower_angle_deg, s=22, color=color, edgecolor="#ffffff",
                      linewidth=0.6, label=label, zorder=3)
     axis.plot([0, 10], [0, 10], color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
     axis.text(8.2, 7.4, "equal", color=MUTED, fontsize=8)
-    axis.set(xlabel="Lower flex-joint angle from the tool, constant mid-length tension (°)",
-             ylabel="Angle with tension varying along the riser (°)", xlim=(0, 10), ylim=(0, None))
+    axis.set(xlabel="Lower flex-joint angle, constant mid-length tension of revision 2 (°)",
+             ylabel="Tool angle, tension varying along the riser (°)", xlim=(0, 10), ylim=(0, None))
     axis.legend(frameon=False, fontsize=8, loc="upper left")
-    _save(figure, "lower-angle-tension-variation.png", "The constant-tension model understates the lower flex-joint angle")
+    _save(figure, "lower-angle-tension-variation.png", "Varying tension against the constant tension of revision 2")
 
 
 # ---------------------------------------------------------------- report text

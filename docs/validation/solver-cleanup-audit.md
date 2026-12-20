@@ -16,6 +16,7 @@ licence release and solver reuse remain `NOT_EVALUATED` for every entry.
 | --- | --- | --- |
 | Initial | 2026-10-19 | Record selected cleanup boundaries and source fingerprints so later reuse reviews cannot silently inherit stale findings. |
 | Update | 2026-10-25 | Record completed source review and distinguish cancelled hosted tests from observed test failures. |
+| Update | 2026-12-20 | Re-review `aqwa_analysis_ef_server.py` after #5325 (#4979): the change adds non-finite motion and explicit added-mass refusals inside the force callback; the launch, `wait` and `terminate` lines (98-111) are unchanged, so the `aqwa-external-force` observations stand and only its digest is renewed (#4793, #5109). |
 
 ## Scope and method
 

@@ -111,7 +111,7 @@ class TestSeabedProperties:
 class TestSingleWaveTrain:
     def test_jonswap_uses_hs_tz(self):
         """JONSWAP wave type emits WaveHs and WaveTz (spectral params)."""
-        env = _build(_make_env_spec(waves={"type": "jonswap", "height": 3.0, "period": 8.0, "direction": 180}))
+        env = _build(_make_env_spec(waves={"type": "jonswap", "height": 3.0, "tz": 8.0, "direction": 180}))
         trains = env["WaveTrains"]
         assert len(trains) == 1
         assert trains[0]["WaveType"] == "JONSWAP"
@@ -147,7 +147,7 @@ class TestSingleWaveTrain:
         assert trains[0]["WaveHeight"] == 4.0
 
     def test_pierson_moskowitz_spectral(self):
-        env = _build(_make_env_spec(waves={"type": "pierson_moskowitz", "height": 2.5, "period": 7.0, "direction": 270}))
+        env = _build(_make_env_spec(waves={"type": "pierson_moskowitz", "height": 2.5, "tz": 7.0, "direction": 270}))
         trains = env["WaveTrains"]
         assert trains[0]["WaveType"] == "Pierson-Moskowitz"
         assert trains[0]["WaveHs"] == 2.5
@@ -171,7 +171,7 @@ class TestMultiWaveTrain:
         """Multiple wave trains produce multiple WaveTrains entries."""
         env = _build(_make_env_spec(waves={
             "trains": [
-                {"name": "Wind sea", "type": "jonswap", "height": 3.0, "period": 8, "direction": 0},
+                {"name": "Wind sea", "type": "jonswap", "height": 3.0, "tz": 8, "direction": 0},
                 {"name": "Swell", "type": "airy", "height": 1.5, "period": 14, "direction": 180},
             ]
         }))
@@ -188,7 +188,7 @@ class TestMultiWaveTrain:
         """Mix of spectral and deterministic trains."""
         env = _build(_make_env_spec(waves={
             "trains": [
-                {"name": "A", "type": "jonswap", "height": 2.0, "period": 7, "direction": 0},
+                {"name": "A", "type": "jonswap", "height": 2.0, "tz": 7, "direction": 0},
                 {"name": "B", "type": "airy", "height": 1.0, "period": 5, "direction": 90},
                 {"name": "C", "type": "dean_stream", "height": 4.0, "period": 11, "direction": 45},
             ]
@@ -218,7 +218,7 @@ class TestRawWaveTrainFidelity:
             "WaveTimeOrigin": 0,
         }
         env = _build(_make_env_spec(
-            waves={"type": "jonswap", "height": 3.0, "period": 8.0, "direction": 0},
+            waves={"type": "jonswap", "height": 3.0, "tz": 8.0, "direction": 0},
             raw_properties={"WaveTrains": [
                 {
                     "Name": "WindSea",
@@ -239,7 +239,7 @@ class TestRawWaveTrainFidelity:
         drilling/gom/app_vertical_riser_2500ft_WT1000_064pcf_Wave1_FE.yml)
         must be re-emitted as WaveTp, not WaveTz (which would shift Tp)."""
         env = _build(_make_env_spec(
-            waves={"type": "jonswap", "height": 3.0, "period": 10.0, "direction": 0},
+            waves={"type": "jonswap", "height": 3.0, "tp": 10.0, "direction": 0},
             raw_properties={"WaveTrains": [
                 {
                     "Name": "Wave1",
@@ -258,7 +258,7 @@ class TestRawWaveTrainFidelity:
         """When emitting WaveTz, any stale WaveTp from the raw base layer is
         removed so the output never has contradictory period keys."""
         env = _build(_make_env_spec(
-            waves={"type": "jonswap", "height": 3.0, "period": 8.0, "direction": 0},
+            waves={"type": "jonswap", "height": 3.0, "tz": 8.0, "direction": 0},
             raw_properties={"WaveTrains": [
                 {
                     "Name": "Wave1",
@@ -278,7 +278,7 @@ class TestRawWaveTrainFidelity:
         """Raw WaveGamma (e.g. 5.0, 'Fully specified') must not be clobbered
         by the spec default 3.3 when the spec never set gamma."""
         env = _build(_make_env_spec(
-            waves={"type": "jonswap", "height": 3.0, "period": 8.0, "direction": 0},
+            waves={"type": "jonswap", "height": 3.0, "tz": 8.0, "direction": 0},
             raw_properties={"WaveTrains": [
                 {
                     "Name": "Wave1",
@@ -296,7 +296,7 @@ class TestRawWaveTrainFidelity:
         """An explicitly set spec gamma remains authoritative over raw."""
         env = _build(_make_env_spec(
             waves={
-                "type": "jonswap", "height": 3.0, "period": 8.0,
+                "type": "jonswap", "height": 3.0, "tz": 8.0,
                 "direction": 0, "gamma": 2.5,
             },
             raw_properties={"WaveTrains": [
@@ -315,7 +315,7 @@ class TestRawWaveTrainFidelity:
     def test_default_gamma_emitted_without_raw_train(self):
         """Hand-crafted specs (no raw base) still emit the default gamma."""
         env = _build(_make_env_spec(
-            waves={"type": "jonswap", "height": 3.0, "period": 8.0, "direction": 0},
+            waves={"type": "jonswap", "height": 3.0, "tz": 8.0, "direction": 0},
         ))
         assert env["WaveTrains"][0]["WaveGamma"] == 3.3
 
@@ -690,8 +690,12 @@ def test_wave_selectors_precede_raw_parameters_in_fresh_process(tmp_path, wave_t
 
     import yaml
 
+    if wave_type == "jonswap":
+        period_key = "tp" if "WaveTp" in raw_train else "tz"
+    else:
+        period_key = "period"
     spec = _make_env_spec(
-        waves={"type": wave_type, "height": 11.2, "period": 12.9},
+        waves={"type": wave_type, "height": 11.2, period_key: 12.9},
         raw_properties={"WaveTrains": [raw_train, raw_train]},
     )
     child = """

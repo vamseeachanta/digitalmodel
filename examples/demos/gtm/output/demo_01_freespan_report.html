@@ -189,7 +189,7 @@ body {
     <h1>DNV Freespan / VIV Screening Analysis</h1>
     <div class="subtitle">~680 parametric cases across 3 pipe sizes and rigid jumpers</div>
     <div class="case-badge">680 parametric cases analysed overnight</div>
-    <div class="meta">Generated 2026-12-19 17:01 UTC · demo_01</div>
+    <div class="meta">Generated 2026-12-20 00:39 UTC · demo_01</div>
 </div>
 
 <div class="report-body">
@@ -206,7 +206,7 @@ body {
     <ol>
         <li><strong>Natural frequency</strong>: simply supported beam with pinned ends,
             f<sub>n</sub> = C<sub>n</sub>/(2&pi;) &times; &radic;(EI / m<sub>eff</sub>L<sup>4</sup>).
-            The added mass rises near the seabed.</li>
+            The added mass rises near the seabed (Sec. 6.9.1).</li>
         <li><strong>In-line screen, Sec. 2.3.3</strong>:
             f<sub>n</sub>/&gamma;<sub>IL</sub> &gt; U/(V<sub>R,onset,IL</sub> D) &times; (1 &minus; (L/D)/250),
             with &gamma;<sub>IL</sub> = 1.4 (Table 2-1) and
@@ -285,8 +285,8 @@ body {
       <td>16in</td>
       <td>160</td>
       <td>32</td>
-      <td>19</td>
-      <td>109</td>
+      <td>20</td>
+      <td>108</td>
       <td>20%</td>
     </tr>
     <tr>
@@ -294,8 +294,8 @@ body {
       <td>8in-jumper</td>
       <td>200</td>
       <td>50</td>
-      <td>29</td>
-      <td>121</td>
+      <td>30</td>
+      <td>120</td>
       <td>25%</td>
     </tr>
   </tbody>
@@ -306,7 +306,7 @@ body {
 
         <div class="section">
             <h2>Assumptions & Limitations</h2>
-            <ul><li>Pinned-pinned boundary conditions (rotational fixity at the supports would raise the frequency)</li><li>Steady uniform current perpendicular to the pipe axis, taken as the 100 year current at pipe level</li><li>No wave-induced velocity (current-only screening)</li><li>Effective axial force = 0 (no temperature/pressure-induced axial load data)</li><li>Added mass coefficient of the digitalmodel free-span module: 1.0 for e/D of 0.8 and above, higher near the seabed</li><li>Content density = 800 kg/m3 (oil-filled)</li><li>Coating thickness from pipe catalog (3LPP or FBE)</li><li>Thinnest catalog wall thickness per pipe size (lowest bending stiffness)</li><li>No soil-pipe interaction stiffness modelled (free span only)</li><li>First mode only, as the screens assume (Sec. 2.3.1)</li></ul>
+            <ul><li>Pinned-pinned boundary conditions (rotational fixity at the supports would raise the frequency)</li><li>Steady uniform current perpendicular to the pipe axis, taken as the 100 year current at pipe level</li><li>No wave-induced velocity (current-only screening)</li><li>Effective axial force = 0 (no temperature/pressure-induced axial load data)</li><li>Added mass coefficient from DNV-RP-F105 (2006) Sec. 6.9.1: 1.0 for e/D of 0.8 and above, higher near the seabed</li><li>Content density = 800 kg/m3 (oil-filled)</li><li>Coating thickness from pipe catalog (3LPP or FBE)</li><li>Thinnest catalog wall thickness per pipe size (lowest bending stiffness)</li><li>No soil-pipe interaction stiffness modelled (free span only)</li><li>First mode only, as the screens assume (Sec. 2.3.1)</li></ul>
         </div>
         
     

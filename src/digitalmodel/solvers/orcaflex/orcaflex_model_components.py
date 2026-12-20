@@ -1,6 +1,7 @@
 import logging
 import math
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from collections import OrderedDict
 
 from digitalmodel.units import Q_
@@ -1295,7 +1296,7 @@ class OrcaflexModelComponents:
                     with open(file, "r") as infile:
                         f.write(infile.read())
                 else:
-                    yaml.dump(file, f)
+                    yaml.dump(file, f, Dumper=NoAliasDumper)
         print(
             'Successfully write file: "{0}"'.format(
                 self.riser_model.cfg["Analysis"]["fe_filename"]

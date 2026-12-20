@@ -46,6 +46,7 @@ from digitalmodel.drilling_riser.twin_loop import (
     _num,
     _roll_verdict,
     evaluate_point,
+    scenario_bottom_tension_n,
 )
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.subsea.mooring_analysis.models import EnvironmentalConditions
@@ -107,6 +108,7 @@ def build_results(atlas_root: Path | None = None) -> dict:
     wd = float(sc["water_depth_m"])
     length = float(sc["length_m"])
     tension = float(sc["tension_n"])
+    bottom_tension = scenario_bottom_tension_n(sc, oa.load_config())  # #4860
     section = RiserSection(outer_diameter_m=float(sc["outer_diameter_m"]),
                            wall_thickness_m=float(sc["wall_thickness_m"]))
     conductor = ConductorInput(
@@ -131,6 +133,7 @@ def build_results(atlas_root: Path | None = None) -> dict:
             snap, token=token, section=section, conductor=conductor, condition=condition,
             cur=cur, water_depth_m=wd, length_m=length, tension_n=tension, criteria=criteria,
             models=models, drift_cfg=drift_cfg, atlas_root=root, t0=t0,
+            bottom_tension_n=bottom_tension,
         )
         # twin E #1377: the rolled conservative verdict for THIS demo point (fixed sea =
         # the atlas static-screen ceiling, so the seastate-domain guard is in-domain here;

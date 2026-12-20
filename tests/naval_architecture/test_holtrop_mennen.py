@@ -1,6 +1,6 @@
-# ABOUTME: TDD tests for Holtrop-Mennen (1984) resistance prediction method
-# ABOUTME: Validated against published Series 60 and tanker form test cases
-"""Holtrop-Mennen resistance tests. Series 60 and tanker validation."""
+# ABOUTME: Behaviour checks for the Holtrop-Mennen (1982) resistance method
+# ABOUTME: The published example is in test_holtrop_published_example.py
+"""Holtrop-Mennen behaviour on two illustrative hulls without published values."""
 
 import pytest
 

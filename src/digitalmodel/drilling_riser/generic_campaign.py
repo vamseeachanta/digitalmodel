@@ -339,9 +339,12 @@ def screen_rows(root: Path, table: dict) -> list[dict]:
     for case in table['cases']:
         offset, speed = case['offset_m']['value'], case['current_mps']['value']
         tension = basis['min_tension_kn'] * 1000
+        # Lower flex-joint tension: top tension less the column weight in water (#4860).
+        bottom = (basis['min_tension_kn'] - basis['weight_kn']) * 1000
         response = solve_static_response(length_m=basis['length'], top_offset_m=offset,
             tension_n=tension, ei_nm2=basis['section'].bending_stiffness,
-            current_load_n_per_m=0.5 * basis['rho'] * basis['cd'] * basis['od'] * speed**2)
+            current_load_n_per_m=0.5 * basis['rho'] * basis['cd'] * basis['od'] * speed**2,
+            bottom_tension_n=bottom)
         stress = (tension / basis['section'].area + response.max_bending_moment_nm
                   * basis['od'] / 2 / basis['section'].moment_of_inertia) / 1e6
         rows.append({'case_id': case['id'], 'offset_pct': case['offset_pct']['value'],

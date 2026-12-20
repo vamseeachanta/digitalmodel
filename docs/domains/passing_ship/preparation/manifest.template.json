@@ -71,9 +71,9 @@
     },
     "docs/domains/passing_ship/preparation/revisions.json": {
       "basis": "Preparation record or implementation; first issue created with this change.",
-      "record_count": 4,
+      "record_count": 5,
       "retrieval_date": "2026-10-14",
-      "sha256": "bfde5c720ceb626263f1a5648a41deb651d0aafe08b19f23de3e50fabf1c1350",
+      "sha256": "6d44f57ce1a32a917f0b5c42ac4a61338dd7bf7e0657706288e777995ce5dc50",
       "source_url": "repository-relative:docs/domains/passing_ship/preparation/revisions.json"
     },
     "docs/domains/passing_ship/preparation/sources.json": {
@@ -87,28 +87,28 @@
       "basis": "Preparation record or implementation; first issue created with this change.",
       "record_count": 1,
       "retrieval_date": "2026-10-14",
-      "sha256": "30e03e31ae57531452fcbed3538dc6168c2fb1f0ac60c588a30bd59138ea901d",
+      "sha256": "0d15d84da1728a8e388e3ce4b7d345625447a6206844ae9816480313031fa7c8",
       "source_url": "repository-relative:src/digitalmodel/hydrodynamics/passing_ship/calculator.py"
     },
     "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": {
       "basis": "Preparation record or implementation; first issue created with this change.",
       "record_count": 1,
       "retrieval_date": "2026-10-14",
-      "sha256": "6994f481bc1f0e43055ebc158424d5b4d8ec12b5afd0f4e5a87c96dfcbd785cc",
+      "sha256": "e2b34cdccc32a5598d9ea3a7654992214f255673803500ab79f54ace418100bb",
       "source_url": "repository-relative:src/digitalmodel/hydrodynamics/passing_ship/configuration.py"
     },
     "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": {
       "basis": "Preparation record or implementation; first issue created with this change.",
       "record_count": 1,
       "retrieval_date": "2026-10-14",
-      "sha256": "fb15afe083152187cfacb193fe4647cace2620452db1b3be1c343b588e9b17ed",
+      "sha256": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
       "source_url": "repository-relative:src/digitalmodel/hydrodynamics/passing_ship/formulations.py"
     },
     "src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py": {
       "basis": "Preparation record or implementation; first issue created with this change.",
       "record_count": 1,
       "retrieval_date": "2026-10-14",
-      "sha256": "f4e2bcac3c5170a27d96938067b636be1dd306a981e7d1d68afb35b5678192c3",
+      "sha256": "027809fddc5424c62b5e2b8110bdec75ff5e57eebf01ed87c4281db40e80d320",
       "source_url": "repository-relative:src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py"
     },
     "src/digitalmodel/hydrodynamics/passing_ship/preparation.py": {
@@ -140,12 +140,12 @@
     "docs/domains/passing_ship/preparation/execution.json": "1a4018fd8d6e861399a5da1517047c32bb412e9843c980db04ad9f5dd398a70c",
     "docs/domains/passing_ship/preparation/matrix.json": "0baa0440a7c277b0aa86bbb8e0f939c71cd3c79b43cc2d1d70a0baba46c95c9d",
     "docs/domains/passing_ship/preparation/model.json": "c693d0cf30105c48f42856059d2e49750221fcbf849c77a8e2dc4650a346bd33",
-    "docs/domains/passing_ship/preparation/revisions.json": "bfde5c720ceb626263f1a5648a41deb651d0aafe08b19f23de3e50fabf1c1350",
+    "docs/domains/passing_ship/preparation/revisions.json": "6d44f57ce1a32a917f0b5c42ac4a61338dd7bf7e0657706288e777995ce5dc50",
     "docs/domains/passing_ship/preparation/sources.json": "5c39677c8949af9fa505ae914fb3b1064e1caa31a08d94c4a91dc91e4b93b764",
-    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "30e03e31ae57531452fcbed3538dc6168c2fb1f0ac60c588a30bd59138ea901d",
-    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "6994f481bc1f0e43055ebc158424d5b4d8ec12b5afd0f4e5a87c96dfcbd785cc",
-    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "fb15afe083152187cfacb193fe4647cace2620452db1b3be1c343b588e9b17ed",
-    "src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py": "f4e2bcac3c5170a27d96938067b636be1dd306a981e7d1d68afb35b5678192c3",
+    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "0d15d84da1728a8e388e3ce4b7d345625447a6206844ae9816480313031fa7c8",
+    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "e2b34cdccc32a5598d9ea3a7654992214f255673803500ab79f54ace418100bb",
+    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
+    "src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py": "027809fddc5424c62b5e2b8110bdec75ff5e57eebf01ed87c4281db40e80d320",
     "src/digitalmodel/hydrodynamics/passing_ship/preparation.py": "9d09e9c33a5f454bcafbc07928abde5000299db6bc1d3353b65b33943595c04a",
     "src/digitalmodel/hydrodynamics/passing_ship/preparation_report.py": "15099d4203dc9d2cd29bf6b5ada861af5b601f06d6767a49db904a260a3b9a66",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1"
@@ -153,11 +153,11 @@
   "launch_allowed": false,
   "matrix_entries": 18,
   "outputs": {
-    "campaign.json": "18c18bc39e927146ef773158361a304ab5852c66860d643d1a77ebb983941bb0",
-    "force_samples.json": "7a6acd94f7f8356489034aab38808ab84ce5db2218add535dca7a09709d9b30a",
-    "report.html": "d63305710023c4166f8759f56aec34c92eb37fcafa314fd1a07b7c9d9625a104"
+    "campaign.json": "6028b2b1fe9fa35621781de00feea548493385e475c4096d52319630e5b20597",
+    "force_samples.json": "573210ff04bd2f59471b6bdf1f53976797a9e34cd131a017531e1bdac57acba0",
+    "report.html": "41531ad2e7359c82c6236cc2497acc35fbfd1490f9f45af8f9383c454068bd43"
   },
   "qualified_benchmarks": 0,
   "response_cases": 0,
-  "revision": "4"
+  "revision": "5"
 }
