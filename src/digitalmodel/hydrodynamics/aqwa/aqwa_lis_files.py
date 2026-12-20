@@ -17,6 +17,15 @@ rd = ReadData()
 save_data = SaveData()
 
 
+def _is_data_row(fields) -> bool:
+    """Whether a split line starts with a number, as every table data row does."""
+    try:
+        float(fields[0])
+    except (IndexError, ValueError):
+        return False
+    return True
+
+
 class AqwaLISFiles:
     def __init__(self):
         pass
@@ -137,7 +146,20 @@ class AqwaLISFiles:
     def get_data_for_refine_data_line_number(
         self, data, refine_data_line, cfg_refine, cfg_lis_search_cfg
     ):
+        """Read the table rows that follow one header line.
+
+        A blank or text line of one or two fields fewer than the header is
+        skipped. Any other text line, or the page marker "1" alone on a line,
+        ends the table. A numeric row whose length is not handled raises
+        ValueError, so no row is lost (AQ-24).
+        """
         columns = self.get_header_columns(data, refine_data_line, cfg_refine)
+
+        def unhandled(fields):
+            return ValueError(
+                f"table row has {len(fields)} values for {len(columns)} columns: "
+                f"{' '.join(fields)!r}"
+            )
 
         cfg_data_trans = cfg_refine["data"]["transform"]
         data_start_line = (
@@ -156,6 +178,8 @@ class AqwaLISFiles:
                 ):
                     data_row = data_row[0:2] + [df.iloc[-1, 2]] + data_row[2:]
                     df.loc[len(df)] = [float(item) for item in data_row]
+                elif _is_data_row(data_row):
+                    raise unhandled(data_row)
             elif len(data_row) == len(columns) - 2:
                 is_rao = any("R.A.O." in keyword or "R . A . O ." in keyword
                              for keyword in cfg_lis_search_cfg["key_words"])
@@ -164,12 +188,16 @@ class AqwaLISFiles:
                         raise ValueError("RAO continuation has no period/frequency row")
                     data_row = list(df.iloc[-1, :2]) + [float(item) for item in data_row]
                     df.loc[len(df)] = data_row
+                elif _is_data_row(data_row):
+                    raise unhandled(data_row)
             elif len(data_row) == 0:
                 if (
                     "P O S I T I O N   R . A . O . S   A T   U S E R - R E Q U E S T E D"
                     in cfg_lis_search_cfg["key_words"]
                 ):
                     pass
+            elif _is_data_row(data_row) and data_row != ["1"]:
+                raise unhandled(data_row)
             else:
                 break
 

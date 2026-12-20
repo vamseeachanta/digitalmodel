@@ -688,7 +688,7 @@ class TestPerformGroupComparison:
             "c": np.array([5.0, 5.0, 5.0]),
         }
         result = service._perform_group_comparison(data, "m", 0.95, "parametric")
-        assert result.effect_size == 0.0
+        assert result.effect_size is None  # 0/0 (#4958)
 
     def test_zero_total_variance_statistic_undefined(self, service):
         """All groups identical -> statistic undefined, nothing significant."""
@@ -711,7 +711,7 @@ class TestPerformGroupComparison:
         }
         result = service._perform_group_comparison(data, "m", 0.95, "auto")
         assert np.isnan(result.p_value)
-        assert result.effect_size == 0.0
+        assert result.effect_size is None  # 0/0 (#4958)
 
     def test_constant_groups_with_different_means(self, service):
         """Zero within-group variance but differing means -> F is infinite."""

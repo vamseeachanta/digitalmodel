@@ -9,7 +9,10 @@ from typing import Any
 from digitalmodel.infrastructure.base_solvers.structural.stress.von_mises import (
     VonMisesSolver,
 )
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 from digitalmodel.structural.fe.model_builder import (
+    BEAM_MODEL_KEYS,
+    MATERIAL_NOT_USED,
     BeamModel,
     build_beam_model,
     display_path,
@@ -19,6 +22,7 @@ from digitalmodel.structural.fe.model_builder import (
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("von_mises") or {}
+    refuse_unknown_keys("von_mises", settings, BEAM_MODEL_KEYS)
     model = build_beam_model(settings, "von_mises")
 
     solver = VonMisesSolver()
@@ -45,6 +49,9 @@ def router(cfg: dict) -> dict:
         "max_displacement": summary["max_displacement"],
         "yield_strength": results["yield_strength"],
         "results_csv": display_path(csv_path),
+        "inputs_not_used": inputs_not_used(
+            "von_mises.material", settings.get("material"), MATERIAL_NOT_USED
+        ),
     }
     return cfg
 

@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from math import isfinite
 from typing import Sequence
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class Elevation:
@@ -114,7 +116,7 @@ def calculate_air_gap(basis: AirGapBasis, subsidence_m: float) -> AirGapResult:
         datum=basis.deck_underside.datum,
         clearance_m=clearance,
         margin_m=margin,
-        meets_required_clearance=clearance >= basis.required_clearance_m,
+        meets_required_clearance=within_limit(basis.required_clearance_m, clearance),
     )
 
 

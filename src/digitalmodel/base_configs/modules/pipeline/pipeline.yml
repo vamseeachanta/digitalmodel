@@ -19,6 +19,10 @@ pipeline:
     depth: [410, 407, 404, 400, 397, 397]
 
   soil:
+
+    # mass in water is lb/in from lb/in^3 densities, equal to lbf/in at standard gravity
+
+    submerged_load_basis: weight_per_length
     axial_breakout_friction_coeff: 0.21
     lateral_breakout_friction_coeff: 0.27
   tension:

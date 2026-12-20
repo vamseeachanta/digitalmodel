@@ -98,7 +98,10 @@ def test_a41_dnv_single_outside_applicability_not_accepted():
 
 
 def test_a41_dnv_psf_outside_applicability_not_accepted():
-    res = dnv_f101_psf(12, 0.5, 0.2, 1, 60000, maop_psi=10, std_rel_depth=0.25)
+    res = dnv_f101_psf(
+        12, 0.5, 0.2, 1, 60000, maop_psi=10, std_rel_depth=0.25,
+        edition="2010", safety_class="high", measurement_method="absolute",
+    )
     assert res.applicability.ok is False
     assert res.acceptable is not True
 
@@ -141,6 +144,7 @@ def test_a44_dnv_psf_zero_depth_penalty_raises():
         dnv_f101_psf(
             12, 0.5, 0.4, 10, 60000, maop_psi=3000,
             gamma_d=0, epsilon_d=0, std_rel_depth=0,
+            edition="2010", safety_class="high", measurement_method="absolute",
         )
 
 
@@ -153,8 +157,11 @@ def test_a44_dnv_psf_zero_depth_penalty_raises():
     ],
 )
 def test_a44_dnv_psf_invalid_override_raises(override):
-    with pytest.raises(ValueError):
-        dnv_f101_psf(12, 0.5, 0.2, 10, 60000, **override)
+    with pytest.raises(ValueError, match=next(iter(override))):
+        dnv_f101_psf(
+            12, 0.5, 0.2, 10, 60000, std_rel_depth=0.08,
+            edition="2010", safety_class="high", measurement_method="absolute", **override,
+        )
 
 
 def test_a44_dnv_invalid_maop_raises():
@@ -166,7 +173,10 @@ def test_a44_dnv_invalid_maop_raises():
 @pytest.mark.parametrize("std", [-1.0, -0.01, NAN, INF])
 def test_a45_invalid_sizing_std_raises(std):
     with pytest.raises(ValueError, match="std_rel_depth"):
-        dnv_f101_psf(12, 0.5, 0.4, 10, 60000, std_rel_depth=std)
+        dnv_f101_psf(
+            12, 0.5, 0.4, 10, 60000, std_rel_depth=std,
+            edition="2010", safety_class="high", measurement_method="absolute",
+        )
 
 
 # --- A46: API 579 Part 5 longitudinal RSF ------------------------------------

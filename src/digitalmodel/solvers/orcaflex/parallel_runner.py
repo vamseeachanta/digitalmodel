@@ -113,6 +113,10 @@ def resolve_workers(max_workers: int | None, n_cases: int) -> int:
     this host, so the default never raises on a smaller machine (#4957). An
     explicit ``max_workers`` above the cores still raises in ``check_workers``.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(n_cases)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"n_cases must be a whole number >= 0, got {n_cases!r}")
     if max_workers is None:
         max_workers = min(DEFAULT_MAX_WORKERS, os.cpu_count() or 1)
     return check_workers(min(max_workers, max(1, n_cases)))

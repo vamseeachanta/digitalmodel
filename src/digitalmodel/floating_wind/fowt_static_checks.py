@@ -35,10 +35,18 @@ KILO = 1000.0
 def catenary_endpoint(h: float, v: float, length: float, w: float, ea: float) -> tuple[float, float]:
     """Horizontal and vertical span of a line with fairlead forces ``h``, ``v``.
 
+    Elastic catenary (axial stiffness ``ea``, N); ``ea`` -> infinity gives the
+    inextensible catenary of the other touchdown solvers.
+
     ``w`` is the submerged weight per unit length (N/m). If ``v < w L`` part
     of the line rests on the seabed (zero friction); that branch places the
     seabed at the anchor elevation.
     """
+    for name, value in (("h", h), ("length", length), ("w", w), ("ea", ea)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if not math.isfinite(v) or v < 0:
+        raise ValueError(f"v must be finite and >= 0, got {v}")
     if v < w * length:
         grounded = length - v / w
         x = grounded + (h / w) * math.asinh(v / h) + h * length / ea

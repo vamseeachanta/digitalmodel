@@ -36,6 +36,13 @@ def main() -> None:
     )
     p.add_argument("--lift-te", type=float, default=4000.0)
     p.add_argument("--radius-m", type=float, default=40.0)
+    p.add_argument("--daf", type=float, default=None, help="project dynamic factor")
+    p.add_argument(
+        "--lift-location",
+        default="offshore",
+        choices=("onshore", "inshore", "offshore"),
+        help="location for DNVGL-ST-N001 (2016) Table 16-1, when --daf is not given",
+    )
     p.add_argument("--min-dp", type=int, default=None)
     p.add_argument("--deck-area", type=float, default=None)
     p.add_argument("--top", type=int, default=20, help="rows to render (0 = all)")
@@ -46,6 +53,8 @@ def main() -> None:
         radius_m=args.radius_m,
         min_dp_class=args.min_dp,
         deck_area_m2=args.deck_area,
+        daf=args.daf,
+        lift_location=None if args.daf is not None else args.lift_location,
     )
     title = f"Vessel suitability — {args.lift_te:.0f} te @ {args.radius_m:.0f} m"
     report = build_report(req, title=title)

@@ -99,6 +99,7 @@ from typing import Dict
 import numpy as np
 
 from digitalmodel.codes import DNV_RP_C201
+from digitalmodel.common.limits import within_limit
 
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer
@@ -386,6 +387,10 @@ class GrillageBucklingAnalyzer:
             sigma_y=sigma_y,
             tau=tau,
             gamma_m=gamma_m,
+            # The transverse frames carry sigma_y (mode 3), so the longitudinal
+            # stiffener is checked neglecting it: DNV-RP-C201 Sec. 7.1,
+            # method 2 of Sec. 8.4.
+            sigma_y_carried_by_girder=True,
         )
         long_col = long_res.details["column_result"].utilization
         long_tors = long_res.details["torsional"]["utilization"]
@@ -450,7 +455,7 @@ class GrillageBucklingAnalyzer:
             overall_critical_stress=overall["sigma_cr"],
             overall_half_waves=int(overall["m"]),
             overall_mode_applicable=bool(overall["applicable"]),
-            passes=bool(governing_util <= 1.0),
+            passes=bool(within_limit(governing_util, 1.0)),
             details=details,
             code_reference=GRILLAGE_CODE_REFERENCE,
         )

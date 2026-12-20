@@ -9,6 +9,7 @@ Run with the shared-venv PYTHONPATH command (no uv rebuild):
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -103,3 +104,44 @@ def test_from_cache_rebuilds_report(tmp_path):
     )
     assert len(all_results) == 144
     assert out_report.is_file()
+
+
+_EXTERNAL = re.compile(
+    r"<(?:script|link)\b[^>]*\b(?:src|href)\s*=\s*[\"']?(?:https?:)?//", re.I
+)
+
+
+def _assert_self_contained(html: str) -> None:
+    """No script or link tag loads a network resource; plotly.js is embedded.
+
+    The embedded bundle itself mentions cdn.plot.ly in its source text, so the
+    check looks at tag attributes, not substrings. Booleans keep pytest from
+    diffing a 3.6 MB document on failure.
+    """
+    external = _EXTERNAL.search(html)
+    assert external is None, external.group(0)
+    head = html.split("</head>", 1)[0]
+    bundle = re.search(r"<script type=\"text/javascript\">(.*?)</script>", head, re.S)
+    assert bundle is not None
+    assert len(bundle.group(1)) > 1_000_000  # the plotly.js bundle, about 3.6 MB
+    assert ("Plotly.newPlot" in html) is True
+
+
+def test_committed_report_is_self_contained():
+    """#2013: the committed demo_06 report draws its charts without a network."""
+    report = (
+        Path(demo.__file__).resolve().parent
+        / "output" / "demo_06_marine_structure_cp_report.html"
+    )
+    _assert_self_contained(report.read_text(encoding="utf-8"))
+
+
+def test_rebuilt_report_is_self_contained(tmp_path):
+    """The demo's own pipeline, rebuilt from the committed results, embeds plotly.js."""
+    committed = demo.RESULTS_DIR / demo.RESULTS_NAME
+    results = tmp_path / "results.json"
+    results.write_bytes(committed.read_bytes())
+    _, report, _ = demo.run_pipeline(
+        from_cache=True, output_path=tmp_path / "report.html", results_path=results
+    )
+    _assert_self_contained(report.read_text(encoding="utf-8"))

@@ -95,6 +95,95 @@ class TestDNVOSF201:
         assert results[0].utilisation > 1.0
 
 
+RISER_CHECKS = {
+    "api": (APIRP2RDInput, check_api_rp_2rd),
+    "dnv": (DNVOSF201Input, check_dnv_os_f201),
+}
+
+
+def _limit_tension_kN(code, utilisation):
+    """Pure tension (kN) that gives the stated utilisation.
+
+    API: u = (T / Ty) / design_factor, so T = u * design_factor * Ty.
+    DNV: u = gamma_SC * gamma_m * (T / Sp)^2, so T = Sp * sqrt(u / (gamma_SC * gamma_m)).
+    """
+    if code == "api":
+        pipe = APIRP2RDInput()
+        return utilisation * pipe.design_factor * pipe.yield_tension / 1000.0
+    pipe = DNVOSF201Input()
+    gamma = pipe.safety_class_factor() * pipe.material_factor
+    return pipe.plastic_axial_resistance / 1000.0 * math.sqrt(utilisation / gamma)
+
+
+@pytest.mark.parametrize("code", RISER_CHECKS)
+class TestRiserChecksFailClosed:
+    """Direct calls are guarded like the workflow route (#3280 C02, C03, C04, C06)."""
+
+    @pytest.mark.parametrize("true_value, reported, passes", [
+        (1.00004, 1.0, False),  # rounds to 1.0 but exceeds the limit
+        (0.99996, 1.0, True),
+        (0.9998, 0.9998, True),
+        (1.0002, 1.0002, False),
+    ])
+    def test_verdict_uses_the_unrounded_utilisation(self, code, true_value, reported, passes):
+        model, check = RISER_CHECKS[code]
+        result = check(model(), [0.0], [_limit_tension_kN(code, true_value)], [0.0])[0]
+        assert result.utilisation == pytest.approx(reported, abs=1e-9)
+        assert result.pass_ is passes
+
+    @pytest.mark.parametrize("changes, message", [
+        ({"wall_thickness": 0.4}, "twice wall_thickness"),
+        ({"outer_diameter": 0.05, "wall_thickness": 0.025}, "twice wall_thickness"),
+        ({"smys": math.inf, "smts": math.inf}, "smys must be finite"),
+        ({"outer_diameter": math.inf}, "outer_diameter must be finite"),
+    ])
+    def test_unusable_pipe_is_refused(self, code, changes, message):
+        with pytest.raises(ValidationError, match=message):
+            RISER_CHECKS[code][0](**changes)
+
+    def test_zero_capacity_is_refused_not_zero_utilisation(self, code):
+        """Set after construction, so only the capacity check can catch it."""
+        model, check = RISER_CHECKS[code]
+        pipe = model()
+        pipe.smys = 0.0
+        with pytest.raises(ValueError, match="must be finite and positive"):
+            check(pipe, [0.0], [1.0e9], [1.0e9])
+
+    @pytest.mark.parametrize("position, name", [
+        (0, "arc_lengths"), (1, "tensions_kN"), (2, "bending_moments_kNm")])
+    @pytest.mark.parametrize("value", [math.nan, math.inf])
+    def test_nonfinite_station_or_load_is_named(self, code, position, name, value):
+        model, check = RISER_CHECKS[code]
+        arrays = [[0.0], [100.0], [10.0]]
+        arrays[position] = [value]
+        with pytest.raises(ValueError, match=f"{name} must be finite"):
+            check(model(), *arrays)
+
+    def test_load_length_must_match_the_stations(self, code):
+        model, check = RISER_CHECKS[code]
+        with pytest.raises(ValueError, match="tensions_kN .* one value per arc length"):
+            check(model(), [0.0, 1.0], [100.0], [10.0, 10.0])
+
+
+def test_nonzero_pressure_is_refused():
+    """C03: pressure is not in either criterion, so it cannot be cleared."""
+    loads = ([0.0], [100.0], [10.0])
+    with pytest.raises(ValueError, match="pressures_MPa is nonzero"):
+        check_api_rp_2rd(APIRP2RDInput(), *loads, [5.0])
+    with pytest.raises(ValueError, match="external_pressure_MPa is nonzero"):
+        check_dnv_os_f201(DNVOSF201Input(), *loads, [5.0])
+    with pytest.raises(ValueError, match="internal_pressure_MPa is nonzero"):
+        check_dnv_os_f201(DNVOSF201Input(), *loads, None, [5.0])
+    assert check_api_rp_2rd(APIRP2RDInput(), *loads, [0.0])[0].pass_
+    assert check_dnv_os_f201(DNVOSF201Input(), *loads, [0.0], [0.0])[0].pass_
+
+
+def test_unapplied_condition_factor_is_refused():
+    """C04: the factor does not enter the calculation."""
+    with pytest.raises(ValueError, match="condition_factor is not applied"):
+        check_dnv_os_f201(DNVOSF201Input(condition_factor=1.2), [0.0], [100.0], [10.0])
+
+
 class TestAPIRP2SK:
     """Tests for API RP 2SK mooring safety factor check."""
 
@@ -174,6 +263,10 @@ class TestUtilisationEnvelope:
         env = UtilisationEnvelope(utilisations=[0.5, 0.7, 0.9])
         assert env.passes(limit=1.0) is True
         assert env.passes(limit=0.8) is False
+
+    @pytest.mark.parametrize("utilisations", [[], [0.5, math.nan]])
+    def test_unestablished_envelope_does_not_pass(self, utilisations):
+        assert UtilisationEnvelope(utilisations=utilisations).passes() is False
 
     def test_to_dict(self):
         """Dict export should contain required keys."""

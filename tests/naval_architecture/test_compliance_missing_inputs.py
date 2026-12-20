@@ -200,7 +200,8 @@ def test_stability_curve_requires_full_integration_interval(angles, gz):
 
 @pytest.mark.parametrize("angles", [[0, 10, 30, 40], [0, 10, 30, 45]])
 def test_complete_curve_can_end_at_or_beyond_integration_limit(angles):
-    result = check_imo_intact(angles, [0, 0.3, 1.0, 1.3], 1.2)
+    result = check_imo_intact(
+        angles, [0, 0.3, 1.0, 1.3], 1.2, downflooding_not_limiting="test curve, no openings")
     assert result["status"] == "PASS"
     assert result["pass"] is True
     assert len(result["details"]) == 6
@@ -222,7 +223,8 @@ def direct_check_cases():
     """Exercise public check functions with independent supplied arguments."""
     data = complete_inputs()
     return [
-        (check_imo_intact, {k: data[k] for k in ("angles_deg", "gz_m", "gm_m")}),
+        (check_imo_intact, dict({k: data[k] for k in ("angles_deg", "gz_m", "gm_m")},
+                                downflooding_angle_deg=60.0)),
         (check_min_freeboard, {"freeboard_m": 5.0, "lwl_m": 150.0}),
         (check_beam_draft_ratio, {"beam_m": 20.0, "draft_m": 7.0,
                                  "min_ratio": 1.8, "max_ratio": 5.0}),
@@ -318,3 +320,42 @@ def test_stability_row_and_aggregate_identify_limited_scope():
     assert "Part A 2.3" in report["checks"][1]["name"]
     assert "Part A 2.2 and 2.3" in report["name"]
     assert report["status"] == "PASS"
+
+
+# Hand values for GZ = 0, 0.36, 0.40 m at 0, 30, 40 deg, by trapezoids:
+# area to 30 = 0.5 * 0.36 * 30 deg = 0.0942 m rad (0.055 required);
+# area 30 to 40 = 0.38 * 10 deg = 0.0663 m rad (0.030 required).
+# Downflooding at 32 deg: GZ = 0.368 m, area 30 to 32 = 0.364 * 2 deg
+# = 0.0127 m rad, below 0.030 (MSC.267(85), 2008 IS Code, Part A 2.2.1).
+DOWNFLOODING_CURVE = ([0, 30, 40], [0.0, 0.36, 0.40], 0.6)
+
+
+def test_missing_downflooding_angle_is_not_a_pass():
+    """The curve meets every criterion to 40 deg but fails with an opening at 32 deg."""
+    missing = check_imo_intact(*DOWNFLOODING_CURVE)
+    assert (missing["status"], missing["pass"]) == ("NOT_EVALUATED", False)
+    assert "downflooding_angle_deg" in missing["reason"]
+    assert missing["details"][2]["value"] == pytest.approx(0.0663, abs=5e-5)
+
+    limited = check_imo_intact(*DOWNFLOODING_CURVE, downflooding_angle_deg=32.0)
+    assert limited["status"] == "FAIL"
+    assert limited["details"][2]["value"] == pytest.approx(0.0127, abs=5e-5)
+
+    for stated in ({"downflooding_angle_deg": 45.0}, {"downflooding_not_limiting": "no openings"}):
+        assert check_imo_intact(*DOWNFLOODING_CURVE, **stated)["status"] == "PASS"
+
+
+@pytest.mark.parametrize("stated", [
+    {"downflooding_not_limiting": " "}, {"downflooding_not_limiting": True},
+    {"downflooding_not_limiting": "no openings", "downflooding_angle_deg": 45.0},
+])
+def test_unusable_downflooding_statement_is_not_evaluated(stated):
+    result = check_imo_intact(*DOWNFLOODING_CURVE, **stated)
+    assert (result["status"], result["pass"]) == ("NOT_EVALUATED", False)
+    assert "downflooding_not_limiting" in result["reason"]
+
+
+def test_failed_curve_stays_a_fail_without_the_downflooding_angle():
+    """GM 0.10 m is below 0.15 m (Part A 2.2.4) whatever the openings."""
+    angles, gz, _ = DOWNFLOODING_CURVE
+    assert check_imo_intact(angles, gz, 0.10)["status"] == "FAIL"

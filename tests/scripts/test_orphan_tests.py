@@ -484,3 +484,18 @@ def test_absolute_declared_root_is_a_configuration_finding(selection_tree):
     data = audit.inventory(root, require_base=False)
     assert audit.selection_findings(root, data) == [
         f"selection configuration: tests-alpha: declared root {pattern} must be relative"]
+
+
+@pytest.mark.parametrize(("trigger", "manual"), [
+    ("on:\n  workflow_dispatch:\n", True),
+    ("on:\n  pull_request:\n  workflow_call:\n", False),
+    ("on:\n  push:\n    branches: [main]\n  workflow_call:\n", False),
+])
+def test_a_called_workflow_counts_as_automatic(trigger, manual):
+    """quality-gates.yml is also called on a base change; its pull_request trigger still selects it."""
+    assert audit.manual_only(trigger + "jobs: {}\n") is manual
+
+
+def test_unknown_triggers_stay_unresolved():
+    with pytest.raises(ValueError, match="unresolved workflow triggers"):
+        audit.manual_only("on:\n  workflow_run:\njobs: {}\n")

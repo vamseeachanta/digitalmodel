@@ -98,7 +98,7 @@ def test_on_bottom_workflow_refuses_missing_input(on_bottom_input, missing):
         (run_upheaval_buckling, "upheaval_buckling"),
     ],
 )
-@pytest.mark.parametrize("calculation", [None, {"name": "old", "option": "retained"}])
+@pytest.mark.parametrize("calculation", [None, {"name": "old"}])
 def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation):
     """Check adapter routing only; no numerical result is invented by a double.
 
@@ -106,8 +106,10 @@ def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation)
     the existing pipeline buckling tests mock the engine and provide no
     independent numeric reference for this interface. The separate analytical
     buckling implementation is not the calculator dispatched by these adapters.
+    Unknown keys are refused since #5415 (tests/workflows/
+    test_unused_inputs_5415_part2.py), so the retained mapping uses a read key.
     """
-    cfg = {"pipeline": {"input": "retained"}}
+    cfg = {"pipeline": {"length": 2737}}
     if calculation is not None:
         cfg["calculation"] = calculation.copy()
     with patch(
@@ -117,10 +119,8 @@ def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation)
         result = runner(cfg)
     assert result is cfg
     assert set(result) == {"pipeline", "calculation"}
-    assert result["pipeline"] == {"input": "retained"}
-    assert result["calculation"]["name"] == name
-    if calculation is not None:
-        assert result["calculation"]["option"] == "retained"
+    assert result["pipeline"] == {"length": 2737}
+    assert result["calculation"] == {"name": name}
     router.assert_called_once()
     assert router.call_args.args[1] is cfg
 

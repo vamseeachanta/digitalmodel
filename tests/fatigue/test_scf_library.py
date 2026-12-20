@@ -477,9 +477,23 @@ class TestPetersonGeometries:
     """Peterson's SCFs for common geometric stress raisers."""
 
     def test_shoulder_fillet_scf_positive(self):
-        """Shoulder fillet SCF >= 1.0."""
-        scf = scf_shoulder_fillet(D=50.0, d=30.0, r=5.0)
-        assert scf >= 1.0
+        """Shoulder fillet, four-term fit; both shafts gave 1.0 before #4949.
+
+        D 50, d 30, r 5: h/r = 2, 2h/D = 0.4; C1 to C4 = 2.3642, -2.3596, 1.8343,
+        -0.8460, so Kt = 2.3642 - 0.9438 + 0.2935 - 0.0541 = 1.6598.
+        """
+        assert scf_shoulder_fillet(D=50.0, d=30.0, r=5.0) == pytest.approx(1.6598, abs=2e-4)
+        assert scf_shoulder_fillet(D=100.0, d=50.0, r=12.5) == pytest.approx(1.5373, abs=2e-4)
+
+    def test_shoulder_fillet_fits_meet_at_h_over_r_of_two(self):
+        below = scf_shoulder_fillet(D=50.0, d=30.0, r=5.0)
+        above = scf_shoulder_fillet(D=50.0, d=30.0, r=4.9999)
+        assert above == pytest.approx(below, rel=0.005)
+
+    @pytest.mark.parametrize("r", [0.4, 150.0])
+    def test_shoulder_fillet_outside_the_fit_is_refused(self, r):
+        with pytest.raises(ValueError, match="fitted range"):
+            scf_shoulder_fillet(D=50.0, d=30.0, r=r)
 
     def test_shoulder_fillet_invalid_raises(self):
         """D must be > d > 0 and r > 0."""

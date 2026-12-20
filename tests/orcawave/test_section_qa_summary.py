@@ -153,7 +153,7 @@ class TestQASummaryFailures:
 class TestQASummaryDataErrors:
 
     def test_all_data_unavailable(self, config):
-        """When all data attributes fail, checks should all report FAIL."""
+        """When all data attributes fail, checks report NOT EVALUATED, never PASS."""
         diff = MagicMock()
         type(diff).displacementRAOs = PropertyMock(side_effect=RuntimeError)
         type(diff).addedMass = PropertyMock(side_effect=RuntimeError)
@@ -182,7 +182,12 @@ class TestQASummaryDataErrors:
         # Should still produce valid HTML
         assert "table" in result
         assert "PASS" in result  # RAOs finite should pass
-        assert "FAIL" in result  # AM and DM should fail
+        # PRO-122: added mass and damping that cannot be read are missing data,
+        # so their checks read NOT EVALUATED, not FAIL (and never PASS).
+        assert "FAIL" not in result
+        assert result.count("<td>NOT EVALUATED</td>") == 2
+        assert "not evaluated: no AM" in result and "not evaluated: no DM" in result
+        assert "bg-success" not in result
 
 
 # ---------------------------------------------------------------------------

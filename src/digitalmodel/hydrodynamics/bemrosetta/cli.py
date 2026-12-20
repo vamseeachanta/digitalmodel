@@ -271,7 +271,12 @@ def info(input_file: Path):
             meta = parser.metadata
             click.echo(f"\nSolver: {meta.solver_type.value} {meta.solver_version or ''}")
             click.echo(f"Project: {meta.project_name}")
-            depth = "Infinite" if meta.water_depth == float("inf") else f"{meta.water_depth} m"
+            if meta.water_depth is None:
+                depth = "Not stated in file"
+            elif meta.water_depth == float("inf"):
+                depth = "Infinite"
+            else:
+                depth = f"{meta.water_depth} m"
             click.echo(f"Water Depth: {depth}")
 
         if results.frequencies:
@@ -564,6 +569,12 @@ def validate_mesh(input_file: Path, check_normals: bool, check_watertight: bool)
             click.echo(click.style("\nWarnings:", fg="yellow"))
             for warning in report.warnings:
                 click.echo(f"  ! {warning}")
+
+        if not report.is_valid:
+            click.echo(click.style("\nMesh is not valid:", fg="red"), err=True)
+            for error in report.errors:
+                click.echo(f"  x {error}", err=True)
+            sys.exit(1)
 
         if report.quality_score >= 80:
             click.echo(click.style("\nGood mesh quality", fg="green"))

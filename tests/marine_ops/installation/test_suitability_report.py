@@ -12,7 +12,7 @@ from digitalmodel.marine_ops.installation.vessel_suitability import LiftRequirem
 
 def _report(weight=4000.0, radius=40.0, **kw):
     return build_report(
-        LiftRequirement(weight_te=weight, radius_m=radius, **kw), title="Test screening"
+        LiftRequirement(weight_te=weight, radius_m=radius, lift_location="offshore", **kw), title="Test screening"
     )
 
 

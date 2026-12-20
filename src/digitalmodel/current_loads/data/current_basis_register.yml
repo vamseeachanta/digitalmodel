@@ -7,8 +7,16 @@
 #                checked against the edition a project uses before design use.
 #
 # State (19 Dec 2026): the documents could not be retrieved in the session that
-# built this file, so no entry is confirmed. Clause numbers follow the editions
+# built this file, so no entry was confirmed. Clause numbers follow the editions
 # listed under "documents"; later editions renumber several clauses.
+#
+# Issue #5198 (19 Dec 2026): four entries are confirmed, as recorded in "source".
+# The source is the repository's wind register
+# (src/digitalmodel/wind/data/wind_basis_register.yml, entries cylinder.dnv.cds and
+# cylinder.dnv.roughness_m). Those entries were read against the page images of the
+# public October 2010 copy of DNV-RP-C205. In the #5198 session the DNV and
+# archive.org copies could not be fetched (network policy), so every entry that no
+# repository record supports stays "to verify", whatever the issue reports.
 #
 # To confirm an entry: read the clause, correct value and clause if needed, set
 # clause_status: confirmed, and add a test that reproduces the clause.
@@ -64,23 +72,34 @@ values:
     value: 0.65
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta < 1e-4"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta < 1e-4"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient, smooth circular cylinder, post-critical Reynolds number"
   dnv.cd.steady_rough:
     value: 1.05
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow, C_DS(Delta) for Delta > 1e-2"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6, C_DS(Delta) for Delta > 1e-2"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient, rough circular cylinder, post-critical Reynolds number"
   dnv.cd.steady_transition:
     value: "C_DS = (29 + 4 log10(Delta)) / 20 for 1e-4 < Delta < 1e-2, Delta = k/D"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 Drag coefficient for circular cylinder in steady flow"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, drag coefficient in steady flow for Re > 1e6"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (a = 29, b = 4, div = 20 between k/D 1e-4 and 1e-2), read from the public October 2010 copy"
     meaning: "steady-flow drag coefficient between the smooth and rough limits"
+  dnv.cd.steady_reynolds_min:
+    value: 1.0e6
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.1.5, p. 56, the steady-flow drag coefficients apply for Re > 1e6"
+    clause_status: confirmed
+    source: "wind_basis_register.yml cylinder.dnv.cds (locator 6.7.1.5, p. 56, Re > 1e6), read from the public October 2010 copy"
+    meaning: "Reynolds number above which C_DS(Delta) of Sec. 6.7.1.5 applies"
   dnv.roughness.k:
     value:
       steel_new_uncoated: 5.0e-5
@@ -90,8 +109,9 @@ values:
       marine_growth_max: 5.0e-2
     unit: m
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2, surface roughness table (table number to verify)"
+    clause: "Table 6-1, p. 56 (marine growth values to verify)"
     clause_status: to verify
+    source: "wind_basis_register.yml cylinder.dnv.roughness_m (Table 6-1, p. 56) confirms the three steel values only; the marine growth range has no repository record"
     meaning: "surface roughness k for Delta = k/D"
   # -------------------------------------------------------- API RP 2A-WSD / ISO
   api2a.cd.smooth:

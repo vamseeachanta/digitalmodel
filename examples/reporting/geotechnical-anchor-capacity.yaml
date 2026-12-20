@@ -5,6 +5,22 @@ metadata:
   date: "2026-12-10"
   author: "ACE Engineering"
   status: draft
+
+scope:
+  objective: "Find the lower vertical uplift capacity of a sealed suction caisson in uniform clay."
+  inclusions:
+    - "Wall adhesion, reverse end bearing and comparison of two failure mechanisms"
+  exclusions:
+    - "Caisson and soil weights, cyclic degradation and inclined loading"
+  limitations:
+    - "Both walls use the same adhesion factor. No design load or resistance factor is supplied for a capacity check."
+
+design_basis:
+  codes:
+    - "DNV-RP-E303, suction anchors in clay"
+    - "API RP 2SK, stationkeeping system context"
+  environment: "Undrained uplift in clay with constant shear strength of 30 kPa"
+
 inputs:
   - name: "Caisson diameter"
     symbol: "D"
@@ -55,6 +71,33 @@ methodology:
       name: "Governing capacity"
       latex: "Q = \\min(Q_{plug}, Q_{wall})"
       description: "The weaker mechanism governs"
+
+calculations:
+  - step: 1
+    description: "Find the inner diameter and wall adhesion"
+    detail: |
+      Inner diameter = 5.0 − 2 × 0.04 = 4.92 m.
+      Unit adhesion = 0.65 × 30 = 19.5 kPa on each wall.
+  - step: 2
+    description: "Integrate adhesion over the embedded surfaces"
+    detail: |
+      Outer friction = 19.5 × π × 5.0 × 15 = 4594.579 kN.
+      Inner friction = 19.5 × π × 4.92 × 15 = 4521.066 kN.
+  - step: 3
+    description: "Lift the plug with the caisson"
+    detail: |
+      The plug moves with the inner wall. Only the outer wall mobilizes adhesion.
+      Q_plug = 4594.579 + 9 × 30 × π × 5.0² / 4 ≈ 9896.02 kN.
+  - step: 4
+    description: "Pull the caisson out around the stationary plug"
+    detail: |
+      Both walls mobilize adhesion and only the steel rim carries bearing.
+      Q_wall = 4594.579 + 4521.066 + 9 × 30 × π × (5.0² − 4.92²) / 4 ≈ 9283.93 kN.
+  - step: 5
+    description: "Select the governing mechanism"
+    detail: |
+      Q = min(9896.02, 9283.93) = 9283.93 kN. Wall pull-out governs.
+
 outputs:
   - name: "Governing capacity (wall pull-out)"
     symbol: "Q"

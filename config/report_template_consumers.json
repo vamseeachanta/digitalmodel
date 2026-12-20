@@ -1,6 +1,6 @@
 {
   "template": "examples/demos/gtm/report_template.py",
-  "template_sha256": "e49051cc7dadfa51b0208c9b53d01f7f59f061855b5bda66725fcbc4d378a3fa",
+  "template_sha256": "4fa814b9576543a362e2f2550ccaa5a0b0247cf561fff156ba6b574b0113ffa1",
   "evidence_markers": [
     "--clr-primary:",
     ".report-header .case-badge",
@@ -21,37 +21,37 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_01_freespan_report.html",
-      "sha256": "a5e8d586f1acad26b7998aa518cbf335c06ab673bdfcdd6f3af63b5ce7c10a2b",
+      "sha256": "2bc123a381bb490f8ca564d954542bec0356eebebaece05f42c90f389922c819",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_02_wall_thickness_report.html",
-      "sha256": "244468af7b08952967e016dfd4832570b9bab777cfc4068f5ed0b81d2132596c",
+      "sha256": "78ae98dff922810dc2a54027bbbcf1d0db3723f2780f56924f95c51b76184529",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_03_mudmat_installation_report.html",
-      "sha256": "07be8baefbf495a17f4b75f4c30f603c38fe5139cba56842cda9c4e1104d1198",
+      "sha256": "aef51bfdad564b9a07ac5c38123394408e5672d32a06a1a88293b981ff1fb18f",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_04_shallow_pipelay_report.html",
-      "sha256": "35d5fe4dab6f500795cd26ad1d6e11d2f3abe60fcbdb9bb18054b026a71ea206",
+      "sha256": "2a31e0a9a23b1a8e81863a50b409405a0cc7c22cb47ac1134b5b9eca055393ea",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_05_jumper_installation_report.html",
-      "sha256": "7bbcc9eae946234fd27fea548f0ab606d529ca560ccb8b74a939bccb142c34ab",
+      "sha256": "0b5bb26470f09ab59acad4451e438217d0b18e4d8207b349beb7efffa8af461a",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_06_marine_structure_cp_report.html",
-      "sha256": "dbd36272a06be4f1b3574705e3aa4dc5a80ce4bd30813352762fdb6447bec422",
+      "sha256": "ce021d0345c8fce3a7cca38676889ce87d48fcda119364a1ae5d2d1fe106ac69",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_07_pipeline_cp_report.html",
-      "sha256": "3900c2f0a14ce64a7988aaa79a9e3f04ebbca1d59c5aa43d4a14084d8a75a52d",
+      "sha256": "c607d6cc2c015c7da98b82364df196c76aecdd8879a8ae079e3547b13d22f78c",
       "page_classification": "not_classified_as_manual"
     },
     {
@@ -61,7 +61,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_09_cp_retrofit_remaining_life_report.html",
-      "sha256": "0746a4063190b897abf1a3cbeac07d626718018df1cf5aef994028041878e431",
+      "sha256": "43c12c6e83d49c518d667080ca2b271ba77d136260067b7a04387c0c53ffa098",
       "page_classification": "not_classified_as_manual"
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       "path": "examples/demos/structural/output/ship_panel_buckling_report.html",
-      "sha256": "80fcc21b354dec320564dc04b467fe94cbea60e27e86bce2966d7ca70a4407ac",
+      "sha256": "fcf88ff8092d195827b27e82d0d5852542968ad0064c0301e8f35cd48af51467",
       "page_classification": "not_classified_as_manual"
     },
     {

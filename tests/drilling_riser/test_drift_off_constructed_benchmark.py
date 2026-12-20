@@ -185,7 +185,7 @@ def _screen_constructed_case(monkeypatch, case, *, placeholder_scale=1.0):
         length_m=placeholder_scale, tension_n=placeholder_scale,
         criteria=placeholder_criteria, config=config,
         x0_m=case["start_offset"]["value"], v0_mps=case["start_velocity"]["value"],
-        t_now_s=0.0,
+        t_now_s=0.0, constant_tension=True
     )
 
 

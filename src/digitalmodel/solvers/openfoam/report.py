@@ -294,7 +294,7 @@ def _heatmap_svg(
                 )
                 parts.append(
                     f'<text x="{x + cell / 2:.0f}" y="{y + cell / 2 + 4:.0f}" '
-                    f'text-anchor="middle" font-size="12" fill="#57606a">n/a</text>'
+                    f'text-anchor="middle" font-size="9" fill="#57606a" textLength="{cell - 4}" lengthAdjust="spacingAndGlyphs">not evaluated</text>'
                 )
                 continue
             color = _color_scale((v - vmin) / (vmax - vmin))
@@ -395,7 +395,7 @@ def _is_valid(validation: Mapping[str, Any]) -> bool:
 
 def _flag_reasons(validation: Mapping[str, Any]) -> List[str]:
     reasons = []
-    if not _get(validation, "mass_balance_ok", True):
+    if _get(validation, "mass_balance_ok", True) in (False, 0):  # None: not evaluated
         reasons.append("mass-balance fail")
     if _get(validation, "dry_out", False):
         reasons.append("dry-out")
@@ -438,7 +438,7 @@ def render_case_report(history: Any, case: Any = None) -> str:
     mass = _channel_values(channels, "liquid_mass")
     inlet = _channel_values(channels, "inlet_flow_rate")
     outlet = _channel_values(channels, "outlet_flow_rate")
-    valid = _is_valid(validation)
+    valid = _validity(validation)  # True, False or None (not evaluated, #5438)
     reasons = _flag_reasons(validation)
 
     # ---- Inputs ----
@@ -538,20 +538,20 @@ def render_case_report(history: Any, case: Any = None) -> str:
     # ---- Validation ----
     badge = (
         '<span class="badge pass">PASS - valid</span>'
-        if valid
-        else '<span class="badge fail">INVALID - flagged: '
-        + _esc(", ".join(reasons) or "failed")
-        + "</span>"
+        if valid is True
+        else '<span class="badge fail">INVALID - flagged: ' + _esc(", ".join(reasons) or "failed") + "</span>"
+        if valid is False
+        else '<span class="badge">NOT EVALUATED - validation flags missing</span>'
     )
     val_rows = [
         ("Overall status", badge),
         ("Mass balance residual",
-         _num_fmt(float(_get(validation, "mass_balance_residual", float("nan"))))),
+         _value_or_not_evaluated(_get(validation, "mass_balance_residual", None))),
         ("Mass balance OK",
-         "yes" if _get(validation, "mass_balance_ok", True) else "no"),
-        ("Dry-out", "yes" if _get(validation, "dry_out", False) else "no"),
-        ("Overflow", "yes" if _get(validation, "overflow", False) else "no"),
-        ("Impact", "yes" if _get(validation, "impact", False) else "no"),
+         _yes_no(_get(validation, "mass_balance_ok", None))),
+        ("Dry-out", _yes_no(_get(validation, "dry_out", None))),
+        ("Overflow", _yes_no(_get(validation, "overflow", None))),
+        ("Impact", _yes_no(_get(validation, "impact", None))),
         ("Synchronized samples",
          str(len(_get(validation, "synchronized_time", t) or t))),
     ]
@@ -594,7 +594,7 @@ def render_case_report(history: Any, case: Any = None) -> str:
     body = (
         inputs + methodology + visualizations + validation_html + outputs + limitations
     )
-    subtitle = f"Case {case_id} - status: {'VALID' if valid else 'INVALID (flagged)'}"
+    subtitle = f"Case {case_id} - status: {_VALIDITY_WORD[valid]}"
     return _shell("Sloshing CFD Case Report", subtitle, body)
 
 
@@ -644,7 +644,7 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
         h = hist_map.get(str(_get(c, "case_id")))
         if h is None:
             return None
-        return _is_valid(_get(h, "validation", {}))
+        return _validity(_get(h, "validation", {}))
 
     invalid_ids = [
         str(_get(c, "case_id")) for c in cases if case_valid(c) is False
@@ -663,7 +663,7 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
                 r2.append(None)
                 continue
             h = hist_map.get(str(_get(c, "case_id")))
-            if have_hist and h is not None and _is_valid(_get(h, "validation", {})):
+            if have_hist and h is not None and _validity(_get(h, "validation", {})) is True:
                 ch = _get(h, "channels")
                 r1.append(max(_channel_values(ch, "free_surface_elevation")))
                 r2.append(max(_channel_values(ch, "wall_pressure")))
@@ -754,7 +754,11 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
                 + "".join(inv_rows)
                 + "</table>"
             )
-        else:
+        n_unevaluated = sum(1 for c in cases if case_valid(c) is None)
+        if n_unevaluated:
+            summary += (f"<p><b>{n_unevaluated} not evaluated</b>: no time history or "
+                        "missing validation flags.</p>")
+        elif not invalid_ids:
             summary += "<p>All cases passed validation.</p>"
     else:
         summary = (
@@ -779,14 +783,14 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
             status = '<span class="badge pass">valid</span>'
             rowcls = ""
         else:
-            status = "n/a"
+            status = "not evaluated"
             rowcls = ""
         body_rows.append(
             f"<tr{rowcls}><td class=\"k\">{_esc(cid)}</td>"
             f"<td>{_num_fmt(float(_get(c, 'fill_fraction')))}</td>"
             f"<td>{_num_fmt(float(_get(c, 'period_ratio')))}</td>"
-            f"<td>{_num_fmt(float(_get(c, 'natural_period_s', 0.0)))}</td>"
-            f"<td>{_num_fmt(float(_get(c, 'roll_period_s', 0.0)))}</td>"
+            f"<td>{_value_or_not_evaluated(_get(c, 'natural_period_s', None))}</td>"
+            f"<td>{_value_or_not_evaluated(_get(c, 'roll_period_s', None))}</td>"
             f"<td>{'yes' if _get(c, 'near_resonance', False) else 'no'}</td>"
             f"<td>{status}</td></tr>"
         )
@@ -802,7 +806,7 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
         "<ul>"
         "<li>Grid resolution is limited to the sampled fills and period ratios; "
         "peaks between grid nodes are not captured.</li>"
-        "<li>Invalid cases are excluded from heatmap colour scaling (shown n/a) but "
+        "<li>Invalid cases are excluded from heatmap colour scaling (shown not evaluated) but "
         "retained and flagged in the matrix and validation tables.</li>"
         "<li>Surrogate model; extreme regimes require full VOF CFD confirmation.</li>"
         "</ul>",
@@ -816,3 +820,38 @@ def render_aggregate_report(manifest: Any, histories: Any = None) -> str:
         f"schema {_esc(_get(manifest, 'schema_version', '?'))}"
     )
     return _shell(f"Sloshing Sweep Aggregate Report", subtitle, body)
+
+
+# ============================================================================
+# Verdict display helpers (#5438)
+# ============================================================================
+
+_VALIDITY_WORD = {True: "VALID", False: "INVALID (flagged)", None: "NOT EVALUATED"}
+_VALIDATION_FLAGS = ("mass_balance_ok", "dry_out", "overflow", "impact")
+
+
+def _validity(validation: Mapping[str, Any]) -> Optional[bool]:
+    """False when any check failed, None when a check is missing, else True.
+
+    A missing mass-balance or event flag is not evaluated, never a pass.
+    """
+    if _flag_reasons(validation):
+        return False
+    values = [_get(validation, key, None) for key in _VALIDATION_FLAGS]
+    if any(v is None for v in values):
+        return None
+    return True
+
+
+def _value_or_not_evaluated(value: Any) -> str:
+    import math
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "not evaluated"
+    return _num_fmt(number) if math.isfinite(number) else "not evaluated"
+
+
+def _yes_no(value: Any) -> str:
+    return "not evaluated" if value is None else ("yes" if value else "no")

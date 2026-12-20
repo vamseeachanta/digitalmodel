@@ -7,6 +7,9 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.inputs import require_inputs
+
 
 @dataclass
 class MemberResult:
@@ -37,6 +40,14 @@ def tube_stress(
     Returns:
         Dict with axial, bending, shear_avg stresses (psi)
     """
+    require_inputs(  # #5364
+        axial=(axial, 'finite'),
+        shear=(shear, 'finite'),
+        moment=(moment, 'finite'),
+        A=(A, 'positive'),
+        I=(I, 'positive'),
+        od=(od, 'positive'),
+    )
     sigma_axial = axial / A if A > 0 else 0.0
     sigma_bending = moment * (od / 2) / I if I > 0 else 0.0
     # Average shear on half the cross-section (thin-walled approx)
@@ -80,6 +91,9 @@ def bolt_shear_check(
     """
     Single-shear bolt check.
 
+    Basis: average shear on the nominal shank area pi d^2/4 per bolt; no design
+    standard, thread reduction or strength factor is applied.
+
     Args:
         shear_force: Total shear on connection (lbs)
         bolt_diameter: Bolt diameter (in)
@@ -89,6 +103,12 @@ def bolt_shear_check(
     Returns:
         Dict with shear_area, demand, capacity, unity
     """
+    require_inputs(  # #5364
+        shear_force=(shear_force, 'finite'),
+        bolt_diameter=(bolt_diameter, 'positive'),
+        n_bolts=(n_bolts, 'count'),
+        fv_allowable=(fv_allowable, 'positive'),
+    )
     bolt_area = math.pi / 4 * bolt_diameter**2
     total_area = bolt_area * n_bolts
     demand = abs(shear_force) / total_area if total_area > 0 else float("inf")
@@ -111,12 +131,21 @@ def weld_throat_check(
     """
     Fillet weld throat stress check.
 
+    Basis: average stress P/(L a) on the effective throat area; no design
+    standard or directional strength factor is applied.
+
     Args:
         force: Force on weld (lbs)
         weld_length: Total weld length (in)
         throat: Effective throat thickness (in)
         fw_allowable: Allowable weld stress (psi)
     """
+    require_inputs(  # #5364
+        force=(force, 'finite'),
+        weld_length=(weld_length, 'positive'),
+        throat=(throat, 'positive'),
+        fw_allowable=(fw_allowable, 'positive'),
+    )
     weld_area = weld_length * throat
     demand = abs(force) / weld_area if weld_area > 0 else float("inf")
 
@@ -143,6 +172,12 @@ def pin_shear_check(
         n_shear_planes: Number of shear planes (1 or 2)
         fv_allowable: Allowable shear stress (psi)
     """
+    require_inputs(  # #5364
+        shear_force=(shear_force, 'finite'),
+        pin_diameter=(pin_diameter, 'positive'),
+        n_shear_planes=(n_shear_planes, 'count'),
+        fv_allowable=(fv_allowable, 'positive'),
+    )
     pin_area = math.pi / 4 * pin_diameter**2
     total_area = pin_area * n_shear_planes
     demand = abs(shear_force) / total_area if total_area > 0 else float("inf")
@@ -203,7 +238,7 @@ def check_all_members(
             "von_mises_psi": vm,
             "allowable_psi": allowable,
             "unity_vm": ur,
-            "pass": ur <= 1.0,
+            "pass": within_limit(ur, 1.0),
         })
 
     return results

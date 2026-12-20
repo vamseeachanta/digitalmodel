@@ -75,6 +75,8 @@ def test_governing_utilisation_matches_direct_envelope_call():
         offsets_pct=[4.0], current_speeds_mps=[0.5], seastates=[SeaState(0.0, 1.0)],
         rig_limits=RigEnvelopeLimits(tj_stroke_m=st["tj_stroke_m"]),
         mode=OperatingMode("drilling"),
+        # #4860: lower flex-joint tension = top tension less the stack-up weight
+        bottom_tension_n=st["tension_n"] - st["apparent_weight_n_per_m"] * st["length_m"],
     )
     cell = [res.per_limit_utilisation[k][0, 0, 0] for k in res.per_limit_utilisation]
     expected = min(float(np.nanmax(cell)), oa.UTILISATION_CEILING)
@@ -141,7 +143,7 @@ def test_boundary_point_escalates_within_local_error_band():
     # find an off-node point (an offset midpoint) whose true UC is nearest to 1.0
     best = None
     for off in [x + 0.5 for x in range(0, 10)]:
-        for cur in [0.25, 0.75, 1.25]:
+        for cur in [0.0, 0.125, 0.375, 0.625, 0.875, 1.125, 1.375]:  # off-node in offset, and in current where > 0
             uc = oa.governing_utilisation(
                 {"config": "rsu_a__drilling", "offset_pct": off, "current_speed_mps": cur}, cfg=cfg)
             d = abs(uc - 1.0)
@@ -160,3 +162,19 @@ def test_consumer_grades_operable_to_inoperable():
     # provenance surfaced (standards + tier + disclaimer), never the limit values
     assert lo.provenance["atlas_id"] and lo.provenance["standards"]
     assert "solver" not in lo.provenance
+
+
+def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails():
+    """#4860: with tension varying along the riser the drilling surface is steep
+    near the 1.0 verdict. On a grid four times finer than the knots, no point
+    that the exact envelope fails is screened OPERABLE."""
+    cfg = oa.load_config()
+    unsafe = []
+    for token in ("rsu_a__drilling", "rsu_b__drilling"):
+        for off in np.arange(0.0, 10.01, 0.25):
+            for cur in np.arange(0.0, 2.001, 0.0625):
+                point = {"config": token, "offset_pct": float(off), "current_speed_mps": float(cur)}
+                screen = screen_operability(token, float(off), float(cur), atlas_root=_ATLAS_ROOT)
+                if screen.light == OPERABLE and oa.governing_utilisation(point, cfg=cfg) > 1.0:
+                    unsafe.append(point)
+    assert unsafe == []

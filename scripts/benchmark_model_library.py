@@ -669,34 +669,40 @@ def _build_3way_summary(results: list[ModelBenchmark]) -> str:
         if not has_spec and not has_mod:
             continue
 
-        # Compute worst-case diff per path
-        worst_spec = 0.0
-        worst_mod = 0.0
-        worst_bc = 0.0
+        # Compute worst-case diff per path. A path with no matched line, or with a
+        # non-finite difference, is not evaluated rather than a 0 % pass (#5438).
+        diffs_spec, diffs_mod, diffs_bc = [], [], []
         for ln_name, mono_lr in r.lines.items():
             for mattr in ("end_a_tension_kN", "end_b_tension_kN",
                           "max_tension_kN", "max_bending_kNm"):
                 mono_val = getattr(mono_lr, mattr)
-                if has_spec:
-                    spec_lr = r.spec_lines.get(ln_name)
-                    if spec_lr:
-                        worst_spec = max(worst_spec,
-                                         pct_diff(mono_val, getattr(spec_lr, mattr)))
-                if has_mod:
-                    mod_lr = r.modular_lines.get(ln_name)
-                    if mod_lr:
-                        worst_mod = max(worst_mod,
-                                        pct_diff(mono_val, getattr(mod_lr, mattr)))
-                if has_spec and has_mod:
-                    spec_lr = r.spec_lines.get(ln_name)
-                    mod_lr = r.modular_lines.get(ln_name)
-                    if spec_lr and mod_lr:
-                        worst_bc = max(worst_bc,
-                                       pct_diff(getattr(spec_lr, mattr),
-                                                getattr(mod_lr, mattr)))
+                spec_lr = r.spec_lines.get(ln_name) if has_spec else None
+                mod_lr = r.modular_lines.get(ln_name) if has_mod else None
+                if spec_lr:
+                    diffs_spec.append(pct_diff(mono_val, getattr(spec_lr, mattr)))
+                if mod_lr:
+                    diffs_mod.append(pct_diff(mono_val, getattr(mod_lr, mattr)))
+                if spec_lr and mod_lr:
+                    diffs_bc.append(pct_diff(getattr(spec_lr, mattr),
+                                             getattr(mod_lr, mattr)))
+
+        def _worst(diffs):
+            # A missing (non-finite) metric cannot hide an established failure,
+            # but it leaves a pass or warning unproven (review note on #5445).
+            finite = [d for d in diffs if d == d and d not in (float("inf"), float("-inf"))]
+            if not finite:
+                return None
+            worst = max(finite)
+            if len(finite) < len(diffs) and worst < 5:
+                return None
+            return worst
+
+        worst_spec, worst_mod, worst_bc = _worst(diffs_spec), _worst(diffs_mod), _worst(diffs_bc)
 
         # Classify each path
         def _classify(val):
+            if val is None:
+                return None
             if val < 1: return "pass"
             return "warn" if val < 5 else "fail"
 
@@ -719,24 +725,34 @@ def _build_3way_summary(results: list[ModelBenchmark]) -> str:
         # Table row
         def _fmt_cell(val, cls):
             if cls is None:
-                return "<td>N/A</td>"
-            return (f'<td class="num diff-{_dcls(val)}">{val:.2f}%</td>')
+                return "<td>not evaluated</td>"
+            text = f"{val:.2f}"
+            # Beside a fail, 5.004 % gains digits instead of reading 5.00 %.
+            for places in (3, 4, 5):
+                if cls != "fail" or float(text) > 5:
+                    break
+                text = f"{val:.{places}f}"
+            return (f'<td class="num diff-{_dcls(val)}">{text}%</td>')
 
         def _status_badge(cls):
             if cls is None:
-                return "<td>N/A</td>"
+                return "<td>not evaluated</td>"
             badge_map = {"pass": "pass", "warn": "warn", "fail": "fail"}
             label_map = {"pass": "OK", "warn": "WARN", "fail": "FAIL"}
             return (f'<td><span class="badge badge-{badge_map[cls]}">'
                     f'{label_map[cls]}</span></td>')
 
-        overall = cls_spec or "pass"
-        if cls_mod and _dcls(worst_mod) != "ok":
-            overall = cls_mod
-        if cls_spec == "fail" or cls_mod == "fail":
+        # Worst evaluated path; a path with data but no evaluation withholds OK.
+        classes = [c for c in (cls_spec, cls_mod) if c is not None]
+        unevaluated = (has_spec and cls_spec is None) or (has_mod and cls_mod is None)
+        if "fail" in classes:
             overall = "fail"
-        elif cls_spec == "warn" or cls_mod == "warn":
-            overall = "warn" if overall != "fail" else overall
+        elif unevaluated or not classes:
+            overall = None
+        elif "warn" in classes:
+            overall = "warn"
+        else:
+            overall = "pass"
 
         # Semantic badge
         if r.semantic_total_sections > 0:
@@ -751,7 +767,7 @@ def _build_3way_summary(results: list[ModelBenchmark]) -> str:
                             f'{r.semantic_sections_with_diffs}/{r.semantic_total_sections}'
                             f'</span></td>')
         else:
-            sem_cell = "<td>N/A</td>"
+            sem_cell = "<td>not evaluated</td>"
 
         rows.append(
             f"<tr><td>{r.name}</td>"
@@ -841,8 +857,8 @@ def generate_report(results: list[ModelBenchmark]) -> None:
     for i, r in enumerate(results, 1):
         rc = "status-pass" if r.statics_converged else "status-fail"
         sb = f'<span class="badge badge-{"pass" if r.statics_converged else "fail"}">{"PASS" if r.statics_converged else "FAIL"}</span>'
-        mt = f"{max(l.max_tension_kN for l in r.lines.values()):.1f}" if r.lines else ""
-        ms = ""
+        mt = f"{max(l.max_tension_kN for l in r.lines.values()):.1f}" if r.lines else "not evaluated"
+        ms = "not evaluated"  # never an empty cell (#5438)
         if r.mesh_levels: ms = f"{sum(1 for m in r.mesh_levels.values() if m.converged)}/{len(r.mesh_levels)}"
         elif r.statics_converged: ms = "skipped"
         tw_cols = ""
@@ -860,21 +876,21 @@ def generate_report(results: list[ModelBenchmark]) -> None:
                                 f'{r.semantic_sections_with_diffs}/{r.semantic_total_sections}'
                                 f'</span></td>')
             else:
-                tw_cols += "<td>N/A</td>"
+                tw_cols += "<td>not evaluated</td>"
             # Spec column
             if r.spec_lines:
                 tw_cols += '<td><span class="badge badge-pass">PASS</span></td>'
             elif r.spec_error:
                 tw_cols += '<td><span class="badge badge-fail">FAIL</span></td>'
             else:
-                tw_cols += "<td>N/A</td>"
+                tw_cols += "<td>not evaluated</td>"
             # Modular column
             if r.modular_lines:
                 tw_cols += '<td><span class="badge badge-pass">PASS</span></td>'
             elif r.modular_error:
                 tw_cols += '<td><span class="badge badge-fail">FAIL</span></td>'
             else:
-                tw_cols += "<td>N/A</td>"
+                tw_cols += "<td>not evaluated</td>"
         bp.append(f'<tr class="{rc}"><td class="num">{i}</td><td>{r.name}</td>'
             f'<td>{r.category}</td><td class="num">{r.line_count}</td>'
             f'<td class="num">{r.object_count}</td><td>{"Yes" if r.statics_converged else "No"}</td>'
@@ -1014,6 +1030,7 @@ def generate_report(results: list[ModelBenchmark]) -> None:
                     row = f"<tr><td>{ln_name if mi == 0 else ''}</td><td>{mlab}</td>"
                     row += f'<td class="num">{mono_val:.2f}</td>'
                     worst_pct = 0.0
+                    unevaluated = False  # a missing path is not a 0 % OK (#5438)
                     if r.spec_lines:
                         if spec_lr:
                             sv = getattr(spec_lr, mattr)
@@ -1022,7 +1039,8 @@ def generate_report(results: list[ModelBenchmark]) -> None:
                             row += f'<td class="num">{sv:.2f}</td>'
                             row += f'<td class="num diff-{_dcls(dp_)}">{dp_:.2f}%</td>'
                         else:
-                            row += "<td>--</td><td>--</td>"
+                            row += "<td>not evaluated</td><td>not evaluated</td>"
+                            unevaluated = True
                     if r.modular_lines:
                         if mod_lr:
                             mv = getattr(mod_lr, mattr)
@@ -1031,7 +1049,8 @@ def generate_report(results: list[ModelBenchmark]) -> None:
                             row += f'<td class="num">{mv:.2f}</td>'
                             row += f'<td class="num diff-{_dcls(dp_)}">{dp_:.2f}%</td>'
                         else:
-                            row += "<td>--</td><td>--</td>"
+                            row += "<td>not evaluated</td><td>not evaluated</td>"
+                            unevaluated = True
                     if has_both:
                         if spec_lr and mod_lr:
                             sv = getattr(spec_lr, mattr)
@@ -1039,10 +1058,14 @@ def generate_report(results: list[ModelBenchmark]) -> None:
                             bc_ = round(pct_diff(sv, mv), 2)
                             row += f'<td class="num diff-{_dcls(bc_)}">{bc_:.2f}%</td>'
                         else:
-                            row += "<td>--</td>"
+                            row += "<td>not evaluated</td>"
+                            unevaluated = True
                     sc = _dcls(worst_pct)
                     badge = "pass" if sc == "ok" else ("warn" if sc == "warn" else "fail")
-                    row += f'<td><span class="badge badge-{badge}">{"OK" if sc == "ok" else sc.upper()}</span></td>'
+                    label = "OK" if sc == "ok" else sc.upper()
+                    if unevaluated and sc != "high":
+                        badge, label = "warn", "NOT EVALUATED"
+                    row += f'<td><span class="badge badge-{badge}">{label}</span></td>'
                     row += "</tr>"
                     bp.append(row)
             bp.append("</tbody></table>")

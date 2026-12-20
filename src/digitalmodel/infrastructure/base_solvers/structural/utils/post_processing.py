@@ -7,6 +7,8 @@ import numpy as np
 from typing import Dict, List, Tuple
 import logging
 
+from digitalmodel.common.limits import within_limit
+
 logger = logging.getLogger(__name__)
 
 
@@ -101,7 +103,7 @@ def extract_critical_elements(
     critical_elements = []
 
     for elem_id, sf in safety_factors.items():
-        if sf < threshold:
+        if not within_limit(threshold, sf):
             critical_elements.append({
                 'element_id': elem_id,
                 'safety_factor': float(sf),

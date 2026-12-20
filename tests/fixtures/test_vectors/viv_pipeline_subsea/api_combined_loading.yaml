@@ -73,4 +73,5 @@ assumptions:
   - "Installation condition for external check"
   - "X65 pipe grade"
 references:
-  - "API RP 1111 Section 4.3.4 — Combined Loading"
+  - "API RP 1111 (2009) Section 4.3.2.2, Equation (13) — bending with external pressure"
+  - "API RP 1111 (2009) Section 4.3.1.2, Equation (8) — internal pressure with effective tension; the moment term is not in the standard"

@@ -12,6 +12,7 @@ from digitalmodel.cathodic_protection._edition import (
     standard_for_edition,
 )
 from digitalmodel.cathodic_protection.anode_sizing import AnodeType
+from digitalmodel.common.limits import display_round
 from digitalmodel.cathodic_protection.b401_anode_families import (
     AnodeFamily,
     FamilyDemand,
@@ -189,6 +190,15 @@ def finish_b401_assessment(
     return cfg
 
 
+def _ratio_text(ratio: float) -> str:
+    """Adequacy ratio to 0.001; above unity it never reads "1.000" (#5438)."""
+    places = 3
+    shown = display_round(ratio, places, 1.0)
+    while places < 12 and round(ratio, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
     """Calculate the family assessment for a standalone or phased design."""
     from digitalmodel.cathodic_protection.engine_adapter import (
@@ -228,7 +238,7 @@ def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
     status["use_status"] = "client-use-with-eor-check"
     status["reason"] = (
         f"{status['governing_family']}:{status['governing_case']} governs at "
-        f"adequacy ratio {status['governing_ratio']:.3f}"
+        f"adequacy ratio {_ratio_text(status['governing_ratio'])}"
     )
     for row in family_results.values():
         citations.extend(row["citations"])

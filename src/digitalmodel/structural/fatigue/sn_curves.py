@@ -388,32 +388,20 @@ class StandardSNCurves:
         'S-N2': {'A': 1.24e11, 'm': 3.0, 'fatigue_limit': 0.0},  # Tubular joints
     }
 
-    # BS 7608 Curves
-    BS_CURVES = {
-        'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
-        'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
-        'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
-        'F2': {'A': 2.5e10, 'm': 3.0, 'fatigue_limit': 25.0},
-        'G': {'A': 1.0e10, 'm': 3.0, 'fatigue_limit': 20.0},
-        'W': {'A': 3.9e9, 'm': 3.0, 'fatigue_limit': 16.0},
-    }
-
-    # AWS D1.1 Curves (simplified)
-    AWS_CURVES = {
-        'A': {'A': 8.11e11, 'm': 3.0, 'fatigue_limit': 165.0},
-        'B': {'A': 3.91e11, 'm': 3.0, 'fatigue_limit': 110.0},
-        'B1': {'A': 2.63e11, 'm': 3.0, 'fatigue_limit': 83.0},
-        'C': {'A': 1.37e11, 'm': 3.0, 'fatigue_limit': 69.0},
-        'C1': {'A': 1.01e11, 'm': 3.0, 'fatigue_limit': 55.0},
-        'D': {'A': 7.21e10, 'm': 3.0, 'fatigue_limit': 48.0},
-        'E': {'A': 3.61e10, 'm': 3.0, 'fatigue_limit': 31.0},
-        'E1': {'A': 1.81e10, 'm': 3.0, 'fatigue_limit': 18.0},
-    }
+    # BS 7608:2014 (+A1:2015), clause 16.2, Table 18 design curves in air, and
+    # AWS D1.1 (2020) Table 2.5 categories. Both are filled at the end of this
+    # module from the shared catalogue (digitalmodel.fatigue.sn_library), with
+    # the edition in each entry (#5434, PRO-118). The former hard-coded rows
+    # disagreed with that catalogue: BS class B used m = 3 for the m = 4 of
+    # Table 18 (life 1.56x long at 400 MPa), and every AWS A was about 10x low.
+    # BS class W is the class W1 of the 2014 edition; AWS B1 and E1 are
+    # categories B' and E'. AWS C1 (C') has no catalogue row and is refused.
+    BS_CURVES: Dict[str, Dict[str, float]] = {}
+    AWS_CURVES: Dict[str, Dict[str, float]] = {}
 
     # BS 7608 (revised) Curves. Class D is the BS 7608:2014 clause 16.2,
     # Table 18 design curve (mean minus two standard deviations, C2 = 1.52e12,
-    # m = 3, then m = 5 beyond 1e7 cycles), read from the shared catalogue
+    # m = 3, then m = 5 beyond 5e7 cycles, clause 16.4; #5230), read from the shared catalogue
     # record BS7608:D:air at the end of this module (#4265). The former entry
     # (log A = 15.3697, m = 4) was the Table 18 class B mean line and gave
     # lives 15 times too long at 100 MPa and 27 times at 50 MPa.
@@ -510,13 +498,8 @@ class StandardSNCurves:
                 "StandardSNCurves.register_custom_curve(), and select it with "
                 "get_curve('CUSTOM', <name>)."
             )
-        bs_curves = standards.get("BS", {}).get("curves", {})
-        if "C" in bs_curves:
-            entry = bs_curves["C"]
-            if entry != {"curve_id": _bs_c.curve_id} and not _legacy_bs_class_c(entry):
-                raise ValueError(f"BS Class C requires curve_id {_bs_c.curve_id!r} "
-                                 "or the legacy numeric A, m and fatigue_limit fields")
-            bs_curves = {**bs_curves, "C": _BS_C_PARAMS.copy()}
+        bs_curves = _library_block(yaml_path, "BS", standards.get("BS", {}).get("curves", {}))
+        aws_curves = _library_block(yaml_path, "AWS", standards.get("AWS", {}).get("curves", {}))
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
         for curve_name, params in (custom_block.get("curves") or {}).items():
@@ -527,7 +510,7 @@ class StandardSNCurves:
             if 'BS' in standards and 'curves' in standards['BS']:
                 cls.BS_CURVES = bs_curves
             if 'AWS' in standards and 'curves' in standards['AWS']:
-                cls.AWS_CURVES = standards['AWS']['curves']
+                cls.AWS_CURVES = aws_curves
             if 'DNV' in standards and 'multislope' in standards['DNV']:
                 cls.DNV_MULTISLOPE_CURVES = standards['DNV']['multislope']
             cls._loaded_from_yaml = True
@@ -703,6 +686,9 @@ class StandardSNCurves:
             citations=_bs_c.get_citations() if params.get("curve_id") == _bs_c.curve_id else (),
             citation_root=BS7608_BASIS_ROOT if params.get("curve_id") == _bs_c.curve_id else None,
         )
+        if params.get("standard_edition"):
+            curve.standard_edition = params["standard_edition"]
+            curve.curve_id = params.get("curve_id")
         if standard == "DNV":
             curve._dnv_thickness_exponent = _c203.BILINEAR[curve_class].k
         return curve
@@ -1178,6 +1164,73 @@ _BS_C_PARAMS = {
     "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
     "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
 }
+
+
+def _library_params(curve_id: str) -> Dict[str, float]:
+    """Curve parameters of one catalogue record, with its id and edition; a
+    two-segment record carries its second segment and knee."""
+    rec = get_library_curve(curve_id)
+    params = {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "A": 10.0**rec.log_a1, "m": rec.m1, "fatigue_limit": rec.endurance_limit,
+    }
+    if rec.m2 is not None and rec.log_a2 is not None:
+        params.update(A2=10.0**rec.log_a2, m2=rec.m2, knee_cycles=rec.n_transition)
+    else:
+        # Single slope down to the stress-based fatigue limit, with no cap on the
+        # cycle count: AWS E' at 20 MPa is 10^11.30 / 20^3 = 2.494e7 cycles,
+        # which the default 1e7 cap cut to 1e7 (2.49x the damage).
+        params["cutoff_cycles"] = float("inf")
+    return params
+
+
+# Class name in this module -> catalogue record (#5434, PRO-118).
+_LIBRARY_IDS: Dict[str, Dict[str, str]] = {
+    "BS": {
+        **{c: f"BS7608:{c}:air" for c in ("B", "C", "D", "E", "F", "F2", "G")},
+        "W": "BS7608:W1:air",  # class W of BS 7608:1993 is W1 in the 2014 edition
+    },
+    "AWS": {
+        **{c: f"AWS-D1.1:{c}:air" for c in ("A", "B", "C", "D", "E")},
+        "B1": "AWS-D1.1:B':air",
+        "E1": "AWS-D1.1:E':air",
+    },
+}
+_LIBRARY_REFUSED = {
+    ("AWS", "C1"): "AWS D1.1 category C' (C1) has no row in the shared S-N "
+                   "catalogue; register its Table 2.5 constants as a CUSTOM curve.",
+}
+
+
+def _library_curves(standard: str) -> Dict[str, Dict[str, float]]:
+    return {name: _library_params(cid) for name, cid in _LIBRARY_IDS[standard].items()}
+
+
+def _library_block(yaml_path, standard: str, block) -> Dict[str, Dict[str, float]]:
+    """Resolve a BS or AWS 'curves' block of the data-dir YAML against the
+    catalogue. Each class takes the catalogue record: as ``{curve_id: ...}``
+    naming that record, or as a legacy numeric A, m, fatigue_limit entry,
+    which is replaced. A class without a catalogue record is refused."""
+    out = _library_curves(standard)
+    for name, entry in (block or {}).items():
+        name = str(name)
+        if (standard, name) in _LIBRARY_REFUSED:
+            raise ValueError(f"{yaml_path}: {standard} class {name!r}: "
+                             f"{_LIBRARY_REFUSED[(standard, name)]}")
+        expected = _LIBRARY_IDS[standard].get(name)
+        if expected is None:
+            raise ValueError(
+                f"{yaml_path}: {standard} class {name!r} has no record in the shared "
+                "S-N catalogue; give a modified curve its own name under "
+                "'standards.CUSTOM.curves'.")
+        if entry != {"curve_id": expected} and not _legacy_bs_class_c(entry):
+            raise ValueError(f"{standard} class {name} requires curve_id {expected!r} "
+                             "or the legacy numeric A, m and fatigue_limit fields")
+    return out
+
+
+StandardSNCurves.BS_CURVES = _library_curves("BS")
+StandardSNCurves.AWS_CURVES = _library_curves("AWS")
 StandardSNCurves.BS_CURVES["C"] = _BS_C_PARAMS.copy()
 
 

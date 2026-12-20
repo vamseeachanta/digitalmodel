@@ -20,6 +20,7 @@ from dataclasses import dataclass, fields, replace
 from collections.abc import Callable, Sequence
 
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common.limits import within_limit
 
 
 def _finite(name: str, value: float, *, positive: bool = False) -> None:
@@ -330,7 +331,8 @@ def evaluate_case(case: Case, *, diameter_m: float, rho_water_kg_m3: float,
         available_weight_n_m=available_weight_n_m,
         utilization=required / available_weight_n_m if available_weight_n_m > 0 else None,
         safety_factor=available_weight_n_m / demand if demand > 0 else None,
-        demand_pass=available_weight_n_m > 0 and required <= available_weight_n_m,
+        demand_pass=available_weight_n_m > 0 and within_limit(
+            required, available_weight_n_m),
         phase_rad=phase, drag_n_m=drag, inertia_n_m=inertia, lift_n_m=lift,
         K=K, M=M, R=case.R, Fw=case.Fw, period_s=case.period_s,
         reduction_application=case.reduction_application,
@@ -401,7 +403,9 @@ def _forward_margin(pipe: Pipe, builder: Callable, *, g: float, thickness: float
     margin = weight.submerged_weight_n_m - max(result.required_weight_n_m for result in results)
     if not math.isfinite(margin):
         raise ValueError('forward margin must be finite')
-    return margin, all(result.demand_pass for result in results)
+    # Plain comparison: the thickness search must not move with a rounding allowance.
+    return margin, all(0 < result.available_weight_n_m >= result.required_weight_n_m
+                       for result in results)
 
 
 def inverse_concrete_thickness(pipe: Pipe,

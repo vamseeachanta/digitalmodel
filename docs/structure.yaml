@@ -1303,7 +1303,7 @@ entries:
   - path: examples/workflows/mooring-fatigue-atlas-query/
     purpose: This example queries precomputed mooring fatigue results for a line section and tension-cycle history.
   - path: examples/workflows/mooring-fatigue-v2/
-    purpose: This example repeats a mooring line fatigue assessment with a free-corrosion stress-life curve.
+    purpose: This example repeats a mooring line fatigue assessment with API RP 2SK tension-ratio curves.
   - path: examples/workflows/mudmat-bearing-atlas-query/
     purpose: This example queries mudmat bearing utilization by vertical load and undrained shear strength.
   - path: examples/workflows/mudmat-bearing-capacity/

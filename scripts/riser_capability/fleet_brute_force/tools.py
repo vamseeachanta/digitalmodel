@@ -46,6 +46,7 @@ from digitalmodel.subsea.catenary_riser.models import (
     BuoyancyModule, LazyWaveConfiguration, RiserConfiguration, get_fluid, get_material)
 from digitalmodel.subsea.catenary_riser.workflow import SimpleCatenaryRequest, analyze_simple
 from digitalmodel.subsea.mooring_analysis.models import EnvironmentalConditions
+from digitalmodel.viv_screening import long_riser
 from digitalmodel.viv_screening.workflow import router as viv_router
 
 if __package__:
@@ -186,25 +187,46 @@ def tensioner_capability(p):
                   relative(check.utilization, hand), system_capacity_kn=check.capacity_kn)
 
 
+def string_angles_rad(offset, load, low, high, length, ei):
+    """End slopes of the string with linearly varying tension, with pinned-end layers (#4860).
+
+    ``T y' = C - w z``, ``C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb)``; each
+    end adds the bending-layer term ``-/+ y''/k`` with ``k = sqrt(T/EI)`` at that end.
+    Returns ``(lower string slope, lower slope with layer, upper slope with layer)``.
+    """
+    q = (high - low) / length
+    log = math.log(high / low)
+    c = (offset + load * (length / q - low * log / q**2)) * q / log
+
+    def curvature(z, t):
+        return -(q * (c - load * z) + load * t) / t**2
+
+    lower = c / low + curvature(0.0, low) / math.sqrt(low / ei)
+    upper = (c - load * length) / high - curvature(length, high) / math.sqrt(high / ei)
+    return c / low, lower, upper
+
+
 def static_response(p):
     b, c = drilling_basis(p), constants()
-    depth, tension, ei = p["water_depth_m"], b["mean_kn"] * 1000, b["tube"]["ei_nm2"]
+    depth, ei = p["water_depth_m"], b["tube"]["ei_nm2"]
+    low, high = b["bottom_kn"] * 1000, b["top_kn"] * 1000
     offset = watch_circle_radius_m(p["offset_pct"], depth)
     load = 0.5 * c["seawater_density_kg_m3"] * c["drag_coefficient"] * b["foam_od"] * b["speed"] ** 2
-    r = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=tension, ei_nm2=ei,
-                              current_load_n_per_m=load)
-    k = math.sqrt(tension / ei)
-    hand = offset / depth + load / tension * (depth / 2 - math.tanh(k * depth / 2) / k)
-    # String with linearly varying tension: T y' = C - w z; C from the top offset.
-    low, high = b["bottom_kn"] * 1000, b["top_kn"] * 1000
-    q = (high - low) / depth
-    log = math.log(high / low)
-    varying = (offset + load * (depth / q - low * log / q**2)) * q / log / low
+    # Tension varies from the lower flex joint (top less the apparent weight) to the top (#4860).
+    r = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=high, ei_nm2=ei,
+                              current_load_n_per_m=load, bottom_tension_n=low)
+    # Revision 2 value for the verdict comparison: constant mid-length tension.
+    constant = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=b["mean_kn"] * 1000,
+                                     ei_nm2=ei, current_load_n_per_m=load, constant_tension=True)
+    string, hand, _ = string_angles_rad(offset, load, low, high, depth, ei)
     angle = max(abs(r.angle_lower_deg), abs(r.angle_upper_deg))
     limit = study()["drilling"]["flexjoint_mean_limit_deg"]["value"]
-    return result(verdict(angle / limit), "static flex-joint angle against the mean limit", angle / limit,
+    return result(verdict(angle / limit), "static flex-joint angle against the mean limit, tension varying along "
+                  "the riser; comparator is the string formula with end layers", angle / limit,
                   relative(r.angle_lower_rad, hand), lower_angle_deg=r.angle_lower_deg,
-                  upper_angle_deg=r.angle_upper_deg, lower_angle_varying_tension_deg=math.degrees(math.atan(varying)),
+                  upper_angle_deg=r.angle_upper_deg, lower_angle_varying_tension_deg=math.degrees(math.atan(string)),
+                  lower_angle_constant_tension_deg=constant.angle_lower_deg,
+                  small_angle_exceeded=r.small_angle_exceeded,
                   max_bending_moment_knm=r.max_bending_moment_nm / 1000)
 
 
@@ -254,22 +276,25 @@ def operating_envelope(p):
     pool = [v for v in (size["moonpool_length_m"], size["moonpool_width_m"]) if v]
     r = compute_operating_envelope(
         section=_section(b), water_depth_m=p["water_depth_m"], length_m=p["water_depth_m"],
-        tension_n=b["mean_kn"] * 1000, criteria=_criteria(), offsets_pct=offsets, current_speeds_mps=[b["speed"]],
+        tension_n=b["top_kn"] * 1000, bottom_tension_n=b["bottom_kn"] * 1000, criteria=_criteria(),
+        offsets_pct=offsets, current_speeds_mps=[b["speed"]],
         seastates=[SeaState(p["hs_m"], p["tp_s"])], rao_heave_m_per_m=vertical,
         rig_limits=RigEnvelopeLimits(tj_stroke_m=_stroke_available(p), moonpool_half_min_m=min(pool) / 2 if pool else None))
     at = offsets.index(p["offset_pct"])
     values = {k: float(v[at, 0, 0]) for k, v in r.per_limit_utilisation.items() if np.isfinite(v[at, 0, 0])}
     governing = max(values, key=values.get)
     load = CurrentProfile(b["speed"]).drag_load_n_per_m(b["od"])  # the tool has no foam diameter
-    tension, ei = b["mean_kn"] * 1000, b["tube"]["ei_nm2"]
-    k, depth = math.sqrt(tension / ei), p["water_depth_m"]
-    hand = math.degrees(p["offset_pct"] / 100 + load / tension * (depth / 2 - math.tanh(k * depth / 2) / k)) / 2.0
+    depth = p["water_depth_m"]
+    _, lower, upper = string_angles_rad(watch_circle_radius_m(p["offset_pct"], depth), load, b["bottom_kn"] * 1000,
+                                        b["top_kn"] * 1000, depth, b["tube"]["ei_nm2"])
+    hand = math.degrees(max(abs(lower), abs(upper))) / 2.0
     mask = r.allowable_mask[:, 0, 0]
     return result(verdict(values[governing]), f"governing limit: {governing}", values[governing],
                   relative(values["flexjoint_angle"], hand), governing_limit=governing,
                   max_operable_offset_pct=float(max((o for o, ok in zip(offsets, mask) if ok), default=-1.0)),
                   von_mises_utilisation=values["von_mises"], flexjoint_utilisation=values["flexjoint_angle"],
-                  moonpool_utilisation=values.get("moonpool"))
+                  moonpool_utilisation=values.get("moonpool"),
+                  small_angle_exceeded=bool(r.small_angle_exceeded[at, 0]))
 
 
 def operability_atlas(p):
@@ -302,19 +327,18 @@ def drift_off(p):
     sea = EnvironmentalConditions(wave_hs=p["hs_m"], wave_tp=p["tp_s"], wave_direction=0.0, current_speed=b["speed"],
                                   current_direction=0.0, wind_speed=p["wind_m_s"], wind_direction=0.0)
     r = drift_off_screen(DPState(), sea, section=_section(b), water_depth_m=p["water_depth_m"],
-                         length_m=p["water_depth_m"], tension_n=b["mean_kn"] * 1000, criteria=_criteria(), config=config)
-    wave = 0.5 * 1025 * 9.81 * p["hs_m"] ** 2 * size["beam_m"]
+                         length_m=p["water_depth_m"], tension_n=b["top_kn"] * 1000,
+                         bottom_tension_n=b["bottom_kn"] * 1000, criteria=_criteria(), config=config)
+    # Full reflection of a long-crested irregular sea: rho g Hs^2 / 16 per metre of beam.
+    wave = 1025 * 9.81 * p["hs_m"] ** 2 / 16 * size["beam_m"]
     force = (wave + 0.5 * 1025 * size["loa_m"] * size["draft_m"] * b["speed"] ** 2
              + 0.5 * 1.225 * 4000 * p["wind_m_s"] ** 2)
     hand = math.sqrt(2 * r.r_watch_m * config["m_eff_low_kg"] / force)
-    # Full reflection of a long-crested irregular sea: rho g Hs^2 / 16 per metre of beam.
-    bound = wave / 8
     status = {"escalate": "fail", "drift_off": "pass", "station_held": "pass"}[r.status]
     return result(status, "time to the angle-limited circle against the 60 s disconnect sequence",
                   config["t_eds_s"] / r.time_to_limit_s if r.time_to_limit_s else None,
                   relative(r.time_to_limit_s, hand) if hand else None, watch_circle_m=r.r_watch_m,
-                  time_to_limit_s=r.time_to_limit_s, environmental_force_kn=r.f_env_n / 1000,
-                  time_with_reflection_bound_s=math.sqrt(2 * r.r_watch_m * config["m_eff_low_kg"] / (force - wave + bound)))
+                  time_to_limit_s=r.time_to_limit_s, environmental_force_kn=r.f_env_n / 1000)
 
 
 def modal_periods(p):
@@ -345,21 +369,33 @@ def run_viv(beam, speed, minimum_speed, mass_ratio):
         modes += 1
     modes = max(10, modes + 1)
     speeds = [{"depth_m": 0.0, "speed_m_s": speed}, {"depth_m": beam["length_m"], "speed_m_s": minimum_speed}]
+    settings = {
+        "design_life_years": 25.0, "dff": 10.0, "n_modes": modes, "structure": {**beam, "boundary": "pinned_pinned"},
+        "environment": {"kinematic_viscosity_m2_s": v["kinematic_viscosity_m2_s"]["value"], "mass_ratio": mass_ratio,
+                        "damping_ratio": v["damping_ratio"]["value"], "current": {"profile": speeds},
+                        "exposure_fraction": v["exposure_fraction"]["value"]},
+        "sn_curve": {k: v["sn_curve"][k] for k in ("curve", "environment")}}
+    # Long-riser path (#4868) for risers longer than 100 hydrodynamic diameters.
+    long_block = v["long_riser"]
+    if beam["length_m"] / diameter > long_riser.MIN_LENGTH_OVER_DIAMETER:
+        settings["long_riser"] = {"power_in_fraction": long_block["power_in_fraction"]["value"],
+                                  "sensitivity_fractions": long_block["sensitivity_fractions"]["value"]}
     with TemporaryDirectory(dir="/dev/shm" if os.path.isdir("/dev/shm") else None) as folder:
-        out = viv_router({"basename": "viv_screening", "viv_screening": {
-            "design_life_years": 25.0, "dff": 10.0, "n_modes": modes, "structure": {**beam, "boundary": "pinned_pinned"},
-            "environment": {"kinematic_viscosity_m2_s": v["kinematic_viscosity_m2_s"]["value"], "mass_ratio": mass_ratio,
-                            "damping_ratio": v["damping_ratio"]["value"], "current": {"profile": speeds},
-                            "exposure_fraction": v["exposure_fraction"]["value"]},
-            "output_dir": folder}})["viv_screening"]
+        out = viv_router({"basename": "viv_screening",
+                          "viv_screening": {**settings, "output_dir": folder}})["viv_screening"]
     # Independent count: cross-flow 4 to 8 and in-line 1 to 3.5 reduced-velocity bands.
     reduced = [(minimum_speed / frequency(n) / diameter, speed / frequency(n) / diameter)
                for n in range(1, modes + 1)]
     hand = sum((lo <= 8 and hi >= 4) or (lo <= 3.5 and hi >= 1) for lo, hi in reduced)
     status = {"escalate": "escalate", "pass": "pass", "fail": "fail"}[out["screening_status"]]
     rules = ",".join(t.split(":")[0] for t in (out["escalation"]["reason"] or "").split("; ") if t[:1] == "T")
+    lr = out.get("long_riser_result") or {}
+    sensitivity = {f"long_riser_verdict_{round(100 * s['power_in_fraction'])}pct": s["verdict"]
+                   for s in lr.get("sensitivity", [])}
     return result(status, f"rules {rules}" if rules else "", None, float(abs(out["lock_in_count"] - hand)),
-                  modes_checked=modes, lock_in_modes=out["lock_in_count"], first_period_s=1 / frequency(1))
+                  modes_checked=modes, lock_in_modes=out["lock_in_count"], first_period_s=1 / frequency(1),
+                  long_riser_verdict=lr.get("verdict"), long_riser_dominant_mode=lr.get("dominant_mode"),
+                  long_riser_damage_share=lr.get("damage_share_of_allowable"), **sensitivity)
 
 
 def viv_drilling(p):

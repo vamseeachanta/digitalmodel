@@ -27,6 +27,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 G_M_S2 = 9.81  # matches 50 t = 490.5 kN in the reference case of #5102
 E_STEEL_MPA = 210_000.0  # DNV 2.7-3 A.2
 N001 = "DNVGL-ST-N001"
@@ -121,6 +123,75 @@ def n001_dynamic_factor(static_hook_load_t: float, location: str) -> float:
     return next(row[location] for limit, row in _N001_DAF if load_t <= limit)
 
 
+def lift_dynamic_factor(
+    static_hook_load_t: float,
+    dynamic_factor: float | None = None,
+    lift_location: str | None = None,
+) -> tuple[float, str]:
+    """Dynamic factor of a lift in air, and its basis. Neither input has a default.
+
+    Give exactly one of ``dynamic_factor`` (the project's own value) and
+    ``lift_location`` ("onshore", "inshore" or "offshore"), which takes the factor
+    from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load.
+    """
+    _positive(static_hook_load_t, "static_hook_load_t")
+    if (dynamic_factor is None) == (lift_location is None):
+        raise ValueError(
+            "give either the lift dynamic factor or the lift location (onshore, inshore, "
+            "offshore) for DNVGL-ST-N001 (2016) Table 16-1; no factor is assumed"
+        )
+    if dynamic_factor is not None:
+        factor = float(dynamic_factor)
+        if not (math.isfinite(factor) and factor >= 1.0):
+            raise ValueError(f"the lift dynamic factor must be at least 1.0, got {dynamic_factor!r}")
+        return factor, "given by the caller"
+    factor = n001_dynamic_factor(static_hook_load_t, lift_location)
+    return factor, f"{N001} (2016) Table 16-1, {lift_location}, lift in air"
+
+
+# API RP 2A-WSD 2.4.2.c minimum load factors on the calculated static lift loads,
+# by lift location, for (lift point, other member). The lift point covers padeyes
+# and the internal members, with both end connections, framing into the padeye
+# joint and transmitting the lift forces. The factor includes the dynamic effect.
+_API_2A_WSD_LIFT_FACTOR = {
+    "offshore": (2.0, 1.35),  # lift at an offshore location
+    "sheltered": (1.5, 1.15),  # other marine lifts, such as a loadout at a sheltered site
+    "land": (1.0, 1.0),  # crane and lifted structure both on land: no dynamic factor
+}
+# Held texts of the 21st edition with the same 2.4.2 and 3.2.1.
+_API_2A_WSD_LIFT_EDITIONS = ("21st edition, Supplement 2 (2005)",
+                             "21st edition, Supplement 3 (2007)")
+_API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD = 0.6  # 3.2.1, Ft = 0.6 Fy
+
+
+def api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str) -> dict:
+    """Minimum lift load factor of API RP 2A-WSD 2.4.2.c, and the yield it implies.
+
+    ``lift_location`` is "offshore", "sheltered" or "land"; ``member`` is
+    "lift_point" or "other". The factor is a minimum on the static load from
+    2.4.2.a and 2.4.2.b; for a sheltered site the code asks for a value that meets
+    the local conditions, not less than this one. Under 2.4.2.d the lift is
+    checked at basic allowable stress with no one-third increase, so a member in
+    axial tension needs a yield strength of factor / 0.6 times the static stress
+    (3.2.1). The factor holds only within the 2.4.2.e tolerances.
+    """
+    if edition not in _API_2A_WSD_LIFT_EDITIONS:
+        raise ValueError("edition must be one of: " + "; ".join(_API_2A_WSD_LIFT_EDITIONS)
+                         + " (API RP 2A-WSD); no edition is assumed")
+    if lift_location not in _API_2A_WSD_LIFT_FACTOR:
+        raise ValueError("lift_location must be offshore, sheltered or land")
+    if member not in ("lift_point", "other"):
+        raise ValueError("member must be lift_point or other")
+    factor = _API_2A_WSD_LIFT_FACTOR[lift_location][0 if member == "lift_point" else 1]
+    return {
+        "load_factor": factor,
+        "tension_allowable_over_yield": _API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD,
+        "required_yield_over_static_tension_stress":
+            factor / _API_2A_WSD_TENSION_ALLOWABLE_OVER_YIELD,
+        "clause": f"API RP 2A-WSD, {edition}, 2.4.2.c (factor), 2.4.2.d and 3.2.1 (allowable)",
+    }
+
+
 def n001_load_factors(
     static_hook_load_t: float, location: str, skew_factor: float
 ) -> list[LoadFactor]:
@@ -183,6 +254,36 @@ def dnv_273_load_factors(
     ]
 
 
+# 7.3.2: sling MBL over the resultant sling force of 3.5.4. The held copy of this
+# inequality is legible only with its digits reversed, as for the 1.4 of 3.5.4;
+# the factor 2.0 is read on that basis.
+_DNV_273_SLING_MBL_FACTOR = {"2011-05": 2.0}
+
+
+def dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str) -> dict:
+    """Least sling MBL to DNV 2.7-3 Sec. 7.3.2: MBL >= 2.0 x RSF, in kN.
+
+    ``resultant_sling_force_kn`` is the RSF of 3.5.4 on the padeye the sling
+    connects to: the unit weight times the factors of ``dnv_273_load_factors``.
+    For an extra top leg (forerunner) give the RSF of a single padeye. MBL is the
+    documented breaking load after reductions for terminations and bending.
+    ``edition`` is required; only "2011-05" is held.
+    """
+    if edition not in _DNV_273_SLING_MBL_FACTOR:
+        raise ValueError(
+            "edition must be one of " + ", ".join(_DNV_273_SLING_MBL_FACTOR)
+            + " (DNV 2.7-3); no edition is assumed"
+        )
+    rsf = _positive(resultant_sling_force_kn, "resultant_sling_force_kN")
+    factor = _DNV_273_SLING_MBL_FACTOR[edition]
+    return {
+        "required_mbl_kN": factor * rsf,
+        "resultant_sling_force_kN": rsf,
+        "factor_on_rsf": factor,
+        "clause": f"{DNV_273} ({edition}) 7.3.2",
+    }
+
+
 def n001_checks(padeye: Padeye, design_load_kn: float, use: str) -> list[dict]:
     """Bearing (P.2.7) and tear-out (P.2.8) against yield / 1.15."""
     if use not in N001_BETA:
@@ -227,7 +328,7 @@ def _checks(
 
 def _result(name: str, demand: float, limit: float, utilization: float, clause: str) -> dict:
     return {"name": name, "demand_mpa": demand, "allowable_mpa": limit,
-            "utilization": utilization, "passes": utilization <= 1.0, "clause": clause}
+            "utilization": utilization, "passes": within_limit(utilization, 1.0), "clause": clause}
 
 
 def _positive(value: float, name: str) -> float:

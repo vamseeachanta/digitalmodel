@@ -43,7 +43,7 @@ def executed():
 
 
 def test_printed_results_match_demo_outputs(executed):
-    """Detect changes in printed frequency, onset, gap and size results."""
+    """Detect changes in printed frequency, limit, gap and size results."""
     _, ns, streams, _ = executed
     demo = ns["demo"]
     results, frame = demo.run_parametric_sweep(ns["pipes"], ns["jumper"], ns["config"])
@@ -66,7 +66,7 @@ def test_printed_results_match_demo_outputs(executed):
         )
         assert row["span"] == span["span_m"]
         assert row["status"] == span["status"]
-        assert f"{row['size']} | {row['current']:.1f} | {row['gap']:.1f} | {row['span']:.1f}" in printed
+        assert f"{row['size']} | {row['current']:.1f} | {row['gap']:.1f} | {demo.round_down_span(row['span']):.2f}" in printed
 
 
 def test_saved_outputs_are_current_and_executed(executed):
@@ -96,7 +96,7 @@ def test_span_map_matches_computed_rows_without_remote_assets(executed):
     for figure, size in zip(saved_figures, ns["config"].pipelines.sizes):
         trace = figure["data"][0]
         expected = [
-            [round(row["span"], 1) for row in ns["span_rows"]
+            [ns["demo"].round_down_span(row["span"]) for row in ns["span_rows"]
              if row["size"] == size and row["gap"] == gap]
             for gap in ns["config"].pipelines.gap_ratios
         ]
@@ -116,7 +116,7 @@ def test_frequency_walkthrough_uses_demo_mass_and_stiffness(executed):
     frequency = demo.calc_natural_frequency(
         case["od_m"], case["wt_m"], case["span_m"],
         content_density=ns["density"], coating_thickness_m=ns["coating"],
-        c_n=ns["boundary"],
+        c_n=ns["boundary"], e_over_d=case["e_over_d"],
     )
     assert ns["frequency_from_parts"] == pytest.approx(frequency)
     assert round(frequency, 4) == case["f_n_hz"]
@@ -133,6 +133,6 @@ def test_pipe_size_differences_use_unrounded_module_spans(executed):
         difference = row["span"] - reference
         percentage = difference / reference * 100
         assert (
-            f"{row['size']} | {wall:.3f} | {row['span']:.1f} | "
+            f"{row['size']} | {wall:.3f} | {ns['demo'].round_down_span(row['span']):.2f} | "
             f"{difference:.1f} | {percentage:.1f}"
         ) in printed

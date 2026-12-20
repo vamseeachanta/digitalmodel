@@ -282,12 +282,20 @@ def _matches_ranges(
     params: dict[str, float],
     ranges: dict[str, tuple[float, float]],
 ) -> bool:
-    """Return True if all range constraints are satisfied by *params*."""
+    """Return True if all range constraints are satisfied by *params*.
+
+    NaN or reversed bounds raise. A NaN stored value is inside no range (HL-13).
+    """
+    for key, (lo, hi) in ranges.items():
+        if not lo <= hi:
+            raise ValueError(
+                f"range for {key!r} must satisfy min <= max, got ({lo}, {hi})"
+            )
     for key, (lo, hi) in ranges.items():
         val = params.get(key)
         if val is None:
             return False
-        if val < lo or val > hi:
+        if not lo <= val <= hi:
             return False
     return True
 

@@ -17,13 +17,17 @@ class RAOAnalysis:
         self.cfg = cfg
         if self.cfg["rao_plot"]["displacement"]["flag"]:
             vessel_data_all_files = []
+            # A missing file was skipped and the run still reported its plots
+            # (#4979 PS-20).
+            missing = [f["Name"] for f in cfg["Files"] if not os.path.isfile(f["Name"])]
+            if missing:
+                raise FileNotFoundError(f"RAO input files not found: {missing}")
             for file in cfg["Files"]:
-                if os.path.isfile(file["Name"]):
-                    file_vessel_data = self.read_vessel_data_from_file(file["Name"])
-                    vessel_cfg = file
-                    self.plot_single_vessel_data(file_vessel_data, vessel_cfg)
+                file_vessel_data = self.read_vessel_data_from_file(file["Name"])
+                vessel_cfg = file
+                self.plot_single_vessel_data(file_vessel_data, vessel_cfg)
 
-                    vessel_data_all_files.append({file["Label"]: file_vessel_data})
+                vessel_data_all_files.append({file["Label"]: file_vessel_data})
 
             self.vessel_data_all_files = vessel_data_all_files
             self.plot_multiple_vessel_data()
@@ -404,19 +408,19 @@ class RAOAnalysis:
         return vessel_data
 
     def check_amplitudes(self):
-        pass
+        raise NotImplementedError("check_amplitudes is not implemented; no check is made (#4979 PS-20)")
 
     def check_phases(self):
-        pass
+        raise NotImplementedError("check_phases is not implemented; no check is made (#4979 PS-20)")
 
     def check_locations(self):
-        pass
+        raise NotImplementedError("check_locations is not implemented; no check is made (#4979 PS-20)")
 
     def check_definitions(self):
-        pass
+        raise NotImplementedError("check_definitions is not implemented; no check is made (#4979 PS-20)")
 
     def check_units(self):
-        pass
+        raise NotImplementedError("check_units is not implemented; no check is made (#4979 PS-20)")
 
     def assess_orcaflex_seastate_raos(self, cfg):
         self.cfg = cfg
@@ -596,12 +600,10 @@ class RAOAnalysis:
             return self.filter_orcaflex_seastate_raos(self.cfg)
         elif operation == "assess_orcaflex_seastate_raos":
             return self.assess_orcaflex_seastate_raos(self.cfg)
-        else:
-            # Default operation - basic analysis
-            self.cfg["results"] = {
-                "status": "completed",
-                "operation": operation,
-                "message": "RAO analysis completed successfully"
-            }
-            
-        return self.cfg
+        # An unknown operation used to report "RAO analysis completed
+        # successfully" without doing anything (#4979 PS-20).
+        raise ValueError(
+            f"unknown RAO analysis operation {operation!r}; expected "
+            "'displacement_rao', 'filter_orcaflex_seastate_raos' or "
+            "'assess_orcaflex_seastate_raos'"
+        )

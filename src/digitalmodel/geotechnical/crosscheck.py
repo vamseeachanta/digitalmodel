@@ -35,7 +35,13 @@ import math
 from dataclasses import dataclass
 from typing import Sequence
 
-from .piles import end_bearing_clay, end_bearing_sand, skin_friction_clay, skin_friction_sand
+from .piles import (
+    end_bearing_clay,
+    end_bearing_sand,
+    sand_design_parameters,
+    skin_friction_clay,
+    skin_friction_sand,
+)
 from .py_curves import Curve, SoftClay, soft_clay_py, solve_lateral_pile
 
 # API RP 2GEO static soft clay p-y table: (y/yc, p/pu), linear between points.
@@ -290,28 +296,24 @@ def axial_clay(
 
 def axial_sand(
     *, diameter_m: float, length_m: float, effective_unit_weight_kn_m3: float, library: str,
-    friction_angle_deg: float | None = None, k0: float = 0.8, nq: float = 40.0,
-    rp2geo_class: str | None = None, slices: int = 200,
+    rp2geo_class: str, slices: int = 200,
 ) -> AxialResult:
     """Uniform sand, compression, midpoint integration over ``slices``.
 
-    ``"digitalmodel"`` uses ``piles.skin_friction_sand`` (beta = K tan(phi - 5))
-    and ``piles.end_bearing_sand`` (Nq * sigma'v), with no limiting values.
-    ``"groundhog"`` uses the API RP 2GEO beta table with its limiting unit
+    Both libraries use the API RP 2GEO Table 1 beta and Nq with the limiting unit
     friction and end bearing for ``rp2geo_class`` (one of RP2GEO_SAND_CLASSES).
     """
     d, length = _positive("diameter_m", diameter_m), _positive("length_m", length_m)
     gamma = _positive("effective_unit_weight_kn_m3", effective_unit_weight_kn_m3)
+    if rp2geo_class not in RP2GEO_SAND_CLASSES:
+        raise ValueError(f"rp2geo_class must be one of {RP2GEO_SAND_CLASSES}")
     step = length / slices
     if library == "digitalmodel":
-        if friction_angle_deg is None:
-            raise ValueError("friction_angle_deg is required for digitalmodel")
-        unit = [skin_friction_sand(gamma * z, friction_angle_deg, k0).unit_friction_kpa
+        parameters = sand_design_parameters(rp2geo_class)
+        unit = [skin_friction_sand(gamma * z, parameters).unit_friction_kpa
                 for z in _slices(length, slices)]
-        base = end_bearing_sand(gamma * length, nq).unit_bearing_kpa
+        base = end_bearing_sand(gamma * length, parameters).unit_bearing_kpa
     elif library == "groundhog":
-        if rp2geo_class not in RP2GEO_SAND_CLASSES:
-            raise ValueError(f"rp2geo_class must be one of {RP2GEO_SAND_CLASSES}")
         from groundhog.deepfoundations.axialcapacity.endbearing import API_unit_end_bearing_sand_rp2geo
         from groundhog.deepfoundations.axialcapacity.skinfriction import API_unit_shaft_friction_sand_rp2geo
 

@@ -13,6 +13,10 @@ name: PR fast gate
 #      nightly full run (Full Matrix Sweep).
 #   2. scripts/ci/fast_gate.py run starts one pytest process per set of extras,
 #      as the nightly shards install them, over all CPU cores (pytest-xdist).
+#      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
+#      each test stops after 60 s.
+#      A pull request that changes only documents or data files that no source
+#      or test file names runs only the repository contract tests.
 #
 # "Domain test aggregate" is the required check name (protect-main ruleset). The
 # test job carries it itself: a separate summary job had to queue for a second
@@ -96,6 +100,23 @@ jobs:
       - name: Install Gmsh runtime libraries
         if: steps.select.outputs.gmsh == 'true'
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
+
+      # Only for tests/report_pack. The first browser start on a fresh runner can take most of
+      # a minute, which the first of these tests paid out of its 60 s limit. The repository's
+      # own renderer picks the browser, so this opens the one the tests open. A failure here
+      # is left to the tests: the rendering is optional there too.
+      - name: Open the browser once before the report tests
+        if: steps.select.outputs.browser == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          python - <<'PY'
+          import os, pathlib, runpy
+          page = pathlib.Path(os.environ["RUNNER_TEMP"], "browser-start.html")
+          page.write_text("<p>browser start</p>", encoding="utf-8")
+          render_pdf = runpy.run_path("src/digitalmodel/reporting/pdf.py")["render_pdf"]
+          print(render_pdf(page, page.with_suffix(".pdf")).message)
+          PY
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests

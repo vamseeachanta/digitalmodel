@@ -12,6 +12,7 @@ from pathlib import Path
 from digitalmodel.hydrodynamics.berth_mooring import (
     SOURCE_URLS,
     drag_load,
+    input_digest,
     load_spec,
     write_campaign,
 )
@@ -26,6 +27,18 @@ from digitalmodel.reporting import (
     TextBlock,
     render_html,
 )
+from digitalmodel.common.limits import display_round, within_limit
+
+NOT_EVALUATED_TEXT = "not evaluated"
+
+
+def _ratio_text(value: float, digits: int = 2, limit: float = 1.0) -> str:
+    """Utilisation for display; a value that would read as the limit gains digits."""
+    shown = display_round(value, digits, limit)
+    places = digits
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{value:.{places}f}"
 
 
 def _response_summary(
@@ -36,7 +49,7 @@ def _response_summary(
         governing = max(failures, key=lambda row: row["utilisation"])
         return "FAIL", (
             f" Governing case {governing['case']}, object {governing['object']}, "
-            f"utilisation **{governing['utilisation']:.2f}**."
+            f"utilisation **{_ratio_text(governing['utilisation'])}**."
         )
     if len(records) != len(expected) or {
         (row["case"], row["object"]) for row in records
@@ -53,12 +66,48 @@ def _response_summary(
     return "PASS", ""
 
 
+def _check_manifest(spec: dict, manifest: dict) -> None:
+    """Refuse a manifest that does not belong to the input or contradicts itself.
+
+    The stored criterion, utilisation and status of each row are recomputed from
+    the input and the stored peak (HY-22); the report prints none of them on trust.
+    """
+    if manifest["input_sha256"] != input_digest(spec):
+        raise ValueError("manifest input digest does not match the report input")
+    for row in manifest["response"]:
+        label = f"response row {row['case']} / {row['object']}"
+        peak = row["peak_kn"]
+        if peak is not None and not (math.isfinite(peak) and peak >= 0):
+            raise ValueError(f"{label}: peak_kn must be finite and nonnegative")
+        criterion = spec["criteria"].get(row["object"])
+        allowable = None if criterion is None else criterion["allowable_kn"]
+        source = None if criterion is None else criterion["source"]
+        if row["allowable_kn"] != allowable or row["criterion_source"] != source:
+            raise ValueError(f"{label}: criterion does not match the report input")
+        if peak is None or allowable is None:
+            status, utilisation = "NOT_EVALUATED", None
+        else:
+            status = "PASS" if within_limit(peak, allowable) else "FAIL"
+            utilisation = peak / allowable
+        if row["status"] != status:
+            raise ValueError(f"{label}: stored status {row['status']}, recomputed {status}")
+        stored = row["utilisation"]
+        if (stored is None) != (utilisation is None) or (
+            stored is not None and not math.isclose(stored, utilisation, rel_tol=1e-9)
+        ):
+            raise ValueError(f"{label}: stored utilisation does not match peak / allowable")
+
+
 def build_report(spec: dict, manifest: dict) -> ReportSpec:
     """Build a standard report with a revision table directly after summary.
+
+    Raises ValueError when the manifest was not produced from ``spec`` or a
+    stored status differs from the one its own peak and allowable give.
 
     Native preparation is separate from coupled response. Force peaks are
     sampled applied-load peaks, not line/fender loads and not continuous peaks.
     """
+    _check_manifest(spec, manifest)
     wind, current = drag_load(spec["wind"]), drag_load(spec["current"])
     total = [a + b for a, b in zip(wind, current)]
 
@@ -95,9 +144,9 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
         [
             r["case"],
             r["object"],
-            "—" if r["peak_kn"] is None else f"{r['peak_kn']:.1f}",
-            "—" if r["allowable_kn"] is None else f"{r['allowable_kn']:.1f}",
-            "—" if r["utilisation"] is None else f"{r['utilisation']:.2f}",
+            NOT_EVALUATED_TEXT if r["peak_kn"] is None else f"{r['peak_kn']:.1f}",
+            "not supplied" if r["allowable_kn"] is None else f"{r['allowable_kn']:.1f}",
+            NOT_EVALUATED_TEXT if r["utilisation"] is None else _ratio_text(r["utilisation"]),
             r["status"],
             r["criterion_source"] or "not supplied",
         ]

@@ -233,49 +233,12 @@ Winches:
 | Rz (yaw) | 82.5 | m |
 | RAO source | OrcaWave .owr | - |
 
-### Using VesselRouter.from_hull_catalog()
+### Route C status
 
-```python
-from digitalmodel.solvers.orcaflex.modular_generator.routers.vessel_router import VesselRouter
-
-catalog_entry = {
-    "hull_id": "fst_ship_330m",
-    "name": "fpso_330m",
-    "length_m": 330,
-    "beam_m": 58,
-    "draft_m": 22.5,
-}
-
-result = VesselRouter.from_hull_catalog(
-    catalog_entry=catalog_entry,
-    rao_file="data/hull_library/raos/fpso_330m.owr",
-    position=[0, 0, -22.5],
-    heading=0,
-)
-```
-
-### OrcaFlex YAML (Output)
-
-```yaml
-VesselTypes:
-  - Name: fpso_330m_type
-    Length: 330
-    Draught: 22.5
-    DisplacementRAOCalculationFile: data/hull_library/raos/fpso_330m.owr
-    WavesReferredToBy: frequency (rad/s)
-    RAOOrigin: [0, 0, 0]
-
-Vessels:
-  - Name: fpso_330m
-    VesselType: fpso_330m_type
-    InitialX: 0
-    InitialY: 0
-    InitialZ: -22.5
-    InitialHeading: 0
-    IncludedInStatics: None
-    PrimaryMotion: None
-    SuperimposedMotion: RAOs + harmonics
-```
+`routers/vessel_router.py` was removed in December 2026 (#4954): no code called
+it, and its input fields did not match the vessel schema. Route C has no
+implementation; S-lay vessels are written by `VesselTypeBuilder` and
+`VesselBuilder` from `equipment.vessel`.
 
 ---
 
@@ -284,8 +247,8 @@ Vessels:
 ```
 Route A (Pipeline):   PipelineSpec -> LineTypeBuilder (direct) -> YAML
 Route B (Mooring):    MooringSystem -> MooringRouter -> GenericModel -> GenericModelBuilder -> YAML
-Route C (Vessel):     HullCatalog + RAO -> VesselRouter -> GenericModel -> GenericModelBuilder -> YAML
+Route C (Vessel):     not implemented (the unused VesselRouter was removed, #4954)
 ```
 
-All three routes converge through GenericModelBuilder for YAML emission, ensuring
+Routes A and B converge through GenericModelBuilder for YAML emission, ensuring
 consistent property routing rules (TYPED_FIELD_MAP, PRIORITY_KEYS, SKIP_KEYS).

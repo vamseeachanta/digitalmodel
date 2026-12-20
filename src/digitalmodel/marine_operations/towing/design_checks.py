@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.tug.constants import GRAVITY_M_S2
 
 from ._validation import nonnegative, positive
@@ -59,6 +60,6 @@ def check_towing_gear(
     return GearCheck(
         required,
         leg,
-        equipment.towline_mbl_n >= required,
-        equipment.bridle_leg_ulc_n >= leg,
+        within_limit(required, equipment.towline_mbl_n),
+        within_limit(leg, equipment.bridle_leg_ulc_n),
     )

@@ -426,12 +426,8 @@ The following table reproduces every one of the map family's 392 implementation 
 | 186 | `src/digitalmodel/signal_processing/time_series/time_series_components.py` | `TimeSeriesComponents.count_cycles` | [docs/registry/implementation-map.yaml:L18767-L18776] |
 | 187 | `src/digitalmodel/solvers/orcaflex/opp_time_series.py` | `OPPTimeSeries.get_histogram_object_from_orcaflex_run` | [docs/registry/implementation-map.yaml:L18777-L18786] |
 | 188 | `src/digitalmodel/solvers/orcaflex/opp_time_series.py` | `OPPTimeSeries.get_detailed_histogram_df_columns` | [docs/registry/implementation-map.yaml:L18787-L18796] |
-| 189 | `src/digitalmodel/solvers/orcaflex/opp_time_series_v2.py` | `OPPTimeSeriesV2.process_histograms` | [docs/registry/implementation-map.yaml:L18797-L18806] |
 | 190 | `src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py` | `OrcaFlexAnalysis.get_histogram_object_from_orcaflex_run` | [docs/registry/implementation-map.yaml:L18807-L18816] |
 | 191 | `src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py` | `OrcaFlexAnalysis.get_detailed_histogram_df_columns` | [docs/registry/implementation-map.yaml:L18817-L18826] |
-| 192 | `src/digitalmodel/solvers/orcaflex/time_trace_processor.py` | `OrcaFlexTimeTraceProcessor._perform_fatigue_analysis` | [docs/registry/implementation-map.yaml:L18827-L18838] |
-| 193 | `src/digitalmodel/solvers/orcaflex/time_trace_processor.py` | `OrcaFlexTimeTraceProcessor._parallel_fatigue_analysis` | [docs/registry/implementation-map.yaml:L18839-L18848] |
-| 194 | `src/digitalmodel/solvers/orcaflex/time_trace_processor.py` | `OrcaFlexTimeTraceProcessor._analyze_single_trace` | [docs/registry/implementation-map.yaml:L18849-L18858] |
 | 195 | `src/digitalmodel/spectral_fatigue/workflow.py` | `router` | [docs/registry/implementation-map.yaml:L18859-L18870] |
 | 196 | `src/digitalmodel/spectral_fatigue/workflow.py` | `_sn_curve` | [docs/registry/implementation-map.yaml:L18871-L18880] |
 | 197 | `src/digitalmodel/structural/fatigue/__init__.py` | `quick_fatigue_analysis` | [docs/registry/implementation-map.yaml:L18881-L18894] |

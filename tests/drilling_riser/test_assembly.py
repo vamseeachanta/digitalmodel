@@ -175,17 +175,34 @@ def test_check_rig_capability_pass_and_exceeds():
     assert check_rig_capability(1e9, dat, n_fail=1).verdict == "EXCEEDS"
 
 
-def test_unconfirmed_capacity_basis_gets_no_verdict():
-    """#4866: 16 units and 3,600 kips read per unit give 54,000 kips with one
-    failed; read as a system rating they give 3,375 kips. The row's basis is
-    unconfirmed, so no verdict is returned for any demand."""
+def test_6g_drillship_is_rated_as_a_3600_kip_system():
+    """#4866, desk decision (PRO-129): 3,600 kips is the system rating of the 16
+    units (225 kips each), an assumption. Hand check with one unit failed:
+    3,600 x 15/16 = 3,375 kips = 3,375 x 4.4482216 = 15,012.75 kN, so a demand of
+    10,000 kN uses 0.6661 and 16,000 kN uses 1.0658 (EXCEEDS)."""
     dat, _ = _rig_rows()
-    assert dat.tensioner_capacity_basis == "unconfirmed"
+    assert dat.tensioner_capacity_basis == "system"
+    assert "assumed" in dat.note and "system rating" in dat.note
+    ok = check_rig_capability(10_000.0, dat, n_fail=1)
+    assert ok.capacity_kn == pytest.approx(15_012.748, rel=1e-6)
+    assert ok.utilization == pytest.approx(0.666101, rel=1e-5)
+    assert ok.verdict == "PASS"
+    over = check_rig_capability(16_000.0, dat, n_fail=1)
+    assert over.utilization == pytest.approx(1.065762, rel=1e-5)
+    assert over.verdict == "EXCEEDS"
+
+
+def test_generic_market_capacity_basis_gets_no_verdict():
+    """The generic-market row has no unit count and no stated basis; it stays
+    unconfirmed, so no verdict is returned for any demand."""
+    from digitalmodel.riser_database import RiserDatabase
+
+    row = RiserDatabase.load().rig("drillship-generic-market")
+    assert row.tensioner_capacity_basis == "unconfirmed"
     for demand in (10_000.0, 1e9):
-        out = check_rig_capability(demand, dat, n_fail=1)
+        out = check_rig_capability(demand, row, n_fail=1)
         assert out.verdict == "INSUFFICIENT_DATA"
         assert out.capacity_kn is None and out.utilization is None
-        assert "unconfirmed" in out.reason
 
 
 def _synthetic_rig(basis):

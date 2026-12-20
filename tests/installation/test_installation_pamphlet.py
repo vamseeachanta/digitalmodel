@@ -313,6 +313,16 @@ def test_render_contains_core_sections(vessel_info, lifts):
     assert "Analysis progress" in html
 
 
+def test_deck_area_without_cited_value_is_not_printed(vessel_info, lifts):
+    """HLV-A's deck area is a generic assumption, so the pamphlet prints no number."""
+    assert vessel_info["deck_area_m2"] is None
+    html = render_pamphlet_html(_assemble(vessel_info, lifts, "drillship", runs=[DRILLSHIP_RUN]), "LBL")
+    assert "<td>Free deck area</td><td>— (no cited value)</td>" in html
+    cited = dict(vessel_info, deck_area_m2=5500.0)
+    html = render_pamphlet_html(_assemble(cited, lifts, "drillship", runs=[DRILLSHIP_RUN]), "LBL")
+    assert "<td>Free deck area</td><td>5,500 m&sup2;</td>" in html
+
+
 # ---------------------------------------------------------------- scan helper
 def test_scan_completed_runs(tmp_path):
     import json

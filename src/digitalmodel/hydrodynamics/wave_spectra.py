@@ -4,6 +4,7 @@ ABOUTME: Wave spectrum generation for offshore hydrodynamic analysis including
 JONSWAP, Pierson-Moskowitz, Bretschneider, and ISSC spectra.
 """
 
+import math
 import numpy as np
 from typing import Tuple, Optional, Dict
 from .models import WaveParameters, WaveSpectrumType
@@ -14,6 +15,16 @@ DEFAULT_FREQ_MAX_PEAK_MULTIPLE = 15.0
 DEFAULT_N_POINTS_TP_GRID = 200
 LEGACY_FREQ_MAX = 2.0
 LEGACY_N_POINTS = 100
+# Response grid for RAO-weighted callers (#4094, PRO-93): 8 rad/s with 400
+# points keeps the legacy 0.02 rad/s spacing. Doubling both to 16 rad/s and
+# 800 points changes RAO spectral-fatigue damage by at most 0.34 % and catalog
+# significant heave by at most 0.18 % for Tp = 3 to 20 s
+# (scripts/studies/response_grid_convergence.py). The legacy grid is not
+# converged below Tp of about 10 s: the band is renormalised to Hs, so energy
+# above 2 rad/s is moved into the band; legacy damage is 39 % above the
+# converged value at Tp = 4 s, and catalog heave is held at Hs/2.
+RESPONSE_FREQ_MAX = 8.0
+RESPONSE_N_POINTS = 400
 
 # HY-02: minimum share of the spectrum's full-band m0 that the sampled band
 # must hold before it is rescaled to the target Hs, and the reference band
@@ -25,6 +36,30 @@ LEGACY_N_POINTS = 100
 MIN_BAND_ENERGY_FRACTION = 0.5
 _REFERENCE_BAND_PEAK_MULTIPLE = 50.0
 _REFERENCE_BAND_POINTS = 20001
+
+
+# HY-13: the range this module documents for the JONSWAP peakedness parameter
+# (see WaveSpectra.jonswap). gamma = 1 is the Pierson-Moskowitz shape.
+JONSWAP_GAMMA_RANGE = (1.0, 7.0)
+
+
+def _require_finite(name: str, value: float, *, positive: bool = False) -> None:
+    """Refuse a non-finite or negative value, and zero when ``positive`` is set.
+
+    ``value <= 0`` is False for NaN, so a plain comparison lets NaN through.
+    """
+    if not math.isfinite(value) or value < 0 or (positive and value == 0):
+        domain = "positive" if positive else "nonnegative"
+        raise ValueError(f"{name} must be finite and {domain}, got {value!r}")
+
+
+def _require_jonswap_gamma(gamma: float) -> None:
+    """Refuse a peakedness parameter outside JONSWAP_GAMMA_RANGE (HY-13)."""
+    low, high = JONSWAP_GAMMA_RANGE
+    if not low <= gamma <= high:
+        raise ValueError(
+            f"Gamma must be between {low:g} and {high:g} for a JONSWAP spectrum, got {gamma!r}"
+        )
 
 
 class SpectrumBandCoverageError(ValueError):
@@ -72,6 +107,7 @@ def default_frequency_grid(
     finer grid and confirming the quantity of interest changes by less than
     its tolerance. Moments of order four and above remain cutoff-dependent.
     """
+    _require_finite("Peak period tp", tp, positive=True)
     default_points = LEGACY_N_POINTS if freq_max is not None else DEFAULT_N_POINTS_TP_GRID
     if freq_max is None:
         freq_max = DEFAULT_FREQ_MAX_PEAK_MULTIPLE * 2 * np.pi / tp
@@ -90,6 +126,15 @@ class WaveSpectra:
 
     Default grids use 15 x peak frequency and 200 points. An explicit freq_max
     retains the legacy 100-point default; an explicit n_points is always used.
+
+    Normalisation (basis statement, #5433): every spectrum here is band
+    renormalised. The sampled grid is scaled so that its trapezoidal m0 equals
+    Hs^2/16; energy outside the grid is moved into it. Neither the analytic
+    full-spectrum m0 of the shape nor the DNV-RP-C205 (2014) JONSWAP normaliser
+    1 - 0.287 ln(gamma) is used. On the 0.05 to 6.0 rad/s grid the band form
+    gives m0 up to 0.589 % above the full-spectrum form, and the DNV-RP-C205
+    normaliser gives m0 1.753 % below it at gamma = 7
+    (docs/audits/duplicate-engines-2026-12-20.md, Table 3).
 
     Reference: DNV-RP-C205 Environmental Conditions and Environmental Loads
     """
@@ -146,6 +191,9 @@ class WaveSpectra:
     ) -> np.ndarray:
         """Scale a discrete spectrum so its integrated energy matches the target Hs.
 
+        This is the band renormalisation stated in the class docstring: the
+        trapezoidal m0 over the sampled grid is set to Hs^2/16.
+
         When ``tp`` and ``raw_shape`` (the unnormalised spectrum as a function of
         frequency) are given, the sampled band is first checked to contain the
         peak and the required share of the full-band energy (HY-02).
@@ -179,7 +227,7 @@ class WaveSpectra:
         Args:
             hs: Significant wave height (m)
             tp: Peak period (s)
-            gamma: Peakedness parameter (typically 1-7, default 3.3)
+            gamma: Peakedness parameter, 1 to 7 (default 3.3); other values raise
             freq_min: Minimum frequency (rad/s)
             freq_max: Maximum frequency (rad/s)
             n_points: Number of frequency points
@@ -190,6 +238,10 @@ class WaveSpectra:
         Reference:
             DNV-RP-C205 Section 3.5.2
         """
+        # hs = 0 is a calm sea and gives a zero spectrum
+        _require_finite("Significant height hs", hs)
+        _require_finite("Peak period tp", tp, positive=True)
+        _require_jonswap_gamma(gamma)
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
         omega = np.linspace(freq_min, freq_max, n_points)
@@ -249,6 +301,9 @@ class WaveSpectra:
         Reference:
             DNV-RP-C205 Section 3.5.1
         """
+        # hs = 0 is a calm sea and gives a zero spectrum
+        _require_finite("Significant height hs", hs)
+        _require_finite("Peak period tp", tp, positive=True)
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
         omega = np.linspace(freq_min, freq_max, n_points)
@@ -297,6 +352,9 @@ class WaveSpectra:
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
         """
+        # hs = 0 is a calm sea and gives a zero spectrum
+        _require_finite("Significant height hs", hs)
+        _require_finite("Peak period tp", tp, positive=True)
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
         omega = np.linspace(freq_min, freq_max, n_points)
@@ -345,6 +403,9 @@ class WaveSpectra:
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
         """
+        # hs = 0 is a calm sea and gives a zero spectrum
+        _require_finite("Significant height hs", hs)
+        _require_finite("Peak period tp", tp, positive=True)
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
         omega = np.linspace(freq_min, freq_max, n_points)
@@ -436,6 +497,10 @@ class WaveSpectra:
 
         Returns:
             Spectral moment
+
+        Raises:
+            ValueError: If a spectral density is negative or not finite (HY-13)
+                or the frequencies decrease. Bins masked in either array are not checked.
         """
         # Float so integer grids allow negative orders; a NumPy mask is kept, so masked
         # bins stay out of the integral exactly as before.
@@ -443,6 +508,15 @@ class WaveSpectra:
         xp = np.ma if masked else np
         w = xp.asarray(frequencies, dtype=float)
         s = xp.asarray(spectrum, dtype=float)
+        # A bin masked in either array is outside the integral, so neither value is checked.
+        used = ~(np.ma.getmaskarray(w) | np.ma.getmaskarray(s))
+        w_used, s_used = np.ma.getdata(w)[used], np.ma.getdata(s)[used]
+        if not np.all(np.isfinite(s_used) & (s_used >= 0.0)):
+            raise ValueError("Spectral densities must be finite and nonnegative")
+        if not np.all(np.isfinite(w_used)):
+            raise ValueError("Spectrum frequencies must be finite")
+        if np.any(np.diff(w_used) < 0.0):
+            raise ValueError("Spectrum frequencies must be in ascending order")
         if n < 0:
             # omega**n is unbounded at omega <= 0: a bin with no energy adds nothing,
             # energy there makes the inverse moment undefined.
@@ -530,6 +604,7 @@ class WaveSpectra:
         EPRI (2011), Appendix A, equation A-7:
         https://www1.eere.energy.gov/water/pdfs/mappingandassessment.pdf#page=112
         """
+        _require_finite("Water density rho", rho, positive=True)
         m_minus1 = self.spectral_moment(frequencies, spectrum, n=-1)
         return rho * self.g**2 * m_minus1 / 2
 

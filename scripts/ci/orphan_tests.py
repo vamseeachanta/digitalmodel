@@ -21,17 +21,24 @@ OPAQUE_STEPS = {
     # Compares the published capabilities page with the census file; runs no test.
     "capabilities-surface-monitor": "018517ba252fe4da5c2f",
     "capability-card-links": "aba52666a5a1423219cd",
+    # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
+    # capabilities domain command also selects, with the Hub comparison opted in.
+    "capability-datasets-published": "3a19bbbed4760d58e128",
     "docs": "353d11fe0834ad4c8bc1",
-    "full-matrix-sweep": "d1154645af1ff8a56a3d",
-    "gmsh-meshing-tests": "bbae518a24f8da211663",
+    "full-matrix-sweep": "fc20d5d251f8c5bae584",  # PRO-154: infrastructure-core keeps the full checkout
+    "gmsh-meshing-tests": "065d5ece4617d25c88ad",
     "pages": "50d2a08a6b213216900a",
     # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "fb1945393c207a590bb7",
+    "parametric-atlas-drift": "30f73bcf5fb466252e07",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
-    "pr-fast": "727ef682889d155bf4de",
+    # The browser step before tests/report_pack renders one page; it runs no test.
+    "pr-fast": "371aceee48af49e5c4fc",
+    # A base change only: calls quality-gates.yml; runs no test command of its own.
+    "pr-base-change": "226e2a44e9b3c0cc369d",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "25963e411c4acba16fd0",
-    "quality-gates": "ecf404742c534eea439b",
+    "quality-gates-by-domain": "685cee40662e9ace2362",  # PRO-154: push base from the last finished run
+    # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
+    "quality-gates": "12373d066ddc703d8dd0",
     # Builds and caches the PR test environment on main; runs no test.
     "uv-cache-warm": "3472d974851a79990577",
     "repo-structure": "8ba88f4f16552c04f33f",
@@ -263,7 +270,8 @@ def manual_only(text):
         events = re.findall(r"\w+", value)
     else:
         events = re.findall(r"^  ([\w-]+):", block, re.M)
-    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request"}:
+    # workflow_call: the caller is audited as a workflow of its own (pr-base-change.yml).
+    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request", "workflow_call"}:
         raise ValueError(f"unresolved workflow triggers {events}")
     return events == ["workflow_dispatch"]
 

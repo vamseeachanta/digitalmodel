@@ -11,7 +11,7 @@ jumper_installation:
     depths_m: [1500]
     hs_m: [1.0, 2.0, 3.0]
   constants:
-    daf_liftoff: 1.10
+    lift_location: offshore  # lift factor from DNVGL-ST-N001 (2016) Table 16-1
     daf_splash: 1.30
     rigging_mass_kg: 5000.0
     cs_slamming: 3.141592653589793

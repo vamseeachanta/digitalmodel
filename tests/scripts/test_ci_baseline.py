@@ -290,8 +290,7 @@ def test_missing_or_invalid_results_fail_closed(tmp_path):
 def test_workflow_keeps_required_name_and_infrastructure_failures():
     workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
     job = workflow["jobs"]["domain-tests-required"]
-    # The name is an expression: this name for every event but a title or description edit.
-    assert job["name"].endswith("|| 'Domain test aggregate' }}")
+    assert job["name"] == "Domain test aggregate"
     step = next(s for s in job["steps"] if s["name"] == "Enforce required domain result")
     assert step["env"]["CI_BASELINE_MODE"] == "report"
     for variable in ("DETECT_RESULT", "HARNESS_RESULT"):

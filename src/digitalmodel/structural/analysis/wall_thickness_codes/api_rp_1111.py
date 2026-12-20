@@ -12,6 +12,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
     DesignLoads,
+    FabricationType,
     PipeGeometry,
     PipeMaterial,
 )
@@ -23,12 +24,38 @@ logger = logging.getLogger(__name__)
 # Keys are edition years; values are dicts of design factors.
 # 3rd Edition (1999, reaffirmed 2009): tighter propagation design factor (0.72)
 # 5th Edition (September 2015; docs/standards/subsea-pipelines-inventory.yaml,
-# API RP 1111 record): propagation design factor 0.80. Factor values are
-# unverified against the edition text (#4277 U5).
+# API RP 1111 record): propagation design factor 0.80. The f_d and f_p values
+# are unverified against the edition text (#4277 U5). The collapse factor does
+# not depend on the edition here; it depends on the manufacturing route.
 EDITION_FACTORS: Dict[int, Dict[str, float]] = {
-    1999: {"f_d": 0.72, "f_c": 0.80, "f_p": 0.72},
-    2015: {"f_d": 0.72, "f_c": 0.80, "f_p": 0.80},
+    1999: {"f_d": 0.72, "f_p": 0.72},
+    2015: {"f_d": 0.72, "f_p": 0.80},
 }
+
+# Collapse factor f_o, API RP 1111, 4th edition (December 2009), Sec. 4.3.2.1:
+# 0.7 for seamless or electric resistance welded pipe, 0.6 for cold expanded
+# pipe such as double submerged arc welded pipe. The text of the 2015 edition is
+# not held; its factor is taken as unchanged. UO and three-roll-bent pipe are
+# submerged arc welded and the clause does not name them, so they take the lower
+# value. The credit up to 0.7 for controlled heat treatment is not applied.
+COLLAPSE_FACTORS: Dict[FabricationType, float] = {
+    FabricationType.SEAMLESS: 0.7,
+    FabricationType.ERW: 0.7,
+    FabricationType.UOE: 0.6,
+    FabricationType.UO: 0.6,
+    FabricationType.TRB: 0.6,
+}
+
+
+def collapse_factor(fabrication_type: FabricationType) -> float:
+    """Collapse factor f_o for a manufacturing route; an unknown one raises."""
+    try:
+        return COLLAPSE_FACTORS[fabrication_type]
+    except (KeyError, TypeError) as exc:
+        raise ValueError(
+            f"No API RP 1111 collapse factor for fabrication type {fabrication_type!r}"
+        ) from exc
+
 
 EDITION_METADATA: Dict[int, CodeEdition] = {
     1999: CodeEdition(DesignCode.API_RP_1111, 1999, "3rd Edition"),
@@ -181,7 +208,7 @@ class ApiRp1111Strategy:
 
         p_c = p_el * p_y / math.sqrt(p_el**2 + p_y**2)
 
-        f_c = self._factors["f_c"]
+        f_c = collapse_factor(material.fabrication_type)
         p_c_design = f_c * p_c
 
         p_e = loads.external_pressure

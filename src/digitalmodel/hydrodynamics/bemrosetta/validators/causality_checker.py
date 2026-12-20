@@ -54,17 +54,17 @@ ROUGH_INDICATOR_NOTE = (
 
 def _pv_segment_sum(w: np.ndarray, b: np.ndarray, c: float) -> float:
     """P.V. integral over [w0, wN] of B(w') / (w' - c) for piecewise-linear B."""
-    total = 0.0
-    for k in range(len(w) - 1):
-        wa, wb = w[k], w[k + 1]
-        slope = (b[k + 1] - b[k]) / (wb - wa)
-        b_at_c = b[k] + slope * (c - wa)
-        # integral of (B(c) + slope (w' - c)) / (w' - c); a log term at an end
-        # equal to c cancels with the adjacent segment (B is continuous).
-        log_b = np.log(abs(wb - c)) if wb != c else 0.0
-        log_a = np.log(abs(wa - c)) if wa != c else 0.0
-        total += b_at_c * (log_b - log_a) + slope * (wb - wa)
-    return total
+    if len(w) < 2:
+        return 0.0
+    width = np.diff(w)
+    slope = np.diff(b) / width
+    b_at_c = b[:-1] + slope * (c - w[:-1])
+    # integral of (B(c) + slope (w' - c)) / (w' - c); a log term at an end
+    # equal to c cancels with the adjacent segment (B is continuous).
+    distance = np.abs(w - c)
+    log = np.log(np.where(distance == 0.0, 1.0, distance))
+    # cumsum adds the segments in order, so the rounding is that of a running total
+    return np.cumsum(b_at_c * np.diff(log) + slope * width)[-1]
 
 
 def kramers_kronig_added_mass(
@@ -78,6 +78,13 @@ def kramers_kronig_added_mass(
     """
     w = np.asarray(frequencies, dtype=float)
     b = np.asarray(damping, dtype=float)
+    if not np.all(np.isfinite(w)) or (w.size and w[0] < 0) or np.any(np.diff(w) <= 0):
+        raise ValueError(
+            "frequencies must be finite, >= 0 rad/s and strictly increasing, "
+            f"got {w!r}"
+        )
+    if not np.all(np.isfinite(b)):
+        raise ValueError(f"damping must be finite, got {b!r}")
     w0, wn = w[0], w[-1]
     out = np.empty(len(w) - 2)
     for m, x in enumerate(w[1:-1]):
@@ -100,10 +107,13 @@ def kramers_kronig_error(
     """Relative Kramers-Kronig residual of one A(w), B(w) pair.
 
     The residual A(w) - KK(w), less its mean (the fitted A(inf)), is divided
-    by the larger of the variation of A, the variation of KK and ``scale``.
+    by the larger of the variation of A, the variation of KK and ``scale``
+    (finite and >= 0, else ValueError).
     Returns NaN for non-finite input and None when the grid is too short or
     has negative or repeated frequencies.
     """
+    if not (np.isfinite(scale) and scale >= 0.0):
+        raise ValueError(f"scale must be finite and >= 0, got {scale!r}")
     w = np.asarray(frequencies, dtype=float)
     a = np.asarray(added_mass, dtype=float)
     b = np.asarray(damping, dtype=float)

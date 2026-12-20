@@ -1,4 +1,4 @@
-# ABOUTME: AI-driven pump diagnostics for sucker rod pumps.
+# ABOUTME: Classifier-based pump diagnostic hypotheses for sucker rod pumps.
 # ABOUTME: ML-based classifier with 20 failure modes, fallback to legacy thresholds.
 
 import gzip
@@ -37,7 +37,10 @@ def read_model_bytes(path: Path) -> bytes:
 
 
 class PumpDiagnostics:
-    """AI-driven troubleshooting engine for Sucker Rod Pumps.
+    """Classifier-based troubleshooting hypotheses for Sucker Rod Pumps.
+
+    The classifier is trained on synthetic generator cards; field accuracy is
+    NOT_EVALUATED (see evidence.md). Labels and confidence are hypotheses.
 
     Uses a pre-trained GradientBoosting classifier on Bezerra vertical
     projection features to classify card patterns into 20 pump failure modes.

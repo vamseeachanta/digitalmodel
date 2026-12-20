@@ -101,7 +101,7 @@ Limits of this comparison:
 - **Area basis.** FATLAS records the stress range as given in its source spreadsheet and does not state the area basis. The comparison assumes the same nominal-area basis as the code curve. If the data are on a one-bar area basis instead, each margin in Table 3 is larger, so Table 3 is the lower bound.
 - **Chain type.** FATLAS does not record whether the chain is studless or studlink. The studless curve, the lower of the two DNV-OS-E301 chain curves, is used.
 - **Slope.** The tests span a narrow stress range and their free slope (1.4 to 2.4) is flatter than m = 3. The fixed-slope margins therefore apply near the tested 37 to 152 MPa band.
-- **mooring_fatigue.** `mooring_fatigue.workflow` takes a caller-selected C203 class and has no built-in chain curve, so it has no default to benchmark.
+- **mooring_fatigue.** `mooring_fatigue.workflow` takes a caller-selected curve and has no default. Its `DNVGL-OS-E301:studless_chain` curve is the one in Table 3.
 - **synthetic_rope_mooring_fatigue.** Its T-N inputs are for fibre rope, and FATLAS holds no rope data.
 
 ![Mooring chain](fatlas_mooring_chain.png)

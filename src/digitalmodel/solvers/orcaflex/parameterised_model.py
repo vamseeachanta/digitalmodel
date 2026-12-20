@@ -58,6 +58,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.yaml_dump import NoAliasMixin
+
 SPEC_SCHEMA = "digitalmodel.orcaflex.parameterised-model/0.1"
 DEPENDENCY_KEYS = ("BaseFile", "IncludeFile")
 # In the name-keyed form, these keys are sequential operations on objects
@@ -121,8 +123,8 @@ _ModelLoader.add_constructor("tag:yaml.org,2002:null", _construct_null)
 _ModelLoader.add_constructor("tag:yaml.org,2002:map", _construct_mapping)
 
 
-class _ModelDumper(_BaseDumper):
-    """Dumper matching ``_ModelLoader``: plain Yes/No text, ``~`` for None."""
+class _ModelDumper(NoAliasMixin, _BaseDumper):
+    """Dumper matching ``_ModelLoader``: plain Yes/No text, ``~`` for None, no aliases."""
 
 
 _ModelDumper.yaml_implicit_resolvers = _without_bool(yaml.SafeDumper.yaml_implicit_resolvers)

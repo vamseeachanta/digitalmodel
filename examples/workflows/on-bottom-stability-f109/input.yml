@@ -20,7 +20,9 @@ on_bottom_stability:
     cl: 0.9
   soil:
     friction_coefficient: 0.5
-  safety_factor: 1.1
+  # DNV-RP-F109 (October 2010) Table 3-6: winter storms, Gulf of Mexico, sand and
+  # rock, normal safety class. Clay is 1.50; cyclonic conditions are in Table 3-8.
+  safety_factor: 1.41
 
 default:
   log_level: INFO

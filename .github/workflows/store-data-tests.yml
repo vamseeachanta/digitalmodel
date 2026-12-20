@@ -30,6 +30,10 @@ jobs:
     # stores in tmp_path and read no local data, so a self-hosted runner adds only its queue.
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # A self-hosted runner can hold packages in the runner user's ~/.local, which Python puts
+      # ahead of the packages this job installs. Ignore that directory on every runner.
+      PYTHONNOUSERSITE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

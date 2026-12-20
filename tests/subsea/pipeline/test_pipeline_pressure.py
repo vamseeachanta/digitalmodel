@@ -38,6 +38,8 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     dnv_pressure_containment_check,
     dnv_system_pressure_test,
     dnv_maop,
+    dnv_containment_resistance_factor,
+    api_arrestor_limit,
     dnv_collapse_pressure,
     dnv_external_collapse_check,
     dnv_propagating_buckle_pressure,
@@ -51,7 +53,9 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     api_propagating_buckle_pressure,
     api_propagating_buckle_check,
     api_internal_pressure_check,
+    api_burst_pressure,
     api_combined_loading_check,
+    api_combined_loading_internal_check,
     # Config-driven workflow
     WallThicknessSizingWorkflow,
     run_sizing_from_yaml,
@@ -360,7 +364,7 @@ class TestDnvWallThickness:
         # factored demand (gamma_inc p_d - p_e) gamma_m gamma_SC.
         t_nom = dnv_wall_thickness(20.0, 3.0, 0.3239, x65, safety_class=safety_class,
                                    t_corr=0.002, fab_tol_pct=12.5)
-        demand = (20.0 * GAMMA_INC - 3.0) * GAMMA_M * GAMMA_SC[safety_class]
+        demand = (20.0 * GAMMA_INC - 3.0) * GAMMA_M * dnv_containment_resistance_factor(safety_class)
         p_b = dnv_burst_resistance(0.3239, t_nom, x65, t_fab_neg=12.5, t_corr=0.002)
         assert p_b == pytest.approx(demand, rel=1e-12)
 
@@ -487,7 +491,7 @@ class TestDnvPressureContainmentCheck:
         D = 0.3239
         t_nom = 0.01905
         p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=x65)
-        p_b_allowable = p_b / GAMMA_INC
+        p_b_allowable = p_b / (GAMMA_M * GAMMA_SC["normal"])
         result = dnv_pressure_containment_check(
             p_li=p_b_allowable, D=D, t_nom=t_nom, mat=x65, safety_class="normal"
         )
@@ -500,7 +504,49 @@ class TestDnvPressureContainmentCheck:
         assert "p_b" in result
         assert "p_b_allowable" in result
         assert result["p_b"] > 0.0
-        assert result["p_b_allowable"] == pytest.approx(result["p_b"] / GAMMA_INC, rel=1e-6)
+        # DNV-OS-F101 (October 2013) Tables 5-2 and 5-3: 1.15 and 1.138.
+        assert result["p_b_allowable"] == pytest.approx(
+            result["p_b"] / (1.15 * 1.138), rel=1e-6
+        )
+
+    @pytest.mark.parametrize(
+        "safety_class, allowable", [("low", 35.07), ("normal", 33.20), ("high", 28.88)],
+    )
+    def test_allowable_follows_safety_class(self, safety_class, allowable):
+        """#5151: 508 mm x 22.2 mm X65, 1 mm wall tolerance, hand values of
+        p_b(t1) / (gamma_m gamma_SC), DNV-OS-F101 (October 2013) Eq. 5.6 and 5.8.
+
+        p_b = 2 * 21.2 / (508 - 21.2) * 0.96 * 450 * 2 / sqrt(3) = 43.448 MPa.
+        Class low has the system pressure test: 43.448 / (1.15 x 1.046 x 1.03).
+        """
+        mat = PipeMaterial(name="X65", SMYS=450.0, SMTS=531.0)
+        result = dnv_pressure_containment_check(
+            p_li=30.0, D=0.508, t_nom=0.0222, mat=mat, safety_class=safety_class,
+            t_fab_neg=100.0 / 22.2,
+        )
+        assert result["p_b"] == pytest.approx(43.448, abs=0.001)
+        assert result["p_b_allowable"] == pytest.approx(allowable, abs=0.005)
+        assert result["utilization"] == pytest.approx(30.0 / allowable, abs=0.001)
+        assert result["pass"] is (allowable > 30.0)
+
+    def test_external_pressure_is_credited_once(self, x65):
+        """Eq. 5.6 limits p_li - p_e; a net external pressure uses no capacity."""
+        args = dict(D=0.508, t_nom=0.0222, mat=x65)
+        net = dnv_pressure_containment_check(p_li=20.0, **args)
+        credited = dnv_pressure_containment_check(p_li=30.0, p_e=10.0, **args)
+        assert credited["utilization"] == pytest.approx(net["utilization"])
+        outside = dnv_pressure_containment_check(p_li=5.0, p_e=10.0, **args)
+        assert outside["utilization"] == 0.0
+        assert outside["pass"] is True
+
+    @pytest.mark.parametrize("field, value", [
+        ("p_li", float("nan")), ("p_li", float("inf")),
+        ("p_e", float("nan")), ("p_e", float("inf")), ("p_e", -1.0),
+    ])
+    def test_rejects_invalid_pressure(self, x65, field, value):
+        args = {"p_li": 20.0, "D": 0.508, "t_nom": 0.0222, "mat": x65, field: value}
+        with pytest.raises(ValueError, match=field):
+            dnv_pressure_containment_check(**args)
 
 
 # ---------------------------------------------------------------------------
@@ -559,6 +605,25 @@ class TestDnvMaop:
         result = dnv_maop(D=D, t_nom=t_nom, mat=x65, safety_class="normal")
         assert result == pytest.approx(expected, rel=1e-6)
 
+    def test_low_class_includes_system_pressure_test(self):
+        """DNV-OS-F101 (2013) Table 5-3 note 2: 1.046 x 1.03 = 1.07738 in class low.
+
+        0.5 m x 0.02 m, 450/500 MPa: f_cb = 500 x 0.96 / 1.15 = 417.391 MPa,
+        p_b = 2 x 0.02 / 0.48 x 417.391 x 2 / sqrt(3) = 40.1635 MPa,
+        MAOP = 40.1635 / (1.1 x 1.15 x 1.07738) = 29.4695 MPa; 30.3535 without the test.
+        """
+        mat = PipeMaterial("x", 450.0, 500.0)
+        assert dnv_maop(0.5, 0.02, mat, "low") == pytest.approx(29.4695, abs=1e-4)
+        assert dnv_containment_resistance_factor("low") == pytest.approx(1.07738)
+        assert dnv_containment_resistance_factor("normal") == GAMMA_SC["normal"]
+        assert dnv_containment_resistance_factor("high") == GAMMA_SC["high"]
+
+    @pytest.mark.parametrize("safety_class", ["low", "normal", "high"])
+    def test_sized_wall_has_maop_equal_to_design_pressure(self, x65, safety_class):
+        t_nom = dnv_wall_thickness(20.0, 0.0, 0.3239, x65, safety_class, 0.002, 12.5)
+        maop = dnv_maop(0.3239, t_nom, x65, safety_class, t_fab_neg=12.5, t_corr=0.002)
+        assert maop == pytest.approx(20.0)
+
     def test_high_safety_class_reduces_maop(self, x65):
         maop_normal = dnv_maop(
             D=0.3239, t_nom=0.01905, mat=x65, safety_class="normal"
@@ -596,8 +661,10 @@ class TestApiWaterPressure:
         expected = 1025.0 * 9.81 * 1000.0 / 1e6
         assert api_water_pressure(depth=1000.0) == pytest.approx(expected, rel=1e-6)
 
-    def test_negative_depth_returns_zero(self):
-        assert api_water_pressure(depth=-10.0) == pytest.approx(0.0)
+    @pytest.mark.parametrize("depth", [-10.0, float("nan")])
+    def test_invalid_depth_is_refused(self, depth):
+        with pytest.raises(ValueError, match="depth"):
+            api_water_pressure(depth=depth)
 
     def test_pressure_proportional_to_depth(self):
         p_500 = api_water_pressure(depth=500.0)
@@ -728,6 +795,13 @@ class TestApiPropagatingBucklePressure:
 class TestApiPropagatingBuckleCheck:
     """p_water <= p_p / DF_PROPAGATION; if fails, arrestors required."""
 
+    def test_arrestor_limit_hand_value(self):
+        """API RP 1111 (2009) Eq. (18): 0.80 x 4.52843 = 3.62275 MPa, 360.28 m of water."""
+        limit = api_arrestor_limit(0.32385, 0.0127, 448.16)
+        assert limit["design_factor"] == 0.80
+        assert limit["pressure"] == pytest.approx(3.62275, abs=1e-5)
+        assert limit["water_depth"] == pytest.approx(360.284, abs=1e-3)
+
     def test_pass_and_no_arrestors_at_shallow_depth(self, x65):
         result = api_propagating_buckle_check(
             depth=100.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
@@ -805,10 +879,12 @@ class TestCrossCodeConsistency:
             p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
             t_corr=0.003, fab_tol_pct=12.5,
         )
-        # Use the nominal (designed) wall thickness to verify it passes
+        # The sized wall, with the same allowances, sits exactly on the limit.
         result = dnv_pressure_containment_check(
-            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal"
+            p_li=p_d * GAMMA_INC, p_e=p_e, D=D, t_nom=t_min, mat=x65,
+            safety_class="normal", t_corr=0.003, t_fab_neg=12.5,
         )
+        assert result["utilization"] == pytest.approx(1.0, rel=1e-9)
         assert result["pass"] is True
 
 
@@ -852,9 +928,13 @@ class TestDnvCollapseChecks:
         assert p_pr > 0.0
 
     def test_dnv_propagating_buckle_pressure_formula(self, x65):
-        """p_pr = 35 * SMYS * (t/D)^2.5  (DNV-ST-F101 Section 5.4.6)."""
+        """p_pr = 35 f_y alpha_fab (t/D)^2.5, f_y = 0.96 SMYS, alpha_fab = 1.
+
+        DNV-OS-F101 (October 2013) Sec. 5 D501, Eq. 5.16, with the Eq. 5.4
+        strength basis (alpha_U = 0.96, no de-rating) of the other DNV members.
+        """
         D, t = 0.3239, 0.01905
-        expected = 35.0 * x65.SMYS * (t / D) ** 2.5
+        expected = 35.0 * 0.96 * x65.SMYS * (t / D) ** 2.5
         result = dnv_propagating_buckle_pressure(D=D, t=t, mat=x65)
         assert result == pytest.approx(expected, rel=1e-6)
 
@@ -979,6 +1059,30 @@ class TestApiInternalPressureCheck:
         for key in ("pass", "utilization", "p_b", "p_allowable"):
             assert key in result
 
+    def test_limit_depends_on_the_pressure_checked(self):
+        """API RP 1111 (2009) Eq. (1) to (3), f_d = 0.90, p_b = 35.96547 MPa.
+
+        Test 32.36892, design 0.80 x 32.36892 = 25.89514, incidental 29.13203 MPa.
+        28 MPa passes as a test pressure and fails as a design pressure.
+        """
+        pipe = (0.32385, 0.0127, PipeMaterial("X65", 448.16, 530.9), 0.90)
+        test = api_internal_pressure_check(28.0, 0.0, *pipe, "hydrostatic_test")
+        design = api_internal_pressure_check(28.0, 0.0, *pipe, "design")
+        incidental = api_internal_pressure_check(28.0, 0.0, *pipe, "incidental")
+        assert test["p_allowable"] == pytest.approx(32.36892, abs=1e-5)
+        assert design["p_allowable"] == pytest.approx(25.89514, abs=1e-5)
+        assert incidental["p_allowable"] == pytest.approx(29.13203, abs=1e-5)
+        assert (test["pass"], design["pass"], incidental["pass"]) == (True, False, True)
+
+    @pytest.mark.parametrize("factor, basis, message", [
+        (0.9, None, "go together"), (None, "design", "go together"),
+        (0.9, "operating", "pressure_basis"), (1.2, "design", "df_burst"),
+    ])
+    def test_factor_and_pressure_basis_go_together(self, x65, factor, basis, message):
+        with pytest.raises(ValueError, match=message):
+            api_internal_pressure_check(
+                20.0, 0.0, 0.32385, 0.0127, x65, df_burst=factor, pressure_basis=basis)
+
     def test_p_allowable_equals_fd_times_pb(self, x65):
         """p_allowable = DF_BURST * p_b (default factor 0.72 per API RP 1111)."""
         result = api_internal_pressure_check(
@@ -1007,7 +1111,7 @@ class TestApiInternalPressureCheck:
 # ---------------------------------------------------------------------------
 
 class TestApiCombinedLoadingCheck:
-    """API RP 1111 Section 4.3.4 — combined loading (moment + tension + pressure)."""
+    """Deprecated moment, tension and pressure interaction (not an API RP 1111 equation)."""
 
     def test_returns_dict_with_pass_key(self, x65):
         result = api_combined_loading_check(
@@ -1038,6 +1142,38 @@ class TestApiCombinedLoadingCheck:
         )
         for key in ("pass", "utilization", "M_p", "S_p"):
             assert key in result
+
+    @pytest.mark.parametrize(("fraction", "passes"), [(0.89, True), (0.91, False), (1.0, False)])
+    def test_pressure_alone_stops_at_090_of_burst(self, x65, fraction, passes):
+        """API RP 1111 (2009) Eq. (8) limits operational loads to 0.90 (#5100)."""
+        pipe = dict(D=0.3239, t=0.01905, mat=x65)
+        p_i = fraction * api_burst_pressure(**pipe)
+        legacy = api_combined_loading_check(M_Sd=0.0, S_Sd=0.0, p_i=p_i, p_e=0.0, **pipe)
+        code = api_combined_loading_internal_check(p_i=p_i, p_e=0.0, T_e=0.0, M=0.0, **pipe)
+        assert legacy["utilization"] == pytest.approx(fraction / 0.90)
+        assert code["utilization"] == pytest.approx(fraction / 0.90)
+        assert legacy["pass"] is code["pass"] is passes
+
+    def test_never_below_equation_8_with_tension(self, x65):
+        pipe = dict(D=0.3239, t=0.01905, mat=x65)
+        for tension in (-3.0e6, 1.0e6, 5.0e6):
+            legacy = api_combined_loading_check(M_Sd=0.0, S_Sd=tension, p_i=30.0, p_e=0.0, **pipe)
+            code = api_combined_loading_internal_check(p_i=30.0, p_e=0.0, T_e=tension, M=0.0, **pipe)
+            assert legacy["utilization"] >= code["utilization"]
+
+    @pytest.mark.parametrize("p_i", [0.0, float("nan")])
+    def test_net_external_pressure_is_refused(self, x65, p_i):
+        pipe = dict(D=0.3239, t=0.01905, mat=x65, p_i=p_i, p_e=10.0)
+        with pytest.raises(ValueError, match="collapse check"):
+            api_combined_loading_check(M_Sd=0.0, S_Sd=0.0, **pipe)
+        with pytest.raises(ValueError, match="collapse check"):
+            api_combined_loading_internal_check(T_e=0.0, M=0.0, **pipe)
+
+    def test_warns_that_it_is_deprecated(self, x65):
+        with pytest.warns(DeprecationWarning, match="not an API RP 1111 equation"):
+            api_combined_loading_check(
+                D=0.3239, t=0.01905, mat=x65, M_Sd=0.0, S_Sd=0.0, p_i=5.0, p_e=0.5,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -1083,10 +1219,10 @@ class TestWallThicknessSizingWorkflow:
         assert "t_min_collapse_m" in result
 
     @pytest.mark.parametrize(
-        "depth, tolerance, passes", [(500.0, 12.5, False), (50.0, 8.0, True)],
+        "depth, tolerance", [(500.0, 12.5), (50.0, 8.0)],
     )
     def test_workflow_checks_selected_wall_with_allowances(
-        self, sizing_config, depth, tolerance, passes,
+        self, sizing_config, depth, tolerance,
     ):
         cfg = sizing_config["pipeline"]
         cfg.update(outer_diameter_m=0.5, depth_m=depth, corrosion_allowance_m=0.004,
@@ -1096,31 +1232,35 @@ class TestWallThicknessSizingWorkflow:
         effective_wall = result["t_min_m"] * (1.0 - tolerance / 100.0)
         effective_wall -= cfg["corrosion_allowance_m"]
         expected_burst = _hand_burst(effective_wall, cfg["outer_diameter_m"], mat)
-        expected_utilization = cfg["design_pressure_MPa"] * GAMMA_INC**2 / expected_burst
+        net = cfg["design_pressure_MPa"] * GAMMA_INC - api_water_pressure(depth=depth)
+        expected_utilization = net * GAMMA_M * GAMMA_SC["normal"] / expected_burst
         reported = result["dnv_pressure_containment"]
         assert reported["p_b"] == pytest.approx(expected_burst)
         assert reported["utilization"] == pytest.approx(expected_utilization)
-        assert reported["pass"] is passes
+        if result["governing_mode"] == "burst":
+            assert reported["utilization"] == pytest.approx(1.0)
+        assert reported["pass"] is True
 
     @pytest.mark.parametrize("corrosion,tolerance", [(0.0, -12.5), (-0.004, 12.5)])
     def test_workflow_rejects_negative_allowance_steel_credit(
         self, sizing_config, corrosion, tolerance,
     ):
         cfg = sizing_config["pipeline"]
-        # 30 MPa at 700 m: burst governs and the bare wall fails the module's
-        # containment check, so a negative allowance would credit it to a pass.
+        # 30 MPa at 700 m: burst governs, so the bare wall sits on the
+        # containment limit and a negative allowance would credit steel to it.
         cfg.update(outer_diameter_m=0.5, corrosion_allowance_m=0.0, fab_tol_pct=0.0,
                    design_pressure_MPa=30.0, depth_m=700.0)
         reference = WallThicknessSizingWorkflow(sizing_config).run()
         mat = MATERIAL_LIBRARY[cfg["material"]]
         wall = reference["t_min_m"]
-        demand = cfg["design_pressure_MPa"] * GAMMA_INC**2
+        net = cfg["design_pressure_MPa"] * GAMMA_INC - api_water_pressure(depth=700.0)
+        demand = net * GAMMA_M * GAMMA_SC["normal"]
         bare_utilization = demand / _hand_burst(wall, cfg["outer_diameter_m"], mat)
         assert reference["dnv_pressure_containment"]["utilization"] == pytest.approx(
             bare_utilization,
         )
-        assert bare_utilization > 1.0
-        assert reference["dnv_pressure_containment"]["pass"] is False
+        assert bare_utilization == pytest.approx(1.0)
+        assert reference["dnv_pressure_containment"]["pass"] is True
         credited_wall = wall * (1.0 - tolerance / 100.0) - corrosion
         credited_utilization = demand / _hand_burst(credited_wall, cfg["outer_diameter_m"], mat)
         assert credited_utilization < 1.0

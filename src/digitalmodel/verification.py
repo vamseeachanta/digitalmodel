@@ -84,6 +84,8 @@ def grid_convergence(
     """
     if len(h) != 3 or len(f) != 3:
         raise GridConvergenceError("need exactly three meshes: fine, medium, coarse")
+    if not (math.isfinite(fs) and fs > 0):
+        raise GridConvergenceError(f"fs (safety factor) must be finite and > 0, got {fs}")
     h1, h2, h3 = (float(x) for x in h)
     f1, f2, f3 = (float(x) for x in f)
     if not (0 < h1 < h2 < h3):

@@ -23,7 +23,7 @@ UNUSABLE = (0.0, -1.0, math.nan, math.inf, True)
 
 def _run(tmp_path, line=STRESS, **settings):
     base = {"design_life_years": 25.0, "dff": 10.0, "output_dir": str(tmp_path / "results"),
-            "sn_curve": {"curve": "D", "environment": "seawater_cp"}, "lines": [line]}
+            "sn_curve": {"curve": "DNVGL-OS-E301:studless_chain"}, "lines": [line]}
     return router({"mooring_fatigue": {**base, **settings}})["mooring_fatigue"]
 
 

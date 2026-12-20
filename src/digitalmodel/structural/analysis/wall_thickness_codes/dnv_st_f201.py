@@ -5,7 +5,6 @@
 
 import math
 import logging
-from dataclasses import replace
 from typing import Dict, Optional, Tuple
 
 from digitalmodel.structural.analysis.wall_thickness import (
@@ -219,9 +218,8 @@ class DnvStF201Strategy:
                     gamma_sc=gamma_sc, gamma_m=self.gamma_m,
                 )
         else:
-            _, collapse = _F201CollapseStrategy()._check_collapse(
-                geometry, replace(material, smys=details["f_y"], smts=details["f_u"]),
-                loads, factors)
+            collapse = _F201CollapseStrategy().characteristic_collapse(
+                geometry, material, details["t2"], f_y=details["f_y"])
             details.update({key: collapse[key] for key in ("p_c", "p_el", "p_p", "f_0")})
             details.update({
                 "alpha_fab": material.alpha_fab,

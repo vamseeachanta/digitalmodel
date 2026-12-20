@@ -46,6 +46,8 @@ def sweep_depths(segments: list[dict]) -> np.ndarray:
     depths: list[float] = []
     for part in segments:
         start, stop, step = (float(part[key]) for key in ("start_m", "stop_m", "step_m"))
+        if not (np.isfinite([start, stop, step]).all() and start >= 0.0):
+            raise ValueError("a sweep segment needs finite depths with start_m >= 0")
         if step <= 0.0 or stop < start:
             raise ValueError("a sweep segment needs a positive step and stop >= start")
         count = round((stop - start) / step)

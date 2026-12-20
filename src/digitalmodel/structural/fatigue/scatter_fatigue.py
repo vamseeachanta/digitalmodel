@@ -19,6 +19,7 @@ from typing import Callable, Literal, Sequence
 
 import numpy as np
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.spectral_fatigue._occurrence import occurrence_weight
 
 from .frequency_domain import (
@@ -184,6 +185,11 @@ def scatter_fatigue_damage(
 
     # Build transfer function squared
     h_squared = _transfer_function_squared(stress_transfer_function, frequencies)
+
+    positive("design_life_years", design_life_years)
+    for entry in scatter_table:
+        non_negative("hs_m", entry.hs_m)
+        non_negative("duration_hours", entry.duration_hours)
 
     # Constants
     design_life_seconds = design_life_years * 365.25 * 24 * 3600.0

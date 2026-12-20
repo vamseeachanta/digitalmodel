@@ -50,6 +50,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class BendStiffenerResult:
@@ -127,5 +129,5 @@ def screen_bend_stiffener(
         r_min=r_min,
         ei_required=ei_req,
         u_curvature=u_curv,
-        passes=r_min >= minimum_bend_radius,
+        passes=within_limit(minimum_bend_radius, r_min),
     )

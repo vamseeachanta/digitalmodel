@@ -52,7 +52,10 @@ from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     _DestinationNames,
     resolve_mesh_path,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    DiffractionResults,
+    require_water_depth,
+)
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
 
 logger = logging.getLogger(__name__)
@@ -184,6 +187,7 @@ class AQWARunResult:
     duration_seconds: float | None = None
     error_message: str | None = None
     spec_name: str | None = None
+    water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract (no owr_path: AQWA produces no .owr) ---
     data_file: Path | None = None
     xlsx_path: Path | None = None
@@ -254,7 +258,7 @@ class AQWARunner:
         self._result: AQWARunResult | None = None
         # Retained from the spec during prepare() so the .LIS/.AH1 extractor can
         # stamp DiffractionResults sub-schemas with water_depth.
-        self._water_depth: float = 0.0
+        self._water_depth: float | None = None
 
     @property
     def result(self) -> AQWARunResult | None:
@@ -328,6 +332,7 @@ class AQWARunner:
             status=AQWARunStatus.PREPARING,
             output_dir=output_dir,
             spec_name=spec_name,
+            water_depth=self._water_depth,
         )
 
         # Generate single .dat input file via AQWABackend
@@ -540,14 +545,12 @@ class AQWARunner:
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:
-        """Resolve a numeric water depth from the spec (0.0 for 'infinite')."""
-        try:
-            wd = spec.environment.water_depth
-        except AttributeError:
-            return 0.0
-        if isinstance(wd, (int, float)):
-            return float(wd)
-        return 0.0  # "infinite" -> sentinel 0.0
+        """Return the spec's water depth in m; ``math.inf`` for 'infinite'.
+
+        Raises ValueError when the spec states no usable depth.
+        """
+        environment = getattr(spec, "environment", None)
+        return require_water_depth(getattr(environment, "water_depth", None))
 
     def _mark_validation_skipped(self, reason: str) -> None:
         """Record a SKIPPED validation verdict with an explanatory reason.
@@ -901,6 +904,7 @@ def run_aqwa(
     timeout_seconds: int = 7200,
     spec_path: Path | str | None = None,
     assumption_ledger: "AssumptionLedger | None" = None,
+    executable_path: Path | str | None = None,
 ) -> AQWARunResult:
     """Run an AQWA diffraction analysis from a DiffractionSpec.
 
@@ -915,11 +919,14 @@ def run_aqwa(
                    mesh paths). Optional.
         assumption_ledger: Optional provenance ledger (e.g. from
             ``resolver.resolve``) carried onto the result for reporting.
+        executable_path: Explicit AQWA executable; ``None`` keeps
+            auto-detection (#1521).
 
     Returns:
         AQWARunResult with status, paths, and logs.
     """
     config = AQWARunConfig(
+        executable_path=executable_path,
         output_dir=Path(output_dir),
         dry_run=dry_run,
         timeout_seconds=timeout_seconds,

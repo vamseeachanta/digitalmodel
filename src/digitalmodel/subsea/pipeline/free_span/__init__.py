@@ -34,7 +34,7 @@ from .models import (
     PipeSpanInput,
     SpanVIVResult,
 )
-from .span_allowable_length import _VR_ONSET_IL_DEFAULT, SpanAllowableLength
+from .span_allowable_length import SpanAllowableLength
 from .span_fatigue_damage import SpanFatigueDamage
 from .span_natural_frequency import (
     SpanNaturalFrequency,
@@ -81,12 +81,13 @@ class FreespanVIVFatigue:
     2. SpanOnsetScreening    — Ks, Ur, onset flags
     3. SpanVIVAmplitude      — IL/CF amplitude, stress
     4. SpanFatigueDamage     — annual damage, fatigue life
-    5. SpanAllowableLength   — Level-1 allowable span
+    5. SpanAllowableLength   — allowable span, F105 (2006) Sec. 2.3 screens
 
     Parameters
     ----------
     inp                   PipeSpanInput with all pipeline and site data
-    submerged_weight_N_m  Submerged weight W_sub [N/m] for static check
+    submerged_weight_N_m  Submerged weight W_sub [N/m], validated only; the
+                          allowable span does not depend on it
     alpha                 Optional current / (current+wave) ratio override
     KC                    Optional Keulegan-Carpenter number override
     natural_frequencies   Optional (fn_IL_hz, fn_CF_hz) from an external
@@ -98,10 +99,9 @@ class FreespanVIVFatigue:
     When ``natural_frequencies`` is given, the straight-beam fn_IL and fn_CF
     are replaced everywhere they are used: onset screening, IL and CF
     amplitude (reduced velocity), fatigue cycle rate, and the result. The
-    straight-beam m_e and EI are kept for the stress and static-limit
-    formulas, which remain straight-span approximations. The Level-1
-    frequency limit on span length is rescaled from the external IL value
-    (fn goes as 1/L^2), not taken from the straight-beam formula. The values
+    straight-beam m_e and EI are kept for the stress formulas, which remain
+    straight-span approximations. The screens on span length use the external
+    values rescaled with 1/L^2, not the straight-beam formula. The values
     are fixed: they do not change with current speed or added mass per call,
     so the caller must supply them for the added mass it intends. Result
     ``frequency_source`` is "external"; default is "straight_beam".
@@ -171,11 +171,10 @@ class FreespanVIVFatigue:
             inp, self._W_sub,
             m_e=freq.m_effective_kgm,
             EI=freq.EI_Nm2,
+            external_frequencies=self._external_fn,
         )
-        if external:
-            L_allow = self._allowable_span_external(allow, inp, freq.fn_IL_hz)
-        else:
-            L_allow = allow.max_span_m()
+        limits = allow.limits()
+        L_allow = limits.allowable_m
         utilization = inp.span_length_m / L_allow if L_allow > 0 else math.inf
 
         D_IL = fat_IL.damage_per_year()
@@ -203,24 +202,13 @@ class FreespanVIVFatigue:
             allowable_span_m=L_allow,
             span_length_m=inp.span_length_m,
             span_utilization=utilization,
+            allowable_span_criterion=limits.criterion,
+            wave_fatigue_check_required=allow.wave_fatigue_check_required,
         )
 
-    @staticmethod
-    def _allowable_span_external(
-        allow: SpanAllowableLength, inp: PipeSpanInput, fn_IL_hz: float
-    ) -> float:
-        """Level-1 span limit with an external IL frequency [m].
-
-        Static limit as before. Frequency limit: fn_min = Uc / (Vr_onset D);
-        with fn proportional to 1/L^2, L_freq = L * sqrt(fn_IL / fn_min).
-        """
-        L_static = allow._L_max_static()
-        if inp.current_velocity_ms <= 0.0:
-            return L_static
-        vr_onset = _VR_ONSET_IL_DEFAULT / inp.gamma_on_IL
-        fn_min = inp.current_velocity_ms / (vr_onset * inp.od_m)
-        L_freq = inp.span_length_m * math.sqrt(fn_IL_hz / fn_min)
-        return min(L_static, L_freq)
+    def resolved_input(self) -> PipeSpanInput:
+        """Input copy with the wave induced velocity resolved from the sea state."""
+        return self._resolve_wave_input()[0]
 
     def _resolve_wave_input(self) -> tuple[PipeSpanInput, float, float]:
         """Resolve a fresh input copy and response ratios for this assessment."""
@@ -349,4 +337,6 @@ class FreespanVIVFatigue:
             allowable_span_m=worst_result.allowable_span_m,
             span_length_m=worst_result.span_length_m,
             span_utilization=worst_result.span_utilization,
+            allowable_span_criterion=worst_result.allowable_span_criterion,
+            wave_fatigue_check_required=worst_result.wave_fatigue_check_required,
         )

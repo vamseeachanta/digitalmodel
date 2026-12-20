@@ -28,6 +28,28 @@ from digitalmodel.naval_architecture.reference_constants import (
     IMO_MAX_GZ_ANGLE_MIN,
     RHO_SEAWATER_T_M3,
 )
+from digitalmodel.common.limits import within_limit
+
+
+def _check_gz_curve(angles_deg: Sequence[float], gz_values: Sequence[float]) -> None:
+    """Refuse a GZ curve with a non-finite point or heel angles out of order.
+
+    Heel angles and GZ levers are signed, so negative values are accepted; the
+    angles must be finite and strictly increasing (#5364).
+    """
+    if len(angles_deg) != len(gz_values) or len(angles_deg) == 0:
+        raise ValueError("angles_deg and gz_values need equal, nonzero lengths")
+    for i, (angle, gz) in enumerate(zip(angles_deg, gz_values)):
+        if not math.isfinite(angle):
+            raise ValueError(f"angles_deg[{i}] must be finite, got {angle}")
+        if not math.isfinite(gz):
+            raise ValueError(f"gz_values[{i}] must be finite, got {gz}")
+    for i in range(1, len(angles_deg)):
+        if angles_deg[i] <= angles_deg[i - 1]:
+            raise ValueError(
+                f"angles_deg must be strictly increasing: angles_deg[{i}] = "
+                f"{angles_deg[i]} follows {angles_deg[i - 1]}"
+            )
 
 
 def interpolate_gz(
@@ -39,6 +61,7 @@ def interpolate_gz(
 
     Raises ValueError for an angle outside the table; GZ is not extrapolated.
     """
+    _check_gz_curve(angles_deg, gz_values)
     if not angles_deg[0] <= target_deg <= angles_deg[-1]:
         raise ValueError(
             f"target_deg={target_deg} is outside the GZ curve "
@@ -62,6 +85,8 @@ def gz_area_under_curve(
 
     Returns area in m·rad (angles converted to radians for integration).
     """
+    _check_gz_curve(angles_deg, gz_values)
+    finite(limit_deg=limit_deg)
     area = 0.0
     for i in range(len(angles_deg) - 1):
         a0 = angles_deg[i]
@@ -88,6 +113,7 @@ def angle_of_max_gz(
     gz_values: list[float],
 ) -> float:
     """Return the angle (degrees) at which GZ is maximum."""
+    _check_gz_curve(angles_deg, gz_values)
     max_idx = gz_values.index(max(gz_values))
     return angles_deg[max_idx]
 
@@ -169,7 +195,7 @@ def _minimum(
     digits: int | None = None,
 ) -> dict:
     """Compare before rounding and keep unavailable measurements distinct."""
-    passed = value is not None and bool(value >= required)
+    passed = value is not None and bool(within_limit(required, value))
     status = "pass" if passed else "fail"
     if value is not None and digits is not None:
         value = round(value, digits)
@@ -183,26 +209,47 @@ def _minimum(
     }
 
 
+DOWNFLOODING_MISSING = (
+    "Missing input: downflooding_angle_deg, or downflooding_not_limiting with the "
+    "reason. IS Code 2008 Part A 2.2.1 ends the GZ areas at the downflooding "
+    "angle when it is below 40 degrees"
+)
+
+
 def check_imo_intact_stability(
     angles_deg: list[float],
     gz_values: list[float],
     gm_m: float,
     *,
     downflooding_angle_deg: float | None = None,
+    downflooding_not_limiting: str | None = None,
 ) -> dict:
     """Screen the six IMO IS Code 2008 Part A §2.2 criteria.
 
-    Supply corrected GZ and GM in metres. Omit downflooding_angle_deg
-    only when downflooding does not limit the supplied curve.
+    Supply corrected GZ and GM in metres. §2.2.1 ends the areas at the
+    downflooding angle when that is below 40°, so give
+    ``downflooding_angle_deg``, or the reason no opening limits the curve in
+    ``downflooding_not_limiting``. Without either, a GZ criterion that the
+    curve meets is "not_evaluated" (#2597); one that it fails stays "fail".
 
-    Returns dict with overall_pass and per-criterion results. A criterion
-    whose angle lies beyond the end of the curve has ``value`` None,
-    ``pass`` False and ``status`` "not_evaluated".
+    Returns dict with ``overall_pass``, ``status`` ("pass", "fail" or
+    "not_evaluated"), ``reason`` (None unless the downflooding input is
+    missing) and per-criterion results. A criterion whose angle lies beyond
+    the end of the curve has ``value`` None, ``pass`` False and ``status``
+    "not_evaluated".
 
-    Raises ValueError unless the curve is finite, starts at 0 degrees and has
+    Raises ValueError for a blank reason, for a reason given with an angle, or
+    unless the curve is finite, starts at 0 degrees and has
     increasing angles, one GZ value for each.
     """
     finite(gm_m=gm_m)
+    if downflooding_not_limiting is not None:
+        if not isinstance(downflooding_not_limiting, str) or not downflooding_not_limiting.strip():
+            raise ValueError("downflooding_not_limiting must state the reason")
+        if downflooding_angle_deg is not None:
+            raise ValueError(
+                "give downflooding_angle_deg or downflooding_not_limiting, not both"
+            )
 
     curve = imo_curve_properties(
         angles_deg, gz_values, IMO_GZ_30_MIN, downflooding_angle_deg
@@ -226,8 +273,22 @@ def check_imo_intact_stability(
         _minimum("Initial GM", gm_m, IMO_GM_MIN, "m"),
     ]
 
+    reason = None
+    if downflooding_angle_deg is None and downflooding_not_limiting is None:
+        reason = DOWNFLOODING_MISSING
+        # Every row except GM is read from the curve up to downflooding.
+        for row in criteria[:-1]:
+            if row["pass"]:
+                row.update({"pass": False, "status": "not_evaluated"})
+
+    statuses = {c["status"] for c in criteria}
+    status = next(
+        (s for s in ("fail", "not_evaluated") if s in statuses), "pass"
+    )
     return {
-        "overall_pass": all(c["pass"] for c in criteria),
+        "overall_pass": status == "pass",
+        "status": status,
+        "reason": reason,
         "criteria": criteria,
     }
 

@@ -1691,7 +1691,6 @@
 "tests/solvers/orcaflex/modular_generator/routers/test_mooring_attachments.py": 0.18,
 "tests/solvers/orcaflex/modular_generator/routers/test_mooring_router.py": 0.42,
 "tests/solvers/orcaflex/modular_generator/routers/test_routing_integration.py": 0.0,
-"tests/solvers/orcaflex/modular_generator/routers/test_vessel_router.py": 0.0,
 "tests/solvers/orcaflex/modular_generator/schema/test_campaign.py": 0.05,
 "tests/solvers/orcaflex/modular_generator/schema/test_equipment_compat.py": 0.01,
 "tests/solvers/orcaflex/modular_generator/schema/test_overrides_provenance.py": 0.14,

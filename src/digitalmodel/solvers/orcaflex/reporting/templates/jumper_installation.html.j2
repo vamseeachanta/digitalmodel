@@ -29,7 +29,7 @@
 {% call section('rigging', '6. Rigging') %}<p>Rigging stiffness and spreader dimensions not returned by run_jumper_analysis; rigging evidence is missing.</p>{% endcall %}
 {% call section('crane-configuration', '7. Crane Configuration') %}
 <p>Baseline calculation values; not established as responsive to arbitrary spec overrides. Utilisation criteria are displayed below as returned by the decision stage.</p>
-<table><tr><th>Configuration</th><th>Name</th><th>Radius [m]</th><th>SWL [te]</th><th>DDF</th><th>Dynamic capacity [te]</th></tr>{% for name, crane in p.cranes.items() %}<tr><td>{{ name }}</td><td>{{ crane.name }}</td>{% for field in ('radius_m', 'swl_te', 'ddf', 'dynamic_capacity_te') %}<td>{{ '%.3f'|format(crane[field]) }}</td>{% endfor %}</tr>{% endfor %}</table>
+<table><caption>Dynamic utilisation = lift × DDF / SWL; the dynamic factor applies to the load, not to the crane SWL (API Spec 2C 3.1.2(a)).</caption><tr><th>Configuration</th><th>Name</th><th>Radius [m]</th><th>SWL [te]</th><th>DDF</th><th>Lift [te]</th><th>Dynamic utilisation [-]</th></tr>{% for name, crane in p.cranes.items() %}<tr><td>{{ name }}</td><td>{{ crane.name }}</td>{% for field in ('radius_m', 'swl_te', 'ddf', 'lift_te', 'dynamic_utilisation') %}<td>{{ '%.3f'|format(crane[field]) }}</td>{% endfor %}</tr>{% endfor %}</table>
 {% endcall %}
 {% call section('orcaflex-sections', '8. OrcaFlex Sections') %}
 <table><thead><tr><th>Section</th><th>Line type</th><th>Length [m]</th></tr></thead><tbody>{% for s in p.orcaflex_sections %}<tr><td>{{ s.name }}</td><td>{{ s.line_type }}</td><td>{{ '%.3f'|format(s.length_m) }}</td></tr>{% endfor %}</tbody></table>

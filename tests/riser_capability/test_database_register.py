@@ -63,7 +63,8 @@ def test_counts_and_provenance_match_independent_sources(builder):
     assert by_path["src/digitalmodel/fatigue/fatg.py"]["provenance"] == "none"
     assert all(r["provenance"] != "none" for r in rows
                if r["path"] in original_paths and r["path"] != "src/digitalmodel/fatigue/fatg.py")
-    assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 23
+    # 22 since #5446 (PRO-118): AWS C1 (category C') has no catalogue record and was removed.
+    assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 22
     assert by_path["data/geotechnical/geotech_database.yaml"]["count"] == 60
 
 

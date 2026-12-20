@@ -21,12 +21,12 @@ SECTIONS = [
 # Regression evidence only; independent equations below check every candidate.
 # Frozen sizing readback, in RP2RD/RP1111/STD2RD/F101/guard order.
 MAXIMA = [
-    (8, 21.2, (0.447779, 0.998184, 0.422672, 0.933631, 0.491240)),
-    (8, 25.7, (0.345532, 0.580696, 0.323593, 0.531020, 0.383925)),
-    (10, 25.6, (0.447308, 0.996024, 0.422189, 0.931527, 0.490761)),
-    (10, 31.2, (0.345382, 0.580148, 0.323451, 0.530498, 0.383758)),
-    (12, 29.7, (0.447788, 0.998224, 0.422681, 0.933670, 0.491249)),
-    (12, 36.3, (0.346146, 0.582941, 0.324175, 0.533158, 0.384607)),
+    (8, 21.2, (0.447779, 0.998184, 0.422672, 0.974242, 0.491240)),
+    (8, 25.7, (0.345532, 0.580696, 0.323593, 0.554118, 0.383925)),
+    (10, 25.6, (0.447308, 0.996024, 0.422189, 0.972046, 0.490761)),
+    (10, 31.2, (0.345382, 0.580148, 0.323451, 0.553573, 0.383758)),
+    (12, 29.7, (0.447788, 0.998224, 0.422681, 0.974282, 0.491249)),
+    (12, 36.3, (0.346146, 0.582941, 0.324175, 0.556349, 0.384607)),
 ]
 
 
@@ -83,6 +83,9 @@ def test_all_code_maxima_match_frozen_readback(adapter, nps, wall, expected):
 def _independent_checks(od_mm, nominal_mm):
     """Substitute equations cited in wall_basis_derivation.md independently.
 
+    F101 external-pressure checks use f_y = 0.96 SMYS and gamma_SC = 1.14, and
+    RP 1111 collapse uses 0.7 for seamless pipe (#5141).
+
     No production strategies, factors or basis loaders are used. Units are MPa
     and mm; the F101 cubic is normalised by the plastic pressure.
     """
@@ -95,18 +98,20 @@ def _independent_checks(od_mm, nominal_mm):
     py = 2 * sy * ratio
     pc = 1 / math.sqrt(1 / pel**2 + 1 / py**2)
 
-    # (1-x*py/pel)*(1-x*x) = x*f0/ratio, with x=pc_dnv/py.
-    lo, hi = 0.0, min(1.0, pel / py)
+    # (1-x*pp/pel)*(1-x*x) = x*f0/ratio, with x=pc_dnv/pp and pp = 0.96*py.
+    pp = 0.96 * py
+    lo, hi = 0.0, min(1.0, pel / pp)
     for _ in range(100):
         x = (lo + hi) / 2
-        residual = (1 - x * py / pel) * (1 - x*x) - x * 0.005 / ratio
+        residual = (1 - x * pp / pel) * (1 - x*x) - x * 0.005 / ratio
         if residual > 0:
             lo = x
         else:
             hi = x
-    pc_dnv = py * (lo + hi) / 2
-    assert abs((1 - x * py / pel) * (1 - x*x) - x * 0.005 / ratio) < 1e-14
+    pc_dnv = pp * (lo + hi) / 2
+    assert abs((1 - x * pp / pel) * (1 - x*x) - x * 0.005 / ratio) < 1e-14
     gamma = 1.138 * 1.15 * 1.0
+    gamma_external = 1.14 * 1.15 * 1.0
     fcb = min(0.96 * sy, 0.96 * su / 1.15)
     pb_dnv = 2 * ratio / (1 - ratio) * 2 / math.sqrt(3) * fcb
     pb_1111 = pb if 1 / ratio <= 15 else 0.90 * (sy + su) * ratio / (1 - ratio)
@@ -118,13 +123,13 @@ def _independent_checks(od_mm, nominal_mm):
                            "collapse": external / ((2/3) * pc),
                            "hoop": abs(net) * (1 - 2 * ratio) / (2 * ratio * 0.6 * sy)},
             "API RP 1111": {"burst": net / (0.72 * pb_1111),
-                            "collapse": external / (0.8 * pc),
+                            "collapse": external / (0.7 * pc),
                             "propagation": external / (0.8 * 24 * sy * ratio**2.4)},
             "API STD 2RD": {"burst": net / (0.8 * pb),
                             "collapse": external / (0.6 * pc), "combined": 0.0},
             "DNV-ST-F101": {"pressure_containment": net * gamma / pb_dnv,
-                            "collapse": external * gamma / pc_dnv,
-                            "propagation_buckling": external * gamma / (35 * sy * ratio**2.5),
+                            "collapse": external * gamma_external / pc_dnv,
+                            "propagation_buckling": external * gamma_external / (35 * 0.96 * sy * ratio**2.5),
                             "combined_loading": abs(net) / pc_dnv},
         }
         for code, checks in groups.items():

@@ -260,22 +260,47 @@ class Ramp(BaseModel):
         return v
 
 
+# Vessel and stinger inputs that no builder writes. They are refused when
+# given rather than ignored (#4954); the message names each one.
+_UNWRITTEN = "is not written to the model by any builder; remove it (#4954)"
+
+
 class VesselProperties(BaseModel):
-    """Physical properties of the installation vessel."""
+    """Physical properties of the installation vessel.
+
+    ``cog`` is written as the draught ``CentreOfMass`` (vessel axes), and the
+    gyration radii give the inertia about it. ``depth``, ``gmt`` and
+    ``rao_reference`` have no data item in the generated vessel type: the
+    vessel carries no hydrostatic stiffness or RAO data, so a given value is
+    refused instead of being ignored (#4954).
+    """
 
     loa: float = Field(..., gt=0, description="Length overall (m)")
     beam: float = Field(..., gt=0, description="Beam width (m)")
-    depth: float = Field(default=9.5, gt=0, description="Vessel depth (m)")
+    depth: float | None = Field(default=None, gt=0, description="Vessel depth (m); refused when given")
     draft: float = Field(..., gt=0, description="Operational draft (m)")
     displacement: float | None = Field(default=None, ge=0, description="Displacement (te)")
-    gmt: float = Field(..., description="Transverse metacentric height (m)")
+    gmt: float | None = Field(
+        default=None, description="Transverse metacentric height (m); refused when given"
+    )
     cog: list[float] = Field(
-        ..., min_length=3, max_length=3, description="Centre of gravity [x, y, z] (m)"
+        ..., min_length=3, max_length=3,
+        description="Centre of gravity [x, y, z] in vessel axes (m), written as CentreOfMass",
     )
     gyration_radii: list[float] = Field(
         ..., min_length=3, max_length=3, description="Radii of gyration [Rxx, Ryy, Rzz] (m)"
     )
-    rao_reference: str | None = Field(default=None, description="RAO data file reference")
+    rao_reference: str | None = Field(
+        default=None, description="RAO data file reference; refused when given"
+    )
+
+    @model_validator(mode="after")
+    def _refuse_unwritten(self) -> "VesselProperties":
+        given = [name for name in ("depth", "gmt", "rao_reference")
+                 if getattr(self, name) is not None]
+        if given:
+            raise ValueError(f"vessel properties {', '.join(given)}: each {_UNWRITTEN}")
+        return self
 
     @field_validator("cog", "gyration_radii")
     @classmethod
@@ -298,7 +323,9 @@ class Vessel(BaseModel):
 
     name: str = Field(..., min_length=1, description="Vessel name")
     properties: VesselProperties = Field(..., description="Vessel physical properties")
-    mooring: VesselMooring | None = Field(default=None, description="Mooring configuration")
+    mooring: VesselMooring | None = Field(
+        default=None, description="Mooring configuration; refused when given"
+    )
     position: list[float] = Field(
         default=[0, 0, 0], min_length=3, max_length=3, description="Initial position [x, y, z] (m)"
     )
@@ -316,6 +343,13 @@ class Vessel(BaseModel):
             raise ValueError(f"{v}: every component must be finite")
         return v
 
+    @field_validator("mooring")
+    @classmethod
+    def _refuse_mooring(cls, v: VesselMooring | None) -> VesselMooring | None:
+        if v is not None:
+            raise ValueError(f"vessel mooring {_UNWRITTEN}; model mooring lines under 'mooring'")
+        return v
+
     @field_validator("orientation")
     @classmethod
     def validate_heading_only(cls, v: list[float]) -> list[float]:
@@ -329,10 +363,16 @@ class Vessel(BaseModel):
 
 
 class StingerSection(BaseModel):
-    """Individual stinger section definition."""
+    """Individual stinger section definition.
+
+    The builders bend every section with the one ``Stinger.radius``; a
+    ``bend_radius`` is accepted only when it equals that radius (#4954).
+    """
 
     length: float = Field(..., gt=0, description="Section length (m)")
-    bend_radius: float = Field(..., gt=0, description="Bend radius (m)")
+    bend_radius: float | None = Field(
+        default=None, gt=0, description="Bend radius (m); must equal Stinger.radius"
+    )
 
 
 class StingerRoller(BaseModel):
@@ -369,18 +409,64 @@ class Stinger(BaseModel):
             raise ValueError(f"Must have exactly 3 components, got {len(v)}")
         return v
 
+    @field_validator("origin_orientation")
+    @classmethod
+    def _refuse_unwritten_orientation(cls, v: list[float]) -> list[float]:
+        """No builder reads the orientation; only the default is accepted (#4954)."""
+        if list(v) != [180, 0, 0]:
+            raise ValueError(
+                f"stinger origin_orientation {v} {_UNWRITTEN}; the generated stinger "
+                "geometry does not depend on it, so only the default [180, 0, 0] is accepted"
+            )
+        return v
+
+    @model_validator(mode="after")
+    def _sections_bend_with_the_stinger_radius(self) -> "Stinger":
+        """Every section is bent with ``radius``; a different bend_radius is refused."""
+        for index, section in enumerate(self.sections):
+            if section.bend_radius is not None and section.bend_radius != self.radius:
+                raise ValueError(
+                    f"stinger section {index} bend_radius {section.bend_radius} m differs "
+                    f"from the stinger radius {self.radius} m; the builders bend every "
+                    "section with the stinger radius (#4954)"
+                )
+        return self
+
 
 class Tensioner(BaseModel):
-    """Tensioner configuration for S-lay pipeline installation."""
+    """Tensioner configuration for S-lay pipeline installation.
+
+    ``capacity_kn`` is checked against ``tension_value`` when a model is
+    generated (#4954): a tension above the capacity is a failure, which blocks
+    publication like any other validation error, and a missing capacity is
+    reported as not evaluated. See :meth:`capacity_check`.
+    """
 
     name: str = Field(default="Tensioner", description="Tensioner name")
-    capacity_kn: float = Field(..., gt=0, description="Maximum capacity (kN)")
+    capacity_kn: float | None = Field(
+        default=None, gt=0, description="Maximum capacity (kN); None: check not evaluated"
+    )
     stiffness: float | None = Field(default=None, ge=0, description="Tensioner stiffness (kN/m)")
     damping: float | None = Field(default=None, ge=0, description="Tensioner damping (kN.s/m)")
     position_on_vessel: list[float] | None = Field(
         default=None, min_length=3, max_length=3, description="Position on vessel [x, y, z] (m)"
     )
     tension_value: float = Field(..., gt=0, description="Applied tension (kN)")
+
+    def capacity_check(self) -> dict[str, float | str | None]:
+        """Applied tension against tensioner capacity.
+
+        Criterion: tension_value <= capacity_kn. Returns the status ``PASS``,
+        ``FAIL`` (tension above capacity) or ``NOT_EVALUATED`` (no capacity),
+        with the tension, the capacity and their ratio.
+        """
+        if self.capacity_kn is None:
+            return {"status": "NOT_EVALUATED", "tension_kn": self.tension_value,
+                    "capacity_kn": None, "utilisation": None}
+        utilisation = self.tension_value / self.capacity_kn
+        return {"status": "FAIL" if self.tension_value > self.capacity_kn else "PASS",
+                "tension_kn": self.tension_value, "capacity_kn": self.capacity_kn,
+                "utilisation": utilisation}
 
 
 class JLay(BaseModel):

@@ -174,6 +174,10 @@ def annual_energy_twh(it_mw: float, pue: float, utilisation: float) -> float:
     """Yearly energy = IT MW x PUE x 8,760 h x average IT utilisation, in TWh."""
     if not 0 < utilisation <= 1:
         raise ValueError("utilisation must be in (0, 1]")
+    if not math.isfinite(it_mw) or it_mw < 0:
+        raise ValueError(f"it_mw must be finite and >= 0, got {it_mw}")
+    if not math.isfinite(pue) or pue < 1.0:
+        raise ValueError(f"pue must be finite and at least 1.0, got {pue}")
     return it_mw * pue * HOURS_PER_YEAR * utilisation / 1e6
 
 

@@ -77,3 +77,33 @@ def test_load_csv_with_a_match_returns_it(server):
 def test_data_without_a_match_is_an_error(server):
     response = server.client.get("/api/data?subfolder=runs&vesselType=LNGC&tide=lwl&heading=90&envType=non-colinear")
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("query, status", [
+    ("fst1=15&fst2=15&tide=hwl&heading=0&envType=colinear", 200),
+    ("tide=lwl", 404),
+    ("heading=90", 404),
+    ("fst1=95&fst2=15", 404),
+    ("fst1=50", 404),
+    ("envType=non-colinear", 404),
+    ("vesselType=LNGC", 404),
+])
+def test_data_is_returned_only_for_the_requested_case(server, query, status):
+    response = server.client.get(f"/api/data?subfolder=runs&{query}")
+    assert response.status_code == status
+
+
+def test_data_names_what_the_file_name_does_not_confirm(server):
+    url = "/api/data?subfolder=runs&tide=hwl&mooring=intact&envType=colinear"
+    metadata = server.client.get(url).get_json()["metadata"]
+    assert metadata["requested_but_not_in_file_name"] == ["mooring", "envType"]
+
+
+def test_one_row_file_has_no_time_step(server):
+    from pathlib import Path
+
+    folder = Path(server.module.BASE_DIR) / "runs"
+    (folder / "lngc_lwl.csv").write_text("time,Tension\n0,1\n", encoding="utf-8")
+    for url in ("/api/load_csv?subfolder=runs&base_name=lngc",
+                "/api/data?subfolder=runs&vesselType=LNGC&tide=lwl"):
+        assert server.client.get(url).get_json()["metadata"]["dt"] is None

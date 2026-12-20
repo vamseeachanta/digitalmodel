@@ -6,6 +6,7 @@ import re
 
 from ._reference_catalog_io import decimal_text, is_numeric, read_rows, text
 from ._reference_catalog_manifest import counts
+from ._reference_catalog_quarantine import rod_quarantine_reason
 
 
 def rod_detail_rows(path):
@@ -29,6 +30,11 @@ def rod_detail_rows(path):
     for (grade, diameter), values in sorted(groups.items()):
         if len({value[2] for value in values}) != 1:
             quarantine.extend(_conflict_rows(values))
+            continue
+        # Area of another size (#5432): quarantine instead of a hand edit.
+        reason = rod_quarantine_reason(diameter, values[0][2][0])
+        if reason:
+            quarantine.extend(_conflict_rows(values, reason))
             continue
         emitted.append(_canonical_rod(grade, diameter, values))
         duplicates += len(values) - 1
@@ -81,7 +87,7 @@ def _parse_rod_label(value):
     return grade, diameter
 
 
-def _conflict_rows(values):
+def _conflict_rows(values, reason="conflicting normalized key"):
     rows = []
     for source_row, label, properties in values:
         record = {
@@ -89,9 +95,7 @@ def _conflict_rows(values):
             "Unit Weight": properties[1], "Modulus of Elast": properties[2],
             "Spd of Sound": properties[3], "Tensil Strength": properties[4],
         }
-        rows.append(_quarantine_row(
-            source_row, record, "conflicting normalized key"
-        ))
+        rows.append(_quarantine_row(source_row, record, reason))
     return rows
 
 

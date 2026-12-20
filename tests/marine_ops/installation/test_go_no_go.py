@@ -2,6 +2,7 @@
 import math
 import sys
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 import pytest
 
@@ -19,11 +20,16 @@ gng = load_module("go_no_go", str(_INSTALLATION_DIR / "go_no_go.py"))
 jl = load_module("jumper_lift", str(_INSTALLATION_DIR / "jumper_lift.py"))
 
 
+def _config_with_the_table_factor():
+    """The 47.2 t jumper with a factor above Table 16-1 offshore (1.364); its own is 1.3."""
+    return replace(jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"], ddf=1.4)
+
+
 class TestGoNoGoDecision:
     """Test overall Go/No-Go decision logic."""
 
     def setup_method(self):
-        cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
+        cfg = _config_with_the_table_factor()
         self.results = jl.run_jumper_analysis(cfg)
         self.decision = gng.evaluate_go_no_go(
             "GoM tieback Manifold-to-PLET", self.results,
@@ -193,7 +199,7 @@ class TestIssue472Criteria:
     """
 
     def setup_method(self):
-        cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
+        cfg = _config_with_the_table_factor()
         self.results = jl.run_jumper_analysis(cfg)
 
     # ----- helpers --------------------------------------------------------
@@ -431,3 +437,61 @@ class TestIssue5143DynamicFactorOnLoad:
     def test_no_dnv_rp_h103_section_references_remain(self):
         decision = self._decision(46.0)
         assert all("H103" not in c.reference for c in decision.criteria)
+
+
+class TestIssue5243LeastDynamicFactor:
+    """The least lift factor is DNVGL-ST-N001 (2016) Table 16-1, not a fixed 1.1 to 1.3."""
+
+    def _minimum(self, lift_te, factor, **kw):
+        decision = gng.evaluate_go_no_go(
+            "lift", {"weight_check": {"grand_total_kg": lift_te * 1000.0}},
+            conditions={"hs_m": 0.5}, sz_crane_swl_te=500.0, dz_crane_swl_te=500.0,
+            dynamic_factor=factor, sling_mbl_te=1200.0, **kw)
+        assert not any(c.name == "DAF maximum" for c in decision.criteria) or "daf_max" in kw
+        return decision, next(c for c in decision.criteria if c.name == "DAF minimum")
+
+    @pytest.mark.parametrize("lift_te, location, least", [
+        (50.0, "offshore", 1.0 + 0.25 * math.sqrt(100.0 / 50.0)),  # 1.354
+        (10.0, "offshore", 1.0 + 0.25 * math.sqrt(100.0 / 10.0)),  # 1.791
+        (50.0, "inshore", 1.07 + 0.05 * math.sqrt(100.0 / 50.0)),  # 1.141
+        (50.0, "onshore", 1.10),
+        (150.0, "offshore", 1.25),
+    ])
+    def test_table_16_1_sets_the_minimum(self, lift_te, location, least):
+        _, at_limit = self._minimum(lift_te, least, lift_location=location)
+        assert at_limit.limit == pytest.approx(least)
+        assert at_limit.state == gng.CriterionState.PASS
+        assert "Table 16-1" in at_limit.reference
+        decision, below = self._minimum(lift_te, least - 0.01, lift_location=location)
+        assert below.state == gng.CriterionState.FAIL  # no warning band
+        assert decision.overall_state == gng.DecisionState.NO_GO
+
+    def test_a_higher_factor_is_not_rejected(self):
+        """The factor 1.791 of a 10 t offshore lift failed the old maximum of 1.3."""
+        decision, crit = self._minimum(10.0, 1.8, lift_location="offshore")
+        assert crit.state == gng.CriterionState.PASS
+        assert all("DAF" not in c.name or c.state == gng.CriterionState.PASS
+                   for c in decision.criteria)
+
+    def test_without_a_location_the_minimum_is_not_established(self):
+        decision, crit = self._minimum(50.0, 1.3)
+        assert crit.state == gng.CriterionState.FAIL
+        assert "not established" in crit.description
+        assert decision.overall_state == gng.DecisionState.NO_GO
+
+    def test_project_limits_are_used_when_given(self):
+        _, crit = self._minimum(50.0, 1.2, daf_min=1.15, daf_max=1.25)
+        assert (crit.limit, crit.state) == (1.15, gng.CriterionState.PASS)
+        assert crit.reference == gng.PROJECT_LIMIT
+        decision, _ = self._minimum(50.0, 1.3, daf_min=1.15, daf_max=1.25)
+        top = next(c for c in decision.criteria if c.name == "DAF maximum")
+        assert top.state == gng.CriterionState.FAIL
+
+    def test_workbook_jumper_factor_is_below_the_table(self):
+        """47.2 t offshore: 1 + 0.25 sqrt(100 / 47.2) = 1.364, above the workbook's 1.3."""
+        cfg = jl.KNOWN_JUMPER_CONFIGS["gom_tieback_mf_plet"]
+        decision = gng.evaluate_go_no_go("cfg", jl.run_jumper_analysis(cfg), conditions={"hs_m": 0.5})
+        failed = [c for c in decision.criteria if c.state == gng.CriterionState.FAIL]
+        assert [c.name for c in failed] == ["DAF minimum"]
+        assert failed[0].limit == pytest.approx(1.364, abs=5e-4)
+        assert decision.overall_state == gng.DecisionState.NO_GO

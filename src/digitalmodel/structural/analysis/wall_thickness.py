@@ -13,7 +13,8 @@ Implements:
 - Propagation buckling          - DNV Sec 5 D600, API 4.3.3
 - Combined loading (P+M+T)      - DNV Sec 5 D700
 
-Standards: DNV-ST-F101 (2021), API RP 1111 (2015)
+Standards: DNV-OS-F101 (October 2013), the edition the DNV factors were checked
+against (DNV-ST-F101 2021 was not checked, #1588); API RP 1111 (2015)
 Units: SI throughout (metres, Pascals, Newtons)
 """
 
@@ -25,6 +26,8 @@ import math
 import logging
 
 from digitalmodel import codes as _codes
+from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -86,9 +89,13 @@ class SafetyClass(Enum):
 
 
 class FabricationType(Enum):
+    """Linepipe manufacturing routes named in DNV-OS-F101 (2013) Table 5-5."""
+
     SEAMLESS = "seamless"
     UOE = "uoe"
     UO = "uo"
+    TRB = "trb"
+    ERW = "erw"
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +188,15 @@ class PipeMaterial:
         return cls(**fields)
 
     def __post_init__(self):
+        for field_name in ("smys", "smts", "youngs_modulus", "poissons_ratio"):
+            if not math.isfinite(getattr(self, field_name)):
+                raise ValueError(f"{field_name} must be finite")
+        # Isotropic elasticity needs positive shear and bulk moduli,
+        # G = E/(2(1+nu)) > 0 and K = E/(3(1-2nu)) > 0, so -1 < nu < 0.5;
+        # the incompressible limit nu = 0.5 is kept. Outside this range the
+        # elastic collapse term 2E(t/D)^3/(1-nu^2) divides by zero or flips sign.
+        if not -1 < self.poissons_ratio <= 0.5:
+            raise ValueError("Poisson's ratio must be in (-1, 0.5]")
         if self.smys <= 0:
             raise ValueError("SMYS must be positive")
         if self.smts <= 0:
@@ -192,11 +208,13 @@ class PipeMaterial:
 
     @property
     def alpha_fab(self) -> float:
-        """Fabrication factor per DNV-ST-F101 Table 5-5."""
+        """Maximum fabrication factor, DNV-OS-F101 (October 2013) Table 5-5."""
         return {
             FabricationType.SEAMLESS: 1.00,
-            FabricationType.UOE: 0.93,
-            FabricationType.UO: 0.85,
+            FabricationType.UO: 0.93,
+            FabricationType.TRB: 0.93,
+            FabricationType.ERW: 0.93,
+            FabricationType.UOE: 0.85,
         }[self.fabrication_type]
 
 
@@ -230,11 +248,39 @@ class DesignFactors:
 
     @property
     def gamma_sc(self) -> float:
-        """Safety class resistance factor."""
+        """Safety class resistance factor for pressure containment, Table 5-3.
+
+        Without the system pressure test; see :attr:`gamma_sc_containment`.
+        """
         return {
             SafetyClass.LOW: 1.046,
             SafetyClass.MEDIUM: 1.138,
             SafetyClass.HIGH: 1.308,
+        }[self.safety_class]
+
+    @property
+    def gamma_sc_containment(self) -> float:
+        """Factor on p_b / gamma_m, with the system pressure test included.
+
+        DNV-OS-F101 (October 2013) Table 5-3 note 2: in safety class low the
+        system pressure test governs and adds 3 %, 1.046 x 1.03 = 1.07738.
+        Medium and high keep ``gamma_sc``. The value comes from
+        ``subsea.pipeline.pipeline_pressure``, where medium is named normal.
+        """
+        name = "normal" if self.safety_class is SafetyClass.MEDIUM else self.safety_class.value
+        return dnv_containment_resistance_factor(name)
+
+    @property
+    def gamma_sc_other(self) -> float:
+        """Safety class resistance factor for the other limit states.
+
+        DNV-OS-F101 (October 2013) Table 5-3, row "Other". It applies to
+        collapse (Eq. 5.10) and propagation buckling (Eq. 5.15).
+        """
+        return {
+            SafetyClass.LOW: 1.04,
+            SafetyClass.MEDIUM: 1.14,
+            SafetyClass.HIGH: 1.26,
         }[self.safety_class]
 
     @property
@@ -257,7 +303,7 @@ class WallThicknessResult:
     governing_check: Optional[str] = None
     max_utilisation: float = 0.0
     details: Dict[str, Dict[str, float]] = field(default_factory=dict)
-    code_reference: str = ""   # governing design code, e.g. "DNV-ST-F101 (2021)"
+    code_reference: str = ""   # governing design code, e.g. "DNV-OS-F101 (2013)"
     # Nonzero loads that no check of the selected code evaluated. A result
     # with unevaluated loads is never safe (#4277 items 15, 16).
     unevaluated_loads: tuple = ()
@@ -324,7 +370,7 @@ class WallThicknessAnalyzer:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = self.factors.gamma_sc
+        gamma_sc = self.factors.gamma_sc_containment
         gamma_m = self.factors.gamma_m
         gamma_inc = self.factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
@@ -356,62 +402,17 @@ class WallThicknessAnalyzer:
         return utilisation, details
 
     def check_collapse(self) -> tuple[float, Dict[str, float]]:
-        """DNV-ST-F101 Sec 5 D500 — local buckling (external pressure / collapse).
+        """DNV-ST-F101 local buckling by external pressure (system collapse).
+
+        DNV-OS-F101 (October 2013) Sec. 5 D401, on the minimum wall t1.
 
         Returns:
             (utilisation, details_dict)
         """
-        D = self.geometry.outer_diameter
-        t2 = self.geometry.t2
-        E = self.material.youngs_modulus
-        nu = self.material.poissons_ratio
-        f_y = self.material.smys
-        alpha_fab = self.material.alpha_fab
-
-        # Ovality (initial out-of-roundness) — default 0.5 % per DNV
-        f_0 = 0.005
-
-        # Elastic collapse pressure — Eq 5.10
-        p_el = 2 * E * (t2 / D) ** 3 / (1 - nu**2)
-
-        # Plastic collapse pressure — Eq 5.11
-        p_p = f_y * alpha_fab * 2 * t2 / D
-
-        # Characteristic collapse pressure — solve cubic (Eq 5.9):
-        # (p_c - p_el)(p_c^2 - p_p^2) = p_c * p_el * p_p * f_0 * D/t2
-        # Solve numerically with bisection on (0, min(p_el, p_p)).
-        p_c = self._solve_collapse_pressure(p_el, p_p, f_0, D, t2)
-
-        # Design collapse resistance
-        gamma_sc = self.factors.gamma_sc
-        gamma_m = self.factors.gamma_m
-        gamma_inc = self.factors.gamma_inc
-        p_c_design = p_c / (gamma_sc * gamma_m * gamma_inc)
-
-        # External pressure demand
-        p_e = self.loads.external_pressure
-
-        if p_c_design <= 0:
-            utilisation = float("inf") if p_e > 0 else 0.0
-        else:
-            utilisation = p_e / p_c_design
-
-        details = {
-            "t2": t2,
-            "p_el": p_el,
-            "p_p": p_p,
-            "f_0": f_0,
-            "p_c": p_c,
-            "p_c_design": p_c_design,
-            "p_e": p_e,
-            "utilisation": utilisation,
-        }
-
-        logger.info(
-            f"Collapse: p_el={p_el / 1e6:.2f} MPa, p_p={p_p / 1e6:.2f} MPa, "
-            f"p_c={p_c / 1e6:.2f} MPa, util={utilisation:.3f}"
+        strategy = self._strategy_for(DesignCode.DNV_ST_F101)
+        return strategy._check_collapse(
+            self.geometry, self.material, self.loads, self.factors
         )
-        return utilisation, details
 
     @staticmethod
     def _solve_collapse_pressure(
@@ -450,43 +451,17 @@ class WallThicknessAnalyzer:
         return (lo + hi) / 2
 
     def check_propagation_buckling(self) -> tuple[float, Dict[str, float]]:
-        """DNV-ST-F101 Sec 5 D600 — propagation buckling.
+        """DNV-ST-F101 propagation buckling.
+
+        DNV-OS-F101 (October 2013) Sec. 5 D501, on the corroded wall t2.
 
         Returns:
             (utilisation, details_dict)
         """
-        D = self.geometry.outer_diameter
-        t2 = self.geometry.t2
-        f_y = self.material.smys
-        alpha_fab = self.material.alpha_fab
-
-        # Propagation pressure — Eq 5.17
-        p_pr = 35 * f_y * alpha_fab * (t2 / D) ** 2.5
-
-        gamma_sc = self.factors.gamma_sc
-        gamma_m = self.factors.gamma_m
-        gamma_inc = self.factors.gamma_inc
-        p_pr_design = p_pr / (gamma_sc * gamma_m * gamma_inc)
-
-        p_e = self.loads.external_pressure
-
-        if p_pr_design <= 0:
-            utilisation = float("inf") if p_e > 0 else 0.0
-        else:
-            utilisation = p_e / p_pr_design
-
-        details = {
-            "t2": t2,
-            "p_pr": p_pr,
-            "p_pr_design": p_pr_design,
-            "p_e": p_e,
-            "utilisation": utilisation,
-        }
-
-        logger.info(
-            f"Propagation buckling: p_pr={p_pr / 1e6:.2f} MPa, util={utilisation:.3f}"
+        strategy = self._strategy_for(DesignCode.DNV_ST_F101)
+        return strategy._check_propagation_buckling(
+            self.geometry, self.material, self.loads, self.factors
         )
-        return utilisation, details
 
     def check_combined_loading(self) -> tuple[float, Dict[str, float]]:
         """DNV-ST-F101 Sec 5 D700 — combined loading (pressure + bending + tension).
@@ -514,9 +489,10 @@ class WallThicknessAnalyzer:
         M_Sd = abs(self.loads.bending_moment)
         S_Sd = abs(self.loads.effective_tension)
 
-        # Collapse pressure for combined check
-        _, collapse_details = self.check_collapse()
-        p_c = collapse_details["p_c"]
+        # The combined criterion uses the average wall t2 (Sec. 5 C401)
+        p_c = self._strategy_for(DesignCode.DNV_ST_F101).characteristic_collapse(
+            self.geometry, self.material, t2
+        )["p_c"]
 
         p_e = self.loads.external_pressure
         p_i = self.loads.internal_pressure
@@ -576,47 +552,8 @@ class WallThicknessAnalyzer:
             (utilisation, details_dict)
         """
         self.geometry.validate_remaining_wall()
-        D = self.geometry.outer_diameter
-        t = self.geometry.wall_thickness
-        E = self.material.youngs_modulus
-        nu = self.material.poissons_ratio
-        smys = self.material.smys
-
-        # Elastic collapse
-        p_el = 2 * E * (t / D) ** 3 / (1 - nu**2)
-
-        # Yield collapse (plastic)
-        p_y = 2 * smys * t / D
-
-        # Transition collapse — API uses the smaller of elastic and yield
-        # with a transition formula
-        p_c = p_el * p_y / math.sqrt(p_el**2 + p_y**2)
-
-        f_c = 0.80  # Collapse design factor per API RP 1111
-        p_c_design = f_c * p_c
-
-        p_e = self.loads.external_pressure
-
-        if p_c_design <= 0:
-            utilisation = float("inf") if p_e > 0 else 0.0
-        else:
-            utilisation = p_e / p_c_design
-
-        details = {
-            "p_el": p_el,
-            "p_y": p_y,
-            "p_c": p_c,
-            "f_c": f_c,
-            "p_c_design": p_c_design,
-            "p_e": p_e,
-            "utilisation": utilisation,
-        }
-
-        logger.info(
-            f"API collapse: p_el={p_el / 1e6:.2f}, p_y={p_y / 1e6:.2f}, "
-            f"p_c={p_c / 1e6:.2f} MPa, util={utilisation:.3f}"
-        )
-        return utilisation, details
+        strategy = self._strategy_for(DesignCode.API_RP_1111)
+        return strategy._check_collapse(self.geometry, self.material, self.loads)
 
     def check_api_propagation(self) -> tuple[float, Dict[str, float]]:
         """API RP 1111 Sec 4.3.3 — propagation buckling.
@@ -699,7 +636,7 @@ class WallThicknessAnalyzer:
             code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
-            is_safe=max_util <= 1.0 and not unevaluated,
+            is_safe=within_limit(max_util, 1.0) and not unevaluated,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,

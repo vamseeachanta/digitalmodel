@@ -160,9 +160,13 @@ def test_item65_unknown_wire_construction_rejected():
         WireRopeProperties.from_excel_formula(40.0, construction="7x7 Unlisted")
 
 
-def test_item65_listed_construction_unchanged():
-    wire = WireRopeProperties.from_excel_formula(40.0, construction="6x19 Seale")
-    assert wire.mbl == pytest.approx(1570 * 40.0**2 / 1000)
+def test_item65_listed_construction_from_table_row():
+    # #5434 (PRO-118): the grade x d^2 formula had no breaking-force factor;
+    # values now come from the 6x36ws IWRC rows of aqwa/wire.csv, others refuse.
+    wire = WireRopeProperties.from_excel_formula(64.0, construction="6x36 IWRC")
+    assert wire.mbl == pytest.approx(2860.0)
+    with pytest.raises(ValueError, match="breaking-force factor"):
+        WireRopeProperties.from_excel_formula(40.0, construction="6x19 Seale")
 
 
 # ---------------------------------------------------------------------------

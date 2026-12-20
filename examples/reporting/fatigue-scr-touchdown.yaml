@@ -11,6 +11,22 @@ metadata:
       date: "2026-03-13"
       description: "Initial calculation"
 
+scope:
+  objective: "Check the touchdown weld of a steel catenary riser over 25 years without planned inspection."
+  inclusions:
+    - "Class E endurance, sea-state contributions and factored fatigue life"
+  exclusions:
+    - "Global riser analysis, rainflow counting and other weld locations"
+  limitations:
+    - "The chart gives relative contributions. Reproducing the absolute damage of 0.032 requires the missing stress counts and sea-state exposure times."
+
+design_basis:
+  codes:
+    - "DNV-RP-C203 (October 2011), Table 2-2, class E"
+    - "DNV-OS-F201 (2010), design fatigue factor of 10 for this example"
+  design_life: "25 years"
+  environment: "Seawater with cathodic protection at 1500 m water depth"
+
 inputs:
   - name: "S-N Curve Class"
     symbol: "C"
@@ -75,6 +91,28 @@ methodology:
       latex: "T_{calc} = \\frac{T_d}{D}"
       description: "Unfactored fatigue life in years."
 
+calculations:
+  - step: 1
+    description: "Illustrate the hot-spot stress lookup"
+    detail: |
+      A nominal range of 100 / 1.2 ≈ 83.33 MPa gives 100 MPa after applying the SCF.
+      At this point on the class E curve, N = 10^11.610 / 100^3 ≈ 407380 cycles.
+    code_clause: "DNV-RP-C203 (October 2011), Table 2-2"
+  - step: 2
+    description: "Allocate the reported Miner damage"
+    detail: |
+      The ten sea-state fractions sum to 1.0. The largest share occurs at 8 m wave height.
+      Its contribution to the reported sum of n/N is 0.32 × 0.032 = 0.01024.
+  - step: 3
+    description: "Apply the fatigue factor"
+    detail: |
+      Factored damage = 10 × 0.032 = 0.32, below the limit of 1.0.
+  - step: 4
+    description: "Compare fatigue life with the required life"
+    detail: |
+      At the reported damage rate, life = 25 / 0.032 = 781.25 years.
+      Rounded to 781.3 years, this exceeds the required 25 × 10 = 250 years.
+
 outputs:
   - name: "Total Unfactored Damage"
     symbol: "D"
@@ -91,12 +129,12 @@ outputs:
     symbol: "T_{calc}"
     value: 781.3
     unit: "years"
+    pass_fail: "pass"
+    limit: 250.0
   - name: "Minimum Required Life"
     symbol: "T_{req}"
     value: 250.0
     unit: "years"
-    pass_fail: "pass"
-    limit: 250.0
 
 assumptions:
   - "Linear damage accumulation (Palmgren-Miner) is valid"

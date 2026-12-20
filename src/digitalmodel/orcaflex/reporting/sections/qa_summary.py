@@ -20,7 +20,7 @@ def build_qa_summary(model, config) -> str:
     rows_html = []
     for jf in json_files:
         try:
-            data = json.loads(jf.read_text())
+            data = json.loads(jf.read_text(encoding="utf-8"))
             example_id = data.get("example_id", jf.stem.replace("_qa_results", ""))
             if data.get("skipped"):
                 rows_html.append(
@@ -29,10 +29,19 @@ def build_qa_summary(model, config) -> str:
                 )
                 continue
             checks = data.get("checks", [])
-            n_pass = sum(1 for c in checks if c.get("passed"))
-            n_fail = len(checks) - n_pass
-            status_cls = "pass" if n_fail == 0 else "fail"
-            status_str = "PASS" if n_fail == 0 else f"FAIL ({n_fail})"
+            # #5438: a check without a verdict, or a file with no checks, is not
+            # evaluated; neither is shown as PASS.
+            verdicts = [c.get("passed") for c in checks]
+            n_pass = sum(1 for v in verdicts if v is not None and bool(v))
+            n_fail = sum(1 for v in verdicts if v is not None and not bool(v))
+            n_unevaluated = len(checks) - n_pass - n_fail
+            if n_fail:
+                status_cls, status_str = "fail", f"FAIL ({n_fail})"
+            elif n_unevaluated or not checks:
+                status_cls = "skip"
+                status_str = f"NOT EVALUATED ({n_unevaluated or 'no checks'})"
+            else:
+                status_cls, status_str = "pass", "PASS"
             rows_html.append(
                 f"<tr><td>{example_id}</td>"
                 f"<td>{n_pass}</td>"

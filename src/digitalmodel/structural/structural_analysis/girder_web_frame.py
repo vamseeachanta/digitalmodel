@@ -30,6 +30,7 @@ from dataclasses import dataclass, replace
 from typing import Optional
 
 from digitalmodel.codes import DNV_RP_C201, CodeReference
+from digitalmodel.common.limits import within_limit
 
 from .buckling import PlateBucklingAnalyzer
 from .models import MaterialProperties
@@ -37,6 +38,7 @@ from .panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
     StiffenedPanelGeometry,
 )
+from digitalmodel.common.inputs import require_inputs
 
 # No edition of CN 30.1 is on record for the formulas that cite it (#4639), so
 # it is marked rather than guessed.
@@ -60,6 +62,13 @@ class WebPanel:
             raise ValueError("web panel dimensions must be > 0")
 
 
+def _require_finite_stress_and_factor(name: str, stress: float, gamma_m: float) -> None:
+    if not math.isfinite(stress):
+        raise ValueError(f"{name} must be finite, got {stress}")
+    if not math.isfinite(gamma_m) or gamma_m <= 0:
+        raise ValueError(f"gamma_m must be finite and > 0, got {gamma_m}")
+
+
 def web_shear_buckling_coefficient(depth_mm: float, length_mm: float) -> float:
     """Classical plate shear-buckling coefficient ``k_tau``.
 
@@ -67,6 +76,7 @@ def web_shear_buckling_coefficient(depth_mm: float, length_mm: float) -> float:
     ``k_tau = 4.0 + 5.34*(d/a)^2`` for ``a/d < 1`` (short panel),
     with ``d`` the shorter (depth) and ``a`` the panel length.
     """
+    require_inputs(depth_mm=(depth_mm, 'positive'), length_mm=(length_mm, 'positive'))  # #5364
     d, a = depth_mm, length_mm
     if a / d >= 1.0:
         return 5.34 + 4.0 * (d / a) ** 2
@@ -105,16 +115,23 @@ def check_web_frame_shear(
     web: WebPanel, material: MaterialProperties, applied_shear_mpa: float,
     *, gamma_m: float = 1.15,
 ) -> WebShearResult:
-    """Check a transverse-frame web panel against shear buckling."""
+    """Check a transverse-frame web panel against shear buckling.
+
+    Shear buckling depends on the magnitude of the shear, so a negative
+    ``applied_shear_mpa`` is checked as its absolute value. It must be finite,
+    and ``gamma_m`` finite and > 0.
+    """
+    _require_finite_stress_and_factor("applied_shear_mpa", applied_shear_mpa, gamma_m)
     tau_cr = web_shear_buckling_stress(web, material)
     design_cap = tau_cr / gamma_m
-    util = applied_shear_mpa / design_cap if design_cap > 0 else float("inf")
+    shear = abs(applied_shear_mpa)
+    util = shear / design_cap if design_cap > 0 else float("inf")
     return WebShearResult(
         critical_shear_stress_mpa=tau_cr,
         applied_shear_stress_mpa=applied_shear_mpa,
         k_tau=web_shear_buckling_coefficient(web.depth_mm, web.panel_length_mm),
         utilization=util,
-        passes=bool(applied_shear_mpa <= design_cap),
+        passes=bool(within_limit(shear, design_cap)),
     )
 
 
@@ -130,6 +147,7 @@ def girder_tripping_capacity(
     When ``bracket_spacing_mm`` is given it sets the torsional restraint length
     ``L_T`` — closer tripping brackets raise ``fT``.
     """
+    require_inputs(sigma_x=(sigma_x, 'finite'))  # #5364
     if bracket_spacing_mm is not None:
         girder = replace(girder, torsional_restraint_spacing=bracket_spacing_mm)
     analyzer = StiffenedPanelBucklingAnalyzer(material)
@@ -153,7 +171,13 @@ def check_girder_tripping(
     sigma_x: float, *, bracket_spacing_mm: Optional[float] = None,
     gamma_m: float = 1.15,
 ) -> GirderTrippingResult:
-    """Check girder tripping at a bracket spacing (DNV-RP-C201 Sec. 7.5.2)."""
+    """Check girder tripping at a bracket spacing (DNV-RP-C201 Sec. 7.5.2).
+
+    ``sigma_x`` is the axial stress, compression positive; a tensile (negative)
+    stress cannot trip the girder. It must be finite, and ``gamma_m`` finite
+    and > 0.
+    """
+    _require_finite_stress_and_factor("sigma_x", sigma_x, gamma_m)
     l_t = (bracket_spacing_mm if bracket_spacing_mm is not None
            else (girder.torsional_restraint_spacing or girder.plate_length))
     f_t = girder_tripping_capacity(girder, material, sigma_x,
@@ -165,5 +189,5 @@ def check_girder_tripping(
         applied_stress_mpa=sigma_x,
         bracket_spacing_mm=l_t,
         utilization=util,
-        passes=bool(sigma_x <= design_cap),
+        passes=bool(within_limit(sigma_x, design_cap)),
     )

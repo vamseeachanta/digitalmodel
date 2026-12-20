@@ -29,12 +29,16 @@ from .performance_monitor import (
     create_performance_dashboard
 )
 
-try:
-    import OrcFxAPI
-    ORCAFLEX_AVAILABLE = True
-except ImportError:
-    ORCAFLEX_AVAILABLE = False
-    print("Warning: OrcFxAPI not available. Running in mock mode.")
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+ORCAFLEX_AVAILABLE = OrcFxAPI is not None
+if OrcFxAPI is None:
+    print('Warning: OrcFxAPI not available. Running in mock mode.')
 
 # Logging is configured by the program that runs this module, not on
 # import (#4957); see the __main__ block for the standalone setup.

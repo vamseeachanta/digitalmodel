@@ -16,7 +16,13 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from datetime import datetime
 
-import OrcFxAPI
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+# The proxy resolves on first attribute access, so a host without the binding
+# imports this module and gets ModuleNotFoundError at the call site instead.
 
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
@@ -30,6 +36,8 @@ from .orcawave_data_extraction import (
     extract_all_added_mass,
     extract_all_damping
 )
+
+OrcFxAPI = _orcfxapi_lazy_api()
 
 
 # Unit labels of the wave-load RAOs read from the LoadRAOs table (D2-13).

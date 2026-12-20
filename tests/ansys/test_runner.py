@@ -11,6 +11,7 @@ from digitalmodel.ansys.runner import (
     ANSYSRunStatus,
     run_ansys,
 )
+from tests.ansys.mapdl_log_fixture import NORMAL_END
 
 
 def _script(tmp_path: Path) -> Path:
@@ -54,7 +55,7 @@ def test_successful_solve_marks_completed(tmp_path: Path, monkeypatch):
         ANSYSRunner, "_detect_executable", lambda self: Path("/fake/mapdl")
     )
     def simulate(*args, **kwargs):
-        (Path(kwargs["cwd"]) / "model.out").write_text("completed")
+        (Path(kwargs["cwd"]) / "model.out").write_text(NORMAL_END)
         return _completed(0)
 
     monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", simulate)

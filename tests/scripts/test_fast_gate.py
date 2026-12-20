@@ -243,6 +243,56 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
 
 
+def _repo(tmp_path):
+    """A git repository whose src/ and tests/ name one document and one data file."""
+    import subprocess
+    (tmp_path / "src").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "src/reader.py").write_text("SHAPES = 'aisc_shapes.yaml'\n")
+    (tmp_path / "tests/test_docs.py").write_text("PAGE = 'operator-guide.md'\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize("changed,skip", [
+    (["docs/domains/subsea/notes.md"], True),
+    (["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"], True),
+    (["data/aisc_shapes.yaml"], False),  # named by source
+    (["docs/guides/operator-guide.md"], False),  # named by a test
+    (["docs/registry/module-routing.yaml"], False),  # routing table
+    (["docs/maps/digitalmodel-operator-map.md"], False),  # operator map
+    (["docs/domains/subsea/build.py"], False),  # code under docs/
+    (["docs/domains/subsea/notes.md", "src/digitalmodel/units.py"], False),
+    (["README.md"], False),
+    ([], False),
+])
+def test_pr_skips_tests_only_for_documents_and_data_no_code_names(changed, skip, tmp_path):
+    assert fast_gate.skip_tests(changed, _repo(tmp_path)) is skip
+
+
+def test_run_deselects_slow_tests_and_limits_each_test(tmp_path, monkeypatch):
+    calls = []
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(fast_gate.subprocess, "run", lambda command, **kw: calls.append(command) or Done())
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": ["tests/test_a.py"], "shards": []}))
+    assert fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
+                           "--out", str(tmp_path / "r.json")]) == 0
+    command = calls[0]
+    assert command[len(command) - 1 - command[::-1].index("-m") + 1] == "not slow"
+    assert "--timeout=60" in command
+
+
+def test_slow_list_names_tests_by_node_id():
+    for line in fast_gate.read_list(ROOT / "scripts/ci/slow_tests.txt"):
+        path = line.split("::", 1)[0]
+        assert "::" in line and (ROOT / path).is_file(), line
+
+
 def select_for(monkeypatch, tmp_path, changed, *options):
     """Run ``select --pr`` for a list of changed paths, on the committed OWNERS.toml.
 
@@ -260,6 +310,58 @@ def test_every_pull_request_runs_the_smoke_set_and_the_contracts(monkeypatch, tm
     expected = [path for name in ("smoke_tests.txt", "repo_contract_tests.txt")
                 for path in fast_gate.read_list(ROOT / "scripts/ci" / name)]
     assert result["selected"] == sorted(expected)
+
+
+@pytest.mark.parametrize("changed, test", [
+    ("src/digitalmodel/lifting_lug/code_checks.py", "tests/docs/test_screening_agent_packs.py"),
+    ("src/digitalmodel/orcaflex/viv_screening.py", "tests/docs/test_hydrodynamics_coverage_audit.py"),
+    ("tests/marine_ops/installation/test_go_no_go.py", "tests/docs/test_hydrodynamics_coverage_audit.py"),
+])
+def test_a_change_runs_the_documents_that_record_it(monkeypatch, tmp_path, changed, test):
+    """A knowledge pack and a coverage table record names, lines and test counts of
+    files they do not import. Without this, the drift showed only on main."""
+    assert test in select_for(monkeypatch, tmp_path, [changed])["selected"]
+
+
+@pytest.mark.parametrize("changed", [
+    "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",  # #5345
+    "examples/workflows/fpso-mooring-full/input.yml",
+    "docs/registry/workflows.yaml",
+    "src/digitalmodel/parametric/refresh.py",
+    "atlases/fpso_mooring_full/default.txt",
+    "atlases/esp_pump_hydraulics/31e26d883763/manifest.yaml",  # #5377: a new atlas (#5385)
+])
+def test_an_atlas_basis_change_runs_the_atlas_tests_past_the_usual_limit(monkeypatch, tmp_path, changed):
+    """#5345 changed a basis file without a rebuild. The gate left the registry test to the
+    nightly run as slow (10 s), so the stale atlas showed only on main."""
+    recorded = tmp_path / "durations.json"
+    recorded.write_text(json.dumps({path: 10.0 for path in fast_gate.ATLAS_TESTS}))
+    result = select_for(monkeypatch, tmp_path, [changed], "--durations", str(recorded))
+    assert set(fast_gate.ATLAS_TESTS) <= set(result["selected"])
+    assert "atlas basis" in result["reasons"][changed]
+    assert "tests/parametric/test_atlas_provenance_entries.py" in result["selected"]
+
+
+def test_the_atlas_basis_is_the_one_the_fingerprint_hashes():
+    from digitalmodel.parametric import refresh
+
+    basis = fast_gate.atlas_basis()
+    for workflow in refresh.parametric_workflow_ids():
+        row = refresh._row(workflow)
+        assert {row["input"], *refresh.SOURCE_FILES.get(row["basename"], [])} <= basis, workflow
+    assert all((ROOT / path).is_file() for path in basis)
+    # An excused module runs in a response but cannot change a value (#5452): not hashed.
+    assert "src/digitalmodel/citations/resolver.py" in refresh.EXCUSED_SOURCE_FILES
+    assert "src/digitalmodel/citations/resolver.py" not in basis
+
+
+@pytest.mark.parametrize("changed, browser", [
+    ("tests/report_pack/test_report_pack.py", "true"), ("README.md", "false")])
+def test_the_browser_opens_first_only_for_the_report_tests(monkeypatch, tmp_path, changed, browser):
+    outputs = tmp_path / "outputs"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
+    select_for(monkeypatch, tmp_path, [changed])
+    assert f"browser={browser}" in outputs.read_text(encoding="utf-8").splitlines()
 
 
 def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tmp_path):
@@ -330,3 +432,81 @@ def test_groups_that_lose_a_selected_file_are_rejected(tmp_path):
     with pytest.raises(ValueError, match="every selected test file"):
         fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
                         "--out", str(tmp_path / "result.json")])
+
+
+def test_a_docs_only_pull_request_still_runs_the_contracts(monkeypatch, tmp_path):
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    result = select_for(monkeypatch, tmp_path, ["docs/domains/subsea/notes.md"])
+    contracts = sorted(fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt"))
+    assert result["skip_tests"] is True
+    assert result["selected"] == contracts
+    smoke = set(fast_gate.read_list(ROOT / "scripts/ci/smoke_tests.txt")) - set(contracts)
+    assert not smoke & set(result["selected"])
+
+
+def _named_repo(tmp_path):
+    """A repository whose tests read a demo, a data table and a pinned report by path."""
+    import subprocess
+    files = {
+        "examples/demos/lift/crane_demo.py": "FACTOR = 1.3\n",
+        "docs/cases/case-table.json": "{}\n",
+        "src/digitalmodel/spectra.py": "X = 1\n",
+        "docs/reports/seakeeping/manifest.json": '{"sources": {"src/digitalmodel/spectra.py": "ab"}}\n',
+        "tests/test_demo.py": 'DEMO = ROOT / "examples" / "demos" / "lift" / "crane_demo.py"\n',
+        "tests/test_cases.py": 'TABLE = CAMPAIGN / "case-table.json"\n',
+        "tests/test_report.py": 'REPORT = ROOT / "docs/reports/seakeeping"\n',
+        **{f"tests/test_readme_{i}.py": "README = 'README.md'\n" for i in range(fast_gate.NAMED_MAX + 1)},
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_pr_selects_tests_that_read_a_changed_file_by_path(tmp_path):
+    """#5109: a demo loaded by path, a case table and a digest-pinned source escaped the gate."""
+    root = _named_repo(tmp_path)
+    changed = ["examples/demos/lift/crane_demo.py", "docs/cases/case-table.json",
+               "src/digitalmodel/spectra.py", "examples/README.md", "changelog.d/1-x.md"]
+    assert fast_gate.named_tests(changed, root) == {
+        "docs/cases/case-table.json": ["tests/test_cases.py"],
+        "examples/demos/lift/crane_demo.py": ["tests/test_demo.py"],
+        "src/digitalmodel/spectra.py": ["tests/test_report.py"],
+    }  # README.md: more than NAMED_MAX test files name it, so it selects none
+    assert fast_gate.named_tests(changed, tmp_path / "missing") == {}
+
+
+def test_pr_contracts_run_with_their_slow_tests(monkeypatch, tmp_path):
+    result = select_for(monkeypatch, tmp_path, ["README.md"])
+    contracts = sorted(fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt"))
+    assert result["whole"] == contracts
+    whole = [group for group in result["groups"] if group.get("whole")]
+    assert sorted(path for group in whole for path in group["tests"]) == contracts
+    for group in result["groups"]:
+        command = fast_gate.pytest_command(group, Path("j.xml"), "", "", markers=fast_gate.PR_MARKERS)
+        assert (fast_gate.PR_MARKERS in command) is not bool(group.get("whole"))
+
+
+def test_a_data_file_a_manifest_pins_is_not_skipped(monkeypatch, tmp_path):
+    """No code names the file, but a manifest pins it, so its tests run (Codex review on #5298)."""
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {
+        "data/study/raw/force.dat": ["tests/scripts/test_fast_gate.py"]})
+    result = select_for(monkeypatch, tmp_path, ["data/study/raw/force.dat"])
+    assert result["skip_tests"] is False
+    assert "tests/scripts/test_fast_gate.py" in result["selected"]
+
+
+def test_a_data_file_a_record_pins_is_not_skipped(monkeypatch, tmp_path):
+    """No test names the file, but the riser register pins it, so its check nodes run
+    (Codex review on #5487, PRO-154)."""
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {})
+    monkeypatch.setattr(fast_gate, "pinned_nodes", lambda changed: {
+        "nodes": list(fast_gate.REGISTER_NODES),
+        "reasons": {"data/vessels/raw/floating__rao.json": "pinned by a committed record: 2 check nodes"}})
+    result = select_for(monkeypatch, tmp_path, ["data/vessels/raw/floating__rao.json"])
+    assert result["skip_tests"] is False
+    assert set(fast_gate.REGISTER_NODES) <= set(result["workflow_nodes"])

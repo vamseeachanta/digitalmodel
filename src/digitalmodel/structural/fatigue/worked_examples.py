@@ -44,6 +44,8 @@ from digitalmodel.structural.fatigue.sn_curves import (
     StandardSNCurves,
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
+from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +159,8 @@ def _weibull_histogram(
     pd.DataFrame
         Columns: ``range`` (MPa), ``count`` (cycles over design life).
     """
+    if not math.isfinite(design_life_years) or design_life_years <= 0:
+        raise ValueError("design_life_years must be finite and positive")
     total_cycles = design_life_years * cycles_per_year
 
     # Bin edges from 0 to 1.5× scale
@@ -344,7 +348,9 @@ def mooring_chain(
     scf : float, default 1.0
         SCF = 1.0 for chain (inherent stress concentration captured by curve).
     dff : float, default 5
-        Design fatigue factor per API RP 2SK / DNVGL-OS-E301 (permanent system).
+        Safety factor on life: DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2], for a
+        line not regularly inspected ashore whose neighbour has at most 0.8 of
+        its damage. API RP 2SK (2005) 7.5 gives 3 with its own curves.
 
     Returns
     -------
@@ -367,7 +373,7 @@ def mooring_chain(
             "FPSO spread mooring studless chain R3, 105 mm diameter. "
             "DNVGL-OS-E301 chain S-N curve, seawater + cathodic protection. "
             "Nominal link stress = tension range / (2 × π/4 × d²). DFF=5 per "
-            "API RP 2SK Table 5.5-1 (permanent system, unmanned inspection)."
+            "DNVGL-OS-E301 Ch.2 Sec.2 [6.4.2] (not regularly inspected ashore)."
         ),
         histogram=histogram,
         sn_curve=curve,
@@ -387,7 +393,7 @@ def mooring_chain(
         references=[
             "DNVGL-OS-E301 (2018) — studless chain S-N curve, as quoted by "
             "Lone et al. (2022), engrXiv 2377",
-            "API RP 2SK (2005) Table 5.5-1 — mooring DFF requirements",
+            "DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2] — safety factor of 5 on life",
             "DNVGL-RP-E301 (2020) — cathodic protection for mooring",
         ],
     )
@@ -409,6 +415,9 @@ def _compute_example(
     references: List[str],
 ) -> ExampleResult:
     """Run damage accumulation and build ExampleResult."""
+    for parameter, value in (("scf", scf), ("dff", dff)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{parameter} must be finite and positive")
     eff = histogram.copy()
     eff["range"] = histogram["range"] * scf
 
@@ -417,7 +426,7 @@ def _compute_example(
     damage = raw["total_damage"]
 
     life_years = design_life_years / damage if damage > 0 else math.inf
-    passes = (damage * dff) <= 1.0
+    passes = within_limit(damage * dff, 1.0)
 
     return ExampleResult(
         name=name,
@@ -585,13 +594,21 @@ def _histogram_chart_json(result: ExampleResult) -> str:
 
 def _summary_html(result: ExampleResult) -> str:
     dff_damage = result.damage * result.dff
-    status_color = "green" if result.passes else "red"
-    status_text = "PASS" if result.passes else "FAIL"
-    life_str = f"{result.life_years:.1f} years" if np.isfinite(result.life_years) else "∞"
+    # A missing damage reads NOT EVALUATED, never FAIL beside "nan"; D x DFF
+    # keeps the digits that stop a fail reading 1.0000 (#5438).
+    if is_missing(dff_damage):
+        status_color, status_text = "#555", "NOT EVALUATED"
+    else:
+        status_color = "green" if result.passes else "red"
+        status_text = "PASS" if result.passes else "FAIL"
+    if is_missing(result.life_years):
+        life_str = NOT_EVALUATED
+    else:
+        life_str = f"{result.life_years:.1f} years" if np.isfinite(result.life_years) else "∞"
     return (
         f"<table class='summary-table'><tbody>"
-        f"<tr><td>Miner Damage (design life)</td><td><b>{result.damage:.6f}</b></td></tr>"
-        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {dff_damage:.4f}</b></td></tr>"
+        f"<tr><td>Miner Damage (design life)</td><td><b>{format_value(result.damage, '.6f')}</b></td></tr>"
+        f"<tr><td>DFF = {result.dff}</td><td><b>D × DFF = {format_ratio(dff_damage, 4)}</b></td></tr>"
         f"<tr><td>Estimated Fatigue Life</td><td><b>{life_str}</b></td></tr>"
         f"<tr><td>Design Life</td><td>{result.design_life_years:.0f} years</td></tr>"
         f"<tr><td>SCF</td><td>{result.scf:.2f}</td></tr>"
@@ -614,11 +631,12 @@ def _damage_table_html(result: ExampleResult) -> str:
     for r in top:
         rows.append(
             f"<tr>"
-            f"<td>{r.get('stress_range', 0):.1f}</td>"
-            f"<td>{r.get('cycles_applied', 0):.2e}</td>"
-            f"<td>{r.get('cycles_allowable', 0):.2e}</td>"
-            f"<td>{r.get('damage_increment', 0):.6f}</td>"
-            f"<td>{r.get('cumulative_damage', 0):.6f}</td>"
+            # A missing entry reads "not evaluated", never 0 (#5438).
+            f"<td>{format_value(r.get('stress_range'), '.1f')}</td>"
+            f"<td>{format_value(r.get('cycles_applied'), '.2e')}</td>"
+            f"<td>{format_value(r.get('cycles_allowable'), '.2e')}</td>"
+            f"<td>{format_value(r.get('damage_increment'), '.6f')}</td>"
+            f"<td>{format_value(r.get('cumulative_damage'), '.6f')}</td>"
             f"</tr>"
         )
     rows_html = "\n".join(rows)

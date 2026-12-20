@@ -377,7 +377,7 @@ class TestSlingConfig:
 
     def test_safety_factor_check(self):
         """Should pass with low load, fail with high load."""
-        sling = SlingConfig(sling_mbl_kN=2000.0, safety_factor=3.0, most_loaded_share=0.25)
+        sling = SlingConfig(sling_mbl_kN=2000.0, most_loaded_share=0.25)
         result_low = sling.calculate_sling_tension(200.0)
         result_high = sling.calculate_sling_tension(5000.0)
         assert result_low["pass"] is True
@@ -514,3 +514,63 @@ def test_equal_share_opt_in_cannot_bypass_skew_floor():
     result = SlingConfig(allow_equal_load_share=True, skew_load_factor=1.1).calculate_sling_tension(10)
     assert result["skew_load_factor_below_minimum"] is True
     assert result["pass"] is False
+
+
+def _two_leg_sling(**kwargs):
+    return SlingConfig(**{**dict(
+        num_slings=2, sling_angle_deg=45, sling_mbl_kN=500, most_loaded_share=0.5,
+    ), **kwargs})
+
+
+HOOK_20T_KN = 20 * 9.80665
+
+
+def test_two_leg_sling_fails_the_api_factor_5166():
+    # API RP 2A-WSD (21st edition) Sec. 2.4.2.f asks for 4 on static sling load.
+    # 196.1 * 0.5 / sin 45 = 138.7 kN, 500 / 138.69 = 3.605; with SKL 1.1 and
+    # tilt 1.05 the tension is 160.2 kN and the factor 3.12.
+    result = _two_leg_sling().calculate_sling_tension(HOOK_20T_KN)
+    assert result["static_sling_load_kN"] == pytest.approx(138.7)
+    assert result["safety_factor_on_static_load"] == pytest.approx(3.605, abs=0.006)
+    assert result["sling_tension_per_leg_kN"] == pytest.approx(160.2)
+    assert result["achieved_safety_factor"] == pytest.approx(3.12)
+    assert result["required_safety_factor"] == 4.0
+    assert result["pass"] is False
+    assert "2.4.2.f" in result["safety_factor_basis"]
+    assert "static sling load" in result["safety_factor_basis"]
+    assert "project assumption" in result["tilt_factor_basis"]
+    assert result["citations"][1]["section"] == "2.4.2.f"
+
+
+def test_four_leg_sling_is_checked_with_skew_and_tilt_5166():
+    # 4.33 on static load alone; 3.10 once SKL 1.33 and tilt 1.05 are included.
+    result = _two_leg_sling(
+        num_slings=4, sling_mbl_kN=300, most_loaded_share=0.25,
+    ).calculate_sling_tension(HOOK_20T_KN)
+    assert result["safety_factor_on_static_load"] == pytest.approx(4.33)
+    assert result["achieved_safety_factor"] == pytest.approx(3.10)
+    assert result["pass"] is False
+
+
+def test_factor_below_four_needs_a_reason_5166():
+    for reason in (None, "  "):
+        with pytest.raises(ValueError, match="carefully controlled"):
+            _two_leg_sling(safety_factor=3.0, safety_factor_justification=reason)
+    result = _two_leg_sling(
+        safety_factor=3.0, safety_factor_justification="Sheltered lift, weighed load",
+    ).calculate_sling_tension(HOOK_20T_KN)
+    assert result["pass"] is True
+    assert result["safety_factor_justification"] == "Sheltered lift, weighed load"
+
+
+@pytest.mark.parametrize("factor", [2.99, float("nan"), float("inf")])
+def test_factor_below_three_or_not_finite_is_refused_5166(factor):
+    with pytest.raises(ValueError):
+        _two_leg_sling(safety_factor=factor, safety_factor_justification="any")
+
+
+def test_factor_lowered_after_construction_is_refused_5166():
+    sling = _two_leg_sling()
+    sling.safety_factor = 3.0
+    with pytest.raises(ValueError, match="carefully controlled"):
+        sling.calculate_sling_tension(HOOK_20T_KN)

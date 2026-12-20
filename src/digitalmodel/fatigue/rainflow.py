@@ -15,6 +15,8 @@ import pandas as pd
 from pylife.stress.rainflow import FourPointDetector
 from pylife.stress.rainflow.recorders import LoopValueRecorder
 
+from digitalmodel.common.limits import within_limit
+
 from .damage import miner_damage
 from .sn_curves import get_sn_curve
 
@@ -264,7 +266,7 @@ def fatigue_life(
         "damage": total_damage,
         "life_factor": life_factor,
         "years_to_failure": years_to_failure,
-        "pass_fail": "PASS" if life_factor >= 1.0 else "FAIL",
+        "pass_fail": "PASS" if within_limit(1.0, life_factor) else "FAIL",
         "histogram": hist,
         "cycle_count": cycles,
     }

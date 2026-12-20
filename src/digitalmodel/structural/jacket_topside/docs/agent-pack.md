@@ -15,14 +15,35 @@ The code revision applies to repository citations throughout this pack; section 
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Joint check update, 2026-12-19 (#5140): the joint rows below that describe `punching_shear_uc`, `_qq_factor`, `_applied_punching_shear` and `chord_utilization` describe the withdrawn check at the code pin. That check overstated the axial capacity up to 4.3 times. The current function is `joint_strength_uc`, see section 1.1.
+
 ## 1. Purpose and scope
 
-The public API provides tubular section properties, member tension/compression/bending/interaction checks, joint classification, and simplified punching-shear checks. [src/digitalmodel/structural/jacket_topside/__init__.py:L10-L47]
+The public API provides tubular section properties, member tension/compression/bending/interaction checks, joint classification, and the Sec. 4.3 joint strength check. [src/digitalmodel/structural/jacket_topside/__init__.py:L10-L47]
 The workflow delegates member and joint calculations and writes optional JSON and CSV summaries. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L92-L119]
 A separately imported dented-axial function predicts normalized residual capacity and compares demand; it does not establish engineering acceptance or an API assessment level. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L4-L9] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L90-L111]
 On main the package also contains `damaged_member_screen.py` (offline damaged tubular screening; its docstring states that no API/ISO fitness verdict is established), which this pack's code revision does not cover and which was not reviewed here [src/digitalmodel/structural/jacket_topside/damaged_member_screen.py:L1-L5] (main 205ab782a). The structural domain is registered as stable; this is domain metadata, not a qualification of each calculation. [docs/registry/module-routing.yaml:L400-L405]
 The dented subset excludes applied bending and hydrostatic pressure and requires explicit support, dent and bow-reference conditions. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L149-L158] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L173-L190]
 The member/joint checks are local capacity calculations; the workflow supplies no global structural solution or coordinate transformation. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L77-L90]
+
+### 1.1 Joint strength check (current)
+
+`joint_strength_uc` applies API RP 2A-WSD, 21st edition, with Errata and Supplement 3 (October 2007), Sec. 4.3.
+
+| Item | Source | Behaviour |
+|---|---|---|
+| Capacity Pa, Ma | Eq. 4.3-1a, 4.3-1b | FS = 1.60; 1.20 with `one_third_increase` (Sec. 4.3.4) |
+| Qu | Table 4.3-1 | K, T/Y and X; tension and compression; in-plane and out-of-plane bending |
+| Qf | Eq. 4.3-2, 4.3-3, Table 4.3-2 | From `ChordLoads`, which is required; chord tension is positive |
+| Thickened can | Eq. 4.3-4 | Only when `nominal_chord_wt` and `can_length` are given |
+| Classification | Sec. 4.2.4, 4.3.2 | Weighted average from `classification`; required for more than two braces |
+| Two braces, no `classification` | Sec. 4.2.4 (#5202) | Lowest of K, T/Y and X on the same face, of T/Y and X on opposite faces; the result states it. K needs the axial loads balanced to within 10 % |
+| Interaction ratio | Eq. 4.3-5 | Axial + (in-plane) squared + out-of-plane |
+| Validity range | Sec. 4.3.1 | beta 0.2 to 1.0, gamma 10 to 50, theta 30 to 90 degrees, Fy up to 72 ksi; outside it the check raises `ValueError` |
+
+Table: Joint strength check, clause by clause.
+
+Overlapping joints (Sec. 4.4) and grouted joints (Sec. 4.5) are not implemented; a negative gap is refused. The minimum capacity rule of Sec. 4.2.3 is not checked. Assumptions made from missing inputs are listed in `details["assumptions"]`.
 
 ## 2. Inputs and outputs
 
@@ -83,7 +104,7 @@ Validated means the closed-form geometry check only; the dented hand calculation
 | V1 annular area; validated closed form | Integrating an annulus gives area pi times the difference of squared radii; synthetic fixture is in the test | `pi/4*(24**2-22.5**2)` in²; absolute error below 1e-4 in² | `tests/structural/jacket_topside/test_jacket_topside.py::TestTubularSection::test_cross_sectional_area` | PASS / PASS. [tests/structural/jacket_topside/test_jacket_topside.py:L39-L52] [tests/structural/jacket_topside/test_jacket_topside.py:L95-L98] |
 | R5 dented-axial formula; synthetic arithmetic regression | Test documents Cho (1987), Volume I, equations 6.13–6.17, printed page 194; fixture in test, zero pressure; complete primary equation image remains unchecked (U2) | Capacity/yield 0.4 and demand/capacity 0.5 displayed; compare full-precision test constants, absolute tolerance 1e-10 dimensionless for decimal rounding only | `tests/structural/jacket_topside/test_dented_axial_screen.py::test_hand_calculation` | PASS / PASS. [tests/structural/jacket_topside/test_dented_axial_screen.py:L47-L84] |
 | R1 member compression; hand calculation (#5139) | Eq. 3.2.2-1 evaluated by hand: 24 x 0.75 in, Fy = 36 ksi, kL = 240 in, Kl/r = 29.18, Cc = 126.1 | Fa = 20.00 ksi, absolute error below 0.01 ksi | `tests/structural/jacket_topside/test_jacket_topside.py::TestAxialCompression::test_hand_calc_inelastic` | PASS / PASS. [tests/structural/jacket_topside/test_jacket_topside.py:L227-L239] |
-| R2 simplified joint; regression | Synthetic loads/geometry and current algorithm | Low-load result passes and UC at most 1 dimensionless; no independent capacity reference | `tests/structural/jacket_topside/test_jacket_topside.py::TestPunchingShear::test_low_load_passes` | PASS / PASS. [tests/structural/jacket_topside/test_jacket_topside.py:L506-L527] |
+| R2 joint axial strength; hand calculation (#5140) | API RP 2A-WSD (2007) Sec. 4.3 evaluated by hand for five T/Y, X and K joints: chord wall 1 in, Fy = 50 ksi, no chord load | Allowable axial load 392.64, 458.61, 306.25, 321.88 and 584.71 kips; relative error below 1e-4 | `tests/structural/jacket_topside/test_joint_strength.py::test_axial_compression_capacity` | Not in the code pin; replaces the withdrawn `punching_shear_uc` regression. PASS on 2026-12-19. [tests/structural/jacket_topside/test_joint_strength.py:L38-L55] |
 | R3 specimen exclusion; regression | Published specimen data in test; material ratio is outside fitted study | Exactly 1 material flag; no numerical capacity; engineering acceptance false | `tests/structural/jacket_topside/test_dented_axial_screen.py::test_published_b1_remains_unvalidated` | PASS / PASS. [tests/structural/jacket_topside/test_dented_axial_screen.py:L250-L270] |
 | R4 registered workflow; regression | `examples/workflows/jacket-member-joint-checks/input.yml`; outputs are synthetic snapshots | Member and joint UCs equal existing assertions within pytest's default approximation; member UCs display 0.4 and 0.6, joint UC 0.1 dimensionless | `tests/workflows/test_durable_workflows.py::test_workflow_registry[jacket-member-joint-checks]` | PASS / PASS: guarded optional imports permit offline execution in a temporary copy. [docs/registry/workflows.yaml:L782-L792] [tests/workflows/test_durable_workflows.py:L1125-L1136] [src/digitalmodel/engine.py:L30-L36] [src/digitalmodel/solvers/orcaflex/orcaflex_modal_analysis.py:L9-L13] |
 

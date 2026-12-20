@@ -17,6 +17,8 @@ Functions:
 
 import numpy as np
 import pandas as pd
+
+from digitalmodel.marine_ops._checks import finite, fraction, positive
 from typing import Optional, Union, Dict, Any, List, Tuple
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
@@ -305,6 +307,7 @@ def calculate_porosity(
     Returns:
         Effective porosity (fraction)
     """
+    finite(neutron_porosity=neutron_porosity, density_porosity=density_porosity)
     if shale_correction:
         # Simple neutron-density porosity averaging with shale correction
         porosity = np.sqrt((neutron_porosity**2 + density_porosity**2) / 2)
@@ -330,6 +333,9 @@ def calculate_permeability(
     Returns:
         Permeability in millidarcies (mD)
     """
+    fraction(porosity=porosity)
+    if porosity == 1.0:
+        raise ValueError("porosity must be below 1")
     if method == "kozeny_carman":
         # Simplified Kozeny-Carman equation
         # k = C * φ³ / (1-φ)², where C is a constant
@@ -371,6 +377,12 @@ def calculate_water_saturation(
     Returns:
         Water saturation (fraction)
     """
+    positive(
+        resistivity_water=resistivity_water,
+        resistivity_formation=resistivity_formation,
+        porosity=porosity,
+    )
+    fraction(porosity=porosity)
     if method == "archie":
         # Archie's equation: Sw = ((a * Rw) / (φ^m * Rt))^(1/n)
         a = kwargs.get('tortuosity_factor', 1.0)
@@ -423,6 +435,7 @@ def create_sandstone_reservoir(
     Returns:
         ReservoirProperties instance for sandstone
     """
+    fraction(water_saturation=water_saturation)
     rock = RockProperties(
         porosity=porosity,
         permeability=permeability,
@@ -470,6 +483,7 @@ def create_carbonate_reservoir(
     Returns:
         ReservoirProperties instance for carbonate
     """
+    fraction(water_saturation=water_saturation)
     rock = RockProperties(
         porosity=porosity,
         permeability=permeability,

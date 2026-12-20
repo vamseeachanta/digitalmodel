@@ -74,6 +74,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -123,9 +124,31 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Find the lower vertical uplift capacity of a sealed suction caisson in uniform clay.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Wall adhesion, reverse end bearing and comparison of two failure mechanisms</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Caisson and soil weights, cyclic degradation and inclined loading</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>Both walls use the same adhesion factor. No design load or resistance factor is supplied for a capacity check.</li>
+  </ul>
+</div>
 
-
-
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-E303, suction anchors in clay</li>
+    <li>API RP 2SK, stationkeeping system context</li>
+  </ul>
+  <p><strong>Environment:</strong> Undrained uplift in clay with constant shear strength of 30 kPa</p>
+</div>
 
 <div class="card">
   <h2>Inputs</h2>
@@ -221,7 +244,38 @@ details[open] summary{margin-bottom:8px;}
   </div>
 </div>
 
-
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Find the inner diameter and wall adhesion</h3>
+    <div class="calc-detail">Inner diameter = 5.0 − 2 × 0.04 = 4.92 m.
+Unit adhesion = 0.65 × 30 = 19.5 kPa on each wall.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Integrate adhesion over the embedded surfaces</h3>
+    <div class="calc-detail">Outer friction = 19.5 × π × 5.0 × 15 = 4594.579 kN.
+Inner friction = 19.5 × π × 4.92 × 15 = 4521.066 kN.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Lift the plug with the caisson</h3>
+    <div class="calc-detail">The plug moves with the inner wall. Only the outer wall mobilizes adhesion.
+Q_plug = 4594.579 + 9 × 30 × π × 5.0² / 4 ≈ 9896.02 kN.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Pull the caisson out around the stationary plug</h3>
+    <div class="calc-detail">Both walls mobilize adhesion and only the steel rim carries bearing.
+Q_wall = 4594.579 + 4521.066 + 9 × 30 × π × (5.0² − 4.92²) / 4 ≈ 9283.93 kN.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 5: Select the governing mechanism</h3>
+    <div class="calc-detail">Q = min(9896.02, 9283.93) = 9283.93 kN. Wall pull-out governs.
+</div>
+  </div>
+</div>
 
 <div class="card">
   <h2>Outputs</h2>

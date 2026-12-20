@@ -31,6 +31,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     AnodeMaterial,
 )
 from digitalmodel.cathodic_protection.design_spec import _UniqueKeySafeLoader
+from digitalmodel.common.limits import within_limit
 
 _FROZEN = ConfigDict(extra="forbid", frozen=True)
 
@@ -154,11 +155,15 @@ def _exclusions(
     individual_mass: float, count: int, total_mass: float, limits: SelectionConstraints
 ) -> tuple[str, ...]:
     reasons = []
-    if limits.max_individual_mass_kg is not None and individual_mass > limits.max_individual_mass_kg:
+    if limits.max_individual_mass_kg is not None and not within_limit(
+        individual_mass, limits.max_individual_mass_kg
+    ):
         reasons.append("max_individual_mass_kg")
     if limits.max_count is not None and count > limits.max_count:
         reasons.append("max_count")
-    if limits.max_total_mass_kg is not None and total_mass > limits.max_total_mass_kg:
+    if limits.max_total_mass_kg is not None and not within_limit(
+        total_mass, limits.max_total_mass_kg
+    ):
         reasons.append("max_total_mass_kg")
     return tuple(reasons)
 

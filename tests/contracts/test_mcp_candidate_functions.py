@@ -37,9 +37,25 @@ def _rainflow_count(result):
     return dict(totals)
 
 
+def _dirlik_damage(result):
+    return result.damage_rate
+
+
+def _dirlik_inputs(inputs):
+    from digitalmodel.fatigue.spectral_fatigue import SpectralMoments
+
+    return {**inputs, "moments": SpectralMoments(**inputs["moments"])}
+
+
+# Conversion of the table's plain inputs to the call's types, keyed by name.
+PREPARE = {
+    "dirlik_damage": _dirlik_inputs,
+}
+
 # Reduction of each function's result to the table's ``output``, keyed by name.
 REDUCE = {
     "rainflow_count": _rainflow_count,
+    "dirlik_damage": _dirlik_damage,
 }
 
 
@@ -67,8 +83,9 @@ def test_signature_is_stable(entry):
 @pytest.mark.parametrize("entry", ENTRIES, ids=_id)
 def test_worked_case(entry):
     fn = resolve(entry["path"])
-    reduce = REDUCE[entry["path"].rsplit(".", 1)[-1]]
-    got = reduce(fn(**entry["inputs"]))
+    name = entry["path"].rsplit(".", 1)[-1]
+    inputs = PREPARE.get(name, dict)(entry["inputs"])
+    got = REDUCE[name](fn(**inputs))
     expected = entry["expected"]
     if isinstance(expected, dict):
         assert set(got) == {float(k) for k in expected}

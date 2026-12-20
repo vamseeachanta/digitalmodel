@@ -23,7 +23,7 @@ VesselTypes:
     InitialX: 20
     InitialY: 0
     InitialZ: -18
-    Mass: 100000
+    Mass: 100  # te (#5434; was 100000, a mass in kg)
     Volume: 100
     Height: 2
     Diameter: 6
@@ -39,7 +39,7 @@ VesselTypes:
     InitialX: -10
     InitialY: 17.3
     InitialZ: -18
-    Mass: 100000
+    Mass: 100  # te (#5434; was 100000, a mass in kg)
     Volume: 100
     Height: 2
     Diameter: 6
@@ -55,7 +55,7 @@ VesselTypes:
     InitialX: -10
     InitialY: -17.3
     InitialZ: -18
-    Mass: 100000
+    Mass: 100  # te (#5434; was 100000, a mass in kg)
     Volume: 100
     Height: 2
     Diameter: 6

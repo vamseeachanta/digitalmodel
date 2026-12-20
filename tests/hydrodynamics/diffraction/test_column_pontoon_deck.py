@@ -34,7 +34,13 @@ def test_excluded_types_stay_placeholder(vessel_type):
     assert select_form(record(vessel_type)) == "placeholder"
 
 
-def test_column_deck_gdf_preserves_volume(tmp_path, monkeypatch):
+@pytest.fixture(scope="module")
+def assumed_build(tmp_path_factory):
+    """One build of the assumed record and the parameters and report behind its mesh.
+
+    The volume check and the first of the two repeatability builds share it; the
+    second build stays independent (PRO-133: one 27 s build fewer).
+    """
     captured = {}
     generate = builder.generate_column_pontoon
 
@@ -43,8 +49,14 @@ def test_column_deck_gdf_preserves_volume(tmp_path, monkeypatch):
         captured.update(parameters=parameters, report=report)
         return mesh, report
 
-    monkeypatch.setattr(builder, "generate_column_pontoon", capture)
-    result = build_deck(record(), tmp_path)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(builder, "generate_column_pontoon", capture)
+        result = build_deck(assumed_source_record(), tmp_path_factory.mktemp("assumed") / "first")
+    return result, captured
+
+
+def test_column_deck_gdf_preserves_volume(assumed_build):
+    result, captured = assumed_build
     assert result is not None and result.mesh_kind == "parametric"
     assert result.form == "column_pontoon"
     assert result.mesh_path.name == "hull.gdf"
@@ -79,12 +91,12 @@ def assumed_source_record():
     )
 
 
-def test_assumed_geometry_labels_and_repeatable_outputs(tmp_path):
+def test_assumed_geometry_labels_and_repeatable_outputs(tmp_path, assumed_build):
     """All output labels identify assumptions; independent builds match bytewise."""
     from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 
     source = assumed_source_record()
-    result = build_deck(source, tmp_path / "first")
+    result, _ = assumed_build
     assert "assumed proportions" in result.vessel
     assert source.name not in result.vessel
     spec = DiffractionSpec.from_yaml(result.spec_path)

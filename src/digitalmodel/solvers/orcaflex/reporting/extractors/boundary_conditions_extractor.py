@@ -1,12 +1,15 @@
 """
 Extractor for boundary conditions from OrcaFlex line objects.
 """
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 from ..models.boundary_conditions import BCData, BCEndData, SeabedModelData
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
 def extract_boundary_conditions(line: 'ofx.OrcaFlexLineObject') -> BCData:

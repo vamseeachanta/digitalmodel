@@ -16,12 +16,13 @@ from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.orcaflex.viv_screening import estimate_response_amplitude
 from digitalmodel.viv_screening.inputs import parse_in_line, parse_inputs
+from digitalmodel.viv_lock_in_bands import CF_LOCK_IN_VR_LOW_MASS_RATIO, IL_LOCK_IN_VR
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
 DETAILED_TOOL = "SHEAR7/VIVANA-class detailed VIV analysis"
-CF_LOCK_IN_VR = (4.0, 8.0)
-IL_LOCK_IN_VR = (1.0, 3.5)
+CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO  # C205 (2010) Sec. 9.1.7, risers and pipelines
 DAMAGE_COLUMNS = (
     "stress_range_MPa",
     "cycles_per_year",
@@ -31,7 +32,7 @@ DAMAGE_COLUMNS = (
     "il_damage_per_year",
 )
 STANDARD = (
-    "DNV-RP-C205 (2019) Sec 9 reduced-velocity screening; "
+    "DNV-RP-C205 (October 2010) Sec 9.1.7 and 9.1.8 reduced-velocity screening; "
     "DNV-RP-F105 (2017) Sec 4 natural frequency; "
     "DNV-RP-C203 S-N Miner damage rate (table numbering: "
     f"{DNV_RP_C203_IMPLEMENTED_EDITION}; verified coefficients: "
@@ -42,15 +43,26 @@ STANDARD = (
 def router(cfg: dict) -> dict:
     settings, beam, viv = parse_inputs(cfg)
     in_line = parse_in_line(settings, viv)
+    from digitalmodel.viv_screening import long_riser  # #4868; imported here to keep line locators
+
+    long_block = long_riser.parse(settings, beam, viv)
+    if long_block is not None and in_line is not None:
+        raise ValueError(
+            "viv_screening long_riser does not combine with in_line (the DNV-RP-F105 "
+            "in-line model is for free spans)"
+        )
     rows = _mode_rows(settings, beam, viv, in_line)
-    reasons = _escalation_reasons(settings, rows, viv, in_line)
+    reasons = _escalation_reasons(settings, rows, viv, in_line, long_block is not None)
     curve_settings = settings["sn_curve"]
     try:
         curve = get_sn_curve(curve_settings["curve"], curve_settings["environment"])
     except ValueError as exc:
         raise ValueError(f"viv_screening sn_curve: {exc}") from exc
     cf_rate = il_rate = None
-    if not reasons:
+    long_result = None
+    if long_block is not None and not reasons:
+        long_result, cf_rate = _long_riser_rate(rows, settings, beam, viv, long_block, curve, reasons)
+    elif not reasons:
         cf_rate = _damage_rate(rows, settings, curve)
         if in_line is not None:
             il_rate = _in_line_damage_rate(rows, settings, curve, in_line)
@@ -62,7 +74,7 @@ def router(cfg: dict) -> dict:
     locked = [row["mode"] for row in rows if row["cf_lock_in"] or row["il_lock_in"]]
     # A FAIL stands: a response that is not modelled can only add damage to it.
     # Otherwise the screen escalates instead of passing (#3283 V01).
-    if not reasons and not (locked and life < required_life):
+    if not reasons and not (locked and not within_limit(required_life, life)):
         reasons.extend(_unmodelled_response(rows, in_line))
         if reasons:
             rate = life = cf_rate = il_rate = None
@@ -71,7 +83,7 @@ def router(cfg: dict) -> dict:
     status = (
         "escalate"
         if reasons
-        else ("fail" if locked and life < required_life else "pass")
+        else ("fail" if locked and not within_limit(required_life, life) else "pass")
     )
     totals = {
         "screening_status": status,
@@ -92,6 +104,9 @@ def router(cfg: dict) -> dict:
     cfg["viv_screening"] = _result_block(
         settings, rows, viv, locked, totals, reasons, in_line
     )
+    if long_result is not None:
+        # The input block stays as given, so a returned or echoed configuration runs again.
+        cfg["viv_screening"]["long_riser_result"] = long_result
     if in_line is not None:
         cfg["viv_screening"]["in_line_response"] = in_line.echo()
     _write_outputs(cfg, settings, rows, totals)
@@ -117,18 +132,6 @@ def _unmodelled_response(rows: list[dict], in_line) -> list[str]:
                 "this screening, so cross-flow damage alone cannot pass it. "
                 "Declare in_line.safety_class and in_line.span_type to assess it "
                 "by DNV-RP-F105 Sec. 4.3"
-            )
-        between = (IL_LOCK_IN_VR[1], CF_LOCK_IN_VR[0])
-        if any(
-            row["Vr_hi"] > between[0]
-            and row["Vr_lo"] < between[1]
-            and not (row["cf_lock_in"] or row["il_lock_in"])
-            for row in rows
-        ):
-            reasons.append(
-                f"T8: a mode has a reduced velocity between the in-line and cross-flow "
-                f"bands, {between[0]:g} to {between[1]:g}. DNV-RP-F105 puts it inside "
-                "both responses (4.3.5 and Figure 4-5), so it is not clear of VIV"
             )
         return reasons
     if any(in_line.cross_flow_possible(row["Vr_lo"], row["Vr_hi"]) for row in rows):
@@ -190,8 +193,44 @@ def _mode_rows(settings: dict, beam, viv, in_line=None) -> list[dict]:
     return rows
 
 
+def _long_riser_rate(rows, settings, beam, viv, block, curve, reasons):
+    """Damage rate of the dominant mode on the long-riser path; adds T7 or T10 to ``reasons``.
+
+    T1, T2 and T3 do not apply on this path (#4868): the unit modal stress is computed for each
+    mode, and the multi-mode response is stated as a caveat instead of escalating.
+    """
+    from digitalmodel.viv_screening import long_riser
+    for row in rows:
+        row.update(stress_range_MPa=0.0, cycles_per_year=0.0, damage_per_year=0.0)
+
+    def damage_of(stress_range, row):
+        return _annual_damage(stress_range, _annual_cycles(row, settings), curve)
+
+    result = long_riser.assess(rows, settings, beam, viv, block, damage_of)
+    dominant = result.pop("dominant_row")
+    if dominant is not None:
+        if result["verdict"] == "indeterminate":
+            reasons.append(
+                f"T7: the dominant long-riser mode {dominant['mode']} is locked in with zero "
+                "modelled A/D; response is indeterminate"
+            )
+            return result, None
+        dominant.update(
+            stress_range_MPa=result["stress_range_MPa"],
+            cycles_per_year=_annual_cycles(dominant, settings),
+            damage_per_year=result["damage_rate_per_year"],
+        )
+    if result["verdict"] == "escalate":
+        reasons.append(
+            f"T10: long-riser dominant mode {result['dominant_mode']} uses "
+            f"{result['damage_share_of_allowable']:.3g} of the allowable damage, more than "
+            f"{long_riser.DAMAGE_SHARE_LIMIT:g}; the multi-mode response is not modelled"
+        )
+    return result, result["damage_rate_per_year"]
+
+
 def _escalation_reasons(
-    settings: dict, rows: list[dict], viv, in_line=None
+    settings: dict, rows: list[dict], viv, in_line=None, long_path: bool = False
 ) -> list[str]:
     if not rows:
         raise ValueError("viv_screening rows must be nonempty for modal coverage")
@@ -200,11 +239,13 @@ def _escalation_reasons(
         raise ValueError("viv_screening Vr_hi must be finite and nonnegative")
     locked = [row for row in rows if row["cf_lock_in"] or row["il_lock_in"]]
     reasons = []
-    if locked and settings["unit_modal_stress_MPa"] is None:
+    # On the long-riser path the unit modal stress is computed for each mode and the
+    # multi-mode response is a stated caveat, so T1, T2 and T3 do not apply (#4868).
+    if not long_path and locked and settings["unit_modal_stress_MPa"] is None:
         reasons.append("T1: lock-in requires unit_modal_stress_MPa")
-    if any(row["cf_lock_in"] and row["A_over_D"] > 0.8 for row in rows):
+    if not long_path and any(row["cf_lock_in"] and row["A_over_D"] > 0.8 for row in rows):
         reasons.append("T2: cross-flow A/D exceeds 0.8 screening confidence limit")
-    if len(locked) >= 3:
+    if not long_path and len(locked) >= 3:
         reasons.append("T3: three or more unique modes locked in (CF and IL combined)")
     # Vr_hi = U_max/(f_n*D) decreases with increasing modal frequency.
     # Strictly below both inclusive bands is required to clear higher modes.
@@ -219,11 +260,12 @@ def _escalation_reasons(
             "T5: Reynolds number outside workflow applicability window [300, 1e7]"
         )
     # Inclusive lock-in at a band edge has zero modelled A/D; that is an
-    # indeterminate response, not zero fatigue (#3283 V02).
-    if any(row["cf_lock_in"] and not row["A_over_D"] > 0 for row in rows):
+    # indeterminate response, not zero fatigue (#3283 V02). On the long-riser path only
+    # the dominant mode's damage is used, so the rule applies to that mode alone.
+    if not long_path and any(row["cf_lock_in"] and not row["A_over_D"] > 0 for row in rows):
         reasons.append(
-            "T7: cross-flow lock-in with zero modelled A/D (band edge or "
-            "suppressed response); response is indeterminate"
+            "T7: cross-flow lock-in with zero modelled A/D (reduced velocity outside 4 to 8, "
+            "which the response curve covers, or suppressed response); response is indeterminate"
         )
     return reasons
 
@@ -307,7 +349,8 @@ def _provenance(curve_settings: dict, in_line=None) -> dict:
         "method": "Reduced-velocity lock-in screening (Vr envelope over current profile) "
         "+ narrow-band Miner damage-rate estimate",
         "code_editions": [
-            "DNV-RP-C205:2019",
+            "DNV-RP-C205:2010-10 (Sec. 9.1.7 lock-in band, Sec. 9.1.8 stability parameter)",
+            "DNV-RP-C205:2019 (amplitude curve; edition not held, not verified)",
             "DNV-RP-F105:2017",
             f"DNV-RP-C203:{DNV_RP_C203_IMPLEMENTED_EDITION} (table numbering)",
             f"DNV-RP-C203:{DNV_RP_C203_VERIFIED_EDITION} (verified coefficients)",

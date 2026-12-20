@@ -131,10 +131,6 @@ class ModularToSpecConverter:
                 warnings=["No data found in modular files", *include_warnings],
             )
 
-        # Wave quantities that spec.yml cannot hold stop the conversion
-        # before anything is written.
-        self._check_wave_trains_representable(merged)
-
         # Prepare flat data with WaveTrain extraction
         flat: dict[str, Any] = dict(merged)
         env = flat.get("Environment", {})
@@ -244,36 +240,6 @@ class ModularToSpecConverter:
         "User defined spectrum": "user_defined",
     }
 
-    @staticmethod
-    def _check_wave_trains_representable(merged: dict[str, Any]) -> None:
-        """Raise when a wave train carries a period spec.yml cannot hold.
-
-        spec.yml has one ``period`` per train, and the environment builder
-        writes it back as ``WaveTz`` for spectral trains when no raw base
-        layer exists.  A train defined by the peak period ``WaveTp`` alone
-        therefore cannot be carried over: copying Tp into ``period`` would
-        come back as Tz (about 28 % shorter peak period for JONSWAP with
-        gamma 3.3), and dropping it loses the period.  Converting Tp to Tz
-        needs the spectral shape and is not done here.
-        """
-        env = merged.get("Environment")
-        if not isinstance(env, dict):
-            return
-        trains = env.get("WaveTrains")
-        if not isinstance(trains, list):
-            return
-        for i, wt in enumerate(trains):
-            if not isinstance(wt, dict):
-                continue
-            if "WaveTp" in wt and "WaveTz" not in wt:
-                name = wt.get("Name", f"index {i}")
-                raise ValueError(
-                    f"Wave train {name!r} defines its period by WaveTp "
-                    f"(peak period, {wt['WaveTp']} s); spec.yml has no peak-"
-                    "period field and its 'period' is written back as WaveTz. "
-                    "WaveTp cannot be carried over to spec.yml."
-                )
-
     def _populate_wave_trains(
         self, flat: dict[str, Any], spec: dict[str, Any]
     ) -> None:
@@ -308,10 +274,14 @@ class ModularToSpecConverter:
                 train["height"] = wt["WaveHeight"]
             elif "WaveHs" in wt:
                 train["height"] = wt["WaveHs"]
+            # Spectral trains keep the meaning of their period (#4954):
+            # WaveTz as tz, WaveTp as tp; regular trains keep WavePeriod.
             if "WavePeriod" in wt:
                 train["period"] = wt["WavePeriod"]
             elif "WaveTz" in wt:
-                train["period"] = wt["WaveTz"]
+                train["tz"] = wt["WaveTz"]
+            elif "WaveTp" in wt:
+                train["tp"] = wt["WaveTp"]
             if "WaveGamma" in wt:
                 train["gamma"] = wt["WaveGamma"]
             trains.append(train)
@@ -321,7 +291,7 @@ class ModularToSpecConverter:
             spec.setdefault("environment", {}).setdefault("waves", {})["trains"] = trains
             # Remove flat fields that were extracted by EXTRACTION_MAP
             waves = spec.get("environment", {}).get("waves", {})
-            for key in ("type", "height", "period", "direction"):
+            for key in ("type", "height", "period", "tp", "tz", "direction"):
                 waves.pop(key, None)
         elif len(trains) == 1:
             # Single train: merge ALL extracted train fields into the flat

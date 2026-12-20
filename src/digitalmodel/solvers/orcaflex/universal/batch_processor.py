@@ -17,6 +17,10 @@ from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifac
 
 from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+from digitalmodel.solvers.orcaflex.simulation_stages import (
+    set_main_stage_duration,
+    stage_durations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +56,10 @@ def solve_model(model_path: Path,
     written to the model is an error, not a warning: the model is not run
     with a duration the caller did not ask for.
 
-    The duration is written to ``General.StageDuration[0]``, as the runner
-    has always done.  Whether that is the build-up stage rather than the
-    main simulation stage is open in #4957 and needs a licensed check.
+    The duration is written to stage 1, the main stage; stage 0 is the
+    build-up stage and keeps the model's value (``simulation_stages``).
+    Without ``simulation_time`` the model runs its own stages.  The result
+    lists the durations that were run in ``stage_durations``.
     """
     model_path = Path(model_path)
     output_directory = Path(output_directory)
@@ -67,6 +72,7 @@ def solve_model(model_path: Path,
         'duration': 0,
         'mock': mock_mode,
         'analysis_type': analysis_type,
+        'stage_durations': None,
     }
     start_time = time.time()
 
@@ -94,13 +100,13 @@ def solve_model(model_path: Path,
             logger.debug(f"Loading model: {model_path}")
             model = OrcFxAPI.Model(str(model_path))
 
-            if analysis_type in ('dynamic', 'both') and simulation_time:
+            if analysis_type in ('dynamic', 'both') and simulation_time is not None:
                 try:
-                    model['General'].StageDuration[0] = simulation_time
+                    set_main_stage_duration(model['General'], simulation_time)
                 except Exception as e:
                     raise ValueError(
-                        f"simulation_time={simulation_time} could not be written to "
-                        f"General.StageDuration of {model_path.name}: {e}"
+                        f"simulation_time={simulation_time} was not applied to "
+                        f"{model_path.name}: {e}"
                     ) from e
 
             if analysis_type in ('static', 'both'):
@@ -112,6 +118,10 @@ def solve_model(model_path: Path,
             if analysis_type in ('dynamic', 'both'):
                 model.RunSimulation()
                 check_simulation(model, context=str(model_path))
+                try:
+                    result['stage_durations'] = stage_durations(model['General'])
+                except Exception as e:
+                    logger.warning(f"Stage durations of {model_path.name} not read: {e}")
 
             sim_file = output_directory / f"{model_path.stem}.sim"
             model.SaveSimulation(str(sim_file))

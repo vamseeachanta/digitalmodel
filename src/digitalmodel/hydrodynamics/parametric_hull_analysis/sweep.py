@@ -166,6 +166,7 @@ def run_parametric_sweep(
                 "n_panels": panel_mesh.n_panels,
                 "gdf_path": str(gdf_path),
                 "solve_time_s": time.monotonic() - t0,
+                **_mass_basis(body_config),
             },
         )
         results.append(entry)
@@ -227,6 +228,10 @@ def sweep_to_dataframe(results: list[SweepResultEntry]) -> pd.DataFrame:
         # Add metadata
         row["n_panels"] = entry.metadata.get("n_panels")
         row["solve_time_s"] = entry.metadata.get("solve_time_s")
+        # HL-21: the roll, pitch and yaw peaks rest on an assumed CoG.
+        row["rotational_raos_qualified"] = entry.metadata.get(
+            "rotational_raos_qualified", False
+        )
 
         rows.append(row)
 
@@ -276,6 +281,21 @@ def _profile_to_body_config(profile: object, gdf_path: Path) -> object:
         dofs=DOF.all_dofs(),
         center_of_mass=(profile.length_bp / 2.0, 0.0, -profile.draft / 2.0),
     )
+
+
+def _mass_basis(body_config: object) -> dict:
+    """Record the assumed mass properties behind the RAOs (HL-21).
+
+    HullProfile carries no centre of gravity or gyradii. The sweep assumes the
+    CoG and the solver derives the inertia of a homogeneous displaced body, so
+    the rotational RAOs are not those of a loaded vessel.
+    """
+    return {
+        "center_of_mass_m": list(body_config.center_of_mass),
+        "center_of_mass_source": "assumed (L/2, 0, -T/2)",
+        "inertia_source": "homogeneous displaced volume about the assumed CoG",
+        "rotational_raos_qualified": False,
+    }
 
 
 def _require_rao_arrays(rao_result: object, variation_id: str) -> None:

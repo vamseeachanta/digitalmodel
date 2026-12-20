@@ -389,53 +389,20 @@ class TestUnitBasedClassification:
 
 
 # ===========================================================================
-# 7. Data-pattern-based classification (_classify_by_data_pattern)
+# 7. Values do not decide the type (#4958)
 # ===========================================================================
 
-class TestDataPatternClassification:
-    def test_rotation_like_data(self, classifier):
-        """Data in 0-360 range with range <= 360 triggers rotation heuristic."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(0, 180, size=100))
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.ROTATION_Z
-        assert conf == 0.6
-
-    def test_force_like_data(self, classifier):
-        """Large-magnitude data (range > 1000, abs(mean) > 100) suggests forces."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(500, 5000, size=100))
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.FORCE_Z
-        assert conf == 0.5
-
-    def test_small_range_data_matches_rotation_first(self, classifier):
-        """Small displacement-like values still satisfy the rotation heuristic
-        (0 <= abs(mean) <= 360, range <= 360) which is checked first."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(-2, 2, size=100))
-        param, _ = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.ROTATION_Z
-
-    def test_non_numeric_data_returns_other(self, classifier):
-        data = pd.Series(["abc", "def", "ghi"])
-        param, conf = classifier._classify_by_data_pattern(data)
+class TestValuesDoNotDecideTheType:
+    @pytest.mark.parametrize("low, high", [(0, 180), (500, 5000), (-2, 2)])
+    def test_unknown_name_is_other_whatever_the_values(self, classifier, low, high):
+        data = pd.Series(np.linspace(low, high, 100))
+        _, param, _ = classifier.classify_column("zzzz", data_sample=data)
         assert param == ParameterType.OTHER
-        assert conf == 0.0
 
-    def test_empty_series_returns_other(self, classifier):
-        data = pd.Series([], dtype=float)
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.OTHER
-        assert conf == 0.0
-
-    def test_data_sample_used_in_classify_column(self, classifier):
-        """When classify_column receives data with large forces, the data-based
-        classification influences the result for an otherwise-unknown column."""
-        np.random.seed(42)
-        force_data = pd.Series(np.random.uniform(500, 5000, size=100))
-        _, param, _ = classifier.classify_column("zzzz", data_sample=force_data)
-        assert param == ParameterType.FORCE_Z
+    def test_values_do_not_override_the_name(self, classifier):
+        data = pd.Series(np.linspace(500, 5000, 100))
+        _, param, _ = classifier.classify_column("fst1 Mx (kNm)", data_sample=data)
+        assert param == ParameterType.MOMENT_X
 
 
 # ===========================================================================

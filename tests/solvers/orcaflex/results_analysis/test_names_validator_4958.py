@@ -62,7 +62,8 @@ class TestLoadingDecoderNames:
     def test_greedy_wind_and_direction(self, decoder):
         env = decoder._extract_environmental_conditions("wind_12.5m_dir_135")
         assert env.wind_speed == pytest.approx(12.5)
-        assert env.wave_direction == pytest.approx(135.0)
+        assert env.wave_direction is None
+        assert env.unassigned_directions == [135.0]
 
 
 # ---------------------------------------------------------------------------

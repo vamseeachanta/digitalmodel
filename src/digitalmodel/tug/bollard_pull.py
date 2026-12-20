@@ -30,6 +30,7 @@ from digitalmodel.tug.constants import (
     TRANSVERSE_PULL_FRACTION,
     Propulsion,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass
@@ -122,6 +123,13 @@ def escort_force(
         EscortForceResult with steering/braking force and whether the indirect
         steering force exceeds the tug's direct bollard pull.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(drag_coefficient)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"drag_coefficient must be finite and >= 0, got {drag_coefficient!r}")
+    v = float(lift_coefficient)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"lift_coefficient must be finite, got {lift_coefficient!r}")
     if speed_kn < 0 or lateral_area_m2 <= 0:
         raise ValueError("speed_kn must be >= 0 and lateral_area_m2 > 0")
 
@@ -141,7 +149,7 @@ def escort_force(
         speed_kn=speed_kn,
         steering_force_t=steering_t,
         braking_force_t=braking_t,
-        exceeds_bollard_pull=steering_t > bp_ahead_t,
+        exceeds_bollard_pull=not within_limit(steering_t, bp_ahead_t),
     )
 
 

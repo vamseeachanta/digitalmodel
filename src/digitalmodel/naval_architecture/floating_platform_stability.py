@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Optional
 
 from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.common.limits import within_limit
 
 
 class PlatformType(Enum):
@@ -173,7 +174,8 @@ def compute_gz_curve(
     GZ = KN - KG * sin(heel)  (cross curves method)
 
     Args:
-        gm_m: metacentric height
+        gm_m: metacentric height. Not used with ``kn_values``: GZ then comes
+            from KN and KG only (#5484).
         heel_angles_deg: list of heel angles
         kg_m: KG for the cross-curve method; required with ``kn_values``
         kn_values: optional KN values from cross curves
@@ -184,8 +186,9 @@ def compute_gz_curve(
         List of (heel_deg, gz_m) pairs.
 
     Raises:
-        ValueError: For nonfinite input, KN without KG, KN values that do not
-            match their angles, or a heel angle outside the KN table.
+        ValueError: For nonfinite input, KN without KG, KG or KN angles
+            without KN values, KN values that do not match their angles, or
+            a heel angle outside the KN table.
     """
     if heel_angles_deg is None:
         heel_angles_deg = list(range(0, 91, 5))
@@ -196,6 +199,10 @@ def compute_gz_curve(
     if kn_values is None:
         if kn_angles_deg is not None:
             raise ValueError("kn_angles_deg needs kn_values")
+        if kg_m is not None:
+            raise ValueError(
+                "kg_m needs kn_values: GZ = GM sin(heel) does not use KG"
+            )
         return [(heel, gm_m * math.sin(math.radians(heel))) for heel in heel_angles_deg]
 
     if kg_m is None:
@@ -242,6 +249,7 @@ def compute_area_under_gz(
     angle_end: float,
 ) -> float:
     """Integrate GZ curve area using trapezoidal rule (m-radians)."""
+    finite(angle_start=angle_start, angle_end=angle_end)
     filtered = [(h, gz) for h, gz in gz_curve if angle_start <= h <= angle_end]
     if len(filtered) < 2:
         return 0.0
@@ -307,7 +315,7 @@ def compute_wind_heel(
     # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
     # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
     # which fails this limit.
-    passing = abs(heel_deg) <= 16.0
+    passing = within_limit(abs(heel_deg), 16.0)
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,
@@ -336,6 +344,14 @@ def check_intact_stability(
     """
     pt = PlatformType(platform_type.lower())
     criteria = STABILITY_CRITERIA[pt]
+    finite(
+        gm_m=gm_m,
+        heel_angle_deg=wind_result.heel_angle_deg,
+        wind_pressure_kpa=wind_result.wind_pressure_kpa,
+        heeling_arm_m=wind_result.heeling_arm_m,
+    )
+    for heel, gz in gz_curve:
+        finite(gz_curve_heel_deg=heel, gz_curve_gz_m=gz)
 
     # Extract GZ curve metrics
     max_gz = 0.0
@@ -363,15 +379,15 @@ def check_intact_stability(
 
     # KG = KB + BM - GM; use simplified
     kb_m = 0.0
-    gz_at_30_ok = gz_at_30 >= criteria.min_gz_at_30deg
-    area_30_ok = area_30 >= criteria.min_area_0_to_30
-    area_40_ok = area_40 >= criteria.min_area_0_to_40
-    max_gz_ok = max_gz >= criteria.max_gz_m
-    angle_max_ok = heel_at_max >= criteria.min_angle_max_gz
+    gz_at_30_ok = within_limit(criteria.min_gz_at_30deg, gz_at_30)
+    area_30_ok = within_limit(criteria.min_area_0_to_30, area_30)
+    area_40_ok = within_limit(criteria.min_area_0_to_40, area_40)
+    max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
+    angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
     wind_ok = wind_result.passing
 
     intact = (
-        gm_m >= criteria.min_gm_m
+        within_limit(criteria.min_gm_m, gm_m)
         and gz_at_30_ok
         and area_30_ok
         and area_40_ok

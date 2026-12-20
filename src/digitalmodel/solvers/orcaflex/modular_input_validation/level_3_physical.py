@@ -6,6 +6,8 @@ ABOUTME: Validates YAML parameters against CALM buoy reference data and project-
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Any
+
+from ..model_merge import merge_include
 from .models import (
     Level3Result,
     ValidationStatus,
@@ -236,50 +238,15 @@ class Level3PhysicalValidator:
                     "its parameters were not checked"
                 )
                 continue
-            if include_content:
-                # Deep merge - include content adds to/overrides base
-                merged = self._deep_merge_dicts(merged, include_content)
+            if include_content and not isinstance(include_content, dict):
+                self.last_not_checked.append(
+                    f"include {include_file} is not a set of named sections; "
+                    "its parameters were not checked"
+                )
+            elif include_content:
+                merged = merge_include(merged, include_content)
 
         return merged
-
-    def _deep_merge_dicts(self, base: Any, override: Any) -> Any:
-        """
-        Deep merge two data structures (dicts or lists).
-
-        Args:
-            base: Base data structure (dict, list, or primitive)
-            override: Override data structure (dict, list, or primitive)
-
-        Returns:
-            Merged data structure
-        """
-        # If override is not a dict, return it as-is (replacement behavior)
-        if not isinstance(override, dict):
-            return override
-
-        # If base is not a dict but override is, return override
-        if not isinstance(base, dict):
-            return override
-
-        # Both are dicts - perform deep merge
-        result = base.copy()
-
-        for key, value in override.items():
-            if key in result:
-                # Both values are dicts - recurse
-                if isinstance(result[key], dict) and isinstance(value, dict):
-                    result[key] = self._deep_merge_dicts(result[key], value)
-                # Both values are lists - extend
-                elif isinstance(result[key], list) and isinstance(value, list):
-                    result[key] = result[key] + value
-                # Otherwise - override replaces base
-                else:
-                    result[key] = value
-            else:
-                # Key doesn't exist in base - add it
-                result[key] = value
-
-        return result
 
     def _validate_hull_geometry(
         self,

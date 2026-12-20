@@ -24,10 +24,7 @@ from digitalmodel.structural.jacket_topside.member_checks import (
 )
 from digitalmodel.structural.jacket_topside.joint_checks import (
     JointGeometry,
-    JointLoads,
-    JointCheckResult,
     classify_joint,
-    punching_shear_uc,
     JointType,
 )
 
@@ -397,13 +394,13 @@ class TestMemberChecks:
         assert "axial_compression" not in results
 
     def test_governing_uc_is_maximum(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False)
+        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         uc_values = [r.unity_check for r in results.values()]
         assert results["governing"].unity_check == max(uc_values)
 
     def test_all_checks_pass_low_loads(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85)
+        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         assert results["governing"].passes is True
 
@@ -489,85 +486,7 @@ class TestJointClassification:
 
 
 # ---------------------------------------------------------------------------
-# Punching shear check — API RP 2A Sec 4.3 (simplified)
-# ---------------------------------------------------------------------------
-
-class TestPunchingShear:
-    """
-    Simplified API RP 2A punching shear.
-    Vp (allowable punching shear stress) = Fy * Qf * Qq / (0.6 * sqrt(gamma))
-    UC = applied_punching / Vp
-    """
-
-    @pytest.fixture
-    def t_joint_geom(self) -> JointGeometry:
-        return JointGeometry(
-            chord_od=24.0,
-            chord_wt=1.0,
-            brace_angles=[90.0],      # T-joint: perpendicular
-            brace_ods=[12.0],
-            brace_wts=[0.5],
-            gap=6.0,
-        )
-
-    def test_vp_positive(self, t_joint_geom: JointGeometry) -> None:
-        """Allowable punching shear stress must be positive."""
-        loads = JointLoads(axial_load=50.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.allowable_vp > 0.0
-
-    def test_low_load_passes(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.passes is True
-        assert result.unity_check <= 1.0
-
-    def test_high_load_can_fail(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=5000.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.passes is False
-
-    def test_hand_calc_vp(self, t_joint_geom: JointGeometry) -> None:
-        """
-        Hand calculation of Vp for T/Y-joint:
-          gamma = 12, Qf=1.0 (no chord load reduction)
-          beta = d/D = 12/24 = 0.5, theta = 90 deg
-          Qq = (0.3 / (beta*(1 - 0.833*beta))) * sin(theta)
-             = (0.3 / (0.5*(1 - 0.4165))) * 1.0
-             = 0.3 / (0.5 * 0.5835) = 0.3 / 0.29175 ~ 1.02829
-          Vp = 36 * 1.0 * 1.02829 / (0.6 * sqrt(12))
-             ~ 36 * 1.02829 / 2.07846 ~ 17.810 ksi
-        """
-        beta = 0.5
-        theta_deg = 90.0
-        Qq = (0.3 / (beta * (1.0 - 0.833 * beta))) * math.sin(math.radians(theta_deg))
-        Qf = 1.0
-        gamma = 12.0
-        expected_vp = 36.0 * Qf * Qq / (0.6 * math.sqrt(gamma))
-        loads = JointLoads(axial_load=0.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert abs(result.allowable_vp - expected_vp) < 0.001
-
-    def test_uc_formula(self, t_joint_geom: JointGeometry) -> None:
-        """UC = applied_vp / allowable_vp."""
-        loads = JointLoads(axial_load=20.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert abs(result.unity_check - result.applied_vp / result.allowable_vp) < 1e-6
-
-    def test_zero_load_uc_is_zero(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=0.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.unity_check == 0.0
-        assert result.passes is True
-
-    def test_invalid_brace_index_raises(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        with pytest.raises((IndexError, ValueError)):
-            punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=5)
-
-
-# ---------------------------------------------------------------------------
-# MemberCheckResult and JointCheckResult dataclasses
+# MemberCheckResult dataclass
 # ---------------------------------------------------------------------------
 
 class TestResultDataclasses:
@@ -581,23 +500,6 @@ class TestResultDataclasses:
         assert hasattr(result, "applied_stress")
         assert hasattr(result, "check_type")
         assert hasattr(result, "details")
-
-    def test_joint_check_result_fields(self) -> None:
-        geom = JointGeometry(
-            chord_od=24.0,
-            chord_wt=1.0,
-            brace_angles=[45.0],
-            brace_ods=[12.0],
-            brace_wts=[0.5],
-            gap=6.0,
-        )
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(geom, loads, chord_fy=36.0, brace_index=0)
-        assert hasattr(result, "unity_check")
-        assert hasattr(result, "passes")
-        assert hasattr(result, "allowable_vp")
-        assert hasattr(result, "applied_vp")
-        assert hasattr(result, "check_type")
 
     def test_member_check_result_passes_bool(self, typical_tubular: TubularSection) -> None:
         result = axial_compression_uc(typical_tubular, fa=5.0)
