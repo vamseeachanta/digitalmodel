@@ -18,6 +18,7 @@ section boundaries; along ``Conductor`` (with a foundation) every 5 m over the t
 from __future__ import annotations
 
 from typing import Any, Iterable, Sequence
+from digitalmodel.common import validate as _v
 
 THETAS_DEG = (0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0)
 VARIABLE = "ZZ stress"
@@ -28,9 +29,16 @@ CONDUCTOR_STEP_M = 5.0
 INVARIANT_RTOL = 1.0e-6
 
 
+def _finite_all(name, values) -> None:
+    """Refuse a NaN or infinite sample (#5364); signed samples are valid."""
+    for i, value in enumerate(values):
+        _v.finite(f"{name}[{i}]", value)
+
+
 def half_cycle_histogram(half_cycles: Iterable[float], *, n_bins: int = DEFAULT_BINS) -> dict[str, Any]:
     """Counts of half-cycle ranges in ``n_bins`` equal bins over [0, max]; the last bin is closed at the maximum."""
     hc = [float(x) for x in half_cycles]
+    _finite_all("half_cycles", hc)
     mx = max(hc) if hc else 0.0
     counts = [0] * n_bins
     width = mx / n_bins if mx > 0 else 0.0

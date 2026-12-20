@@ -80,6 +80,7 @@ from pathlib import Path
 from digitalmodel.citations import Citation, validate_citation
 from digitalmodel.drilling_riser.section import INCH_TO_METER, section_properties
 from digitalmodel.drilling_riser.stackup import effective_tension
+from digitalmodel.common import validate as _v
 
 FOOT_TO_METER = 0.3048  # NIST SP 811 (2008) Appendix B.8, boldface (exact).
 KILO = 1000.0  # NIST SP 811 (2008) Sec. 4.3 Table 5: kilo = 10**3.
@@ -220,6 +221,9 @@ def compute_joint_properties(inputs: RiserJointInput) -> JointProperties:
     The section equations are given in the module method and delegated to the
     existing section implementation. No material or weight factor is assumed.
     """
+    _v.in_range("poisson_ratio_dimensionless", inputs.poisson_ratio_dimensionless,
+                -1.0, 0.5, low_inclusive=False)
+    _v.positive("youngs_modulus_pa", inputs.youngs_modulus_pa)
     bore = inputs.outer_diameter_m - 2 * inputs.wall_thickness_m
     props = section_properties(
         inputs.outer_diameter_m, bore, inputs.youngs_modulus_pa,
@@ -314,6 +318,8 @@ def compute_tension_balance(inputs: TensionInput) -> TensionBalance:
     Its contract is in kN, so forces are converted N -> kN at the call and the
     result kN -> N on return.
     """
+    _v.finite("inservice_mass_kg", inputs.inservice_mass_kg)
+    _v.non_negative("top_tension_n", inputs.top_tension_n)
     weight = inputs.inservice_mass_kg * inputs.gravity_m_per_s2
     bottom_kn = effective_tension(inputs.top_tension_n / KILO, weight / KILO, 1.0)
     return TensionBalance(weight, bottom_kn * KILO, citations=(_nist_reference(_KILO_SECTION),))
@@ -351,4 +357,5 @@ class SoilResistanceInput:
 
 def compute_soil_pressure_pa(inputs: SoilResistanceInput) -> float:
     """Return q=p/D_ref in Pa for supplied line resistance p in N/m."""
+    _v.finite("line_load_n_per_m", inputs.line_load_n_per_m)
     return inputs.line_load_n_per_m / inputs.reference_diameter_m

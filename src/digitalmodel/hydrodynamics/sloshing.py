@@ -49,7 +49,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from decimal import Decimal
-from numbers import Real
+from numbers import Integral, Real
 from typing import List
 
 from digitalmodel.common.limits import within_limit
@@ -146,6 +146,10 @@ def cylindrical_tank_periods(
     if diameter <= 0 or fill_depth <= 0:
         raise ValueError("diameter and fill_depth must be positive")
     _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        raise ValueError(
+            f"n_modes must be an integer in 1..{len(_BESSEL_J1_PRIME_ROOTS)}, got {n_modes!r}"
+        )
     if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
         raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
     radius = diameter / 2.0

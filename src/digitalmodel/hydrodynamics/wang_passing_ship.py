@@ -558,6 +558,8 @@ def wang_forces_scalar(
     """
     _validate_scalars(separation, velocity, density)
     xi = float(stagger)
+    if not math.isfinite(xi):
+        raise ValueError(f"stagger must be finite, got {stagger!r}")
     if depth is None:
         return _scalar_deep(xi, separation, moored, passing, velocity, density)
     surge = sway = yaw = 0.0

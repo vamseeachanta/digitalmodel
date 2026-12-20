@@ -100,6 +100,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "GRAVITY_FT_S2",
@@ -792,6 +793,11 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     supported excursion range. For coordinate inputs, obtain the distance
     with ``table.span_from_coordinates(fairlead, anchor)``.
     """
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     _check_excursion(table, distance_ft)
     n = N_TABLE
     idx = None
@@ -832,6 +838,11 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     negative or nonfinite tension): the table has no qualified row there, and
     quadratic extrapolation reported an unbounded anchor pull (#4278 item 39).
     """
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     # Same one-rounding-step endpoint allowance as _check_excursion.
     if not 0.0 <= horizontal_lb <= math.nextafter(table.h[-1], math.inf):
         raise ValueError(
@@ -881,6 +892,11 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     at a fairlead-anchor horizontal distance. Uses the same excursion
     range and slack row as interp_table. For coordinate inputs, obtain the
     distance with ``table.span_from_coordinates(fairlead, anchor)``."""
+    for _name in ("h", "ha", "p", "t", "bottom_slope_deg"):
+        _values = getattr(table, _name, None)
+        if _values is not None:
+            for _i, _value in enumerate(_values if hasattr(_values, "__iter__") else [_values]):
+                _v.finite(f"table.{_name}[{_i}]", _value)
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
         return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
@@ -984,6 +1000,7 @@ def solve_pretension(
 
 def anchor_position(line: DynmoorLine, horizontal_distance_ft: float):
     """Anchor coordinates for a fairlead-anchor distance along the line."""
+    _v.non_negative("horizontal_distance_ft", horizontal_distance_ft)
     gamma = line.angle_deg * _DEG
     return (
         line.fairlead_x_ft + horizontal_distance_ft * math.cos(gamma),
@@ -1167,6 +1184,7 @@ def wind_height_coefficient(height_ft: float) -> float:
     The legacy cascade leaves CH undefined at exactly 50 ft; this port
     treats ``height <= 50`` as 1.0.
     """
+    _v.positive("height_ft", height_ft)
     _require_finite(height_ft=height_ft)
     ch = 1.0
     for threshold, value in _WCOEF_STEPS:
@@ -1221,6 +1239,7 @@ def static_wind_force(
 ):
     """Steady wind force (lb, lb, lb-ft) as applied in OSCILL:
     ``FWD = -(WNFF cos, WNFL sin, WNMY sin)(theta_rel) * V^2/10``."""
+    _v.non_negative("wind_speed_knots", wind_speed_knots)
     thetr = wind_direction_deg * _DEG - yaw_rad
     fac = wind_speed_knots * wind_speed_knots / 10.0
     return (

@@ -31,6 +31,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel._jonswap import normalising_factor
+from digitalmodel.common import validate as _v
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -85,6 +86,8 @@ def jonswap_gamma(Hs: float, Tp: float) -> float:
     float
         Peak enhancement factor γ.
     """
+    _v.positive("Hs", Hs)
+    _v.positive("Tp", Tp)
     phi = Tp / math.sqrt(Hs) if Hs > 0 else 5.0
     if phi <= 3.6:
         return 5.0
@@ -120,6 +123,9 @@ def jonswap_spectrum(
         a finite frequency grid retains its bandwidth loss. The source and
         numerical basis are in docs/domains/installation/jonswap-normalisation.md.
     """
+    _v.positive("Hs", Hs)
+    _v.positive("Tp", Tp)
+    _v.non_negative_values("omega", omega)
     if gamma is None:
         gamma = jonswap_gamma(Hs, Tp)
 
@@ -269,6 +275,10 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     ndarray
         Velocity transfer function G(ω) [1/s].
     """
+    _v.non_negative_values("omega", omega)
+    _v.non_negative_values("k", k)
+    _v.positive("depth", depth)
+    _v.finite("z_pipe", z_pipe)
     asarray = np.ma.asarray if np.ma.isMaskedArray(k) else np.asarray
     # Keep exponential operands at least float64 without narrowing wider types.
     k = asarray(k)
@@ -309,6 +319,8 @@ def spectral_moments(omega: np.ndarray, Sv: np.ndarray) -> tuple[float, float]:
     (M0, M2) : tuple[float, float]
         Zeroth and second spectral moments.
     """
+    _v.non_negative_values("omega", omega)
+    _v.non_negative_values("Sv", Sv)
     M0 = float(_trapezoid(Sv, omega))
     M2 = float(_trapezoid(omega**2 * Sv, omega))
     return M0, M2

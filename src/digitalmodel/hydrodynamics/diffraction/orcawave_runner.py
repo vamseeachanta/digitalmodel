@@ -268,6 +268,8 @@ THREAD_CORE_FRACTION = 0.9
 
 def default_thread_count(cpu_count: int | None = None) -> int:
     """~90% of host cores, floored, never below 1 (dm#1555)."""
+    if cpu_count is not None and not cpu_count >= 1:
+        raise ValueError(f"cpu_count must be >= 1, got {cpu_count!r}")
     cores = cpu_count if cpu_count is not None else (os.cpu_count() or 1)
     return max(1, int(THREAD_CORE_FRACTION * cores))
 
@@ -276,6 +278,8 @@ def resolve_thread_count(explicit: int | None) -> int:
     """Explicit input.yml value wins; unset resolves to the host-aware default."""
     if explicit is None:
         return default_thread_count()
+    if not float(explicit) >= 1:
+        raise ValueError(f"explicit thread count must be >= 1, got {explicit!r}")
     return int(explicit)
 
 

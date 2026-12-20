@@ -49,7 +49,7 @@ def dnv_base_config():
                 # Good quality coating for buried pipeline
                 # Typical values: 0.05-1.0 Ω·m² produce attenuation lengths of 100-500m
                 # Using 0.5 Ω·m² for ~250m attenuation length (midpoint of range)
-                "resistance_ohm_m2": 0.5,
+                "resistivity_ohm_m": 0.5,
             },
             "environment": {
                 "seawater_resistivity_ohm_cm": 25.0,
@@ -623,7 +623,7 @@ class TestDNVOrchestration:
                     "coating_quality": "good",
                 },
                 "coating": {
-                    "resistance_ohm_m2": 50000.0,
+                    "resistivity_ohm_m": 50000.0,
                 },
                 "environment": {
                     "seawater_resistivity_ohm_cm": 25.0,
@@ -681,7 +681,7 @@ class TestDNVPhase1Enhancements:
                     "resistivity_ohm_m": 2e-7,  # NEW: Carbon steel resistivity
                 },
                 "coating": {
-                    "resistance_ohm_m2": 50000.0,
+                    "resistivity_ohm_m": 50000.0,
                 },
                 "environment": {
                     "seawater_resistivity_ohm_cm": 25.0,

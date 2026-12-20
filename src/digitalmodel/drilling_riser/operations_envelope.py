@@ -26,6 +26,8 @@ Section 3, Eqs. (3.1) and (3.2). Conductor: Hetenyi beam on elastic foundation.
 
 from __future__ import annotations
 
+from digitalmodel.common import validate as _v
+
 import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
@@ -546,4 +548,5 @@ def shedding_frequency_hz(speed_m_s: float, diameter_m: float, strouhal: float =
     """Vortex shedding frequency St U / D. The Strouhal number is an input."""
     if diameter_m <= 0 or speed_m_s < 0:
         raise ValueError("diameter_m must be positive and speed_m_s non-negative")
+    _v.positive("strouhal", strouhal)
     return strouhal * speed_m_s / diameter_m
