@@ -1,9 +1,52 @@
-"""Plate, weld and common-geometry SCFs re-exported by scf_library."""
+"""Plate, weld and common-geometry SCFs re-exported by scf_library.
+
+The cruciform, fillet-toe and groove SCFs have no held source for their
+formulas (#4949). They return :class:`AssumedSCF`, a float that names the
+assumption in ``assumptions``; a fatigue location that rests on one is not
+reported as PASS (:class:`~digitalmodel.fatigue.fatigue_reporting.FatigueCheckLocation`).
+"""
 
 import math
 
 from pydantic import BaseModel
 from digitalmodel.common.inputs import require_inputs
+
+
+class AssumedSCF(float):
+    """An SCF whose formula or input has no held source (#4949).
+
+    It is the float value for every calculation; ``assumptions`` names what
+    the value rests on. Arithmetic on it gives a plain float, so a caller that
+    builds a verdict shall carry ``assumptions`` forward itself.
+    """
+
+    assumptions: tuple[str, ...]
+
+    def __new__(cls, value: float, assumptions: tuple[str, ...]) -> "AssumedSCF":
+        scf = super().__new__(cls, value)
+        scf.assumptions = tuple(assumptions)
+        return scf
+
+    def __reduce__(self):
+        return (AssumedSCF, (float(self), self.assumptions))
+
+
+_CRUCIFORM_ASSUMPTION = (
+    "cruciform SCF (1 + 6 e/t) x (1 + 0.5 sqrt(t/a - 1)): source not established; "
+    "DNV-RP-C203 (October 2011) Eq. (3.1.3) uses both plate thicknesses and lengths "
+    "and deducts the 0.3 t misalignment in the S-N data; the 2021 Table D-3 cited "
+    "is not held"
+)
+_FILLET_TOE_ASSUMPTION = (
+    "fillet weld toe SCF 1 + 0.27 theta^0.37 (t/r)^0.25: source not established; "
+    "IIW-2259-15 (2016) Eq. (3.3-1) cited is not held"
+)
+_SHARP_TOE_ASSUMPTION = "sharp fillet weld toe taken as radius 0.5 mm: source not established"
+_GROOVE_ASSUMPTION = (
+    "circumferential groove SCF 1 + 2 sqrt(t/r): source not established; "
+    "Peterson's Stress Concentration Factors Chart 2.21 cited is not held, and the "
+    "form is not checked against it"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -77,7 +120,7 @@ def scf_cruciform_joint(
 
     Returns
     -------
-    float : SCF
+    AssumedSCF : SCF; ``assumptions`` names the formula without a source
     """
     require_inputs(t=(t, 'finite'), a_weld=(a_weld, 'finite'), e=(e, 'finite'))  # #5364
     if t <= 0 or a_weld <= 0:
@@ -86,7 +129,7 @@ def scf_cruciform_joint(
     km = 1.0 + 6.0 * abs(e) / t
     # Weld geometry correction
     kw = 1.0 + 0.5 * (t / a_weld - 1.0) ** 0.5 if a_weld < t else 1.0
-    return round(max(km * kw, 1.0), 4)
+    return AssumedSCF(round(max(km * kw, 1.0), 4), (_CRUCIFORM_ASSUMPTION,))
 
 
 def scf_fillet_weld_toe(
@@ -106,16 +149,19 @@ def scf_fillet_weld_toe(
 
     Returns
     -------
-    float : SCF
+    AssumedSCF : SCF; ``assumptions`` names the formula and, for r = 0, the
+    assumed 0.5 mm radius
     """
     require_inputs(theta=(theta, 'finite'), r=(r, 'nonnegative'))  # #5364
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
     th_rad = math.radians(theta)
+    assumptions = (_FILLET_TOE_ASSUMPTION,)
     if r <= 0:
         r = 0.5  # assume a minimal radius for sharp toe
+        assumptions += (_SHARP_TOE_ASSUMPTION,)
     scf = 1.0 + 0.27 * (th_rad ** 0.37) * (t / r) ** 0.25
-    return round(max(scf, 1.0), 4)
+    return AssumedSCF(round(max(scf, 1.0), 4), assumptions)
 
 
 # ---------------------------------------------------------------------------
@@ -207,10 +253,10 @@ def scf_circumferential_groove(
 
     Returns
     -------
-    float : SCF
+    AssumedSCF : SCF; ``assumptions`` names the formula without a source
     """
     if d <= 0 or D <= d or r <= 0:
         raise ValueError("Require D > d > 0 and r > 0")
     t = (D - d) / 2.0
     scf = 1.0 + 2.0 * math.sqrt(t / r)
-    return round(scf, 4)
+    return AssumedSCF(round(scf, 4), (_GROOVE_ASSUMPTION,))
