@@ -1,6 +1,7 @@
-- asset_integrity.pipeline_skill (#5434): the corroded-pipe safe pressure holds the
-  hoop design factor; 323.9 x 12.7 mm X65 with 5 mm corrosion reads 15.405 MPa, not
-  21.395 MPa. `design_factor` is an input in (0, 1], default 0.72.
+- asset_integrity.pipeline_skill (#5434): `ffs_safe_pressure_mpa` of a corroded pipe
+  is the Barlow pressure of the remaining wall times the hoop design factor F;
+  323.9 x 12.7 mm X65 with 5 mm corrosion reads 15.405 MPa, not 21.395 MPa.
+  `design_factor` (F) is an input in (0, 1], default 0.72.
 - Legacy `PlateBuckling` (#5434): t/s and the other ratios are no longer rounded to
   0.01 before use; sigma_E at t = 20 mm, s = 0.8 m was 1.44 times exact.
 - structural.fatigue S-N curves (#5434): BS 7608 and AWS D1.1 rows come from the
