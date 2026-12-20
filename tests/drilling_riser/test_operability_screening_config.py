@@ -1,6 +1,7 @@
 """#4870: every operability verdict names its atlas configuration; a case with
 another depth, tension or section escalates; the direct run screens the case's
-own riser and reproduces an exact atlas node."""
+own riser and reproduces an exact atlas node. #5351: the configuration holds the
+steel strength and stiffness, and a section of another steel escalates."""
 from __future__ import annotations
 
 import time
@@ -28,6 +29,8 @@ _RSU_A = {
     # 3.0 MN less 1,600 N/m over 1,500 m (operability_configs.yml, #4860)
     "bottom_tension_n": 0.6e6,
     "outer_diameter_m": 0.5334, "wall_thickness_m": 0.0254, "drag_diameter_m": 0.5334,
+    # RiserSection defaults, which the atlas build uses (#5351).
+    "smys_pa": 4.48e8, "youngs_modulus_pa": 2.07e11,
 }
 
 
@@ -61,6 +64,8 @@ def test_matching_case_gives_the_same_verdict():
         ({"tension_n": 2.5e6}, "tension_n"),
         ({"section": _FOAM}, "drag_diameter_m"),
         ({"section": RiserSection(0.5334, 0.0222)}, "wall_thickness_m"),
+        ({"section": RiserSection(0.5334, 0.0254, smys_pa=5.52e8)}, "smys_pa"),
+        ({"section": RiserSection(0.5334, 0.0254, youngs_modulus_pa=1.1e11)}, "youngs_modulus_pa"),
     ],
 )
 def test_case_outside_the_atlas_configuration_escalates(kwargs, word):
@@ -69,6 +74,36 @@ def test_case_outside_the_atlas_configuration_escalates(kwargs, word):
     assert s.in_range is False and s.governing_utilisation is None
     assert word in s.reason and "screen_operability_direct" in s.reason
     assert s.configuration == _RSU_A
+
+
+def test_section_of_weaker_steel_no_longer_gets_the_atlas_verdict():
+    """#5351 example: atlas geometry, SMYS 100 MPa, rsu_a depth and tension,
+    zero offset and current. The atlas node (built with SMYS 448 MPa) passes at
+    about 0.25; the section's own run fails at about 1.10. Before the fix the
+    screen returned the atlas verdict."""
+    weak = RiserSection(0.5334, 0.0254, smys_pa=1e8)
+    plain = screen_operability("rsu_a__drilling", 0.0, 0.0, atlas_root=_ROOT)
+    assert plain.light == OPERABLE
+    assert plain.governing_utilisation == pytest.approx(0.25, abs=0.02)
+    s = screen_operability("rsu_a__drilling", 0.0, 0.0, atlas_root=_ROOT,
+                           water_depth_m=1500.0, tension_n=3.0e6, bottom_tension_n=0.6e6,
+                           section=weak)
+    assert s.light == ESCALATE and s.governing_utilisation is None
+    assert "smys_pa 1e+08 (atlas 4.48e+08)" in s.reason
+    own = screen_operability_direct(section=weak, water_depth_m=1500.0, tension_n=3.0e6,
+                                    bottom_tension_n=0.6e6, offset_pct=0.0,
+                                    current_speed_mps=0.0, tj_stroke_m=12.0)
+    assert own.governing_utilisation == pytest.approx(1.10, abs=0.02)
+    assert own.configuration["smys_pa"] == 1e8
+
+
+def test_atlas_material_is_the_section_default_the_build_uses():
+    """The atlas build passes only OD and wall to RiserSection, so the class
+    defaults are its material; the direct-run node test below confirms it."""
+    default = RiserSection(0.5334, 0.0254)
+    cfg = atlas_configuration("rsu_b__connected")
+    assert (cfg["smys_pa"], cfg["youngs_modulus_pa"]) == (default.smys_pa, default.youngs_modulus_pa)
+    assert atlas_configuration("no_such__drilling") == {}
 
 
 def test_direct_run_reproduces_an_exact_atlas_node():
