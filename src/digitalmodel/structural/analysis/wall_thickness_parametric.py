@@ -278,6 +278,9 @@ def _von_mises_utilisation_grid(
 ) -> np.ndarray:
     """Compute Von Mises utilisation on a 2D (T, M) grid.
 
+    ``T_grid`` is wall (true) tension, T_w = T_eff + p_i A_i - p_e A_o; the
+    axial stress is T_w / A (#4277 item 36).
+
     At each point, evaluates both the tension and compression fibres
     and returns the governing (maximum) utilisation.
 
@@ -470,7 +473,7 @@ def plot_tension_moment_interaction(
 
     fig.update_layout(
         title=title,
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title="Wall tension T_w (kN)",
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
