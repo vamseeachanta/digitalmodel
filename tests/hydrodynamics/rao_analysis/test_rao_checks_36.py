@@ -54,6 +54,12 @@ def _vessel(depth=math.inf, **conventions):
         "RAOPhaseConvention": "lags",
         "RAOPhaseUnitsConvention": "degrees",
         "RAOPhaseRelativeToConvention": "crest",
+        "SurgePositive": "forward",
+        "SwayPositive": "port",
+        "HeavePositive": "up",
+        "RollPositiveStarboard": "down",
+        "PitchPositiveBow": "down",
+        "YawPositiveBow": "port",
         "Draughts": [{
             "Name": "Draught1",
             "DisplacementRAOs": {
@@ -222,6 +228,46 @@ def test_units_are_refused_when_missing_or_not_converted():
     with pytest.raises(ValueError, match="RAOWaveUnit='steepness'"):
         rc.check_units(_vessel(RAOWaveUnit="steepness"))
     assert rc.check_units(_vessel())["RAOPhaseConvention"] == "lags"
+
+
+def test_reversed_positive_directions_shift_the_phase_by_180_deg():
+    """Codex review on #5501: aft-positive surge or bow-up pitch must not read as a sign error."""
+    vt = _vessel(SurgePositive="aft", PitchPositiveBow="up")
+    for entry in vt["Draughts"][0]["DisplacementRAOs"]["RAOs"]:
+        for row in entry[HEADER]:
+            row[2] = (row[2] + 180.0) % 360.0    # surge phase in the aft-positive file
+            row[10] = (row[10] + 180.0) % 360.0  # pitch phase in the bow-up file
+    assert _rows(vt, 0)[2][2] == pytest.approx(270.0)  # following seas, 40 s
+    result = rc.check_phases(vt, body_length_m=LENGTH, phase_tolerance_deg=10.0)
+    assert result["verdict"] == "not_implausible"
+    row = rc.check_definitions(vt)["rows"][2]
+    assert (row["surge_lag_deg"], row["pitch_lag_deg"]) == pytest.approx((90.0, 270.0))
+    # the same file read as forward-positive is 180 deg out
+    vt["SurgePositive"] = "forward"
+    failures = rc.check_phases(vt, body_length_m=LENGTH, phase_tolerance_deg=10.0)["failures"]
+    assert {f["dof"] for f in failures} == {"surge"}
+    assert all(abs(f["error_deg"]) == pytest.approx(180.0) for f in failures)
+
+
+def test_positive_direction_keys_are_required():
+    vt = _vessel()
+    del vt["SurgePositive"]
+    with pytest.raises(ValueError, match="missing convention keys: SurgePositive"):
+        rc.check_units(vt)
+    with pytest.raises(ValueError, match="SwayPositive='aft'"):
+        rc.check_units(_vessel(SwayPositive="aft"))
+
+
+def test_judge_screen_never_counts_as_a_comparison():
+    """Codex review on #5501: no caller gravity, so both wavelength screens agree."""
+    with pytest.raises(TypeError):
+        rc.check_amplitudes(_vessel(), body_length_m=LENGTH, tolerance=0.05, gravity=20.0)
+    # at exactly the screen boundary neither screen compares the row
+    vt = _vessel()
+    k = wavenumber(2 * math.pi / 40.0, math.inf)
+    at_boundary = 2 * math.pi / k / 10.0
+    result = rc.check_amplitudes(vt, body_length_m=at_boundary, tolerance=0.05)
+    assert result["long_wave_periods"] == 2 and result["compared"] == 2 * len(DIRECTIONS) * 5
 
 
 def test_table_definition_problems_are_all_listed():

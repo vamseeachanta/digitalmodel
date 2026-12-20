@@ -6,9 +6,10 @@ ABOUTME: of OrcaFlex vessel-type displacement RAOs; replaces the five RAOAnalysi
 The five checks take one OrcaFlex vessel type as read from a data file (a ``VesselTypes``
 entry) and refuse what they cannot read instead of passing it:
 
-- ``check_units``: the six convention keys of the vessel type are present and hold
-  values this module converts (rotation units, wave unit, period or frequency axis,
-  phase units, phase lead or lag, phase relative to the crest).
+- ``check_units``: the six RAO convention keys and the six positive-direction keys of
+  the vessel type are present and hold values this module converts (rotation units,
+  wave unit, period or frequency axis, phase units, phase lead or lag, phase relative
+  to the crest; each motion positive in the default or the opposite direction).
 - ``check_definitions``: the displacement RAO table of one draught has the period or
   frequency column and the twelve amplitude and phase columns, every row has thirteen
   numbers, no amplitude is negative, and no direction or period is repeated.
@@ -24,8 +25,10 @@ entry) and refuse what they cannot read instead of passing it:
   the surface motion, where the heading component of the motion is at least
   ``minimum_heading_factor``.
 
-Directions are the direction of wave travel from the vessel +x axis (OrcaFlex). Axes are
-x forward, y to port, z up; roll and pitch are right-handed about x and y. A long-wave
+Directions are the direction of wave travel from the vessel +x axis (OrcaFlex). Rows are
+converted to surge forward, sway to port, heave up, roll starboard down and pitch bow
+down (right-handed about x and y); a motion whose vessel type gives the opposite
+positive direction has 180 deg added to its phase. A long-wave
 surface ``eta = a cos(w t)`` at the phase origin gives, as phase lag after the crest:
 heave 0 deg; surge and sway 90 deg when the heading component is positive and 270 deg
 when it is negative; roll (``+d eta/dy``) the same as sway; pitch (``-d eta/dx``) 270 deg
@@ -62,7 +65,6 @@ __all__ = [
 DOFS = ("surge", "sway", "heave", "roll", "pitch", "yaw")
 _CHECKED = ("surge", "sway", "heave", "roll", "pitch")
 _ROTATIONS = ("roll", "pitch", "yaw")
-_GRAVITY = 9.80665
 
 # Convention keys of an OrcaFlex vessel type and the values this module converts.
 _CONVENTIONS = {
@@ -72,6 +74,19 @@ _CONVENTIONS = {
     "RAOPhaseUnitsConvention": ("degrees", "radians"),
     "RAOPhaseConvention": ("lags", "leads"),
     "RAOPhaseRelativeToConvention": ("crest",),
+}
+# Positive-direction keys: motion, the direction this module uses, the opposite one.
+_DIRECTIONS = {
+    "SurgePositive": ("surge", "forward", "aft"),
+    "SwayPositive": ("sway", "port", "starboard"),
+    "HeavePositive": ("heave", "up", "down"),
+    "RollPositiveStarboard": ("roll", "down", "up"),
+    "PitchPositiveBow": ("pitch", "down", "up"),
+    "YawPositiveBow": ("yaw", "port", "starboard"),
+}
+_ALL_CONVENTIONS = {
+    **_CONVENTIONS,
+    **{key: (used, opposite) for key, (_dof, used, opposite) in _DIRECTIONS.items()},
 }
 _X_COLUMNS = ("RAOPeriodOrFrequency", "RAOPeriodOrFreq")
 _VALUE_COLUMNS = tuple(
@@ -83,10 +98,10 @@ def check_units(vessel_type: dict) -> dict:
     """Return the RAO conventions of ``vessel_type``; refuse missing or unconverted ones."""
     if not isinstance(vessel_type, dict):
         raise TypeError("vessel_type must be one OrcaFlex VesselTypes entry (a mapping)")
-    missing = [key for key in _CONVENTIONS if vessel_type.get(key) is None]
+    missing = [key for key in _ALL_CONVENTIONS if vessel_type.get(key) is None]
     unsupported = [
         f"{key}={vessel_type[key]!r} (converted: {', '.join(allowed)})"
-        for key, allowed in _CONVENTIONS.items()
+        for key, allowed in _ALL_CONVENTIONS.items()
         if key not in missing and str(vessel_type[key]).strip() not in allowed
     ]
     problems = []
@@ -98,7 +113,7 @@ def check_units(vessel_type: dict) -> dict:
         raise ValueError(
             f"vessel type {vessel_type.get('Name')!r}: " + "; ".join(problems)
         )
-    return {key: str(vessel_type[key]).strip() for key in _CONVENTIONS}
+    return {key: str(vessel_type[key]).strip() for key in _ALL_CONVENTIONS}
 
 
 def _draught(vessel_type: dict, draught: str | None) -> dict:
@@ -160,6 +175,10 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
     to_rad = math.pi / 180.0 if conventions["RAOResponseUnits"] == "degrees" else 1.0
     phase_to_deg = 1.0 if conventions["RAOPhaseUnitsConvention"] == "degrees" else 180.0 / math.pi
     lag_sign = 1.0 if conventions["RAOPhaseConvention"] == "lags" else -1.0
+    reversed_lag = {
+        dof: 180.0 if conventions[key] == opposite else 0.0
+        for key, (dof, _used, opposite) in _DIRECTIONS.items()
+    }
 
     for entry in raos:
         direction = entry.get("RAODirection")
@@ -207,7 +226,7 @@ def check_definitions(vessel_type: dict, draught: str | None = None) -> dict:
                 if amp < 0.0 or math.isinf(amp) or math.isinf(phase):
                     problems.append(f"{where}: {dof} amplitude {amp!r} or phase {phase!r} invalid")
                 row[f"{dof}_amp"] = amp * (to_rad if dof in _ROTATIONS else 1.0)
-                row[f"{dof}_lag_deg"] = (lag_sign * phase * phase_to_deg) % 360.0
+                row[f"{dof}_lag_deg"] = (lag_sign * phase * phase_to_deg + reversed_lag[dof]) % 360.0
             rows.append(row)
     if problems:
         raise ValueError(f"draught {name!r} displacement RAOs: " + "; ".join(problems))
@@ -296,14 +315,15 @@ def _depth(water_depth_m: float) -> float:
     return float(water_depth_m)
 
 
-def _long_wave_rows(table: dict, body_length_m: float, depth: float, ratio: float, gravity: float):
+def _long_wave_rows(table: dict, body_length_m: float, depth: float, ratio: float):
     """Yield ``(row, omega, k)`` for finite periods whose wavelength exceeds ``ratio`` x length."""
     for row in table["rows"]:
         period = row["period_s"]
         if not (math.isfinite(period) and period > 0.0):
             continue
         omega = 2.0 * math.pi / period
-        k = wavenumber(omega, depth, gravity)
+        # the same wavenumber (standard gravity) as long_wave_limits.judge screens with
+        k = wavenumber(omega, depth)
         if 2.0 * math.pi / k > ratio * body_length_m:
             yield row, omega, k
 
@@ -333,15 +353,15 @@ def check_amplitudes(
     water_depth_m: float = math.inf,
     draught: str | None = None,
     minimum_wavelength_ratio: float = 10.0,
-    gravity: float = _GRAVITY,
 ) -> dict:
     """Compare long-wave amplitudes with the free-floating long-wave limits.
 
     ``tolerance`` is the relative tolerance of ``long_wave_limits.judge``; zero limits
     (for example sway in head seas) use its floor ``tolerance/4`` times the full-heading
     limit of the same motion at that period. Only periods with wavelength above
-    ``minimum_wavelength_ratio`` x ``body_length_m`` are compared; infinite and zero
-    periods are not. ``water_depth_m`` is the depth the RAOs were computed for.
+    ``minimum_wavelength_ratio`` x ``body_length_m`` are compared, with standard gravity
+    as in ``long_wave_limits``; infinite and zero periods are not. ``water_depth_m`` is
+    the depth the RAOs were computed for.
     """
     body_length_m = _positive("body_length_m", body_length_m)
     depth = _depth(water_depth_m)
@@ -352,16 +372,18 @@ def check_amplitudes(
     table = check_definitions(vessel_type, draught)
     results: list[dict] = []
     periods: set[float] = set()
-    for row, omega, k in _long_wave_rows(table, body_length_m, depth, ratio, gravity):
+    for row, omega, k in _long_wave_rows(table, body_length_m, depth, ratio):
         periods.add(row["period_s"])
         heading = row["direction_deg"]
         for dof in _CHECKED:
-            expected = expected_rao(dof, omega, heading, depth, gravity)
+            expected = expected_rao(dof, omega, heading, depth)
             reference = expected_rao(dof, omega, 0.0 if dof in ("surge", "pitch") else 90.0,
-                                     depth, gravity)
+                                     depth)
             check = judge(row[f"{dof}_amp"], expected, tolerance, body_length=body_length_m,
                           omega=omega, depth=depth, minimum_wavelength_ratio=ratio,
                           reference_amplitude=reference)
+            if check.verdict == "not_applicable":
+                continue  # screened out by judge; never counted as a comparison
             results.append({
                 "dof": dof,
                 "direction_deg": heading,
@@ -384,7 +406,6 @@ def check_phases(
     draught: str | None = None,
     minimum_wavelength_ratio: float = 10.0,
     minimum_heading_factor: float = 0.5,
-    gravity: float = _GRAVITY,
 ) -> dict:
     """Compare long-wave phases with the phase of the surface motion.
 
@@ -411,7 +432,7 @@ def check_phases(
 
     results: list[dict] = []
     periods: set[float] = set()
-    for row, _omega, k in _long_wave_rows(table, body_length_m, depth, ratio, gravity):
+    for row, _omega, k in _long_wave_rows(table, body_length_m, depth, ratio):
         periods.add(row["period_s"])
         heading = row["direction_deg"]
         cosine, sine = _components(heading)
