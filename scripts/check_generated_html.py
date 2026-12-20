@@ -466,7 +466,10 @@ def clear_generated_html(shadow: Path, entry: Generator) -> None:
 def run_script(shadow: Path, command: list[str]) -> subprocess.CompletedProcess[str]:
     """Execute a generator with captured output in the shadow tree."""
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(shadow / "src")
+    # GENERATED_HTML_EXTRA_PATH puts a folder first: scripts/ci/workflow_sources.py
+    # uses it to record the source files each generator reads (PRO-125).
+    env["PYTHONPATH"] = os.pathsep.join(
+        filter(None, [os.environ.get("GENERATED_HTML_EXTRA_PATH"), str(shadow / "src")]))
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return subprocess.run(
         command,
@@ -513,21 +516,36 @@ def run_generator(shadow: Path, entry: Generator) -> str | None:
     return None
 
 
-def regenerate(shadow: Path) -> list[str]:
-    """Regenerate all committed outputs in the isolated shadow tree."""
-    for entry in GENERATORS:
+def regenerate(shadow: Path, entries: tuple[Generator, ...] = GENERATORS) -> list[str]:
+    """Regenerate the committed outputs of ``entries`` in the isolated shadow tree."""
+    for entry in entries:
         clear_generated_html(shadow, entry)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = pool.map(lambda entry: run_generator(shadow, entry), GENERATORS)
+        results = pool.map(lambda entry: run_generator(shadow, entry), entries)
         return [error for error in results if error]
 
 
-def all_registered_outputs(root: Path) -> set[Path]:
+def all_registered_outputs(root: Path, entries: tuple[Generator, ...] = GENERATORS) -> set[Path]:
     """Collect paths owned by registered deterministic generators."""
     paths = set()
-    for entry in GENERATORS:
+    for entry in entries:
         paths.update(output_paths(root, entry))
     return paths
+
+
+def select_generators(only: list[str] | None) -> tuple[Generator, ...]:
+    """The registered generators named in ``only`` (all of them when it is empty).
+
+    The pull request gate names the generators whose recorded source files
+    changed (scripts/ci/workflow_sources.json, PRO-125), so only their pages
+    are rebuilt and compared."""
+    if not only:
+        return GENERATORS
+    known = {entry.script: entry for entry in GENERATORS}
+    unknown = sorted(set(only) - set(known))
+    if unknown:
+        raise ValueError(f"not a registered generator: {', '.join(unknown)}")
+    return tuple(entry for entry in GENERATORS if entry.script in set(only))
 
 
 def short_diff(committed: Path, generated: Path) -> list[str]:
@@ -545,10 +563,11 @@ def short_diff(committed: Path, generated: Path) -> list[str]:
     return [line if len(line) <= 280 else f"{line[:277]}..." for line in lines]
 
 
-def compare_outputs(repo: Path, shadow: Path) -> list[tuple[str, list[str]]]:
+def compare_outputs(repo: Path, shadow: Path,
+                    entries: tuple[Generator, ...] = GENERATORS) -> list[tuple[str, list[str]]]:
     """Find differences between committed and regenerated pages."""
-    committed = {path.relative_to(repo) for path in all_registered_outputs(repo)}
-    fresh = {path.relative_to(shadow) for path in all_registered_outputs(shadow)}
+    committed = {path.relative_to(repo) for path in all_registered_outputs(repo, entries)}
+    fresh = {path.relative_to(shadow) for path in all_registered_outputs(shadow, entries)}
     drift = []
     for relative in sorted(committed | fresh):
         old, new = repo / relative, shadow / relative
@@ -561,8 +580,9 @@ def compare_outputs(repo: Path, shadow: Path) -> list[tuple[str, list[str]]]:
     return drift
 
 
-def check(repo: Path = REPO) -> int:
-    """Check registry coverage and byte-identical regeneration."""
+def check(repo: Path = REPO, only: list[str] | None = None) -> int:
+    """Check registry coverage and byte-identical regeneration (of ``only``, when given)."""
+    entries = select_generators(only)
     if errors := validate_registry(repo):
         print("GENERATED HTML CHECK FAILED — registry coverage error")
         for error in errors:
@@ -571,12 +591,12 @@ def check(repo: Path = REPO) -> int:
     with tempfile.TemporaryDirectory(prefix="digitalmodel-generated-html-") as tmp:
         shadow = Path(tmp)
         prepare_shadow(repo, shadow)
-        if errors := regenerate(shadow):
+        if errors := regenerate(shadow, entries):
             print("GENERATED HTML CHECK FAILED — regeneration error")
             for error in errors:
                 print(f"  x {error}")
             return 1
-        drift = compare_outputs(repo, shadow)
+        drift = compare_outputs(repo, shadow, entries)
     if drift:
         print("GENERATED HTML CHECK FAILED — committed pages differ from generators")
         for path, diff in drift:
@@ -585,10 +605,10 @@ def check(repo: Path = REPO) -> int:
                 print(f"    {line}")
         print(f"\n{len(drift)} generated HTML page(s) drifted.")
         return 1
-    pages = len(all_registered_outputs(repo))
+    pages = len(all_registered_outputs(repo, entries))
     print(
         f"generated HTML check OK — {pages} page(s) from "
-        f"{len(GENERATORS)} generator(s); "
+        f"{len(entries)} of {len(GENERATORS)} generator(s); "
         f"{len(EXCLUDED_GENERATORS)} excluded generator(s); "
         f"{len(PAGE_EXCLUSIONS)} explicit exclusion(s); "
         f"{len(MANUAL_PAGES)} manual page classification(s)"
@@ -604,10 +624,17 @@ def main() -> int:
         action="store_true",
         help="regenerate in a temporary shadow repo and fail on any diff",
     )
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="SCRIPT",
+        help="rebuild and compare only this registered generator (repeatable)",
+    )
     args = parser.parse_args()
     if not args.check:
         parser.error("--check is required; this command never rewrites tracked pages")
-    return check()
+    return check(only=args.only)
 
 
 if __name__ == "__main__":
