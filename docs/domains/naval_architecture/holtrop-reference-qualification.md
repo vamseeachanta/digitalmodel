@@ -1,211 +1,141 @@
-# Holtrop resistance reference qualification
+# Holtrop-Mennen resistance: check against the published example
 
-The legacy fixture is now loaded by tests and by the diagnostic command. All
-three enabled rows and every declared output receive `NOT_EVALUATED` for
-engineering accuracy. The expected numbers have no traced primary worked
-example; matching them would not establish accuracy. The approximate targets
-remain unchanged. The c12 and entrance-angle terms now follow the 1982-attributed public transcription; primary equations and a
-complete formulation qualification remain unavailable.
+The calculation in `src/digitalmodel/naval_architecture/holtrop_mennen.py` now
+reproduces the numerical example of the 1982 paper: total resistance 1792.19 kN
+against 1793.26 kN printed (-0.06 %). Before the correction of 19 December 2026
+it gave 1812.13 kN (+1.05 %), with bulb resistance 38 % and wave resistance
+3.5 % too high.
 
-## Revision history
+## Sources
 
-| Revision | Date | Change and reason |
+| Key | Paper | Pages used |
 | --- | --- | --- |
-| 1 | 2026-10-20 | Account for unqualified fixture targets and expose every resistance component so missing evidence cannot be interpreted as agreement. |
-| 2 | 2026-10-25 | Expose disabled rows, define reporting flags and portable digest semantics, and identify unresolved equation defects beside the predictions. |
-| 3 | 2026-10-27 | Honor disabled rows throughout the command and report unavailable comparisons without reading disabled inputs. |
-| 4 | 2026-12-02 | Date the superseded predictions and add independently calculated arithmetic expectations without enforcing unsourced fixture bands. |
+| H82 | J. Holtrop and G.G.J. Mennen, *An approximate power prediction method*, International Shipbuilding Progress 29 (335), 1982, pp. 166-170, DOI 10.3233/ISP-1982-2933501 | Equations pp. 166-168, water and trial condition p. 169, example p. 170 |
+| H84 | J. Holtrop, *A statistical re-analysis of resistance and propulsion data*, International Shipbuilding Progress 31 (363), 1984, pp. 272-276 | Section 2: Froude number and bulb height limits |
+| G21 | W.R. Gaafer, [*Marine Energy Design Index and the Effects of Hydrodynamic Design*](https://www.researchpublish.com/upload/book/paperpdf-1609748158.pdf), International Journal of Interdisciplinary Research and Innovations 9 (1), 2021 | p. 4, limitation table of the method by ship type (secondary source) |
 
-## Scope and source access
+Table 1. H82 and H84 were read in one
+[open university copy](https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf)
+on 19 December 2026, SHA-256
+`3bcdf4138a95bfa7813b360279bcbb746975b757af4cc4b669bc2261521210da`.
 
-This implements three bounded parts of issue [#2020](https://github.com/vamseeachanta/digitalmodel/issues/2020):
+## Edition
 
-1. Load every enabled fixture row, account for each expected key, and reject
-   duplicate identifiers, unknown outputs and ambiguous enable flags.
-2. Report the complete component sum, including appendage, bulb and transom
-   terms, alongside the total returned by the existing engine.
-3. Provide this reproducible example and tests for reference qualification and
-   independent component accounting.
+The code implements H82 throughout. Before the correction it combined the H82
+form factor with the H84 wave exponent m4, a combination found in neither paper.
+H84 offers a new form factor and m4 for Froude numbers up to 0.4, and keeps the
+H82 appendage, bulb, transom and correlation formulas. H84 prints no worked
+example, so the H84 variant cannot be checked against its source.
 
-The issue acceptance criteria remain open. Reporting `NOT_EVALUATED` does not
-qualify `ct_approx` or `ct_tolerance_pct`, establish the primary-source basis of
-the coefficient corrections, or provide a qualified published example.
+## Comparison with the example
 
-A maintainer decision permitting this partial diagnostic scope has not been
-identified in the issue discussion. The [approved plan record](https://github.com/vamseeachanta/digitalmodel/issues/2020#issuecomment-5303408217)
-requires admissible primary sources; the [revision 4 record](https://github.com/vamseeachanta/digitalmodel/issues/2020#issuecomment-5303391886)
-retains the replan gate. Recording or linking the permitted scope remains open.
+Inputs: L 205 m, B 32 m, T and TF 10 m, volume 37500 m³, CM 0.98, CWP 0.75,
+ABT 20 m², hB 4 m, AT 16 m², appendages 50 m² with 1+k2 of 1.5, Cstern 10,
+25 knots. The centre of buoyancy is printed as 2.02 % aft of half Lpp. The
+formulas take it relative to half L, and the result table gives that as -0.75 %.
 
-The input basis is **assumed, based on previous experience**; the fixture does
-not establish measured hull data or a published Series 60 experiment.
+| Quantity | Paper | Code before | Code after | After, difference (%) |
+| --- | --- | --- | --- | --- |
+| Friction RF (kN) | 869.63 | 869.72 | 869.72 | +0.01 |
+| Form factor 1+k1 | 1.156 | 1.1564 | 1.1564 | +0.04 |
+| Appendages RAPP (kN) | 8.83 | 8.84 | 8.84 | +0.08 |
+| Wave RW (kN) | 557.11 | 576.87 | 556.95 | -0.03 |
+| Bulb RB (kN) | 0.049 | 0.0677 | 0.0492 | +0.4 |
+| Transom RTR (kN) | 0.00 | 0.00 | 0.00 | 0 |
+| Correlation RA (kN) | 221.98 | 220.57 | 220.57 | -0.63 |
+| Total (kN) | 1793.26 | 1812.13 | 1792.19 | -0.06 |
+| Effective power (kW) | 23063 | 23306 | 23050 | -0.06 |
 
-The primary source sought was *An approximate power prediction method* (1982).
-The [institutional publication page](https://www.marin.nl/en/publications/an-approximate-power-prediction-method)
-returned HTTP 200 on 2026-10-20, but the download block required access. No paper
-or equations were obtained. Two candidate institutional addresses for
-*A statistical re-analysis of resistance and propulsion data* (1984) returned
-HTTP 404. Neither primary paper was inspected. The later coefficient
-corrections use
-the pinned public transcription recorded in the
-[value-example source map](../ship-design/naval-architecture-value-examples.md),
-which also records the remaining edition-verification gap.
+Table 2. "Before" uses the correct centre of buoyancy, -0.75 %.
 
-The diagnostic normalization uses the definitions in EN400, *Principles of Ship
-Performance*, Summer 2020, Chapter 7, also cited by the repository's resistance
-and friction-scaling modules:
+The printed RA does not follow from the printed CA: 0.000352 with the printed
+wetted area gives 220.3 kN. The code gives CA 0.0003525. The paper prints neither
+its viscosity nor its gravity value. `test_holtrop_published_example.py` in
+`tests/naval_architecture/` compares 28 of the 31 printed resistance quantities,
+including the coefficients. The other three, PB, Fni and FnT, are checked through
+RB and RTR.
 
-- `qS = rho S V² / 2`, in newtons;
-- `CT = RT / qS`, dimensionless;
-- `PE = RT V`, in watts;
-- `Fn = V / sqrt(g L)`, dimensionless.
+## Causes
 
-No empirical acceptance limit is inferred from these definitions. The current
-engine sums `RF (1+k1) + RAPP + RW + RB + RTR + RA`; the diagnostic exposes that
-accounting without qualifying any regression coefficient.
+| Term | Before | Paper | Effect |
+| --- | --- | --- | --- |
+| c3 (H82 p. 167) | Bulb height hB missing | TF - hB | RW +5.5 % in the example |
+| c5 (H82 p. 167) | Waterplane coefficient CWP | Midship coefficient CM | RW -1.3 % in the example |
+| Wave exponent (H82 p. 167) | m4 of H84 | m2 = c15 CP² exp(-0.1 Fn⁻²) | RW -0.5 % in the example |
+| Immersion Froude number (H82 p. 168) | 0.15 V² missing | g(TF - hB - 0.25 √ABT) + 0.15 V² | RB +38 % in the example |
+| c15, 512 < L³/volume < 1727 (H82 p. 167) | Cube root missing | -1.69385 + (L/volume^(1/3) - 8)/2.36 | None in the example; -1.270 instead of -1.694 at 512 |
+| CA (H82 p. 168) | c2 missing, mean draught | c2 and forward draught TF | None in the example, since TF/L > 0.04 |
 
-## Worked example
+Table 3. The first three errors partly cancelled: 1.055 × 0.987 × 0.995 = 1.036.
 
-From the repository root, with uv available:
+Every other constant in `holtrop_coefficients.py` and `holtrop_mennen.py` agrees
+with the printed equation: 1+k1, LR, c12, c13, S, c1, c2, c7, iE, lambda, m1,
+c16, RB, c6, FnT, CA and c4. The upper branch of c12 and the volume term of iE
+had already been corrected on 3 December 2026.
+
+## Limits
+
+Refused with a ValueError:
+
+- Fn above 0.4 (H84 section 2) and hB above 0.6 TF (H84 section 2);
+- CP outside 0.25 to 0.95, or a combination of CP and centre of buoyancy for
+  which the length of run or a power base is not positive;
+- CWP of 1, transom area above the midship area, negative areas, and a bulb for
+  which the immersion Froude number has no real value.
+
+Flagged by `range_flags`, by a UserWarning from `total_resistance`, and in
+`method_range_flags` of the `hull-resistance` workflow: CP outside 0.55 to 0.85,
+L/B outside 3.9 to 9.5, B/T outside 2.1 to 4.0 (the envelope of all ship types
+in G21), and Cstern outside -10 to 10 (H82 p. 166). H82 and H84 print no
+numerical range for these ratios. H82 limits the method in words to hulls that
+resemble the average ship of its data, hence a flag and not a refusal. The B/T
+limits rest on the one secondary source.
+
+## The two hulls of issue #2020
+
+The near-equal totals are a coincidence of one common speed, 7.72 m/s. The
+differences between the components cancel:
+
+| CT × 1000 at 7.72 m/s | Series 60 hull | Tanker | Difference |
+| --- | --- | --- | --- |
+| Viscous CF(1+k1) | 1.759 | 1.944 | +0.185 |
+| Wave | 0.400 | 0.357 | -0.043 |
+| Correlation | 0.478 | 0.353 | -0.125 |
+| Total | 2.637 | 2.654 | +0.016 (+0.6 %) |
+
+Table 4. The tanker has the higher form factor (1.316 against 1.116). The shorter
+hull runs at Fn 0.223 against 0.172 and has the higher allowance.
+
+| Common Froude number | Series 60 hull | Tanker | Tanker higher by (%) |
+| --- | --- | --- | --- |
+| 0.15 | 2.363 | 2.459 | 4 |
+| 0.20 | 2.507 | 3.129 | 25 |
+| 0.25 | 2.969 | 5.679 | 91 |
+| 0.30 | 3.480 | 8.205 | 136 |
+
+Table 5. CT × 1000 at equal Froude number.
+
+The old expected values of these hulls (CT 0.00385 and 0.00175, and a form factor
+band of 1.18 to 1.25 for a third hull) had no source and are removed. No published
+resistance is known for these exact inputs, so the hulls carry no expected value.
+The tanker value was also out of reach of the method: friction and correlation
+alone give 0.00183.
+
+## Reproduce
 
 ```sh
 PYTHONPATH=src uv run --no-project --with pyyaml python scripts/validation/reproduce_holtrop_discrepancy.py
 ```
 
-Inputs are read from
-`tests/fixtures/test_vectors/naval_architecture/holtrop_mennen.yaml`.
-The two resistance rows use the following existing, unqualified input vectors;
-all remaining inputs, including viscosity, gravity and density, are printed in
-the JSON or retained in the fixture. The command does not read historical output
-artifacts as reference data.
+## Not established
 
-| Input | Fine form | Full form |
+Agreement with the example shows that the code follows the paper. It does not
+show agreement with a measured ship. Agreement with tank or trial data for a
+specific hull needs its own comparison.
+
+## Revision history
+
+| Revision | Date | Change |
 | --- | --- | --- |
-| L, B, T (m) | 121.92, 16.26, 6.50 | 205.0, 32.0, 12.0 |
-| CB, CM, CWP | 0.60, 0.977, 0.70 | 0.80, 0.995, 0.88 |
-| CP, LCB (% L, existing engine convention) | 0.614, -2.02 | 0.804, -0.5 |
-| Speed (m/s) | 7.72 | 7.72 |
-| Forward draft (m) | 6.50 | 12.0 |
-| Bulb area, transom area, bulb height, stern coefficient | 0, 0, 0, 0 | 0, 0, 0, 0 |
-| Appendages | none | none |
-
-The method computes the wetted area and each resistance component, then divides
-by the same `qS`. The following are **superseded baseline predictions**,
-retained from revision 3
-(2026-10-27), before the coefficient corrections. They are rounded for display
-and are not independent expected values or qualified performance.
-
-These baseline predictions retain two equation defects reported on
-[#2020](https://github.com/vamseeachanta/digitalmodel/issues/2020): the `c12`
-branch for `T/L > 0.05` in the form factor, and the `100*CB/L` term in the
-half angle of entrance used by wave resistance. Both are corrected in the
-present code using the public transcription;
-the baseline table's RT, effective power and CT still include the old effects.
-
-| Output | Fine form | Full form |
-| --- | --- | --- |
-| Wetted area (m²) | 2429.2 | 9598.8 |
-| Flat-plate friction RF (kN) | 116.9 | 433.3 |
-| Wave resistance RW (kN) | 31.3 | 115.7 |
-| Correlation resistance RA (kN) | 35.5 | 103.3 |
-| RAPP, RB, RTR (kN), each | 0.0 | 0.0 |
-| Total resistance RT (kN) | 195.6 | 772.9 |
-| Effective power (kW) | 1510.0 | 5966.9 |
-| CT × 1000 | 2.6 | 2.6 |
-| Difference from unqualified fixture CT (%) | -31.5 | +50.6 |
-| Engineering accuracy | NOT_EVALUATED | NOT_EVALUATED |
-
-Percentage difference uses the fixture target as denominator. It is a measure
-of disagreement with that target, not predictive error against an experiment.
-At common `Fn = 0.20`, using length-specific speeds, the baseline diagnostic
-gave CT ×
-1000 of 2.5 and 3.2, a separation of 29.8 % relative to the fine form. That
-comparison demonstrates that the code responds to geometry and operating
-point; it establishes neither a required ordering nor a predictive accuracy
-limit. Published applicability ranges have not been qualified.
-
-## Corrected arithmetic expectations
-
-Independent substitution was performed with 60-digit decimal arithmetic,
-using the input table above and the implemented equations, without importing
-application functions or reading the fixture output targets. Both cases have
-`T/L > 0.05`, `B/L` in the middle `c7` branch, `L/B < 12` and `L³/volume < 512`.
-Thus `c12=(T/L)^0.2228446`, `c7=B/L`, `c15=-1.69385`, and
-`lambda=1.446*CP-0.03*L/B`. The source map distinguishes the inspected
-1982-attributed transcription from the unverified revision-dependent terms.
-
-For these zero-appendage, zero-bulb and zero-transom cases, the reduction is:
-
-- `CF=0.075/(log10(V*L/nu)-2)^2`;
-- `K=0.93+c12*(B/LR)^0.92497*(0.95-CP)^(-0.521448)*(1-CP+0.0225*LCB)^0.6906`;
-- `CA=0.006*(L+100)^(-0.16)-0.00205`, since `c4=0.04`;
-- `m4=-1.69385*0.4*exp(-0.034*Fn^(-3.29))`;
-- `CW=c1*g*volume*exp(m1*Fn^(-0.9)+m4*cos(lambda*Fn^(-2)))/(S*V²/2)`;
-- `CT=CF*K+CW+CA`.
-
-`LR`, `S`, `iE`, `c1` and `m1` are substituted from their scalar expressions;
-all constants are the fixture constants. Decimal powers use `exp(a*ln(x))`;
-cosine is evaluated by its Taylor series through 100 terms. The intermediate
-form factors are 1.116355212015 and 1.315555234055; entrance angles are
-8.491429144923° and 38.272184943805°. These are arithmetic checkpoints,
-not measured values.
-
-| Condition | Fine CT | Full CT | Full relative to fine (%) |
-| --- | --- | --- | --- |
-| V = 7.72 m/s | 0.002661940280 | 0.002657135454 | -0.2 |
-| Fn = 0.20 | 0.002499295008 | 0.003179959431 | +27.2 |
-
-Table 2. Corrected implementation arithmetic; empirical accuracy NOT_EVALUATED.
-
-Each CT literal is rounded to 12 decimal places. The absolute test tolerance
-is half the last decimal, `5e-13`, with relative tolerance zero. It expresses
-rounding only. Separate assertions for each hull and condition detect reversal
-of either coefficient correction; no minimum percentage gap or unsigned
-ordering test is imposed. Percentage differences remain diagnostic outputs.
-The unsourced CT and form-factor bands are reported as `NOT_EVALUATED`, even
-when a calculated value falls inside or exactly matches them. Numerical accuracy
-acceptance awaits a sourced worked example and its rounding-derived tolerance.
-
-## Independent arithmetic test
-
-The component-accounting test supplies synthetic component values rather than
-calling the regression to obtain its expected answer. With `rho=10`, `S=2`,
-`V=3`, `RF=5`, `(1+k1)=2`, `RW=7`, `RAPP=11`, `RB=13`, `RTR=17` and `CA=0.1`,
-`qS=90`, `RA=9`, and `RT=5×2+11+7+13+17+9=67`. Therefore `CT=67/90` and
-`PE=67×3=201`. These are chosen arithmetic inputs, not empirical coefficients.
-This checks normalization and inclusion of optional components without claiming
-agreement with a published hull example.
-
-## Qualification contract and limits
-
-`assess_fixture` deliberately accepts only the explicit unverified reference
-state. `use_as_test: true` selects a row for diagnostic reporting and returns a
-check for every declared output key, including the tolerance metadata and both
-form-factor band bounds; it does not assert engineering accuracy.
-`use_as_test: false` returns a `DISABLED` record with a reason and no calculated
-checks. The tolerance has no computed engineering value and is not an enforced
-pass/fail criterion. A number that exactly matches its target still returns
-`NOT_EVALUATED`. No target is silently accepted or removed. The fixture's
-references describe methods; its values have not been traced to those references.
-
-The command also excludes disabled resistance rows from fixed-speed and
-common-Froude calculations. When either resistance row is disabled, each
-common-Froude entry retains the enabled rows, reports `comparison_status` as
-`UNAVAILABLE` with a reason, and returns a null percentage. With both rows
-enabled, the status is `AVAILABLE` and the percentage is calculated as before.
-A disabled form-factor row returns `DISABLED`, a reason and a null computed
-value, without reading its inputs or output bounds. Command regressions cover
-each disabled row separately and all three disabled together with empty inputs
-and outputs.
-
-The command includes fixture, method, diagnostic and command source digests.
-Keys use repository-relative POSIX paths. SHA-256 is calculated on UTF-8 text
-with newlines normalized to LF, so equivalent LF and CRLF checkouts share a
-digest. The `source_sha256_basis` field records this basis; these hashes identify
-normalized text rather than the exact bytes of a checkout.
-
-Primary-source confirmation of the formulation map, published worked-example
-expectations and their rounding-derived tolerances remain later work.
-They require accessible primary equations and examples. The existing approximate
-CT targets, form-factor band and tolerance must then be re-sourced rather than
-used to tune the model. This change does not resolve those accuracy defects or
-qualify the method for design, powering estimates or CFD benchmarking.
+| 1 to 4 | 2026-10-20 to 2026-12-02 | Component diagnostics of unsourced fixture values; c12 and iE corrected. |
+| 5 | 2026-12-19 | Both papers read; example reproduced; six terms corrected; unsourced values removed. |

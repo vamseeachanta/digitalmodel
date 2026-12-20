@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Reproduce issue 2020 diagnostics; approximate references are not an oracle.
+"""Check the Holtrop-Mennen code against its published example (issue 2020).
 
 Run from the checkout: PYTHONPATH=src uv run python
 scripts/validation/reproduce_holtrop_discrepancy.py
-All inputs are the existing public fixture; no method coefficients are changed.
+The report also breaks down the two hulls of the issue. Their dimensions come
+from the issue and have no published resistance, so none is given.
 """
 
 import hashlib
@@ -18,64 +19,42 @@ import yaml
 from digitalmodel.naval_architecture import holtrop_mennen as hm
 from digitalmodel.naval_architecture import holtrop_coefficients as hc
 from digitalmodel.naval_architecture import holtrop_diagnostics as hd
-from digitalmodel.naval_architecture.holtrop_diagnostics import diagnose
 
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "tests/fixtures/test_vectors/naval_architecture/holtrop_mennen.yaml"
 
+_BARE = {"cstern": 0, "speed_ms": 7.72, "abt": 0.0, "hb": 0.0, "at": 0.0}
+ISSUE_HULLS = {
+    "series60_cb060": {
+        "lwl": 121.92, "beam": 16.26, "draft": 6.50, "tf": 6.50, "cb": 0.60,
+        "cm": 0.977, "cwp": 0.70, "cp": 0.614, "lcb_pct": -2.02, **_BARE,
+    },
+    "tanker_cb080": {
+        "lwl": 205.0, "beam": 32.0, "draft": 12.0, "tf": 12.0, "cb": 0.80,
+        "cm": 0.995, "cwp": 0.88, "cp": 0.804, "lcb_pct": -0.5, **_BARE,
+    },
+}
+
+
+def compare_hulls(speed=None, froude=None):
+    """Break down both issue hulls at one speed or at one Froude number."""
+    rows = {}
+    for name, inputs in ISSUE_HULLS.items():
+        v = speed if froude is None else froude * math.sqrt(hc.G * inputs["lwl"])
+        rows[name] = hd.diagnose({"id": name, "inputs": inputs}, v)
+    fine, full = rows["series60_cb060"], rows["tanker_cb080"]
+    return {
+        "speed_ms": speed,
+        "froude_number": froude,
+        "rows": [fine, full],
+        "tanker_relative_to_series60_pct": 100 * (full["ct"] / fine["ct"] - 1),
+    }
+
 
 def build_report():
-    """Return a reproducible diagnostic record, without an accuracy verdict."""
-    fixture = yaml.safe_load(FIXTURE.read_text())
-    reference_checks = hd.assess_fixture(fixture)
-    by_id = {case["id"]: case for case in fixture["test_cases"]}
-    cases = [
-        by_id[case_id]
-        for case_id in ("series60_cb060", "tanker_cb080")
-        if by_id[case_id]["use_as_test"]
-    ]
-    common = []
-    for fn in (0.15, 0.20, 0.25, 0.30):
-        rows = [
-            diagnose(case, fn * math.sqrt(hc.G * case["inputs"]["lwl"]))
-            for case in cases
-        ]
-        ct_by_id = {row["id"]: row["ct"] for row in rows}
-        comparison = {
-            "froude_number": fn,
-            "rows": rows,
-            "comparison_status": "UNAVAILABLE",
-            "tanker_relative_to_series60_pct": None,
-        }
-        if len(rows) == 2:
-            comparison.update(
-                comparison_status="AVAILABLE",
-                tanker_relative_to_series60_pct=100
-                * (ct_by_id["tanker_cb080"] / ct_by_id["series60_cb060"] - 1),
-            )
-        else:
-            comparison["reason"] = "one or both resistance rows are disabled"
-        common.append(comparison)
-    factor_case = by_id["form_factor_validation"]
-    if factor_case["use_as_test"]:
-        factor_inputs = factor_case["inputs"]
-        factor = hm.form_factor_k1(
-            **{
-                key: factor_inputs[key]
-                for key in ("lwl", "beam", "draft", "cp", "lcb_pct", "cstern")
-            }
-        )
-        factor_diagnostic = {
-            "computed": factor,
-            "unverified_fixture_range": factor_case["outputs"],
-        }
-    else:
-        factor_diagnostic = {
-            "status": "DISABLED",
-            "reason": "use_as_test is false",
-            "computed": None,
-        }
+    """Return the published comparison and the breakdown of the issue hulls."""
+    fixture = yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
     paths = [
         FIXTURE,
         Path(hm.__file__),
@@ -84,10 +63,11 @@ def build_report():
         Path(__file__),
     ]
     return {
-        "reference_status": fixture["qualification"]["reference_status"],
-        "qualification_status": "NOT_EVALUATED",
-        "reference_checks": reference_checks,
-        "purpose": "issue-2020 reproduction; not engineering acceptance",
+        "purpose": "issue-2020 check against the published worked example",
+        "references": fixture["references"],
+        "published_example": {
+            case["id"]: hd.compare_published(case) for case in fixture["test_cases"]
+        },
         "source_sha256_basis": "UTF-8 text with newlines normalized to LF",
         "source_sha256": {
             path.relative_to(ROOT).as_posix(): hashlib.sha256(
@@ -96,11 +76,9 @@ def build_report():
             for path in paths
         },
         "constants": {"rho_kg_m3": hc.RHO_SW, "nu_m2_s": hc.NU_SW, "g_m_s2": hc.G},
-        "error_definition": "100 * (computed_ct / fixture_ct_approx - 1)",
         "ct_normalization": "RT / (0.5 * rho * V^2 * S); S is Holtrop-regression wetted surface, not mesh S",
-        "fixed_speed": [diagnose(case) for case in cases],
-        "common_froude": common,
-        "form_factor_diagnostic": factor_diagnostic,
+        "fixed_speed": [compare_hulls(speed=v) for v in (5.0, 6.0, 7.0, 7.72, 8.0, 9.0)],
+        "common_froude": [compare_hulls(froude=fn) for fn in (0.15, 0.20, 0.25, 0.30)],
     }
 
 
