@@ -50,13 +50,20 @@ def test_explicit_simulation_controls_survive_validation(domain_spec):
         "time_step": 0.25,
         "stages": [3, 12.5, 25],
         "north_direction": 45,
-        "inner_time_step": 0.0625,
-        "implicit_constant": 0.5,
     }
     data = build_modular_spec(domain_spec(controls))
     assert data["simulation"] == controls
     model = ProjectInputSpec(**data)
     assert model.simulation.model_dump(exclude_none=True) == controls
+
+
+@pytest.mark.parametrize("field, value", [("inner_time_step", 0.0625), ("implicit_constant", 0.5)])
+def test_unwritten_solver_controls_reach_the_generator_and_are_refused(domain_spec, field, value):
+    """Copied without arithmetic, then refused: no builder writes them (#4954)."""
+    data = build_modular_spec(domain_spec({"time_step": 0.25, field: value}))
+    assert data["simulation"][field] == value
+    with pytest.raises(ValidationError, match=field):
+        ProjectInputSpec(**data)
 
 
 @pytest.mark.parametrize("controls", [None, {}, {"time_step": 0.25}, {"stages": [3]}])

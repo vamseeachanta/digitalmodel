@@ -173,13 +173,16 @@ class TestSlayConnections:
             vessel={
                 "name": "VesselA",
                 "properties": {
-                    "loa": 130, "beam": 28, "draft": 4, "gmt": 2.5,
+                    "loa": 130, "beam": 28, "draft": 4, 
                     "cog": [0, 0, 3], "gyration_radii": [10, 30, 30],
                 },
             },
             stinger={"radius": 150},
             tensioner={"capacity_kn": 500, "tension_value": 400},
             seabed_slope=seabed_slope,
+            # The seed resolves the segment coating (#4954); the corrosion-only
+            # coating keeps the contact radius at OD/2 + 0.003 m.
+            segments=[{"type": "X65+coating", "length": 1000, "segment_length": 5}],
         )
 
     def test_end_a_vessel(self):

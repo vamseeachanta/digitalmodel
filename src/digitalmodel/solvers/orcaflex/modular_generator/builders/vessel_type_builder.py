@@ -67,7 +67,9 @@ class VesselTypeBuilder(BaseBuilder):
                     [0, iyy, 0],
                     [0, 0, izz],
                 ],
-                "CentreOfMass": [0, 0, 0],
+                # The spec centre of gravity, in vessel axes (#4954); the
+                # inertia above is about it.
+                "CentreOfMass": list(props.cog),
                 "DisplacementRAOs": {"RAOOrigin": [0, 0, 0]},
             }],
         }

@@ -266,9 +266,12 @@ class LinesBuilder(BaseBuilder):
             span = origin[0] - self.spec.equipment.slay_end_b_x
         elif stinger is not None and stinger.sections and self.spec.equipment.tensioner is not None:
             span = self._slay_taut_span(height)
+        # End B lies on the seabed at the end of the last segment: its coating
+        # alone sets the contact radius; unused coating alternatives do not (#4954).
         coated_radius = pipeline.dimensions.outer_diameter / 2
-        coated_radius += pipeline.coatings.corrosion.thickness
-        coated_radius += sum(coating.thickness for coating in pipeline.coatings.weight)
+        coated_radius += sum(
+            layer[0] for layer in self._segment_coating_layers("S-lay endpoint seed")[-1]
+        )
         if height <= 0 or span <= 0:
             raise ValueError("S-lay endpoint height must be positive and below pipe length")
         # Necessary seed-geometry screen; this does not establish static closure.
@@ -278,6 +281,42 @@ class LinesBuilder(BaseBuilder):
         return [["Free", x, y, z, 180, 90, 0, None],
                 ["Anchored", x - span * c, y - span * s, coated_radius, 180,
                  90 + self.spec.environment.seabed.slope, 0, None]]
+
+    def _segment_coating_layers(self, purpose: str) -> list[list[list[float]]]:
+        """Coating layers [thickness, density] of each pipeline segment.
+
+        Resolved through the emitted line types and coating data, so a weight
+        coating counts only on the segments whose line type uses it (#4954).
+        """
+        from .context import BuilderContext
+        from .linetype_builder import LineTypeBuilder
+        from .vardata_builder import VarDataBuilder
+
+        context = BuilderContext()
+        coating_data = VarDataBuilder(self.spec, context).build()
+        coatings = {entry["Name"]: entry["LayerThickness, LayerMaterialDensity"]
+                    for entry in coating_data["VariableData"]["Coatingsorlinings"]}
+        line_types = {entry["Name"]: entry
+                      for entry in LineTypeBuilder(self.spec, context).build()["LineTypes"]}
+        segment_layers = []
+        for segment in self.spec.pipeline.segments:
+            reference = line_types[segment.type]["CoatingThickness"]
+            if reference not in coatings:
+                raise ValueError(f"{purpose} has an unresolved coating: {reference}")
+            segment_layers.append(coatings[reference])
+        return segment_layers
+
+    def _uniform_coating_layers(self, purpose: str) -> list[list[float]]:
+        """The one coating of a pipe whose segments all have the same coating.
+
+        A seed taken as one uniform pipe has no stated rule for segments with
+        different coatings, so they are refused rather than averaged.
+        """
+        segment_layers = self._segment_coating_layers(purpose)
+        layers = segment_layers[0]
+        if any(other != layers for other in segment_layers[1:]):
+            raise ValueError(f"{purpose} requires uniform segment coatings")
+        return layers
 
     def jlay_seed(self) -> dict[str, float]:
         """Inextensible-catenary seed for a J-lay hang-off (#3978).
@@ -300,7 +339,6 @@ class LinesBuilder(BaseBuilder):
         from .context import BuilderContext
         from .environment_builder import EnvironmentBuilder
         from .linetype_builder import LineTypeBuilder
-        from .vardata_builder import VarDataBuilder
 
         pipe = self.spec.pipeline
         jlay = self.spec.equipment.jlay
@@ -320,20 +358,9 @@ class LinesBuilder(BaseBuilder):
         if (isinstance(surface, bool) or not isinstance(surface, (int, float))
                 or not math.isfinite(surface)):
             raise ValueError(f"J-lay seed requires a finite numeric WaterSurfaceZ, got {surface!r}")
-        coating_data = VarDataBuilder(self.spec, context).build()
-        coatings = {entry["Name"]: entry["LayerThickness, LayerMaterialDensity"]
-                    for entry in coating_data["VariableData"]["Coatingsorlinings"]}
         line_types = {entry["Name"]: entry
                       for entry in LineTypeBuilder(self.spec, context).build()["LineTypes"]}
-        segment_layers = []
-        for segment in pipe.segments:
-            reference = line_types[segment.type]["CoatingThickness"]
-            if reference not in coatings:
-                raise ValueError(f"J-lay seed has an unresolved coating: {reference}")
-            segment_layers.append(coatings[reference])
-        layers = segment_layers[0]
-        if any(other != layers for other in segment_layers[1:]):
-            raise ValueError("J-lay seed requires uniform segment coatings")
+        layers = self._uniform_coating_layers("J-lay seed")
 
         od = pipe.dimensions.outer_diameter
         wall = pipe.dimensions.wall_thickness
@@ -410,7 +437,8 @@ class LinesBuilder(BaseBuilder):
         """Close the supported arc plus weight-only suspended/grounded lengths.
 
         Equations and limitations: slay-campaign/case-table.yml,
-        static_equilibrium_screen. The seed uses an empty uniform coated pipe.
+        static_equilibrium_screen. The seed uses an empty uniform coated pipe:
+        the coating of its segments, which must all be the same.
         """
         from digitalmodel.installation.pipelay.integrity import G_STANDARD
         from .linetype_builder import material_properties
@@ -421,9 +449,11 @@ class LinesBuilder(BaseBuilder):
         wall = pipe.dimensions.wall_thickness
         density = material_properties(pipe.material)["MaterialDensity"]
         mass = density * math.pi / 4 * (od**2 - (od - 2 * wall)**2)
-        for coating in [pipe.coatings.corrosion, *pipe.coatings.weight]:
-            outer = od + 2 * coating.thickness
-            mass += coating.density * math.pi / 4 * (outer**2 - od**2)
+        # Only the coating of the segments counts, not every listed weight
+        # coating (#4954); segments with different coatings are refused.
+        for thickness, coating_density in self._uniform_coating_layers("S-lay seed"):
+            outer = od + 2 * thickness
+            mass += coating_density * math.pi / 4 * (outer**2 - od**2)
             od = outer
         weight = (mass - self.spec.environment.water.density * math.pi / 4 * od**2) * G_STANDARD
         arc = sum(section.length for section in stinger.sections)

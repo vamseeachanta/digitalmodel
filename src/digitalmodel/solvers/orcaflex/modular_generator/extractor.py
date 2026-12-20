@@ -234,11 +234,19 @@ class MonolithicExtractor:
         """Extract water properties from the Environment section.
 
         OrcaFlex uses ``WaterDepth`` (or ``SeabedOriginDepth`` in some
-        versions) for the depth value.
+        versions) for the depth value. A model with neither is refused: the
+        former 100 m default had no source and changed every depth-dependent
+        result of the extracted spec (#4954).
         """
         depth = env.get("WaterDepth")
         if depth is None:
-            depth = env.get("SeabedOriginDepth", 100.0)
+            depth = env.get("SeabedOriginDepth")
+        if depth is None:
+            raise ValueError(
+                f"{self.yaml_path.name}: the Environment has neither WaterDepth nor "
+                "SeabedOriginDepth; the water depth is not established, so no spec "
+                "is extracted (#4954)"
+            )
         density = env.get("Density", 1.025)
         return {
             "depth": depth,

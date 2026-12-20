@@ -56,7 +56,7 @@ def _make_base_spec_data(s_lay: bool = False) -> dict:
             "vessel": {
                 "name": "VesselA",
                 "properties": {
-                    "loa": 130, "beam": 28, "draft": 4.0, "gmt": 2.5,
+                    "loa": 130, "beam": 28, "draft": 4.0, 
                     "cog": [0, 0, 3], "gyration_radii": [10, 30, 30],
                 },
             },
