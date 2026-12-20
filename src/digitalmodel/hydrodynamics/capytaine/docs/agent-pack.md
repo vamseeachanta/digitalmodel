@@ -319,7 +319,7 @@ The map rows below retain their map symbols and map line coordinates; the suppor
 | `src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py` | `export_gdf`; 41 | [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L41-L86] |
 | `src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py` | `export_orcawave`; 94 | [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L94-L125] |
 | `src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py` | `_subdivide_once`; 85 | [src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py:L95-L195] |
-| `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` | `CathodicProtection.ABS_gn_offshore_2018`; 811 | [src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py:L811-L903] |
+| `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` | `CathodicProtection.ABS_gn_offshore_2018`; 811 | [src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py:L851-L946] |
 | `src/digitalmodel/solvers/benchmark/cases.py` | `diffraction_spec`; 122 | [src/digitalmodel/solvers/benchmark/cases.py:L122-L150] |
 | `tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py` | `_spec`; 23 | [tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py:L23-L61] |
 | `tests/hydrodynamics/diffraction/test_spec_converter_packaging.py` | `_spec_with_aux`; 38 | [tests/hydrodynamics/diffraction/test_spec_converter_packaging.py:L38-L63] |
