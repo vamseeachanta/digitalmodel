@@ -14,7 +14,7 @@ Input gaps: the source does not establish the standard edition, clause, analysis
 method or intact/damaged applicability. Its force notation requires an explicit
 force-versus-mass interpretation. Material certificates, catalogue provenance,
 and load-analysis provenance remain caller responsibilities. The existing input
-model accepts positive infinity; rejection of that input remains unresolved.
+model rejects positive infinity (``allow_inf_nan=False``).
 No catenary equilibrium, environmental loading, fatigue or material sizing is
 calculated here. Reference copies and charts introduce no additional method.
 """
@@ -87,11 +87,10 @@ def test_existing_input_model_rejects_invalid_breaking_force(breaking_force_kn):
         APIRP2SKInput(mbl_kN=breaking_force_kn, condition="extreme")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="existing model accepts non-finite breaking force; see open issue",
-)
 def test_existing_input_model_rejects_infinite_breaking_force():
+    # Recorded as a strict xfail on the reviewed branch (07d44c33f); main now
+    # declares ``allow_inf_nan=False`` on ``APIRP2SKInput.mbl_kN``, so the
+    # rejection holds and the test runs as an ordinary assertion.
     with pytest.raises(ValidationError):
         APIRP2SKInput(mbl_kN=float("inf"), condition="extreme")
 
