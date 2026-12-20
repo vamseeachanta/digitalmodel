@@ -1,0 +1,31 @@
+{
+  "commit": "e9870daa7a1aa736fe1e260521c315413059abf0",
+  "dataset": "aceengineer/digitalmodel-atlas-explorer",
+  "date": "2026-12-20",
+  "files": {
+    "README.md": "09684468194cd314dd4f4606daf162b31d319387808fb693017f9ed7a019605f",
+    "code_check/manifest.yaml": "240022082094be530a0206efd9330bc0951008040e51ae8baa8fb15aeb7b2899",
+    "code_check/train.parquet": "0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5",
+    "mooring_fatigue/manifest.yaml": "8671e94c17ef5a23fa0123521eaa0b04c4879b55a69b943ac0050be605852d98",
+    "mooring_fatigue/train.parquet": "284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c",
+    "synthetic_rope_mooring_fatigue/manifest.yaml": "16b347b7c7a8a88e39fc8ccdcdc304beda95563c1b2a29487c20ce35ee8feba7",
+    "synthetic_rope_mooring_fatigue/train.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9"
+  },
+  "standards": [
+    {
+      "edition": "2018-07",
+      "id": "DNVGL-OS-E301",
+      "table": "mooring_fatigue"
+    },
+    {
+      "edition": "2018-07",
+      "id": "DNV-OS-E301",
+      "table": "synthetic_rope_mooring_fatigue"
+    },
+    {
+      "edition": "2013",
+      "id": "API-RP-2RD",
+      "table": "code_check"
+    }
+  ]
+}
