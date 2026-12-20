@@ -1,0 +1,319 @@
+# ABOUTME: Closed-form structural test vectors (Euler column, plate buckling, thin cylinder)
+# ABOUTME: from Timoshenko & Gere (1961) and Roark 7th ed.; generated, then checked by tests (#161)
+source_type: textbook
+source_description: Closed-form structural formulas from two textbooks, evaluated at chosen inputs. The
+  inputs are test choices, not values printed in the sources, and the outputs are the formulas evaluated
+  in double precision (comparator class closed-form). Neither the formulas nor the outputs were taken
+  from digitalmodel code.
+extracted_date: '2026-12-20'
+category: structural
+subcategory: closed_form_textbook
+worked_examples:
+- id: tg1961_euler_1
+  description: Euler load, column pinned at both ends (K = 1.0)
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 2, elastic buckling of bars: Euler load of an ideal prismatic column, P_cr
+    = pi^2 E I / (K L)^2 with effective-length factor K for the end conditions. Section number and page
+    not confirmed against a copy.'
+  formula: P_cr = pi**2 * E * I / (K * L)**2
+  inputs:
+    E: 210000.0
+    I: 10000000.0
+    L: 5000.0
+    K: 1.0
+  input_units:
+    E: MPa
+    I: mm^4
+    L: mm
+    K: '-'
+  outputs:
+    P_cr: 829046.769691506
+  output_units:
+    P_cr: N
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_euler_2
+  description: Euler load, column fixed at the base and free at the top (K = 2.0)
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 2, elastic buckling of bars: Euler load of an ideal prismatic column, P_cr
+    = pi^2 E I / (K L)^2 with effective-length factor K for the end conditions. Section number and page
+    not confirmed against a copy.'
+  formula: P_cr = pi**2 * E * I / (K * L)**2
+  inputs:
+    E: 210000.0
+    I: 2000000.0
+    L: 3000.0
+    K: 2.0
+  input_units:
+    E: MPa
+    I: mm^4
+    L: mm
+    K: '-'
+  outputs:
+    P_cr: 115145.38467937584
+  output_units:
+    P_cr: N
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_euler_3
+  description: Euler load, column fixed at both ends (K = 0.5)
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 2, elastic buckling of bars: Euler load of an ideal prismatic column, P_cr
+    = pi^2 E I / (K L)^2 with effective-length factor K for the end conditions. Section number and page
+    not confirmed against a copy.'
+  formula: P_cr = pi**2 * E * I / (K * L)**2
+  inputs:
+    E: 210000.0
+    I: 5000000.0
+    L: 8000.0
+    K: 0.5
+  input_units:
+    E: MPa
+    I: mm^4
+    L: mm
+    K: '-'
+  outputs:
+    P_cr: 647692.7888214891
+  output_units:
+    P_cr: N
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_plate_1
+  description: Elastic buckling stress, simply supported plate, a/b = 0.5
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 9, buckling of thin plates: simply supported rectangular plate uniformly compressed
+    in one direction, sigma_cr = k pi^2 E / (12 (1 - nu^2)) (t/b)^2 with k = (m b/a + a/(m b))^2 minimised
+    over the number of half-waves m; k = 4 at integer a/b. Section number and page not confirmed against
+    a copy.'
+  formula: sigma_cr = k * pi**2 * E / (12 * (1 - nu**2)) * (t / b)**2, k = min_m (m*b/a + a/(m*b))**2
+  inputs:
+    E: 210000.0
+    nu: 0.3
+    a: 400.0
+    b: 800.0
+    t: 12.0
+  input_units:
+    E: MPa
+    nu: '-'
+    a: mm
+    b: mm
+    t: mm
+  outputs:
+    k: 6.25
+    sigma_cr: 266.9063690198444
+  output_units:
+    k: '-'
+    sigma_cr: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_plate_2
+  description: Elastic buckling stress, simply supported plate, a/b = 0.8
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 9, buckling of thin plates: simply supported rectangular plate uniformly compressed
+    in one direction, sigma_cr = k pi^2 E / (12 (1 - nu^2)) (t/b)^2 with k = (m b/a + a/(m b))^2 minimised
+    over the number of half-waves m; k = 4 at integer a/b. Section number and page not confirmed against
+    a copy.'
+  formula: sigma_cr = k * pi**2 * E / (12 * (1 - nu**2)) * (t / b)**2, k = min_m (m*b/a + a/(m*b))**2
+  inputs:
+    E: 210000.0
+    nu: 0.3
+    a: 640.0
+    b: 800.0
+    t: 12.0
+  input_units:
+    E: MPa
+    nu: '-'
+    a: mm
+    b: mm
+    t: mm
+  outputs:
+    k: 4.2025
+    sigma_cr: 179.46784252894338
+  output_units:
+    k: '-'
+    sigma_cr: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_plate_3
+  description: Elastic buckling stress, simply supported plate, a/b = 1
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 9, buckling of thin plates: simply supported rectangular plate uniformly compressed
+    in one direction, sigma_cr = k pi^2 E / (12 (1 - nu^2)) (t/b)^2 with k = (m b/a + a/(m b))^2 minimised
+    over the number of half-waves m; k = 4 at integer a/b. Section number and page not confirmed against
+    a copy.'
+  formula: sigma_cr = k * pi**2 * E / (12 * (1 - nu**2)) * (t / b)**2, k = min_m (m*b/a + a/(m*b))**2
+  inputs:
+    E: 210000.0
+    nu: 0.3
+    a: 800.0
+    b: 800.0
+    t: 12.0
+  input_units:
+    E: MPa
+    nu: '-'
+    a: mm
+    b: mm
+    t: mm
+  outputs:
+    k: 4.0
+    sigma_cr: 170.82007617270042
+  output_units:
+    k: '-'
+    sigma_cr: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_plate_4
+  description: Elastic buckling stress, simply supported plate, a/b = 2
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 9, buckling of thin plates: simply supported rectangular plate uniformly compressed
+    in one direction, sigma_cr = k pi^2 E / (12 (1 - nu^2)) (t/b)^2 with k = (m b/a + a/(m b))^2 minimised
+    over the number of half-waves m; k = 4 at integer a/b. Section number and page not confirmed against
+    a copy.'
+  formula: sigma_cr = k * pi**2 * E / (12 * (1 - nu**2)) * (t / b)**2, k = min_m (m*b/a + a/(m*b))**2
+  inputs:
+    E: 210000.0
+    nu: 0.3
+    a: 1200.0
+    b: 600.0
+    t: 10.0
+  input_units:
+    E: MPa
+    nu: '-'
+    a: mm
+    b: mm
+    t: mm
+  outputs:
+    k: 4.0
+    sigma_cr: 210.88898292925978
+  output_units:
+    k: '-'
+    sigma_cr: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: tg1961_plate_5
+  description: Elastic buckling stress, simply supported plate, a/b = 3
+  provenance_type: closed_form_evaluation
+  source: Timoshenko, S. P. and Gere, J. M., Theory of Elastic Stability, 2nd edition, McGraw-Hill, 1961
+  source_version: 2nd edition (1961)
+  source_section: 'Chapter 9, buckling of thin plates: simply supported rectangular plate uniformly compressed
+    in one direction, sigma_cr = k pi^2 E / (12 (1 - nu^2)) (t/b)^2 with k = (m b/a + a/(m b))^2 minimised
+    over the number of half-waves m; k = 4 at integer a/b. Section number and page not confirmed against
+    a copy.'
+  formula: sigma_cr = k * pi**2 * E / (12 * (1 - nu**2)) * (t / b)**2, k = min_m (m*b/a + a/(m*b))**2
+  inputs:
+    E: 210000.0
+    nu: 0.3
+    a: 2700.0
+    b: 900.0
+    t: 15.0
+  input_units:
+    E: MPa
+    nu: '-'
+    a: mm
+    b: mm
+    t: mm
+  outputs:
+    k: 4.0
+    sigma_cr: 210.88898292925978
+  output_units:
+    k: '-'
+    sigma_cr: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: roark7_cylinder_membrane_1
+  description: Membrane stresses, thin closed cylinder, internal pressure
+  provenance_type: closed_form_evaluation
+  source: Young, W. C. and Budynas, R. G., Roark's Formulas for Stress and Strain, 7th edition, McGraw-Hill,
+    2002
+  source_version: 7th edition (2002)
+  source_section: 'Chapter 13, thin-walled pressure vessels: membrane stresses in a closed cylindrical
+    shell under uniform internal pressure, hoop sigma_2 = q R / t and longitudinal sigma_1 = q R / (2
+    t). Table and case number not confirmed against a copy.'
+  formula: sigma_hoop = q * R / t; sigma_long = q * R / (2 * t)
+  inputs:
+    q: 10.0
+    R: 0.5
+    t: 0.02
+  input_units:
+    q: MPa
+    R: m
+    t: m
+  outputs:
+    sigma_hoop: 250.0
+    sigma_long: 125.0
+  output_units:
+    sigma_hoop: MPa
+    sigma_long: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: roark7_cylinder_membrane_2
+  description: Membrane stresses, thin closed cylinder, internal pressure
+  provenance_type: closed_form_evaluation
+  source: Young, W. C. and Budynas, R. G., Roark's Formulas for Stress and Strain, 7th edition, McGraw-Hill,
+    2002
+  source_version: 7th edition (2002)
+  source_section: 'Chapter 13, thin-walled pressure vessels: membrane stresses in a closed cylindrical
+    shell under uniform internal pressure, hoop sigma_2 = q R / t and longitudinal sigma_1 = q R / (2
+    t). Table and case number not confirmed against a copy.'
+  formula: sigma_hoop = q * R / t; sigma_long = q * R / (2 * t)
+  inputs:
+    q: 2.5
+    R: 0.3
+    t: 0.012
+  input_units:
+    q: MPa
+    R: m
+    t: m
+  outputs:
+    sigma_hoop: 62.5
+    sigma_long: 31.25
+  output_units:
+    sigma_hoop: MPa
+    sigma_long: MPa
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+
