@@ -105,7 +105,8 @@ def test_router_replaces_t1_t2_t3_and_keeps_t6(tmp_path):
     assert not any(rule in reason for rule in ("T1:", "T2:", "T3:"))
     # In-line lock-in is still not assessed, so the screen cannot pass (T6).
     assert reason.startswith("T6:") and out["screening_status"] == "escalate"
-    lr = out["long_riser"]
+    lr = out["long_riser_result"]
+    assert out["long_riser"] == {"power_in_fraction": 0.1, "sensitivity_fractions": [0.05, 0.2]}
     assert lr["verdict"] == "pass" and lr["dominant_mode"] == 3
     assert lr["damage_share_of_allowable"] < 0.10
     assert "power_in_fraction" in (tmp_path / "viv_screening_viv_screening.csv").read_text()
@@ -157,4 +158,26 @@ def test_short_path_is_unchanged_without_the_block(tmp_path):
     cfg["viv_screening"]["output_dir"] = str(tmp_path)
     out = router(cfg)["viv_screening"]
     assert out["escalation"]["reason"].startswith("T1:")
-    assert "long_riser" not in out
+    assert "long_riser_result" not in out
+
+
+def test_returned_configuration_runs_again(tmp_path):
+    cfg = _cfg()
+    cfg["viv_screening"]["output_dir"] = str(tmp_path)
+    first = router(cfg)
+    again = {"basename": "viv_screening",
+             "viv_screening": {k: v for k, v in first["viv_screening"].items()
+                               if k in _cfg()["viv_screening"] or k == "output_dir"}}
+    assert router(again)["viv_screening"]["long_riser_result"]["verdict"] == "pass"
+
+
+def test_zero_amplitude_dominant_mode_is_indeterminate_at_every_fraction():
+    # Mode 2 is counted (uniform 0.5 m/s, U/(f D) = 7.7) but has zero modelled A/D.
+    rows = _rows()
+    rows[1]["A_over_D"] = 0.0
+    block = {"power_in_fraction": 0.10, "sensitivity_fractions": [0.05, 0.20],
+             "length_over_diameter": 769.2}
+    result = long_riser.assess(rows, _settings(), _beam(), _Viv(), block, lambda s, r: 0.0)
+    assert result["verdict"] == "indeterminate"
+    assert [s["verdict"] for s in result["sensitivity"]] == ["indeterminate", "indeterminate"]
+    assert result["damage_rate_per_year"] is None

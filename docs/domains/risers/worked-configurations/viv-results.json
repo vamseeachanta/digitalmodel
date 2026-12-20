@@ -1,8 +1,8 @@
 {
   "tier": "SCREEN",
   "criteria": {
-    "lock_in": "Vr envelope intersects CF [3, 16] or IL [1, 3.5] inclusive, src/digitalmodel/viv_lock_in_bands.py:19,21, src/digitalmodel/viv_screening/workflow.py:25,115-121,145-158",
-    "escalation": "src/digitalmodel/viv_screening/workflow.py:233-271, per run, shared by all its modes",
+    "lock_in": "Vr envelope intersects CF [3, 16] or IL [1, 3.5] inclusive, src/digitalmodel/viv_lock_in_bands.py:19,21, src/digitalmodel/viv_screening/workflow.py:25,116-122,146-159",
+    "escalation": "src/digitalmodel/viv_screening/workflow.py:232-270, per run, shared by all its modes",
     "pinned_beam": "Frequencies and Vr agree within 1e-09 relative (assumed CSV allowance), flags exact",
     "string": "Assumed EI(nπ/L)²/T ≤ 0.10 and absolute frequency difference ≤ 5% relative to string",
     "sensitivity": "Assumed ±20% top tension (#3952), changes relative to the same profile at base tension"

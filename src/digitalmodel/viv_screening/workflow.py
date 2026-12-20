@@ -105,7 +105,8 @@ def router(cfg: dict) -> dict:
         settings, rows, viv, locked, totals, reasons, in_line
     )
     if long_result is not None:
-        cfg["viv_screening"]["long_riser"] = long_result
+        # The input block stays as given, so a returned or echoed configuration runs again.
+        cfg["viv_screening"]["long_riser_result"] = long_result
     if in_line is not None:
         cfg["viv_screening"]["in_line_response"] = in_line.echo()
     _write_outputs(cfg, settings, rows, totals)
@@ -208,13 +209,11 @@ def _long_riser_rate(rows, settings, beam, viv, block, curve, reasons):
     result = long_riser.assess(rows, settings, beam, viv, block, damage_of)
     dominant = result.pop("dominant_row")
     if dominant is not None:
-        if not dominant["A_over_D"] > 0:
+        if result["verdict"] == "indeterminate":
             reasons.append(
                 f"T7: the dominant long-riser mode {dominant['mode']} is locked in with zero "
                 "modelled A/D; response is indeterminate"
             )
-            result.update(verdict="indeterminate", stress_range_MPa=None, damage_rate_per_year=None,
-                          damage_share_of_allowable=None, life_years=None)
             return result, None
         dominant.update(
             stress_range_MPa=result["stress_range_MPa"],

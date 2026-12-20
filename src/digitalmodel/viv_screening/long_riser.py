@@ -160,6 +160,13 @@ def assess(rows: list[dict], settings: dict, beam, viv, block: dict, damage_of) 
                     "life_years": math.inf, "verdict": "pass"}
         dominant = max(counted, key=lambda row: (measures[row["mode"]][1], -row["mode"]))
         stress = unit_modal_stress_mpa(dominant["mode"], beam, viv.outer_diameter)
+        if not dominant["A_over_D"] > 0:
+            # Locked in with zero modelled A/D: the response is indeterminate (T7), not zero.
+            return {"power_in_fraction": cutoff, "counted_modes": [row["mode"] for row in counted],
+                    "dominant_mode": dominant["mode"], "unit_modal_stress_MPa": stress,
+                    "A_over_D": dominant["A_over_D"], "stress_range_MPa": None,
+                    "damage_rate_per_year": None, "damage_share_of_allowable": None,
+                    "life_years": None, "verdict": "indeterminate"}
         stress_range = 2 * stress * dominant["A_over_D"]
         rate = damage_of(stress_range, dominant)
         share = rate * required

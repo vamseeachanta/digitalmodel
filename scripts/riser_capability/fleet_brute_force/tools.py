@@ -389,7 +389,7 @@ def run_viv(beam, speed, minimum_speed, mass_ratio):
     hand = sum((lo <= 8 and hi >= 4) or (lo <= 3.5 and hi >= 1) for lo, hi in reduced)
     status = {"escalate": "escalate", "pass": "pass", "fail": "fail"}[out["screening_status"]]
     rules = ",".join(t.split(":")[0] for t in (out["escalation"]["reason"] or "").split("; ") if t[:1] == "T")
-    lr = out.get("long_riser") or {}
+    lr = out.get("long_riser_result") or {}
     sensitivity = {f"long_riser_verdict_{round(100 * s['power_in_fraction'])}pct": s["verdict"]
                    for s in lr.get("sensitivity", [])}
     return result(status, f"rules {rules}" if rules else "", None, float(abs(out["lock_in_count"] - hand)),
