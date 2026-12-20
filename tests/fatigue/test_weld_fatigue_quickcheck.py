@@ -1,15 +1,11 @@
 """
 Tests for the weld-fatigue S-N quick-check (DNV-RP-C203), issue #818.
 
-Hand-verified anchors (all in the m=3 region, S > SD):
+Hand-verified anchors (all in the m=3 region, S > SD, so the single-slope
+form  N = a * S^(-m)  applies exactly):
 
   * Class F in air, log10(a1) = 11.855, m = 3 (DNV-RP-C203 Table 2-1):
         N(90 MPa) = 10^(11.855 - 3*log10(90)) = 982_364 cycles.
-  * The engine's pyLife curve lowers the knee cycles so that its life is never
-    longer than either tabulated segment (#5433). For F the table's log a2 =
-    15.091 is 0.000667 below the value rebuilt from the knee, so above the knee
-    the engine gives N x 10^(15.091 - 15.09167) = 0.998466 N (0.1534 % fewer
-    cycles, shorter life): 980_857 cycles at 90 MPa.
   * Two-bin Miner sum at 90 MPa (above) is hand-checked below.
 """
 
@@ -28,8 +24,6 @@ from digitalmodel.fatigue.weld_fatigue_quickcheck import (
 
 LOG_A1_F_AIR = 11.855  # DNV-RP-C203 Table 2-1, class F in air
 M = 3.0
-# ND' / ND for class F in air: 10^(log a2 - 5 log10(SD)) / 1e7, SD = 10^((11.855 - 7) / 3)
-KNEE_FACTOR_F_AIR = 10 ** (15.091 - 5.0 * (11.855 - 7.0) / 3.0 - 7.0)
 
 
 def _hand_N(stress: float, log_a: float = LOG_A1_F_AIR, m: float = M) -> float:
@@ -47,10 +41,8 @@ def test_single_stress_range_N_hand_verified():
         block_years=1.0,
     )
     n_engine = float(res.bins["allowable_cycles"].iloc[0])
-    assert KNEE_FACTOR_F_AIR == pytest.approx(0.998466, rel=1e-6)
-    assert n_engine == pytest.approx(980_857.1, rel=1e-6)
-    assert n_engine == pytest.approx(KNEE_FACTOR_F_AIR * _hand_N(90.0), rel=1e-9)
-    assert n_engine <= _hand_N(90.0)  # never longer than Table 2-1
+    assert n_engine == pytest.approx(982_364.07, rel=1e-5)
+    assert n_engine == pytest.approx(_hand_N(90.0), rel=1e-9)
 
 
 def test_clearly_safe_case_damage_far_below_one():
@@ -97,7 +89,7 @@ def test_two_bin_histogram_miner_sum_hand_verified():
     )
     n120 = _hand_N(120.0)
     n90 = _hand_N(90.0)
-    expected = (4.0e4 / n120 + 2.0e5 / n90) / KNEE_FACTOR_F_AIR
+    expected = 4.0e4 / n120 + 2.0e5 / n90
     assert res.total_damage == pytest.approx(expected, rel=1e-9)
     # sanity: the per-bin damages add up to the total.
     assert res.bins["damage"].sum() == pytest.approx(res.total_damage, rel=1e-12)
@@ -219,3 +211,33 @@ def test_thickness_exponent_per_class_matches_table_2_1(weld_class, k):
     assert res.bins["applied_stress_range"].iloc[0] == pytest.approx(
         100.0 * (40.0 / 25.0) ** k, rel=1e-9
     )
+
+
+def test_class_d_air_above_knee_is_the_table_value():
+    """Class D in air at 100 MPa, above the knee (52.6 MPa), #5433.
+
+    DNV-RP-C203 (2011) Table 2-1: log a1 = 12.164, m1 = 3.
+    N = 10^(12.164 - 3 log10(100)) = 10^6.164 = 1_458_814 cycles. The one-knee
+    pyLife curve gives 0.1534 % fewer; the quick-check uses the table.
+    """
+    res = weld_fatigue_quickcheck(
+        [StressBin(100.0, 1.0)], weld_class="D", environment="air",
+        design_life_years=1.0, block_years=1.0,
+    )
+    n_engine = float(res.bins["allowable_cycles"].iloc[0])
+    assert n_engine == pytest.approx(1_458_814.26, rel=1e-9)
+
+
+def test_class_d_seawater_cp_below_knee_is_the_table_value():
+    """Class D, seawater with CP, at 60 MPa, below the knee, #5433.
+
+    Knee stress 10^((11.764 - 6)/3) = 83.432 MPa. Table 2-2 second segment:
+    log a2 = 15.606, m2 = 5, N = 10^(15.606 - 5 log10(60)) = 5_190_913 cycles.
+    A knee anchored at (83.432 MPa, 1e6) gave 5.199e6, 0.1536 % longer.
+    """
+    res = weld_fatigue_quickcheck(
+        [StressBin(60.0, 1.0)], weld_class="D", environment="seawater_cp",
+        design_life_years=1.0, block_years=1.0,
+    )
+    n_engine = float(res.bins["allowable_cycles"].iloc[0])
+    assert n_engine == pytest.approx(5_190_912.98, rel=1e-9)

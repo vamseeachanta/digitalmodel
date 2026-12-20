@@ -138,7 +138,7 @@ Table 6. Rebuilt atlases. Only the atlas id, code version and content fingerprin
 
 The two fatigue grids are unchanged because their curves are not affected: the riser-fatigue atlas uses class F1 with cathodic protection, whose tabulated log a2 is above the rebuilt value, and the mooring-fatigue atlas uses DNVGL-OS-E301 chain and rope curves.
 
-The MCP tool `sn_fatigue_life` on aceengineer.com ports `weld_fatigue_quickcheck`, which uses this curve. Its reference case (class F in air, 90 MPa, above the knee) moves from damage 0.2544881338 to 0.2548790875 (×1/0.998466). `tests/contracts/mcp_ported_functions.yaml` is updated; the website port still anchors the knee at 1e7 cycles and needs the same change.
+`fatigue.weld_fatigue_quickcheck`, which the MCP tool `sn_fatigue_life` on aceengineer.com ports, does not use the one-knee curve: it takes its allowable cycles from the shared curve of `fatigue.sn_library` (log a1 at and above the knee stress, the tabulated log a2 below it), so both segments give the Table 2-1/2-2 value (desk, 20 Dec 2026). Its reference case (class F in air, 90 MPa, above the knee) keeps damage 0.2544881338. Below the knee its life falls by up to 0.1536 % to the table value; the website port is job PRO-131.
 
 ### Six more groups
 

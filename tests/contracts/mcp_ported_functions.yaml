@@ -30,8 +30,8 @@ functions:
     tool_file: mcp-server/tools/sn-fatigue-life.js
     parameters: [histogram, weld_class, environment, thickness_mm, t_ref_mm, thickness_exponent, design_life_years, block_years, allowable_damage]
     output: total_damage
-    expected: 0.2548790875158971
-    source: website parity, sn_fatigue_life "reference case, F in air at 25 mm" (DNV-RP-C203 class F, 90 MPa x 10000 cycles a year for 25 years), 0.2544881338024444, divided by 10^(15.091 - 15.09167) = 0.998466 because the pyLife curve now lowers its knee cycles so that its life is never longer than the tabulated second segment (#5433); the website port still anchors at 1e7 cycles
+    expected: 0.2544881338024444
+    source: website parity, sn_fatigue_life "reference case, F in air at 25 mm" (DNV-RP-C203 class F, 90 MPa x 10000 cycles a year for 25 years)
 
   - path: digitalmodel.weather_window.workflow.assess_weather_window
     tool: weather_window
