@@ -7516,26 +7516,6 @@ families:
     module: solvers/orcaflex
     file_sha256: cdd71dc9e5a07e161011cae2a8d2e43d41b33219a9fa101ebc351e8ca85ff19e
     body_sha256: e7270a461491fc946d7456563c3b578fffb812a9d54c4845036acc664d7bad10
-  - path: &a667f7f358b src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py
-    symbol: VesselRouter.route
-    line: 28
-    kind: writer
-    what: *ae08252f3a6
-    signals: *a4abe3763d9
-    relation: independent
-    module: solvers/orcaflex
-    file_sha256: b9989424faa5cf3cc6f62ca2600a59a3bb8967eba5ba7d6fd01faad0c78bf2c2
-    body_sha256: 882f3adc69b24a0a54f1c40bed527e293303a9b4fd50e212b7f54fc1e4a9347c
-  - path: *a667f7f358b
-    symbol: &a23e31b4c07 VesselRouter.from_hull_catalog
-    line: 56
-    kind: writer
-    what: *ae08252f3a6
-    signals: *a4abe3763d9
-    relation: independent
-    module: solvers/orcaflex
-    file_sha256: b9989424faa5cf3cc6f62ca2600a59a3bb8967eba5ba7d6fd01faad0c78bf2c2
-    body_sha256: e49780f5bdcd580aa217dbca7ea877a34f0c6e5e52fa76d7350519f0d402f7f2
   - path: *ad8129dfbc0
     symbol: CampaignGenerator.generate
     line: 539
@@ -12849,20 +12829,6 @@ families:
     defects:
     - {issue: 2107, affected: not_checked, evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/builders/vessel_type_builder.py:L33-L78'}
     body_sha256: 7abe95f010bbf268ffbe0837da8d5b9171b154787fec8017ef57f62137e63dc2
-  - path: *a667f7f358b
-    symbol: *a23e31b4c07
-    line: 56
-    kind: reader
-    what: *aaa8e7d5515
-    signals: *a84f1a640dd
-    relation: independent
-    module: solvers/orcaflex
-    file_sha256: b9989424faa5cf3cc6f62ca2600a59a3bb8967eba5ba7d6fd01faad0c78bf2c2
-    defects:
-    - issue: 2107
-      affected: not_checked
-      evidence: 'src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L56-L112'
-    body_sha256: e49780f5bdcd580aa217dbca7ea877a34f0c6e5e52fa76d7350519f0d402f7f2
   - path: *ad64a8ce63e
     symbol: *a305fc97c46
     line: 42
@@ -35920,15 +35886,6 @@ rejected_candidates:
   symbol:
   reason: *a0957e52299
   families: [*a4a6997f7bf]
-- path: &a62020039fd tests/solvers/orcaflex/modular_generator/routers/test_vessel_router.py
-  symbol:
-  reason: *a060311478d
-  families: [*a453a1f09d6]
-- path: *a62020039fd
-  symbol: TestVesselRouterFromHullCatalog
-  line: 139
-  reason: *a0957e52299
-  families: [*a453a1f09d6]
 - path: *a128960a3a0
   symbol:
   reason: *a0957e52299

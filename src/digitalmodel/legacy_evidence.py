@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
@@ -83,8 +84,13 @@ def _tree_blob(repo_args: list[str], revision: str, path: str) -> bytes:
 
 
 def read_legacy(root: Path, revision: str, path: str, *, require_main: bool = False,
-                allow_redacted: bool = False) -> bytes:
-    """Verify both content identities before returning frozen evidence bytes."""
+                allow_redacted: bool = False,
+                read_blob: Callable[[str], bytes] | None = None) -> bytes:
+    """Verify both content identities before returning frozen evidence bytes.
+
+    ``read_blob`` returns the bytes of a Git blob, or raises OSError. The default
+    starts one Git process per blob.
+    """
     entry = legacy_files(root, revision, require_main=require_main).get(path)
     if not entry:
         raise ValueError(f"No frozen evidence for {revision}:{path}")
@@ -96,7 +102,8 @@ def read_legacy(root: Path, revision: str, path: str, *, require_main: bool = Fa
             # HEAD may now contain a different file or no longer have this path.
             if entry["mode"] not in ("100644", "100755"):
                 raise ValueError(f"Missing regular file at {revision}:{path}")
-            data = git_output(["-C", str(root)], "cat-file", "blob", entry["blob"])
+            data = (read_blob(entry["blob"]) if read_blob
+                    else git_output(["-C", str(root)], "cat-file", "blob", entry["blob"]))
         else:
             blob = MANIFEST.parent / "blobs" / entry["sha256"]
             data = evidence_path(root, blob).read_bytes()

@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import yaml
+from digitalmodel.common import fast_yaml
 
 from ..yaml_utils import OrcaFlexLoader, read_compound_table
 from .schema.environment import SPECTRAL_WAVE_TYPES, native_wave_type
@@ -163,7 +163,7 @@ class MonolithicExtractor:
         except UnicodeDecodeError:
             text = self.yaml_path.read_text(encoding="latin-1")
         merged: dict[str, Any] = {}
-        for doc in yaml.safe_load_all(text):
+        for doc in fast_yaml.safe_load_all(text):
             if isinstance(doc, dict):
                 merged.update(doc)
         return merged
@@ -234,11 +234,19 @@ class MonolithicExtractor:
         """Extract water properties from the Environment section.
 
         OrcaFlex uses ``WaterDepth`` (or ``SeabedOriginDepth`` in some
-        versions) for the depth value.
+        versions) for the depth value. A model with neither is refused: the
+        former 100 m default had no source and changed every depth-dependent
+        result of the extracted spec (#4954).
         """
         depth = env.get("WaterDepth")
         if depth is None:
-            depth = env.get("SeabedOriginDepth", 100.0)
+            depth = env.get("SeabedOriginDepth")
+        if depth is None:
+            raise ValueError(
+                f"{self.yaml_path.name}: the Environment has neither WaterDepth nor "
+                "SeabedOriginDepth; the water depth is not established, so no spec "
+                "is extracted (#4954)"
+            )
         density = env.get("Density", 1.025)
         return {
             "depth": depth,
@@ -690,7 +698,7 @@ class GeneratedModelExtractor(MonolithicExtractor):
         if path.suffix.lower() not in {".yml", ".yaml"}:
             raise ValueError("Only OrcaFlex YAML inputs are supported")
         with path.open(encoding="utf-8-sig") as stream:
-            return yaml.load(stream, Loader=OrcaFlexLoader)
+            return fast_yaml.safe_load(stream, OrcaFlexLoader)
 
     def _include_paths(self) -> Iterator[Path]:
         directives = self._read_document(self.yaml_path)

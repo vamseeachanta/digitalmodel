@@ -9,7 +9,7 @@ from digitalmodel.parametrics.pilots import orcaflex_fowt_watch_circle_sweep
 
 
 def _fowt_atlas():
-    study_radii = (15.0, 25.0, 35.0)
+    study_radii = (15.0, 20.0, 25.0)  # the cable folds from 30 m
     study_mbr = (4.0, 5.0, 6.0)
     summary = orcaflex_fowt_watch_circle_sweep(
         watch_circle_radii_m=study_radii, mbr_limits_m=study_mbr
@@ -54,7 +54,7 @@ def test_predict_interpolates_interior_point():
     atlas, _ = _fowt_atlas()
     pred = atlas.predict({"watch_circle_radius": 20.0, "mbr_limit_m": 4.5})
     assert pred.in_range
-    # UC is linear in mbr_limit; 4.5 is the midpoint of 4.0 and 6.0 nodes at r=20.
+    # UC is linear in mbr_limit; 4.5 lies between the 4.0 and 6.0 nodes at r=20.
     lo = atlas.predict({"watch_circle_radius": 20.0, "mbr_limit_m": 4.0}).value
     hi = atlas.predict({"watch_circle_radius": 20.0, "mbr_limit_m": 6.0}).value
     assert lo < pred.value < hi

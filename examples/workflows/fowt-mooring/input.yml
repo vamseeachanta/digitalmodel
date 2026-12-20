@@ -1,9 +1,12 @@
 basename: fowt_mooring
 
 # FOWT (floating offshore wind turbine) watch-circle vs dynamic export-cable
-# minimum-bend-radius (MBR) feasibility screen. Closed-form, solver-free
+# minimum-bend-radius (MBR) feasibility screen. Bending-free catenary, solver-free
 # (mooring_design_fowt). Runs offline with no OrcaFlex licence:
 #   uv run python -m digitalmodel examples/workflows/fowt-mooring/input.yml
+# This example FAILS the screen: at the 25 m offset the catenary rests on the bed
+# and its radius at touchdown (H / w) is 1.254 m, below the 4.5 m limit. It is
+# kept as the atlas reference cable.
 # Preliminary screen only; final dynamic-cable curvature design needs a
 # licensed FE / lumped-mass dynamic solver.
 fowt_mooring:

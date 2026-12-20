@@ -9,6 +9,7 @@ licensed P1 step); the analytical OrcaFlex FOWT check produces real results
 
 from __future__ import annotations
 
+import math
 import shutil
 from pathlib import Path
 
@@ -173,7 +174,9 @@ def orcaflex_fowt_watch_circle_sweep(
             },
             status="completed",
             min_clearance_m=round(float(r["margin_m"]), 3),
-            max_utilisation=round(limit / governing, 4) if governing else None,
+            # A folded cable has zero radius: report an infinite utilisation, so
+            # the case is not dropped when the critical case is selected.
+            max_utilisation=round(limit / governing, 4) if governing else math.inf,
             notes=f"passes={r['passes']} governing_bend_radius_m={governing}",
         )
 

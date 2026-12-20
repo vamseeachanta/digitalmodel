@@ -43,7 +43,7 @@ validation:
   passes: true
 provenance:
   basename: free_span
-  code_version: ed4b3afc9
+  code_version: 6b95df261
   standards:
   - id: DNV-RP-F105
     edition: 2006-02

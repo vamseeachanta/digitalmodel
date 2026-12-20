@@ -18,6 +18,8 @@ from io import BytesIO
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from media_sources import record
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = SCRIPT_DIR.parent / "results"
 OUTPUT_GIF = SCRIPT_DIR / "demo_comparison_matrix.gif"
@@ -327,6 +329,7 @@ def main():
 
     print(f"Captured {len(frames)} frames")
     frames_to_gif(frames, OUTPUT_GIF)
+    record(OUTPUT_GIF.name, ["structure_comparison_matrix.json", "vessel_comparison_matrix.json"])
     size_kb = OUTPUT_GIF.stat().st_size / 1024
     print(f"Saved: {OUTPUT_GIF} ({size_kb:.0f} KB, {len(frames)} frames)")
 
