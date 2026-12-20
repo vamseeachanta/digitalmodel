@@ -25,7 +25,7 @@ OPAQUE_STEPS = {
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "3a19bbbed4760d58e128",
     "docs": "353d11fe0834ad4c8bc1",
-    "full-matrix-sweep": "d1154645af1ff8a56a3d",
+    "full-matrix-sweep": "fc20d5d251f8c5bae584",  # PRO-154: infrastructure-core keeps the full checkout
     "gmsh-meshing-tests": "065d5ece4617d25c88ad",
     "pages": "50d2a08a6b213216900a",
     # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
@@ -36,7 +36,7 @@ OPAQUE_STEPS = {
     # A base change only: calls quality-gates.yml; runs no test command of its own.
     "pr-base-change": "226e2a44e9b3c0cc369d",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "5ebf427b4a285d77e402",
+    "quality-gates-by-domain": "685cee40662e9ace2362",  # PRO-154: push base from the last finished run
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     "quality-gates": "12373d066ddc703d8dd0",
     # Builds and caches the PR test environment on main; runs no test.

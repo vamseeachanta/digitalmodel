@@ -15,7 +15,7 @@
 {"category":"Tensioners","count":0,"format":"json","issue":null,"path":"data/riser_tensioners/data.json","provenance":"citation_id per row resolved in sources.yml","selector":"records","status":"empty","unit":"records"},
 {"category":"Soil","count":0,"format":"json","issue":null,"path":"data/soil_stiffness/data.json","provenance":"citation_id per row resolved in sources.yml","selector":"records","status":"empty","unit":"records"},
 {"category":"Soil","count":60,"format":"yaml","issue":null,"path":"data/geotechnical/geotech_database.yaml","provenance":"source_id, locator","selector":"parameters","status":"populated","unit":"parameter rows"},
-{"category":"S-N, SCF, DFF","count":23,"format":"yaml","issue":null,"path":"data/fatigue/sn_curves.yaml","provenance":"file-level metadata.source only","selector":"curves","status":"populated","unit":"curves"},
+{"category":"S-N, SCF, DFF","count":22,"format":"yaml","issue":null,"path":"data/fatigue/sn_curves.yaml","provenance":"file-level metadata.source only","selector":"curves","status":"populated","unit":"curves"},
 {"category":"S-N, SCF, DFF","count":3,"format":"csv","issue":null,"path":"data/riser_database/material_sn_scf_dff.csv","provenance":"wiki_path, code_id","selector":"","status":"populated","unit":"rows"},
 {"category":"Vessel RAOs","count":4,"format":"parquet","issue":null,"path":"data/rao_database.parquet","provenance":"sources in rao_database.manifest.json entries","selector":"","status":"populated","unit":"rows"},
 {"category":"Metocean","count":7,"format":"csv","issue":null,"path":"data/vessels/processed/metocean_criteria.csv","provenance":"n_citations","selector":"","status":"populated","unit":"rows"},

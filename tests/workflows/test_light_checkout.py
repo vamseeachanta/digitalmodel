@@ -135,3 +135,16 @@ def test_light_shards_read_no_docs_domains_path(domain):
         if DOCS_DOMAINS.search(path.read_text(encoding="utf-8", errors="ignore"))
     )
     assert readers == [], f"{domain} reads docs/domains; remove it from the light list"
+
+
+def test_infrastructure_core_keeps_the_full_checkout():
+    """tests/common/test_exact_limit_risers_moorings.py runs calm_workflow, which reads a
+    CALM template under docs/domains through a source module, so no test file names the
+    path. With infrastructure-core in the light list the template was missing on 20 Dec
+    2026 (PRO-154)."""
+    from digitalmodel.solvers.orcaflex import calm_workflow
+
+    assert DOCS_DOMAINS.search(calm_workflow.BASE.as_posix())
+    assert (ROOT / calm_workflow.BASE).is_file()
+    for job in JOBS:
+        assert "infrastructure-core" not in light_shards(*job)
