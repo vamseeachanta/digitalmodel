@@ -76,7 +76,7 @@ class TestEnvironmentVariation:
         from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import EnvironmentVariation
         ev = EnvironmentVariation(
             name="storm",
-            waves={"type": "jonswap", "height": 3.0, "period": 9, "direction": 180},
+            waves={"type": "jonswap", "height": 3.0, "tz": 9, "direction": 180},
             current={"speed": 1.0, "direction": 270},
             wind={"speed": 12, "direction": 270},
         )
@@ -212,7 +212,7 @@ class TestCampaignMatrixCombinations:
                 ),
                 EnvironmentVariation(
                     name="storm",
-                    waves={"type": "jonswap", "height": 3.0, "period": 9, "direction": 180},
+                    waves={"type": "jonswap", "height": 3.0, "tz": 9, "direction": 180},
                     current={"speed": 1.0, "direction": 270},
                     wind={"speed": 12, "direction": 270},
                 ),

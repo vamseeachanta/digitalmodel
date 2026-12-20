@@ -323,6 +323,43 @@ def test_a_change_runs_the_documents_that_record_it(monkeypatch, tmp_path, chang
     assert test in select_for(monkeypatch, tmp_path, [changed])["selected"]
 
 
+@pytest.mark.parametrize("changed", [
+    "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",  # #5345
+    "examples/workflows/fpso-mooring-full/input.yml",
+    "docs/registry/workflows.yaml",
+    "src/digitalmodel/parametric/refresh.py",
+    "atlases/fpso_mooring_full/default.txt",
+])
+def test_an_atlas_basis_change_runs_the_atlas_tests_past_the_usual_limit(monkeypatch, tmp_path, changed):
+    """#5345 changed a basis file without a rebuild. The gate left the registry test to the
+    nightly run as slow (10 s), so the stale atlas showed only on main."""
+    recorded = tmp_path / "durations.json"
+    recorded.write_text(json.dumps({path: 10.0 for path in fast_gate.ATLAS_TESTS}))
+    result = select_for(monkeypatch, tmp_path, [changed], "--durations", str(recorded))
+    assert set(fast_gate.ATLAS_TESTS) <= set(result["selected"])
+    assert "atlas basis" in result["reasons"][changed]
+
+
+def test_the_atlas_basis_is_the_one_the_fingerprint_hashes():
+    from digitalmodel.parametric import refresh
+
+    basis = fast_gate.atlas_basis()
+    for workflow in refresh.parametric_workflow_ids():
+        row = refresh._row(workflow)
+        assert {row["input"], *refresh.SOURCE_FILES.get(row["basename"], [])} <= basis, workflow
+    assert all((ROOT / path).is_file() for path in basis)
+    assert "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py" not in basis
+
+
+@pytest.mark.parametrize("changed, browser", [
+    ("tests/report_pack/test_report_pack.py", "true"), ("README.md", "false")])
+def test_the_browser_opens_first_only_for_the_report_tests(monkeypatch, tmp_path, changed, browser):
+    outputs = tmp_path / "outputs"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
+    select_for(monkeypatch, tmp_path, [changed])
+    assert f"browser={browser}" in outputs.read_text(encoding="utf-8").splitlines()
+
+
 def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tmp_path):
     durations = {"tests/workflows/test_ci_triggers.py": 31.0, "tests/docs/test_implementation_map.py": 60.0}
     recorded = tmp_path / "durations.json"

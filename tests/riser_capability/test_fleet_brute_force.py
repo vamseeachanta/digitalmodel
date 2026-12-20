@@ -102,7 +102,10 @@ def test_varying_tension_angle_matches_a_beam_solution(study, table):
     assert beam.status == 0
     angle = math.degrees(math.atan(beam.y[1][0]))
     assert static.lower_angle_varying_tension_deg == pytest.approx(angle, rel=0.03)
-    assert angle / static.lower_angle_deg > 2.0
+    # Revision 3 (#4860): the tool itself solves the varying-tension beam; it
+    # reports the slope in radians as degrees (small-angle model), not atan.
+    assert static.lower_angle_deg == pytest.approx(math.degrees(beam.y[1][0]), rel=1e-3)
+    assert angle / static.lower_angle_constant_tension_deg > 2.0
 
 
 def test_report_and_summaries_match_the_result_table(study, table):

@@ -39,25 +39,25 @@ _CE_CF = {
     BoundaryConditionF105.FIXED_PINNED: 0.15,
 }
 
-# Added mass coefficient Ca — base value for circular section far from seabed.
-# F105 Sec 6.8.2: Ca increases for e/D < 0.8 (seabed proximity effect).
-# SpanNaturalFrequency.compute() applies the proximity correction.
-_CA_BASE = 1.0
+# Still-water added mass coefficient: DNV-RP-F105 (February 2006) Sec. 6.9.1, page 34.
+# The March 2002 edition gives the same expression in Sec. 6.7.1, page 31. Sec. 4.5
+# gives a different coefficient, for the cross-flow response frequency.
+_CA_GAP_LIMIT = 0.8  # e/D at and above which the seabed has no effect
 
 
 def _added_mass_coefficient(e_over_D: float) -> float:
-    """Ca with seabed proximity correction (F105 Sec 6.8.2, Fig 6-3).
+    """Added mass coefficient Ca at gap ratio e/D, DNV-RP-F105 (2006) Sec. 6.9.1.
 
-    Ca increases as the pipe approaches the seabed (e/D → 0).
-    Approximate linear fit over 0 ≤ e/D ≤ 0.8:
-        Ca ≈ 1.0 + 0.5 × (1 − e/D / 0.8)   (engineering approximation)
-    For e/D ≥ 0.8: Ca = 1.0 (far from seabed).
+    Ca = 0.68 + 1.6 / (1 + 5 e/D) for e/D < 0.8
+    Ca = 1 for e/D >= 0.8
+    Both hold for smooth and rough pipe. The effect of a trench is not included.
+    A negative gap is physically impossible and is taken as zero.
     """
-    if e_over_D >= 0.8:
-        return _CA_BASE
-    e_over_D = max(0.0, e_over_D)  # clamp: negative gap is physically impossible
-    # interpolate from Ca=1.5 at e/D=0 to Ca=1.0 at e/D=0.8
-    return 1.0 + 0.5 * (1.0 - e_over_D / 0.8)
+    if e_over_D >= _CA_GAP_LIMIT:
+        return 1.0
+    return 0.68 + 1.6 / (1.0 + 5.0 * max(0.0, e_over_D))
+
+
 _TWO_PI = 2.0 * math.pi
 
 
@@ -152,7 +152,7 @@ class SpanNaturalFrequency:
         """m_e = m_pipe + m_content + m_added  [kg/m].
 
         m_added = Ca(e/D) × ρ_w × (π/4) × D²
-        Ca includes seabed proximity correction per F105 Sec 6.8.2.
+        Ca includes the seabed proximity effect, DNV-RP-F105 (2006) Sec. 6.9.1.
         """
         inp = self._inp
         A_steel = math.pi / 4.0 * (inp.od_m**2 - self._id_m**2)

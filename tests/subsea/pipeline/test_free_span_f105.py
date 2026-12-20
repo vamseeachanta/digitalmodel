@@ -90,15 +90,49 @@ class TestAddedMassCoefficient:
         assert _added_mass_coefficient(1.0) == 1.0
         assert _added_mass_coefficient(0.8) == 1.0
 
-    def test_on_seabed_ca_equals_one_point_five(self):
-        assert abs(_added_mass_coefficient(0.0) - 1.5) < 1e-9
+    @pytest.mark.parametrize("gap, expected", [
+        (0.0, 2.28),               # 0.68 + 1.6 / 1
+        (0.1, 1.7466666666666667), # 0.68 + 1.6 / 1.5
+        (0.25, 1.3911111111111112),# 0.68 + 1.6 / 2.25
+        (0.5, 1.1371428571428572), # 0.68 + 1.6 / 3.5
+        (0.8, 1.0),                # limit of the gap effect; 0.68 + 1.6 / 5 is also 1
+    ])
+    def test_hand_values_of_sec_6_9_1(self, gap, expected):
+        """DNV-RP-F105 (February 2006) Sec. 6.9.1, evaluated by hand (#5245)."""
+        assert _added_mass_coefficient(gap) == pytest.approx(expected, rel=1e-12)
 
-    def test_midpoint_interpolation(self):
-        """Ca at e/D=0.4 should be midway between 1.5 and 1.0."""
-        assert abs(_added_mass_coefficient(0.4) - 1.25) < 1e-9
+    def test_continuous_at_the_limit_of_the_gap_effect(self):
+        assert _added_mass_coefficient(0.8 - 1e-9) == pytest.approx(1.0, abs=1e-8)
+
+    def test_potential_flow_cylinder_touching_a_wall(self):
+        """Independent value: pi**2 / 3 - 1 = 2.290, potential flow, zero gap.
+
+        The clause value is a rounded curve: 2.28, 0.4 % lower. The former
+        approximation gave 1.5, 34 % lower.
+        """
+        assert _added_mass_coefficient(0.0) == pytest.approx(math.pi**2 / 3 - 1, rel=0.005)
+
+    @pytest.mark.parametrize("gap, potential", [
+        (0.05, 1.6345), (0.1, 1.4699), (0.25, 1.2588), (0.5, 1.1346),
+    ])
+    def test_not_below_potential_flow_near_a_wall(self, gap, potential):
+        """Independent values: image doublets of a cylinder next to a plane wall.
+
+        The clause is above potential flow by 20 % at e/D = 0.05, 19 % at 0.1, 11 % at
+        0.25 and 0.2 % at 0.5: more mass, a lower frequency and a shorter span.
+        """
+        centre = 1.0 + 2.0 * gap  # distance from the wall / radius
+        strength, offset, total = 1.0, 0.0, 1.0
+        for _ in range(2000):
+            distance = 2.0 * centre - offset
+            strength /= distance**2
+            offset = 1.0 / distance
+            total += 2.0 * strength
+        assert total == pytest.approx(potential, abs=1e-4)
+        assert total <= _added_mass_coefficient(gap) <= 1.2 * total
 
     def test_negative_gap_clamped(self):
-        """Negative seabed gap is physically impossible — clamp to e/D=0 (Ca=1.5)."""
+        """Negative seabed gap is physically impossible — clamp to e/D=0 (Ca=2.28)."""
         assert _added_mass_coefficient(-0.5) == _added_mass_coefficient(0.0)
 
 
@@ -179,7 +213,7 @@ class TestSpanNaturalFrequency:
         from dataclasses import replace
         # Far from seabed: e/D >> 0.8 → Ca = 1.0
         inp_far = replace(ref_input, seabed_gap_m=5.0)
-        # Close to seabed: e/D = 0.2 → Ca = 1.375
+        # Close to seabed: e/D = 0.2 → Ca = 0.68 + 1.6 / 2 = 1.48
         inp_close = replace(ref_input, seabed_gap_m=0.2 * ref_input.od_m)
         fn_far = SpanNaturalFrequency(inp_far).fn_IL()
         fn_close = SpanNaturalFrequency(inp_close).fn_IL()

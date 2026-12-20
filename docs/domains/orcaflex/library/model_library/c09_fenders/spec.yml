@@ -16,7 +16,7 @@ environment:
   waves:
     type: JONSWAP
     height: 1.5
-    period: 10
+    tz: 10  # Tz (s), the WaveTz of the raw export below (#4954)
     direction: 180
   current:
     direction: 180
