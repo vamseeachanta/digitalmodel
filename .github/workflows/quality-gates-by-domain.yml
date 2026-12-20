@@ -714,7 +714,8 @@ jobs:
           pattern: quality-gate-*
           path: baseline-results
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - name: Set up Python for the domain result
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
       - name: Set up comparison runtime
