@@ -243,7 +243,12 @@ def drift_off_screen(
     _v.finite("v0_mps", v0_mps)
     _v.non_negative("t_now_s", t_now_s)
     _v.positive("water_depth_m", water_depth_m)
-    _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
+    # None credits no surviving thrust: the full-blackout drift-off, which
+    # drifts furthest. #5392 refused it, which broke every blackout screen.
+    if dp_state.total_available_thrust_n is not None:
+        _v.non_negative(
+            "dp_state.total_available_thrust_n", dp_state.total_available_thrust_n
+        )
     _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
     _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
     m_eff_low = float(config["m_eff_low_kg"])
@@ -257,7 +262,11 @@ def drift_off_screen(
         bottom_tension_n=bottom_tension_n, constant_tension=constant_tension,
     )
     f_env_n, components_kn = environmental_force_n(condition, config)
-    surviving_thrust_n = float(dp_state.total_available_thrust_n or 0.0)
+    surviving_thrust_n = (
+        0.0
+        if dp_state.total_available_thrust_n is None
+        else float(dp_state.total_available_thrust_n)
+    )
     f_net_n = f_env_n - eta * surviving_thrust_n
 
     provenance = {

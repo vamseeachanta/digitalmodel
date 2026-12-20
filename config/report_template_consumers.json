@@ -1,6 +1,6 @@
 {
   "template": "examples/demos/gtm/report_template.py",
-  "template_sha256": "e49051cc7dadfa51b0208c9b53d01f7f59f061855b5bda66725fcbc4d378a3fa",
+  "template_sha256": "4fa814b9576543a362e2f2550ccaa5a0b0247cf561fff156ba6b574b0113ffa1",
   "evidence_markers": [
     "--clr-primary:",
     ".report-header .case-badge",
@@ -46,7 +46,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_06_marine_structure_cp_report.html",
-      "sha256": "a99058b318741fc7353eda16ad4b27adce6f1678f1bd3c1d655d4b36a7a44736",
+      "sha256": "02dc894ef9ad6fdcbf0d465644a94d83ce05df8997730138c1b10e27aa71a842",
       "page_classification": "not_classified_as_manual"
     },
     {

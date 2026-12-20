@@ -86,7 +86,7 @@ def jonswap_gamma(Hs: float, Tp: float) -> float:
     float
         Peak enhancement factor γ.
     """
-    _v.positive("Hs", Hs)
+    _v.non_negative("Hs", Hs)  # Hs = 0 is a calm sea: zero energy
     _v.positive("Tp", Tp)
     phi = Tp / math.sqrt(Hs) if Hs > 0 else 5.0
     if phi <= 3.6:
@@ -123,7 +123,7 @@ def jonswap_spectrum(
         a finite frequency grid retains its bandwidth loss. The source and
         numerical basis are in docs/domains/installation/jonswap-normalisation.md.
     """
-    _v.positive("Hs", Hs)
+    _v.non_negative("Hs", Hs)  # Hs = 0 is a calm sea: zero energy
     _v.positive("Tp", Tp)
     _v.non_negative_values("omega", omega)
     if gamma is None:
