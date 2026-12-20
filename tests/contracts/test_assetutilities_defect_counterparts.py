@@ -185,6 +185,109 @@ def test_buckled_span_has_no_frequency():
         buckled.compute()
 
 
+def _viv_cfg(**changes):
+    """Pinned steel tube in inches and pounds; weights are per inch of length."""
+    v = dict(e=3.0e7, i=1000.0, empty=10.0, flooded=15.0, span_ft=100.0) | changes
+    return {
+        "pipeline": {
+            "crossection": [{"Nominal_OD": 12.0,
+                             "external_fluid": {"unit": "lb/inch^3", "density": 0.037}}],
+            "pipe_properties": [{"material": {"E": v["e"]}, "section": {"I": v["i"]}}],
+            "system_properties": {"mass": {"air": {"without_internal_fluid": v["empty"],
+                                                   "with_internal_fluid": v["flooded"]}}},
+            "span_length": [v["span_ft"]],
+        },
+        "viv": {},
+        "modes": {"analysis": {"simply_supported": True, "clamped_clamped": False,
+                               "free_free": False}},
+    }
+
+
+def test_tubular_member_frequency_needs_stiffness_weight_and_span():
+    """f = pi / (2 L^2) sqrt(E I g / (w + w_a)), L = 1200 in, g = 386.4 in/s^2 (rounded),
+    w_a = 0.037 pi 12^2 / 4 = 4.1846 lb/in: f = 0.9861 Hz with w = 10 lb/in.
+    E or I = 0 returned 0 Hz; w = 0 returned 1.8156 Hz, the added mass alone."""
+    from digitalmodel.subsea.viv_analysis.viv_tubular_members import VIVTubularMembers
+
+    route = VIVTubularMembers()
+    result = route.get_natural_frequencies(_viv_cfg())
+    assert result.loc[0, "mode 1"] == pytest.approx(0.9861, rel=1e-3)
+    for name in ("e", "i", "empty", "flooded", "span_ft"):
+        for bad in (0.0, -10.0, NAN):
+            with pytest.raises(ValueError, match="positive|finite"):
+                route.get_natural_frequencies(_viv_cfg(**{name: bad}))
+
+
+def test_hung_riser_period_refuses_bad_input():
+    """x tan x = 800 * 1500 / 3e5 = 4 gives x = 1.26459; T = 2 pi L / (x sqrt(EA / m))
+    = 2 pi 1500 / (1.26459 * 3535.53) = 2.1080 s. L = 0 returned 0 s and a negative
+    end mass returned 2.7e9 s."""
+    from dataclasses import replace
+
+    from digitalmodel.drilling_riser.operations_events import HungRiser
+
+    riser = HungRiser(length_m=1500.0, axial_stiffness_n=1e10, moving_mass_kg_m=800.0,
+                      weight_in_water_n_m=3000.0, end_mass_kg=3e5, end_weight_n=2e6)
+    assert riser.natural_period_s() == pytest.approx(2.1080, rel=1e-4)
+    for name in ("length_m", "axial_stiffness_n", "moving_mass_kg_m", "end_mass_kg"):
+        for bad in (0.0, -1.0, NAN):
+            with pytest.raises(ValueError, match=name):
+                replace(riser, **{name: bad}).natural_period_s()
+
+
+def test_other_frequencies_refuse_bad_input():
+    from digitalmodel.drilling_riser.global_model.hand_checks import (
+        BeamSegment, tensioned_beam_periods)
+    from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics import (
+        natural_frequency, taper_adjusted_natural_frequency)
+    from digitalmodel.solvers.openfoam.gravity_conduit import (
+        ConduitGeometry, utube_natural_frequency)
+
+    # sqrt(2 * 9.81 * 1 / (5 * 50)) = 0.28014 rad/s; g = 0 returned 0 rad/s.
+    conduit = ConduitGeometry(area=1.0, effective_length=5.0)
+    assert utube_natural_frequency(conduit, 50.0, g=9.81) == pytest.approx(0.28014, rel=1e-4)
+    for area, g in ((50.0, 0.0), (50.0, -9.81), (50.0, NAN), (NAN, 9.81)):
+        with pytest.raises(ValueError, match="positive|finite"):
+            utube_natural_frequency(conduit, area, g=g)
+
+    # 245,000 / 5000 = 49 SPM, times a taper factor of 1.1.
+    assert taper_adjusted_natural_frequency(natural_frequency(5000.0), 1.1) == pytest.approx(53.9)
+    for bad in (0.0, -49.0, NAN):
+        with pytest.raises(ValueError, match="natural frequency"):
+            taper_adjusted_natural_frequency(bad)
+        with pytest.raises(ValueError, match="sonic velocity"):
+            natural_frequency(5000.0, bad, check_agreement=False)
+    with pytest.raises(ValueError, match="rod length"):
+        natural_frequency(NAN)
+
+    # Short string, T = 2 L sqrt(m / Te) = 2 * 300 * sqrt(800 / 2e6) = 12.0 s (EI shortens it).
+    def segments(**changes):
+        values = dict(length_m=50.0, ei_nm2=1e8, te_top_n=2e6, te_bottom_n=2e6, mass_per_m_kg=800.0)
+        return [BeamSegment(**(values | changes))] * 6
+    assert tensioned_beam_periods(segments(), 1)[0] == pytest.approx(12.0, rel=5e-3)
+    for changes in ({"mass_per_m_kg": 0.0}, {"mass_per_m_kg": -800.0}, {"ei_nm2": -1e6},
+                    {"length_m": 0.0}):
+        with pytest.raises(ValueError, match="mass|finite"):
+            tensioned_beam_periods(segments(**changes), 1)
+
+
+def test_rao_period_of_zero_is_not_the_zero_frequency_row():
+    """2 pi / 10 s = 0.62832 rad/s; an infinite period is the 0 rad/s limit."""
+    from digitalmodel.marine_ops.marine_analysis.orcaflex_reader import OrcaFlexReader
+    from digitalmodel.marine_ops.marine_analysis.parsers.orcaflex_yml_parser import (
+        OrcaFlexYMLParser)
+
+    for reader in (OrcaFlexReader(), OrcaFlexYMLParser()):
+        assert reader._extract_frequencies({"Periods": [10.0, math.inf]}) == pytest.approx(
+            [0.0, 0.62832], abs=1e-5)
+        row = "RAOPeriodOrFreq, RAOSurgeAmp"
+        for bad in (0.0, -10.0, NAN):
+            with pytest.raises(ValueError, match="RAO period"):
+                reader._extract_frequencies({"Periods": [bad, 10.0]})
+            with pytest.raises(ValueError, match="RAO period"):
+                reader._extract_frequencies({"RAOs": [{row: [[bad, 1.0], [10.0, 1.0]]}]})
+
+
 # --- #326: catenary ---------------------------------------------------------
 
 def test_scr_model_follows_the_catenary():
