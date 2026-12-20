@@ -15,31 +15,35 @@ _TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
 
 
 G_STANDARD = 9.80665  # m/s2
+N_PER_M_PER_LBF_PER_IN = 4.4482216152605 / 0.0254  # 1 lbf/in in N/m
 
 # How pipeline.system_properties mass in water is to be read as the normal force
-# per length (PRO-139, #5467). pipe_properties gives mass from lb/in^3 densities
-# and in^2 areas, i.e. lb/in, which equals lbf/in at standard gravity; an SI
-# caller gives kg/m, which needs g. The caller states which one it is.
+# per length (PRO-139, #5467). The buckling calculations work in lbf/in.
+# pipe_properties gives mass from lb/in^3 densities and in^2 areas, i.e. lb/in,
+# which equals lbf/in at standard gravity; an SI caller gives kg/m, which is
+# multiplied by g and converted to lbf/in. The caller states which one it is.
 SUBMERGED_LOAD_BASES = {
-    "weight_per_length": 1.0,  # already a force per length (lbf/in, N/m)
-    "mass_kg_per_m": G_STANDARD,  # kg/m -> N/m
+    "weight_per_length": 1.0,  # already lbf/in
+    "mass_kg_per_m": G_STANDARD / N_PER_M_PER_LBF_PER_IN,  # kg/m -> N/m -> lbf/in
 }
 
 
 def submerged_weight_per_length(cfg):
-    """Submerged weight per length from ``system_properties`` mass in water.
+    """Submerged weight per length in lbf/in from ``system_properties`` mass in water.
 
     ``pipeline.soil.submerged_load_basis`` must say whether the entry is a weight
-    per length (``weight_per_length``) or a mass in kg/m (``mass_kg_per_m``). A
-    missing or other value is refused: the friction normal force is not guessed.
+    per length in lbf/in (``weight_per_length``; lb/in from lb/in^3 densities) or
+    a mass in kg/m (``mass_kg_per_m``, multiplied by g and converted to lbf/in,
+    the unit of every consumer). A missing or other value is refused: the
+    friction normal force is not guessed.
     """
     basis = (cfg["pipeline"].get("soil") or {}).get("submerged_load_basis")
     if basis not in SUBMERGED_LOAD_BASES:
         raise ValueError(
             "pipeline.soil.submerged_load_basis must be 'weight_per_length' (the mass in "
-            "water entry is a force per length, e.g. lb/in from lb/in^3 densities, equal to "
-            "lbf/in at standard gravity) or 'mass_kg_per_m' (a mass in kg/m, multiplied by "
-            f"g = {G_STANDARD} m/s2); got {basis!r}"
+            "water entry is lbf/in, e.g. lb/in from lb/in^3 densities at standard "
+            "gravity) or 'mass_kg_per_m' (a mass in kg/m, multiplied by "
+            f"g = {G_STANDARD} m/s2 and converted to lbf/in); got {basis!r}"
         )
     mass_in_water = cfg["pipeline"]["system_properties"]["mass"]["water"]["with_internal_fluid"]
     return mass_in_water * SUBMERGED_LOAD_BASES[basis]
@@ -80,8 +84,6 @@ class CommonBucklingCaculations:
         a missing basis is refused.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
-
         mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
