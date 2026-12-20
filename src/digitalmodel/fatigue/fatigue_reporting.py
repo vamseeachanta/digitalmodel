@@ -70,6 +70,11 @@ class FatigueCheckLocation(BaseModel):
         Recommended inspection interval (years), if computed.
     notes : str
         Additional notes.
+    assumptions : list[str]
+        Factors without a held source that the result rests on, for example
+        the ``assumptions`` of an environmental correction or an SCF (#4949).
+        With any assumption, a utilisation within 1.0 reads ``"NOT_EVALUATED"``
+        instead of PASS and an explicit ``"PASS"`` is refused; a FAIL stays.
     """
 
     location_id: str
@@ -84,6 +89,7 @@ class FatigueCheckLocation(BaseModel):
     pass_fail: str = ""
     inspection_interval: Optional[float] = None
     notes: str = ""
+    assumptions: List[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _verdict_follows_utilisation(self) -> "FatigueCheckLocation":
@@ -96,10 +102,18 @@ class FatigueCheckLocation(BaseModel):
             self.pass_fail = (
                 "NOT_EVALUATED" if u is None else "PASS" if within_limit(u, 1.0) else "FAIL"
             )
+            if self.pass_fail == "PASS" and self.assumptions:  # nosec B105
+                # A PASS must not rest on a factor without a source (#4949).
+                self.pass_fail = "NOT_EVALUATED"
         elif self.pass_fail not in ("PASS", "FAIL", "NOT_EVALUATED"):
             raise ValueError("pass_fail must be PASS, FAIL or NOT_EVALUATED")
         elif self.pass_fail == "PASS" and u is not None and not within_limit(u, 1.0):  # nosec B105
             raise ValueError(f"pass_fail is PASS but the utilisation is {u:g}")
+        elif self.pass_fail == "PASS" and self.assumptions:  # nosec B105
+            raise ValueError(
+                "pass_fail is PASS but the result rests on an assumption without a "
+                f"source: {'; '.join(self.assumptions)}"
+            )
         return self
 
 
@@ -300,6 +314,19 @@ def report_to_markdown(report: FatigueReport) -> str:
         )
 
     lines.append("")
+
+    assumed = [loc for loc in report.locations if loc.assumptions]
+    if assumed:
+        lines.append("## Assumptions")
+        lines.append("")
+        lines.append(
+            "These factors have no held source. A location that rests on one is "
+            "not reported as PASS."
+        )
+        lines.append("")
+        for loc in assumed:
+            lines.extend(f"- {loc.location_id}: {text}" for text in loc.assumptions)
+        lines.append("")
 
     # Notes for failed locations
     failed = [loc for loc in report.locations if loc.pass_fail == "FAIL"]  # nosec B105 # Fatigue acceptance status, not a credential.
