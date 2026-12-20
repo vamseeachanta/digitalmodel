@@ -47,7 +47,7 @@ Table 1. Register revision history.
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 23 | curves | populated | file-level metadata.source only | none |
+| S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
