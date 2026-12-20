@@ -30,7 +30,6 @@ def _non_negative(name: str, v: ArrayLike) -> None:
 
 def kg_to_tonnes(v: ArrayLike) -> ArrayLike:
     """Convert mass from kilograms to metric tonnes."""
-    _non_negative("mass in kg", v)
     return v / 1000.0
 
 

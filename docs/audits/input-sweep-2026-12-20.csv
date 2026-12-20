@@ -1084,7 +1084,7 @@ digitalmodel.hydrodynamics.diffraction.diffraction_units,density_t_m3_to_kg_m3,v
 digitalmodel.hydrodynamics.diffraction.diffraction_units,hz_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,fixed
 digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_kg_m2_to_t_m2,v,negative,-5.0,5.0,changed number,"harmless - also converts signed products of inertia (Ixy, Ixz, Iyz)"
 digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_t_m2_to_kg_m2,v,negative,-5000.0,5000.0,changed number,harmless - also converts signed products of inertia (off-diagonal tensor entries)
-digitalmodel.hydrodynamics.diffraction.diffraction_units,kg_to_tonnes,v,negative,-1.0,1.0,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,kg_to_tonnes,v,negative,-1.0,1.0,changed number,harmless - callers pass signed added-mass matrices through this converter
 digitalmodel.hydrodynamics.diffraction.diffraction_units,period_s_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,fixed
 digitalmodel.hydrodynamics.diffraction.diffraction_units,rad_per_s_to_period_s,v,negative,-10.00029493423458,10.00029493423458,changed number,fixed
 digitalmodel.hydrodynamics.diffraction.diffraction_units,radians_to_degrees,v,negative,-70.70299191914359,70.70299191914359,changed number,harmless - angles are signed

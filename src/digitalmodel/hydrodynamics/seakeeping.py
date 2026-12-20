@@ -64,7 +64,10 @@ def compute_response_spectrum(
     # RAO amplitudes are signed or complex transfer values (magnitude used);
     # a spectral density is nonnegative (#5364).
     if not np.all(np.isfinite(rao_amplitudes)):
-        raise ValueError("rao_amplitudes must be finite")
+        raise ValueError(
+            "rao_amplitudes must be finite; a non-finite RAO gives a "
+            "non-finite response moment"
+        )
     wave = np.asarray(wave_spectrum, dtype=float)
     if not np.all(np.isfinite(wave)) or np.any(wave < 0.0):
         raise ValueError("wave_spectrum must be finite and >= 0 at every frequency")

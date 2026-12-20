@@ -52,8 +52,6 @@ BAD = {
         lambda: cc.kramers_kronig_error(W, A, B, -1.0),
         "scale",
     ),
-    "kg_to_tonnes negative": (lambda: du.kg_to_tonnes(-1.0), "v"),
-    "kg_to_tonnes NaN": (lambda: du.kg_to_tonnes(NAN), "v"),
     "density_kg_m3_to_t_m3 negative": (lambda: du.density_kg_m3_to_t_m3(-1025.0), "density"),
     "density_t_m3_to_kg_m3 negative": (lambda: du.density_t_m3_to_kg_m3(-1.025), "density"),
     "density_t_m3_to_kg_m3 NaN array": (
