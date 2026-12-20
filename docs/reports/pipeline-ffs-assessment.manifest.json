@@ -839,7 +839,7 @@
     ]
   },
   "assumptions_sha256_lf": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
-  "builder_sha256_lf": "82acc1d344a0ae3de06a993051bbc164caf8ad806eb3ef1fa9214b647bce5c52",
+  "builder_sha256_lf": "d890588e92919bab4a0e581bdde36eda5b71c367a243ad0275b33b044a000b73",
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "9455ec29d26ab267b2899c5e22bed026a0bea53c7e82a0316956f86fba598399",
     "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "74e0903a29767701a5646bb880d50d6b73f607f2fe5716c55a0f8aba06dc5004",

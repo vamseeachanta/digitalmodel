@@ -89,6 +89,14 @@ document.getElementById('ref').textContent =
 const slider = document.getElementById('w');
 slider.max = W.length-1;
 const clamp = u => Math.min(u, 1.6);
+// PRO-122: a utilisation that rounds onto 1.0 carries the digits that separate the two
+// (common.limits.display_round); a missing one reads "not evaluated".
+function fmtU(u){
+  if(u===null||u===undefined||!Number.isFinite(u)) return 'not evaluated';
+  let d=3, s=u.toFixed(d);
+  if(Math.abs(u-1)>1e-9*Math.max(Math.abs(u),1)){ while(Number(s)===1&&d<12){ d++; s=u.toFixed(d); } }
+  return s;
+}
 function render(idx){
   const wmm = W[idx];
   document.getElementById('wval').textContent = wmm.toFixed(1)+' mm';
@@ -101,14 +109,14 @@ function render(idx){
       <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div>
       <div class="limit" style="left:${limitPct}%"></div>
       <div class="glab">${p.g}</div></div>
-      <div class="uval ${p.safe?'ok':'bad'}">${p.u.toFixed(3)}</div></div>`;
+      <div class="uval ${p.safe?'ok':'bad'}">${fmtU(p.u)}</div></div>`;
   }).join('');
   document.getElementById('tbody').innerHTML = CODES.map(c=>{
     const p = DATA.series[c][idx];
     const mw = DATA.min_wall_pass[c];
     return `<tr><td>${c}</td><td>${p.g}</td>
-      <td class="n ${p.safe?'ok':'bad'}">${p.u.toFixed(3)}</td>
-      <td class="n">${mw==null?'&mdash;':mw.toFixed(1)+' mm'}</td>
+      <td class="n ${p.safe?'ok':'bad'}">${fmtU(p.u)}</td>
+      <td class="n">${mw==null?'none up to '+W[W.length-1].toFixed(1)+' mm':mw.toFixed(1)+' mm'}</td>
       <td>${DATA.code_reference[c]}</td></tr>`;
   }).join('');
 }

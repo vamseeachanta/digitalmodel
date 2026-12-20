@@ -263,14 +263,14 @@ def _screening_envelope(cases,screening):
                              _util_text(check['utilization']),escape(str(check.get('governing_channel','Not recorded')))])
     text+=_table(['Case','Hs (m)','Tp (s)','Assumed criterion','Utilization (-)','Governing channel'],rows or [['none']*6])
     text+='<p class="caption">Table 5-6. Cases exceeding a provisional criterion; unity is the screening threshold.</p>'
-    fmt=lambda value:'-' if value is None else f'{value:g}'
+    fmt=lambda value:'none' if value is None else f'{value:g}'  # no such sampled Hs (PRO-122), as in Figure 5-1
     label={value:key for key,value in _PRODUCER_STATUS.items()}
     text+=_table(['Tp (s)','Highest contiguous pass Hs (m)','First non-pass Hs (m)','First non-pass state','Highest sampled Hs passes','Pass above observed exceedance'],
         [[fmt(b['tp_s']),fmt(b['highest_contiguous_pass_hs_m']),fmt(b['first_nonpass_hs_m']),
-          escape(label.get(b['first_nonpass_status'],'-')),'yes' if b['upper_edge_censored'] else 'no',
+          escape(label.get(b['first_nonpass_status'],'none')),'yes' if b['upper_edge_censored'] else 'no',
           'yes' if b['nonmonotonic_observed'] else 'no'] for b in _boundaries(cases)])
     text+='<p class="caption">Table 5-7. Sampled boundary per Tp, recomputed with the screening rule from the bound case classifications. A NOT_EVALUATED first non-pass state is a coverage gap, not a limit; '
-    text+='a column whose highest sampled Hs passes is censored by the study range. No interpolation or extrapolation is applied.</p>'
+    text+='a column whose highest sampled Hs passes is censored by the study range; "none" means no sampled Hs of that kind. No interpolation or extrapolation is applied.</p>'
     return text
 
 

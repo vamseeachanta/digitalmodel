@@ -21,27 +21,27 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_01_freespan_report.html",
-      "sha256": "0765e951e87f6a158dec936fd172c22188daedfaa74fb9b930cc0945b7262e21",
+      "sha256": "2bc123a381bb490f8ca564d954542bec0356eebebaece05f42c90f389922c819",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_02_wall_thickness_report.html",
-      "sha256": "2bca80ec7cfba91dfeae02f9f2765654853dd61575a4e954da673dd54d7e8926",
+      "sha256": "78ae98dff922810dc2a54027bbbcf1d0db3723f2780f56924f95c51b76184529",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_03_mudmat_installation_report.html",
-      "sha256": "ee2d55e296723ca5ae4a36fb4845bcf9ba81beaa294c4918f49fdabade27f6bb",
+      "sha256": "aef51bfdad564b9a07ac5c38123394408e5672d32a06a1a88293b981ff1fb18f",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_04_shallow_pipelay_report.html",
-      "sha256": "35d5fe4dab6f500795cd26ad1d6e11d2f3abe60fcbdb9bb18054b026a71ea206",
+      "sha256": "2a31e0a9a23b1a8e81863a50b409405a0cc7c22cb47ac1134b5b9eca055393ea",
       "page_classification": "not_classified_as_manual"
     },
     {
       "path": "examples/demos/gtm/output/demo_05_jumper_installation_report.html",
-      "sha256": "908536be4c3c57703579cba6b392bc3757c32facd533ef75b3472a2008286920",
+      "sha256": "0b5bb26470f09ab59acad4451e438217d0b18e4d8207b349beb7efffa8af461a",
       "page_classification": "not_classified_as_manual"
     },
     {

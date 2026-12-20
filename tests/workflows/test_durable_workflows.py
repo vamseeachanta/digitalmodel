@@ -848,7 +848,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         report_path = case_output_path(report_path, writer_root, output_root)
         timeseries = pd.read_csv(results_path)
 
-        assert cfg["screening_status"] == "pass"
+        assert cfg["screening_status"] == "not_evaluated"  # no acceptance criterion (PRO-122)
         assert cfg["response_spectrum"]["method"] == "kinematic_cumtrapz"
         assert summary["npts"] == 1560
         assert summary["dt_s"] == pytest.approx(0.02)
