@@ -9,10 +9,12 @@ hand-chosen values. All rows are synthetic; no manufacturer data is used.
 
 from __future__ import annotations
 
-import pandas as pd
 import pytest
 
-from digitalmodel.data import mooring_component_schema as schema
+# The content-store workflow runs this folder without pandas.
+pd = pytest.importorskip("pandas")
+
+from digitalmodel.data import mooring_component_schema as schema  # noqa: E402
 
 
 def _wire_table(mbl_large_kn: str) -> pd.DataFrame:
