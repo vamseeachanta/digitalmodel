@@ -1,0 +1,1 @@
+- Test environment (#4793, #5109): the `AGENTS.md` test command overlays assetutilities from the same git tag (v0.2.1) as the Makefile gates, so its modules collect; the solver-cleanup inventory digest of `aqwa_analysis_ef_server.py` is renewed after re-review.

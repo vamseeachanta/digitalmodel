@@ -1,0 +1,1 @@
+- orcaflex dead code (#4964, part 3): removed `solvers/orcaflex/post_process/orcaflex_post_process.py`, 168 lines of comments with no importer. The `orcaflex_post_process` engine basename still routes to the `post_process` package; its knowledge pack drops the dormant-sketch hazards.
