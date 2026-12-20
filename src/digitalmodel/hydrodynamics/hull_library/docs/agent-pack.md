@@ -350,7 +350,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/parametrics/pilots.py` | `orcawave_depth_sweep.runner` [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `src/digitalmodel/solvers/benchmark/solvers.py` | `_write_diffraction_inputs` [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] |
 | `src/digitalmodel/solvers/fea_model/LineType_components.py` | `LineType.get_general` [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] |
-| `src/digitalmodel/solvers/fea_model/general_components.py` | `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] |
+| `src/digitalmodel/solvers/fea_model/general_components.py` | `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] |
 | `src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py` | `load_csv` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288]; `get_data` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] |
 | `src/digitalmodel/solvers/orcaflex/core/configuration.py` | `OrcaFlexConfig.to_yaml` [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] |
 | `src/digitalmodel/solvers/orcaflex/core/model_interface.py` | `OrcaFlexModelWrapper.save_simulation` [src/digitalmodel/solvers/orcaflex/core/model_interface.py:L509-L549] |

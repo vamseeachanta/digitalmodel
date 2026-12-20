@@ -508,7 +508,7 @@ The following location ledger includes every mapped entry for the three families
 | `orcawave_depth_sweep.runner`; mapped independent | [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `_write_diffraction_inputs`; mapped independent | [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] |
 | `LineType.get_general`; mapped independent | [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] |
-| `General.getGeneralOrcaFlexSetUp`; mapped independent | [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] |
+| `General.getGeneralOrcaFlexSetUp`; mapped independent | [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] |
 | `load_csv`; mapped independent | [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288] |
 | `get_data`; mapped independent | [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] |
 | `OrcaFlexConfig.to_yaml`; mapped independent | [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] |
