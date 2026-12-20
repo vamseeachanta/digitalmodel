@@ -1,0 +1,220 @@
+"""Runners: each calls one existing code function and names its intermediate steps.
+
+A runner converts the shared inputs to the units of the called function and back.
+It applies no factor, limit or default of its own.
+"""
+from __future__ import annotations
+
+from typing import Any, Callable, Mapping
+
+from .core import (DEFAULT_VALUE, LOAD_FACTOR, MATERIAL_FACTOR, RESISTANCE, RESULT, CodeRun, NotAvailable, Step)
+
+MPA = 1e6
+
+# ---------------------------------------------------------------- pipe wall: containment and collapse
+
+# Detail fields of structural.analysis.wall_thickness that explain a difference, with kind and scale.
+_WALL_STEPS: dict[str, tuple[str, str, float, str]] = {
+    "p_b": ("characteristic burst resistance", RESISTANCE, 1 / MPA, "MPa"),
+    "p_c": ("characteristic collapse resistance", RESISTANCE, 1 / MPA, "MPa"),
+    "p_el": ("elastic collapse pressure", RESISTANCE, 1 / MPA, "MPa"),
+    "gamma_sc": ("safety class factor", LOAD_FACTOR, 1.0, ""),
+    "gamma_inc": ("incidental to design pressure factor", LOAD_FACTOR, 1.0, ""),
+    "gamma_s": ("design factor", LOAD_FACTOR, 1.0, ""),
+    "f_d": ("design factor", LOAD_FACTOR, 1.0, ""),
+    "F": ("design factor", LOAD_FACTOR, 1.0, ""),
+    "f_c": ("collapse factor", LOAD_FACTOR, 1.0, ""),
+    "gamma_m": ("material resistance factor", MATERIAL_FACTOR, 1.0, ""),
+    "alpha_U": ("material strength factor", MATERIAL_FACTOR, 1.0, ""),
+    "E_j": ("weld joint factor", MATERIAL_FACTOR, 1.0, ""),
+    "e_j": ("weld joint factor", MATERIAL_FACTOR, 1.0, ""),
+    "T_factor": ("temperature derating factor", MATERIAL_FACTOR, 1.0, ""),
+    "f_0": ("ovality", DEFAULT_VALUE, 1.0, ""),
+    "t1": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t_min": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t_eff": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "p_b_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
+    "p_c_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
+    "p_d": ("design resistance", RESULT, 1 / MPA, "MPa"),
+    "sigma_allow": ("allowable hoop stress", RESULT, 1 / MPA, "MPa"),
+}
+
+# The containment check of each wall-thickness code, by the name the analyser gives it.
+CONTAINMENT_CHECK = {
+    "DNV_ST_F101": "pressure_containment", "DNV_ST_F201": "pressure_containment",
+    "ISO_13623": "pressure_containment", "PD_8010_2": "hoop_stress",
+}
+
+
+def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
+    from digitalmodel.structural.analysis import wall_thickness as wt
+
+    geometry = wt.PipeGeometry(inputs["outside_diameter_m"], inputs["wall_thickness_m"],
+                               inputs["corrosion_allowance_m"], inputs["fabrication_tolerance"])
+    material = wt.PipeMaterial("as given", inputs["smys_mpa"] * MPA, inputs["smts_mpa"] * MPA,
+                               inputs["youngs_modulus_mpa"] * MPA, inputs["poissons_ratio"],
+                               wt.FabricationType(inputs["fabrication_type"]))
+    loads = wt.DesignLoads(internal_pressure=inputs["internal_pressure_mpa"] * MPA if internal else 0.0,
+                           external_pressure=inputs["external_pressure_mpa"] * MPA)
+    analyser = wt.WallThicknessAnalyzer(geometry, material, loads, wt.DesignFactors(wt.SafetyClass(inputs["safety_class"])),
+                                        wt.DesignCode[code_name], None, zone=inputs["zone"])
+    return analyser.perform_analysis()
+
+
+def _wall_steps(details: Mapping[str, Any]) -> dict[str, Step]:
+    steps: dict[str, Step] = {}
+    for key, (label, kind, scale, unit) in _WALL_STEPS.items():
+        value = details.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and label not in steps:
+            steps[label] = Step(float(value) * scale, kind, unit)
+    return steps
+
+
+def _unevaluated(result) -> tuple[str, ...]:
+    if not result.unevaluated_loads:
+        return ()
+    return (f"loads not evaluated by this code: {', '.join(map(str, result.unevaluated_loads))}",)
+
+
+def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        result = _wall_analysis(code_name, inputs, internal=True)
+        check = CONTAINMENT_CHECK.get(code_name, "burst")
+        utilisation = result.checks[check]
+        return CodeRun(utilisation, utilisation <= 1.0, _wall_steps(result.details[check]),
+                       f"{result.code_reference}, {check} check", _unevaluated(result))
+    return run
+
+
+def wall_collapse(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        result = _wall_analysis(code_name, inputs, internal=False)
+        if "collapse" not in result.checks:
+            raise NotAvailable(f"the {code_name} strategy has no collapse check")
+        utilisation = result.checks["collapse"]
+        return CodeRun(utilisation, utilisation <= 1.0, _wall_steps(result.details["collapse"]),
+                       f"{result.code_reference}, collapse check", _unevaluated(result))
+    return run
+
+
+# ---------------------------------------------------------------- S-N fatigue
+
+def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Cycles to failure on the library curve, after the curve's own thickness correction."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        import numpy as np
+
+        from digitalmodel.fatigue.damage import thickness_correction
+        from digitalmodel.fatigue.sn_library import get_library_curve
+
+        curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
+        try:
+            curve = get_library_curve(curve_id)
+        except KeyError as exc:
+            raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
+        curve.require_confirmed()
+        stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
+                                            curve.thickness_ref, curve.thickness_exponent)[0])
+        cycles = float(curve.cycles(stress))
+        verdict = None if inputs["design_cycles"] is None else cycles >= inputs["design_cycles"]
+        steps = {
+            "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
+            "corrected stress range": Step(stress, RESULT, "MPa"),
+            "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),
+            "first slope m1": Step(curve.m1, RESISTANCE),
+        }
+        basis = (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
+                 f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
+        return CodeRun(cycles, verdict, steps, basis)
+    return run
+
+
+# ---------------------------------------------------------------- mooring line strength
+
+def _strength_steps(screen, mbs_kn: float) -> dict[str, Step]:
+    return {"required breaking strength": Step(screen.required_capacity_kn, RESULT, "kN"),
+            "required over minimum breaking strength": Step(screen.required_capacity_kn / mbs_kn, RESULT)}
+
+
+def mooring_api_2sk(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.models import ConditionType
+    from digitalmodel.subsea.mooring_analysis.screening import api_2sk_strength
+
+    screen = api_2sk_strength(max_tension_kn=inputs["mean_tension_kn"] + inputs["dynamic_tension_kn"],
+                              mbs_kn=inputs["mbs_kn"], condition=ConditionType(inputs["condition"]),
+                              analysis=inputs["analysis"])
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+
+
+def _e301_condition(inputs: Mapping[str, Any]) -> str:
+    states = {"intact": "ULS", "damaged": "ALS"}
+    if inputs["condition"] not in states:
+        raise NotAvailable(f"DNV-OS-E301 has no {inputs['condition']} condition in this screen; it checks ULS and ALS")
+    return states[inputs["condition"]]
+
+
+def mooring_e301_2010(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.screening import dnv_e301_2010_strength
+
+    capacity = inputs["characteristic_capacity_kn"]
+    screen = dnv_e301_2010_strength(
+        mean_tension_kn=inputs["mean_tension_kn"], dynamic_tension_kn=inputs["dynamic_tension_kn"],
+        consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs),
+        analysis=inputs["analysis"], mbs_kn=None if capacity is not None else inputs["mbs_kn"],
+        characteristic_capacity_kn=capacity)
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+
+
+def mooring_e301_2021(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.screening import dnv_e301_strength
+
+    capacity = inputs["characteristic_capacity_kn"]
+    if capacity is None:
+        raise NotAvailable("dnv_e301_strength (July 2021) takes a characteristic capacity and no breaking strength; "
+                           "give characteristic_capacity_kn to run it")
+    if inputs["analysis"] != "dynamic":
+        raise NotAvailable("dnv_e301_strength (July 2021) holds the time-domain factors only")
+    screen = dnv_e301_strength(pretension_kn=inputs["mean_tension_kn"],
+                               environmental_tension_kn=inputs["dynamic_tension_kn"], capacity_kn=capacity,
+                               consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs))
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+
+
+# ---------------------------------------------------------------- cathodic protection
+
+def _anode_steps(density: float, capacity: float, utilisation: float) -> dict[str, Step]:
+    return {"mean current density": Step(density, DEFAULT_VALUE, "A/m2"),
+            "anode capacity": Step(capacity, DEFAULT_VALUE, "Ah/kg"),
+            "anode utilisation factor": Step(utilisation, DEFAULT_VALUE)}
+
+
+def cp_b401(edition: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        from digitalmodel.cathodic_protection import _kernels as kernel
+        from digitalmodel.cathodic_protection import b401_tables as tables
+
+        density = tables.design_current_density(tables.Climate(inputs["climate"]), tables.DepthBand(inputs["depth_band"]),
+                                                tables.DesignPhase.MEAN, edition)
+        capacity = tables.anode_capacity(tables.AnodeMaterial.ALUMINIUM, tables.AnodeEnvironment.SEAWATER, edition)
+        utilisation = tables.utilisation_factor(tables.AnodeShape(inputs["anode_shape"]), edition)
+        current = kernel.current_demand(inputs["surface_area_m2"], density.value, inputs["coating_breakdown_factor"])
+        mass = kernel.anode_mass(current, inputs["design_life_years"], capacity.value, utilisation.value)
+        cites = "; ".join(f"{v.citation.revision} {v.citation.section}" for v in (density, capacity, utilisation))
+        return CodeRun(mass, None, _anode_steps(density.value, capacity.value, utilisation.value),
+                       f"DNV-RP-B401 edition {edition}: {cites}")
+    return run
+
+
+def cp_iso_15589_2(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.cathodic_protection import _kernels as kernel
+    from digitalmodel.cathodic_protection import iso_15589_2 as iso
+
+    density = iso.IM / 1000.0
+    current = kernel.current_demand(inputs["surface_area_m2"], density, inputs["coating_breakdown_factor"])
+    mass = iso.anode_mass_requirement(current, inputs["design_life_years"], iso.ANODE_CAPACITY_ALZNI,
+                                      iso.ANODE_UTILIZATION_FACTOR)
+    return CodeRun(mass, None, _anode_steps(density, iso.ANODE_CAPACITY_ALZNI, iso.ANODE_UTILIZATION_FACTOR),
+                   "cathodic_protection.iso_15589_2 module constants IM, ANODE_CAPACITY_ALZNI, ANODE_UTILIZATION_FACTOR",
+                   ("The module's ISO 15589-2 constants are not those of the 2004 edition (digitalmodel issue 4276); "
+                    "the row shows what the module computes.",))
