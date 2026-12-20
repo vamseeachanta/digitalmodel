@@ -27,6 +27,8 @@ import math
 from dataclasses import dataclass
 from typing import List, NamedTuple, Tuple
 
+from digitalmodel.marine_ops._checks import non_negative, positive
+
 from .constants import (
     NATURAL_FREQUENCY_AGREEMENT_TOLERANCE_PCT,
     NATURAL_FREQUENCY_CONSTANT,
@@ -78,6 +80,7 @@ def natural_frequency(
     """
     if rod_length_ft <= 0:
         raise ValueError(f"rod length must be positive; got {rod_length_ft}")
+    positive(rod_length_ft=rod_length_ft, sonic_velocity_ft_s=sonic_velocity_ft_s)
 
     from_constant = NATURAL_FREQUENCY_CONSTANT / rod_length_ft
     from_sonic = NATURAL_FREQUENCY_SONIC_MULTIPLIER * sonic_velocity_ft_s / rod_length_ft
@@ -102,6 +105,7 @@ def taper_adjusted_natural_frequency(
     """``No' = Fc * No``. ``Fc`` is 1.000 for a single-diameter string."""
     if taper_factor <= 0:
         raise ValueError(f"taper factor must be positive; got {taper_factor}")
+    positive(natural_frequency_spm=natural_frequency_spm)
     return taper_factor * natural_frequency_spm
 
 
@@ -111,6 +115,7 @@ def peak_interval(taper_adjusted_frequency_spm: float) -> float:
     Independent of pumping speed — this is the string ringing at its own
     frequency, not responding to the crank.
     """
+    positive(taper_adjusted_frequency_spm=taper_adjusted_frequency_spm)
     return 60.0 / taper_adjusted_frequency_spm
 
 
@@ -124,22 +129,26 @@ def undulations_per_half_stroke(
     """
     if strokes_per_minute <= 0:
         raise ValueError(f"SPM must be positive; got {strokes_per_minute}")
+    positive(taper_adjusted_frequency_spm=taper_adjusted_frequency_spm)
     return 0.5 / (strokes_per_minute / taper_adjusted_frequency_spm)
 
 
 def angular_velocity(strokes_per_minute: float) -> float:
     """Crank angular velocity, radians per second."""
+    non_negative(strokes_per_minute=strokes_per_minute)
     return 2.0 * math.pi * strokes_per_minute / 60.0
 
 
 def crank_position(time_s: float, stroke_in: float, strokes_per_minute: float) -> float:
     """Polished-rod position, ``x = (S/2)(1 - cos wt)``, inches from bottom."""
+    non_negative(stroke_in=stroke_in)
     omega = angular_velocity(strokes_per_minute)
     return (stroke_in / 2.0) * (1.0 - math.cos(omega * time_s))
 
 
 def crank_velocity(time_s: float, stroke_in: float, strokes_per_minute: float) -> float:
     """Polished-rod velocity, ``v = (S/2) w sin(wt)``, inches per second."""
+    non_negative(stroke_in=stroke_in)
     omega = angular_velocity(strokes_per_minute)
     return (stroke_in / 2.0) * omega * math.sin(omega * time_s)
 
@@ -176,6 +185,7 @@ def time_from_card_position(
     Args:
         position_uncertainty_in: Digitising error on the position axis.
     """
+    non_negative(position_uncertainty_in=position_uncertainty_in)
     time_s = time_at_position(position_in, stroke_in, strokes_per_minute)
     velocity = abs(crank_velocity(time_s, stroke_in, strokes_per_minute))
     if velocity <= 0:
@@ -231,6 +241,7 @@ def peak_times(
     Args:
         max_time_s: Horizon to generate to. Defaults to one full cycle.
     """
+    positive(strokes_per_minute=strokes_per_minute)
     interval = peak_interval(taper_adjusted_frequency_spm)
     top_of_stroke = 30.0 / strokes_per_minute
     horizon = max_time_s if max_time_s is not None else 60.0 / strokes_per_minute
@@ -262,4 +273,6 @@ def divergence_onset(strokes_per_minute_values: List[float]) -> float:
     """
     if not strokes_per_minute_values:
         raise ValueError("need at least one pumping speed")
+    for i, spm in enumerate(strokes_per_minute_values):
+        positive(**{f"strokes_per_minute_values[{i}]": spm})
     return min(30.0 / spm for spm in strokes_per_minute_values)

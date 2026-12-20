@@ -14,6 +14,8 @@ from typing import List, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.marine_ops._checks import finite_all, non_negative, positive
+
 from .constants import FT_LB_PER_MIN_PER_HP
 
 
@@ -47,6 +49,8 @@ def card_area(position_in: Sequence[float], load_lb: Sequence[float]) -> float:
         )
     if len(x) < 3:
         raise ValueError(f"need at least 3 points to enclose an area; got {len(x)}")
+    finite_all("position_in", x)
+    finite_all("load_lb", y)
     # Close the polygon if the caller did not.
     if x[0] != x[-1] or y[0] != y[-1]:
         x = np.append(x, x[0])
@@ -61,6 +65,7 @@ def polished_rod_horsepower(
 
     Work per stroke in foot-pounds times strokes per minute, over 33,000.
     """
+    non_negative(card_area_in_lb=card_area_in_lb, strokes_per_minute=strokes_per_minute)
     return (card_area_in_lb / 12.0) * strokes_per_minute / FT_LB_PER_MIN_PER_HP
 
 
@@ -133,6 +138,9 @@ def analyse_card(
         )
     if len(x) == 0:
         raise ValueError("card is empty")
+    finite_all("position_in", x)
+    finite_all("load_lb", y)
+    positive(strokes_per_minute=strokes_per_minute)
 
     peak_idx = int(np.argmax(y))
     min_idx = int(np.argmin(y))

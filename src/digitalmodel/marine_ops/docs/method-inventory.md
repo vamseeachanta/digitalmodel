@@ -11,6 +11,7 @@ Inventory is not numerical qualification. Sub-packages retain separate packs.
 | 1 | 2026-11-05 | Enumerate direct definitions, classify relations and check neutral documentation references to expose discovery gaps. |
 | 2 | 2026-12-19 | Add `arps.py` (shared scalar Arps decline equations, #4814), which the inventory omitted, so the file and definition counts match the source AST. |
 | 3 | 2026-12-19 | Update the line numbers of the files that import the shared limit comparison. The definitions and their relations are unchanged. |
+| 4 | 2026-12-20 | Add `_checks.py` (shared input checks for the #5364 input sweep, PRO-59) and update the line numbers of `arps.py`, which now calls it. |
 
 ## Evidence and search scope
 
@@ -62,6 +63,7 @@ source comparison. Formal registration of missing families remains open.
 | File | Definition count |
 |---|---|
 | `__init__.py` | 0 |
+| `_checks.py` | 5 |
 | `arps.py` | 3 |
 | `batch_envelope.py` | 3 |
 | `envelope_numerics.py` | 8 |
@@ -83,9 +85,14 @@ is checked against the source AST, including nested local functions and classes.
 
 | File | Symbol | Line | Method family / role | Structural relation | Historical map disposition |
 |---|---|---|---|---|---|
-| `arps.py` | `_log_decline` | 15 | Arps decline equations | helper | not mapped |
-| `arps.py` | `arps_rate` | 22 | Arps decline equations | independent | not mapped |
-| `arps.py` | `arps_cumulative` | 27 | Arps decline equations | independent | not mapped |
+| `_checks.py` | `finite` | 8 | Input checks | helper | not mapped |
+| `_checks.py` | `positive` | 15 | Input checks | helper | not mapped |
+| `_checks.py` | `non_negative` | 22 | Input checks | helper | not mapped |
+| `_checks.py` | `fraction` | 29 | Input checks | helper | not mapped |
+| `_checks.py` | `finite_all` | 36 | Input checks | helper | not mapped |
+| `arps.py` | `_log_decline` | 16 | Arps decline equations | helper | not mapped |
+| `arps.py` | `arps_rate` | 23 | Arps decline equations | independent | not mapped |
+| `arps.py` | `arps_cumulative` | 29 | Arps decline equations | independent | not mapped |
 | `batch_envelope.py` | `allowable_hs_table` | 59 | batch spectral envelope | independent | not mapped |
 | `batch_envelope.py` | `_criterion_component` | 141 | batch spectral envelope | helper | not mapped |
 | `batch_envelope.py` | `_cell` | 182 | batch spectral envelope | helper | not mapped |

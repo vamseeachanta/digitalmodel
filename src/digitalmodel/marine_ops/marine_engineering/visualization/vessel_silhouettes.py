@@ -14,6 +14,8 @@ shape for visual reference only, not engineering geometry.
 """
 from __future__ import annotations
 
+import math
+
 from typing import Optional
 
 
@@ -96,6 +98,9 @@ def get_polygon(
     Raises:
         ValueError: silhouette_kind unknown OR custom_path missing for custom kind.
     """
+    for name, value in (("length_bp_m", length_bp_m), ("beam_m", beam_m)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     if silhouette_kind == "custom_path":
         if not custom_path:
             raise ValueError("silhouette_kind='custom_path' requires non-empty custom_path")
