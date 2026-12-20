@@ -343,20 +343,21 @@ def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
     return found.returncode == 1  # 1: no file names any of them
 
 
-def _grep_tests(needles: list[str], root: Path, where: str = "tests") -> set[str]:
-    """Tracked files under ``where`` whose text holds any of ``needles``."""
+def _grep_tests(needles: list[str], root: Path, *, manifests: bool = False) -> set[str]:
+    """Search only the tracked files that can contribute to selection."""
     if not needles:
         return set()
     command = ["git", "grep", "-l", "-F", "-I"]
     for needle in needles:
         command += ["-e", needle]
-    try:
-        found = subprocess.run([*command, "--", where], cwd=root, capture_output=True, text=True)
-    except OSError:
+    paths = ([":(glob)**/manifest.json"] if manifests else
+             [":(glob)tests/**/test_*.py", ":(glob)tests/**/*_test.py"])
+    if not root.is_dir():
         return set()
-    if found.returncode != 0:
-        return set()  # 1: no match; anything else: no repository, select nothing more
-    return set(found.stdout.splitlines())
+    found = subprocess.run([*command, "-z", "--", *paths], cwd=root, capture_output=True, text=True)
+    if found.returncode != 1:  # 1 is the normal no-match result
+        found.check_returncode()
+    return set(found.stdout.rstrip("\0").split("\0")) if found.stdout else set()
 
 
 def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
@@ -380,8 +381,8 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
     for path in (path for path in paths if "/" in path):
         # A manifest holds the path as a JSON string, so "a/README.md" does not match "x/a/README.md".
         # A root file is left out: manifests name their own artifacts by bare file name.
-        manifests = {name for name in _grep_tests([f'"{path}"'], root, ".")
-                     if Path(name).name == "manifest.json" and not name.startswith("tests/")}
+        manifests = {name for name in _grep_tests([f'"{path}"'], root, manifests=True)
+                     if not name.startswith("tests/")}
         folders = sorted({str(Path(name).parent) for name in manifests})
         tests = {test for test in _grep_tests(folders, root) if TEST_NAME.search(test)}
         if tests:
