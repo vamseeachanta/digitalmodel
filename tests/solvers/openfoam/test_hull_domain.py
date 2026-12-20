@@ -46,9 +46,16 @@ def domain(manifest: HullManifest):
 # --------------------------------------------------------------------------- #
 
 def test_extents_are_multiples_of_lpp_not_of_a_ported_box(manifest, domain) -> None:
+    """x clearances run from the hull's ends (#2033), y and z from the origin.
+
+    Hand check on the conftest hull (Lpp 6.0 m, bbox x -0.05 to 6.15 m):
+    inlet 6.15 + 2.0 x 6.0 = 18.15 m, outlet -0.05 - 4.5 x 6.0 = -27.05 m.
+    """
     lpp = manifest.lpp_m
-    assert domain.x_inlet == pytest.approx(UPSTREAM_LPP * lpp)
-    assert domain.x_outlet == pytest.approx(-DOWNSTREAM_LPP * lpp)
+    assert domain.x_inlet == pytest.approx(manifest.bbox_max_m[0] + UPSTREAM_LPP * lpp)
+    assert domain.x_outlet == pytest.approx(manifest.bbox_min_m[0] - DOWNSTREAM_LPP * lpp)
+    assert domain.x_inlet == pytest.approx(18.15)
+    assert domain.x_outlet == pytest.approx(-27.05)
     assert domain.y_side == pytest.approx(-LATERAL_LPP * lpp)
     assert domain.z_levels[0] == pytest.approx(-DEPTH_LPP * lpp)
     assert domain.z_levels[-1] == pytest.approx(FREEBOARD_LPP * lpp)
@@ -59,7 +66,8 @@ def test_domain_comes_from_domainbuilder_from_hull_dims(manifest, domain) -> Non
 
     ``DomainBuilder.from_hull_dims`` already exists and is already wired into
     ``openfoam setup``. This lane wires it into the resistance path too, so the
-    emitted DomainConfig must be exactly what it returns.
+    emitted DomainConfig keeps its lengths, y, z and cell size. Only the x faces
+    move, so each clearance is measured from the hull's end (#2033).
     """
     from digitalmodel.solvers.openfoam.domain_builder import DomainBuilder
 
@@ -74,8 +82,15 @@ def test_domain_comes_from_domainbuilder_from_hull_dims(manifest, domain) -> Non
         freeboard_factor=FREEBOARD_LPP,
         base_cell_size=domain.base_cell_size,
     )
-    assert domain.config.min_coords == pytest.approx(expected.min_coords)
-    assert domain.config.max_coords == pytest.approx(expected.max_coords)
+    assert domain.config.min_coords[1:] == pytest.approx(expected.min_coords[1:])
+    assert domain.config.max_coords[1:] == pytest.approx(expected.max_coords[1:])
+    assert domain.config.base_cell_size == expected.base_cell_size
+    # Same x lengths ahead and behind, now measured from the bow and stern.
+    bow_x, stern_x = manifest.bbox_max_m[0], manifest.bbox_min_m[0]
+    assert -domain.config.min_coords[0] - bow_x == pytest.approx(-expected.min_coords[0])
+    assert stern_x + domain.config.max_coords[0] == pytest.approx(expected.max_coords[0])
+    assert domain.x_inlet == pytest.approx(-domain.config.min_coords[0])
+    assert domain.x_outlet == pytest.approx(-domain.config.max_coords[0])
 
 
 def test_x_is_mirrored_so_the_inlet_faces_the_bow(manifest, domain) -> None:
