@@ -233,7 +233,10 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     if members and map_path.is_file():
         import yaml
 
-        document = yaml.safe_load(map_path.read_text(encoding="utf-8")) or {}
+        # The implementation map is several megabytes. Prefer PyYAML's native
+        # safe loader when available and keep the same constructors otherwise.
+        loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        document = yaml.load(map_path.read_text(encoding="utf-8"), Loader=loader) or {}
         for family in document.get("families", []):
             if family.get("id") not in members:
                 continue
