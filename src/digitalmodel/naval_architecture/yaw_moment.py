@@ -93,6 +93,18 @@ def _validate_finite(name: str, value: float) -> float:
     return value
 
 
+def behind_hull_flag(rudder: dict) -> bool:
+    """Read ``rudder.behind_hull`` as a YAML boolean; default true when absent.
+
+    ``bool("false")`` is true, so a quoted value used to select the behind-hull
+    effectiveness silently (#4979 NB-22). Only true and false are accepted.
+    """
+    value = rudder.get("behind_hull", True)
+    if not isinstance(value, bool):
+        raise ValueError(f"rudder.behind_hull must be true or false, got {value!r}")
+    return value
+
+
 def _validate_positive(name: str, value: float) -> float:
     value = _validate_finite(name, value)
     if value <= 0:
@@ -242,12 +254,16 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
     environment = payload["environment"]
     sweep = payload["sweep"]
     outputs = payload["outputs"]
-    sign_convention = payload.get("sign_convention", {})
+    sign_convention = payload.get("sign_convention") or {}
 
     case_id = str(case["id"])
-    positive_force_direction = str(
-        sign_convention.get("positive_force_direction", "port")
-    )
+    # No default: a starboard-positive input read as port-positive reverses
+    # every reported moment (#4979 NB-22).
+    if "positive_force_direction" not in sign_convention:
+        raise ValueError(
+            "sign_convention.positive_force_direction is required ('port' or 'starboard')"
+        )
+    positive_force_direction = sign_convention["positive_force_direction"]
     if positive_force_direction not in SUPPORTED_FORCE_DIRECTIONS:
         raise ValueError("positive_force_direction must be 'port' or 'starboard'")
 
@@ -290,7 +306,7 @@ def validate_yaw_moment_input(payload: dict[str, Any]) -> YawMomentInput:
         x_rudder_from_cg_m=_validate_finite(
             "rudder.x_from_cg_m", rudder["x_from_cg_m"]
         ),
-        behind_hull=bool(rudder.get("behind_hull", True)),
+        behind_hull=behind_hull_flag(rudder),
         rho_kg_m3=_validate_positive(
             "environment.rho_kg_m3", environment["rho_kg_m3"]
         ),

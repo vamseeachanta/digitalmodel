@@ -298,10 +298,24 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                           /(self.cfg[pipe_flag]['Geometry']['Nominal_OD'] - 2*thickness))
         return pressure
 
+    def _assessed_d_over_t(self, pipe_flag, thickness):
+        """D/t of the wall being assessed (#3279 A81).
+
+        The burst branches chose their thin- or thick-wall form from the
+        configured Design_WT, so a corrosion-reduced wall was evaluated with
+        the regime of the nominal wall.
+        """
+        od = self.cfg[pipe_flag]['Geometry']['Nominal_OD']
+        if (isinstance(thickness, bool) or not isinstance(thickness, (int, float))
+                or not math.isfinite(thickness) or not 0 < thickness < od / 2):
+            raise ValueError(
+                f"assessed wall thickness must be finite, positive and below OD/2 "
+                f"({od / 2}), got {thickness!r}")
+        return od / thickness
+
     def evaluate_burst_pressure_API_RP_1111(self, pipe_flag, specification_code,
                                             load_condition_index, thickness):
-        d_over_t = self.cfg[pipe_flag]['Geometry']['Nominal_OD'] / self.cfg[
-            pipe_flag]['Geometry']['Design_WT']
+        d_over_t = self._assessed_d_over_t(pipe_flag, thickness)
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 
@@ -371,8 +385,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
                       *self.cfg['DesignFactors'][specification_code][load_condition] \
                       *self.cfg[pipe_flag]['Material']['WeldFactor']['Seamless'] \
                       *self.cfg['Design'][load_condition_index]['Material']['temperature_derating'][pipe_flag][specification_code]
-        d_over_t = self.cfg[pipe_flag]['Geometry']['Nominal_OD'] / self.cfg[
-            pipe_flag]['Geometry']['Design_WT']
+        d_over_t = self._assessed_d_over_t(pipe_flag, thickness)
 
         if d_over_t >= self.cfg['DesignFactors'][specification_code][
                 'D_over_T_Trasition_Ratio']:

@@ -1,0 +1,1 @@
+- Asset integrity (#3279 A81): the API RP 1111 and ASME B31 modified-Barlow burst pressures in `asset_integrity/custom/PipeCapacity.py` choose their thin- or thick-wall form from the D/t of the wall being assessed, not the configured `Design_WT`, and refuse an assessed wall that is not finite, positive and below OD/2.

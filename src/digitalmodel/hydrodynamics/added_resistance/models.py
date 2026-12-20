@@ -99,3 +99,7 @@ class ResistanceRow:
     transfer: float | None
     reason: str
     method: str
+    # Operating point of the row. integrate_regular_table refuses rows without
+    # one, or rows from different points, in one spectral mean (#4979 PS-23).
+    speed_m_s: float | None = None
+    heading_deg: float | None = None

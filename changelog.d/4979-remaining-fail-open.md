@@ -1,0 +1,7 @@
+- Fail-open (#4979, PS-20, PS-23, PS-24, NA-20, NB-22, HL-25):
+  - `integrate_regular_table` refuses rows from more than one speed and heading; rows now carry their operating point.
+  - `ShearFlowLoader.stream_sample` refuses a short stream and a non-positive step count.
+  - `series_60_cr` checks its stated validity range (Cb 0.60-0.80, Fn 0.15-0.32).
+  - The rudder YAML adapters accept only true/false for `behind_hull`, and the yaw-moment input requires `sign_convention.positive_force_direction`.
+  - `RAOAnalysis` refuses an unknown operation and missing input files, and its empty check stubs raise.
+  - The hull line parser refuses a waterline without a height instead of placing it at the keel.
