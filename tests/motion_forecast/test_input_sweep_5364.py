@@ -22,7 +22,7 @@ CASES = {
     "synthesize_directional_forecast": (wave_forecast.synthesize_directional_forecast,
                                         dict(hs=2.5, tp=10.0, gamma=3.3, n_dir=3),
                                         [dict(hs=NAN), dict(hs=-2.5), dict(gamma=-3.3), dict(n_dir=-3),
-                                         dict(dir_halfwidth=-30.0)]),
+                                         dict(dir_halfwidth=-30.0), dict(spread_s=-10.0), dict(spread_s=NAN)]),
     "jonswap_spectrum": (wave_source.jonswap_spectrum, dict(omega=OMEGA, hs=2.5, tp=10.0),
                          [dict(hs=NAN), dict(tp=-10.0), dict(gamma=-3.3), dict(omega=-OMEGA)]),
     "bin_spectrum": (wave_source.bin_spectrum, dict(omega=OMEGA, d_omega=np.full(10, 0.2), hs=2.5, tp=10.0),
@@ -44,3 +44,22 @@ def test_bad_input_is_refused(name, bad):
     function, kwargs, _ = CASES[name]
     with pytest.raises(ValueError):
         function(**dict(kwargs, **bad))
+
+
+def test_zero_spreading_exponent_gives_uniform_weights():
+    # s = 0 is the uniform-spreading limit of cos-2s (Codex review on #5399).
+    weights = wave_forecast.directional_spread(np.array([-90.0, 0.0, 90.0]), 0.0, 0.0)
+    np.testing.assert_allclose(weights, [1.0 / 3.0] * 3)
+    forecast = wave_forecast.synthesize_directional_forecast(hs=2.5, tp=10.0, n_dir=3, spread_s=0.0)
+    assert len(forecast.components) == 32 * 3
+
+
+def test_calm_sea_gives_zero_spectrum():
+    # hs = 0 is a calm sea, not an invalid input (Codex review on #5399).
+    np.testing.assert_array_equal(wave_source.jonswap_spectrum(OMEGA, 0.0, 10.0), np.zeros_like(OMEGA))
+    np.testing.assert_array_equal(
+        wave_source.bin_spectrum(OMEGA, np.full(10, 0.2), 0.0, 10.0), np.zeros_like(OMEGA))
+    for forecast in (wave_source.synthesize_forecast(hs=0.0, tp=10.0),
+                     wave_forecast.synthesize_directional_forecast(hs=0.0, tp=10.0, n_dir=3)):
+        assert forecast.components
+        assert all(c.amplitude == 0.0 for c in forecast.components)
