@@ -1073,6 +1073,14 @@ class OrcaflexModelComponents:
             self._check_spring_table(self.tensioner_spring_properties)
 
         elif type == "support_spring":
+            # #4966: a NaN or infinite support tension was written to the
+            # link table without notice; the tensioner table refuses it.
+            support_tension = float(self.riser_model.total_support_tension)
+            if not math.isfinite(support_tension):
+                raise ValueError(
+                    "total_support_tension must be finite, got "
+                    f"{self.riser_model.total_support_tension!r}"
+                )
             self.tensioner_spring_properties.append(
                 [0, self.riser_model.total_support_tension]
             )
