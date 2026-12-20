@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from digitalmodel.common import validate as _v
 
 # Imperial -> SI helper constants (used by the *_imperial convenience layer).
 INCH_TO_METER: float = 0.0254
@@ -49,8 +50,19 @@ class SectionProperties:
     torsional_stiffness: float  # GJ [force.length^2]
 
 
+def _check_diameters(outer_diameter: float, inner_diameter: float) -> None:
+    """OD finite and > 0; ID finite, >= 0 and below OD (#5364)."""
+    _v.positive("outer_diameter", outer_diameter)
+    _v.non_negative("inner_diameter", inner_diameter)
+    if inner_diameter >= outer_diameter:
+        raise ValueError(
+            f"inner_diameter must be below outer_diameter, got {inner_diameter} >= {outer_diameter}"
+        )
+
+
 def cross_sectional_area(outer_diameter: float, inner_diameter: float) -> float:
     """Steel area of a hollow circular section: A = pi/4 (OD^2 - ID^2)."""
+    _check_diameters(outer_diameter, inner_diameter)
     return math.pi / 4.0 * (outer_diameter**2 - inner_diameter**2)
 
 
@@ -59,6 +71,7 @@ def moment_of_inertia(outer_diameter: float, inner_diameter: float) -> float:
 
     I = pi/64 (OD^4 - ID^4).
     """
+    _check_diameters(outer_diameter, inner_diameter)
     return math.pi / 64.0 * (outer_diameter**4 - inner_diameter**4)
 
 
@@ -69,6 +82,8 @@ def polar_moment_of_inertia(outer_diameter: float, inner_diameter: float) -> flo
 
 def shear_modulus(youngs_modulus: float, poisson_ratio: float) -> float:
     """Shear modulus G = E / (2 (1 + nu))."""
+    _v.positive("youngs_modulus", youngs_modulus)
+    _v.in_range("poisson_ratio", poisson_ratio, -1.0, 0.5, low_inclusive=False)
     return youngs_modulus / (2.0 * (1.0 + poisson_ratio))
 
 

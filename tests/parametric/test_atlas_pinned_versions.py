@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2] / "atlases"
 
 
 @pytest.mark.parametrize("atlas_id", ["229487678a1a", "bcc370f46b9c", "5088068026b4", "23440a4a34b0", "3a9ccd6af6ff",
-                                      "39a6b4fd6ec8", "a7739652198d", "dd1501725780"])
+                                      "39a6b4fd6ec8", "a7739652198d", "dd1501725780", "b7a99ac18d24"])
 def test_drilling_riser_operability_versions_load(atlas_id):
     atlas = Atlas.load(ROOT, "drilling_riser_operability", atlas_id)
     assert atlas.atlas_id == atlas_id
@@ -18,4 +18,4 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
-    assert atlas.atlas_id == "b7a99ac18d24"
+    assert atlas.atlas_id == "669b6421a02c"  # rebuilt for the #5364 input checks; grid unchanged

@@ -5,11 +5,11 @@
   "screen_csv_sha256": "f7c4bda36ca88ea73435c14328e888751baf0bed07df0601d4ab0bb8a2539c42",
   "calculation_fingerprints": {
     "generic_campaign.py": "5e22f159af183a21078d02793e7c4db45442ce88be99db4808cf908ded3f6f69",
-    "operability.py": "4a69480cea5d46ff69eee09f96679c6abace527c56305f7b1b62f6849e46f454",
+    "operability.py": "ceb44c4edc1778e8b5fdd467c3816f0f0bffed969a76fe168887cbd81a340a91",
     "riser_response.py": "c890d99dbd3649aacc4eaa0bc197ebc1800b548c935acd7dbfc1667da7d0bb2d",
-    "section.py": "b7b8c7436c86d1bf72a0d9b9fbf3e113a31c6ed0ebf2205b48e2f721b006178b",
-    "stackup.py": "c824d847cc4d6c68ba2c6ae4d0989550a3343b9ee334a32e897e8d14db82c60b",
-    "assembly.py": "fcac3bc86e2826d0f9e8a6cf6f842c8182a74361e7e0d6b7ddc4eec7a53ccb7c",
+    "section.py": "31ba0ff0c10c70ebe28ebe73b7b69093ed8edeb6880c5beed4aaf2803c78527b",
+    "stackup.py": "e560dd6ee66e02d6880f94db7e48eae8a887a5015620d0736f808bd2fa363be3",
+    "assembly.py": "332f86acb30f52196cef9f215e53feefab540120f058c621a6625a48bc8d2b90",
     "generic_tension.py": "0863f12ef8f6271144898cf265760a66a49a2645d381b02cae668f8ba50a98ac"
   },
   "criteria": {
