@@ -73,9 +73,37 @@ def _corrosion_standards() -> list[dict]:
     ]
 
 
+def _require_current_atlases() -> None:
+    """Refuse an atlas whose stored basis fingerprint differs from main's.
+
+    A grid passes ``prepare_entry`` on its own stored validation, so a change
+    to the engine without ``refresh --apply`` would publish old results
+    (Codex review on #5449). ``parametric.refresh.refresh_status`` compares the
+    stored fingerprint with the current spec, template, source and standard.
+    """
+    from digitalmodel.parametric import refresh
+
+    wanted = {basename for _, basename in atlas.CONFIGS}
+    seen, stale = set(), []
+    for workflow_id in refresh.parametric_workflow_ids():
+        if refresh._row(workflow_id)["basename"] not in wanted:
+            continue
+        status = refresh.refresh_status(workflow_id)
+        seen.add(refresh._row(workflow_id)["basename"])
+        if status["stale"]:
+            stale.append(f"{workflow_id} ({status['reason']})")
+    if stale or seen != wanted:
+        missing = sorted(wanted - seen)
+        raise ValueError(
+            "atlas basis is not current; run python -m digitalmodel.parametric.refresh "
+            f"--apply first: stale {stale or 'none'}, without a workflow row {missing or 'none'}"
+        )
+
+
 def _payload(repo_id: str) -> tuple[dict[str, bytes], list[dict]]:
     """Data files and cited standards of one dataset, from main's sources."""
     if repo_id == ATLAS_REPO:
+        _require_current_atlases()
         root = REPO / "atlases"
         entries = [atlas.prepare_entry(root, name, base) for name, base in atlas.CONFIGS]
         standards = [
@@ -95,7 +123,6 @@ def _payload(repo_id: str) -> tuple[dict[str, bytes], list[dict]]:
 def expected_files(repo_id: str, commit: str, date: str) -> dict[str, bytes]:
     """The complete folder content for a build at ``commit`` on ``date``."""
     files, standards = _payload(repo_id)
-    digests = {name: _sha(data) for name, data in sorted(files.items())}
     lines = [
         "",
         "## Build",
@@ -111,6 +138,9 @@ def expected_files(repo_id: str, commit: str, date: str) -> dict[str, bytes]:
         "",
     ]
     files["README.md"] = files["README.md"].rstrip(b"\n") + b"\n" + "\n".join(lines).encode()
+    # Digests of the files as uploaded, after the card's build section is added
+    # (Codex review on #5449: the README digest was taken before).
+    digests = {name: _sha(data) for name, data in sorted(files.items())}
     record = {
         "dataset": repo_id,
         "commit": commit,

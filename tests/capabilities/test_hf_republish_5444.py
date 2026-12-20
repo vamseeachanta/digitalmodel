@@ -110,3 +110,33 @@ def test_published_reports_a_difference(tmp_path):
 def test_published_revision_matches_main():
     status = rp.published()
     assert not any(s.startswith("differs") for s in status.values()), status
+
+
+@pytest.mark.parametrize("repo_id", rp.DATASETS)
+def test_build_record_digests_are_the_folder_files(repo_id):
+    # Codex review on #5449: the README digest must be that of the uploaded card.
+    import hashlib
+
+    folder = rp._folder(repo_id)
+    record = json.loads((folder / rp.RECORD).read_text(encoding="utf-8"))
+    for name, digest in record["files"].items():
+        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest, name
+    assert set(record["files"]) == {
+        p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()
+    } - {rp.RECORD}
+
+
+def test_stale_atlas_is_refused(monkeypatch):
+    from digitalmodel.parametric import refresh
+
+    real = refresh.refresh_status
+
+    def stale(workflow_id, *args, **kwargs):
+        status = real(workflow_id, *args, **kwargs)
+        if status.get("basename") == "mooring_fatigue":
+            status = {**status, "stale": True, "reason": "basis changed since build"}
+        return status
+
+    monkeypatch.setattr(refresh, "refresh_status", stale)
+    with pytest.raises(ValueError, match="atlas basis is not current"):
+        rp.expected_files(rp.ATLAS_REPO, "0" * 40, "2026-12-20")

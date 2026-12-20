@@ -3,7 +3,7 @@
   "dataset": "aceengineer/digitalmodel-corrosion",
   "date": "2026-12-20",
   "files": {
-    "README.md": "ce1e8c569c27466a2af052c6f58bf745f7ffaae9932c1514765b6f76947e984e",
+    "README.md": "bcbf76587d48328a89de701d762d8c9a6e9003bc8f0b1a0c67dca2ace52efc45",
     "cathodic_protection/train.jsonl": "8813c1c9158038c0d38072e165f730ad0e183df5747eb48d2a81e65796003512",
     "galvanic_compatibility/train.jsonl": "cc2579672084cb2a6025acca2491131373584a825770f52a73f5c82d752baa18",
     "manifest.json": "3bb616829f81bd933064ad9ccac318dde9328ae97b3ed9e01ac76ced7a13a58f",
