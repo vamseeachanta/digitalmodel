@@ -20,7 +20,9 @@ collection, cannot be deselected and is reported on its own, marker or not.
 
 Limits: reaches through ``src`` helpers are not traced, so tests that reach the
 solver only through a ``src`` helper are marked by hand; a fixture is matched
-to a test by parameter name and a helper by name.
+to a test by parameter name and a helper by name.  ``scripts/ci/orcfxapi_reach_audit.py``
+finds the ``src``-helper reaches at run time with a recording stand-in for
+OrcFxAPI (#5278).
 """
 
 from __future__ import annotations

@@ -13,6 +13,32 @@
         }
       ],
       "condition": "intact",
+      "inputs_not_used": [
+        {
+          "input": "design.water_depth",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        },
+        {
+          "input": "design.fairlead_depth",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        },
+        {
+          "input": "design.target_pretension",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        },
+        {
+          "input": "design.segments[0].length",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        },
+        {
+          "input": "design.segments[1].length",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        },
+        {
+          "input": "design.segments[2].length",
+          "reason": "not used by the MBL check, which compares max_tension_kn with each segment material's MBL"
+        }
+      ],
       "results": {
         "160mm_polyester": {
           "passes": true,
@@ -28,7 +54,7 @@
       "safety_factor": 1.67
     }
   },
-  "result_hash": "5dfc1eb6db6f8311ee1aadc91a00449c7dde3c4ec9835d40a1d3c538f115d8ac",
+  "result_hash": "49e9f8cef9e3e3ff3544ac41d86c27046f01c9b5e1eb2758ed37b52a3cfb85fb",
   "standard_revisions": [
     {
       "code_id": "ABS-POSITION-MOORING",

@@ -242,24 +242,28 @@ class LateralBuckling:
         )
         x_values = [item[0] - item[1] for item in zipped_array]
         f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        length_start_0 = round(float(f(0)), 3)
+        # The range checks below use the full interpolated length; the rounded value
+        # (to 1 mm) is what the result reports (#5414).
+        length_start_full = float(f(0))
+        length_start_0 = round(length_start_full, 3)
         zipped_array = list(
             zip(longitudinal_stress_cold_end, longitudinal_stress_mid_zone)
         )
         x_values = [item[0] - item[1] for item in zipped_array]
         f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        length_end_0 = round(float(f(0)), 3)
+        length_end_full = float(f(0))
+        length_end_0 = round(length_end_full, 3)
 
         reference_length = (
             friction["axial"] * length_array[-1]
             + get_tension(cfg, "start")
             - get_tension(cfg, "end")
         ) / (2 * friction["axial"])
-        if length_start_0 > length_array[-1] or length_start_0 < length_array[0]:
+        if length_start_full > length_array[-1] or length_start_full < length_array[0]:
             length_start = reference_length
         else:
             length_start = length_start_0
-        if length_end_0 < length_array[0] or length_end_0 > length_array[-1]:
+        if length_end_full < length_array[0] or length_end_full > length_array[-1]:
             length_end = length_start
         else:
             length_end = length_end_0

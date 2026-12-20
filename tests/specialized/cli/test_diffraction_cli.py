@@ -170,10 +170,14 @@ class TestConvertOrcaWaveCommand:
 class TestCompareCommand:
     """Tests for the 'compare' command"""
 
+    # The OrcaWave converter is replaced too: the real one opens the .sim with
+    # OrcFxAPI.Model, which on a licensed host takes a licence seat (#5278).
+    @patch('digitalmodel.hydrodynamics.diffraction.cli.OrcaWaveConverter')
     @patch('digitalmodel.hydrodynamics.diffraction.cli.OrcaFlexExporter')
     @patch('digitalmodel.hydrodynamics.diffraction.cli.AQWAConverter')
     @patch('digitalmodel.hydrodynamics.diffraction.cli.compare_diffraction_results')
-    def test_basic_comparison(self, mock_compare, mock_converter, mock_exporter, cli_runner, tmp_path):
+    def test_basic_comparison(self, mock_compare, mock_converter, mock_exporter,
+                              mock_orcawave, cli_runner, tmp_path):
         """Test comparison of AQWA and OrcaWave results"""
         # Mock converter
         mock_converter_instance = MagicMock()
@@ -212,6 +216,7 @@ class TestCompareCommand:
 
         # Command may not be fully implemented or may error with mocked data
         assert result.exit_code in [0, 1, 2]
+        mock_orcawave.assert_called_once_with(orcawave_file, 'FPSO_C')
 
 
 class TestBatchProcessCommand:

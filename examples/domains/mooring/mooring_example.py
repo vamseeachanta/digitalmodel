@@ -51,7 +51,7 @@ def example_chain_database():
 
     print(f"\nFound {len(chains)} suitable R4S chains:")
     for chain in chains[:3]:  # Show first 3
-        print(f"  {chain['diameter']}mm: MBL={chain['minimum_breaking_load']}kN, "
+        print(f"  {chain['diameter']}mm: MBL={chain['minimum_breaking_load']:.1f}kN, "
               f"Mass={chain['mass_per_meter']}kg/m")
 
     # Compare grades
@@ -60,15 +60,15 @@ def example_chain_database():
 
     for grade, chain in comparison.items():
         print(f"  {grade}: {chain['diameter']}mm, "
-              f"MBL={chain['minimum_breaking_load']}kN, "
+              f"MBL={chain['minimum_breaking_load']:.1f}kN, "
               f"Mass={chain['mass_per_meter']}kg/m")
 
     # Get specific chain
     print("\nGetting R4S 127mm chain:")
     chain = client.get_chain(grade='R4S', diameter=127)
 
-    print(f"  Proof load: {chain['proof_load']} kN")
-    print(f"  MBL: {chain['minimum_breaking_load']} kN")
+    print(f"  Proof load: {chain['proof_load']:.1f} kN")
+    print(f"  MBL: {chain['minimum_breaking_load']:.1f} kN")
     print(f"  Mass: {chain['mass_per_meter']} kg/m")
     print(f"  Submerged: {chain['submerged_mass_per_meter']} kg/m")
     print(f"  EA: {chain['axial_stiffness_ea']} kN")
@@ -97,7 +97,7 @@ def example_synthetic_rope():
 
     print(f"\nFound {len(ropes)} suitable polyester ropes:")
     for rope in ropes[:3]:
-        print(f"  {rope['diameter']}mm: MBL={rope['minimum_breaking_load']}kN, "
+        print(f"  {rope['diameter']}mm: MBL={rope['minimum_breaking_load']:.1f}kN, "
               f"Mass={rope['mass_per_meter']}kg/m, "
               f"Elongation@50%={rope['elongation_at_50_mbl']}%")
 
@@ -107,7 +107,7 @@ def example_synthetic_rope():
 
     for fiber, rope in comparison.items():
         print(f"  {fiber.capitalize()}: {rope['diameter']}mm, "
-              f"MBL={rope['minimum_breaking_load']}kN, "
+              f"MBL={rope['minimum_breaking_load']:.1f}kN, "
               f"Floats={rope['floats']}, "
               f"Service life={rope['service_life']}yr")
 
@@ -211,12 +211,12 @@ def example_catenary_mooring_design():
         if segment['type'] == 'chain':
             print(f"  {i+1}. {segment['name']}: {segment['length']:.1f}m")
             print(f"     Chain {component['grade']} {component['diameter']}mm, "
-                  f"MBL={component['minimum_breaking_load']}kN")
+                  f"MBL={component['minimum_breaking_load']:.1f}kN")
 
         elif segment['type'] == 'wire_rope':
             print(f"  {i+1}. {segment['name']}: {segment['length']:.1f}m")
             print(f"     Wire rope {component['construction']} {component['diameter']}mm, "
-                  f"MBL={component['minimum_breaking_load']}kN")
+                  f"MBL={component['minimum_breaking_load']:.1f}kN")
 
     print(f"\nAnchor:")
     anchor = line['anchor']
@@ -277,7 +277,7 @@ def example_taut_leg_mooring_design():
         if segment['type'] == 'synthetic_rope':
             print(f"  {i+1}. {segment['name']}: {segment['length']:.1f}m")
             print(f"     {component['fiber_type'].capitalize()} rope {component['diameter']}mm, "
-                  f"MBL={component['minimum_breaking_load']}kN")
+                  f"MBL={component['minimum_breaking_load']:.1f}kN")
             print(f"     Elongation@50%: {component['elongation_at_50_mbl']}%")
             print(f"     Floats: {component['floats']}")
 

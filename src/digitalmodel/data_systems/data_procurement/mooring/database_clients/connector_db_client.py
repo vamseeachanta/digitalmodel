@@ -32,6 +32,7 @@ from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -224,9 +225,9 @@ class ConnectorDatabaseClient(BaseAPIClient):
             'size': f"{pin_diameter}mm",
 
             # Capacity
-            'working_load_limit': round(wll, 1),  # kN
-            'proof_load': round(proof_load, 1),   # kN
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'working_load_limit': float(wll),  # kN, full value: compared with the required WLL (#5414)
+            'proof_load': float(proof_load),   # kN
+            'minimum_breaking_load': float(mbl),  # kN
 
             # Dimensions
             **dimensions,
@@ -332,7 +333,7 @@ class ConnectorDatabaseClient(BaseAPIClient):
         suitable_connectors = []
         for connector in candidates:
             # Check if connector meets WLL requirement
-            if connector['working_load_limit'] >= required_wll_with_margin:
+            if within_limit(required_wll_with_margin, connector['working_load_limit']):
                 suitable_connectors.append(connector.copy())
 
         # Sort by pin diameter (smallest first for optimization)
@@ -368,7 +369,7 @@ class ConnectorDatabaseClient(BaseAPIClient):
         suitable = []
 
         for connector in self.connector_database:
-            if connector['working_load_limit'] >= required_wll:
+            if within_limit(required_wll, connector['working_load_limit']):
                 suitable.append(connector.copy())
 
         # Sort by size (smallest first)

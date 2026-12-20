@@ -36,6 +36,7 @@ import json
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -187,8 +188,8 @@ class ChainDatabaseClient(BaseAPIClient):
             'stud_type': stud_type,
 
             # Mechanical properties
-            'proof_load': round(proof_load, 1),  # kN
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'proof_load': float(proof_load),  # kN, full value (round for display only, #5414)
+            'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL
             'elongation_at_break': 15.0,  # % minimum per standards
 
             # Physical properties
@@ -331,7 +332,7 @@ class ChainDatabaseClient(BaseAPIClient):
         # Filter chains by MBL requirement
         suitable_chains = []
         for chain in candidates:
-            if chain['minimum_breaking_load'] >= required_mbl:
+            if within_limit(required_mbl, chain['minimum_breaking_load']):
                 suitable_chains.append(chain.copy())
 
         # Sort by diameter (smallest first for optimization)

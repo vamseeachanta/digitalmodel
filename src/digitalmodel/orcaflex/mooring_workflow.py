@@ -23,7 +23,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from digitalmodel.orcaflex.mooring_design import MooringLineDesign
+from digitalmodel.orcaflex.mooring_design import MooringLineDesign, MooringLineSegment
 
 
 class MooringMBLWorkflow:
@@ -37,7 +37,14 @@ class MooringMBLWorkflow:
                 "'design' and 'max_tension_kn' keys"
             )
 
-        design = MooringLineDesign(**mbl_cfg.get("design", {}))
+        _refuse_unknown("mooring_mbl_design", mbl_cfg, _BLOCK_KEYS)
+        design_cfg = mbl_cfg.get("design", {})
+        _refuse_unknown("mooring_mbl_design.design", design_cfg,
+                        set(MooringLineDesign.model_fields))
+        for i, segment in enumerate(design_cfg.get("segments", [])):
+            _refuse_unknown(f"mooring_mbl_design.design.segments[{i}]", segment,
+                            set(MooringLineSegment.model_fields))
+        design = MooringLineDesign(**design_cfg)
         out = design.check_mbl_with_safety_factor(
             float(mbl_cfg["max_tension_kn"]),
             condition=mbl_cfg.get("condition", "intact"),
@@ -47,9 +54,40 @@ class MooringMBLWorkflow:
         # Serialise Citation sidecars to plain dicts -> JSON-clean in_memory payload.
         out = dict(out)
         out["citations"] = [_citation_to_dict(c) for c in out.get("citations", [])]
+        out["inputs_not_used"] = _inputs_not_used(design_cfg)
 
         cfg[cfg["basename"]] = out
         return cfg
+
+
+_BLOCK_KEYS = {"condition", "max_tension_kn", "repo_root", "design"}
+# The MBL check compares max_tension_kn with each segment material's MBL. Line
+# geometry, pretension and the offset limit take no part in it (#5415).
+_GEOMETRY_NOT_USED = ("water_depth", "fairlead_depth", "target_pretension", "max_offset_pct")
+_NOT_USED_REASON = (
+    "not used by the MBL check, which compares max_tension_kn with each "
+    "segment material's MBL"
+)
+
+
+def _refuse_unknown(where: str, block: Any, allowed: set[str]) -> None:
+    """Refuse a misspelled or unknown key instead of ignoring it (#5415)."""
+    if not isinstance(block, dict):
+        return
+    unknown = sorted(set(block) - allowed)
+    if unknown:
+        raise ValueError(f"{where}: unknown key(s) {unknown}; allowed: {sorted(allowed)}")
+
+
+def _inputs_not_used(design_cfg: dict[str, Any]) -> list[dict[str, str]]:
+    """Name each supplied design input that the MBL check does not read."""
+    names = [name for name in _GEOMETRY_NOT_USED if name in design_cfg]
+    names += [
+        f"segments[{i}].length"
+        for i, segment in enumerate(design_cfg.get("segments", []))
+        if isinstance(segment, dict) and "length" in segment
+    ]
+    return [{"input": f"design.{name}", "reason": _NOT_USED_REASON} for name in names]
 
 
 def _digitalmodel_repo_root() -> Path:

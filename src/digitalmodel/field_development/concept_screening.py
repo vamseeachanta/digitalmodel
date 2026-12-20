@@ -50,6 +50,8 @@ from typing import Any, Optional, cast
 
 import yaml
 
+from digitalmodel.common.limits import display_round
+
 from .capex_estimator import estimate_capex
 from .concept_selection import (
     HostType,
@@ -397,7 +399,8 @@ def screen_concepts(
             capex_line_items_usd_bn=items,
             capex_source=cast(str, source),
         )
-        suit[host] = round(_suitability(host, spec), 2)
+        # Full score for the gate and the blend; rounding is for the report only (#5414).
+        suit[host] = float(_suitability(host, spec))
 
     # Normalise each axis across the candidate set (lower is better -> higher norm).
     def _span(attr: str) -> tuple[float, float]:
@@ -428,7 +431,7 @@ def screen_concepts(
         results.append(
             ConceptScreenResult(
                 host_type=host,
-                suitability=suit[host],
+                suitability=display_round(suit[host], 2, 0.0),
                 gated=gated,
                 axes=a,
                 weighted_axis_score=round(weighted, 2),

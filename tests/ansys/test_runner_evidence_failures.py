@@ -99,4 +99,4 @@ def test_log_error_scan_streams_across_chunk_boundary(tmp_path, monkeypatch):
     log = tmp_path / "model.out"
     log.write_text("x" * 65530 + "*** ERROR ***" + "x" * 70000)
     monkeypatch.setattr(Path, "read_text", lambda *a, **k: pytest.fail("unbounded read"))
-    assert "*** ERROR ***" in ANSYSRunner()._detect_error(0, log)
+    assert "*** ERROR ***" in ANSYSRunner()._detect_error(0, log)[1]
