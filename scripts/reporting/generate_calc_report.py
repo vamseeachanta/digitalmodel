@@ -667,7 +667,7 @@ document.addEventListener("DOMContentLoaded", function() {{
 
 def generate_report(yaml_path, fmt="html", output_path=None):
     """Generate a report from a YAML file."""
-    with open(yaml_path) as f:
+    with open(yaml_path, encoding="utf-8") as f:
         data = yaml.safe_load(f)
 
     data = load_and_validate(data, source_path=yaml_path)
@@ -679,11 +679,11 @@ def generate_report(yaml_path, fmt="html", output_path=None):
         output_path = str(Path(yaml_path).parent / (stem + ext))
 
     if fmt == "md":
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(md)
     else:
         html = render_html(data, md)
-        with open(output_path, "w") as f:
+        with open(output_path, "w", encoding="utf-8") as f:
             f.write(html)
 
     return output_path

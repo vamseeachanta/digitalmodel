@@ -632,7 +632,7 @@ class TestExemplarE2E:
         out = str(tmp_path / "spectral.html")
         generate_report(EXAMPLE_SPECTRAL, fmt="html", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         # v1 sections still present
         assert "Spectral Fatigue" in content
         assert "CALC-007" in content
@@ -650,7 +650,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "spectral.html")
         generate_report(EXAMPLE_SPECTRAL, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "wave-induced spectral loading" in content
         assert "S-N curve verification" in content
         assert "Time-domain rainflow" in content  # exclusion
@@ -660,7 +660,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "spectral.html")
         generate_report(EXAMPLE_SPECTRAL, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "DNV-RP-C203 (2021)" in content
         # string codes render as <ul> not <table>
         assert "Design Basis" in content
@@ -675,7 +675,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "spectral.html")
         generate_report(EXAMPLE_SPECTRAL, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Independent Reviewer" not in content
         assert "<strong>Checker:</strong>" not in content
         assert "<strong>Status:</strong> verified" not in content
@@ -687,7 +687,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "spectral.html")
         generate_report(EXAMPLE_SPECTRAL, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "25-year design life" in content
         assert "DNV-RP-C203 (2021) Section 5" in content
 
@@ -697,7 +697,7 @@ class TestExemplarE2E:
         out = str(tmp_path / "geo.html")
         generate_report(EXAMPLE_GEO, fmt="html", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Pile Axial Capacity" in content
         assert "Scope" in content
         assert "Calculations" in content
@@ -708,7 +708,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "geo.html")
         generate_report(EXAMPLE_GEO, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Step 1" in content
         assert "Alpha factor" in content
         assert "API RP 2GEO Sec 7.3" in content  # code_clause
@@ -718,7 +718,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "geo.html")
         generate_report(EXAMPLE_GEO, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Su/sigma_v" in content  # detail text
         assert "4470.56" in content  # intermediate value in detail
 
@@ -727,7 +727,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "geo.html")
         generate_report(EXAMPLE_GEO, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Skin friction governs" in content
         assert "91.3%" in content
 
@@ -737,7 +737,7 @@ class TestExemplarE2E:
         out = str(tmp_path / "mc.html")
         generate_report(EXAMPLE_MC, fmt="html", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Monte Carlo" in content
         assert "Scope" in content
         assert "Sensitivity" in content
@@ -748,7 +748,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "mc.html")
         generate_report(EXAMPLE_MC, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Recovery Factor" in content
         assert "Drainage Area" in content
         assert "Porosity" in content
@@ -759,7 +759,7 @@ class TestExemplarE2E:
         from generate_calc_report import generate_report
         out = str(tmp_path / "mc.html")
         generate_report(EXAMPLE_MC, fmt="html", output_path=out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Recommendations" in content
         assert "appraisal well" in content
         assert "core flood" in content

@@ -30,13 +30,13 @@ EXAMPLE_SCR = os.path.join(
 
 @pytest.fixture
 def girth_weld_data():
-    with open(EXAMPLE_GIRTH) as f:
+    with open(EXAMPLE_GIRTH, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
 @pytest.fixture
 def scr_data():
-    with open(EXAMPLE_SCR) as f:
+    with open(EXAMPLE_SCR, encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 

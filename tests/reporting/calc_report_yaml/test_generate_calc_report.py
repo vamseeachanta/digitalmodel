@@ -313,7 +313,7 @@ class TestEndToEnd:
         out = str(tmp_path / "report.html")
         generate_report(EXAMPLE_GIRTH, fmt="html", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Pipeline Girth Weld" in content
         assert len(content) > 1000
 
@@ -322,7 +322,7 @@ class TestEndToEnd:
         out = str(tmp_path / "report.html")
         generate_report(EXAMPLE_SCR, fmt="html", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "Steel Catenary Riser" in content
 
     def test_markdown_output(self, tmp_path):
@@ -330,7 +330,7 @@ class TestEndToEnd:
         out = str(tmp_path / "report.md")
         generate_report(EXAMPLE_GIRTH, fmt="md", output_path=out)
         assert os.path.exists(out)
-        content = open(out).read()
+        content = open(out, encoding="utf-8").read()
         assert "$$" in content
 
     def test_default_output_path(self, tmp_path):
