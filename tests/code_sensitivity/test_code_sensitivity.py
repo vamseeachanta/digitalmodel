@@ -84,6 +84,24 @@ def test_sn_fatigue_matches_the_study():
     assert any(c["code"] == "BS 7608 class TJ" for c in res["not_comparable"])
 
 
+def test_an_unconfirmed_curve_is_an_unavailable_row_and_the_others_still_run():
+    res = code_sensitivity("sn_fatigue", {"stress_range_mpa": 50.0, "thickness_mm": 16.0, "api_class": "E"},
+                           "DNV-RP-C203")
+    api = row(res, "API RP 2A-WSD")
+    assert not api["available"] and "not confirmed" in api["reason"] and api["value"] is None
+    assert row(res, "BS 7608")["ratio_to_chosen"] is not None
+
+
+def test_a_utilisation_at_one_within_rounding_passes_as_in_the_analyser():
+    from digitalmodel.common.limits import within_limit
+
+    res = code_sensitivity("pressure_containment", {**PIPE, "internal_pressure_mpa": 10.0}, "API RP 1111")
+    pressure = 10.0 / row(res, "API RP 1111")["value"]  # utilisation 1 up to rounding
+    at_limit = code_sensitivity("pressure_containment", {**PIPE, "internal_pressure_mpa": pressure}, "API RP 1111")
+    value = row(at_limit, "API RP 1111")["value"]
+    assert row(at_limit, "API RP 1111")["verdict"] is within_limit(value, 1.0) is True
+
+
 def test_sn_fatigue_gives_a_verdict_only_against_design_cycles():
     res = code_sensitivity("sn_fatigue", {"stress_range_mpa": 50.0, "thickness_mm": 16.0, "design_cycles": 2e7},
                            "API RP 2A-WSD")
@@ -104,8 +122,13 @@ def test_mooring_strength_matches_the_study():
     assert not e2021["available"] and "characteristic_capacity_kn" in e2021["reason"]
     given = code_sensitivity("mooring_strength", {**case, "characteristic_capacity_kn": 0.95 * 6000.0},
                              "DNV-OS-E301 (2021)")
-    # Study row 16: 4184 kN at 0.95 MBS.
-    assert row(given, "DNV-OS-E301 (2021)")["steps"]["required breaking strength"]["value"] / 0.95 == pytest.approx(4184, abs=1)
+    # Study row 16: 4184 kN at 0.95 MBS. With a capacity given, the E301 rows state a characteristic capacity.
+    e2021 = row(given, "DNV-OS-E301 (2021)")["steps"]
+    assert "required breaking strength" not in e2021
+    assert e2021["required characteristic capacity"]["value"] / 0.95 == pytest.approx(4184, abs=1)
+    e2010 = row(given, "DNV-OS-E301 (2010)")["steps"]
+    assert e2010["required characteristic capacity"]["value"] / 0.95 == pytest.approx(4105.26, abs=0.01)
+    assert row(given, "API RP 2SK (2005)")["steps"]["required breaking strength"]["value"] == pytest.approx(5000.0)
 
 
 def test_cathodic_protection_matches_the_study_and_states_the_iso_scope():

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping
 
+from digitalmodel.common.limits import within_limit
+
 from .core import (DEFAULT_VALUE, LOAD_FACTOR, MATERIAL_FACTOR, RESISTANCE, RESULT, CodeRun, NotAvailable, Step)
 
 MPA = 1e6
@@ -82,7 +84,7 @@ def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
         result = _wall_analysis(code_name, inputs, internal=True)
         check = CONTAINMENT_CHECK.get(code_name, "burst")
         utilisation = result.checks[check]
-        return CodeRun(utilisation, utilisation <= 1.0, _wall_steps(result.details[check]),
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details[check]),
                        f"{result.code_reference}, {check} check", _unevaluated(result))
     return run
 
@@ -93,7 +95,7 @@ def wall_collapse(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
         if "collapse" not in result.checks:
             raise NotAvailable(f"the {code_name} strategy has no collapse check")
         utilisation = result.checks["collapse"]
-        return CodeRun(utilisation, utilisation <= 1.0, _wall_steps(result.details["collapse"]),
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details["collapse"]),
                        f"{result.code_reference}, collapse check", _unevaluated(result))
     return run
 
@@ -106,14 +108,17 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
         import numpy as np
 
         from digitalmodel.fatigue.damage import thickness_correction
-        from digitalmodel.fatigue.sn_library import get_library_curve
+        from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_library_curve
 
         curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
         try:
             curve = get_library_curve(curve_id)
+            curve.require_confirmed()
         except KeyError as exc:
             raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
-        curve.require_confirmed()
+        except UnconfirmedSNCurveError as exc:
+            # The library refuses curves whose constants no held source confirms; the other codes still run.
+            raise NotAvailable(f"{curve_id} is not confirmed by a held source: {exc}") from exc
         stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
                                             curve.thickness_ref, curve.thickness_exponent)[0])
         cycles = float(curve.cycles(stress))
@@ -132,9 +137,14 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
 
 # ---------------------------------------------------------------- mooring line strength
 
-def _strength_steps(screen, mbs_kn: float) -> dict[str, Step]:
+def _strength_steps(screen, inputs: Mapping[str, Any], on_capacity: bool) -> dict[str, Step]:
+    """Name the returned requirement on its own basis: a breaking strength, or a characteristic capacity."""
+    if on_capacity:
+        capacity = inputs["characteristic_capacity_kn"]
+        return {"required characteristic capacity": Step(screen.required_capacity_kn, RESULT, "kN"),
+                "required over characteristic capacity": Step(screen.required_capacity_kn / capacity, RESULT)}
     return {"required breaking strength": Step(screen.required_capacity_kn, RESULT, "kN"),
-            "required over minimum breaking strength": Step(screen.required_capacity_kn / mbs_kn, RESULT)}
+            "required over minimum breaking strength": Step(screen.required_capacity_kn / inputs["mbs_kn"], RESULT)}
 
 
 def mooring_api_2sk(inputs: Mapping[str, Any]) -> CodeRun:
@@ -144,7 +154,7 @@ def mooring_api_2sk(inputs: Mapping[str, Any]) -> CodeRun:
     screen = api_2sk_strength(max_tension_kn=inputs["mean_tension_kn"] + inputs["dynamic_tension_kn"],
                               mbs_kn=inputs["mbs_kn"], condition=ConditionType(inputs["condition"]),
                               analysis=inputs["analysis"])
-    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs, False), screen.basis)
 
 
 def _e301_condition(inputs: Mapping[str, Any]) -> str:
@@ -163,7 +173,7 @@ def mooring_e301_2010(inputs: Mapping[str, Any]) -> CodeRun:
         consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs),
         analysis=inputs["analysis"], mbs_kn=None if capacity is not None else inputs["mbs_kn"],
         characteristic_capacity_kn=capacity)
-    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs, capacity is not None), screen.basis)
 
 
 def mooring_e301_2021(inputs: Mapping[str, Any]) -> CodeRun:
@@ -178,7 +188,7 @@ def mooring_e301_2021(inputs: Mapping[str, Any]) -> CodeRun:
     screen = dnv_e301_strength(pretension_kn=inputs["mean_tension_kn"],
                                environmental_tension_kn=inputs["dynamic_tension_kn"], capacity_kn=capacity,
                                consequence_class=inputs["consequence_class"], limit_state=_e301_condition(inputs))
-    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs["mbs_kn"]), screen.basis)
+    return CodeRun(screen.utilization, screen.passes, _strength_steps(screen, inputs, capacity is not None), screen.basis)
 
 
 # ---------------------------------------------------------------- cathodic protection
