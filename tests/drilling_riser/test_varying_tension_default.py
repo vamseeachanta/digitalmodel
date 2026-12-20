@@ -66,7 +66,7 @@ def _hermite_fe_lower_angle(length, offset, top, bottom, ei, load, n_end=240, n_
     3-point Gauss quadrature, exact for the quintic integrand. The mesh is
     graded towards both ends, where the bending layers are.
     """
-    layer = 60.0 * math.sqrt(ei / bottom)
+    layer = min(60.0 * math.sqrt(ei / bottom), length / 4.0)
     ends = np.geomspace(0.05, layer, n_end)
     nodes = np.unique(np.concatenate([[0.0], ends, np.linspace(layer, length - layer, n_mid),
                                       length - ends[::-1], [length]]))
@@ -161,6 +161,30 @@ def test_fleet_envelope_and_drift_off_pass_the_bottom_tension(west_africa):
     out = west_africa["tools"].operating_envelope(west_africa["inputs"])
     assert out["flexjoint_utilisation"] == pytest.approx(7.0508 / 2.0, rel=1e-4)
     assert out["comparator_error"] < 1e-3
+
+
+def test_thick_end_layer_case_matches_the_finite_element_beam(west_africa):
+    """449.9 m, bare joints, Gulf of America 10-yr: the fleet case where the string
+    formula with a first-order end layer differs most from the tool (about 6.8 %).
+    The finite-element beam agrees with the tool; the comparator is the weak side."""
+    tools = west_africa["tools"]
+    sys.path.insert(0, str(ROOT / "scripts/riser_capability"))
+    try:
+        run = importlib.import_module("fleet_brute_force.run")
+        matrix = importlib.import_module("fleet_brute_force.matrix")
+    finally:
+        sys.path.remove(str(ROOT / "scripts/riser_capability"))
+    case = next(c for c in matrix.build_cases()
+                if c["case_id"] == "R317-MDR-449.9m-goa_10yr-mud1200-foam0-uniform")
+    out = tools.static_response(run.tool_inputs(case))
+    b, c = tools.drilling_basis(run.tool_inputs(case)), tools.constants()
+    depth = case["water_depth_m"]
+    offset = 0.01 * run.tool_inputs(case)["offset_pct"] * depth
+    load = 0.5 * c["seawater_density_kg_m3"] * c["drag_coefficient"] * b["foam_od"] * b["speed"] ** 2
+    fe = _hermite_fe_lower_angle(depth, offset, b["top_kn"] * 1000, b["bottom_kn"] * 1000,
+                                 b["tube"]["ei_nm2"], load)
+    assert math.radians(out["lower_angle_deg"]) == pytest.approx(fe, rel=1e-4)
+    assert out["comparator_error"] > 0.05
 
 
 def test_results_above_ten_degrees_carry_the_small_angle_flag():
