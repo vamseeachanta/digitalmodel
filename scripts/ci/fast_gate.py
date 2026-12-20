@@ -99,7 +99,12 @@ NAMED_MAX = 5  # a file name more test files share is too common to select by
 # rebuild makes the atlas stale, and these tests fail on it.
 ATLAS_REGISTRY = "docs/registry/workflows.yaml"
 ATLAS_REFRESH = "src/digitalmodel/parametric/refresh.py"
-ATLAS_TESTS = ("tests/parametric/test_atlas_coverage.py", "tests/workflows/test_durable_workflows.py")
+# test_atlas_provenance_entries.py: a new atlas needs its provenance entry (#5385).
+ATLAS_TESTS = (
+    "tests/parametric/test_atlas_coverage.py",
+    "tests/parametric/test_atlas_provenance_entries.py",
+    "tests/workflows/test_durable_workflows.py",
+)
 
 
 def load_owners(text: str) -> dict:
