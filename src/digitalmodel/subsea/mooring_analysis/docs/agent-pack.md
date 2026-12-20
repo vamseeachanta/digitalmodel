@@ -531,8 +531,8 @@ The following location ledger includes every mapped entry for the three families
 | `SingleToModularConverter._write_parameters_file`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L262-L277] |
 | `_resolve_mooring`; mapped independent | [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L342-L472] |
 | `_resolve_riser`; mapped independent | [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L475-L653] |
-| `LibraryGenerator.generate_component`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L241-L290] |
-| `LibraryGenerator.write_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L386-L408] |
+| `LibraryGenerator.generate_component`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L248-L297] |
+| `LibraryGenerator.write_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L393-L415] |
 | `object_counts`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L120-L138] |
 | `geometry`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L190-L215] |
 | `OrcaFlexModelGenerator.generate_from_template`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_generator/__init__.py:L206-L266] |
