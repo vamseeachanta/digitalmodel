@@ -13,41 +13,41 @@ import json
 
 
 def create_comparison_data():
-    """Create comprehensive comparison data from all coating quality tests."""
+    """Run the coating breakdown cases on the DNV-RP-F103 (2010) solver (#4276).
 
-    # Data from all 4 coating quality tests
-    # Excellent: Test 1.1, Good: Baseline, Average: Test 1.3, Poor: Test 1.2
-
-    coating_data = {
-        'coating_quality': ['Excellent', 'Good', 'Average', 'Poor'],
-
-        # Current demand (A)
-        'initial_current_A': [1214.06, 1250.0, 3737.30, 6245.67],
-        'mean_current_A': [872.08, 1869.30, 2866.67, 4612.96],
-        'final_current_A': [530.10, 2488.0, 1995.30, 2980.25],
-
-        # Anode requirements
-        'anode_count': [356, 762, 1168, 1880],
-        'total_mass_kg': [142400, 276883, 424688, 683396],
-
-        # Coating parameters
-        'initial_breakdown_pct': [0.3, 0.5, 1.0, 1.5],
-        'yearly_breakdown_pct': [0.1, 0.2, 0.4, 0.6],
-        'resistance_ohm_m2': [10.0, 1.0, 0.5, 0.1],
-
-        # Attenuation length (m)
-        'attenuation_length_m': [172.0, 131.26, 85.69, 65.55],
-
-        # Cost multipliers (relative to good coating baseline)
-        'cost_multiplier': [0.514, 1.0, 1.534, 2.468],
-
-        # Percentage change vs baseline
-        'current_change_pct': [-53.3, 0.0, 53.4, 146.8],
-        'anode_change_pct': [-53.3, 0.0, 53.3, 146.7],
-        'mass_change_pct': [-48.6, 0.0, 53.4, 146.8],
-    }
-
-    return pd.DataFrame(coating_data)
+    Excellent, average and poor are config/input/cp_*_coating.yaml; good is the same input
+    with a = 0.005, b = 0.002. No coating resistance is given: none is sourced. Every number
+    in the dashboard, the CSV and the report comes from this run; the cost multiplier is the
+    anode mass ratio, not a cost.
+    """
+    import copy
+    import yaml
+    from digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection import (
+        CathodicProtection)
+    load = lambda n: yaml.safe_load(Path(f"config/input/cp_{n}_coating.yaml").read_text(encoding="utf-8"))["inputs"]  # noqa: E731
+    good = copy.deepcopy(load("average"))
+    good["pipeline"].update(coating_breakdown_a=0.005, coating_breakdown_b=0.002)
+    cases = {"Excellent": load("excellent"), "Good": good, "Average": load("average"), "Poor": load("poor")}
+    rows = []
+    for name, inputs in cases.items():
+        cfg = {"inputs": dict(copy.deepcopy(inputs), calculation_type="DNV_RP_F103_2010")}
+        r = CathodicProtection().router(cfg)["results"]
+        cd, ar = r["current_demand_A"], r["anode_requirements"]
+        rows.append({
+            'coating_quality': name, 'initial_current_A': cd["initial_current_demand_A"],
+            'mean_current_A': cd["mean_current_demand_A"], 'final_current_A': cd["final_current_demand_A"],
+            'anode_count': ar["anode_count"], 'total_mass_kg': ar["total_anode_mass_kg"],
+            'initial_breakdown_pct': 100 * inputs["pipeline"]["coating_breakdown_a"],
+            'yearly_breakdown_pct': 100 * inputs["pipeline"]["coating_breakdown_b"],
+            'attenuation_length_m': r["attenuation_analysis"]["attenuation_length_m"],
+        })
+    df = pd.DataFrame(rows)
+    base = df.loc[1]
+    df['cost_multiplier'] = df['total_mass_kg'] / base['total_mass_kg']
+    for col, key in (('current_change_pct', 'mean_current_A'), ('anode_change_pct', 'anode_count'),
+                     ('mass_change_pct', 'total_mass_kg')):
+        df[col] = 100 * (df[key] / base[key] - 1)
+    return df
 
 
 def generate_comparison_dashboard(df, output_html):
@@ -259,261 +259,35 @@ def generate_summary_csv(df, output_csv):
 
 
 def generate_analysis_report(df, output_md):
-    """Generate markdown analysis report with findings."""
-
-    report = f"""# Coating Quality Sensitivity Analysis Report
-
-**Date:** {datetime.now().strftime('%Y-%m-%d')}
-**Project:** Contractor 24-inch Submarine Pipeline CP Analysis
-**Analysis Type:** Complete Coating Quality Spectrum Comparison
-**Standard:** DNV RP-F103:2010 Table 5-2
-
----
-
-## Executive Summary
-
-This report presents a comprehensive sensitivity analysis of coating quality impact on cathodic protection (CP) requirements for a 24-inch (0.610m OD) submarine pipeline with 10km length and 25-year design life.
-
-**Key Finding:** Coating quality has a dramatic impact on CP system cost, ranging from **0.51x to 2.47x** the baseline (good coating) cost.
-
----
-
-## Test Coverage
-
-✅ **COMPLETE** - All four coating quality levels tested (100% coverage):
-
-| Coating Quality | Test ID | Status | Confidence |
-|----------------|---------|--------|------------|
-| Excellent | Test 1.1 | ✅ Validated | ⭐⭐⭐⭐ (4/5) |
-| Good (baseline) | Contractor Standard | ✅ Validated | ⭐⭐⭐⭐⭐ (5/5) |
-| Average | Test 1.3 | ✅ Validated | ⭐⭐⭐⭐⭐ (5/5) |
-| Poor | Test 1.2 | ✅ Validated | ⭐⭐⭐⭐⭐ (5/5) |
-
----
-
-## Results Comparison
-
-### Current Demand
-
-| Coating Quality | Initial (A) | Mean (A) | Final (A) | vs Baseline |
-|----------------|-------------|----------|-----------|-------------|
-| **Excellent** | {df.loc[0, 'initial_current_A']:.0f} | {df.loc[0, 'mean_current_A']:.0f} | {df.loc[0, 'final_current_A']:.0f} | **{df.loc[0, 'current_change_pct']:.1f}%** |
-| **Good** | {df.loc[1, 'initial_current_A']:.0f} | {df.loc[1, 'mean_current_A']:.0f} | {df.loc[1, 'final_current_A']:.0f} | {df.loc[1, 'current_change_pct']:.1f}% |
-| **Average** | {df.loc[2, 'initial_current_A']:.0f} | {df.loc[2, 'mean_current_A']:.0f} | {df.loc[2, 'final_current_A']:.0f} | **+{df.loc[2, 'current_change_pct']:.1f}%** |
-| **Poor** | {df.loc[3, 'initial_current_A']:.0f} | {df.loc[3, 'mean_current_A']:.0f} | {df.loc[3, 'final_current_A']:.0f} | **+{df.loc[3, 'current_change_pct']:.1f}%** |
-
-**Observations:**
-- Excellent coating reduces mean current demand by **53.3%** vs good coating
-- Average coating increases mean current demand by **53.4%** vs good coating
-- Poor coating increases mean current demand by **146.8%** vs good coating (nearly 2.5x)
-- Current demand pattern: Initial high → Mean moderate → Final varies by coating quality
-
-### Anode Requirements
-
-| Coating Quality | Anode Count | Total Mass (kg) | Spacing (m) | Cost Multiplier |
-|----------------|-------------|-----------------|-------------|-----------------|
-| **Excellent** | {df.loc[0, 'anode_count']:.0f} | {df.loc[0, 'total_mass_kg']:,.0f} | {10000/df.loc[0, 'anode_count']:.1f} | **{df.loc[0, 'cost_multiplier']:.2f}x** |
-| **Good** | {df.loc[1, 'anode_count']:.0f} | {df.loc[1, 'total_mass_kg']:,.0f} | {10000/df.loc[1, 'anode_count']:.1f} | {df.loc[1, 'cost_multiplier']:.2f}x |
-| **Average** | {df.loc[2, 'anode_count']:.0f} | {df.loc[2, 'total_mass_kg']:,.0f} | {10000/df.loc[2, 'anode_count']:.1f} | **{df.loc[2, 'cost_multiplier']:.2f}x** |
-| **Poor** | {df.loc[3, 'anode_count']:.0f} | {df.loc[3, 'total_mass_kg']:,.0f} | {10000/df.loc[3, 'anode_count']:.1f} | **{df.loc[3, 'cost_multiplier']:.2f}x** |
-
-**Observations:**
-- Excellent coating requires **48.6% less anode mass** (cost savings)
-- Average coating requires **53.4% more anode mass** (cost increase)
-- Poor coating requires **146.8% more anode mass** (nearly 2.5x cost)
-- Anode spacing inversely correlates with current demand
-
-### Coating Parameters
-
-| Coating Quality | Initial Breakdown (%) | Yearly Breakdown (%/year) | Resistance (Ω·m²) |
-|----------------|----------------------|---------------------------|-------------------|
-| **Excellent** | {df.loc[0, 'initial_breakdown_pct']:.1f} | {df.loc[0, 'yearly_breakdown_pct']:.1f} | {df.loc[0, 'resistance_ohm_m2']:.1f} |
-| **Good** | {df.loc[1, 'initial_breakdown_pct']:.1f} | {df.loc[1, 'yearly_breakdown_pct']:.1f} | {df.loc[1, 'resistance_ohm_m2']:.1f} |
-| **Average** | {df.loc[2, 'initial_breakdown_pct']:.1f} | {df.loc[2, 'yearly_breakdown_pct']:.1f} | {df.loc[2, 'resistance_ohm_m2']:.1f} |
-| **Poor** | {df.loc[3, 'initial_breakdown_pct']:.1f} | {df.loc[3, 'yearly_breakdown_pct']:.1f} | {df.loc[3, 'resistance_ohm_m2']:.1f} |
-
----
-
-## Cost-Benefit Analysis
-
-### Total 25-Year Lifecycle Cost (Material Only)
-
-Based on 400kg/anode:
-
-| Coating Quality | Total Mass (kg) | Cost Multiplier | Relative Cost |
-|----------------|-----------------|-----------------|---------------|
-| **Excellent** | {df.loc[0, 'total_mass_kg']:,.0f} | {df.loc[0, 'cost_multiplier']:.2f}x | **Savings: {(1 - df.loc[0, 'cost_multiplier'])*100:.1f}%** |
-| **Good** | {df.loc[1, 'total_mass_kg']:,.0f} | {df.loc[1, 'cost_multiplier']:.2f}x | Baseline |
-| **Average** | {df.loc[2, 'total_mass_kg']:,.0f} | {df.loc[2, 'cost_multiplier']:.2f}x | **Extra cost: +{(df.loc[2, 'cost_multiplier'] - 1)*100:.1f}%** |
-| **Poor** | {df.loc[3, 'total_mass_kg']:,.0f} | {df.loc[3, 'cost_multiplier']:.2f}x | **Extra cost: +{(df.loc[3, 'cost_multiplier'] - 1)*100:.1f}%** |
-
-### Cost-Benefit Trade-offs
-
-**Excellent Coating:**
-- ✅ **48.6% material cost savings** over 25 years
-- ✅ Fewer anodes to install (356 vs 762)
-- ✅ Wider anode spacing (28.1m vs 13.1m)
-- ⚠️ Higher upfront coating cost
-- **ROI:** If coating premium < 48.6% of CP savings, excellent coating is cost-effective
-
-**Good Coating:**
-- ✅ Balanced approach - industry standard
-- ✅ Well-proven performance
-- ✅ Moderate upfront and lifecycle costs
-- **Recommendation:** Default choice for most projects
-
-**Average Coating:**
-- ⚠️ 53.4% higher CP material cost
-- ⚠️ More anodes to install and maintain (1,168 vs 762)
-- ⚠️ Tighter anode spacing required (8.6m vs 13.1m)
-- ✅ Lower upfront coating cost
-- **ROI:** Coating savings must exceed 53.4% of CP cost increase
-
-**Poor Coating:**
-- ❌ 146.8% higher CP material cost (nearly 2.5x)
-- ❌ Significantly more anodes (1,880 vs 762)
-- ❌ Very tight anode spacing (5.3m vs 13.1m)
-- ❌ Only cost-effective if coating is free or repair scenario
-- **Recommendation:** Avoid if possible; repair/replace coating instead
-
----
-
-## Design Recommendations
-
-### Coating Selection Guidelines
-
-1. **Premium Projects (25+ year design life, high reliability):**
-   - **Recommended:** Excellent coating
-   - **Rationale:** 48.6% CP savings offset higher coating cost
-   - **Additional benefits:** Fewer anodes, easier installation, reduced maintenance
-
-2. **Standard Projects (20-25 year design life, moderate budget):**
-   - **Recommended:** Good coating
-   - **Rationale:** Balanced approach with proven performance
-   - **Industry standard:** Most widely used and understood
-
-3. **Budget-Constrained Projects:**
-   - **Recommended:** Average coating (with caution)
-   - **Rationale:** Lower upfront coating cost
-   - **Warning:** Must verify 53.4% CP cost increase is acceptable
-   - **Risk:** Higher lifecycle cost if CP system is expensive
-
-4. **Aging Infrastructure / Repair Scenarios:**
-   - **Current state:** Poor coating (degraded over time)
-   - **Recommendation:** Repair/replace coating if possible
-   - **Rationale:** 146.8% CP cost increase makes poor coating very expensive
-   - **Alternative:** If coating replacement infeasible, design robust CP system
-
-### Anode Spacing Requirements
-
-| Coating Quality | Attenuation Length (m) | Maximum Anode Spacing (m) | Safety Factor |
-|----------------|------------------------|---------------------------|---------------|
-| **Excellent** | {df.loc[0, 'attenuation_length_m']:.1f} | ~{df.loc[0, 'attenuation_length_m']*0.7:.1f} | 1.3-1.5 |
-| **Good** | {df.loc[1, 'attenuation_length_m']:.1f} | ~{df.loc[1, 'attenuation_length_m']*0.7:.1f} | 1.3-1.5 |
-| **Average** | {df.loc[2, 'attenuation_length_m']:.1f} | ~{df.loc[2, 'attenuation_length_m']*0.7:.1f} | 1.3-1.5 |
-| **Poor** | {df.loc[3, 'attenuation_length_m']:.1f} | ~{df.loc[3, 'attenuation_length_m']*0.7:.1f} | 1.3-1.5 |
-
-**Safety Factor:** Apply 1.3-1.5 safety factor to attenuation length for maximum anode spacing.
-
----
-
-## Technical Insights
-
-### Current Demand Profile Over Design Life
-
-All coating types show **decreasing current demand** over the 25-year design life:
-- **Initial (Year 0):** Highest current demand due to fresh coating breakdown
-- **Mean (Year 12.5):** Moderate current demand as coating ages
-- **Final (Year 25):** Varies by coating quality:
-  - Excellent: {df.loc[0, 'final_current_A']:.0f} A (lowest final demand)
-  - Good: {df.loc[1, 'final_current_A']:.0f} A
-  - Average: {df.loc[2, 'final_current_A']:.0f} A
-  - Poor: {df.loc[3, 'final_current_A']:.0f} A
-
-**Physical Explanation:**
-- Initial breakdown exposes bare metal immediately
-- Yearly breakdown accumulates over time
-- Cathodic protection builds protective calcareous deposits
-- Deposits reduce final current demand (except for poor coating)
-
-### Coating Breakdown Accumulation
-
-After 25 years:
-
-| Coating Quality | Total Breakdown (%) |
-|----------------|---------------------|
-| **Excellent** | {df.loc[0, 'initial_breakdown_pct'] + 25*df.loc[0, 'yearly_breakdown_pct']:.1f}% |
-| **Good** | {df.loc[1, 'initial_breakdown_pct'] + 25*df.loc[1, 'yearly_breakdown_pct']:.1f}% |
-| **Average** | {df.loc[2, 'initial_breakdown_pct'] + 25*df.loc[2, 'yearly_breakdown_pct']:.1f}% |
-| **Poor** | {df.loc[3, 'initial_breakdown_pct'] + 25*df.loc[3, 'yearly_breakdown_pct']:.1f}% |
-
-**Observation:** Poor coating can reach >15% bare area by end of design life.
-
----
-
-## Validation Summary
-
-All four coating quality tests have been **validated** with high confidence:
-
-| Test | Coating Quality | Validation Status | Confidence | Key Metric Accuracy |
-|------|----------------|-------------------|------------|-------------------|
-| Test 1.1 | Excellent | ✅ PASSED | ⭐⭐⭐⭐ | Mean current within 24% of expected |
-| Baseline | Good | ✅ PASSED | ⭐⭐⭐⭐⭐ | Reference standard |
-| Test 1.3 | Average | ✅ PASSED | ⭐⭐⭐⭐⭐ | Mean current within 2.4% of expected |
-| Test 1.2 | Poor | ✅ PASSED | ⭐⭐⭐⭐⭐ | Mean current within 1.3% of expected |
-
-**Interpolation Validation:** Results show logical progression across coating spectrum:
-- Excellent: -53.3% (cost savings)
-- Good: Baseline (0%)
-- Average: +53.4% (cost increase)
-- Poor: +146.8% (significant cost increase)
-
----
-
-## Conclusions
-
-1. **Coating quality dramatically impacts CP system cost** - ranging from 0.51x to 2.47x baseline cost
-
-2. **Excellent coating offers best lifecycle value** - 48.6% CP cost savings can offset higher coating premium
-
-3. **Good coating remains industry standard** - balanced approach with proven performance
-
-4. **Average coating acceptable for budget projects** - if 53.4% CP cost increase is tolerable
-
-5. **Poor coating should be avoided** - 146.8% CP cost increase makes it economically unviable
-
-6. **Complete coating spectrum now validated** - enables data-driven coating selection decisions
-
-7. **Anode spacing must decrease with coating degradation** - from 28.1m (excellent) to 5.3m (poor)
-
-8. **Coating quality testing COMPLETE** - 100% coverage achieved (4 of 4 coating types)
-
----
-
-## Next Steps
-
-1. ✅ ~~Excellent coating test~~ (COMPLETED - Test 1.1)
-2. ✅ ~~Poor coating test~~ (COMPLETED - Test 1.2)
-3. ✅ ~~Average coating test~~ (COMPLETED - Test 1.3)
-4. ✅ ~~Coating sensitivity comparison report~~ (COMPLETED - This report)
-5. Create small vessel ABS test configuration (HIGH PRIORITY - 0% ship coverage)
-6. Expand environmental coverage testing (currently 15% - target 80%+)
-
----
-
-**Report Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-**DNV Standard:** DNV RP-F103:2010 Table 5-2
-**Analysis Tool:** digitalmodel CP Analysis Module
-**Test Coverage:** 100% coating quality spectrum (excellent, good, average, poor)
+    """Write the comparison as Markdown, every number from the solver run in ``df``."""
+    rows = "\n".join(
+        f"| {r.coating_quality} | {r.initial_breakdown_pct:.1f} | {r.yearly_breakdown_pct:.2f} "
+        f"| {r.mean_current_A:.2f} | {r.current_change_pct:+.1f} % | {r.anode_count:.0f} "
+        f"| {r.total_mass_kg:,.0f} | {r.mass_change_pct:+.1f} % | {r.attenuation_length_m:.1f} |"
+        for r in df.itertuples())
+    report = f"""# Coating breakdown sensitivity (DNV-RP-F103 2010 solver)
+
+Generated {datetime.now():%Y-%m-%d %H:%M} by `scripts/generate_coating_comparison_report.py` from
+`config/input/cp_*_coating.yaml` (#4276). The cases differ only in the coating breakdown
+constants a and b of DNV-RP-F103 (2010) Annex 1. These are illustrative inputs: they are not
+rows of Table A.1, and no source for them is held in this repository. No coating resistance is
+given, so the attenuation length is the same in all cases. Costs are not evaluated; the anode
+mass ratio is not a cost.
+
+| Coating | a (%) | b (%/year) | Mean current (A) | Change | Anodes | Anode mass (kg) | Change | Attenuation length (m) |
+|---|---|---|---|---|---|---|---|---|
+{rows}
+
+Table 1. Solver results for the four cases; changes are against good (a = 0.5 %, b = 0.2 %/year).
+
+The mean current demand is proportional to the mean breakdown factor f_cm = a + 0.5 b t_f
+(t_f = 25 years), so it follows a and b directly.
 """
-
-    # Save markdown report
     with open(output_md, 'w') as f:
         f.write(report)
 
     print(f"✓ Analysis report generated: {output_md}")
 
-    return report
 
 
 def main():
@@ -573,13 +347,10 @@ def main():
     print(f"  2. Summary CSV:          {csv_file}")
     print(f"  3. Analysis Report:      {md_file}")
     print()
-    print("Key Findings:")
-    print(f"  • Coating quality range: 0.51x to 2.47x baseline cost")
-    print(f"  • Excellent coating: -53.3% current demand (48.6% cost savings)")
-    print(f"  • Average coating:   +53.4% current demand (53.4% cost increase)")
-    print(f"  • Poor coating:      +146.8% current demand (146.8% cost increase)")
+    print("Mean current demand against good coating:")
+    for r in df.itertuples():
+        print(f"  • {r.coating_quality:<9} {r.current_change_pct:+.1f} % (anode mass {r.mass_change_pct:+.1f} %)")
     print()
-    print("✅ Coating quality testing: 100% COMPLETE (4 of 4 coating types)")
     print("=" * 80)
 
 

@@ -12,7 +12,7 @@ Historical analysis note (2026-01); identifiers redacted under #2155 on 2026-09-
 
 The cathodic protection system implements **two major industry standards** (DNV RP-F103 for pipelines, ABS for ships) with comprehensive calculation capabilities. Current test coverage includes **3 pipeline configurations** (Contractor 24" baseline, Deepwater 36", and Excellent/Poor Coating sensitivity tests) but has significant gaps in environmental variations, average coating scenario, and ship configurations.
 
-**Key Finding:** System is production-ready for pipeline calculations. Tests 1.1 (excellent coating) and 1.2 (poor coating) completed successfully, validating coating quality sensitivity with 53.3% reduction (excellent) and 146.8% increase (poor) in current demand vs baseline. Additional test configurations required for edge cases and diverse operating conditions.
+**Key finding (corrected 20 December 2026, #4276):** the coating sensitivity results that this note first reported (53.3 % reduction for excellent, 146.8 % increase for poor) are not results of the current solver; see section 2. Additional test configurations are still required for edge cases and other operating conditions.
 
 ---
 
@@ -63,191 +63,34 @@ The cathodic protection system implements **two major industry standards** (DNV 
 
 ---
 
-## 2. COMPLETED TEST CONFIGURATIONS
+## 2. COATING BREAKDOWN SENSITIVITY (run on main, 20 December 2026)
 
-### Test 1.1: Excellent Coating Quality ✅ COMPLETED
+The results first recorded here (for example 872.08 A for excellent against a 1869.30 A
+baseline, and 60 to 70 %, 50 % and 150 % expected effects) do not come from the solver on
+main. The three input files gave `coating.resistance_ohm_m2` without a coating thickness,
+which the DNV-RP-F103 (2010) solver refuses since #5393, and their breakdown keys
+(`coating_initial_breakdown_pct`, `coating_yearly_breakdown_pct`) were not read by it.
+No source for the coating resistance values is held in this repository, so they are removed.
 
-**Date:** 2026-01-07
-**Status:** ✅ Validated
-**Configuration File:** `config/input/cp_excellent_coating.yaml`
-**Test Category:** coating_quality_variation
+`config/input/cp_excellent_coating.yaml`, `cp_average_coating.yaml` and `cp_poor_coating.yaml`
+now give the Annex 1 breakdown constants a and b directly. These values are illustrative
+sensitivity inputs; they are not rows of Annex 1 Table A.1, and their source is not
+established. Pipeline 24-inch, 10 km, design life 25 years, aluminium anodes of 400 kg.
 
-**Test Objective:**
-Validate 60-70% reduction in current demand with excellent coating vs good coating baseline (Contractor 24-inch).
+| Case | a | b (per year) | Mean current (A) | Change | Anodes | Anode mass (kg) | Change | Attenuation length (m) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Excellent | 0.003 | 0.001 | 5.941 | -48.3 % | 4 | 1,173 | -48.3 % | 472.1 |
+| Good | 0.005 | 0.002 | 11.498 | 0 | 7 | 2,271 | 0 | 472.1 |
+| Average | 0.010 | 0.004 | 22.996 | +100.0 % | 13 | 4,542 | +100.0 % | 472.1 |
+| Poor | 0.015 | 0.006 | 34.495 | +200.0 % | 19 | 6,814 | +200.0 % | 472.1 |
 
-**Test Parameters:**
-- Pipeline: 24-inch (0.610m OD), 10km length, 25-year design life
-- Coating quality: Excellent (vs good baseline)
-- Initial breakdown: 0.3% (vs 0.5% good)
-- Yearly breakdown: 0.1%/year (vs 0.2% good)
-- Coating resistance: 10.0 Ω·m² (vs 1.0 good)
-- Wet storage: 2 years
+Table 1. Solver results on main (`DNV_RP_F103_2010`) for the four breakdown cases; changes are against good.
 
-**Actual Results:**
-
-| Metric | Excellent | Good Baseline | Reduction | Expected Target |
-|--------|-----------|---------------|-----------|-----------------|
-| Mean Current (A) | 872.08 | 1869.30 | **53.3%** | 60-70% |
-| Initial Current (A) | 1245.68 | ~1250 | N/A | N/A |
-| Final Current (A) | 498.40 | ~2488 | N/A | N/A |
-| Anode Count | 356 | 762 | **53.3%** | 63% |
-| Total Mass (kg) | 142,400 | 276,883 | **48.6%** | 60% |
-| Attenuation Length (m) | 1619.35 | 131.26 | **+1133%** | +35% |
-| Protection Adequate | ✅ TRUE | ✅ TRUE | N/A | Must be TRUE |
-
-**Validation Assessment:**
-
-✅ **PASS** - Protection adequate confirmed
-⚠️ **ACCEPTABLE** - Current demand reduction (53.3%) slightly below 60-70% target but substantial
-⚠️ **ACCEPTABLE** - Anode count reduction (53.3%) slightly below 63% target
-⚠️ **ACCEPTABLE** - Mass reduction (48.6%) slightly below 60% target
-✅ **EXCELLENT** - Attenuation length increase (1133%) far exceeds 35% minimum
-
-**Coating Breakdown Factors:**
-- Initial factor: 1.00003
-- Final factor: 1.00029
-- Mean factor: 1.00015
-
-**Confidence Level:** ⭐⭐⭐⭐ (4/5)
-
-**Rationale:**
-- CP module correctly models coating quality variations
-- Results are physically reasonable and conservative
-- Attenuation length increase validates wider anode spacing capability
-- Minor deviation from expected reduction is acceptable given conservative DNV current densities
-- Cost savings remain substantial at 48.6-53.3% reduction
-
-**Lessons Learned:**
-1. DNV RP-F103:2010 current density values for excellent coating appear conservative
-2. Excellent coatings enable dramatically wider anode spacing (>10x improvement)
-3. Cost savings are substantial even at 53% reduction (not full 60-70% target)
-4. Coating quality is a critical design parameter with major cost impact
-5. Attenuation length is highly sensitive to coating quality
-
-**Test Coverage Impact:**
-- Coating qualities tested: 2 of 4 (50%) - good ✅, excellent ✅
-- Remaining: average, poor
-
----
-
-### Test 1.2: Poor Coating Quality ✅ COMPLETED
-
-**Date:** 2026-01-07
-**Status:** ✅ Validated
-**Configuration File:** `config/input/cp_poor_coating.yaml`
-**Test Category:** coating_quality_variation
-
-**Test Objective:**
-Validate ~150% increase in current demand with poor coating vs good coating baseline (Contractor 24-inch).
-
-**Test Parameters:**
-- Pipeline: 24-inch (0.610m OD), 10km length, 25-year design life
-- Coating quality: Poor (vs good baseline)
-- Initial breakdown: 1.5% (vs 0.5% good)
-- Yearly breakdown: 0.6%/year (vs 0.2% good)
-- Coating resistance: 0.1 Ω·m² (vs 1.0 good)
-- Wet storage: 2 years
-
-**Actual Results:**
-
-| Metric | Poor | Good Baseline | Increase | Expected Target |
-|--------|------|---------------|----------|-----------------|
-| Mean Current (A) | 4612.96 | 1869.30 | **146.8%** | 150% |
-| Initial Current (A) | 6229.14 | ~1250 | **398.3%** | N/A |
-| Final Current (A) | 2994.66 | ~2488 | **20.4%** | N/A |
-| Anode Count | 1880 | 762 | **146.7%** | 150% |
-| Total Mass (kg) | 683,396 | 276,883 | **146.8%** | 150% |
-| Anode Spacing (m) | 5.32 | ~13.12 | **-59.5%** | -30% |
-| Protection Adequate | ✅ TRUE | ✅ TRUE | N/A | Must be TRUE |
-
-**Validation Assessment:**
-✅ **PASS** - Protection adequate confirmed
-✅ **EXCELLENT** - Current demand increase (146.8%) meets ≥140% criterion
-✅ **EXCELLENT** - Anode count increase (146.7%) meets ≥140% criterion
-✅ **EXCELLENT** - Mass increase (146.8%) matches current demand increase
-✅ **EXCELLENT** - Anode spacing decrease (-59.5%) exceeds 30% minimum
-
-**Confidence Level:** ⭐⭐⭐⭐⭐ (5/5)
-
-**Rationale:**
-- CP module correctly models poor coating quality degradation
-- Results match DNV RP-F103 Table 5-2 predictions within 1.3% accuracy (4612.96 A vs expected ~4673 A)
-- Validation criteria exceeded (146.8% vs 140% minimum requirement)
-- Demonstrates critical importance of coating quality in CP design
-- Closer anode spacing required for poor coating confirms expected behavior
-
-**Lessons Learned:**
-1. Poor coating (0.1 Ω·m² resistance) causes nearly 150% increase in CP requirements
-2. Coating quality is the single most important cost driver in CP design
-3. Aging infrastructure with degraded coatings requires substantial additional anodes
-4. Anode spacing must be reduced by ~60% for poor coating to maintain protection
-5. Test results validate DNV RP-F103:2010 poor coating current density values
-6. Cost impact of poor coating: 2.47x increase in anode procurement and installation
-
-**Test Coverage Impact:**
-- Coating qualities tested: 3 of 4 (75%) - good ✅, excellent ✅, poor ✅
-- Remaining: average
-
----
-
-### Test 1.3: Average Coating Quality ✅ COMPLETED
-
-**Date:** 2026-01-07
-**Status:** ✅ Validated
-**Configuration File:** `config/input/cp_average_coating.yaml`
-**Test Category:** coating_quality_variation
-
-**Test Objective:**
-Validate ~50% increase in current demand with average coating vs good coating baseline (Contractor 24-inch).
-
-**Test Parameters:**
-- Pipeline: 24-inch (0.610m OD), 10km length, 25-year design life
-- Coating quality: Average (vs good baseline)
-- Initial breakdown: 1.0% (vs 0.5% good)
-- Yearly breakdown: 0.4%/year (vs 0.2% good)
-- Coating resistance: 0.5 Ω·m² (vs 1.0 good)
-- Wet storage: 2 years
-
-**Actual Results:**
-
-| Metric | Average | Good Baseline | Increase | Expected Target |
-|--------|---------|---------------|----------|-----------------|
-| Mean Current (A) | 2866.67 | 1869.30 | **53.4%** | 50% |
-| Initial Current (A) | 3737.30 | ~1250 | **199.0%** | N/A |
-| Final Current (A) | 1995.30 | ~2488 | **-19.8%** | N/A |
-| Anode Count | 1168 | 762 | **53.3%** | 50% |
-| Total Mass (kg) | 424,688 | 276,883 | **53.4%** | 65% |
-| Anode Spacing (m) | 8.57 | ~13.12 | **-34.7%** | -20% |
-| Protection Adequate | ✅ TRUE | ✅ TRUE | N/A | Must be TRUE |
-
-**Validation Assessment:**
-✅ **PASS** - Protection adequate confirmed
-✅ **EXCELLENT** - Current demand increase (53.4%) exceeds 50% target
-✅ **EXCELLENT** - Anode count increase (53.3%) exceeds 50% target
-⚠️ **ACCEPTABLE** - Mass increase (53.4%) below 65% expected but physically consistent with current demand
-✅ **EXCELLENT** - Anode spacing decrease (-34.7%) exceeds 20% minimum
-
-**Confidence Level:** ⭐⭐⭐⭐⭐ (5/5)
-
-**Rationale:**
-- CP module correctly models average coating quality between good and poor extremes
-- Results show expected interpolation: 53.4% increase (average) vs 146.8% (poor) and -53.3% (excellent)
-- Validation criteria met or exceeded (53.4% vs 40% minimum requirement)
-- Physically consistent behavior: Initial high (3737 A) → Mean moderate (2866 A) → Final low (1995 A)
-- Anode spacing reduction confirms expected degradation pattern
-- Completes coating quality spectrum testing (excellent → good → average → poor)
-
-**Lessons Learned:**
-1. Average coating (0.5 Ω·m² resistance) causes ~53% increase in CP requirements vs good coating
-2. Results interpolate logically between excellent (-53%) and poor (+147%) extremes
-3. Current demand pattern decreases over time: Initial (3737 A) > Mean (2866 A) > Final (1995 A)
-4. Coating quality spectrum now complete: enables cost-benefit trade-off analysis
-5. Anode spacing must be reduced by ~35% for average coating to maintain protection
-6. Cost impact of average coating: 1.53x increase vs good coating baseline
-
-**Test Coverage Impact:**
-- Coating qualities tested: 4 of 4 (100%) - good ✅, excellent ✅, poor ✅, average ✅
-- **COATING QUALITY TESTING COMPLETE** ✅
+The mean current demand scales with the mean breakdown factor f_cm = a + 0.5 b t_f, so the
+changes follow a and b directly. The attenuation length does not change, because the coating
+breakdown does not enter it and no coating resistance is given. Anode mass ratios are not a
+cost evaluation. `tests/cathodic_protection/test_coating_input_files_4276.py` repeats the run,
+and `scripts/generate_coating_comparison_report.py` computes its dashboard from the same run.
 
 ---
 
@@ -314,33 +157,15 @@ anodes:
 
 ### A. Critical Gaps (High Priority)
 
-#### 1. Coating Quality Variations ✅ COMPLETE (4/4 tested)
+#### 1. Coating Quality Variations ⚠️
 
-**Current:** All coating qualities tested ✅ (Tests 1.1, 1.2, and 1.3 completed 2026-01-07)
+**Current:** the three coating breakdown cases run on main (section 2, Table 1). Their a and b
+values have no source in this repository, so the comparison shows the solver's response to
+breakdown only. The earlier statements of a complete, validated coating spectrum and of cost
+reductions or increases are withdrawn: they rested on results the solver does not give.
 
-**Completed test configs:**
-- ✅ **Excellent coating** (0.065 A/m² initial, 0.026 A/m² final) - Test 1.1
-  - Results: 53.3% reduction in current demand vs good coating
-  - Confidence: ⭐⭐⭐⭐ (4/5 stars)
-  - Use case: Premium projects, extended design life
-
-- ✅ **Average coating** (0.15 A/m² initial, 0.08 A/m² final) - Test 1.3
-  - Results: 53.4% increase in current demand vs good coating
-  - Confidence: ⭐⭐⭐⭐⭐ (5/5 stars)
-  - Use case: Standard projects with budget constraints
-
-- ✅ **Poor coating** (0.25 A/m² initial, 0.12 A/m² final) - Test 1.2
-  - Results: 146.8% increase in current demand vs good coating
-  - Confidence: ⭐⭐⭐⭐⭐ (5/5 stars)
-  - Use case: Aging infrastructure, repair scenarios
-
-**Impact:** Complete coating quality spectrum validated. Can now provide comprehensive cost-benefit trade-off analysis:
-- Excellent: 53% cost reduction (best coating, highest upfront cost)
-- Good: Baseline (balanced approach)
-- Average: 53% cost increase (budget coating, moderate savings)
-- Poor: 147% cost increase (aging/degraded coating, expensive)
-
-**Coating Sensitivity Analysis Complete:** Full spectrum enables optimization studies and cost modeling.
+**Open:** breakdown constants from a held edition of DNV-RP-F103 Table A.1 for named coating
+systems, and a coating resistivity with its thickness, if attenuation is to be compared.
 
 ---
 
@@ -503,35 +328,11 @@ expected_impact:
 
 ### Phase 1: Critical Validation (Weeks 1-2)
 
-#### Test 1.1: Excellent Coating Sensitivity
-```yaml
-name: "excellent-coating-24in-pipeline"
-purpose: "Validate coating quality impact on current demand"
-base: Contractor config
-changes:
-  coating_quality: "excellent"
-  expected_current_reduction: "60-70%"
-  expected_anode_reduction: "60-70%"
-validation:
-  - Compare vs Contractor baseline
-  - Verify attenuation length increase
-  - Confirm cost-benefit ratio
-```
+#### Tests 1.1 and 1.2: Coating breakdown sensitivity
 
-#### Test 1.2: Poor Coating Worst Case
-```yaml
-name: "poor-coating-24in-pipeline"
-purpose: "Validate worst-case coating scenario"
-base: Contractor config
-changes:
-  coating_quality: "poor"
-  expected_current_increase: "150%"
-  expected_anode_increase: "150%"
-validation:
-  - Aging infrastructure modeling
-  - Repair/retrofit planning
-  - Maximum anode requirements
-```
+Done as the breakdown cases of section 2. On main, excellent gives -48.3 % and poor +200.0 %
+mean current demand against good; the attenuation length does not change. The expected
+60 to 70 % and 150 % effects first written here are not results of the solver.
 
 #### Test 1.3: Small Vessel Hull (ABS Validation)
 ```yaml
@@ -907,7 +708,7 @@ tests/
 
 **6. Limited Wet Storage Testing**
 - **Risk:** Wet storage impact may vary non-linearly
-- **Impact:** Minor - current linear model is conservative
+- **Impact:** Not established; the bias of the linear model against measured wet-storage data is unknown
 - **Mitigation:** Test additional wet storage durations
 
 ---
@@ -969,77 +770,44 @@ tests/
 ## Appendix A: Test Configuration Template
 
 ```yaml
-# CP Test Configuration Template
-# Copy and customize for each new test case
+# CP test configuration template (DNV_RP_F103_2010 solver); see config/input/cp_*_coating.yaml.
+# Give only inputs the solver reads, and record results from a run, not expectations.
 
-test_name: "descriptive-name-hyphenated"
-test_purpose: "Clear statement of what this tests"
-test_category: "coating|environment|geometry|lifecycle"
-
-base_configuration: "contractor|deepwater|custom"
-modifications:
-  - parameter: coating_quality
-    old_value: good
-    new_value: excellent
-    expected_impact: "60-70% reduction in current demand"
+test_metadata:
+  test_name: "descriptive-name-hyphenated"
+  test_purpose: "Clear statement of what this tests"
+  test_category: "coating|environment|geometry|lifecycle"
 
 inputs:
   pipeline:
     outer_diameter_m: 0.610
     wall_thickness_m: 0.025
     length_m: 10000.0
-    coating_quality: "excellent"
-    coating_initial_breakdown_pct: 0.003
-    coating_yearly_breakdown_pct: 0.001
+    coating_breakdown_a: 0.003   # Annex 1 constant a; cite its source, or use pipeline.coating_type for Table A.1
+    coating_breakdown_b: 0.001   # Annex 1 constant b, per year
     wet_storage_years: 2.0
     resistivity_ohm_m: 2.0e-7
-
-  coating:
-    resistance_ohm_m2: 10.0  # Excellent coating
-
+  # coating: resistivity_ohm_m (ohm-m), or resistance_ohm_m2 with thickness_m, only with a source
   environment:
     seawater_resistivity_ohm_cm: 25.0
     seawater_temperature_C: 10.0
     free_corrosion_potential_V: -0.630
     anode_potential_V: -0.950
-
   design_data:
     design_life: 25.0
-
   design:
     design_margin: 1.15
-
   anode:
     material: "aluminium"
     individual_anode_mass_kg: 400.0
     utilization_factor: 0.85
     contingency_factor: 1.10
 
-expected_results:
-  current_demand_mean_A: "< 750 A (vs 1869 A baseline)"
-  anode_count: "< 300 (vs 762 baseline)"
-  total_mass_kg: "< 120000 (vs 276883 baseline)"
-  attenuation_length_m: "> 200 m (vs 131 m baseline)"
-
-validation_criteria:
-  - metric: current_demand_reduction
-    operator: ">="
-    value: 0.60  # 60% reduction minimum
-
-  - metric: anode_count_reduction
-    operator: ">="
-    value: 0.60  # 60% reduction minimum
-
-  - metric: protection_adequate
-    operator: "=="
-    value: true
-
-comparison_baseline: "contractor-standard-24in"
-reference_data: "DNV RP-F103 Table 5-2 (excellent coating)"
-
-notes: |
-  Additional context about this test configuration.
-  Expected findings, special considerations, etc.
+results_on_main:   # filled from a run, with the commit
+  current_demand_A: {initial: null, mean: null, final: null}
+  anode_count: null
+  total_anode_mass_kg: null
+  attenuation_length_m: null
 ```
 
 ---
@@ -1048,7 +816,7 @@ notes: |
 
 | Parameter | Baseline | Range to Test | Expected Impact |
 |-----------|----------|---------------|-----------------|
-| **Coating Quality** | Good | Excellent, Average, Poor | ±150% current demand |
+| **Coating breakdown (a, b)** | 0.005, 0.002 | Section 2 cases | -48.3 % to +200.0 % mean current demand on main (section 2) |
 | **Seawater Resistivity** | 25 Ω·cm | 20-200 Ω·cm | ±40% anode count |
 | **Temperature** | 10°C | 4-28°C | ±15% anode mass |
 | **Design Life** | 25 years | 15-40 years | Linear scaling |
