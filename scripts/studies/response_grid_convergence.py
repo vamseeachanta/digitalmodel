@@ -31,14 +31,18 @@ BASE_POINTS = 100
 
 @contextmanager
 def grid(freq_max: float, n_points: int):
-    """Run a caller with its pinned legacy grid replaced by this one."""
+    """Run a caller with its grid constants replaced by this grid."""
     from digitalmodel.hydrodynamics import wave_spectra
     from digitalmodel.hydrodynamics.hull_library import catalog
 
+    # The fixed-gain caller reads LEGACY_* and the RAO caller RESPONSE_* from
+    # wave_spectra at call time; the catalog binds RESPONSE_* at import.
     with mock.patch.object(wave_spectra, "LEGACY_FREQ_MAX", freq_max), \
             mock.patch.object(wave_spectra, "LEGACY_N_POINTS", n_points), \
-            mock.patch.object(catalog, "LEGACY_FREQ_MAX", freq_max), \
-            mock.patch.object(catalog, "LEGACY_N_POINTS", n_points):
+            mock.patch.object(wave_spectra, "RESPONSE_FREQ_MAX", freq_max), \
+            mock.patch.object(wave_spectra, "RESPONSE_N_POINTS", n_points), \
+            mock.patch.object(catalog, "RESPONSE_FREQ_MAX", freq_max), \
+            mock.patch.object(catalog, "RESPONSE_N_POINTS", n_points):
         yield
 
 

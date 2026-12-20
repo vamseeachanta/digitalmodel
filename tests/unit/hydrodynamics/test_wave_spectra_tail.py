@@ -303,3 +303,18 @@ def test_masked_bins_stay_out_of_moments_and_power():
         assert other == pytest.approx(results[0])
     m0, m1, m_minus1, _ = results[0]
     assert (m0, m1, m_minus1) == pytest.approx((1.0, 3.5, 0.5 / 3 + 0.5 / 4))
+
+
+def test_rao_grid_check_uses_the_configured_estimator():
+    """A constant 18 MPa/m RAO keeps the omega**-5 tail (#4094, PRO-93).
+
+    Doubling the 8 rad/s grid moves Dirlik damage by more than 1 % (m4 grows
+    with the cutoff), but narrow-band damage, which uses m0 and m2 only, by
+    less than 1 %. The check must follow the method the report uses.
+    """
+    from digitalmodel.rao_spectral_fatigue.workflow import _grid_doubling_change
+
+    args = ([0.0, 0.1, 0.2, 0.4], [18.0] * 4,
+            {"type": "jonswap", "Hs": 3.5, "Tp": 10.0, "gamma": 3.3}, "constant", 3.0)
+    assert _grid_doubling_change(*args, method="dirlik") > 0.01
+    assert _grid_doubling_change(*args, method="narrow_band") < 0.01

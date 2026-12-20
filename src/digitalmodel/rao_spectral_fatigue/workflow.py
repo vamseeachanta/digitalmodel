@@ -49,7 +49,7 @@ def router(cfg: dict) -> dict:
         for sea_state in _sea_states(location, location_id):
             grid_changes.append(_grid_doubling_change(
                 rao_freq, rao_stress, _wave_spectrum(sea_state, location_id),
-                location_id, _sn_slope(settings),
+                location_id, _sn_slope(settings), _method_name(settings),
             ))
             frequency_hz, stress_psd, extrapolated_fraction = _stress_psd_from_rao(
                 rao_freq,
@@ -186,8 +186,9 @@ def _grid_doubling_change(
     wave_spectrum: dict[str, Any],
     location_id: str,
     sn_slope: float,
+    method: str = "dirlik",
 ) -> float:
-    """Relative Dirlik damage change when the response grid is doubled (#4094).
+    """Relative damage change, by the configured estimator, when the grid is doubled.
 
     The RAO is continued at its endpoint value above its band. If that value is
     not small, the stress PSD keeps the omega**-5 wave tail and the damage grows
@@ -197,8 +198,11 @@ def _grid_doubling_change(
     """
     import numpy as np
 
-    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments, dirlik_damage
+    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments
     from digitalmodel.hydrodynamics.wave_spectra import RESPONSE_FREQ_MAX, RESPONSE_N_POINTS
+    from digitalmodel.spectral_fatigue.workflow import METHODS
+
+    estimator = METHODS[method]  # the router has already refused an unknown name
 
     damage = []
     for scale in (1, 2):
@@ -207,7 +211,7 @@ def _grid_doubling_change(
             freq_max=RESPONSE_FREQ_MAX * scale, n_points=RESPONSE_N_POINTS * scale,
         )
         moments = compute_spectral_moments(np.asarray(f_hz), np.asarray(psd))
-        damage.append(dirlik_damage(moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year)
+        damage.append(estimator(moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year)
     return abs(damage[1] / damage[0] - 1.0)
 
 
@@ -233,6 +237,18 @@ def _stress_rao(
     if any(v < 0.0 for v in stress):
         raise ValueError(f"{location_id} rao_stress_MPa_per_m must be non-negative")
     return freq, stress
+
+
+def _method_name(settings: dict[str, Any]) -> str:
+    """The damage estimator the report uses, so the grid check matches it."""
+    from digitalmodel.spectral_fatigue.workflow import METHODS
+
+    name = str(settings.get("method", "dirlik")).strip().lower()
+    if name not in METHODS:
+        raise ValueError(
+            f"rao_spectral_fatigue method must be one of {sorted(METHODS)}; got {name!r}"
+        )
+    return name
 
 
 def _sn_slope(settings: dict[str, Any]) -> float:
