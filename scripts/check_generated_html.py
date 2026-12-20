@@ -516,8 +516,9 @@ def run_generator(shadow: Path, entry: Generator) -> str | None:
     return None
 
 
-def regenerate(shadow: Path, entries: tuple[Generator, ...] = GENERATORS) -> list[str]:
+def regenerate(shadow: Path, entries: tuple[Generator, ...] | None = None) -> list[str]:
     """Regenerate the committed outputs of ``entries`` in the isolated shadow tree."""
+    entries = GENERATORS if entries is None else entries
     for entry in entries:
         clear_generated_html(shadow, entry)
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -525,8 +526,14 @@ def regenerate(shadow: Path, entries: tuple[Generator, ...] = GENERATORS) -> lis
         return [error for error in results if error]
 
 
-def all_registered_outputs(root: Path, entries: tuple[Generator, ...] = GENERATORS) -> set[Path]:
-    """Collect paths owned by registered deterministic generators."""
+def all_registered_outputs(root: Path, entries: tuple[Generator, ...] | None = None) -> set[Path]:
+    """Collect paths owned by registered deterministic generators.
+
+    ``GENERATORS`` is read at call time, not bound as a default, so that a test that
+    replaces the registry sees its own entries (PRO-143: the ownership negative controls
+    of the pipeline FFS report stopped raising when the default was bound in #5457).
+    """
+    entries = GENERATORS if entries is None else entries
     paths = set()
     for entry in entries:
         paths.update(output_paths(root, entry))
@@ -564,8 +571,9 @@ def short_diff(committed: Path, generated: Path) -> list[str]:
 
 
 def compare_outputs(repo: Path, shadow: Path,
-                    entries: tuple[Generator, ...] = GENERATORS) -> list[tuple[str, list[str]]]:
+                    entries: tuple[Generator, ...] | None = None) -> list[tuple[str, list[str]]]:
     """Find differences between committed and regenerated pages."""
+    entries = GENERATORS if entries is None else entries
     committed = {path.relative_to(repo) for path in all_registered_outputs(repo, entries)}
     fresh = {path.relative_to(shadow) for path in all_registered_outputs(shadow, entries)}
     drift = []

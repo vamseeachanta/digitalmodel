@@ -1667,7 +1667,7 @@ ffs-campaign-demo,1,ffs_campaign.components.1.component.nominal_wt_in,changed,ch
 ffs-campaign-demo,1,ffs_campaign.components.1.component.design_pressure_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.1.component.smys_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.1.component.corrosion_rate_in_per_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.1.row_spacing_in,changed,no effect,"harmless: used: the pitch sets the Folias factor, but tc = tmin gives Rt = 1 and RSF = 1 whatever its value; neither appears in the campaign payload"
+ffs-campaign-demo,1,ffs_campaign.components.1.row_spacing_in,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.0,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.1,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.2,changed,refused (ValueError),refused with a message
@@ -1680,11 +1680,11 @@ ffs-campaign-demo,1,ffs_campaign.components.2.component.corrosion_rate_in_per_yr
 ffs-campaign-demo,1,ffs_campaign.components.2.row_spacing_in,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.active_leak,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.through_wall_now,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.pressure_psi,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.temperature_f,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.repair_life_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.through_wall_within_repair_life,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.axial_load,changed,changed the result,used
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.pressure_psi,changed,no effect,reported: named in inputs_not_used beside the result (PRO-143)
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.temperature_f,changed,no effect,reported: named in inputs_not_used beside the result (PRO-143)
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.repair_life_yr,changed,no effect,reported: named in inputs_not_used beside the result (PRO-143)
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.through_wall_within_repair_life,changed,no effect,reported: named in inputs_not_used beside the result (PRO-143)
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.axial_load,changed,no effect,reported: named in inputs_not_used beside the result (PRO-143)
 ffs-campaign-demo,1,ffs_campaign.components.2.grid.0,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.2.grid.1,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.2.grid.2,changed,refused (ValueError),refused with a message
