@@ -641,8 +641,12 @@ def calculate_plate_buckling_212(plate_data: Dict[str, float]) -> Dict[str, floa
     sig_cr2 = (math.pi**2 * E * lam_1 / (12 * (1 - v**2))) * (t_p / b_p)**2 * k_1
     sig_cr3 = (math.pi**2 * E * math.sqrt(lam_1) / (12 * (1 - v**2))) * (t_p / b_p)**2 * k_1
 
-    # Shear buckling
-    k_2 = 5.34 + (4 / math.sqrt(l1_p))
+    # Shear buckling. The coefficient takes the aspect ratio b/l, as in
+    # BucklingCoefficients.get_shear_coefficient; 5.34 + 4/sqrt(l) took the
+    # root of a length in inches and changed with the length unit (#5432).
+    k_2 = BucklingCoefficients().get_shear_coefficient(
+        b_p / l1_p, PlateEdgeCondition.SIMPLY_SUPPORTED
+    )
     sig_cr7 = (math.sqrt(3) * k_2 * math.pi**2 * E / (12 * (1 - v**2))) * (t_p / b_p)**2
 
     results = {
