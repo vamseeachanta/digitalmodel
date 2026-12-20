@@ -51,12 +51,16 @@ class SectionProperties:
 
 
 def _check_diameters(outer_diameter: float, inner_diameter: float) -> None:
-    """OD finite and > 0; ID finite, >= 0 and below OD (#5364)."""
-    _v.positive("outer_diameter", outer_diameter)
+    """OD and ID finite and >= 0, ID not above OD (#5364).
+
+    A zero diameter is a valid empty section (``hose_properties`` uses a zero
+    bore for no contents).
+    """
+    _v.non_negative("outer_diameter", outer_diameter)
     _v.non_negative("inner_diameter", inner_diameter)
-    if inner_diameter >= outer_diameter:
+    if inner_diameter > outer_diameter:
         raise ValueError(
-            f"inner_diameter must be below outer_diameter, got {inner_diameter} >= {outer_diameter}"
+            f"inner_diameter must not exceed outer_diameter, got {inner_diameter} > {outer_diameter}"
         )
 
 
