@@ -110,6 +110,8 @@ def reference_bases(cd_2sk: float = 0.65) -> list[CodeBasis]:
     API RP 2SK holds no circular-member Cd in the register, so its row uses the
     caller's ``cd_2sk`` (default 0.65, the smooth value of the other codes).
     """
+    if not math.isfinite(cd_2sk) or cd_2sk <= 0:
+        raise ValueError(f"cd_2sk must be finite and > 0, got {cd_2sk}")
     reg = load_register()
     v = lambda k: float(reg[k].require())  # noqa: E731
     return [

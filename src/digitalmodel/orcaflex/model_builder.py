@@ -405,6 +405,8 @@ def build_mooring_line(
 
     Reference: API RP 2SK, Section 5.
     """
+    if not (math.isfinite(water_depth) and water_depth > 0.0):
+        raise ValueError(f"water_depth must be finite and > 0, got {water_depth}")
     chain_top = line_length * 0.15
     mid_section = line_length * 0.60
     chain_bottom = line_length * 0.25

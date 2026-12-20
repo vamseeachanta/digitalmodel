@@ -104,6 +104,9 @@ def en1991_cylinder_cf0(register: Register, reynolds: float, k_over_b: float) ->
 
 def en1991_effective_slenderness(length: float, width: float) -> float:
     """Circular cylinder, Table 7.16 rows 1 to 3: 0.7 l/b from 50 m, l/b below 15 m, at most 70."""
+    for name, value in (("length", length), ("width", width)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     ratio = length / width
     weight = min(max((length - 15.0) / 35.0, 0.0), 1.0)
     return min((1.0 - 0.3 * weight) * ratio, 70.0)

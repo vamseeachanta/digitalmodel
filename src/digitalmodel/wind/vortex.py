@@ -97,6 +97,8 @@ def vortex_check(
     """Shedding frequency, critical speed, Scruton number and lock-in flag."""
     if (log_decrement is None) == (damping_ratio is None):
         raise ValueError("give exactly one of log_decrement or damping_ratio")
+    if not math.isfinite(speed) or speed < 0.0:
+        raise ValueError(f"speed must be finite and >= 0, got {speed}")
     delta = log_decrement if log_decrement is not None else log_decrement_from_damping_ratio(damping_ratio)
     band = lock_in_band.require() if isinstance(lock_in_band, SourcedValue) else lock_in_band
     lo, hi = (float(v) for v in band)

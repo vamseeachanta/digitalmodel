@@ -125,6 +125,13 @@ def derive_inlet_turbulence(
     on its shear-stress limiter (section 7.11). The default ratio alone does
     not establish friction recovery or prevent downstream turbulence decay.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(lpp)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"lpp must be finite and > 0, got {lpp!r}")
+    v = float(length_scale_factor)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length_scale_factor must be finite and > 0, got {length_scale_factor!r}")
     if velocity <= 0:
         raise ValueError(f"velocity must be positive, got {velocity}")
     if not 0.0 < intensity < 1.0:

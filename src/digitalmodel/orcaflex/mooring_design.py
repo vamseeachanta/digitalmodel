@@ -701,6 +701,9 @@ def estimate_line_length(
 
     Reference: API RP 2SK Section 5 — scope ratios typically 3-5 for catenary.
     """
+    for name, value in (("water_depth", water_depth), ("scope_ratio", scope_ratio)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     length = water_depth * scope_ratio
     if catenary:
         length *= 1.10
@@ -725,7 +728,16 @@ def calculate_pretension(
 
     Returns:
         Pretension at fairlead (kN).
+
+    ``water_depth`` is not read. A negative submerged weight (a buoyant line)
+    enters squared.
     """
+    for name, value in (("horizontal_tension", horizontal_tension),
+                        ("suspended_length", suspended_length)):
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+    if not math.isfinite(submerged_weight_per_m):
+        raise ValueError(f"submerged_weight_per_m must be finite, got {submerged_weight_per_m}")
     w_kn = submerged_weight_per_m / 1000.0
     V = w_kn * suspended_length
     return math.sqrt(horizontal_tension**2 + V**2)

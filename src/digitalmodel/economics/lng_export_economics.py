@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass
+from numbers import Integral
 
 from digitalmodel.field_development.lng_train_energy import Cited
 
@@ -191,8 +192,20 @@ def cargo_economics(
     )
 
 
+def _non_negative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0):
+        raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
+def _finite_value(name: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+
+
 def simple_payback_years(*, capex_usd: float, annual_cash_usd: float) -> float:
     """Capital divided by a level yearly cash flow; infinite if the cash is not positive."""
+    _non_negative("capex_usd", capex_usd)
+    _finite_value("annual_cash_usd", annual_cash_usd)
     if annual_cash_usd <= 0:
         return math.inf
     return capex_usd / annual_cash_usd
@@ -200,6 +213,11 @@ def simple_payback_years(*, capex_usd: float, annual_cash_usd: float) -> float:
 
 def discounted_payback_years(*, capex_usd: float, annual_cash_usd: float, rate: float, horizon: int = 60) -> float:
     """Years until discounted level cash repays the capital, interpolated within the year."""
+    _non_negative("capex_usd", capex_usd)
+    _finite_value("annual_cash_usd", annual_cash_usd)
+    _non_negative("rate", rate)
+    if isinstance(horizon, bool) or not isinstance(horizon, Integral) or horizon < 1:
+        raise ValueError(f"horizon must be an integer >= 1, got {horizon}")
     if annual_cash_usd <= 0:
         return math.inf
     if rate <= 0:
@@ -217,6 +235,11 @@ def breakeven_fee_usd_per_mmbtu(
     *, capex_usd: float, contracted_mmbtu_per_year: float, fixed_opex_usd_per_year: float, rate: float, years: int
 ) -> float:
     """Fixed fee that repays the capital within ``years`` at discount rate ``rate``."""
+    _non_negative("capex_usd", capex_usd)
+    _non_negative("fixed_opex_usd_per_year", fixed_opex_usd_per_year)
+    _non_negative("rate", rate)
+    _finite_value("contracted_mmbtu_per_year", contracted_mmbtu_per_year)
+    _finite_value("years", years)
     if contracted_mmbtu_per_year <= 0 or years <= 0:
         raise ValueError("contracted volume and years must be positive")
     annuity = years if rate <= 0 else (1 - (1 + rate) ** -years) / rate

@@ -429,6 +429,13 @@ def calculate_weight_in_water(
     Returns:
         Submerged weight per unit length (N/m). Positive = sinks.
     """
+    for name, value in (("outer_diameter", outer_diameter), ("wall_thickness", wall_thickness),
+                        ("steel_density", steel_density), ("seawater_density", seawater_density)):
+        positive(name, value)
+    for name, value in (("coating_thickness", coating_thickness),
+                        ("coating_density", coating_density),
+                        ("contents_density", contents_density)):
+        non_negative(name, value)
     g = 9.80665
     id_ = outer_diameter - 2 * wall_thickness
     total_od = outer_diameter + 2 * coating_thickness

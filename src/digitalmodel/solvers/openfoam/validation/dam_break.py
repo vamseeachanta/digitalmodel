@@ -108,6 +108,10 @@ def dimensionless_time(t: float, column_width: float) -> float:
 
 def dimensionless_front(x: float, column_width: float) -> float:
     """Martin & Moyce dimensionless surge-front position ``Z = x/a``."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(x)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"x must be finite and >= 0, got {x!r}")
     if column_width <= 0.0:
         raise ValueError(f"column_width must be positive, got {column_width}")
     return x / column_width

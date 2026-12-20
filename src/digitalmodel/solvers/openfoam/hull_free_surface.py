@@ -159,6 +159,10 @@ def free_surface_target_cell_size(
     The stages do the work, so the background cell is allowed to be
     ``2**stages`` times the cell the criterion asks for in the plane.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(refinement_stages)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"refinement_stages must be a whole number >= 0, got {refinement_stages!r}")
     if cells_per_wavelength <= 0:
         raise FreeSurfaceResolutionError(
             f"cells_per_wavelength must be positive, got {cells_per_wavelength}"

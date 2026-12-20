@@ -404,7 +404,9 @@ class CatenaryStatics:
             # The kernel works in N and takes forces of that size as a guess.
             h, v = solve_catenary(span, rise, length, weight * 1e3, ea * 1e3)
             reached = catenary_endpoint(h, v, length, weight * 1e3, ea * 1e3)
-        except (RuntimeError, OverflowError, ZeroDivisionError) as error:
+        except (RuntimeError, OverflowError, ZeroDivisionError, ValueError) as error:
+            # catenary_endpoint refuses a non-positive tension (#5364); the
+            # line is then reported as failed, not passed.
             raise StaticsFailed(f"{name}: {error}") from error
         if math.dist(reached, (span, rise)) > 1e-6 * length:
             raise StaticsFailed(f"{name}: catenary does not reach the fairlead")

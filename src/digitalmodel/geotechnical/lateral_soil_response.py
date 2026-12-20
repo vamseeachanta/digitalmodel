@@ -25,6 +25,7 @@ regression coefficients have no supplied fit accuracy or derivation and are
 required inputs, never embedded constants. No additional standard is claimed
 for those regressions or for the generic property interpolation.
 """
+import math
 
 from dataclasses import dataclass, fields
 from math import atanh, isfinite, tanh
@@ -219,6 +220,13 @@ def linear_property_at_depth(
     No standard clause is stated in the source for this generic interpolation.
     Extrapolation requires explicit selection; it does not qualify a soil layer.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(start_value_si)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"start_value_si must be finite and >= 0, got {start_value_si!r}")
+    v = float(end_value_si)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"end_value_si must be finite and >= 0, got {end_value_si!r}")
     check_values(positive=(), nonnegative=(depth_m, start_depth_m, end_depth_m),
                   signed=(start_value_si, end_value_si))
     depth_m, start_depth_m, end_depth_m, start_value_si, end_value_si = map(

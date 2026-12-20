@@ -1,5 +1,6 @@
 """Expected-value launch decision from section 8.3 of the warm-start design."""
 from __future__ import annotations
+import math
 
 from dataclasses import dataclass
 
@@ -36,6 +37,16 @@ class Decision:
 def decide(hop: str, n_cold: int, checkpoint: int, hops: list[dict], *,
            n_abort: int | None = None, margin_fraction: float = .10,
            calibrate: bool = False) -> Decision:
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(n_cold)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"n_cold must be a whole number >= 1, got {n_cold!r}")
+    v = float(checkpoint)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"checkpoint must be a whole number >= 1, got {checkpoint!r}")
+    v = float(margin_fraction)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"margin_fraction must be finite and >= 0, got {margin_fraction!r}")
     f = PRIORS[hop]
     usable = [h for h in hops if not str(h.get("decision", "")).startswith("NOT_ATTEMPTED")
               and "_INVALID_" not in str(h.get("decision", ""))
