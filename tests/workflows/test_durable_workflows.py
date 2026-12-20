@@ -2426,16 +2426,29 @@ def test_rao_spectral_fatigue_constant_rao_matches_fixed_gain_screening(tmp_path
 
     cfg = engine(inputfile=str(input_path))
 
-    expected = _spectral_fatigue_annual_damage(
-        {"Hs": hs, "Tp": tp},
-        gamma=gamma,
-        stress_gain_MPa_per_m=gain,
-        sn_slope=sn_slope,
-        sn_intercept=sn_log_intercept,
-    )
+    # The RAO caller samples the qualified response grid (#4094, PRO-93); the
+    # fixed-gain atlas caller keeps its stated 2.0 rad/s truncation. On the same
+    # grid the constant RAO still reduces exactly to the fixed-gain model.
+    from unittest import mock
+
+    from digitalmodel.hydrodynamics import wave_spectra
+
+    with mock.patch.object(wave_spectra, "LEGACY_FREQ_MAX", wave_spectra.RESPONSE_FREQ_MAX), \
+            mock.patch.object(wave_spectra, "LEGACY_N_POINTS", wave_spectra.RESPONSE_N_POINTS):
+        expected = _spectral_fatigue_annual_damage(
+            {"Hs": hs, "Tp": tp},
+            gamma=gamma,
+            stress_gain_MPa_per_m=gain,
+            sn_slope=sn_slope,
+            sn_intercept=sn_log_intercept,
+        )
 
     location = cfg["rao_spectral_fatigue"]["locations"][0]
     assert location["annual_damage"] == pytest.approx(expected, rel=1e-9)
+    # A constant gain keeps the omega**-5 wave tail, so the damage still moves by
+    # more than 1 % when the grid is doubled: reported as not qualified.
+    assert location["grid_qualified"] is False
+    assert location["grid_doubling_damage_changes"][0] > 0.01
     assert location["fatigue_life_years"] == pytest.approx(1.0 / expected, rel=1e-9)
     assert cfg["rao_spectral_fatigue"]["wave_to_stress_transfer"] == (
         "S_stress(f) = |H(f)|**2 * S_wave(f)"

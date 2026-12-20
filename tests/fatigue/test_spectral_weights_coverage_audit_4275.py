@@ -19,7 +19,8 @@ SPECTRAL = "spectral_fatigue"
 RAO = "rao_spectral_fatigue"
 OMITTED = object()
 GRID_MIN = 0.02 / (2 * math.pi)
-GRID_MAX = 2.0 / (2 * math.pi)
+# Qualified response grid of the RAO caller (#4094, PRO-93): 8 rad/s, 400 points.
+GRID_MAX = 8.0 / (2 * math.pi)
 
 
 def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0),
@@ -161,7 +162,7 @@ def test_scatter_single_state_default_and_multiple_omission():
         scatter([state, SeaStateEntry(0, 10, 0)])
 
 
-@pytest.mark.parametrize("band", [(0.4, 0.5), (0.0, 0.003), (0, GRID_MIN), (GRID_MAX, 0.5)])
+@pytest.mark.parametrize("band", [(1.3, 1.5), (0.0, 0.003), (0, GRID_MIN), (GRID_MAX, 1.5)])
 def test_unit_rao_needs_positive_width_overlap(tmp_path, band):
     with pytest.raises(ValueError, match="overlap"):
         run_workflow(tmp_path, RAO, [OMITTED], band=band)
@@ -185,10 +186,10 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
     with open(result["results_csv"], encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     for share, period, row in zip(shares, periods, rows, strict=True):
-        omega, wave = WaveSpectra().jonswap(hs=4, tp=period, gamma=3.3, freq_max=2.0, n_points=100)
+        omega, wave = WaveSpectra().jonswap(hs=4, tp=period, gamma=3.3, freq_max=8.0, n_points=400)
         f = omega / (2 * np.pi)
         stress = np.interp(f, band, gains) ** 2 * wave * (2 * np.pi)
-        assert f[[0, -1]] == pytest.approx([0.003183, 0.318310], abs=0.0000005)
+        assert f[[0, -1]] == pytest.approx([0.003183, 1.273240], abs=0.0000005)
         total = trapezoid(stress, f)
         assert float(row["rms_stress_MPa"]) ** 2 == pytest.approx(total, rel=1e-12)
         if gains == (1.0, 1.0):
@@ -200,7 +201,8 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         assert 0.0 <= share <= 1.0
         assert share == pytest.approx(expected, abs=1e-12)
         if band == (0.08, 0.12) and gains == (1.0, 1.0) and period == 10.0:
-            assert share == pytest.approx(0.3258479588766998, abs=1e-15)
+            # Re-pinned for the 8 rad/s response grid (#4094); 0.32585 on the legacy grid.
+            assert share == pytest.approx(0.331177998525758, abs=1e-15)
 
 
 @pytest.mark.parametrize("band,gains", [
