@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import yaml
+from digitalmodel.common import fast_yaml
 
 from ..yaml_utils import OrcaFlexLoader, read_compound_table
 from .schema.generic import (
@@ -162,7 +162,7 @@ class MonolithicExtractor:
         except UnicodeDecodeError:
             text = self.yaml_path.read_text(encoding="latin-1")
         merged: dict[str, Any] = {}
-        for doc in yaml.safe_load_all(text):
+        for doc in fast_yaml.safe_load_all(text):
             if isinstance(doc, dict):
                 merged.update(doc)
         return merged
@@ -683,7 +683,7 @@ class GeneratedModelExtractor(MonolithicExtractor):
         if path.suffix.lower() not in {".yml", ".yaml"}:
             raise ValueError("Only OrcaFlex YAML inputs are supported")
         with path.open(encoding="utf-8-sig") as stream:
-            return yaml.load(stream, Loader=OrcaFlexLoader)
+            return fast_yaml.safe_load(stream, OrcaFlexLoader)
 
     def _include_paths(self) -> Iterator[Path]:
         directives = self._read_document(self.yaml_path)

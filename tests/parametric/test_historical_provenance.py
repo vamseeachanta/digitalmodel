@@ -272,6 +272,20 @@ def test_snapshot_asks_git_once_and_still_rejects_changed_evidence(inventory, mo
     assert asked, "nothing is kept after the block"
 
 
+def test_snapshot_blob_reader_matches_git_and_rejects_other_objects():
+    head = history._git(ROOT, "rev-parse", "HEAD").decode().strip()
+    blob = history._tree_entry(ROOT, head, "AGENTS.md").split(None, 3)[2].decode()
+    expected = history._git(ROOT, "cat-file", "blob", blob)
+    with history.repository_snapshot():
+        for unavailable in ("0" * 40, head):  # a missing object and a commit
+            with pytest.raises(OSError):
+                history._blob(ROOT, unavailable)
+        assert history._blob(ROOT, blob) == expected
+        reader = history._SNAPSHOT.get()[(str(ROOT), "blob reader")]
+        assert reader._process.poll() is None
+    assert reader._process.poll() == 0, "the Git process ends with the snapshot"
+
+
 def test_historical_viv_standards_are_not_current_defaults(inventory):
     row = next(r for r in inventory["atlases"] if "/862a28080fc9/" in r["manifest"])
     assert row["basis"]["standards"] == [{"id": "DNV-RP-F105", "edition": "2017-06"}]

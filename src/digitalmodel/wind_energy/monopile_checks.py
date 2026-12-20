@@ -239,23 +239,22 @@ class UnitWaveLoads:
 
     def __init__(self, hs_m, tp_s, depth_m, elevations_m, cd, cm, n_z=80, n_phase=144):
         height, _ = design_wave(hs_m, depth_m)
-        drags, inertias = [], []
-        for phase in np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False):
-            eta = height / 2.0 * np.cos(phase)
-            drag, inertia = [], []
-            for z0 in elevations_m:
-                if z0 >= eta:
-                    drag.append((0.0, 0.0))
-                    inertia.append((0.0, 0.0))
-                    continue
-                z = np.linspace(z0, eta, n_z)
-                u, a = kinematics(height, tp_s, depth_m, depth_m * (z - eta) / (depth_m + eta), -phase)
-                fd, fi = 0.5 * RHO_SEAWATER * cd * np.abs(u) * u, RHO_SEAWATER * cm * np.pi / 4.0 * a
-                drag.append((_trapezoid(fd, z), _trapezoid(fd * (z - z0), z)))
-                inertia.append((_trapezoid(fi, z), _trapezoid(fi * (z - z0), z)))
-            drags.append(drag)
-            inertias.append(inertia)
-        self.drag, self.inertia = np.array(drags) / 1000.0, np.array(inertias) / 1000.0
+        phases = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
+        surface = height / 2.0 * np.cos(phases)
+        # [phase, elevation, (shear, moment)]; zero where the surface is below the elevation
+        drag, inertia = np.zeros((2, n_phase, len(elevations_m), 2))
+        for j, z0 in enumerate(elevations_m):
+            wet = surface > z0
+            if not wet.any():
+                continue
+            eta, phase = surface[wet][:, None], phases[wet][:, None]
+            z = np.ascontiguousarray(np.linspace(z0, eta[:, 0], n_z, axis=-1))  # one row per phase
+            u, a = kinematics(height, tp_s, depth_m, depth_m * (z - eta) / (depth_m + eta), -phase)
+            fd, fi = 0.5 * RHO_SEAWATER * cd * np.abs(u) * u, RHO_SEAWATER * cm * np.pi / 4.0 * a
+            for out, f in ((drag, fd), (inertia, fi)):
+                out[wet, j, 0] = _trapezoid(f, z)
+                out[wet, j, 1] = _trapezoid(f * (z - z0), z)
+        self.drag, self.inertia = drag / 1000.0, inertia / 1000.0
 
     def envelope(self, diameter_m: float) -> tuple[np.ndarray, np.ndarray]:
         """Largest shear (kN) and moment (kN m) at each elevation over the cycle."""

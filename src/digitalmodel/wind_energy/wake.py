@@ -27,6 +27,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .power_curve import PowerCurve
+
 
 @dataclass
 class Layout:
@@ -113,9 +115,14 @@ def gaussian_deficit(ct, dx, dr, D: float, k: float):
     c = 1.0 - np.sqrt(np.clip(1.0 - ct / (8.0 * sigma_d**2), 0.0, None))
     # rotor average of exp(-r^2 / 2 sigma^2) over sample points
     dr = np.asarray(dr, dtype=float)
-    yy = (dr[..., None] + _PY * D / 2.0) / (sigma_d[..., None] * D)
-    zz = (_PZ * D / 2.0) / (sigma_d[..., None] * D)
-    shape = np.exp(-0.5 * (yy**2 + zz**2)).mean(axis=-1)
+    width = sigma_d[..., None] * D
+    arg = (dr[..., None] + _PY * D / 2.0) / width
+    arg *= arg  # in place: the arrays hold every rotor point
+    zz = (_PZ * D / 2.0) / width
+    zz *= zz
+    arg += zz
+    arg *= -0.5
+    shape = np.exp(arg, out=arg).mean(axis=-1)
     return np.where(pos, c * shape, 0.0)
 
 
@@ -138,7 +145,10 @@ def turbine_speeds(layout: Layout, curve, direction_deg: float, speeds,
     c = -layout.x * ey + layout.y * ex  # crosswind coordinate
     order = np.argsort(s, kind="stable")
     D = curve.rotor_diameter_m
-    u_eff = np.repeat(U[:, None], layout.n, axis=1)
+    u_all = np.repeat(U[:, None], layout.n, axis=1)
+    # a free stream speed without thrust has no wake: every turbine sees it unchanged
+    live = curve.thrust_coefficient(U) != 0.0
+    U, u_eff = U[live], u_all[live]
     ct_up = np.zeros_like(u_eff)
     done: list[int] = []
     for j in order:
@@ -151,7 +161,8 @@ def turbine_speeds(layout: Layout, curve, direction_deg: float, speeds,
             u_eff[:, j] = U * (1.0 - np.sqrt((frac**2).sum(axis=1)))
         ct_up[:, j] = curve.thrust_coefficient(u_eff[:, j])
         done.append(j)
-    return u_eff
+    u_all[live] = u_eff
+    return u_all
 
 
 @dataclass
@@ -222,6 +233,10 @@ def direction_averaged_speeds(layout: Layout, curve, direction_deg: float, speed
     return acc ** (1.0 / 3.0)
 
 
+_KEPT_TABLES: dict = {}  # arrays of the last farm tables, by the value of every input
+_KEPT_MAX = 8
+
+
 def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None = None,
                direction_step_deg: float = 1.0, direction_sigma_deg: float = 5.0,
                speeds=None) -> FarmTable:
@@ -231,8 +246,30 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     uncertainty of ``direction_sigma_deg`` (wind veer within the hour and
     sensor error). Without it the narrow-sector wake deficits are too deep
     against measured data (see the Horns Rev 1 test).
+
+    A case is often run again with only its cost or wind record changed, so the
+    last tables are kept and reused when every input is equal. Their arrays are
+    read-only.
     """
     speeds = np.arange(0.0, curve.cut_out + 0.25, 0.5) if speeds is None else np.asarray(speeds, float)
+    k = DEFAULT_K[model] if k is None else k
+    if type(curve) is not PowerCurve:  # its methods may use more than the table
+        return FarmTable(*_tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds))
+    arrays = (layout.x, layout.y, curve.wind_speed, curve.power_kw, curve.ct, speeds)
+    key = (model, MODELS[model], k, direction_step_deg, direction_sigma_deg, curve.rotor_diameter_m,
+           *((a.shape, a.tobytes()) for a in arrays))
+    if key not in _KEPT_TABLES:
+        table = _tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds.copy())
+        for a in table:
+            a.flags.writeable = False
+        while len(_KEPT_TABLES) >= _KEPT_MAX:
+            _KEPT_TABLES.pop(next(iter(_KEPT_TABLES)))
+        _KEPT_TABLES[key] = table
+    return FarmTable(*_KEPT_TABLES[key])
+
+
+def _tabulate(layout, curve, model, k, direction_step_deg, direction_sigma_deg, speeds) -> tuple:
+    """The four arrays of a :class:`FarmTable`."""
     dirs = np.arange(0.0, 360.0, direction_step_deg)
     off, w = direction_weights(direction_sigma_deg)
     fine = np.arange(0.0, 360.0, 1.0)
@@ -243,4 +280,4 @@ def farm_table(layout: Layout, curve, model: str = "gaussian", k: float | None =
     for i, d in enumerate(dirs):
         idx = np.rint(np.mod(d + off, 360.0)).astype(int) % 360
         tp[i] = np.tensordot(w, p_fine[idx], axes=(0, 0))
-    return FarmTable(dirs, speeds, tp, curve.power(speeds))
+    return dirs, speeds, tp, curve.power(speeds)
