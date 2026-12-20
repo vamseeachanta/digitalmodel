@@ -88,7 +88,9 @@ def test_elastic_directional_stresses_from_plate_rigidity(edge):
 def test_edge_coefficients_at_round_aspect_ratios(aspect, edge):
     """Illustrative example coefficients; restraint formulas are source-stated methods."""
     if edge == PlateEdgeCondition.SIMPLY_SUPPORTED:
-        transverse, shear = (1 + aspect**2)**2, 5.34 + 4 * aspect**2
+        # Classical k_tau: 5.34 + 4 (b/l)^2 holds for b <= l; b > l uses 4 + 5.34 (b/l)^2.
+        transverse = (1 + aspect**2)**2
+        shear = 5.34 + 4 * aspect**2 if aspect <= 1 else 4 + 5.34 * aspect**2
     else:
         transverse, shear = 1 + 2.5 * aspect**2 + 5 * aspect**4, 9 + 5.6 * aspect**2
     coefficients = BucklingCoefficients()

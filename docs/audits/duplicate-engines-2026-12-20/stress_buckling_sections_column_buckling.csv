@@ -1,0 +1,551 @@
+group,formula,member,case,value,reference_member,rel_diff
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0,4667946.243855353,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,1,25028025.17959385,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2,29584599.523116477,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,3,15603253.357652938,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,4,101142032.88009454,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,5,165041267.11438033,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,6,101201.08076457377,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,7,69738677.83800517,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,8,1497784784.3705506,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,9,7258190.493277562,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,10,64756095.998856634,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,11,508280425.9189136,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,12,29911559.02570803,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,13,1693642.2076369568,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,14,34782588.37735846,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,15,6789577.563204242,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,16,25035358.47528678,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,17,14710914.788579792,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,18,1187985183.655759,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,19,220858.8218250036,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,20,17289831.8647898,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,21,52774045.46978281,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,22,44580644.380644575,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,23,3257208.187237887,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,24,276435292.34650934,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,25,2901553.873674677,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,26,5573780.165458704,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,27,10922827.48794827,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,28,1218454.3440742334,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,29,122072759.52169453,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,30,480278675.82096463,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,31,1639081.65387931,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,32,7864604.699435605,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,33,121889657.06599805,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,34,704720454.3232605,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,35,4111181.8711567107,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,36,1183477.2833032901,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,37,167567.93256898518,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,38,2975815.7964246874,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,39,8017010.022257686,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,40,33105538.391837426,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,41,5054195085.807295,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,42,468130884.967987,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,43,85176491.43110341,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,44,2894952.3661864814,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,45,141158030.92307368,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,46,45556510.806106016,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,47,66911159.48159661,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,48,278263.94708984194,,
+column_buckling,euler_load pi2EI/(KL)2,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,49,79062.42617553435,,
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,0,4667946.2438553525,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,1,25028025.17959385,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,2,29584599.523116477,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,3,15603253.357652938,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,4,101142032.88009454,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,5,165041267.11438033,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,6,101201.08076457377,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,7,69738677.83800516,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,8,1497784784.3705504,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,9,7258190.493277563,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,10,64756095.998856634,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,11,508280425.9189137,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,12,29911559.025708035,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,13,1693642.2076369566,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,14,34782588.37735846,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,15,6789577.563204242,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,16,25035358.475286778,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,17,14710914.78857979,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,18,1187985183.6557593,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,19,220858.8218250036,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,20,17289831.8647898,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,21,52774045.4697828,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,22,44580644.38064457,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,23,3257208.187237888,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,24,276435292.34650934,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,25,2901553.8736746768,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,26,5573780.165458705,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,27,10922827.487948272,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,28,1218454.3440742332,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,29,122072759.5216945,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,30,480278675.8209647,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,31,1639081.6538793102,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,32,7864604.699435606,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,33,121889657.06599806,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,34,704720454.3232605,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,35,4111181.8711567097,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,36,1183477.2833032901,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,37,167567.93256898515,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,38,2975815.7964246874,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,39,8017010.022257687,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,40,33105538.39183742,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,41,5054195085.807296,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,42,468130884.96798706,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,43,85176491.43110341,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,44,2894952.366186482,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,45,141158030.9230737,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,46,45556510.806106016,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,47,66911159.481596604,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,48,278263.94708984194,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,fe.elastic_buckling_workflow:_euler_reference_load,49,79062.42617553436,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,0,4667946.2438553525,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,1,25028025.17959385,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,2,29584599.523116477,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,3,15603253.357652938,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,4,101142032.88009456,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,5,165041267.11438036,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,6,101201.08076457378,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,7,69738677.83800516,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,8,1497784784.3705506,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,9,7258190.493277564,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,10,64756095.998856634,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,11,508280425.9189137,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,12,29911559.025708035,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,13,1693642.2076369568,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,14,34782588.37735847,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,15,6789577.563204241,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,16,25035358.47528678,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,17,14710914.788579788,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,18,1187985183.6557593,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,19,220858.8218250036,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,20,17289831.864789803,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,21,52774045.46978279,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,22,44580644.38064456,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,23,3257208.1872378876,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,24,276435292.34650934,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,25,2901553.8736746768,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,26,5573780.165458705,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,27,10922827.487948272,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,28,1218454.3440742332,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,29,122072759.52169451,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,30,480278675.82096463,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,31,1639081.6538793102,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,32,7864604.699435605,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,33,121889657.06599805,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,34,704720454.3232604,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,35,4111181.87115671,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,36,1183477.2833032904,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,37,167567.93256898515,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,38,2975815.796424687,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,39,8017010.0222576875,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,40,33105538.39183742,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,41,5054195085.807296,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,42,468130884.967987,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,43,85176491.43110342,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,44,2894952.366186482,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,45,141158030.9230737,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,46,45556510.806106016,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,47,66911159.48159661,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,48,278263.9470898419,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,marine_ops.jackup_failure_sequence:member_capacity,49,79062.42617553438,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,4.440892098500626e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,0,4667946.243855353,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,1,25028025.179593854,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,2,29584599.52311647,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,3,15603253.357652938,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,4,101142032.88009454,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,5,165041267.1143803,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,6,101201.08076457375,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,7,69738677.83800516,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,8,1497784784.3705502,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,9,7258190.493277563,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,10,64756095.99885663,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,11,508280425.9189137,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,12,29911559.025708027,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,13,1693642.2076369568,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,14,34782588.37735847,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,15,6789577.563204242,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,16,25035358.475286774,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,17,14710914.78857979,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,18,1187985183.6557593,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,19,220858.82182500357,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,20,17289831.864789803,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,21,52774045.46978281,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,22,44580644.38064457,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,23,3257208.187237888,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,24,276435292.3465094,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,25,2901553.873674677,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,26,5573780.165458704,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,27,10922827.487948272,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,28,1218454.3440742332,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,29,122072759.52169453,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,30,480278675.8209645,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,31,1639081.6538793105,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,32,7864604.699435606,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,33,121889657.06599805,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,34,704720454.3232604,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,35,4111181.87115671,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,36,1183477.2833032904,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,37,167567.93256898518,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,38,2975815.796424687,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-1.1102230246251565e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,39,8017010.022257687,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,40,33105538.391837414,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,41,5054195085.807296,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,42,468130884.96798706,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,43,85176491.43110341,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,44,2894952.366186482,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,45,141158030.92307368,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,46,45556510.806106016,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,0.0
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,47,66911159.48159659,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-3.3306690738754696e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,48,278263.9470898419,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-2.220446049250313e-16
+column_buckling,euler_load pi2EI/(KL)2,riser.effective_tension:buckling_screen,49,79062.42617553438,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,4.440892098500626e-16
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,0,2435450.214185402,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,1,13058100.09370114,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,2,15435443.22945207,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652175
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,3,8140827.838775445,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652175
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,4,52769756.28526671,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,5,86108487.19011147,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,6,52800.56387716892,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,7,36385397.13287226,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,8,781452930.9759394,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,9,3786881.9964926415,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,10,33785789.21679477,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,11,265189787.4359549,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,12,15606030.796021583,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,13,883639.4126801515,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,14,18147437.414273985,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,15,3542388.2938456926,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,16,13061926.16101919,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,17,7675259.889693801,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.47826086956521763
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,18,619818356.6899614,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,19,115230.68964782797,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,20,9020781.842499029,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,21,27534284.592930153,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652175
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,22,23259466.633379772,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652175
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,23,1699412.9672545502,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,24,144227109.05035272,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,25,1513854.1949607013,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,26,2908059.2167610633,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,27,5698866.515451274,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,28,635715.3099517736,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.47826086956521763
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,29,63690135.40262322,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652175
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,30,250580178.68919897,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,31,855173.0368065967,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,32,4103272.0170968375,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,33,63594603.68660768,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,34,367680237.03822285,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,35,2144964.454516545,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,36,617466.4086799778,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,37,87426.7474272966,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,38,1552599.5459607064,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,39,4182787.837699662,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,40,17272454.81313257,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,41,2636971349.11685,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,42,244242200.8528629,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,43,44439908.572749615,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652173
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,44,1510409.9301842516,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,45,73647668.3076906,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,46,23768614.33362053,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,47,34910170.16431125,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.47826086956521774
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,48,145181.18978600448,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652174
+column_buckling,euler_allowable_api2a F'e=12pi2E/23(KL/r)2,jacket_topside.member_checks:_euler_fe,49,41249.9614828875,structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load,-0.4782608695652172
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0,450154099.9435445,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,1,421941848.77699435,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2,366903115.47255045,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,3,232998647.10876018,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,4,392406531.3713425,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,5,233855654.02338845,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,6,284105625.1882278,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,7,219411515.3467648,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,8,376900311.9843933,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,9,271632060.2224168,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,10,309165953.2519082,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,11,456331327.99755585,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,12,222046698.14813018,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,13,220974266.06129283,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,14,277751239.1008651,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,15,188241407.90320802,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,16,206966062.5487277,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,17,195465846.22624254,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,18,442855008.0663927,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,19,241986093.37437177,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,20,432084612.5335895,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,21,347997216.4633053,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,22,223759488.8048002,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,23,389340439.42503744,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,24,221580702.55504033,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,25,383970245.8132315,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,26,271604334.88665396,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,27,227530249.10164788,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,28,293362466.5004066,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,29,385109438.1516497,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,30,453443552.17578346,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,31,347156796.9691963,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,32,295037856.221067,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,33,384771517.4198217,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,34,395185853.9627979,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,35,184818757.0341494,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,36,72472257.16884571,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,37,409570409.28244865,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,38,448772627.07528853,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,39,238225525.9246761,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,40,452086749.7541792,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,41,254730140.65439013,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,42,353595544.71471834,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,43,369038357.4217133,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,44,228086617.45692238,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,45,278916237.10522157,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,46,385911231.95619184,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,47,98888476.97008562,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,48,272255589.02518505,,
+column_buckling,johnson_ostenfeld,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,49,236727623.7019472,,
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,0,450154099.9435445,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,1,421941848.77699435,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,2,366903115.47255045,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,3,232998647.10876018,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,4,392406531.3713425,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,5,233855654.02338845,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,6,284105625.1882278,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,7,219411515.3467648,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,8,376900311.9843933,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,9,271632060.2224168,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,10,309165953.2519082,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,11,456331327.99755585,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,12,222046698.14813018,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,13,220974266.06129283,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,14,277751239.1008651,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,15,188241407.90320802,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,16,206966062.5487277,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,17,195465846.22624254,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,18,442855008.0663927,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,19,241986093.37437177,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,20,432084612.5335895,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,21,347997216.4633053,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,22,223759488.8048002,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,23,389340439.42503744,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,24,221580702.55504033,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,25,383970245.8132315,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,26,271604334.88665396,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,27,227530249.10164788,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,28,293362466.5004066,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,29,385109438.1516497,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,30,453443552.17578346,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,31,347156796.9691963,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,32,295037856.221067,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,33,384771517.4198217,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,34,395185853.9627979,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,35,184818757.0341494,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,36,72472257.16884571,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,37,409570409.28244865,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,38,448772627.07528853,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,39,238225525.9246761,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,40,452086749.7541792,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,41,254730140.65439013,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,42,353595544.71471834,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,43,369038357.4217133,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,44,228086617.45692238,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,45,278916237.10522157,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,46,385911231.95619184,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,47,98888476.97008562,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,48,272255589.02518505,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,structural_analysis.abs_panel_buckling:_stresses,49,236727623.7019472,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],0,450154099.94354457,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],1,421941848.7769943,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],2,366903115.47255045,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],3,232998647.1087602,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],4,392406531.37134254,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],5,233855654.02338842,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],6,284105625.1882277,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],7,219411515.34676486,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],8,376900311.9843933,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],9,271632060.22241676,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],10,309165953.2519082,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],11,456331327.9975558,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],12,222046698.1481302,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],13,220974266.06129283,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],14,277751239.10086507,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],15,188241407.90320802,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],16,206966062.54872766,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],17,195465846.22624254,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],18,442855008.0663927,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],19,241986093.37437177,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],20,432084612.5335895,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],21,347997216.46330523,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],22,223759488.80480024,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],23,389340439.42503744,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],24,221580702.55504033,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],25,383970245.8132316,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],26,271604334.88665396,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],27,227530249.10164785,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],28,293362466.5004066,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],29,385109438.1516498,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],30,453443552.17578346,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],31,347156796.96919626,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],32,295037856.221067,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],33,384771517.4198217,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],34,395185853.9627978,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],35,184818757.0341494,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],36,72472257.1688457,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],37,409570409.2824486,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],38,448772627.07528853,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],39,238225525.92467606,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],40,452086749.75417924,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],41,254730140.6543901,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],42,353595544.7147184,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],43,369038357.42171323,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],44,228086617.45692235,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],45,278916237.10522157,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],46,385911231.9561919,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,2.220446049250313e-16
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],47,98888476.97008562,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],48,272255589.02518505,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,0.0
+column_buckling,johnson_ostenfeld,jacket_topside.member_checks:_allowable_compression[xFS],49,236727623.70194718,structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0,0.15376278491818232,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,1,0.35448154357978673,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2,0.4142095562687646,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,3,0.2175648375220828,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,4,0.2690797106706571,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,5,0.4538024267277249,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,6,0.984471796494569,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,7,0.21756909062719032,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,8,0.6394512598326383,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,9,0.12927439088011572,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,10,0.9741422399312619,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,11,0.5484891219707279,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,12,0.8480943532985639,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,13,0.27558351454619723,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,14,0.19837133128557208,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,15,0.9283980616404404,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,16,0.2806684927747762,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,17,0.15941123490567286,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,18,0.8180374027792964,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,19,0.15005776107792315,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,20,0.9364116281828252,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,21,0.29114788890043664,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,22,0.15079688321002516,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,23,0.14437475485070206,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,24,0.7509247398447804,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,25,0.37807962856634064,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,26,0.586547631207911,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,27,0.42283441226321394,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,28,0.7965774036191829,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,29,0.24469162375217407,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,30,0.9698409663433455,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,31,0.9165494956078486,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,32,0.9562297926564771,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,33,0.4551873169193975,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,34,0.20442066970293646,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,35,0.5193528682696842,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,36,0.36255787782068816,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,37,0.7751369170246916,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,38,0.31237299814585184,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,39,0.18190417134844028,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,40,0.20800880595793333,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,41,0.9664385923867516,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,42,0.15690182010185572,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,43,0.5292644671489467,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,44,0.12936764670307133,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,45,0.22911889553622508,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,46,0.9417325916845406,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,47,0.801099145667187,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,48,0.14109920604552717,,
+column_buckling,perry_robertson chi,plate_capacity.perry_robertson:perry_robertson_strength_ratio,49,0.5858071860592545,,
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,0,0.15376278491818232,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,1,0.3544815435797867,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,2,0.4142095562687646,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,3,0.2175648375220828,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,4,0.2690797106706571,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,5,0.4538024267277249,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,6,0.984471796494569,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,7,0.21756909062719032,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,8,0.6394512598326383,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,9,0.12927439088011572,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,10,0.9741422399312619,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,11,0.5484891219707279,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,12,0.8480943532985639,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,13,0.27558351454619723,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,14,0.19837133128557208,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,15,0.9283980616404404,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,16,0.2806684927747762,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,17,0.15941123490567286,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,18,0.8180374027792963,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,19,0.15005776107792315,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,20,0.9364116281828252,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,21,0.29114788890043664,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,22,0.15079688321002516,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,23,0.14437475485070206,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,24,0.7509247398447804,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,25,0.37807962856634064,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,26,0.5865476312079111,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,27,0.42283441226321394,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,28,0.7965774036191829,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,29,0.24469162375217407,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,30,0.9698409663433455,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,31,0.9165494956078484,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,32,0.9562297926564771,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,33,0.4551873169193975,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,34,0.20442066970293643,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,35,0.5193528682696842,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,36,0.3625578778206882,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,37,0.7751369170246917,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,38,0.31237299814585184,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,39,0.18190417134844028,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,40,0.20800880595793333,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,41,0.9664385923867516,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,42,0.15690182010185574,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,43,0.5292644671489466,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,44,0.12936764670307135,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,45,0.22911889553622508,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,46,0.9417325916845406,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,47,0.8010991456671868,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,48,0.14109920604552714,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor,49,0.5858071860592545,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,0,0.15376278491818227,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-3.3306690738754696e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,1,0.35448154357978673,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,2,0.41420955626876466,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,3,0.2175648375220828,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,4,0.26907971067065717,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,5,0.45380242672772486,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,6,0.9844717964945686,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-3.3306690738754696e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,7,0.21756909062719032,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,8,0.6394512598326382,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,9,0.12927439088011566,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,10,0.9741422399312617,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,11,0.5484891219707277,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,12,0.8480943532985641,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,13,0.2755835145461973,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,14,0.19837133128557205,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,15,0.9283980616404404,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,16,0.28066849277477623,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,17,0.15941123490567288,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,18,0.8180374027792962,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,19,0.15005776107792312,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,20,0.9364116281828252,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,21,0.2911478889004366,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,22,0.15079688321002516,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,23,0.14437475485070206,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,24,0.7509247398447805,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,25,0.3780796285663406,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,26,0.5865476312079111,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,27,0.422834412263214,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,28,0.7965774036191829,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,29,0.24469162375217404,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,30,0.9698409663433456,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,31,0.9165494956078483,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-3.3306690738754696e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,32,0.9562297926564769,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,33,0.4551873169193975,plate_capacity.perry_robertson:perry_robertson_strength_ratio,0.0
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,34,0.20442066970293643,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,35,0.5193528682696841,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,36,0.3625578778206882,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,37,0.7751369170246917,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,38,0.31237299814585195,plate_capacity.perry_robertson:perry_robertson_strength_ratio,4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,39,0.1819041713484402,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,40,0.2080088059579333,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,41,0.9664385923867512,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-3.3306690738754696e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,42,0.15690182010185577,plate_capacity.perry_robertson:perry_robertson_strength_ratio,4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,43,0.5292644671489466,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,44,0.12936764670307135,plate_capacity.perry_robertson:perry_robertson_strength_ratio,2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,45,0.22911889553622505,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-1.1102230246251565e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,46,0.9417325916845409,plate_capacity.perry_robertson:perry_robertson_strength_ratio,4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,47,0.8010991456671868,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,48,0.14109920604552711,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-4.440892098500626e-16
+column_buckling,perry_robertson chi,structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._column_strength,49,0.5858071860592544,plate_capacity.perry_robertson:perry_robertson_strength_ratio,-2.220446049250313e-16

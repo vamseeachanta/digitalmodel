@@ -1503,7 +1503,10 @@ class CathodicProtection:
         Based on ABS Guidelines for Cathodic Protection of Ships (Dec 2017)
 
         Two anode types:
-        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1]
+        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1], applied
+           for every L/r. No L >= 4r check is made: for L < 4r the result
+           is below the DNV-RP-B401 Table 10-7 short slender stand-off form
+           (by up to 17.5 % in the 2026-12-20 duplicate-engine audit cases).
         2. Flush-mounted anodes given only their exposed area:
            R_a = 0.315 ρ / sqrt(A), the area-based short-flush form
            (ABS GN Ships, Dec 2017, 2/6.3; #4276 item 39)

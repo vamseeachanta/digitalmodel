@@ -835,7 +835,7 @@ def api_propagating_buckle_pressure(
     t: float,
     SMYS: float,
 ) -> float:
-    """Propagating buckle initiation pressure per API RP 1111 Eq. 4.3.2-1.
+    """Buckle propagation pressure per API RP 1111 (2009) Sec. 4.3.2.3.2, Equation (18).
 
     p_p = 24 * SMYS * (t/D)^2.4
 

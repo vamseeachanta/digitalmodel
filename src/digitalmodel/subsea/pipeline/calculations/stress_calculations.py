@@ -18,6 +18,10 @@ import pandas as pd
 
 from digitalmodel.common.limits import within_limit
 from digitalmodel.common import validate as _v
+from digitalmodel.subsea.pipeline.pipeline_pressure import (
+    api_collapse_pressure,
+    api_elastic_collapse_pressure,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +41,9 @@ class APISTD2RDCalculations:
         include_corrosion: bool = True
     ) -> float:
         """
-        Calculate burst pressure according to API STD 2RD.
+        Calculate burst pressure according to API STD 2RD (2013):
+        p_b = 0.45 (S + U) ln(D / D_i), the form of
+        ``drilling_riser.postprocess.pressure.burst_pressure_mpa``.
 
         Args:
             outer_diameter: Outer diameter of pipe
@@ -132,7 +138,16 @@ class APISTD2RDCalculations:
         fabrication_factor: float = 1.0
     ) -> Dict[str, float]:
         """
-        Calculate collapse pressure components according to API STD 2RD.
+        Calculate collapse pressure components according to API STD 2RD (2013).
+
+        The yield and elastic collapse pressures use the outside diameter,
+        p_y = 2 S t / D and p_el = 2 E (t/D)^3 / (1 - nu^2), combined as
+        p_c = p_y p_el / sqrt(p_y^2 + p_el^2). This is the form of
+        ``drilling_riser.postprocess.pressure.collapse_pressure_mpa`` (API STD
+        2RD, 2nd Ed, 2013, 5.3.3) and of API RP 1111 (2009) Eqs. (10) to (12),
+        whose Annex D Table D.2 values follow from D = outside diameter. The
+        inside diameter was used before and overstated p_c, by 27 % at D/t = 10.
+        ``inner_diameter`` is still validated but not used.
 
         Args:
             outer_diameter: Outer diameter
@@ -153,17 +168,21 @@ class APISTD2RDCalculations:
         if not 0 < poisson_ratio < 0.5:
             raise ValueError("Poisson ratio must be between 0 and 0.5")
 
-        # Yield collapse pressure
-        py = 2 * yield_strength * (wall_thickness / inner_diameter)
+        # Yield collapse pressure, on the outside diameter
+        py = 2 * yield_strength * (wall_thickness / outer_diameter)
 
-        # Elastic collapse pressure
-        pel = (2 * elastic_modulus * (wall_thickness / inner_diameter)**3) / (1 - poisson_ratio**2)
+        # Elastic collapse pressure (shared API RP 1111 function)
+        pel = api_elastic_collapse_pressure(
+            outer_diameter, wall_thickness, elastic_modulus, poisson_ratio
+        )
 
         # Plastic collapse pressure
         pp = 2 * (wall_thickness / outer_diameter) * yield_strength * fabrication_factor
 
-        # Combined collapse pressure
-        pc = (py * pel) / math.sqrt(py**2 + pel**2)
+        # Combined collapse pressure (shared API RP 1111 function)
+        pc = api_collapse_pressure(
+            outer_diameter, wall_thickness, yield_strength, elastic_modulus, poisson_ratio
+        )
 
         collapse_data = {
             "yield_collapse": py,

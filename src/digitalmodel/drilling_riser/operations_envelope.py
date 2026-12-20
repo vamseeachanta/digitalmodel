@@ -308,6 +308,7 @@ class RiserModel:
         return steel * (1.0 - joint.foam_lift_fraction) + bore * (self.mud_density - rho_w) * G
 
     def _unit_drag(self, joint: JointType, z_m: float) -> float:
+        """Morison drag 0.5 rho Cd D r|r| per unit surface speed squared, r = U(z)/U_s."""
         ratio = self.current.ratio(self.string.waterline_z_m - z_m)
         rho_w = self.string.seawater_density_kg_m3
         drag = 0.5 * rho_w * joint.drag_coefficient * joint.drag_diameter_m

@@ -290,7 +290,7 @@ def level1_flaw_envelope(
 # Collapse-limited water depth (API RP 1111 equations)
 # ---------------------------------------------------------------------------
 def collapse_pressure_psi(od_in: float, wt_in: float, smys_psi: float) -> dict:
-    """API RP 1111 collapse pressure: elastic/yield interaction.
+    """API RP 1111 (2009) collapse pressure, Eqs. (10) to (12): elastic/yield interaction.
 
     p_el = 2E(t/D)^3/(1-nu^2);  p_y = 2*SMYS*t/D;
     p_c = p_el*p_y/sqrt(p_el^2 + p_y^2).

@@ -26593,7 +26593,7 @@ families:
     signals: *a8dca520d06
     relation: independent
     module: solvers/openfoam
-    file_sha256: 6be64cb0018691ecaf3e770e7754a1a0146f5b31e1d3ce187f95852d4db24f2a
+    file_sha256: 42f2d469431e14dbebcf01203192494d3f8496d8c1191483bfa86dafc483eca4
     body_sha256: 9c5b0201073b3b1dbbb0529737e2bd899c40a56209dda0e562676e664012c3c3
   - path: &a75baaf5994 src/digitalmodel/solvers/openfoam/wave_models.py
     symbol: _solve_dispersion
@@ -26603,7 +26603,7 @@ families:
     signals: *a8dca520d06
     relation: independent
     module: solvers/openfoam
-    file_sha256: ec88f360f80849c9a2f2ccaccf2481b7879e6259fcf8a12d48093c7dc7ebeaa3
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
     body_sha256: 161ff579f694f47dae7ab132dcf2b517bc38d92dc8103c9687d7a1f43d545670
   - path: *a8ea9e32859
     symbol: solve_dispersion
@@ -26721,7 +26721,7 @@ families:
     - water_depth|omega|seabed|wave_number|wavenumber
     relation: independent
     module: hydrodynamics/planing_hull
-    file_sha256: cb4a8e4ee173f830ad7bfd6b7a6bd03fcec78dfd8af2d14d45ba2e4f09952d50
+    file_sha256: 833347a5eb51cc17dc4afbc56fbdf3c676212596b932a870f85b8b613766f7ca
     body_sha256: ca60a4db2fb72072b69c5fb8505698b945d7d0f325c8b7a38bb1006d4b26b1f8
   - path: src/digitalmodel/solvers/openfoam/hull_free_surface.py
     symbol: deep_water_wavelength
@@ -27064,7 +27064,7 @@ families:
     what: Stores a prescribed regular wave with linear-dispersion derived properties.
     relation: data_model
     module: solvers/openfoam/wave_models.py
-    file_sha256: ec88f360f80849c9a2f2ccaccf2481b7879e6259fcf8a12d48093c7dc7ebeaa3
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
     body_sha256: ad2ba4e2644bca20d515775ace1d470e4e4b979060131e7b858528c13e7c09b8
     signals: []
   - path: src/digitalmodel/solvers/openfoam/wave_models.py
@@ -27074,7 +27074,7 @@ families:
     what: Serializes prescribed wave parameters and theory choice without running a solver.
     relation: delegate
     module: solvers/openfoam/wave_models.py
-    file_sha256: ec88f360f80849c9a2f2ccaccf2481b7879e6259fcf8a12d48093c7dc7ebeaa3
+    file_sha256: f91f4fd239ab383e17f1b7271e7ceafa78f8086716fbddf70a7c2bfc66da0c7c
     body_sha256: 7a083dd4ebf3ce7a900ddc8ff8a8cd5712a9be222e714ca185c8d4c7f105f126
     signals: []
   - path: src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py
@@ -27089,12 +27089,12 @@ families:
     signals: []
   - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
     symbol: PlaningMotionSolver._wave_surface
-    line: 234
+    line: 238
     kind: function
     what: Evaluates first- and second-harmonic regular-wave surface elevation in an encounter frame.
     relation: independent
     module: hydrodynamics/planing_hull/solver.py
-    file_sha256: cb4a8e4ee173f830ad7bfd6b7a6bd03fcec78dfd8af2d14d45ba2e4f09952d50
+    file_sha256: 833347a5eb51cc17dc4afbc56fbdf3c676212596b932a870f85b8b613766f7ca
     body_sha256: 1eec33fc086f5a884656ce5315a6b8a180089e10733a7e4332dfe8c777c39c55
     signals: []
   - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
@@ -27104,7 +27104,7 @@ families:
     what: Solves finite-depth linear dispersion for prescribed wave-tank period and depth.
     relation: independent
     module: solvers/openfoam/validation/wave_tank.py
-    file_sha256: 6be64cb0018691ecaf3e770e7754a1a0146f5b31e1d3ce187f95852d4db24f2a
+    file_sha256: 42f2d469431e14dbebcf01203192494d3f8496d8c1191483bfa86dafc483eca4
     body_sha256: 9c5b0201073b3b1dbbb0529737e2bd899c40a56209dda0e562676e664012c3c3
     signals: []
   identical_groups: []

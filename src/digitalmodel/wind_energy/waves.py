@@ -35,7 +35,11 @@ BREAKING_RATIO = 0.78  # depth limited breaking, H / h (McCowan)
 
 
 def wave_number(period_s: float, depth_m: float) -> float:
-    """Finite depth wave number k, 1/m."""
+    """Finite depth wave number k, 1/m.
+
+    Linear dispersion ``omega^2 = g k tanh(k d)`` solved by Newton iteration in
+    ``free_span.wave_velocity.solve_dispersion`` with g = 9.80665 m/s2.
+    """
     omega = 2.0 * np.pi / period_s
     return float(solve_dispersion(np.array([omega]), depth_m)[0])
 
