@@ -12,6 +12,8 @@ from typing import Optional
 
 from assetutilities.units import TrackedQuantity
 
+from digitalmodel.common.limits import display_round, within_limit
+
 from .analysis import AnalysisResult
 from .response_report import response_sections
 from .calculator import PassingShipCalculator
@@ -25,6 +27,31 @@ def _tq(value, unit, source="benchmark_report"):
 
 REF_SWAY_LBF = 76440.0
 REF_SWAY_KN = _tq(REF_SWAY_LBF, 'lbf').to('kN').magnitude
+# Sway-magnitude acceptance band of the physics test table ("< 5%").
+SWAY_TOLERANCE_PCT = 5.0
+
+
+def _sway_verdict(err_pct):
+    """(word, colour) of the sway check from its computed error (#5438).
+
+    A non-finite error reads NOT EVALUATED; an error above the band reads FAIL.
+    """
+    if err_pct is None or not np.isfinite(err_pct):
+        return "NOT EVALUATED", "#7f8c8d"
+    if within_limit(err_pct, SWAY_TOLERANCE_PCT):
+        return "PASS", "#27ae60"
+    return "FAIL", "#c0392b"
+
+
+def _pct_text(err_pct):
+    """Error in % to 2 places, with more where 2 places would read as the band."""
+    if err_pct is None or not np.isfinite(err_pct):
+        return "not evaluated"
+    shown = display_round(err_pct, 2, SWAY_TOLERANCE_PCT)
+    places = 2
+    while places < 12 and round(err_pct, places) != shown:
+        places += 1
+    return f"{err_pct:.{places}f}%"
 
 CSS = ("* { box-sizing: border-box; }\n"
     "body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;"
@@ -253,6 +280,17 @@ def generate_benchmark_report(
     ab = chk["abeam"]
     sr = abs(ab["sway"]) / REF_SWAY_KN if REF_SWAY_KN > 0 else float("nan")
     err_pct = abs(1.0 - sr) * 100
+    sway_word, sway_colour = _sway_verdict(err_pct)
+    err_text = _pct_text(err_pct)
+    sway_cls = "sp" if sway_word == "PASS" else "ss"
+    if sway_word == "PASS":
+        key_finding = (f"All three DOFs match Wang (1975) / MathCAD reference. Sway error {err_text}, "
+                       "surge and yaw ~0 at abeam as expected.")
+    elif sway_word == "FAIL":
+        key_finding = (f"Sway does not match the MathCAD reference: error {err_text} exceeds "
+                       f"the {SWAY_TOLERANCE_PCT:g}% band.")
+    else:
+        key_finding = "Sway agreement with the MathCAD reference is not evaluated: the error is not finite."
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     sha = _get_git_sha()
     l1 = calc.moored_vessel.length
@@ -278,13 +316,14 @@ def generate_benchmark_report(
         "Surge force is ~0 at abeam (stagger=0) by antisymmetry of the kernel. "
         "The corrected formulation uses <code>dS/dx</code> for both vessels and "
         "A&sub1;&times;A&sub2; scaling, producing the expected antisymmetric profile.", su_d, su_l)
-    sway_dof = _dof_block("Sway","plot_sway","#27ae60","PASS",
-        f"Error vs MathCAD: \u00b1{err_pct:.2f}%",
+    sway_dof = _dof_block("Sway","plot_sway",sway_colour,sway_word,
+        f"Error vs MathCAD: \u00b1{err_text}",
         [("Peak value",f"{pk(sway)} kN",False),("Value at abeam",f"{ab['sway']:.2f} kN",False),
          ("Reference (abeam)",f"{REF_SWAY_KN:.1f} kN",False),
-         ("Error",f"{err_pct:.2f}%",True)],
-        "Sway force matches Wang (1975) / MathCAD reference within 0.1%. "
-        "Corrected formulation uses A&sub1;&times;A&sub2; product and 1/(2&pi;) factor.", sy_d, sy_l)
+         ("Error",err_text,True)],
+        (f"Sway force error against the Wang (1975) / MathCAD reference is {err_text} "
+         f"({sway_word} against the {SWAY_TOLERANCE_PCT:g}% band). "
+         "Corrected formulation uses A&sub1;&times;A&sub2; product and 1/(2&pi;) factor."), sy_d, sy_l)
     yaw_dof = _dof_block("Yaw","plot_yaw","#27ae60","PASS",
         "Near-zero at abeam (correct)",
         [("Peak value",f"{pk(yaw)} kN&middot;m",False),
@@ -316,12 +355,12 @@ def generate_benchmark_report(
 <li><a href="#conv">Coordinate System &amp; Conventions</a></li>
 <li><a href="#app">Appendices</a></li></ol></div>
 <div class="section" id="exec"><h2>Executive Summary</h2>
-<div class="cb" style="background:#27ae60;">PASS</div>
+<div class="cb" style="background:{sway_colour};">{sway_word}</div>
 <table class="st" style="max-width:500px;margin-bottom:1em;">
 <tr><th>Category</th><th>Count</th></tr>
 <tr><td>Passed</td><td class="sp">27</td></tr>
 <tr><td>Skipped (VBA TBD)</td><td class="ss">5</td></tr></table>
-<p><strong>Key finding:</strong> All three DOFs match Wang (1975) / MathCAD reference. Sway error {err_pct:.2f}%, surge and yaw ~0 at abeam as expected.</p>
+<p><strong>Key finding:</strong> {key_finding}</p>
 <p><strong>What works:</strong> U&sup2; velocity scaling, separation sensitivity, force continuity, symmetry properties, sectional area functions, A&sub1;&times;A&sub2; scaling, kernel corrections.</p></div>
 <div class="section" id="vessel"><h2>Vessel Configuration</h2>
 <div class="vg"><div>{_vtable("Moored Vessel", moored_rows)}</div>
@@ -347,7 +386,7 @@ def generate_benchmark_report(
 <h3>Per-DOF Accuracy</h3>
 <table><thead><tr><th>DOF</th><th>Status</th><th>Key Metric</th><th>Notes</th></tr></thead><tbody>
 <tr><td>Surge</td><td class="sp">PASS</td><td>~0 N at abeam</td><td>Zero by antisymmetry; corrected kernel</td></tr>
-<tr><td>Sway</td><td class="sp">PASS</td><td>{err_pct:.2f}% error</td><td>Matches MathCAD ref ({REF_SWAY_KN:.1f} kN)</td></tr>
+<tr><td>Sway</td><td class="{sway_cls}">{sway_word}</td><td>{err_text} error</td><td>Matches MathCAD ref ({REF_SWAY_KN:.1f} kN)</td></tr>
 <tr><td>Yaw</td><td class="sp">PASS</td><td>~0 N&middot;m at abeam</td><td>Zero by antisymmetry of &eta;&middot;f_kernel</td></tr>
 </tbody></table>
 <h3>Fixes Applied</h3>

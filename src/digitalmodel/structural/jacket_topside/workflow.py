@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -116,7 +117,13 @@ def _write_csv(rows: list[dict[str, Any]], path: Path, fields: list[str]) -> Non
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         for row in rows:
-            writer.writerow({field: row[field] for field in fields})
+            # A missing unity check reads "not evaluated", never an empty cell (#5438).
+            writer.writerow({
+                field: "not evaluated" if row[field] is None
+                or (isinstance(row[field], float) and math.isnan(row[field]))
+                else row[field]
+                for field in fields
+            })
 
 
 class JacketChecksWorkflow:
@@ -130,8 +137,10 @@ class JacketChecksWorkflow:
         statuses = {item["status"] for item in members + joints}
         if "FAIL" in statuses:
             overall = "FAIL"
-        elif statuses - {"PASS"}:
-            overall = "NOT_EVALUATED"  # a member lacks an input, e.g. pressure
+        elif not statuses or statuses - {"PASS"}:
+            # a member lacks an input, e.g. pressure; or nothing was checked:
+            # an empty check list is not a PASS (#5438)
+            overall = "NOT_EVALUATED"
         else:
             overall = "PASS"
 

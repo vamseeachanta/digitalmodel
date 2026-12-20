@@ -15,7 +15,7 @@ from html import escape
 from typing import Any
 
 from digitalmodel.reporting.spec import Block, FigureBlock, TableBlock, TextBlock
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
 
 NO_GEOMETRY = (
     "Member geometry and zone elevations are not supplied for this case; "
@@ -536,7 +536,7 @@ def _depth_blocks(raw: Mapping[str, Any]) -> list[Block]:
         [
             r["elevation_m"],
             r["elapsed_days"],
-            ("approximately " if r["approximate"] else "") + f"{r['potential_V']:.3f}",
+            ("approximately " if r["approximate"] else "") + _potential_text(r["potential_V"], criterion),
             "PASS" if not within_limit(criterion, r["potential_V"]) else "FAIL",
         ]
         for r in readings
@@ -583,6 +583,17 @@ def design_blocks(inputs: Mapping[str, Any]) -> list[Block]:
                    *m.start, *m.end] for m in geometry.members],
         ))
     return blocks
+
+
+def _potential_text(potential: float, criterion: float) -> str:
+    """Potential to 1 mV; one that fails never reads as the criterion (#5438)."""
+    places = 3
+    if not within_limit(criterion, potential):
+        return f"{potential:.{places}f}"
+    shown = display_round(potential, places, criterion)
+    while places < 12 and round(potential, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
 
 
 def percentage_text(value: float, *, precision: int = 1, suffix: str = "%") -> str:

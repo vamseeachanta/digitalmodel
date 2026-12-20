@@ -4,6 +4,7 @@ import json
 import math
 import re
 
+from digitalmodel.common.limits import display_round
 from digitalmodel.workflows.installation_event_audit import audit_binding_errors
 from digitalmodel.workflows.installation_partial_report import STYLE, _table, _grid, _envelope_table, _case_details
 from digitalmodel.workflows.installation_report_paths import display_cases
@@ -259,8 +260,8 @@ def _screening_envelope(cases,screening):
         for check in case['checks']:
             if check.get('status')=='FAIL':
                 rows.append([f"{case['index']:03d}",f"{case['hs_m']:g}",f"{case['tp_s']:g}",escape(str(check['id'])),
-                             f"{check['utilization']:.3f}",escape(str(check.get('governing_channel','Not recorded')))])
-    text+=_table(['Case','Hs (m)','Tp (s)','Assumed criterion','Utilization (-)','Governing channel'],rows or [['-']*6])
+                             _util_text(check['utilization']),escape(str(check.get('governing_channel','Not recorded')))])
+    text+=_table(['Case','Hs (m)','Tp (s)','Assumed criterion','Utilization (-)','Governing channel'],rows or [['none']*6])
     text+='<p class="caption">Table 5-6. Cases exceeding a provisional criterion; unity is the screening threshold.</p>'
     fmt=lambda value:'-' if value is None else f'{value:g}'
     label={value:key for key,value in _PRODUCER_STATUS.items()}
@@ -392,7 +393,7 @@ def _sensitivity_appendix(sensitivity):
     text+='<p class="caption">Table D-1. Same model and seed; only the implicit time step differs. Short re-tension peaks are the most sensitive.</p>'
     seeds=sorted({s for v in sensitivity['seeds'].values() for s in v['seed_utilization_0_025']})
     rows=[[escape(str(k)),f"{v['hs_m']:g}",f"{v['tp_s']:g}",fmt(v['baseline_utilization_0_05'])]+
-          [fmt(v['seed_utilization_0_025'][s]) if s in v['seed_utilization_0_025'] else '-' for s in seeds]+[fmt(v['minimum']),fmt(v['maximum'])]
+          [fmt(v['seed_utilization_0_025'][s]) if s in v['seed_utilization_0_025'] else 'not evaluated' for s in seeds]+[fmt(v['minimum']),fmt(v['maximum'])]
           for k,v in sensitivity['seeds'].items()]
     text+=_table(['Case','Hs (m)','Tp (s)','Baseline seed, 0.05 s (-)']+[f'Seed {escape(s)} (-)' for s in seeds]+['Minimum (-)','Maximum (-)'],rows)
     text+='<p class="caption">Table D-2. Master-link proxy utilization at 0.025 s for additional wave seeds. Unity is the provisional threshold.</p>'
@@ -410,6 +411,14 @@ def _sensitivity_appendix(sensitivity):
     return text+'<p class="caption">Table D-3. Realism verdict for the indicated mechanism.</p></section>'
 
 
+def _util_text(util):
+    """Utilization to 0.001; above unity it never reads "1.000" (#5438)."""
+    places=3
+    shown=display_round(util,places,1.0)
+    while places<12 and round(util,places)!=shown:places+=1
+    return f'{shown:.{places}f}'
+
+
 def _verdict_appendix(cases,screening,flags=None):
     criteria=screening['criteria'];rows=[]
     for case in cases:
@@ -419,7 +428,7 @@ def _verdict_appendix(cases,screening,flags=None):
             util=max((x['utilization'] for x in case['checks'] if x['id']==c['id'] and _finite(x.get('utilization'))),default=None)
             text={'WITHIN_ASSUMPTIONS':f'Within provisional {label}','EXCEEDS_ASSUMPTIONS':f'Exceeds provisional {label}',
                   'NOT_EVALUATED':'Not evaluated'}[status]
-            cells.append(text+(f' ({util:.3f})' if util is not None else ''))
+            cells.append(text+(f' ({_util_text(util)})' if util is not None else ''))
         label=f"{case['index']:03d}"+(f" (solved at {flags[case['index']]:g} s)" if flags and case['index'] in flags else '')
         rows.append([label,f"{case['hs_m']:g}",f"{case['tp_s']:g}"]+cells)
     text='<section id="appendix-c"><h2>Appendix C Per-cell verdicts against provisional criteria</h2>'

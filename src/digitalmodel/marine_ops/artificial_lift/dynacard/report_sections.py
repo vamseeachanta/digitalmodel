@@ -1,6 +1,7 @@
 # ABOUTME: HTML report sections and verdict helpers for dynacard diagnostics.
 # ABOUTME: Keeps report rendering separate from the dynacard solver workflow.
 
+import math
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,13 @@ def _classification_verdict(classification: str) -> dict[str, str]:
     try:
         severity = guide_for(_guide_key(classification)).severity
     except KeyError:
-        severity = "warning"
+        # An unknown or missing classification has not been screened; it is
+        # never reported as a pass (#5438).
+        return {
+            "classification": classification,
+            "severity": "unknown",
+            "screening_status": "not evaluated",
+        }
     return {
         "classification": classification,
         "severity": severity,
@@ -106,9 +113,12 @@ def _esc(value: Any) -> str:
 
 def _fmt(value: Any, places: int = 3) -> str:
     if value is None:
-        return ""
+        return "not evaluated"
     try:
-        return f"{float(value):.{places}f}"
+        number = float(value)
+        if math.isnan(number):
+            return "not evaluated"
+        return f"{number:.{places}f}"
     except (TypeError, ValueError):
         return str(value)
 
@@ -194,7 +204,7 @@ def _report_header() -> list[str]:
 def _verdict_section(verdict: dict[str, str]) -> list[str]:
     status = verdict["screening_status"]
     return [
-        f"    <section class=\"verdict {_esc(status)}\">",
+        f"    <section class=\"verdict {_esc(str(status).replace(' ', '-'))}\">",
         "      <h2>Verdict</h2>",
         "      <dl>",
         _dl_row("screening_status", status),
@@ -307,7 +317,8 @@ def _setpoints_section(alarm_block: dict[str, Any]) -> list[str]:
     for key, value in setpoints.items():
         if key == "notes":
             continue
-        lines.append(f"        <tr><td>{_esc(key)}</td><td>{_esc(value)}</td></tr>")
+        shown = "not evaluated" if value is None else value
+        lines.append(f"        <tr><td>{_esc(key)}</td><td>{_esc(shown)}</td></tr>")
     lines.extend(["      </table>", "      <h3>Tripped alarms</h3>"])
     return [*lines, *_alarm_rows(alarm_block), *_setpoint_notes(setpoints), "    </section>"]
 
