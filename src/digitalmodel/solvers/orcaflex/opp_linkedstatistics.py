@@ -137,6 +137,8 @@ class OPPLinkedStatistics:
             linked_statistics_array.append({"data": file_name_with_path})
 
         # #4951: added to the block, which also holds the other records.
-        cfg.setdefault(cfg["basename"], {})["linked_statistics"] = {
+        # #4966: the block is named by meta.basename, as for the summary; a
+        # top-level "basename" is not in the module configuration.
+        cfg.setdefault(cfg["meta"]["basename"], {})["linked_statistics"] = {
             "groups": linked_statistics_array
         }
