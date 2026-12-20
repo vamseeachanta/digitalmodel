@@ -230,13 +230,46 @@ def test_atlas_reader_rejects_existence_only_legacy_evidence():
 
 
 def test_all_retained_bases_reconstruct(inventory):
-    for row in inventory["atlases"]:
-        result = history.verify_git(row, ROOT, retained_ref="origin/main")
-        assert result["status"] == row["status"], row["manifest"]
-        if result["status"] == "VERIFIED":
-            assert result["fingerprint"] == row["content_fingerprint"]
-        else:
-            assert result["reason"] == row["reason"]
+    with history.repository_snapshot():
+        for row in inventory["atlases"]:
+            result = history.verify_git(row, ROOT, retained_ref="origin/main")
+            assert result["status"] == row["status"], row["manifest"]
+            if result["status"] == "VERIFIED":
+                assert result["fingerprint"] == row["content_fingerprint"]
+            else:
+                assert result["reason"] == row["reason"]
+
+
+def test_snapshot_asks_git_once_and_still_rejects_changed_evidence(inventory, monkeypatch):
+    """Reuse covers Git answers only: each record is still checked on its own."""
+    good = next(r for r in inventory["atlases"]
+                if r["status"] == "VERIFIED" and "source_revision" in r)
+    bad = copy.deepcopy(good)
+    bad["sources"][next(iter(bad["sources"]))] = "0" * 64
+    unknown = {**copy.deepcopy(good), "source_revision": "0" * 40}
+    expected = history.verify_git(good, ROOT)
+    asked, run = [], history._run_git
+
+    def counted(root, *args, input_bytes=None):
+        asked.append((args, input_bytes))
+        return run(root, *args, input_bytes=input_bytes)
+
+    monkeypatch.setattr(history, "_run_git", counted)
+    with history.repository_snapshot():
+        assert history.verify_git(good, ROOT) == expected
+        for _ in range(2):  # a stored failure is raised again
+            with pytest.raises(history.EvidenceError):
+                history.verify_git(unknown, ROOT)
+        with pytest.raises(history.EvidenceError, match="digest mismatch"):
+            history.verify_git(bad, ROOT)
+        assert history.verify_git(good, ROOT) == expected
+        questions = [args for args, data in asked if data is None]
+        assert len(questions) == len(set(questions))
+        # The four artifacts of the working tree are hashed again for each good record.
+        assert sum(args[0] == "hash-object" for args, _ in asked) == 2 * len(good["artifacts"])
+    asked.clear()
+    assert history.verify_git(good, ROOT) == expected
+    assert asked, "nothing is kept after the block"
 
 
 def test_historical_viv_standards_are_not_current_defaults(inventory):

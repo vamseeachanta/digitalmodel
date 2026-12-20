@@ -12,6 +12,7 @@ import re
 
 from digitalmodel.cathodic_protection.report_elevation import _svg, percentage_text, validate_geometry
 from digitalmodel.reporting.spec import FigureBlock
+from digitalmodel.common.limits import within_limit
 
 ATTRIBUTION = (
     "[2] Mroczek, 2023, revision da77a393; Apache License 2.0. "
@@ -203,7 +204,7 @@ def reference_checks(cfg: Mapping[str, Any], arrangements: Mapping[str, Any]) ->
             decimals = 0 if unit == "kg" else 3
             rows.append([name, check, f"{demand:.{decimals}f}", f"{capacity:.{decimals}f}",
                          f"{100 * (capacity / demand - 1):+.1f}%",
-                         "PASS" if capacity >= demand else "FAIL", unit,
+                         "PASS" if within_limit(demand, capacity) else "FAIL", unit,
                          "calculated from declared inputs"])
     return TableBlock(title="Aggregate mass and current checks",
                       columns=["Arrangement", "Check", "Demand", "Capacity", "Margin", "Result", "Unit", "Locator"], rows=rows)

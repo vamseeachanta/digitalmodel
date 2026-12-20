@@ -345,8 +345,8 @@ class BenchmarkPlotter:
     def _generate_dof_observations(dof_name, consensus, mag_corr,
                                     phase_corr, max_mag_diff,
                                     max_phase_diff, unit,
-                                    magnitude_at_max_phase_diff=0.0,
-                                    peak_magnitude=0.0,
+                                    magnitude_at_max_phase_diff=None,
+                                    peak_magnitude=None,
                                     phase_diff_at_visible_heading=True):
         return generate_dof_observations(
             dof_name, consensus, mag_corr, phase_corr,

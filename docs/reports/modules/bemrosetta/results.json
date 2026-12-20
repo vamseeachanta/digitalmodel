@@ -19,12 +19,12 @@
     {
       "flags": "1 0",
       "mirror_planes": "x = 0",
-      "reader_label": "xz"
+      "reader_label": "x"
     },
     {
       "flags": "0 1",
       "mirror_planes": "y = 0",
-      "reader_label": "yz"
+      "reader_label": "y"
     },
     {
       "flags": "1 1",

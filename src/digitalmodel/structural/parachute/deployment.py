@@ -11,6 +11,8 @@ import json
 import math
 from dataclasses import asdict, dataclass, replace
 
+from digitalmodel.common.limits import within_limit
+
 from . import deployment_checks as checks
 from .chute_assessment import DUAL_CHUTE_DEFAULT_DIAMETER_FT, assess_all_load_cases
 from .frame_geometry_3d import FrameGeometry3D, build_gt1r_frame_3d
@@ -64,7 +66,7 @@ def _members(frame: FrameGeometry3D, result: FrameResult3D, intensity_limit: flo
                 }
             )
         unity = max(c["unity"] for end in ends for c in end["checks"].values())
-        members[m.id] = dict(label=m.label, ends=ends, unity=unity, passes=unity <= 1)
+        members[m.id] = dict(label=m.label, ends=ends, unity=unity, passes=within_limit(unity, 1))
     return members
 
 
@@ -111,7 +113,7 @@ def _connections(frame: FrameGeometry3D, result: FrameResult3D, spec: checks.Har
                     reaction = (fx, fz, -fy, mx, mz, -my)
                 modes.update(checks.bolt_group(reaction, spec))
         unity = max(c["unity"] for c in modes.values())
-        joints[node] = dict(type=kind, checks=modes, unity=unity, passes=unity <= 1)
+        joints[node] = dict(type=kind, checks=modes, unity=unity, passes=within_limit(unity, 1))
     return joints
 
 

@@ -1,15 +1,17 @@
 """
 ABOUTME: Forward speed corrections for hydrodynamic coefficients.
 
-Implements DNV-RP-C205 §7.4 encounter frequency transformation and
-strip-theory speed corrections for added mass and damping.  These are
-analytical corrections applied post-solve — no Capytaine wrapper
-modification required.
+Encounter-frequency transformation, re-mapping of zero-speed RAOs onto the
+encounter frequency, and the strip-theory forward-speed terms of added mass
+and damping.  These are analytical corrections applied post-solve; no
+Capytaine wrapper modification is required.
 
 References
 ----------
-DNV-RP-C205 (2021), §7.4 Forward Speed Effects.
-Salvesen, Tuck & Faltinsen (1970), strip theory speed corrections.
+Salvesen, Tuck & Faltinsen (1970), Ship motions and sea loads, Trans. SNAME 78
+(speed-dependent added mass and damping; see
+:func:`strip_theory_speed_correction` for the derivation).
+Timman & Newman (1962), The coupled damping coefficients of a symmetric ship.
 """
 
 from __future__ import annotations
@@ -65,11 +67,16 @@ def wave_number(
     Raises
     ------
     ValueError
-        If the water depth is NaN, zero or negative (``np.inf`` is deep water).
+        If the water depth is NaN, zero or negative (``np.inf`` is deep water),
+        or if *omega* is not finite.
+    ArithmeticError
+        If the Newton iteration does not meet *tol* in *max_iter* steps (HL-11).
     """
     if not water_depth > 0:
         raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
+    if not np.all(np.isfinite(omega)):
+        raise ValueError("omega must be finite")
     k_deep = omega**2 / g
 
     if not np.isfinite(water_depth):
@@ -91,10 +98,13 @@ def wave_number(
         k -= delta
         k = np.maximum(k, 1e-12)  # Ensure positive
 
-        if np.max(np.abs(delta)) < tol:
-            break
+        if np.max(np.abs(delta), initial=0.0) < tol:
+            return k
 
-    return k
+    raise ArithmeticError(
+        f"wave_number did not converge to {tol} in {max_iter} iterations "
+        f"at water_depth={water_depth}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +121,8 @@ def encounter_frequency(
 ) -> np.ndarray:
     """Compute encounter frequency array.
 
-    DNV-RP-C205 §7.4.1::
+    Doppler shift of the wave phase seen from a vessel moving at speed U
+    in +x::
 
         omega_e = omega - k * U * cos(beta)
 
@@ -119,6 +130,13 @@ def encounter_frequency(
     is the wave propagation heading relative to the vessel's direction
     of travel (beta = pi is head seas, beta = 0 is following seas; this
     matches the Capytaine wave-direction convention used for the RAOs).
+
+    Derivation: the incident wave ``cos(omega*t - k*(X*cos(beta) +
+    Y*sin(beta)))`` in earth axes, with ``X = x + U*t`` in vessel axes, has
+    the phase ``(omega - k*U*cos(beta))*t - k*(x*cos(beta) + y*sin(beta))``.
+    Units: k [1/m] * U [m/s] is rad/s.
+    ``manifest.yaml`` attributes this formula to DNV-RP-C205 (2021) S7.4.1;
+    that clause text was not checked against the standard here.
 
     Parameters
     ----------
@@ -322,83 +340,177 @@ def correct_rao_for_speed(
 
 
 # ---------------------------------------------------------------------------
-# Strip theory speed corrections for A and B
+# Strip-theory forward-speed terms
 # ---------------------------------------------------------------------------
+
+#: Terms of Salvesen, Tuck and Faltinsen (1970) that the zero-speed 6x6
+#: matrices cannot supply, so :func:`strip_theory_speed_correction` leaves
+#: them out.  The returned matrices exclude them; they are not approximated.
+STRIP_THEORY_OMITTED_TERMS: tuple[str, ...] = (
+    "transom (aft-end) terms: they need the sectional added mass and damping "
+    "of the aftmost section and its x position, not the integrated matrices",
+    "speed-dependent roll damping B_44 (viscous, eddy and lift parts): not a "
+    "potential-flow radiation term",
+    "surge rows and columns (index 0): surge is outside slender-body strip "
+    "theory; they are returned unchanged",
+)
 
 
 def strip_theory_speed_correction(
     added_mass: np.ndarray,
     damping: np.ndarray,
-    omegas: np.ndarray,
+    omega_e: np.ndarray,
     forward_speed: float,
     length_bp: float,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Apply first-order strip-theory speed-dependent corrections.
+    """Add the Salvesen-Tuck-Faltinsen forward-speed terms to zero-speed A and B.
 
-    Simplified Salvesen-Tuck-Faltinsen corrections for added mass
-    and radiation damping at forward speed.
+    Strip theory without transom terms (Salvesen, Tuck and Faltinsen 1970,
+    speed-dependent coefficients; Timman and Newman 1962 for the symmetry).
+    Indices are 1-based in the formulas and 0-based in the arrays (surge 0,
+    sway 1, heave 2, roll 3, pitch 4, yaw 5).  ``A(0)`` and ``B(0)`` are the
+    input matrices; ``U`` is the forward speed and ``w`` the encounter
+    frequency::
 
-    The primary effect is a coupling between heave-pitch (indices 2,4)
-    and surge-pitch (indices 0,4) that grows linearly with speed::
+        A_35 = A_35(0) - U/w^2 * B_33(0)     B_35 = B_35(0) + U * A_33(0)
+        A_53 = A_53(0) + U/w^2 * B_33(0)     B_53 = B_53(0) - U * A_33(0)
+        A_55 = A_55(0) + U^2/w^2 * A_33(0)   B_55 = B_55(0) + U^2/w^2 * B_33(0)
+        A_26 = A_26(0) + U/w^2 * B_22(0)     B_26 = B_26(0) - U * A_22(0)
+        A_62 = A_62(0) - U/w^2 * B_22(0)     B_62 = B_62(0) + U * A_22(0)
+        A_66 = A_66(0) + U^2/w^2 * A_22(0)   B_66 = B_66(0) + U^2/w^2 * B_22(0)
+        A_46 = A_46(0) + U/w^2 * B_42(0)     B_46 = B_46(0) - U * A_42(0)
+        A_64 = A_64(0) - U/w^2 * B_24(0)     B_64 = B_64(0) + U * A_24(0)
 
-        A_35(U) = A_35(0) - U * A_33(0) / omega
-        B_35(U) = B_35(0) - U * B_33(0) / omega
+    All other terms carry no speed term in this theory and are returned
+    unchanged.  The pairs satisfy ``A_jk(U) = A_kj(-U)`` and
+    ``B_jk(U) = B_kj(-U)`` when ``A(0)`` and ``B(0)`` are symmetric.
+
+    Derivation (time factor ``exp(i w t)``; the coefficients are real and do
+    not depend on that choice).  The radiation force is
+    ``T_jk = w^2 A_jk - i w B_jk = -rho * int_S n_j (i w - U d/dx) phi_k dS``.
+    The body condition ``d(phi_j)/dn = i w n_j + U m_j`` with ``m_5 = n_3``,
+    ``m_6 = -n_2`` and ``m_j = 0`` otherwise gives ``phi_5 = (-x + U/(i w))
+    phi_3`` and ``phi_6 = (x - U/(i w)) phi_2``.  Tuck's theorem without end
+    terms turns ``int_S n_j d(phi)/dx dS`` into ``int_S m_j phi dS``, so
+    ``T_jk = -i w rho int_S n_j phi_k dS + rho U int_S m_j phi_k dS``.  With
+    the sectional ``t_kk = w^2 a_kk - i w b_kk`` and the zero-speed integrals
+    ``int x^n t dx`` replaced by the matching entries of ``A(0)``, ``B(0)``,
+    ``T_35 = T_35(0) + (U/(i w)) T_33`` and ``T_53 = T_53(0) - (U/(i w)) T_33``,
+    ``T_55 = T_55(0) + (U/w)^2 T_33``; sway-yaw and roll-yaw follow with the
+    opposite sign of ``m_6``.  Splitting real and imaginary parts gives the
+    formulas above.
+
+    Units: ``U/w^2 * B`` and ``U * A`` have the units of the coupled entry
+    (kg m for A_35 from kg/s, kg m/s for B_35 from kg); ``U^2/w^2`` is m^2.
 
     Parameters
     ----------
     added_mass : ndarray
-        Zero-speed added mass, shape (n_omega, 6, 6).
+        Zero-speed added mass, shape (n_omega, 6, 6), evaluated at
+        *omega_e*.  Axes: x forward (direction of travel), y to port, z up,
+        rotations right-handed about the reference point of the matrices
+        (positive pitch is bow down, positive yaw is bow to port).
     damping : ndarray
-        Zero-speed radiation damping, shape (n_omega, 6, 6).
-    omegas : ndarray
-        Angular frequencies [rad/s], shape (n_omega,).
+        Zero-speed radiation damping, shape (n_omega, 6, 6), at *omega_e*.
+    omega_e : ndarray
+        Encounter frequencies [rad/s], shape (n_omega,): the oscillation
+        frequencies at which *added_mass* and *damping* were solved.  They
+        are not wave frequencies; convert wave frequencies with
+        :func:`encounter_frequency` and solve the radiation problem at the
+        result.  Must be > 0 when the speed is not zero.
     forward_speed : float
-        Forward speed [m/s].
+        Forward speed U [m/s], positive in +x.  A negative value is motion
+        astern, for which the same formulas hold.
     length_bp : float
-        Length between perpendiculars [m] (for normalisation).
+        Length between perpendiculars [m]. Checked, but it does not enter the
+        correction: the matrices are dimensional.
 
     Returns
     -------
     (corrected_added_mass, corrected_damping)
-        Both shape (n_omega, 6, 6).
+        Both shape (n_omega, 6, 6).  The terms named in
+        :data:`STRIP_THEORY_OMITTED_TERMS` are not included.
+
+    Raises
+    ------
+    ValueError
+        For non-finite matrices, frequencies or speed, a length that is not
+        finite and > 0, mismatched shapes, or a frequency <= 0 at non-zero
+        speed (HL-23).
+
+    Notes
+    -----
+    The zero-speed matrices take the place of the strip integrals
+    ``int x^n a(x) dx``.  When they come from a 3D panel solve, the result is
+    a hybrid: 3D zero-speed coefficients with strip-theory speed terms.
 
     References
     ----------
-    Salvesen, Tuck & Faltinsen (1970), Ship Motions and Sea Loads.
-    DNV-RP-C205 (2021) §7.4.
+    Salvesen, N., Tuck, E. O. and Faltinsen, O. (1970). Ship motions and sea
+    loads. Trans. SNAME 78, 250-287 (speed-dependent added mass and damping
+    coefficients, without and with transom terms).
+    Timman, R. and Newman, J. N. (1962). The coupled damping coefficients of
+    a symmetric ship. J. Ship Research 5(4), 1-7.
     """
-    A = added_mass.copy()
-    B = damping.copy()
+    omega_e = np.atleast_1d(np.asarray(omega_e, dtype=float))
+    expected = (len(omega_e), 6, 6)
+    for name, matrix in (("added_mass", added_mass), ("damping", damping)):
+        if np.shape(matrix) != expected:
+            raise ValueError(f"{name} must have shape {expected}, got {np.shape(matrix)}")
+        if not np.all(np.isfinite(matrix)):
+            raise ValueError(f"{name} must be finite")
+    if not np.all(np.isfinite(omega_e)):
+        raise ValueError("omegas (omega_e) must be finite")
+    if not np.isfinite(forward_speed):
+        raise ValueError(f"forward_speed must be finite, got {forward_speed!r}")
+    if not (np.isfinite(length_bp) and length_bp > 0):
+        raise ValueError(f"length_bp must be finite and > 0, got {length_bp!r}")
+
+    A0 = np.asarray(added_mass, dtype=float)
+    B0 = np.asarray(damping, dtype=float)
+    A = A0.copy()
+    B = B0.copy()
 
     if abs(forward_speed) < 1e-6:
         return A, B
 
-    U = forward_speed
-    n_omega = len(omegas)
+    if np.any(omega_e <= 0):
+        raise ValueError(
+            "omegas (omega_e) must be > 0 for a forward-speed correction"
+        )
 
-    for i in range(n_omega):
-        w = omegas[i]
-        if abs(w) < 1e-10:
-            continue
+    U = float(forward_speed)
+    s = U / omega_e**2          # U / w^2       [m s]
+    s2 = U * s                  # U^2 / w^2     [m^2]
+    SWAY, HEAVE, ROLL, PITCH, YAW = 1, 2, 3, 4, 5
 
-        # Heave-pitch coupling correction (indices 2=heave, 4=pitch)
-        A[i, 2, 4] -= U * A[i, 2, 2] / w
-        A[i, 4, 2] -= U * A[i, 2, 2] / w
-        B[i, 2, 4] -= U * B[i, 2, 2] / w
-        B[i, 4, 2] -= U * B[i, 2, 2] / w
+    # Heave-pitch and pitch.
+    A[:, HEAVE, PITCH] -= s * B0[:, HEAVE, HEAVE]
+    A[:, PITCH, HEAVE] += s * B0[:, HEAVE, HEAVE]
+    B[:, HEAVE, PITCH] += U * A0[:, HEAVE, HEAVE]
+    B[:, PITCH, HEAVE] -= U * A0[:, HEAVE, HEAVE]
+    A[:, PITCH, PITCH] += s2 * A0[:, HEAVE, HEAVE]
+    B[:, PITCH, PITCH] += s2 * B0[:, HEAVE, HEAVE]
 
-        # Surge-pitch coupling correction (indices 0=surge, 4=pitch)
-        A[i, 0, 4] -= U * A[i, 0, 0] / w
-        B[i, 0, 4] -= U * B[i, 0, 0] / w
+    # Sway-yaw and yaw.
+    A[:, SWAY, YAW] += s * B0[:, SWAY, SWAY]
+    A[:, YAW, SWAY] -= s * B0[:, SWAY, SWAY]
+    B[:, SWAY, YAW] -= U * A0[:, SWAY, SWAY]
+    B[:, YAW, SWAY] += U * A0[:, SWAY, SWAY]
+    A[:, YAW, YAW] += s2 * A0[:, SWAY, SWAY]
+    B[:, YAW, YAW] += s2 * B0[:, SWAY, SWAY]
 
-        # Sway-yaw coupling correction (indices 1=sway, 5=yaw)
-        A[i, 1, 5] -= U * A[i, 1, 1] / w
-        B[i, 1, 5] -= U * B[i, 1, 1] / w
+    # Roll-yaw.
+    A[:, ROLL, YAW] += s * B0[:, ROLL, SWAY]
+    A[:, YAW, ROLL] -= s * B0[:, SWAY, ROLL]
+    B[:, ROLL, YAW] -= U * A0[:, ROLL, SWAY]
+    B[:, YAW, ROLL] += U * A0[:, SWAY, ROLL]
 
     return A, B
 
 
 __all__ = [
+    "STRIP_THEORY_OMITTED_TERMS",
     "encounter_frequency",
     "wave_number",
     "correct_rao_for_speed",

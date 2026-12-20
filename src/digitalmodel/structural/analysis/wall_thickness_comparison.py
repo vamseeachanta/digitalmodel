@@ -29,6 +29,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +167,7 @@ def _build_comparison_html(
         for r in results:
             util = r.checks.get(check)
             if util is not None:
-                cell_class = "pass" if util <= 1.0 else "fail"
+                cell_class = "pass" if within_limit(util, 1.0) else "fail"
                 detail_rows += f'<td class="{cell_class}">{util:.4f}</td>'
             else:
                 detail_rows += '<td class="na">N/A</td>'

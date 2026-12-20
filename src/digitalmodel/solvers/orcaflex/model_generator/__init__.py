@@ -3,10 +3,13 @@ ABOUTME: OrcaFlex Model Generator - Component-based model assembly from lookup t
          and templates for automated OrcaFlex model generation.
 """
 
+import math
+import numbers
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
 import pandas as pd
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from datetime import datetime
 import logging
 
@@ -21,6 +24,35 @@ class ComponentNotFoundError(Exception):
 class ValidationError(Exception):
     """Raised when model validation fails."""
     pass
+
+
+def _check_positive_properties(result: Dict[str, Any], owner: str,
+                               props: Dict[str, Any], names: List[str],
+                               zero_allowed: frozenset = frozenset()) -> None:
+    """Flag a stated property that is not a finite positive number.
+
+    Lengths, mass, stiffness and displacement are positive physical
+    quantities. An empty CSV cell reaches the model as NaN, which the presence
+    check alone accepted (#4966); it is an error, as are text, zero and
+    negative values. A name in ``zero_allowed`` may also be zero: a line with
+    EI = 0 is a flexible line with no bending stiffness, a valid OrcaFlex
+    model (``subsea/mooring_analysis/orcaflex_generator.py`` writes it).
+    """
+    for name in names:
+        if name not in props:
+            continue
+        value = props[name]
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            problem = f"is not a number ({value!r})"
+        elif not math.isfinite(value):
+            problem = f"is missing or non-finite ({value!r})"
+        elif value < 0.0 or (value == 0.0 and name not in zero_allowed):
+            limit = "not negative" if name in zero_allowed else "positive"
+            problem = f"must be {limit}, got {value!r}"
+        else:
+            continue
+        result['errors'].append(f"{owner} {name} {problem}")
+        result['is_valid'] = False
 
 
 class OrcaFlexModelGenerator:
@@ -259,7 +291,7 @@ class OrcaFlexModelGenerator:
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
             with open(output_path, 'w') as f:
-                yaml.dump(model, f, default_flow_style=False, sort_keys=False)
+                yaml.dump(model, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
             logger.info(f"Model saved to: {output_path}")
 
@@ -384,17 +416,29 @@ class OrcaFlexModelGenerator:
             for prop in required_props:
                 if vessel and prop not in vessel:
                     result['warnings'].append(f"Vessel missing recommended property: {prop}")
+            _check_positive_properties(result, "Vessel", vessel, required_props)
 
         # Validate line if present
         if 'Line' in model:
             result['checks_performed'].append('line')
             line = model['Line']
 
+            # An empty or non-mapping line defines nothing, as for the vessel
+            # (#4966: it gave four warnings and a valid model, or a TypeError).
+            if not isinstance(line, dict) or not line:
+                result['errors'].append(
+                    "Line is empty or not a mapping: it defines no properties"
+                )
+                result['is_valid'] = False
+                line = {}
+
             # Check required line properties
             required_props = ['OD', 'Mass', 'EI', 'EA']
             for prop in required_props:
-                if prop not in line:
+                if line and prop not in line:
                     result['warnings'].append(f"Line missing recommended property: {prop}")
+            _check_positive_properties(result, "Line", line, required_props,
+                                       zero_allowed=frozenset({'EI'}))
 
         # Validate environment if present
         if 'Environment' in model:
@@ -408,6 +452,12 @@ class OrcaFlexModelGenerator:
                 if isinstance(hs, bool) or not isinstance(hs, (int, float)):
                     result['errors'].append(
                         f"Environment Hs must be a number in metres, got {hs!r}"
+                    )
+                    result['is_valid'] = False
+                elif not math.isfinite(hs) or hs < 0.0:
+                    # #4966: NaN passed both tests and a negative height was valid.
+                    result['errors'].append(
+                        f"Environment Hs must be finite and not negative, got {hs!r} m"
                     )
                     result['is_valid'] = False
                 elif hs > 20.0:

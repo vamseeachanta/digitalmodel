@@ -12,6 +12,23 @@ metadata:
       date: "2026-03-13"
       description: "Initial calculation"
 
+scope:
+  objective: "Check whether the pipeline girth weld can sustain 20 years of wave loading with a design fatigue factor of 3."
+  inclusions:
+    - "Local stress ranges and Miner damage for all ten histogram bins"
+    - "Factored damage and minimum fatigue life"
+  exclusions:
+    - "Weld repair, crack growth and loss of cathodic protection"
+  limitations:
+    - "The supplied histogram represents the full design life. The Weibull parameters do not define a second load case."
+
+design_basis:
+  codes:
+    - "DNV-RP-C203 (October 2011), Table 2-2, class D"
+    - "DNV-OS-F101, design fatigue factor of 3 for this example"
+  design_life: "20 years"
+  environment: "Seawater with cathodic protection"
+
 inputs:
   - name: "S-N Curve Class"
     symbol: "C"
@@ -98,6 +115,30 @@ methodology:
           description: "Design Fatigue Factor"
           unit: "-"
 
+calculations:
+  - step: 1
+    description: "Convert nominal ranges to local weld stresses"
+    detail: |
+      The ten bins contain 95238000 cycles. Multiplying each range by SCF = 1.5
+      takes the 50 MPa and 60 MPa bins to 75 MPa and 90 MPa respectively.
+  - step: 2
+    description: "Evaluate endurance on each side of the class D knee"
+    detail: |
+      Below the 83.43 MPa knee, N(75) = 10^15.606 / 75^5 = 1700958 cycles.
+      Above the knee, N(90) = 10^11.764 / 90^3 = 796659 cycles.
+    code_clause: "DNV-RP-C203 (October 2011), Table 2-2"
+  - step: 3
+    description: "Sum the cycle ratios"
+    detail: |
+      The two bins contribute 2000000 / 1700958 ≈ 1.176 and 800000 / 796659 ≈ 1.004.
+      Summing n/N over all ten bins with unrounded endurance gives D = 4.920824 ≈ 4.921.
+  - step: 4
+    description: "Check the damage and life limits"
+    detail: |
+      Factored damage = 3 × 4.920824 ≈ 14.76, above the limit of 1.0.
+      Life = 20 / 4.920824 ≈ 4.06 years, below the required 20 × 3 = 60 years.
+      The weld fails both forms of the fatigue check.
+
 outputs:
   - name: "Total Unfactored Damage"
     symbol: "D"
@@ -116,6 +157,7 @@ outputs:
     value: 4.06
     unit: "years"
     pass_fail: "fail"
+    limit: 60.0
     notes: "T_d / D, compared with the minimum required life"
   - name: "Minimum Required Life"
     symbol: "T_{req}"

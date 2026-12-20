@@ -29,6 +29,8 @@ from enum import Enum
 import math
 from typing import Iterable
 
+from digitalmodel.common.limits import within_limit
+
 
 PIANC_2011 = "PIANC On Course 142 (2011), Appendix A, pp. 22-23"
 BRODOGRADNJA_2017 = "Brodogradnja 68(2) (2017), section 6, Table 1"
@@ -535,7 +537,7 @@ def ukc_table(
                 - budget.heel_allowance_m
             )
             margin = net - budget.minimum_ukc_m
-            meets = margin >= 0
+            meets = within_limit(budget.minimum_ukc_m, net)
         rows.append(
             UKCRow(
                 speed,
@@ -630,7 +632,8 @@ def maximum_speed(
                 tolerance_m_s,
                 speed_cap_m_s,
             )
-        if row(middle).meets_criterion:
+        # Plain comparison: the verdict tolerance must not move the speed found.
+        if row(middle).margin_m >= 0:
             lower = middle
         else:
             upper = middle

@@ -26,6 +26,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     _validate_safety_class,
     api_water_pressure,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # DNV-ST-F101 (2021), System collapse: qualification remains unavailable.
@@ -174,7 +175,7 @@ def dnv_external_collapse_check(
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_water": p_water,
         "p_c": p_c,
@@ -241,7 +242,7 @@ def dnv_propagating_buckle_check(
     p_pr = dnv_propagating_buckle_pressure(D=D, t=t, mat=mat)
     p_pr_allowable = p_pr / (GAMMA_INC * GAMMA_M * gsc)
     utilization = p_water / p_pr_allowable if p_pr_allowable > 0.0 else float("inf")
-    check_passes = utilization <= 1.0
+    check_passes = within_limit(utilization, 1.0)
 
     return {
         "pass": check_passes,
@@ -327,7 +328,7 @@ def dnv_combined_loading_check(
         utilization = float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "M_p": M_p,
         "S_p": S_p,

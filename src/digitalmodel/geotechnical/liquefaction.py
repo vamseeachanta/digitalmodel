@@ -24,6 +24,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from digitalmodel.common.limits import within_limit
+
 # (N1)60cs at/above which clean sand is treated as non-liquefiable.
 _N_NON_LIQUEFIABLE = 30.0
 # CRR assigned to non-liquefiable layers (high, dimensionless cap).
@@ -137,7 +139,7 @@ def assess_liquefaction(
                 crr=crr,
                 msf=msf,
                 factor_of_safety=fos,
-                liquefies=fos < required_factor_of_safety,
+                liquefies=not within_limit(required_factor_of_safety, fos),
             )
         )
 

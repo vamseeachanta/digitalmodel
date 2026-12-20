@@ -45,6 +45,8 @@ from dataclasses import dataclass
 import math
 from typing import TYPE_CHECKING, Literal
 
+from digitalmodel.common.limits import within_limit
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from digitalmodel.well.drilling.dual_gradient import DualGradientScreen
 
@@ -403,7 +405,7 @@ def kick_tolerance(
         ANNULAR_CAPACITY_DIVISOR
     )
     volume = height * capacity
-    passes = height > 0.0 and volume >= minimum_volume_bbl
+    passes = height > 0.0 and within_limit(minimum_volume_bbl, volume)
     status: Literal[
         "no tolerance", "below minimum volume", "meets minimum volume"
     ] = (

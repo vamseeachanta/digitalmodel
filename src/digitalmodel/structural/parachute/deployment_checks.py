@@ -6,6 +6,8 @@
 import math
 from dataclasses import asdict, dataclass
 
+from digitalmodel.common.limits import within_limit
+
 from .member_check import (
     pin_shear_check,
     tube_stress,
@@ -27,7 +29,7 @@ def _check(demand, limit):
         raise ValueError("Non-finite stress demand")
     unity = unity_ratio(float(demand), limit)
     return dict(
-        demand_psi=float(demand), allowable_psi=limit, unity=unity, passes=unity <= 1
+        demand_psi=float(demand), allowable_psi=limit, unity=unity, passes=within_limit(unity, 1)
     )
 
 

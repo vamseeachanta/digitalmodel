@@ -54,6 +54,16 @@ class OPPLinkedStatistics:
             Statistic_Type,
         ) = of_objects.get_orcaflex_objects(model_dict, ls_cfg)
 
+        # #4966: one variable gave an empty row and a missing object an
+        # AttributeError on None; both now name the column that failed.
+        if OrcFXAPIObject is None:
+            raise KeyError(f"object {ls_cfg.get('ObjectName')!r} is not in the model")
+        if isinstance(VariableName, str) or len(VariableName or []) < 2:
+            raise ValueError(
+                f"linked statistics {ls_cfg.get('Label')!r} need a list of at least "
+                f"two variables (the first one and those linked to it); got {VariableName!r}"
+            )
+
         stats = OrcFXAPIObject.LinkedStatistics(VariableName, TimePeriod, objectExtra)
 
         max_variables = []

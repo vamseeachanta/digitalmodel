@@ -204,8 +204,8 @@ def package_spec_meshes(
     churn. Convertible formats (``.dat``, ``.stl``) are converted to the
     solver target via ``MeshPipeline.prepare_for_solver``. Unsupported
     formats raise ``ValueError`` with the supported-format list before
-    anything is written. Missing files are skipped — existence is the
-    pre-flight's responsibility (#500). Distinct sources that would package
+    anything is written, and a missing file raises ``FileNotFoundError`` that
+    names every missing mesh (D2-24). Distinct sources that would package
     to the same filename get deterministic ``_2``/``_3`` suffixes (and their
     spec references rewritten accordingly) instead of silently overwriting
     each other.
@@ -239,6 +239,13 @@ def package_spec_meshes(
 
     if spec_dir is None:
         spec_dir = spec._source_dir
+    missing = [
+        f"{slot.label}: '{slot.mesh_file}'"
+        for slot in _iter_mesh_slots(spec)
+        if not resolve_mesh_path(slot.mesh_file, spec_dir).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError("Mesh file(s) not found:\n  " + "\n  ".join(missing))
     packaged_spec = spec.model_copy(deep=True)
     output_dir = Path(output_dir)
     # Rewritten basenames belong to the packaged directory, including when
@@ -256,8 +263,6 @@ def package_spec_meshes(
     try:
         for slot in _iter_mesh_slots(packaged_spec):
             source = resolve_mesh_path(slot.mesh_file, spec_dir)
-            if not source.exists():
-                continue
             extension = source.suffix.lower()
             source_resolved = source.resolve()
             if extension in ready or extension in _slot_passthrough_extensions(

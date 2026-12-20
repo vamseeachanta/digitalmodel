@@ -56,9 +56,9 @@ Hs = 4 m, Tp = 10 s; input values and results below are asserted in `tests/hydro
 | Design wave Hmax at h = 100 m | 7.44 m (1.86 Hs, below the 0.78h limit of 78 m) |
 | Morison pile, H = 6 m, T = 10 s, h = 50 m, D = 2 m, C_D = 1.0, C_M = 2.0 | Base shear 183.0 kN; mudline moment 5855.7 kN·m |
 | Heave-type RAO (ωn = 0.6 rad/s, ζ = 0.1) × JONSWAP | m0 = 10.29; significant amplitude 6.416; P(X > 2.0) = 0.823 |
-| Holtrop-Mennen, 121.92 m hull, 7.72 m/s | R_T = 197.5 kN |
+| Holtrop-Mennen, 121.92 m hull, 7.72 m/s | R_T = 195.7 kN |
 
-Table 4. Worked examples. The Morison inertia-only amplitude is 183.6 kN, so the load is inertia dominated (KC is low). The RAO example uses a synthetic single-degree-of-freedom transfer function, which is not a vessel RAO. The Holtrop-Mennen value is a regression pin; agreement with measured resistance is not established.
+Table 4. Worked examples. The Morison inertia-only amplitude is 183.6 kN, so the load is inertia dominated (KC is low). The RAO example uses a synthetic single-degree-of-freedom transfer function, which is not a vessel RAO. The Holtrop-Mennen value is calculated with the 1982 formulas, which reproduce the published example; agreement with measured resistance is not established.
 
 ## 6. Status against issue #207
 

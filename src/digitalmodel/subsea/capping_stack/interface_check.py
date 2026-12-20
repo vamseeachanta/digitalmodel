@@ -30,6 +30,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.common.units import PA_PER_PSI
 
 PSI_TO_PA = PA_PER_PSI
@@ -109,7 +110,7 @@ def check_compatibility(
     reasons: list = []
 
     # 1. Pressure rating: stack must contain >= wellhead rated pressure.
-    if stack.pressure_class.value < wellhead.pressure_class.value:
+    if not within_limit(wellhead.pressure_class.value, stack.pressure_class.value):
         reasons.append(
             f"pressure: stack {stack.pressure_class.value} psi < wellhead "
             f"{wellhead.pressure_class.value} psi rated working pressure"

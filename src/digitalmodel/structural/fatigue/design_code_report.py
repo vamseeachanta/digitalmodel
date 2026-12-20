@@ -11,6 +11,8 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+
 from .sn_curves import PowerLawSNCurve
 from .worked_examples import ExampleResult
 
@@ -156,7 +158,7 @@ def _recommendations_for_damage(damage: float) -> List[str]:
             "Monitor for crack initiation.",
             "Consider load reduction where practical.",
         ]
-    if damage < 1.0:
+    if within_limit(damage, 1.0):
         return [
             "Detailed inspection is required.",
             "Perform non-destructive testing.",
@@ -291,7 +293,7 @@ class DesignCodeReport:
         life_years = float(self.payload["life_years"])
         dff = float(self.payload["dff"])
         dff_damage = damage * dff
-        status = "PASS" if dff_damage <= 1.0 else "FAIL"
+        status = "PASS" if within_limit(dff_damage, 1.0) else "FAIL"
         css = "status-pass" if status == "PASS" else "status-fail"
         life_text = "∞" if not np.isfinite(life_years) else f"{life_years:.2f}"
         return (

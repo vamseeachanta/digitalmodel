@@ -11,6 +11,8 @@ import csv
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
@@ -38,7 +40,7 @@ def router(cfg: dict) -> dict:
         "out_of_roundness": out_of_roundness,
         "ovality_percent": out_of_roundness * 100.0,
         "allowable": allowable,
-        "passes": out_of_roundness <= allowable,
+        "passes": within_limit(out_of_roundness, allowable),
     }
     csv_path = _results_csv_path(cfg, settings)
     _write_results_csv(csv_path, row)

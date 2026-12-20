@@ -54,6 +54,7 @@ from digitalmodel.cathodic_protection._provisional import (
     ProvisionalValue,
     render_provisional,
 )
+from digitalmodel.common.limits import within_limit
 
 # ---------------------------------------------------------------------------
 # Literature sources
@@ -658,7 +659,7 @@ def _assess_dc(p: StrayCurrentInput) -> StrayCurrentResult:
         )
 
     ratio = shift / limit
-    passes = shift <= limit
+    passes = within_limit(shift, limit)
     if not passes:
         mitigation = [MitigationType.DRAINAGE_BOND.value, MitigationType.INSULATING_JOINT.value,
                       MitigationType.COATING_IMPROVEMENT.value]
@@ -715,9 +716,10 @@ def _assess_ac(p: StrayCurrentInput) -> StrayCurrentResult:
 
     for key in ("AC_VOLTAGE_TARGET_V", "AC_CURRENT_DENSITY_LIMIT_A_M2"):
         provenance[key] = render_provisional(PROVISIONAL_VALUES[key], key)
-    voltage_ok = p.ac_voltage_V < AC_VOLTAGE_TARGET_V.value
+    # Strict: the source reads "below 15 V rms" and "i_ac < limit".
+    voltage_ok = not within_limit(AC_VOLTAGE_TARGET_V.value, p.ac_voltage_V)
     met: list[str] = []
-    if i_ac < AC_CURRENT_DENSITY_LIMIT_A_M2.value:
+    if not within_limit(AC_CURRENT_DENSITY_LIMIT_A_M2.value, i_ac):
         met.append("i_ac < limit")
     ratio: Optional[float] = None
     i_dc = p.dc_current_density_A_m2
@@ -726,11 +728,11 @@ def _assess_ac(p: StrayCurrentInput) -> StrayCurrentResult:
     else:
         for key in ("DC_CURRENT_DENSITY_LIMIT_A_M2", "AC_DC_RATIO_LIMIT"):
             provenance[key] = render_provisional(PROVISIONAL_VALUES[key], key)
-        if i_dc < DC_CURRENT_DENSITY_LIMIT_A_M2.value:
+        if not within_limit(DC_CURRENT_DENSITY_LIMIT_A_M2.value, i_dc):
             met.append("i_dc < limit")
         if i_dc > 0.0:
             ratio = i_ac / i_dc
-            if ratio < AC_DC_RATIO_LIMIT.value:
+            if not within_limit(AC_DC_RATIO_LIMIT.value, ratio):
                 met.append("i_ac/i_dc < limit")
     passes = voltage_ok and bool(met)
     mitigation: list[str] = []

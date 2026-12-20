@@ -68,6 +68,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     reinforcement_current_density,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common.limits import within_limit
 from digitalmodel.common.validate import finite, non_negative
 
 
@@ -883,7 +884,7 @@ def retrofit_assessment(
         potential_ok = None
         potential_status = "NOT_EVALUATED"
     else:
-        potential_ok = measured_potential_V <= protection_threshold_V
+        potential_ok = within_limit(measured_potential_V, protection_threshold_V)
         potential_status = "PASS" if potential_ok else "FAIL"
     # Branch on the status, not ``is False``: a NumPy potential gives numpy.bool_
     needs_retrofit = additional_anodes > 0 or potential_status == "FAIL"

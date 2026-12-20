@@ -42,6 +42,7 @@ import pandas as pd
 
 from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -440,6 +441,6 @@ class FatiguePostprocessor:
                 "allowable_damage": r.allowable_damage,
                 "utilization": r.utilization,
                 "critical_case": r.critical_load_case,
-                "status": "PASS" if r.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(r.utilization, 1.0) else "FAIL",
             })
         return pd.DataFrame(records)

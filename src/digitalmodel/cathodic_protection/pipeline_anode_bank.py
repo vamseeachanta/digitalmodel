@@ -23,6 +23,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     mean_current_density, protection_potential,
 )
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 
 def _material(value: str) -> AnodeMaterial:
@@ -174,7 +175,7 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
             isolated_bank_protected_length_m=isolated_bank_length,
             isolated_bank_protected_length_reference=basis["isolated_bank_reference"],
             extended_protected_length_m=extended, far_potential_V=far,
-            protection_margin_V=ep - far, protection_ok=far <= ep,
+            protection_margin_V=ep - far, protection_ok=within_limit(far, ep),
             potential_envelope=EnvelopeResult(distance_m=distances, potential_V=potentials),
         ))
     return resistance, scores, side_results
@@ -207,7 +208,7 @@ def _cable_limit_possible(
             line_r, q_metal, side.length_m
         )
         scores.append(driving / drop)
-    return min(scores) >= 1.0
+    return within_limit(1.0, min(scores))
 
 
 def _search_requirements(
@@ -222,11 +223,11 @@ def _search_requirements(
         resistance, scores, sides = _evaluate(bank, bases, structure, candidate, ea, ep)
         scores["mass"] = candidate * bank.anode.net_mass_kg / required_mass
         for key in ("initial", "final"):
-            if counts[key] is None and scores[f"{key}_output"] >= 1.0:
+            if counts[key] is None and within_limit(1.0, scores[f"{key}_output"]):
                 counts[key] = candidate
         if counts["attenuation"] is None and all(side.protection_ok for side in sides):
             counts["attenuation"] = candidate
-        if min(scores.values()) >= 1.0:
+        if within_limit(1.0, min(scores.values())):
             recommended = candidate
             verification = {"minimum_score": min(scores.values()),
                             "final_resistance_ohm": resistance.total.final}
@@ -259,8 +260,8 @@ def _bank(bank: BankInput, life: float, edition: F103Edition, max_count: int,
     search = _search_requirements(bank, bases, structure, total, required_mass,
                                   max_count, ea, ep)
     governing = _governing(scores)
-    passed = min(scores.values()) >= 1.0
-    checks = {key: value >= 1.0 for key, value in scores.items()}
+    passed = within_limit(1.0, min(scores.values()))
+    checks = {key: within_limit(1.0, value) for key, value in scores.items()}
     requirements = {
         "required_mass_kg": required_mass,
         "installed_mass_kg": bank.installed_anode_count * bank.anode.net_mass_kg,

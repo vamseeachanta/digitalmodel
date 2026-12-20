@@ -798,13 +798,15 @@ class OrcaflexModelComponents():
 
     def WriteOrcaflexModel(self, Files):
         import oyaml as yaml
+
+        from digitalmodel.common.yaml_dump import NoAliasDumper
         with open(self.riser_model.cfg['Analysis']['fe_filename'], 'w') as f:
             for file in Files:
                 if isinstance(file, str):
                     with open(file, "r") as infile:
                         f.write(infile.read())
                 else:
-                    yaml.dump(file, f)
+                    yaml.dump(file, f, Dumper=NoAliasDumper)
         print('Successfully write file: "{0}"'.format(self.riser_model.cfg['Analysis']['fe_filename']))
 
     def build_model(self, shear7_flag):

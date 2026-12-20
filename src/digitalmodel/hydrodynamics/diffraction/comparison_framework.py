@@ -81,15 +81,32 @@ class RAOComparison:
     refusal_reason: Optional[str] = None
 
 
+def _has_deviation(stats: DeviationStatistics) -> bool:
+    """Whether ``max_error`` was computed from samples and compares a response."""
+    return bool(
+        stats.errors.size
+        and stats.frequencies.size
+        and np.isfinite(stats.max_error)
+        and stats.quality
+        not in ("NOT_APPLICABLE", "ABSENT_DIAGONAL", "NULL_RESPONSE")
+    )
+
+
 @dataclass
 class MatrixComparison:
     """Matrix comparison results"""
     matrix_type: str  # 'added_mass' or 'damping'
     frequencies: np.ndarray
     element_statistics: Dict[Tuple[int, int], DeviationStatistics] = field(default_factory=dict)
-    max_deviation_frequency: float = 0.0
-    max_deviation_element: Tuple[int, int] = (0, 0)
-    max_deviation_value: float = 0.0
+    # None when no cell has a usable difference (D1-19)
+    max_deviation_frequency: Optional[float] = None
+    max_deviation_element: Optional[Tuple[int, int]] = None
+    max_deviation_value: Optional[float] = None
+
+    @property
+    def evaluated_cells(self) -> int:
+        """Cells with aligned, finite samples that are not zero on both legs."""
+        return sum(_has_deviation(s) for s in self.element_statistics.values())
 
 
 @dataclass
@@ -202,7 +219,10 @@ class DiffractionComparator:
         frequencies = alignment.frequencies if alignment is not None else np.array([], dtype=float)
         comparison = MatrixComparison(matrix_type=matrix_type, frequencies=frequencies, element_statistics=elements)
         for element, value in elements.items():
-            if value.max_error > comparison.max_deviation_value:
+            if not _has_deviation(value):
+                continue
+            largest = comparison.max_deviation_value
+            if largest is None or value.max_error > largest:
                 comparison.max_deviation_value = value.max_error
                 comparison.max_deviation_frequency = float(value.frequencies[np.argmax(np.abs(value.errors))])
                 comparison.max_deviation_element = element
@@ -273,20 +293,24 @@ class DiffractionComparator:
         notes.extend(report.refusal_reasons)
 
         # Matrix notes
-        if report.added_mass_comparison:
-            am = report.added_mass_comparison
+        for label, comp in (
+            ("added mass", report.added_mass_comparison),
+            ("damping", report.damping_comparison),
+        ):
+            if not comp:
+                continue
+            if comp.max_deviation_value is None:
+                notes.append(
+                    f"Maximum {label} deviation: not evaluated, no matrix cell "
+                    "could be compared"
+                )
+                continue
+            row, column = comp.max_deviation_element
             notes.append(
-                f"Maximum added mass deviation: {am.max_deviation_value:.2e} "
-                f"at frequency {am.max_deviation_frequency:.3f} rad/s "
-                f"for element ({am.max_deviation_element[0]},{am.max_deviation_element[1]})"
-            )
-
-        if report.damping_comparison:
-            damp = report.damping_comparison
-            notes.append(
-                f"Maximum damping deviation: {damp.max_deviation_value:.2e} "
-                f"at frequency {damp.max_deviation_frequency:.3f} rad/s "
-                f"for element ({damp.max_deviation_element[0]},{damp.max_deviation_element[1]})"
+                f"Maximum {label} deviation: {comp.max_deviation_value:.2e} "
+                f"at frequency {comp.max_deviation_frequency:.3f} rad/s "
+                f"for element ({row},{column}), from {comp.evaluated_cells} of "
+                f"{len(comp.element_statistics)} cells"
             )
 
         return notes
@@ -339,8 +363,9 @@ class DiffractionComparator:
             report_dict['added_mass_comparison'] = {
                 'sample_counts': {f'{i},{j}': value.sample_count for (i, j), value in am.element_statistics.items()},
                 'quality': {f'{i},{j}': value.quality for (i, j), value in am.element_statistics.items()},
-                'max_deviation': float(am.max_deviation_value),
-                'max_deviation_frequency': float(am.max_deviation_frequency),
+                'max_deviation': am.max_deviation_value,
+                'max_deviation_frequency': am.max_deviation_frequency,
+                'evaluated_cells': am.evaluated_cells,
                 'max_deviation_element': am.max_deviation_element,
                 'diagonal_correlations': {
                     i: (
@@ -357,8 +382,9 @@ class DiffractionComparator:
             report_dict['damping_comparison'] = {
                 'sample_counts': {f'{i},{j}': value.sample_count for (i, j), value in damp.element_statistics.items()},
                 'quality': {f'{i},{j}': value.quality for (i, j), value in damp.element_statistics.items()},
-                'max_deviation': float(damp.max_deviation_value),
-                'max_deviation_frequency': float(damp.max_deviation_frequency),
+                'max_deviation': damp.max_deviation_value,
+                'max_deviation_frequency': damp.max_deviation_frequency,
+                'evaluated_cells': damp.evaluated_cells,
                 'max_deviation_element': damp.max_deviation_element,
                 'diagonal_correlations': {
                     i: (

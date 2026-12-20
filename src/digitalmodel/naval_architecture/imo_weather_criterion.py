@@ -37,6 +37,8 @@ from __future__ import annotations
 import math
 from numbers import Real
 
+from digitalmodel.common.limits import within_limit
+
 STANDARD_WIND_PRESSURE_PA = 504.0
 """IS Code 2008 Part A 2.3.2 wind pressure for unrestricted service [N/m2]."""
 
@@ -220,9 +222,9 @@ def not_evaluated(reason: str, **values) -> dict:
 
 def _row(key, description, value, required, comparison, unit) -> dict:
     if comparison == "<=":
-        passed = value <= required
+        passed = within_limit(value, required)
     else:
-        passed = value >= required
+        passed = within_limit(required, value)
     return {"key": key, "description": description, "value": value,
             "required": required, "comparison": comparison, "unit": unit,
             "status": "PASS" if passed else "FAIL", "pass": bool(passed)}

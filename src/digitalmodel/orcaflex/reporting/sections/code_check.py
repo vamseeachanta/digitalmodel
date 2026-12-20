@@ -1,6 +1,8 @@
 """Section 5: Code check utilization table."""
 from __future__ import annotations
 
+from digitalmodel.common.limits import within_limit
+
 
 def build_code_check(model, config) -> str:
     """Build code check utilization table HTML."""
@@ -16,7 +18,7 @@ def build_code_check(model, config) -> str:
         for cc in code_checks:
             util = getattr(cc, "Utilisation", None) or getattr(cc, "Utilization", None)
             name = getattr(cc, "Name", str(cc))
-            status = "pass" if util is not None and util <= 1.0 else "fail"
+            status = "pass" if util is not None and within_limit(util, 1.0) else "fail"
             util_str = f"{util:.3f}" if util is not None else "N/A"
             rows.append(
                 f"<tr><td>{name}</td>"

@@ -30,6 +30,7 @@ from dataclasses import dataclass, replace
 from typing import Optional
 
 from digitalmodel.codes import DNV_RP_C201, CodeReference
+from digitalmodel.common.limits import within_limit
 
 from .buckling import PlateBucklingAnalyzer
 from .models import MaterialProperties
@@ -114,7 +115,7 @@ def check_web_frame_shear(
         applied_shear_stress_mpa=applied_shear_mpa,
         k_tau=web_shear_buckling_coefficient(web.depth_mm, web.panel_length_mm),
         utilization=util,
-        passes=bool(applied_shear_mpa <= design_cap),
+        passes=bool(within_limit(applied_shear_mpa, design_cap)),
     )
 
 
@@ -165,5 +166,5 @@ def check_girder_tripping(
         applied_stress_mpa=sigma_x,
         bracket_spacing_mm=l_t,
         utilization=util,
-        passes=bool(sigma_x <= design_cap),
+        passes=bool(within_limit(sigma_x, design_cap)),
     )

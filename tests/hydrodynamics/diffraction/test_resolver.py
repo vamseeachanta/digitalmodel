@@ -422,8 +422,8 @@ def test_estimator_dimension_functions_match_profile_wrappers() -> None:
         name="profile",
         hull_type=HullType.BARGE,
         stations=[
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, 1.0)]),
-            HullStation(x_position=10.0, waterline_offsets=[(0.0, 1.0)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, 1.0), (2.0, 1.0)]),
+            HullStation(x_position=10.0, waterline_offsets=[(0.0, 1.0), (2.0, 1.0)]),
         ],
         length_bp=10.0,
         beam=4.0,

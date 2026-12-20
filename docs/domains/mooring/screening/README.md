@@ -1,4 +1,4 @@
-# Mooring static-line analysis — R8
+# Mooring static-line analysis — R9
 
 Five homogeneous static line solutions are computed at the source page's depths.
 Sixty catenary matrix entries reuse those solutions; sixty taut or hybrid entries
@@ -17,6 +17,7 @@ constrained by prescribed, assumed pretension and is not peak sea-state tension.
 | R6 | 2026-12-04 | The layout tests now require complete anchor counts, exact zero coordinates at equal line length and depth, and independently calculated spread radii. The test digest and dependent record are refreshed; the five static line solutions and acceptance criteria remain unchanged. |
 | R7 | 2026-12-18 | The source pins are refreshed for merged changes #4356 and #4357. The citation registry gains a factor-description helper, and the simplified catenary module states the angle datum of its angle-based route. This record uses the unchanged force-based route; the five static line solutions and acceptance criteria remain unchanged. Python 3.12.13 replaces 3.11.17 as run metadata only. |
 | R8 | 2026-12-19 | The source pins are refreshed for merged change #5076. The separate closed-form solver in mooring_design.py now refuses a line whose suspended length exceeds the line length, and its tests gain hand values. This record uses the unchanged force-based solver; the five static line solutions and acceptance criteria remain unchanged. |
+| R9 | 2026-12-19 | The source pin of mooring_design.py is refreshed. Its line check now passes a utilisation equal to 1.0, through the shared limit comparison of #5315. This record uses the unchanged force-based solver; the five static line solutions and acceptance criteria remain unchanged. |
 
 The human-readable result is [report.html](report.html). Native line components,
 geometry and every matrix entry are retained in [results.json](results.json).

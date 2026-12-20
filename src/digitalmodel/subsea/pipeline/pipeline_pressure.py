@@ -906,7 +906,7 @@ def api_propagating_buckle_check(
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     p_p_allowable = p_p / DF_PROPAGATION
     utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
-    check_passes = utilization <= 1.0
+    check_passes = within_limit(utilization, 1.0)
 
     return {
         "pass": check_passes,

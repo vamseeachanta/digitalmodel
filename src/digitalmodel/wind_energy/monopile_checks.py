@@ -59,6 +59,7 @@ from digitalmodel.geotechnical.lateral_soil_response import (
 from digitalmodel.geotechnical.piles import axial_capacity
 from digitalmodel.geotechnical.py_curves import Curve, SoftClay, soft_clay_py, solve_lateral_pile
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import jonswap_spectrum
+from digitalmodel.common.limits import within_limit
 
 from .monopile import G, STEEL_RHO, SupportInputs, api_min_wall_mm, first_frequency_hz, first_mode
 from .waves import RHO_SEAWATER, design_wave, kinematics, wave_number
@@ -539,13 +540,15 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
         pile_mass = sum(c.mass_t(d) for c in cans)
         axial = axial_check(chk.layers, d, length, cans[0].wall_m, gf * (topside_kn + pile_mass * G))
         sls = solve_pile(chk.layers, d, length, wall, v, m, inp.steel_e_pa)
-        rotation_ok = chk.rotation_limit_deg is None or sls["rotation_deg"] <= chk.rotation_limit_deg
-        if axial["utilisation"] <= 1.0 and rotation_ok:
+        rotation_ok = chk.rotation_limit_deg is None or within_limit(
+            sls["rotation_deg"], chk.rotation_limit_deg
+        )
+        if within_limit(axial["utilisation"], 1.0) and rotation_ok:
             break
         length += chk.embedment_step_m
         if length > z_max:
             return {"diameter_m": d, "passes": False, "reason": "axial capacity or rotation"}
-    if not f_lo <= f1 <= f_hi:
+    if not (within_limit(f_lo, f1) and within_limit(f1, f_hi)):
         return {"diameter_m": d, "passes": False, "reason": "frequency", "f1_hz": f1}
     walls = [c.wall_m * 1000.0 for c in cans]
     return {
@@ -631,7 +634,7 @@ def _fatigue(inp: SupportInputs, chk: CheckInputs, d: float, cans: list[Can], se
     return {"sn_curve": fat.sn_curve, "dff": fat.dff, "life_years": fat.life_years,
             "damping_operating": fat.damping_operating, "damping_parked": fat.damping_parked,
             "operating_share_of_hours": float(sea.share[0].sum()), "valid_hours": sea.valid_hours,
-            "passes": worst["dff_x_damage"] <= 1.0, "sets_wall": chk.fatigue_sets_wall,
+            "passes": within_limit(worst["dff_x_damage"], 1.0), "sets_wall": chk.fatigue_sets_wall,
             "max_dff_x_damage": worst["dff_x_damage"], "worst_elevation_m": worst["elevation_m"],
             "wind_included": bool(fat.wind_moment_ranges),
             "wind_range_allowance_knm_at_1e7": min(allowance(r) for r in rows),

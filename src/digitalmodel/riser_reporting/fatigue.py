@@ -17,6 +17,7 @@ from typing import Any, Iterable
 
 from digitalmodel.reporting import Provenance, ProvenanceError, ReportSection, SectionMode
 from digitalmodel.reporting import assemble_report
+from digitalmodel.common.limits import within_limit
 
 COLUMNS = ("segment_id", "wave_damage", "viv_damage", "total_damage",
            "fatigue_life_years", "required_life_years", "dff_margin", "passes_dff")
@@ -79,9 +80,9 @@ def _validate_results(results: dict, inputs: dict) -> dict:
         if not math.isclose(row["dff_margin"], expected_margin, rel_tol=1e-9, abs_tol=0.0):
             raise ValueError("Supplied DFF margin conflicts with the life ratio")
         if type(row["passes_dff"]) is not bool or row["passes_dff"] != (
-                row["fatigue_life_years"] >= row["required_life_years"]):
+                within_limit(row["required_life_years"], row["fatigue_life_years"])):
             raise ValueError("Supplied segment verdict conflicts with its life criterion")
-        if row["passes_dff"] != (row["dff_margin"] >= 1):
+        if row["passes_dff"] != (within_limit(1, row["dff_margin"])):
             raise ValueError("Supplied DFF margin conflicts with the segment verdict")
     ids = [row["segment_id"] for row in rows]
     if len(set(ids)) != len(ids) or results.get("governing_segment") not in ids:

@@ -904,6 +904,7 @@ def run_aqwa(
     timeout_seconds: int = 7200,
     spec_path: Path | str | None = None,
     assumption_ledger: "AssumptionLedger | None" = None,
+    executable_path: Path | str | None = None,
 ) -> AQWARunResult:
     """Run an AQWA diffraction analysis from a DiffractionSpec.
 
@@ -918,11 +919,14 @@ def run_aqwa(
                    mesh paths). Optional.
         assumption_ledger: Optional provenance ledger (e.g. from
             ``resolver.resolve``) carried onto the result for reporting.
+        executable_path: Explicit AQWA executable; ``None`` keeps
+            auto-detection (#1521).
 
     Returns:
         AQWARunResult with status, paths, and logs.
     """
     config = AQWARunConfig(
+        executable_path=executable_path,
         output_dir=Path(output_dir),
         dry_run=dry_run,
         timeout_seconds=timeout_seconds,

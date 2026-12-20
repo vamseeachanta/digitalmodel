@@ -19,6 +19,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.geotechnical.spudcan import PenetrationPoint, finite
 
 StageName = Literal['preparation', 'preload', 'holding', 'discharge']
@@ -258,7 +259,8 @@ def screen_preload_sequence(
                 if 0 <= load_change <= criteria.small_load_increment_fraction * target_preload_per_leg_kn:
                     if load_change == 0 and depth_change > 0:
                         reasons.append('penetration_at_constant_preload_step')
-                    elif rate is not None and rate > criteria.punch_through_rate_m_kn:
+                    elif rate is not None and not within_limit(
+                            rate, criteria.punch_through_rate_m_kn):
                         reasons.append('sharp_penetration_at_small_load_increment')
             if any(right.load_kn < left.load_kn and right.depth_m > sample.penetration_m
                    for left, right in zip(planned_curve, planned_curve[1:])):

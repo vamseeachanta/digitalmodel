@@ -151,10 +151,6 @@ class PassingShipCalculator:
         # finite-depth correction status (PS-04).
         self.last_result: Optional[ForceResults] = None
 
-        # Integration parameters from config
-        self.integration_tolerance = self.calculation_config.integration_tolerance
-        self.max_iterations = self.calculation_config.max_iterations
-        
         logger.info(f"Initialized calculator for {moored_vessel.name or 'moored vessel'} "
                    f"and {passing_vessel.name or 'passing vessel'}")
     
@@ -271,11 +267,19 @@ class PassingShipCalculator:
             separation, stagger, velocity
         )
         
-        # Account for current if present
+        # The current has no direction input: it is taken to run with the
+        # passing ship and is subtracted from its speed. At or above that speed
+        # the relative flow stops or reverses, which the U^2 model cannot show
+        # (PS-08).
+        velocity_relative = velocity
         if self.environment.current_velocity:
             velocity_relative = velocity - self.environment.current_velocity
-        else:
-            velocity_relative = velocity
+            if velocity_relative <= 0:
+                raise ValueError(
+                    f"current_velocity {self.environment.current_velocity} m/s is not "
+                    f"below the passing speed {velocity} m/s; the model has no "
+                    "current direction and cannot evaluate a reversed flow"
+                )
         
         # Check cache
         if use_cache:
@@ -290,6 +294,8 @@ class PassingShipCalculator:
                 'moored_vessel': self.moored_vessel.model_dump(),
                 'passing_vessel': self.passing_vessel.model_dump(),
                 'environment': self.environment.model_dump(),
+                'tolerance': self.calculation_config.integration_tolerance,
+                'depth_modes': self.calculation_config.depth_modes,
             }
             
             cached = self.cache.get(**cache_params)
@@ -395,6 +401,7 @@ class PassingShipCalculator:
         common = dict(
             U=velocity, y=separation, x=stagger, rho=rho,
             L1=L1, A1=A1, L2=L2, A2=A2,
+            tolerance=self.calculation_config.integration_tolerance,
         )
 
         surge = surge_force_infinite(**common)
@@ -436,17 +443,20 @@ class PassingShipCalculator:
         # Calculate correction factors for each force component
         surge_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='surge', accept_placeholder=True
+            y=separation, mode='surge', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         sway_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='sway', accept_placeholder=True
+            y=separation, mode='sway', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         yaw_corr = finite_depth_correction(
             h=h, T=T_avg, L=self.moored_vessel.length,
-            y=separation, mode='yaw', accept_placeholder=True
+            y=separation, mode='yaw', accept_placeholder=True,
+            n_terms=self.calculation_config.depth_modes,
         )
         
         # Apply corrections

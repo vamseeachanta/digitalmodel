@@ -52,6 +52,8 @@ from decimal import Decimal
 from numbers import Real
 from typing import List
 
+from digitalmodel.common.limits import within_limit
+
 # Standard gravity (m/s^2)
 G_STD = 9.80665
 
@@ -622,20 +624,40 @@ def api650_annex_e(
                ni, nc, hydro, dynamic, combined)
     if not all(math.isfinite(value) for value in results):
         raise ValueError("Annex E results exceed the finite numerical range")
-    status = ("no_calculated_uplift" if j <= .785 else
-              "uplift_requires_further_checks" if j <= 1.54 else
+    status = ("no_calculated_uplift" if within_limit(j, .785) else
+              "uplift_requires_further_checks" if within_limit(j, 1.54) else
               "redesign_or_mechanical_anchorage_required")
     return AnnexEResult(
-        product_weight_n=wp, impulsive_weight_n=wi, convective_weight_n=wc,
-        xi_m=xi, xc_m=xc, xis_m=xis, xcs_m=xcs, convective_period_s=tc,
-        ai_g=ai, ac_g=ac, af_g=af, impulsive_shear_n=vi, convective_shear_n=vc,
-        base_shear_n=math.hypot(vi, vc), ringwall_moment_nm=mrw, slab_moment_nm=ms,
-        wave_height_m=wave, required_freeboard_m=required, advisory_freeboard_m=advisory,
+        product_weight_n=wp,
+        impulsive_weight_n=wi,
+        convective_weight_n=wc,
+        xi_m=xi,
+        xc_m=xc,
+        xis_m=xis,
+        xcs_m=xcs,
+        convective_period_s=tc,
+        ai_g=ai,
+        ac_g=ac,
+        af_g=af,
+        impulsive_shear_n=vi,
+        convective_shear_n=vc,
+        base_shear_n=math.hypot(vi, vc),
+        ringwall_moment_nm=mrw,
+        slab_moment_nm=ms,
+        wave_height_m=wave,
+        required_freeboard_m=required,
+        advisory_freeboard_m=advisory,
         freeboard_required=freeboard_required,
-        freeboard_ok=(v["available_freeboard_m"] >= required) if freeboard_required else None,
-        anchorage_ratio_j=j, anchorage_status=status, evaluation_depth_m=y,
-        impulsive_hoop_force_n_per_m=ni, convective_hoop_force_n_per_m=nc,
-        hydrostatic_hoop_stress_pa=hydro, hydrodynamic_hoop_stress_pa=dynamic,
+        freeboard_ok=(within_limit(required, v["available_freeboard_m"]))
+        if freeboard_required
+        else None,
+        anchorage_ratio_j=j,
+        anchorage_status=status,
+        evaluation_depth_m=y,
+        impulsive_hoop_force_n_per_m=ni,
+        convective_hoop_force_n_per_m=nc,
+        hydrostatic_hoop_stress_pa=hydro,
+        hydrodynamic_hoop_stress_pa=dynamic,
         combined_hoop_stress_pa=combined,
         citations=tuple(dict(citation) for citation in _ANNEX_E_CITATIONS),
         limitations=(

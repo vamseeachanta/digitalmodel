@@ -65,7 +65,7 @@ class TestBEMSolverMetadata:
 
         assert metadata.solver_type == BEMSolverType.UNKNOWN
         assert metadata.solver_version == ""
-        assert metadata.water_depth == float("inf")
+        assert metadata.water_depth is None
         assert metadata.body_count == 1
         assert metadata.frequency_count == 0
         assert metadata.heading_count == 0

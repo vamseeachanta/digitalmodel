@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+from digitalmodel.common.limits import within_limit
+
 # Proposed enumeration for issue 2426, not standard-required directional coverage.
 HEADINGS_DEG = tuple(range(0, 360, 45))
 TEMPLATE_ROOT = Path("docs/domains/orcaflex/templates/mooring_systems")
@@ -266,7 +268,7 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
             limit_ratio=ratio,
             capacities_kn=dict(capacities_kn),
             tensions_kn=dict(tensions),
-            status="PASS" if max(utils.values()) <= 1 else "FAIL",
+            status="PASS" if within_limit(max(utils.values()), 1) else "FAIL",
             reason="supplied peak/MBL ratio compared with supplied limit",
         )
     if screen is not None:

@@ -28,6 +28,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     IMO_MAX_GZ_ANGLE_MIN,
     RHO_SEAWATER_T_M3,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def interpolate_gz(
@@ -169,7 +170,7 @@ def _minimum(
     digits: int | None = None,
 ) -> dict:
     """Compare before rounding and keep unavailable measurements distinct."""
-    passed = value is not None and bool(value >= required)
+    passed = value is not None and bool(within_limit(required, value))
     status = "pass" if passed else "fail"
     if value is not None and digits is not None:
         value = round(value, digits)

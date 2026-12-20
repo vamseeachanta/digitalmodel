@@ -49,6 +49,7 @@ from digitalmodel.fatigue.fatg import (
     validate_occurrences,
     validate_spreading,
 )
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -75,7 +76,7 @@ def router(cfg: dict) -> dict:
     fatigue_life_years = result.fatigue_life_years
     required_years = design_life_years * dff
     margin = fatigue_life_years / required_years
-    screening_status = "pass" if margin >= 1.0 else "fail"
+    screening_status = "pass" if within_limit(1.0, margin) else "fail"
 
     rows = [
         {
@@ -101,7 +102,7 @@ def router(cfg: dict) -> dict:
         "life_used_percent_10yr": result.life_used_percent_10yr,
         "required_life_years": required_years,
         "margin": margin,
-        "passes": margin >= 1.0,
+        "passes": within_limit(1.0, margin),
     }
 
     csv_path = _output_path(cfg, settings, "fatg_spectral_fatigue.csv")

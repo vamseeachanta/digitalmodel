@@ -51,6 +51,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.codes import DNV_RP_C201, IACS_CSR
+from digitalmodel.common.limits import within_limit
 
 from .buckling import ColumnBucklingAnalyzer, PlateBucklingAnalyzer
 from .models import MaterialProperties, PlateGeometry
@@ -274,7 +275,7 @@ def check_corrugated_bulkhead(
     return CorrugatedBulkheadResult(
         governing_mode=governing_mode,
         utilization=governing_util,
-        passes=bool(governing_util <= 1.0),
+        passes=bool(within_limit(governing_util, 1.0)),
         flange_buckling_util=modes["flange_plate_buckling"],
         web_buckling_util=modes["web_plate_buckling"],
         column_buckling_util=modes["column_buckling"],

@@ -488,3 +488,53 @@ def test_bottom_tension_raises_flexjoint_utilisation_to_the_varying_tension_angl
     assert varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0] == pytest.approx(expected, rel=1e-9)
     assert (varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
             > 1.5 * const.per_limit_utilisation["flexjoint_angle"][0, 0, 0])
+
+
+# -- drag diameter separate from the steel section (#4873) ---------------------
+
+_FOAM_OD_M = 1.2446  # 49 in buoyancy foam on the 21 in (0.5334 m) joint
+
+
+def _envelope_at(section, offsets=(0.0,), currents=(1.0,)):
+    return compute_operating_envelope(
+        section=section,
+        water_depth_m=1500.0,
+        length_m=1500.0,
+        tension_n=3.0e6,
+        criteria=_CRITERIA,
+        offsets_pct=list(offsets),
+        current_speeds_mps=list(currents),
+        seastates=[SeaState(hs_m=0.0, tp_s=1.0)],
+    )
+
+
+def test_drag_diameter_defaults_to_steel_outer_diameter():
+    assert _SECTION.drag_diameter_m is None
+    assert _SECTION.hydrodynamic_diameter_m == _SECTION.outer_diameter_m
+    explicit = RiserSection(0.5334, 0.0254, drag_diameter_m=0.5334)
+    a = _envelope_at(_SECTION, offsets=(0.0, 3.0), currents=(0.5, 1.5))
+    b = _envelope_at(explicit, offsets=(0.0, 3.0), currents=(0.5, 1.5))
+    for name in a.per_limit_utilisation:
+        np.testing.assert_array_equal(
+            a.per_limit_utilisation[name], b.per_limit_utilisation[name]
+        )
+
+
+def test_drag_diameter_scales_current_angle_and_keeps_steel_stiffness():
+    """At zero offset the static flex-joint angle is linear in the drag load
+    w = 1/2 rho Cd D U^2, so the foam/pipe angle ratio is D_foam / D_pipe =
+    1.2446 / 0.5334 = 2.3333 (hand value). Stiffness and the stress section
+    stay on the steel pipe."""
+    foamed = RiserSection(0.5334, 0.0254, drag_diameter_m=_FOAM_OD_M)
+    assert foamed.second_moment_m4 == _SECTION.second_moment_m4
+    assert foamed.ei_nm2 == _SECTION.ei_nm2
+    bare_fj = _envelope_at(_SECTION).per_limit_utilisation["flexjoint_angle"][0, 0, 0]
+    foam_fj = _envelope_at(foamed).per_limit_utilisation["flexjoint_angle"][0, 0, 0]
+    assert foam_fj / bare_fj == pytest.approx(_FOAM_OD_M / 0.5334, rel=1e-9)
+    assert foam_fj / bare_fj == pytest.approx(2.3333, abs=1e-4)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan"), float("inf")])
+def test_drag_diameter_refuses_non_positive_or_non_finite(bad):
+    with pytest.raises(ValueError, match="drag_diameter_m"):
+        RiserSection(0.5334, 0.0254, drag_diameter_m=bad)

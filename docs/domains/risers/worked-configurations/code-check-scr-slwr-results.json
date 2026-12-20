@@ -105,10 +105,10 @@
   },
   {
    "file": "src/digitalmodel/subsea/riser/riser_case_screening.py",
-   "line": 116,
+   "line": 117,
    "name": "utilisation limit 1.0",
    "status": "cited",
-   "text": "max_util <= 1.0",
+   "text": "within_limit(max_util, 1.0)",
    "unit": "1",
    "value": 1.0
   }

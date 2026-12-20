@@ -35,6 +35,8 @@ from datetime import datetime
 from pathlib import Path
 import yaml
 
+from digitalmodel.common.limits import within_limit
+
 from ..common.config_loader import ConfigLoader
 from .database_clients import (
     ChainDatabaseClient,
@@ -473,14 +475,14 @@ class MooringClient:
             if segment['type'] == 'chain':
                 component_capacity = component['minimum_breaking_load'] / safety_factor
 
-                if component_capacity < design_load:
+                if not within_limit(design_load, component_capacity):
                     issues.append(f"Chain {component['grade']} {component['diameter']}mm insufficient: "
                                 f"{component_capacity:.0f}kN < {design_load:.0f}kN")
 
             elif segment['type'] in ['wire_rope', 'synthetic_rope']:
                 component_capacity = component['minimum_breaking_load'] / safety_factor
 
-                if component_capacity < design_load:
+                if not within_limit(design_load, component_capacity):
                     issues.append(f"Rope insufficient: {component_capacity:.0f}kN < {design_load:.0f}kN")
 
         # Check anchor capacity
@@ -493,7 +495,7 @@ class MooringClient:
             else:
                 required_anchor_capacity = design_load
 
-            if anchor['design_capacity_kn'] < required_anchor_capacity:
+            if not within_limit(required_anchor_capacity, anchor['design_capacity_kn']):
                 issues.append(f"Anchor capacity insufficient: "
                             f"{anchor['design_capacity_kn']:.0f}kN < {required_anchor_capacity:.0f}kN")
 

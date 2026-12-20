@@ -19,6 +19,7 @@ from enum import Enum
 from typing import Optional
 
 from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.common.limits import within_limit
 
 
 class PlatformType(Enum):
@@ -307,7 +308,7 @@ def compute_wind_heel(
     # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
     # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
     # which fails this limit.
-    passing = abs(heel_deg) <= 16.0
+    passing = within_limit(abs(heel_deg), 16.0)
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,
@@ -363,15 +364,15 @@ def check_intact_stability(
 
     # KG = KB + BM - GM; use simplified
     kb_m = 0.0
-    gz_at_30_ok = gz_at_30 >= criteria.min_gz_at_30deg
-    area_30_ok = area_30 >= criteria.min_area_0_to_30
-    area_40_ok = area_40 >= criteria.min_area_0_to_40
-    max_gz_ok = max_gz >= criteria.max_gz_m
-    angle_max_ok = heel_at_max >= criteria.min_angle_max_gz
+    gz_at_30_ok = within_limit(criteria.min_gz_at_30deg, gz_at_30)
+    area_30_ok = within_limit(criteria.min_area_0_to_30, area_30)
+    area_40_ok = within_limit(criteria.min_area_0_to_40, area_40)
+    max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
+    angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
     wind_ok = wind_result.passing
 
     intact = (
-        gm_m >= criteria.min_gm_m
+        within_limit(criteria.min_gm_m, gm_m)
         and gz_at_30_ok
         and area_30_ok
         and area_40_ok

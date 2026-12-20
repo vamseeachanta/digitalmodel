@@ -24,6 +24,7 @@ from pathlib import Path
 from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -272,7 +273,7 @@ class FatigueDamageCalculator:
             'fatigue_life_years': fatigue_life,
             'design_life_years': self.design_life_years,
             'design_factor': design_factor,
-            'passes_check': design_factor >= 1.0
+            'passes_check': within_limit(1.0, design_factor)
         }
         
         return results

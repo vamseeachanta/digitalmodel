@@ -170,7 +170,7 @@ def _b31_1(case: B31WallCase, c: PowerPiping) -> CodeThickness:
     _y("b31_1.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.1")
-    if c.allowable_stress_pa > case.smts_pa / B31_1_TENSILE_DIVISOR:
+    if not within_limit(c.allowable_stress_pa, case.smts_pa / B31_1_TENSILE_DIVISOR):
         raise ValueError("b31_1.allowable_stress_pa exceeds SMTS/3.5")
     p, d = case.pressure_pa, case.outside_diameter_m
     sew = c.allowable_stress_pa * c.joint_efficiency * c.weld_strength_factor
@@ -198,7 +198,7 @@ def _b31_3(case: B31WallCase, c: ProcessPiping) -> CodeThickness:
     _y("b31_3.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.3")
-    if c.allowable_stress_pa > case.smts_pa / B31_3_TENSILE_DIVISOR:
+    if not within_limit(c.allowable_stress_pa, case.smts_pa / B31_3_TENSILE_DIVISOR):
         raise ValueError("b31_3.allowable_stress_pa exceeds SMTS/3")
     r = pressure_thickness(
         PressureDesign(

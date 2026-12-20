@@ -1,0 +1,387 @@
+# CFD benchmark registry (issue 4834): one entry per known-answer case, every case class of the programme covered.
+# Read by digitalmodel.solvers.openfoam.benchmark_registry and tests/cfd/test_benchmark_registry.py.
+#
+# Status rule: "passed" only when a run record in this repository proves it, and the `evidence` checks below
+# re-read that record. "failed" when the record shows a pass criterion missed. Everything else is "not run",
+# including runs that are partial, single-grid or still in a draft pull request.
+schema_version: 1
+title: CFD benchmark registry
+issue: 4834
+as_of: '2026-12-20'
+programme: cfd-programme-2026-12.md
+case_matrix: cfd-programme-2026-12-cases.yaml
+statuses: [passed, failed, not run]
+machine_classes: rerun-rules.md, Table 2 (A to D). The programme machines map M1, M2 -> C; M3 -> B; M4 -> D.
+reference_uncertainty_default: not stated in the record
+evidence_rule: Each check reads one value from a committed record (`record`, path from the repository root) and
+  compares it with `max_abs`, `min`, `max` or `equals`. Selector segments are separated by dots, or given as a list
+  when a key holds a dot; `name[key=value]` picks the one list item whose `key` equals `value`
+  (`name[k1=v1,k2=v2]` when one key is not enough).
+
+open_data:
+  zenodo-7635861:
+    title: OpenFOAM cases for the validation of the CHT model (2023)
+    doi: 10.5281/zenodo.7635861
+    licence: CC BY 4.0
+    used_by: [HT-02]
+    files_sha256: {}   # not pinned yet: zenodo.org is not reachable from the session that wrote this file
+  zenodo-7035829:
+    title: Numerical and experimental dataset for a retrofitted data center (Kuzay et al. 2022)
+    doi: 10.5281/zenodo.7035829
+    licence: CC BY 4.0
+    used_by: [HT-08]
+    files_sha256: {}   # not pinned yet: zenodo.org is not reachable from the session that wrote this file
+
+entries:
+  - id: HT-01
+    case_class: natural_convection
+    benchmark: Betts and Bokhari 2000 tall air cavity, Ra 0.86e6 (ERCOFTAC case 79)
+    source: ERCOFTAC case 79; OpenFOAM buoyantCavity tutorial
+    data_licence: tutorial GPL-3.0 (OpenFOAM); measured data licence not found
+    quantities: [mid-height temperature profile, peak velocity, heat balance, Nusselt number]
+    reference:
+      - {quantity: mean Nusselt number, value: 5.85, uncertainty: not stated in the record}
+    pass_criterion: Mid-height temperature within 5 % of the plate difference; peak velocity within 10 % of measured;
+      heat balance within 0.5 %; three-grid uncertainty stated
+    status: failed
+    last_run:
+      solver: buoyantSimpleFoam, k-omega SST and SST-LM
+      version: v2606
+      mesh_cells: [80640, 161920, 309024]
+      machine_class: D
+      recorded: '2026-12-18'
+      result: temperature passes (2.2 % mean); peak velocity 21 to 24 % high, fails
+      record: docs/domains/cfd/runs/ht-01-tall-cavity/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-01-tall-cavity/results.json, select: checks_on_fine_grid.peak_velocity, equals: false}
+      - {record: docs/domains/cfd/runs/ht-01-tall-cavity/results.json, select: checks_on_fine_grid.temperature_mean, equals: true}
+
+  - id: HT-02
+    case_class: conjugate_heat_transfer
+    benchmark: Saitoh et al. 1993 hot-water pipe in air, free and forced convection
+    source: Zenodo 7635861
+    data_licence: CC BY 4.0
+    open_data: zenodo-7635861
+    quantities: [mean Nusselt number round the pipe, solid and fluid heat flow]
+    reference:
+      - {quantity: mean Nu, free convection, value: 7.878, uncertainty: 'numerical benchmark solution, not a measurement'}
+      - {quantity: mean Nu, forced convection, value: 5.549, uncertainty: not stated in the record}
+    pass_criterion: Time-averaged Nu within 5 % of the data; solid-side and fluid-side heat flow equal within 1 %
+    status: passed
+    last_run:
+      solver: chtMultiRegionFoam
+      version: v2606
+      mesh_cells: [13568, 30528, 68688]
+      machine_class: C
+      recorded: '2026-12-18'
+      result: mean Nu +2.5 % free and +4.7 % forced on the fine grid; interface heat flow within 0.01 %
+      record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=free_fine].Nu_error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].Nu_error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-02-hot-water-pipe/results/results.json, select: 'runs[run=forced_fine].mismatch_air_copper_pct', max_abs: 1.0}
+    scope: The air side carries almost all the resistance; conduction in the solid is hardly tested (HT-03 does that).
+
+  - id: HT-03
+    case_class: chip_cooling
+    benchmark: Qu and Mudawar 2002 copper micro-channel heat sink
+    source: paper; values read from figure scans
+    data_licence: not found
+    quantities: [thermocouple temperature rise, pressure drop]
+    reference:
+      - {quantity: pressure drop at Re 226 / 890 / 1454, value: '0.045 / 0.305 / 0.697 bar', uncertainty: about 0.005 bar (figure reading)}
+      - {quantity: thermocouple temperature, value: read from Figs. 4 and 6a, uncertainty: about 0.3 K (figure reading)}
+    pass_criterion: Temperature rise within 5 %; pressure drop within 10 %; grid uncertainty within 3 %
+    status: failed
+    last_run:
+      solver: chtMultiRegionSimpleFoam, laminar
+      version: v2606
+      mesh_cells: [228348, 634400, 1826784]
+      machine_class: C
+      recorded: '2026-12-18'
+      result: temperature rise up to 13.6 % high; pressure drop 22 to 29 % high; grid uncertainty 0.7 % or less
+      record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-03-micro-channel/results/results.json, select: 'runs[Re=890,grid=fine].dp_error_pct', min: 10.0}
+
+  - id: HT-04
+    case_class: chip_cooling
+    benchmark: Ventola et al. 2016 plate-fin heat sink in an air duct
+    source: open-access paper, Table 2
+    data_licence: not found
+    quantities: [junction-to-air resistance]
+    reference:
+      - {quantity: R_ja at 5.53 / 8.81 / 11.47 m/s, value: '1.31 / 1.14 / 1.08 K/W', uncertainty: not stated in the record}
+    pass_criterion: Resistance within 5 % of measurement; grid uncertainty within 3 %
+    status: passed
+    last_run:
+      solver: chtMultiRegionSimpleFoam, k-omega SST
+      version: v2606
+      mesh_cells: [572788, 1304772, 2721198]
+      machine_class: C
+      recorded: '2026-12-18'
+      result: fine grid +1.7, +2.4 and +0.4 %; grid uncertainty 1.4, 1.3 and 1.8 %
+      record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v5.6_fine].error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v8.8_fine].error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: 'runs[run=v11.5_fine].error_pct', max_abs: 5.0}
+      - {record: docs/domains/cfd/runs/ht-04-plate-fin/results/results.json, select: [grid_uncertainty, '5.6', R_ja, U_fine_pct], max: 3.0}
+    scope: Air-cooled heat sink only; 0.5 K/W of the total is a data-sheet junction-to-case value added after the run.
+
+  - id: HT-05
+    case_class: chip_cooling
+    benchmark: GPU cold plate 700 W against a resistance network and Shah and London friction
+    source: own model (draft PR 4745)
+    data_licence: not applicable
+    quantities: [junction-to-inlet resistance, pressure drop]
+    reference:
+      - {quantity: pressure drop, value: Shah and London with entrance loss, uncertainty: not stated in the record}
+    pass_criterion: Grid uncertainty on resistance at most 2 %; pressure drop within 5 %; heat balance within 0.5 %
+    status: not run
+    last_run: null
+    note: Coarse and medium grids finished; fine grid stopped at iteration 3 465 of 4 000 (runs/ht-05-gpu-cold-plate).
+
+  - id: HT-06
+    case_class: chip_cooling
+    benchmark: none published; porous model against the resolved model
+    source: own resolved model
+    data_licence: not applicable
+    quantities: [resistance, pressure drop, manifold flow split]
+    reference: []
+    pass_criterion: Porous model within 5 % of the resolved model at three flows
+    status: not run
+    last_run: null
+
+  - id: HT-07
+    case_class: room_airflow
+    benchmark: IEA Annex 20 two-dimensional ventilated room (Nielsen, case 2D1)
+    source: cfd-benchmarks.com, laser-Doppler data
+    data_licence: not found
+    quantities: [velocity at x = H and x = 2H]
+    reference:
+      - {quantity: velocity profiles, value: laser-Doppler data at two sections, uncertainty: not stated in the record}
+    pass_criterion: At least 80 % of points at the two sections within 10 % of the supply velocity
+    status: passed
+    last_run:
+      solver: buoyantSimpleFoam, standard k-epsilon
+      version: v2606
+      mesh_cells: [47784, 106774, 239540]
+      machine_class: D
+      recorded: '2026-12-18'
+      result: standard k-epsilon 90 % on all three grids; realizable k-epsilon, k-omega SST and SSG fail
+      record: docs/domains/cfd/runs/ht-07-annex20-room/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/ht-07-annex20-room/results.json, select: runs.k-epsilon/fine.two_sections_within_band_pct, min: 80.0}
+    scope: Standard k-epsilon only; isothermal, two-dimensional room.
+
+  - id: HT-08
+    case_class: data_center
+    benchmark: Kuzay et al. 2022 four-rack room, before and after containment
+    source: Zenodo 7035829
+    data_licence: CC BY 4.0
+    open_data: zenodo-7035829
+    quantities: [rack exhaust temperature at 11 sensors]
+    reference:
+      - {quantity: source CFD error, mean / maximum, value: '0.56 / 1.1 K and 0.47 / 1.6 K', uncertainty: not stated in the record}
+    pass_criterion: Mean rack exhaust error at most 1.0 K and maximum at most 2.0 K in both layouts
+    status: not run
+    last_run: null
+
+  - id: HT-09
+    case_class: data_center
+    benchmark: Wibron et al. 2018 ten-rack research module
+    source: open-access paper; probe positions from figures
+    data_licence: not found
+    quantities: [velocity on five lines, return temperature]
+    reference: []
+    pass_criterion: Velocity within 0.1 m/s at 70 % of points; return temperature within 1 % of the heat balance
+    status: not run
+    last_run: null
+
+  - id: HT-10
+    case_class: data_center
+    benchmark: none published for a hall at this power; grid study and heat balance only
+    source: own model (draft PR 4745)
+    data_licence: not applicable
+    quantities: [rack inlet temperature rise, RCI, RTI]
+    reference: []
+    pass_criterion: Heat balance within 1 %; grid uncertainty on rack inlet rise at most 10 %
+    status: not run
+    last_run: null
+    note: A ten-rack pod run is in draft PR 4745, not on main.
+
+  - id: HT-11
+    case_class: chip_cooling
+    benchmark: UT Arlington cold plate in EC-100 dielectric fluid (IPACK2023-112010)
+    source: paper; values in figures only
+    data_licence: not found
+    quantities: [heater temperature against flow]
+    reference: []
+    pass_criterion: Heater temperature rise within 10 %
+    status: not run
+    last_run: null
+
+  - id: HT-12
+    case_class: engine_room
+    benchmark: ISO 8861 hand calculation; no public full-scale data set found
+    source: ISO 8861
+    data_licence: not applicable
+    quantities: [heat balance, casing temperature rise]
+    reference: []
+    pass_criterion: Heat balance within 1 %; casing rise explained against ISO 8861; radiation converged
+    status: not run
+    last_run: null
+    note: A coarse grid with radiation off is in draft PR 4745, not on main.
+
+  - id: HT-13
+    case_class: subsea_enclosure
+    benchmark: Kuehn and Goldstein 1978 annulus between horizontal cylinders, with SAND2002-3132
+    source: paper and Sandia review
+    data_licence: not found
+    quantities: [equivalent conductivity]
+    reference: []
+    pass_criterion: Equivalent conductivity within 10 % at three Rayleigh numbers
+    status: not run
+    last_run: null
+
+  - id: HT-14
+    case_class: subsea_enclosure
+    benchmark: HT-13 inside; cylinder cross-flow correlation outside
+    source: correlation
+    data_licence: not applicable
+    quantities: [outside heat-transfer coefficient, heat balance]
+    reference: []
+    pass_criterion: Outside coefficient within 15 % of the correlation; heat balance within 1 %
+    status: not run
+    last_run: null
+    note: An axisymmetric case is in draft PR 4745, not on main.
+
+  - id: FS-01
+    case_class: hull_resistance
+    benchmark: Duisburg Test Case, Fn 0.218, grid triplet
+    source: OpenFOAM DTCHull tutorial; tank C_T 3.670e-3
+    data_licence: tutorial GPL-3.0 (OpenFOAM); tank data licence not found
+    quantities: [total resistance R_T, friction and pressure split]
+    reference:
+      - {quantity: R_T, value: 31.8 N (model scale), uncertainty: not stated in the record}
+    pass_criterion: R_T within the published OpenFOAM band and U_G stated; friction and pressure judged separately
+    status: not run
+    last_run: null
+    note: One default-grid run (-0.2 % on R_T, class C, v2606, benchmarks/dtchull) proves the rerun rules, not the
+      method; U_G needs the grid triplet.
+
+  - id: FS-02
+    case_class: hull_resistance
+    benchmark: KCS at Fn 0.26 (Tokyo 2015 case 2.1)
+    source: Tokyo 2015 workshop
+    data_licence: not found
+    quantities: [C_T]
+    reference:
+      - {quantity: C_T, value: 3.711e-3, uncertainty: not stated in the record}
+    pass_criterion: C_T within 3 %, or the gap explained
+    status: not run
+    last_run: null
+
+  - id: FS-03
+    case_class: propeller
+    benchmark: Potsdam propeller open-water test, five advance ratios (smp'11)
+    source: SVA Potsdam
+    data_licence: not found
+    quantities: [thrust, torque]
+    reference: []
+    pass_criterion: Thrust within 5 % at J 0.6 to 1.0 with formed prism layers
+    status: not run
+    last_run: null
+
+  - id: FS-04
+    case_class: wave_loads
+    benchmark: Regular wave on a vertical cylinder against MacCamy-Fuchs linear diffraction
+    source: MacCamy and Fuchs 1954 (closed form in digitalmodel.solvers.openfoam.validation.maccamy_fuchs)
+    data_licence: not applicable (theory)
+    quantities: [inline force amplitude, phase]
+    reference:
+      - {quantity: force at measured wave height, value: 12.545 N, uncertainty: exact linear theory}
+    pass_criterion: Force amplitude within 5 % in the linear range
+    status: passed
+    last_run:
+      solver: interFoam
+      version: v2312
+      mesh_cells: [about 600000 after snappyHexMesh, one reduced mesh]
+      machine_class: not recorded
+      recorded: '2026-11-22'
+      result: force 12.12 N against 12.55 N (3.4 % low); phase within 1.9 degrees; one reduced mesh
+      record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json
+    evidence:
+      - {record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json, select: gate.force_rel_error, max_abs: 0.05}
+      - {record: docs/api/cfd/cases/maccamy_fuchs/mf_results.json, select: gate.within_phase_gate, equals: true}
+    scope: One condition (ka 0.95), OpenFOAM v2312; programme rule 5.1.1 asks for a re-run on the version used.
+
+  - id: FS-05
+    case_class: sloshing
+    benchmark: Two-dimensional tank sloshing, linear theory and SPHERIC Test 10
+    source: linear theory; SPHERIC Test 10 (Botia-Vera et al. 2010, Table II; Delorme et al. 2009)
+    data_licence: not found
+    quantities: [first-mode frequency, first pressure peak]
+    reference:
+      - {quantity: first pressure peak, sensor 1, value: 3710 Pa, uncertainty: 'SD 732 Pa over 100 runs'}
+    pass_criterion: Frequency within 1 %; pressure peak within the published spread
+    status: passed
+    last_run:
+      solver: interFoam
+      version: v2312
+      mesh_cells: [10000, 4590]
+      machine_class: not recorded
+      recorded: '2026-11-22'
+      result: frequency within 0.3 % at four fills; first peak 4688 Pa, inside the two-sigma band 2246 to 5174 Pa
+      record: docs/api/cfd/sloshing-spheric.json
+    evidence:
+      - {record: docs/api/cfd/sloshing-spheric.json, select: comparison.within_experimental_scatter, equals: true}
+      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl15].rel_error', max_abs: 0.01}
+      - {record: docs/api/structural/sloshing-cfd-benchmark.json, select: 'free_decay.points[case=freedecay_hl30].rel_error', max_abs: 0.01}
+    scope: Two-dimensional only, OpenFOAM v2312; the three-dimensional programme case has scaling runs only.
+
+  - id: WL-01
+    case_class: external_aero
+    benchmark: Silsoe 6 m cube in a wind profile (Richards and Hoxey)
+    source: full-scale pressures
+    data_licence: not found
+    quantities: [windward and roof-centre pressure coefficients]
+    reference: []
+    pass_criterion: Pressure coefficients within 0.15; inlet profile kept within 5 % along the empty domain
+    status: not run
+    last_run: null
+
+  - id: WL-02
+    case_class: external_aero
+    benchmark: Topside module, 12 directions, against a published wind-tunnel block array
+    source: after WL-01
+    data_licence: not found
+    quantities: [drag]
+    reference: []
+    pass_criterion: Drag within 10 % of the array data; grid study at the governing direction
+    status: not run
+    last_run: null
+
+  - id: VS-01
+    case_class: vortex_shedding
+    in_programme: false
+    benchmark: Laminar cylinder at Re 100 (issue 1166)
+    source: Qu et al. 2013 two-dimensional benchmark; Williamson 1988 Strouhal fit
+    data_licence: not applicable (published values)
+    quantities: [mean drag coefficient, Strouhal number, RMS lift]
+    reference:
+      - {quantity: Cd mean, value: 1.319, uncertainty: not stated in the record}
+      - {quantity: St, value: 0.1643, uncertainty: not stated in the record}
+    pass_criterion: Cd and St within 5 %
+    status: passed
+    last_run:
+      solver: pimpleFoam, laminar
+      version: v2606
+      mesh_cells: [20352, 45792, 103032]
+      machine_class: B
+      recorded: '2026-12-19'
+      result: Cd +2.3 %, St +1.0 % on the fine grid; GCI 0.04 % on Cd
+      record: docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json, select: gate_pass, equals: true}

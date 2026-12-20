@@ -5,6 +5,22 @@ metadata:
   date: "2026-03-14"
   author: "ACE Engineering"
   status: draft
+
+scope:
+  objective: "Recover the regression slope and intercept when five asset returns exactly track the energy benchmark."
+  inclusions:
+    - "Sample covariance, benchmark variance and in-sample goodness of fit"
+  exclusions:
+    - "Forecasts, annualization and transaction costs"
+  limitations:
+    - "The identical series provide an arithmetic check only. The intercept uses a zero risk-free rate."
+
+design_basis:
+  codes:
+    - "Sharpe (1964), Capital Asset Prices"
+    - "Bodie, Kane and Marcus, Investments, Chapter 9"
+  environment: "Five paired fractional returns against XLE, with an example minimum R² of 0.5"
+
 inputs:
   - name: "Asset returns"
     symbol: "r_i"
@@ -30,6 +46,28 @@ methodology:
       name: "R-squared"
       latex: "R^2 = 1 - \\frac{SS_{res}}{SS_{tot}}"
       description: "Proportion of variance explained by benchmark"
+
+calculations:
+  - step: 1
+    description: "Center the paired returns"
+    detail: |
+      Each mean is (0.01 − 0.02 + 0.03 − 0.01 + 0.02) / 5 = 0.006.
+      Both centered series are [0.004, −0.026, 0.024, −0.016, 0.014].
+  - step: 2
+    description: "Calculate sample covariance and benchmark variance"
+    detail: |
+      The cross-products equal the squared benchmark deviations.
+      Their sum is 0.00172, so covariance and variance both equal 0.00172 / 4 = 0.00043.
+  - step: 3
+    description: "Fit the slope and intercept"
+    detail: |
+      Beta = 0.00043 / 0.00043 = 1.0.
+      Alpha = 0.006 − 1.0 × 0.006 = 0.0 per period.
+  - step: 4
+    description: "Check the residuals"
+    detail: |
+      All five residuals are zero. R² = 1 − 0 / 0.00172 = 1.0, above the minimum of 0.5.
+
 outputs:
   - name: "Beta"
     symbol: "\\beta"

@@ -8,17 +8,29 @@ verdict that is *marginal* (the governing utilisation's confidence band straddle
 analytical recompute rather than trusting an interpolated boundary call. An
 out-of-range query escalates, never clamps.
 
+Every verdict carries the atlas configuration it came from (water depth,
+riser length, tension and section; #4870). The atlas holds a few generic
+stack-ups at one fixed tension each. A caller that passes its own water depth,
+tension or section receives ESCALATE when they differ from that configuration,
+never a verdict for another riser. :func:`screen_operability_direct` runs the
+exact envelope at the case's own depth, tension and section instead. Measured on 20 Dec 2026 (x86-64,
+Python 3.12): median 2.8 ms and 95th percentile 6.8 ms per point over the
+53,480 drilling cases of the fleet brute-force study, so the direct run is
+preferred over adding depth and tension axes to the atlas.
+
 > Screening tool only. The exact ``compute_operating_envelope`` run remains the
 > document of record; the dynamic tier (drift-off / VIV) is separate.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
 from digitalmodel.parametric.atlas import Atlas
 from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+from digitalmodel.common.limits import within_limit
 
 BASENAME = "drilling_riser_operability"
 
@@ -43,6 +55,53 @@ class OperabilityScreen:
     light: str          # OPERABLE | INOPERABLE | ESCALATE
     reason: str
     provenance: dict
+    #: Configuration the verdict belongs to (#4870): water_depth_m, length_m,
+    #: tension_n, outer_diameter_m, wall_thickness_m, drag_diameter_m. Empty when
+    #: the config token is not in the atlas.
+    configuration: dict = field(default_factory=dict)
+
+
+#: Relative tolerance for matching a caller's depth, tension or section to the
+#: atlas configuration. The atlas values are exact band values, so only rounding
+#: noise is accepted.
+_MATCH_RTOL = 1e-6
+
+
+def atlas_configuration(config: str) -> dict:
+    """Water depth, length, tension and section of one atlas config token.
+
+    Read from ``operability_configs.yml``, from which the atlas is built (the
+    content fingerprint ties the committed atlas to that file). Returns an
+    empty dict for a token that is not in the file.
+    """
+    from digitalmodel.drilling_riser.operability_atlas import load_config
+
+    stackup_name = str(config).split("__", 1)[0]
+    stackup = load_config()["stackups"].get(stackup_name)
+    if stackup is None:
+        return {}
+    od = float(stackup["outer_diameter_m"])
+    return {
+        "water_depth_m": float(stackup["water_depth_m"]),
+        "length_m": float(stackup["length_m"]),
+        "tension_n": float(stackup["tension_n"]),
+        "outer_diameter_m": od,
+        "wall_thickness_m": float(stackup["wall_thickness_m"]),
+        # The generic stack-ups are bare pipe: drag on the steel OD.
+        "drag_diameter_m": float(stackup.get("drag_diameter_m", od)),
+    }
+
+
+def _mismatches(configuration: dict, case: dict) -> list[str]:
+    out = []
+    for name, value in case.items():
+        if value is None:
+            continue
+        held = configuration.get(name)
+        if held is None or not math.isclose(float(value), held, rel_tol=_MATCH_RTOL):
+            out.append(f"{name} {float(value):g} (atlas {held:g})" if held is not None
+                       else f"{name} {float(value):g} (atlas has none)")
+    return out
 
 
 def _atlas(atlas_root) -> Atlas:
@@ -56,21 +115,48 @@ def screen_operability(
     current_speed_mps: float,
     *,
     atlas_root=None,
+    water_depth_m: Optional[float] = None,
+    tension_n: Optional[float] = None,
+    section=None,
 ) -> OperabilityScreen:
-    """Screen one live ``(config, offset_pct, current_speed_mps)`` point."""
+    """Screen one live ``(config, offset_pct, current_speed_mps)`` point.
+
+    ``water_depth_m``, ``tension_n`` and ``section`` (a
+    :class:`~digitalmodel.drilling_riser.envelope.RiserSection`) describe the
+    caller's own riser. Each one given is compared with the atlas
+    configuration; any difference returns ESCALATE (``in_range=False``) with
+    the differences in ``reason`` (#4870). The configuration is returned with
+    every verdict.
+    """
     atlas = _atlas(atlas_root)
+    configuration = atlas_configuration(config)
     provenance = {
         "atlas_id": atlas.atlas_id,
         "standards": atlas.provenance.get("standards"),
         "tier": atlas.provenance.get("tier"),
         "disclaimer": _DISCLAIMER,
     }
+    case = {"water_depth_m": water_depth_m, "tension_n": tension_n}
+    if section is not None:
+        case.update(
+            outer_diameter_m=section.outer_diameter_m,
+            wall_thickness_m=section.wall_thickness_m,
+            drag_diameter_m=section.hydrodynamic_diameter_m,
+        )
+    differences = _mismatches(configuration, case)
+    if differences:
+        return OperabilityScreen(
+            config, offset_pct, current_speed_mps, None, False, ESCALATE,
+            "case outside the atlas configuration: " + "; ".join(differences)
+            + " — run screen_operability_direct",
+            provenance, configuration,
+        )
     point = {"config": config, "offset_pct": offset_pct, "current_speed_mps": current_speed_mps}
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return OperabilityScreen(
             config, offset_pct, current_speed_mps, None, False, ESCALATE,
-            prediction.reason, provenance,
+            prediction.reason, provenance, configuration,
         )
     uc = prediction.value
     eps = atlas.local_error(point)
@@ -80,10 +166,100 @@ def screen_operability(
             f"governing utilisation {uc:.3f} band [{lo:.3f}, {hi:.3f}] straddles 1.0 "
             f"— recompute exact"
         )
-    elif uc <= 1.0:
+    elif within_limit(uc, 1.0):
         light, reason = OPERABLE, f"governing utilisation {uc:.3f} <= 1.0"
     else:
         light, reason = INOPERABLE, f"governing utilisation {uc:.3f} > 1.0"
     return OperabilityScreen(
         config, offset_pct, current_speed_mps, uc, True, light, reason, provenance,
+        configuration,
+    )
+
+
+def screen_operability_direct(
+    *,
+    section,
+    water_depth_m: float,
+    tension_n: float,
+    offset_pct: float,
+    current_speed_mps: float,
+    mode: str = "drilling",
+    length_m: Optional[float] = None,
+    tj_stroke_m: Optional[float] = None,
+    criteria=None,
+) -> OperabilityScreen:
+    """Exact static envelope at the case's own depth, tension and section.
+
+    Runs :func:`~digitalmodel.drilling_riser.envelope.compute_operating_envelope`
+    for one ``(offset_pct, current_speed_mps)`` point with the same static
+    settings as the atlas build (no RAO terms, no moonpool limit) and returns
+    the governing utilisation over the mode's active limits. ``length_m``
+    defaults to the water depth. ``criteria`` defaults to the public factors
+    the atlas uses (API RP 16Q 2/4 deg, API STD 2RD 0.67). No interpolation,
+    so there is no confidence band; the configuration used is returned.
+    """
+    import numpy as np
+
+    from digitalmodel.drilling_riser.envelope import (
+        EnvelopeCriteria,
+        OperatingMode,
+        RigEnvelopeLimits,
+        SeaState,
+        compute_operating_envelope,
+    )
+    from digitalmodel.drilling_riser.operability_atlas import load_config
+
+    cfg_criteria = load_config()["criteria"]
+    if criteria is None:
+        criteria = EnvelopeCriteria(
+            float(cfg_criteria["flexjoint_angle_mean_deg"]),
+            float(cfg_criteria["flexjoint_angle_max_deg"]),
+            float(cfg_criteria["von_mises_design_factor"]),
+        )
+    length = float(water_depth_m if length_m is None else length_m)
+    result = compute_operating_envelope(
+        section=section,
+        water_depth_m=float(water_depth_m),
+        length_m=length,
+        tension_n=float(tension_n),
+        criteria=criteria,
+        offsets_pct=[float(offset_pct)],
+        current_speeds_mps=[float(current_speed_mps)],
+        seastates=[SeaState(hs_m=0.0, tp_s=1.0)],
+        rig_limits=RigEnvelopeLimits(tj_stroke_m=tj_stroke_m),
+        mode=OperatingMode(mode),
+    )
+    cell = [v[0, 0, 0] for v in result.per_limit_utilisation.values()]
+    configuration = {
+        "water_depth_m": float(water_depth_m),
+        "length_m": length,
+        "tension_n": float(tension_n),
+        "outer_diameter_m": section.outer_diameter_m,
+        "wall_thickness_m": section.wall_thickness_m,
+        "drag_diameter_m": section.hydrodynamic_diameter_m,
+    }
+    provenance = {
+        "atlas_id": None,
+        "tier": "analytical-static (direct run)",
+        "criteria": {
+            "flexjoint_angle_mean_deg": criteria.flexjoint_angle_mean_deg,
+            "flexjoint_angle_max_deg": criteria.flexjoint_angle_max_deg,
+            "von_mises_design_factor": criteria.von_mises_design_factor,
+        },
+        "disclaimer": _DISCLAIMER,
+    }
+    token = f"direct__{OperatingMode(mode).value}"
+    if all(math.isnan(v) for v in cell):
+        return OperabilityScreen(
+            token, offset_pct, current_speed_mps, None, False, ESCALATE,
+            "no active limit computed at this point", provenance, configuration,
+        )
+    uc = float(np.nanmax(cell))
+    if within_limit(uc, 1.0):
+        light, reason = OPERABLE, f"governing utilisation {uc:.3f} <= 1.0 (direct run)"
+    else:
+        light, reason = INOPERABLE, f"governing utilisation {uc:.3f} > 1.0 (direct run)"
+    return OperabilityScreen(
+        token, offset_pct, current_speed_mps, uc, True, light, reason, provenance,
+        configuration,
     )

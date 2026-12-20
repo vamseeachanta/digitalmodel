@@ -53,6 +53,7 @@ from digitalmodel.mooring_fatigue.curves import (
     MooringCurve,
 )
 from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+from digitalmodel.common.limits import within_limit
 
 #: Seconds in one year of 365.25 days (8,766 h), as the OrcaFlex time-trace route.
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -633,7 +634,7 @@ class FatigueLifeReport:
                 damage=damage,
                 fatigue_life_years=fatigue_life,
                 inspection_interval_years=inspection_interval,
-                design_life_exceeded=(damage > 1.0),
+                design_life_exceeded=(not within_limit(damage, 1.0)),
                 basis=dict(basis or {}),
             )
         return results

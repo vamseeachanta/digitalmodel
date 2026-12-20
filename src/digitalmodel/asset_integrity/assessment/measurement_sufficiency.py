@@ -41,6 +41,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+
 # RSF below which the component is in repair/replace territory — more field
 # readings will not change the need for an engineering (Level 3) assessment.
 _SEVERE_RSF_FLOOR = 0.50
@@ -171,7 +173,10 @@ class MeasurementSufficiency:
         margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
         # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
         # is contradictory and cannot support sufficiency (#3279 A17).
-        if l1_pass and margin_in < 0.0:
+        # Rounding of a wall exactly at t_min is not a contradiction.
+        t_mm, t_min = level1_result.get("t_mm_in"), level1_result.get("t_min_in")
+        at_limit = None not in (t_mm, t_min) and within_limit(t_min, t_mm)
+        if l1_pass and margin_in < 0.0 and not at_limit:
             raise ValueError(
                 "level1_result verdict ACCEPT contradicts margin_in="
                 f"{margin_in!r} < 0 (t_mm below t_min)"
@@ -273,7 +278,7 @@ class MeasurementSufficiency:
             )
 
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
-        if l1_pass and rsf >= rsf_a:
+        if l1_pass and within_limit(rsf_a, rsf):
             comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
@@ -286,7 +291,7 @@ class MeasurementSufficiency:
             )
 
         # Data adequate but Level 1 fails or Level 2 below RSFa → office escalation.
-        if not l1_pass and rsf >= rsf_a:
+        if not l1_pass and within_limit(rsf_a, rsf):
             reasons.append(
                 "Level 1 fails (t_mm < t_min) but Level 2 RSF passes — a formal "
                 "Level 2 re-rating in the office is warranted; field data is adequate."

@@ -15,6 +15,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit_each
+
 from .models import (
     PassingShipSweepConfig,
     PassingShipSweepEntry,
@@ -42,14 +44,25 @@ def hull_profile_to_vessel_config(profile: object) -> object:
     -------
     VesselConfig
         Passing ship vessel configuration.
+
+    Raises
+    ------
+    ValueError
+        If the profile has no block coefficient. The passing-ship forces scale
+        with Cb, so no value is assumed (HL-20).
     """
+    if profile.block_coefficient is None:
+        raise ValueError(
+            f"hull profile {profile.name!r} has no block_coefficient; "
+            "the passing-ship forces depend on it"
+        )
     from digitalmodel.hydrodynamics.passing_ship.configuration import VesselConfig
 
     return VesselConfig(
         length=profile.length_bp,
         beam=profile.beam,
         draft=profile.draft,
-        block_coefficient=profile.block_coefficient or 0.80,
+        block_coefficient=profile.block_coefficient,
         name=profile.name,
     )
 
@@ -256,8 +269,8 @@ def pianc_operability_check(
     """
     df = passing_ship_to_dataframe(results)
     df["acceptable"] = (
-        (df["peak_sway_N"].abs() <= max_sway_N)
-        & (df["peak_yaw_Nm"].abs() <= max_yaw_Nm)
+        within_limit_each(df["peak_sway_N"].abs(), max_sway_N)
+        & within_limit_each(df["peak_yaw_Nm"].abs(), max_yaw_Nm)
     )
     return df
 

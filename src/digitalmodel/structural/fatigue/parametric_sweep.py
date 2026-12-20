@@ -47,6 +47,7 @@ from digitalmodel.structural.fatigue.sn_curves import (
     _apply_standard_thickness,
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ def run_sweep(
 
         life_factor = 1.0 / damage if damage > 0 else np.inf
         dff_adjusted = damage * dff
-        passes = dff_adjusted <= 1.0
+        passes = within_limit(dff_adjusted, 1.0)
 
         rows.append(
             {

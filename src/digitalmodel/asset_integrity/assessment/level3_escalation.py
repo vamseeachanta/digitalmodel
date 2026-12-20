@@ -46,6 +46,8 @@ from dataclasses import dataclass, field
 import math
 from numbers import Real
 
+from digitalmodel.common.limits import within_limit
+
 # RSF at/below which the Level-2 closed-form re-rating is no longer applicable;
 # the component is in repair/replace territory and needs a Level-3 / engineering
 # assessment regardless of further screening. Mirrors the severe-loss floor used
@@ -177,7 +179,7 @@ def should_escalate_to_level3(
     # Level 2 itself fails with no viable re-rate. Only meaningful when an RSFa
     # is supplied (rsf_a > 0); guard against a still-passing case that already
     # tripped the floor above.
-    numeric_fail = rsf is not None and rsf_a is not None and rsf < rsf_a
+    numeric_fail = rsf is not None and rsf_a is not None and not within_limit(rsf_a, rsf)
     if numeric_fail:
         reasons.append(
             f"Level 2 fails: RSF={rsf:.3f} is below RSFa={rsf_a:.2f} with no "
@@ -280,7 +282,7 @@ def escalate_to_level3(
 
     # Unknown strength is treated like severe loss for the analysis plan.
     severe_metal_loss = (rsf is None or rsf_a is None or rsf < float(rsf_floor)
-                         or rsf < rsf_a)
+                         or not within_limit(rsf_a, rsf))
 
     # --- Recommended analyses, selected from the active triggers -------------
     recommended_analysis: list = []

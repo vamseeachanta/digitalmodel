@@ -29,6 +29,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 SQRT3 = math.sqrt(3.0)
 
 
@@ -180,7 +182,7 @@ def local_buckling_lcc(
         raise ValueError("derived utilisation must be finite") from exc
     if not math.isfinite(uf):
         raise ValueError("derived utilisation must be finite")
-    return LocalBucklingResult(utilisation=uf, passes=uf <= 1.0)
+    return LocalBucklingResult(utilisation=uf, passes=within_limit(uf, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -439,5 +441,5 @@ def propagation_check(
         net_external_pressure=net_external_pressure,
         propagation_resistance=resistance,
         utilisation=util,
-        propagates=util > 1.0,
+        propagates=not within_limit(util, 1.0),
     )

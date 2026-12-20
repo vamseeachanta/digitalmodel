@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -106,9 +107,9 @@ def status_from_utils(phase_utils: Dict[str, float], config: Optional[Any] = Non
     nogo = _cfg(config, "nogo_utilisation", 1.0)
     marginal = _cfg(config, "go_marginal_threshold", 0.85)
     max_util = max(phase_utils.values()) if phase_utils else 0.0
-    if max_util > nogo:
+    if not within_limit(max_util, nogo):
         return "NO_GO"
-    if max_util >= marginal:
+    if within_limit(marginal, max_util):
         return "MARGINAL"
     return "GO"
 
@@ -138,7 +139,7 @@ def calc_phase_1_liftoff(
         "daf": round(daf_lift, 4),
         "daf_basis": daf_basis,
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -181,7 +182,7 @@ def calc_phase_2_inair_bending(
         "bending_stress_mpa": round(sigma / 1e6, 2),
         "allowable_stress_mpa": round(allowable / 1e6, 2),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -226,7 +227,7 @@ def calc_phase_3_splash(
         "v_wave_ms": round(v_wave, 3),
         "v_rel_ms": round(v_rel, 3),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -267,7 +268,7 @@ def calc_phase_4_lowering(
         "wire_mbl_te": wire_mbl_te,
         "allowable_te": round(allowable_te, 2),
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 
@@ -312,7 +313,7 @@ def calc_phase_5_tiein(
         "deflection_mm": round(delta_mm, 4),
         "tolerance_mm": tolerance_mm,
         "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
+        "status": "PASS" if within_limit(utilisation, 1.0) else "FAIL",
     }
 
 

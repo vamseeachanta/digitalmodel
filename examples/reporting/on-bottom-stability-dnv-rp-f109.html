@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -121,6 +122,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Find the minimum submerged weight to prevent lateral slip of a concrete-coated, oil-filled pipe.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Component weights, displaced water, drag, inertia, lift and lateral utilization per metre</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Vertical stability, passive soil resistance and dynamic displacement</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The calculation combines the specified velocity and acceleration in one load case on level sand.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-F109 (October 2010), §3.6.2 Eq. (3.38) and Table 3-5</li>
+  </ul>
+  <p><strong>Safety Class:</strong> Normal, with γ = 1.32</p>
+  <p><strong>Environment:</strong> North Sea winter storms, sand seabed with μ = 0.6</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -266,6 +293,37 @@ details[open] summary{margin-bottom:8px;}
     <div class="equation-desc">Clause 3.6.2 Eq. (3.38) without passive resistance; stable when eta &lt;= 1.0</div>
     <span class="eq-number">(eq5)</span>
     
+  </div>
+</div>
+
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Find the bore and coated diameter</h3>
+    <div class="calc-detail">Bore = 0.3239 − 2 × 0.0127 = 0.2985 m.
+Coated diameter = 0.3239 + 2 × 0.05 = 0.4239 m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Subtract buoyancy from the filled pipe weight</h3>
+    <div class="calc-detail">For each layer, weight per metre = density × π/4 × (outer diameter² − inner diameter²) × 9.81.
+Buoyancy = 1025 × π/4 × 0.4239² × 9.81 ≈ 1419.09 N/m.
+Steel + concrete + oil − buoyancy = 956.16 + 1751.53 + 549.21 − 1419.09 = 1837.81 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Compute the three hydrodynamic forces</h3>
+    <div class="calc-detail">Drag = 0.5 × 1025 × 0.7 × 0.4239 × 1.0² ≈ 152.07 N/m.
+Inertia = 1025 × 3.29 × π/4 × 0.4239² × 0.5 ≈ 237.96 N/m.
+Lift = 0.5 × 1025 × 0.9 × 0.4239 × 1.0² ≈ 195.52 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Solve the lateral force balance for weight</h3>
+    <div class="calc-detail">Using forces rounded to 0.01 N/m, required weight = 1.32 × ((152.07 + 237.96) / 0.6 + 195.52)
+≈ 1116.15 N/m. Utilization = 1116.15 / 1837.81 ≈ 0.6073, below the slip limit of 1.0.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-F109 §3.6.2 Eq. (3.38)</em></div>
   </div>
 </div>
 

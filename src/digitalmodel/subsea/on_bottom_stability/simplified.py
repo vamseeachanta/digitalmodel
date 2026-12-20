@@ -23,6 +23,7 @@ from digitalmodel.subsea.on_bottom_stability.dnv_rp_f109 import (
     lift_force_per_meter as _lift,
     submerged_weight_per_meter as _weight,
 )
+from digitalmodel.common.limits import within_limit
 
 
 STANDARD: str = "DNV-RP-F109"
@@ -343,4 +344,6 @@ def check_vertical_stability(
         lift_load_per_meter_kn * 1000, 1.0, safety_factor,
     )
     utilization = canonical.details["vertical_utilisation"]
-    return VerticalStabilityResult(is_stable=utilization <= 1.0, utilization=utilization)
+    return VerticalStabilityResult(
+        is_stable=within_limit(utilization, 1.0), utilization=utilization
+    )

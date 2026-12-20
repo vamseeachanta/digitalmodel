@@ -13,6 +13,7 @@ from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION
 from digitalmodel.cathodic_protection.engine_adapter import _b401_anode_geometry
 from digitalmodel.cathodic_protection.report_elevation import monitoring_conclusion, percentage_text
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
+from digitalmodel.common.limits import within_limit
 
 
 def published_outputs(inputs: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
@@ -57,15 +58,15 @@ def aggregate_table(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> Ta
         rows.append([f"{phase.capitalize()} current", f"{demand:.3f}",
                      percentage_text(100 * (demand / float(target["printed"]) - 1)),
                      f"{capacity:.3f}", percentage_text(100 * (capacity / demand - 1)),
-                     "PASS" if capacity >= demand else "FAIL", f"{model:.3f}",
+                     "PASS" if within_limit(demand, capacity) else "FAIL", f"{model:.3f}",
                      percentage_text(100 * (model / demand - 1)),
                      percentage_text(100 * (model / capacity - 1)),
-                     "PASS" if model >= demand else "FAIL", "A",
+                     "PASS" if within_limit(demand, model) else "FAIL", "A",
                      f"[1], {target['locator']}; installed count × individual output"])
     required = float(req["total_mass_kg"])
     installed = count * float(req["individual_mass_kg"])
     margin = percentage_text(100 * (installed / required - 1))
-    result = "PASS" if installed >= required else "FAIL"
+    result = "PASS" if within_limit(required, installed) else "FAIL"
     rows.append(["Mass", f"{required:.0f}", "not published", f"{installed:.0f}",
                  margin, result, f"{installed:.0f}", margin, "+0.0%", result, "kg",
                  "[1], p. 242, Section 2; life, capacity and utilisation are declared "
@@ -92,7 +93,7 @@ def measured_statement(inputs: Mapping[str, Any]) -> str:
         level = float(r["elevation_m"])
         if level not in latest or r["elapsed_days"] > latest[level]["elapsed_days"]:
             latest[level] = r
-    failing = [r for r in latest.values() if float(r["potential_V"]) >= criterion]
+    failing = [r for r in latest.values() if within_limit(criterion, float(r["potential_V"]))]
     if not failing:
         return monitoring_conclusion(inputs)
     levels = " and ".join(f"{r['elevation_m']:g} m (day {r['elapsed_days']:g})" for r in failing)
@@ -121,7 +122,7 @@ def measured_failure(inputs: Mapping[str, Any]) -> bool:
         level = float(r["elevation_m"])
         if level not in latest or r["elapsed_days"] > latest[level]["elapsed_days"]:
             latest[level] = r
-    return any(float(r["potential_V"]) >= float(raw["criterion_V"]) for r in latest.values())
+    return any(within_limit(float(raw["criterion_V"]), float(r["potential_V"])) for r in latest.values())
 
 
 def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any],
@@ -148,9 +149,9 @@ def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any
                          [label+" final-only final capacity", f"{first*final:.3f}", "A", source],
                          [label+" final-only net mass", f"{first*mass:.0f}", "kg", source],
                          [label+" final-only initial capacity", f"{first*initial:.3f}", "A", source],
-                         [label+" final-only final check", "PASS" if first*final >= demands[2] else "FAIL", "-", source],
-                         [label+" final-only mass check", "PASS" if first*mass >= required else "FAIL", "-", source],
-                         [label+" final-only initial check", "PASS" if first*initial >= demands[0] else "FAIL", "-", source]])
+                         [label+" final-only final check", "PASS" if within_limit(demands[2], first*final) else "FAIL", "-", source],
+                         [label+" final-only mass check", "PASS" if within_limit(required, first*mass) else "FAIL", "-", source],
+                         [label+" final-only initial check", "PASS" if within_limit(demands[0], first*initial) else "FAIL", "-", source]])
         rows.extend([[label+" mass count", counts[0], "anodes", "ceil(required net mass / nominal unit mass); original unrounded mass [1], p. 242, Section 2"],
                      [label+" initial count", counts[1], "anodes", f"ceil({demands[0]:.3f} / {initial:.4f})"],
                      [label+" final count", counts[2], "anodes", f"ceil({demands[2]:.3f} / {final:.4f})"],
@@ -161,7 +162,7 @@ def _quantity_rows(demands: list[float], hours: float, results: Mapping[str, Any
                      [label+" final capacity", f"{count*final:.3f}", "A", source],
                      [label+" net mass", f"{count*mass:.0f}", "kg", source],
                      [label+(" all-check recheck" if retrofit else " recheck"),
-                      "PASS" if count*mass >= required and count*initial >= demands[0] and count*final >= demands[2] else "FAIL", "-", source]])
+                      "PASS" if within_limit(required, count*mass) and within_limit(demands[0], count*initial) and within_limit(demands[2], count*final) else "FAIL", "-", source]])
     return rows
 
 

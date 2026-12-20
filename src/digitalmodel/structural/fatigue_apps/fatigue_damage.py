@@ -37,6 +37,7 @@ from digitalmodel.fatigue import c203_sn_tables as _c203
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def _dnv_air_preset(curve_class: str) -> Dict:
@@ -469,7 +470,7 @@ class FatigueDamageCalculator:
                     min_life = life
                     critical_strut = strut
                 
-                status = "✓ OK" if life > self.design_life_years else "✗ FAIL"
+                status = "✓ OK" if within_limit(self.design_life_years, life) else "✗ FAIL"
                 report.append(f"  {strut}: {life:.1f} years {status}")
             
             report.append(f"  Critical: {critical_strut} ({min_life:.1f} years)")
@@ -481,7 +482,7 @@ class FatigueDamageCalculator:
         all_pass = True
         for config, strut_results in aggregated_results.items():
             min_life = min(data['fatigue_life'] for data in strut_results.values())
-            passes = min_life > self.design_life_years
+            passes = within_limit(self.design_life_years, min_life)
             all_pass = all_pass and passes
             
             status = "PASS" if passes else "FAIL"

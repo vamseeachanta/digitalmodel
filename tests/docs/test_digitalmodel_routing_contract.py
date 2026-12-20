@@ -237,8 +237,8 @@ def test_registry_rejects_duplicate_mapping_keys(text: str) -> None:
 
 def test_registry_preserves_solver_submodule_routes() -> None:
     """Expect the 16 solver routes in docs/registry/module-routing.yaml at d34bda5cf18d
-    plus orcaflex/post_process and orcaflex/post_results added by this PR.
-    Both additions use QA family MR, bringing the manual inventory to 18 routes.
+    plus orcaflex/post_process, which uses QA family MR: 17 routes.
+    orcaflex/post_results was added with it and removed with the package in #4964.
     For intentional changes, re-enumerate routes by hand from the registry, not loader output.
     """
     expected_families = {
@@ -255,7 +255,6 @@ def test_registry_preserves_solver_submodule_routes() -> None:
         "orcaflex/modular_input_validation": "MR",
         "orcaflex/mooring_analysis": "MR",
         "orcaflex/post_process": "MR",
-        "orcaflex/post_results": "MR",
         "orcaflex/results_analysis": "MR",
         "orcaflex/universal": "MR",
         "orcawave": "DF",

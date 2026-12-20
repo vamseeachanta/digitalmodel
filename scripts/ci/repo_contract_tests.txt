@@ -10,6 +10,7 @@ tests/contracts/test_finance_credentials.py
 tests/contracts/test_force_units_boundary_contract.py
 tests/contracts/test_generated_html_registry.py
 tests/contracts/test_invalid_escapes_src_4349.py
+tests/contracts/test_limit_comparisons.py
 tests/contracts/test_o04_ecosystem_config.py
 tests/contracts/test_solver_marker_coverage.py
 tests/contracts/test_test_environment_docs.py

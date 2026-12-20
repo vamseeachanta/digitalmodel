@@ -1,9 +1,9 @@
 {
   "artifacts": {
     "README.md": "cb015a6e2a755af16e71cd3e16add2bebada4ad684681f66f5952c6cc8f4f7d9",
-    "changes.json": "0ea707dd0d8365805fdb794ca95e0927b425a1ef967bcb7fdf22a5bb3e743863",
-    "index.html": "e1318958064c6070f54061f8c2b129c2195b153a46628b39accda6332fcde2d6",
-    "results.json": "1ac0c8f5282b0ac18fdf9452f01e5fe80da053c68193208da5eef30cf9f3dcf7"
+    "changes.json": "8f504b0e7b5d8e254e4a6471159d4f3fc91ac8deae5b28c4fa0b5339e6895585",
+    "index.html": "fe1da4573249010531a45214b9745f77f3d4f9e8fc959b609107c390ea250d01",
+    "results.json": "b40f3f3da5d2a723004d0594e375f301341d186e87212ac2928fbcb3dc8d5e36"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "ae8ad2054fa38b4211fb9f009ca659abe693117a",
@@ -13,15 +13,15 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "docs/domains/passing_ship/wang_benchmark/REPORT.md": "28910cc18154cbaab4cad367de3af7cec92ee5ebf4a6cfce8cd2de527db6d751",
     "docs/reports/modules/passing_ship/build_worked_example.py": "ca79efdf01120b0cfb783856b97ee139a54a85e404ec842a10be1ee2dd1c58ba",
-    "scripts/reports/build_passing_ship_module_report.py": "fef31bc362e49e5c028eb3834fce9f4b06bbbc5a7eea6126b13ad619b2676032",
+    "scripts/reports/build_passing_ship_module_report.py": "84a4acd443810dc0caf4904084c436924ae60f4bc3acbc24ff677243e07d59c4",
     "src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md": "0a775d7d8db08c52fb1bd475e691a40d4ee33bd514af44f328c0d77ae0c7c45e",
     "src/digitalmodel/hydrodynamics/passing_ship/__init__.py": "646c1a8471e719e1434a62e24180044f42ef02a5128cd6d42422ee6c9d3d8fe3",
     "src/digitalmodel/hydrodynamics/passing_ship/analysis.py": "7326e46d97665d7c1cf93cbcc3209e00b563036325a8b8f8716a2884b6f31a28",
     "src/digitalmodel/hydrodynamics/passing_ship/benchmark_report.py": "497aed83dd3b60bea1f534d8abf38b009fc4d388e93e36003e3bf70a65278350",
-    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "30e03e31ae57531452fcbed3538dc6168c2fb1f0ac60c588a30bd59138ea901d",
-    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "6994f481bc1f0e43055ebc158424d5b4d8ec12b5afd0f4e5a87c96dfcbd785cc",
-    "src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py": "055281a8096ee3fa5026b2a9ccb9a3a9840e70e5c98270b2e26fac0a24e94543",
-    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "fb15afe083152187cfacb193fe4647cace2620452db1b3be1c343b588e9b17ed",
+    "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "0d15d84da1728a8e388e3ce4b7d345625447a6206844ae9816480313031fa7c8",
+    "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "e2b34cdccc32a5598d9ea3a7654992214f255673803500ab79f54ace418100bb",
+    "src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py": "88e77371b6437bd67e828c03c3085d50085484a01c3445d0328977317f376649",
+    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
     "src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py": "fc005fe4e921650b1e691639b3a3bc5800c6276bc604eaa4a88c11c4726d6623",
     "src/digitalmodel/hydrodynamics/passing_ship/workflow.py": "5d823ac471ae08be3a057e1bee35493fab460335ce8fba9aa690797a56d477e7",
     "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "9ed042010fe7362ea941f2dc4e83a15be10ea0761107f443c22891ea1d468767",

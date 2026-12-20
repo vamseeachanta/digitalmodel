@@ -34,6 +34,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,7 @@ def screen_riser_cases(
                 raise ValueError(f"{case.name}: invalid {name} utilisation {util}")
         max_util = max(checks.values()) if checks else 0.0
         governing = max(checks, key=checks.get) if checks else None
-        status = "PASS" if max_util <= 1.0 else "FAIL"
+        status = "PASS" if within_limit(max_util, 1.0) else "FAIL"
 
         results.append(
             CaseScreenResult(

@@ -42,6 +42,8 @@ Version: 2.0.0
 """
 
 # Import main classes and functions for easy access
+from digitalmodel.common.limits import within_limit
+
 from .sn_curves import (
     # Base classes
     SNCurveBase,
@@ -345,7 +347,7 @@ def create_fatigue_report(analysis_results,
             assessment = "Low damage - structure is safe"
         elif damage < 0.5:
             assessment = "Moderate damage - monitor condition"
-        elif damage < 1.0:
+        elif within_limit(damage, 1.0):
             assessment = "High damage - inspection recommended"
         else:
             assessment = "Critical damage - immediate action required"
@@ -379,7 +381,7 @@ def create_fatigue_report(analysis_results,
             report.append("- Increase inspection frequency")
             report.append("- Monitor for crack initiation")
             report.append("- Consider load reduction if possible")
-        elif damage < 1.0:
+        elif within_limit(damage, 1.0):
             report.append("- Detailed inspection required")
             report.append("- Non-destructive testing recommended")
             report.append("- Consider structural modifications")

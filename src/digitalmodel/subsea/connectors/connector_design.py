@@ -67,6 +67,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 from .section_properties import PipeSection
 
 
@@ -212,7 +214,7 @@ def verify_connector(
 
     # --- governing load + pass/fail ---
     governing = "connector_body" if u_body >= u_seal else "seal_preload"
-    passed = (u_body <= 1.0) and (u_seal <= 1.0)
+    passed = (within_limit(u_body, 1.0)) and (within_limit(u_seal, 1.0))
 
     return ConnectorCheckResult(
         utilisation_body=u_body,

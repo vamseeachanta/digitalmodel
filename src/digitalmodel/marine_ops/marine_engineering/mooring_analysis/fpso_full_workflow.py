@@ -64,9 +64,8 @@ class FPSOMooringFullWorkflow:
             hs=float(environment["Hs"]),
             tp=float(environment["Tp"]),
             gamma=float(environment.get("gamma", 3.3)),
-            freq_min=0.1,
-            freq_max=2.0,
-            n_points=100,
+            # #2613: the Tp-based default grid (15 x omega_p, 200 points) keeps
+            # the m2 tail; a fixed 2.0 rad/s cutoff overstated Tz by 13 % at Tp 6 s.
         )
         m0 = generator.spectral_moment(frequencies, density, n=0)
         m2 = generator.spectral_moment(frequencies, density, n=2)
