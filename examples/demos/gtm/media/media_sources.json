@@ -1,9 +1,9 @@
 {
   "demo_01_freespan_workflow.gif": {
     "results": {
-      "demo_01_freespan_results.json": "3dc0eb014fcfd1daf3e6134993ed25b3c682cc9bf95ca24426a91239af217fff"
+      "demo_01_freespan_results.json": "bf7a55e28f8eb415d66129c65665ac9a9d217a9a3e1f4ab659cf9977c658159e"
     },
-    "sha256": "52aac5df7aa741ada761db5b8212bd515656ff2b3831ce1aee3a64fdba4c61d9"
+    "sha256": "0b7b136d4624dfae7e64b54808213d6a351f22c1f5cf98415d3a1dfeb92e8da7"
   },
   "demo_02_wall_thickness_workflow.gif": {
     "results": {
@@ -31,7 +31,7 @@
   },
   "demo_comparison_matrix.gif": {
     "results": {
-      "structure_comparison_matrix.json": "241ea1a1643ede98fa29709f486f274a44973f4aef9c63bae0ee7ad9cdc2139d",
+      "structure_comparison_matrix.json": "d01c77b5ebf3439db3dc31ddb77ddf5761d07ee60a2c7a44a516a5032bb06009",
       "vessel_comparison_matrix.json": "1cf223732f72137abdbe85b1f456ff709fd3b38208e9e2f45f2643c0fd6a5bc9"
     },
     "sha256": "48f310639a5c88615c79db0fdb549d9d5c0a31fefac227b58a1d6bedce30644b"
