@@ -290,6 +290,26 @@ def test_model_library_fail_just_over_five_percent_gains_a_digit(model_library):
     assert "FAIL" in row and "5.00%" not in row and "5.004%" in row
 
 
+def test_model_library_missing_metric_does_not_hide_a_failure(model_library):
+    # Review note on #5445: a NaN in one metric must not discard an evaluated FAIL.
+    lib = model_library
+    spec = _line(lib, "A", 120.0)
+    spec.max_bending_kNm = math.nan
+    summary = lib._build_3way_summary([_model(lib, spec_lines={"A": spec})])
+    row = summary.split("<td>probe</td>", 1)[1].split("</tr>", 1)[0]
+    assert "FAIL" in row
+    assert "not evaluated" not in row.split("</td>", 2)[1]
+
+
+def test_model_library_missing_metric_leaves_a_small_difference_unproven(model_library):
+    lib = model_library
+    spec = _line(lib, "A", 100.5)
+    spec.max_bending_kNm = math.nan
+    summary = lib._build_3way_summary([_model(lib, spec_lines={"A": spec})])
+    row = summary.split("<td>probe</td>", 1)[1].split("</tr>", 1)[0]
+    assert ">OK<" not in row and "not evaluated" in row
+
+
 # --- scripts/semantic_validate.py --------------------------------------------
 def test_semantic_batch_with_no_sections_is_not_pass():
     validate = _load("scripts/semantic_validate.py", "semantic_5438")

@@ -575,3 +575,11 @@ def test_openfoam_heatmap_missing_cell_reads_not_evaluated():
     svg = _heatmap_svg(["fill 0.5"], ["1", "1.2"], [[1.0, None]], "t", "x", "y")
     assert ">n/a<" not in svg
     assert ">not evaluated<" in svg
+
+
+def test_operability_ratio_formatter_is_bound_before_the_script_entry_point():
+    # Review note on #5445: running the module as a script calls the report
+    # before a helper defined after the __main__ block would exist.
+    source = (Path(__file__).resolve().parents[3]
+              / "src/digitalmodel/solvers/orcaflex/operability_analysis.py").read_text(encoding="utf-8")
+    assert source.index("def _ratio_text(") < source.index('if __name__ == "__main__":')

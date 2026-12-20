@@ -687,9 +687,15 @@ def _build_3way_summary(results: list[ModelBenchmark]) -> str:
                                              getattr(mod_lr, mattr)))
 
         def _worst(diffs):
-            if not diffs or any(d != d or d in (float("inf"), float("-inf")) for d in diffs):
+            # A missing (non-finite) metric cannot hide an established failure,
+            # but it leaves a pass or warning unproven (review note on #5445).
+            finite = [d for d in diffs if d == d and d not in (float("inf"), float("-inf"))]
+            if not finite:
                 return None
-            return max(diffs)
+            worst = max(finite)
+            if len(finite) < len(diffs) and worst < 5:
+                return None
+            return worst
 
         worst_spec, worst_mod, worst_bc = _worst(diffs_spec), _worst(diffs_mod), _worst(diffs_bc)
 
