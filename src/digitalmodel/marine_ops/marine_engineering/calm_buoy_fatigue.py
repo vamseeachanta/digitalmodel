@@ -329,7 +329,9 @@ class RainflowFatigue:
 
         acc: Dict[float, float] = {}
         for rng, cnt in raw_cycles:
-            key = round(rng, 8)
+            # Exact range: a key rounded to 8 decimals lowered ranges and
+            # dropped those below 5e-9 in the input unit (PRO-108).
+            key = rng
             acc[key] = acc.get(key, 0.0) + cnt
 
         # Remove zero-range entries

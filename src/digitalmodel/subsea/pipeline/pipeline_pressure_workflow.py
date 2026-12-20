@@ -70,7 +70,7 @@ def api_burst_pressure(
     t: float,
     mat: PipeMaterial,
 ) -> float:
-    """Burst pressure per API RP 1111 Section 4.3.1.
+    """Burst pressure per API RP 1111 (2009) Section 4.3.1, Equations (4) and (5).
 
     Two-range formula based on D/t ratio::
 

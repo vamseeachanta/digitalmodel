@@ -910,12 +910,15 @@ class TestCollapsePropagationMinThickness:
         assert min_t > 0
 
     def test_none_external_pressure_passthrough(self):
-        """When ExternalPressure is None, Po is set to None and calculation follows."""
+        """A missing ExternalPressure is refused before any sizing.
+
+        The external pressure is resolved by the shared ``resolve_pressure_value``,
+        as in the custom copy (duplicate-engine audit, 2026-12-20). Before, None
+        reached ``Po / Fp`` and raised TypeError.
+        """
         cfg = make_collapse_propagation_none_ext_pressure_cfg()
         pc = PipeCapacity(cfg)
-        # When ExternalPressure is None, the code sets Po = None then does Po / Fp
-        # which would raise TypeError. This tests the None branch is entered.
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError, match="pressure value is required"):
             pc.evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
                 "Outer_Pipe", "API RP 1111-2009", 0
             )

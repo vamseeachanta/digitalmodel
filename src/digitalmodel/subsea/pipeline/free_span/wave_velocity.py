@@ -163,7 +163,9 @@ def solve_dispersion(omega: np.ndarray, depth: float, tol: float = 1e-8,
     """Solve the linear wave dispersion relation ω² = g·k·tanh(k·h).
 
     Uses Newton-Raphson iteration starting from the deep-water
-    approximation k₀ = ω²/g.
+    approximation k₀ = ω²/g, with g = 9.80665 m/s² (``_G``, standard
+    gravity). The relation is exact linear theory, not an explicit
+    approximation.
 
     Parameters
     ----------

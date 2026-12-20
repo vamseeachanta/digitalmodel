@@ -7,7 +7,8 @@ import math
 from dataclasses import dataclass
 from digitalmodel.common.inputs import require_inputs
 
-LBS_TO_NEWTONS = 4.44822
+# NIST SP 811: 1 lbf = 0.45359237 kg x 9.80665 m/s2 = 4.4482216152605 N (exact).
+LBS_TO_NEWTONS = 4.4482216152605
 
 
 @dataclass

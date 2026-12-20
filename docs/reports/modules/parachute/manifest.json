@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "a889a30f546369f8ea6761b105898257f3b05a96b48844a955c0360a24dc8d69",
     "changes.json": "4296ba325485cf8580687ee10210764f9ef51a61c3a1f8da7297d98592129a16",
-    "index.html": "8cfc847a27984651cab17273c1a7e6858e76b5d389dea495a0ece7c0d2a39fef",
-    "results.json": "1815f69510b18ecf37deba93f776a2fd85ab3b349861fca7cd43693e3784fcfd"
+    "index.html": "1f308fcc26184d1bc36138fde38b01cc02dbc2f48ba0c81cf5ac5088c44319b2",
+    "results.json": "9a8e0f9ded66316936027ab6af7ac365795d368d04b78df18c8a7e755ddea70f"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
   "generator": "scripts/reports/build_parachute_module_report.py",
@@ -18,7 +18,7 @@
     "src/digitalmodel/structural/parachute/frame_model.py": "2a161d4b9ee8651d0fdcbbd37dbdb41a152a114ee36330be1e75b668a7f2a7fd",
     "src/digitalmodel/structural/parachute/frame_solver.py": "3752781cb66925f4403d06ea99bfda62264f1b4a997e0e9403457fd1e7158954",
     "src/digitalmodel/structural/parachute/member_check.py": "7a82990b897b433ffe8ac27bf5ef65df4890e5dd571b665646d08269ac9763dc",
-    "src/digitalmodel/structural/parachute/parachute_drag.py": "dccbe71ecec466d94aca0e3f67ee0296942e10d72cceea782e7dad12aa92beb7",
+    "src/digitalmodel/structural/parachute/parachute_drag.py": "090a724c21264a1d99c33832344868cd41b704888c259dab0eef1d56e4456534",
     "tests/reporting/test_parachute_module_report.py": "34a7bcac1cb62a4a724ee4494ef99a2e95e506c281eb2ce50d04d475c1d20a21",
     "tests/structural/parachute/test_frame_solver.py": "d02d2e38eb99d6361e2417122f21035ffb1b4bf7caa2552a714b0426fea398e0"
   }

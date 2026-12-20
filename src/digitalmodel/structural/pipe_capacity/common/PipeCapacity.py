@@ -9,7 +9,10 @@ from digitalmodel.structural.pipe_capacity.burst_regime import (
     rp1111_burst_pressure,
     rp1111_required_wall,
 )
-from digitalmodel.structural.pipe_capacity.api_std_2rd import APIStd2RDCollapseInverse
+from digitalmodel.structural.pipe_capacity.api_std_2rd import (
+    APIStd2RDCollapseInverse,
+    resolve_pressure_value,
+)
 from digitalmodel.structural.pipe_capacity.api_tr_5c3 import APITR5C3Citations
 from digitalmodel.units import Q_
 from digitalmodel.well.tubulars.casing import collapse_pressure
@@ -517,22 +520,13 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]
-        if (
+        # A plain pressure or a fluid column, resolved as in the custom copy;
+        # the old branch indexed a plain pressure and failed (duplicate audit).
+        Po = resolve_pressure_value(
             self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
-            == None
-        ):
-            Po = self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
-        else:
-            Po = (
-                self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag][
-                    "fluid_density"
-                ]
-                * self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                    pipe_flag
-                ]["fluid_column"]
-                * 12
-            )
-
+        )
+        if Po < 0.0:
+            raise ValueError("External pressure must be nonnegative for propagation sizing")
         Pp = Po / self.cfg["DesignFactors"][specification_code][load_condition]["Fp"]
         minimum_thickness = (
             (Pp / 24 / self.cfg[pipe_flag]["Material"]["SMYS"]) ** (1 / 2.4)

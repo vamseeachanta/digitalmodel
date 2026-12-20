@@ -23,7 +23,10 @@ NU_SEAWATER = 1.19e-6
 
 
 def drag_per_metre(speed: float, diameter: float, cd: float, rho: float = RHO_SEAWATER) -> float:
-    """Drag force per unit length, N/m, for in-line speed ``speed`` (m/s)."""
+    """Drag force per unit length, N/m, for in-line speed ``speed`` (m/s).
+
+    Morison drag term ``0.5 rho Cd D V^2`` for V >= 0 (magnitude only).
+    """
     _check_positive(diameter, "diameter")
     _check_positive(cd, "cd")
     _check_positive(rho, "rho")

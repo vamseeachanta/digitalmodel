@@ -27,7 +27,7 @@ def wavenumber(omega: float, water_depth: Optional[float] = None) -> float:
     """Wavenumber k from the linear dispersion relation.
 
     Deep water (``water_depth is None``): ``k = omega^2 / g``. Finite depth:
-    solve ``omega^2 = g k tanh(k h)`` for k.
+    solve ``omega^2 = g k tanh(k h)`` for k, with g = ``GRAVITY`` = 9.80665 m/s^2.
 
     The residual ``f(k) = g k tanh(k h) - omega^2`` is strictly increasing in k,
     so this uses **bisection** (guaranteed convergent, unlike the fixed-point map

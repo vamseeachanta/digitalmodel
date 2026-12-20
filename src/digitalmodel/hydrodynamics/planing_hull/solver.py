@@ -228,7 +228,11 @@ class PlaningMotionSolver:
 
     @staticmethod
     def _wave_number(omega: float) -> float:
-        """Deep-water wave number: k = omega^2 / g."""
+        """Deep-water wave number: k = omega^2 / g, with g = ``G`` = 9.81 m/s^2.
+
+        This is the deep-water limit of omega^2 = g k tanh(k h), not the
+        finite-depth relation.
+        """
         return omega * omega / G
 
     def _wave_surface(

@@ -72,7 +72,9 @@ class ResilienceFactors:
     annual_cycles: float = 3.15e6  # ~1 wave cycle / 10 s over a year
     # Dynamic tension range scales with sea state: dT = k * Hs (screening proxy).
     dyn_tension_per_Hs_kN: float = 45.0
-    # DNV-OS-E301 / DNV-RP-C203 studless chain T-N: N = a_D * S^-m  (S in MPa)
+    # Studless chain T-N, DNVGL-OS-E301 (July 2018) Ch.2 Sec.2 [6.2.1],
+    # Table 4: N = a_D * S^-m (S in MPa), the curve of
+    # mooring_fatigue.curves "DNVGL-OS-E301:studless_chain" (PRO-108).
     sn_a_D: float = 6.0e10
     sn_m: float = 3.0
     # Chain condition, 1 (as new) to 7 (severe corrosion), on the scale of Lone
@@ -144,7 +146,7 @@ def chain_corrosion_life_factor(grade: float) -> float:
 
 def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
                         f: ResilienceFactors) -> float:
-    """Closed-form DNV chain T-N screening life [years].
+    """Closed-form DNVGL-OS-E301 (July 2018) studless chain T-N screening life [years].
 
     Fatigue is driven by the *dynamic* tension range (taken proportional to Hs),
     not the static peak -- a constant-amplitude rainflow-equivalent proxy.

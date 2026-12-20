@@ -6,6 +6,10 @@ import math
 import numpy as np
 import pandas as pd
 
+from digitalmodel.subsea.pipeline.pipeline_pressure import (
+    api_collapse_pressure,
+    api_elastic_collapse_pressure,
+)
 from digitalmodel.units import Q_
 
 
@@ -91,17 +95,22 @@ def sectionProperties(data):
 
 
 def APISTD2RDCollapse(data):
-    # Collapse Pressure Check
-    Py = 2 * data["S"] * (data["t"] / data["ID"])
-    # print(data)
-    Pel = (
-        2
-        * data["E"]
-        * (data["t"] / data["ID"]) ** 3
-        / (1 - data["Poissionsratio"] ** 2)
+    """Collapse pressure, API STD 2RD (2013): Pc = Py Pel / sqrt(Py^2 + Pel^2).
+
+    Py = 2 S t / OD and Pel = 2 E (t / OD)^3 / (1 - nu^2) use the outside
+    diameter, as API RP 1111 (2009) Eqs. (10) to (12) and
+    ``drilling_riser.postprocess.pressure``. The inside diameter used before
+    overstated Pc. Pel and Pc come from the shared ``pipeline_pressure``
+    functions.
+    """
+    Py = 2 * data["S"] * (data["t"] / data["OD"])
+    Pel = api_elastic_collapse_pressure(
+        data["OD"], data["t"], data["E"], data["Poissionsratio"]
     )
     Pp = 2 * (data["t"] / data["OD"]) * data["S"] * data["alphafab"]
-    Pc = Py * Pel / math.sqrt(Py**2 + Pel**2)
+    Pc = api_collapse_pressure(
+        data["OD"], data["t"], data["S"], data["E"], data["Poissionsratio"]
+    )
 
     data.update({"Py": Py, "Pel": Pel, "Pp": Pp, "Pc": Pc})
     return data

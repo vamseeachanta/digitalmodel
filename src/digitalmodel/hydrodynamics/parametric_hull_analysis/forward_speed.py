@@ -53,7 +53,8 @@ def wave_number(
     water_depth : float
         Water depth [m].  Use ``np.inf`` for deep water.
     g : float
-        Gravitational acceleration [m/s²].
+        Gravitational acceleration [m/s²]. The default 9.81 is not standard
+        gravity (9.80665); it gives a k about 3.4e-4 smaller in deep water.
     max_iter : int
         Maximum Newton iterations for finite depth.
     tol : float

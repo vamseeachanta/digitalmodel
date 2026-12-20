@@ -81,7 +81,13 @@ class BucklingCoefficients:
             Shear buckling coefficient
         """
         if edge_condition == PlateEdgeCondition.SIMPLY_SUPPORTED:
-            return 5.34 + 4 * aspect_ratio**2
+            # Classical k_tau with both branches: 5.34 + 4 (b/l)^2 for b <= l,
+            # 4 + 5.34 (b/l)^2 for b > l (stress still on (t/b)^2).
+            from digitalmodel.structural.structural_analysis.girder_web_frame import (
+                web_shear_buckling_coefficient,
+            )
+
+            return web_shear_buckling_coefficient(aspect_ratio, 1.0)
         elif edge_condition == PlateEdgeCondition.CLAMPED:
             return 9 + 5.6 * aspect_ratio**2
         else:
@@ -148,6 +154,10 @@ class ElasticBucklingCalculator:
 
         Returns:
             Longitudinal elastic buckling stress
+
+        Simply supported edges use k = 4 for every aspect ratio: the lower bound
+        of the classical minimum over half-waves, exact at integer length/breadth
+        and below it otherwise (see plate_capacity.classical_elastic_buckling).
         """
         base_factor = self.calculate_base_factor(youngs_modulus, poisson_ratio, thickness, breadth)
 

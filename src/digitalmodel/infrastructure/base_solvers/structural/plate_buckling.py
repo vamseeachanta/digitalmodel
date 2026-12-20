@@ -200,7 +200,12 @@ class PlateBuckling:
         key_value = plate_properties["s/l"]
         transverse_stress = 1 + key_value * key_value
         transverse_stress = transverse_stress * transverse_stress
-        shear_stress = 5.34 + 4 * key_value * key_value
+        # Classical k_tau, both branches (s > l uses 4 + 5.34 (s/l)^2).
+        from digitalmodel.structural.structural_analysis.girder_web_frame import (
+            web_shear_buckling_coefficient,
+        )
+
+        shear_stress = web_shear_buckling_coefficient(key_value, 1.0)
 
         buckling_coefficient = {
             "buckling_coefficient_transverse_stress": round(transverse_stress, 2),

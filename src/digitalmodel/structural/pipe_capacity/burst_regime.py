@@ -64,7 +64,9 @@ def _valid_wall(wall: float, od: float) -> bool:
 def rp1111_burst_pressure(
     od: float, strength: float, transition: float, thickness: float
 ) -> float:
-    """API RP 1111 burst of wall ``thickness``; ``strength`` = f_d (SMYS + SMUS).
+    """API RP 1111 (2009) burst of wall ``thickness``; ``strength`` = f_d (SMYS + SMUS).
+
+    Equations (4) and (5) of Sec. 4.3.1 of the 4th edition (2009).
 
     Thick-wall form 0.45 f_d (SMYS + SMUS) ln(D / (D - 2t)) for D/t <= the
     transition ratio, thin-wall form 0.90 f_d (SMYS + SMUS) t / (D - t) above.
