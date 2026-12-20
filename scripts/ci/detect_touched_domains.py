@@ -115,11 +115,13 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py",
         ("cathodic-protection",),
     ),
-    ("src/digitalmodel/orcaflex/", ("orcaflex",)),
+    # The OrcaFlex package is also exercised by the solver shard (#703).
+    ("src/digitalmodel/orcaflex/", ("orcaflex", "orcaflex-solver")),
     ("src/digitalmodel/orcaflex/installation_analysis.py",
-     ("orcaflex", "marine-ops-other", "workflows")),
+     ("orcaflex", "orcaflex-solver", "marine-ops-other", "workflows")),
     ("src/digitalmodel/visualization/agent_dashboard.py", ("workflows",)),
     ("src/digitalmodel/workflows/", ("workflows",)),
+    ("src/digitalmodel/workflows/agents/orcaflex/", ("workflows", "orcaflex")),
     # The capabilities census SSOT and its builder live outside src/ and tests/,
     # so without these two entries an edit to the census would trigger no shard
     # at all -- the gap that let #1637 sit red for 15 days.
