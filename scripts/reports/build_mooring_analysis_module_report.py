@@ -31,6 +31,13 @@ CHANGES = [{
         "(#5153). Revision A quoted the dynamic factors 1.67 and 1.25. No tension or "
         "pass result changed."
     ),
+}, {
+    "revision": "C", "date": "2026-12-20",
+    "change": (
+        "The lift-off reach is evaluated as a*asinh(L/a), equal to a*acosh(1 + z/a) "
+        "without its precision loss as z/a tends to 0 (#4349). The reported reach "
+        "agrees with revision B to within the relative tolerance 1e-12 of the hand check."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
