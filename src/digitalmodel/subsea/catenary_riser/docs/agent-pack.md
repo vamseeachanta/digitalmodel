@@ -34,7 +34,7 @@ The public API exports material/fluid/configuration models, effective-weight cal
 
 Explicit-force solutions warn when their suspended span differs from the supplied offset; the force solution governs geometry. The simple analyzer assumes uniform weight, zero bending stiffness, static equilibrium and no current; the routing registry marks the containing subsea domain stable, which does not establish numerical validation of this analyzer. [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L26-L38] [docs/registry/module-routing.yaml:L412-L417]
 
-The report generator consumes supplied results; it does not run a live analysis. [src/digitalmodel/subsea/catenary_riser/report.py:L1-L979]
+The report generator consumes supplied results; it does not run a live analysis. [src/digitalmodel/subsea/catenary_riser/report.py:L1-L984]
 
 ## 2. Inputs and outputs
 
@@ -56,7 +56,7 @@ The report generator consumes supplied results; it does not run a live analysis.
 | Top angle | degrees from vertical; `SimpleCatenaryAnalyzer.analyze_riser().top_angle` follows E3 | [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L158-L159] |
 | Tension/angle distributions | m, N, degrees from horizontal | [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L220-L270] |
 | Convergence | `CatenaryRiserResult.converged`: true only when the span solve converges and suspended length fits; CLI refuses false | `SimpleCatenaryAnalyzer.analyze_riser` |
-| Reports | HTML and Markdown from supplied structures; invalid/missing positive finite utilisation or damage gives N/A; positive annual damage uses scientific notation; DFF and selection basis required for fatigue acceptance. The strength KPI is N/A with no strength results and N/A (incomplete) with unqualified rows; both formats always display it | [src/digitalmodel/subsea/catenary_riser/report.py:L1-L979] |
+| Reports | HTML and Markdown from supplied structures; invalid/missing positive finite utilisation or damage gives status N/A, displayed as NOT EVALUATED, and the value cell reads "not evaluated"; positive annual damage uses scientific notation; DFF and selection basis required for fatigue acceptance. The strength KPI reads "not evaluated" with no strength results and "not evaluated (incomplete)" with unqualified rows; both formats always display it | [src/digitalmodel/subsea/catenary_riser/report.py:L1-L984] |
 
 Analytical vertex axes and angle conventions are tested in [route-qualification.md](route-qualification.md). The simple legacy plot reflection and mean-sea-level translation are tested there. A common transformation for legacy native exports remains NOT_EVALUATED; #2755.
 
@@ -94,7 +94,7 @@ The independent closure nodes are checker self-tests: they call only the test-si
 | Regression / module annulus | `BuoyancyModule.buoyancy_force_per_length`; `EffectiveWeightCalculator.calculate_with_buoyancy_module`; `LazyWaveConfiguration.get_effective_weight_profile` | E4 module force=-3680.947171 N/m, 1e-6 N/m absolute; coated riser diameter passed by both callers | `test_audit_regressions.py::test_annular_module_and_both_callers` |
 | Regression / legacy force | `CatenaryCalculator.calculate`; `catenaryEquation` | E1–E2: s=1732.050807569 m, x=1316.957896925 m, 1e-9 m absolute; H=1000000 N, b=.001/m | `test_audit_regressions.py::test_legacy_force_closed_form` |
 | Regression / refusal | `LazyWaveAnalyzer.analyze` | Exactly 1 expected NotImplementedError; no fabricated result | `test_lazy_wave_quarantine.py::test_analyzer_refuses_rather_than_fabricating` |
-| Regression / report | `render_html`; `render_markdown`; `FatigueResult.status`; `RiserReportData.overall_status` | Expected sections and supplied values present; missing/nonpositive/non-finite damage/utilisation gives N/A; E5 cited DFF used | `test_riser_report.py::test_html_contains_all_sections_and_numbers`; `test_audit_regressions.py::test_invalid_report_values_never_pass`; `test_fatigue_factor_is_a_cited_input` |
+| Regression / report | `render_html`; `render_markdown`; `FatigueResult.status`; `RiserReportData.overall_status` | Expected sections and supplied values present; missing/nonpositive/non-finite damage/utilisation gives status N/A, displayed as NOT EVALUATED; E5 cited DFF used | `test_riser_report.py::test_html_contains_all_sections_and_numbers`; `test_audit_regressions.py::test_invalid_report_values_never_pass`; `test_fatigue_factor_is_a_cited_input` |
 
 All test nodes above are under `tests/subsea/catenary_riser/`. The independent worksheet and governing equation citations are in [engineering-basis.md](engineering-basis.md). The audit's rounded examples are replaced with the unrounded circular-area calculation and explicit absolute tolerances. A separate test checks legacy lazy-wave vertical force against independent equilibrium for both SLWR configurations (section 6).
 
@@ -1369,7 +1369,7 @@ The core interfaces, quarantine, independent static checks, legacy calculator an
 - Package source/discovery: [src/digitalmodel/subsea/catenary_riser/legacy/pipeProperties.py:L1-L185].
 - Package source/discovery: [src/digitalmodel/subsea/catenary_riser/legacy/saveData.py:L1-L47].
 - Package source/discovery: [src/digitalmodel/subsea/catenary_riser/models.py:L1-L543].
-- Package source/discovery: [src/digitalmodel/subsea/catenary_riser/report.py:L1-L979].
+- Package source/discovery: [src/digitalmodel/subsea/catenary_riser/report.py:L1-L984].
 - Package source/discovery: [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L1-L304].
 
 The main-path documentation includes the package README, domain README, durable workflow registry, generic static coverage note and canonicalization handoff.

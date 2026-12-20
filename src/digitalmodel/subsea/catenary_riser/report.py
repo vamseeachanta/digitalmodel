@@ -75,8 +75,8 @@ def _status_of(util: Optional[float], allowable: float = 1.0,
                marginal_frac: float = 0.9) -> str:
     """Classify a utilisation ratio as PASS / MARGINAL / FAIL.
 
-    Zero is treated as unqualified and displayed as N/A, matching the report
-    input convention; it does not establish a completed zero-load check.
+    Zero is treated as unqualified (status N/A, shown as NOT EVALUATED), matching
+    the report input convention; it does not establish a completed zero-load check.
     """
     if (util is None or not math.isfinite(util) or util <= 0
             or not math.isfinite(allowable) or allowable <= 0
@@ -250,7 +250,7 @@ class RiserReportData:
                 issues.append(name)
             for index, row in enumerate(rows):
                 if row.status == "N/A":
-                    issues.append(f"{name}[{index}] ({row.location}: N/A)")
+                    issues.append(f"{name}[{index}] ({row.location}: not evaluated)")
         if not self.revision_history:
             issues.append("revision_history")
         return issues
@@ -451,7 +451,7 @@ def _try_import_builder():
 def _positive_text(value: Optional[float], precision: int, scientific: bool = False) -> str:
     """Render positive finite inputs without rounding small damage to zero."""
     if value is None or not math.isfinite(value) or value <= 0:
-        return "N/A"
+        return "not evaluated"
     notation = "e" if scientific else "f"
     return format(value, f".{precision}{notation}")
 
@@ -470,7 +470,7 @@ def _beyond_text(value: float, places: int, limit: float, beyond: bool) -> str:
 def _ratio_text(value: Optional[float], allowable: float = 1.0) -> str:
     """Render absent or invalid ratios without implying an engineering value."""
     text = _positive_text(value, 2)
-    if text == "N/A" or not math.isfinite(allowable) or allowable <= 0:
+    if text == "not evaluated" or not math.isfinite(allowable) or allowable <= 0:
         return text
     return _beyond_text(value, 2, allowable, not within_limit(value, allowable))
 
@@ -479,7 +479,7 @@ def _life_text(r: "FatigueResult") -> str:
     """Fatigue life to 0.1 yr; a failing life never reads as the required life."""
     life = r.fatigue_life_years
     text = _positive_text(life, 1)
-    if text == "N/A" or r.status != "FAIL":
+    if text == "not evaluated" or r.status != "FAIL":
         return text
     required = r.design_life_years * r.design_fatigue_factor
     return _beyond_text(life, 1, required, True)
@@ -487,7 +487,7 @@ def _life_text(r: "FatigueResult") -> str:
 
 def _strength_kpi_text(data: RiserReportData) -> str:
     if data.strength_results and data.max_strength_utilisation is None:
-        return "N/A (incomplete)"
+        return "not evaluated (incomplete)"
     if not data.strength_results:
         return _ratio_text(None)
     top = max(data.strength_results, key=lambda r: r.utilisation)
@@ -586,7 +586,7 @@ def _status_span(status: str) -> str:
         "FAIL": "status-fail",
         "MARGINAL": "status-marginal",
     }.get(status, "")
-    return f'<span class="{cls}">{status}</span>' if cls else status
+    return f'<span class="{cls}">{status}</span>' if cls else _status_text(status)
 
 
 def _workflow_text(p: Provenance) -> str:
@@ -630,7 +630,7 @@ def _build_sections(d: RiserReportData) -> list[tuple[str, str]]:
         "Riser": d.riser_name,
         "Type": d.riser_type,
         "Water depth": f"{d.water_depth_m:.0f} m",
-        "Overall status": d.overall_status,
+        "Overall status": _status_text(d.overall_status),
         "Max strength utilisation": _strength_kpi_text(d),
         "Min fatigue life": _min_life_text(d),
         "Classification": d.provenance.mode_label,
@@ -800,7 +800,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
     lines.append(f"- **Project:** {d.project}")
     lines.append(f"- **Riser:** {d.riser_name} ({d.riser_type})")
     lines.append(f"- **Water depth:** {d.water_depth_m:.0f} m")
-    lines.append(f"- **Overall status:** {d.overall_status}")
+    lines.append(f"- **Overall status:** {_status_text(d.overall_status)}")
     lines.append(f"- **Max strength utilisation:** {_strength_kpi_text(d)}")
     lines.append(f"- **Min fatigue life:** {_min_life_text(d)}")
     lines.append(f"- **Classification:** {d.provenance.mode_label}")
@@ -852,7 +852,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
             lines.append(
                 f"| {r.location} | {r.arc_length_m:.1f} | {r.effective_tension_kN:.1f} "
                 f"| {r.bending_moment_kNm:.1f} | {r.von_mises_stress_MPa:.1f} "
-                f"| {_ratio_text(r.utilisation, r.allowable)} | {r.status} |"
+                f"| {_ratio_text(r.utilisation, r.allowable)} | {_status_text(r.status)} |"
             )
     else:
         lines.append("_No strength results provided._")
@@ -870,7 +870,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
                 f"| {r.location} | {r.arc_length_m:.1f} | {r.sn_curve} | {r.scf:.2f} "
                 f"| {_positive_text(r.damage_per_year, 3, scientific=True)} | {life_s} | {_positive_text(r.design_life_years, 0)} "
                 f"| {_positive_text(r.design_fatigue_factor, 2)} | {r.design_fatigue_factor_basis} "
-                f"| {r.status} |"
+                f"| {_status_text(r.status)} |"
             )
     else:
         lines.append("_No fatigue results provided._")
@@ -884,7 +884,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
         for c in d.code_checks:
             lines.append(
                 f"| {c.name} | {c.standard} | {c.method} | {c.location} "
-                f"| {_ratio_text(c.utilisation, c.allowable)} | {c.status} |"
+                f"| {_ratio_text(c.utilisation, c.allowable)} | {_status_text(c.status)} |"
             )
     else:
         lines.append("_No code checks provided._")
@@ -913,6 +913,11 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
     lines.append("")
 
     return "\n".join(lines)
+
+
+def _status_text(status: str) -> str:
+    """Displayed status: an unqualified row (status ``N/A``) reads NOT EVALUATED (PRO-122)."""
+    return "NOT EVALUATED" if status == "N/A" else status
 
 
 def generate_riser_report(

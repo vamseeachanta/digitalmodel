@@ -92,7 +92,7 @@ _HTML = """<!DOCTYPE html>
  .read b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:700}
  .pill{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700;font-size:15px}
  .safe{background:#e6f5ec;color:var(--ok)} .marginal{background:#fbf0dd;color:var(--warn)}
- .lockin{background:#fbe6e3;color:var(--bad)}
+ .lockin{background:#fbe6e3;color:var(--bad)} .na{background:#eef1f5;color:#5b6b86}
  .scale{position:relative;height:46px;margin:16px 0 6px;border-radius:9px;overflow:hidden;
         background:linear-gradient(90deg,{grad});border:1px solid var(--line)}
  .band{position:absolute;top:0;bottom:0;border-left:2px dashed var(--bad);border-right:2px dashed var(--bad)}
@@ -143,14 +143,23 @@ Object.keys(MEM).forEach(m=>selM.add(new Option(m+' (f_n '+MEM[m].fn+' Hz, D '+M
 const slider = document.getElementById('v');
 slider.max = V.length-1;
 const CLS = {safe:'safe', marginal:'marginal', 'lock-in':'lockin'};
+// PRO-122: an unknown or missing status reads "not evaluated" in grey, never the safe
+// colour; a safety factor that rounds onto 1.0 carries the digits that separate the two.
+function fmtSF(v){
+  if(v===null||v===undefined||Number.isNaN(v)) return 'not evaluated';
+  if(v===Infinity) return 'unbounded';
+  let d=2, s=v.toFixed(d);
+  if(Math.abs(v-1)>1e-9*Math.max(Math.abs(v),1)){ while(Number(s)===1&&d<12){ d++; s=v.toFixed(d); } }
+  return s;
+}
 
 function render(){
   const m = selM.value, idx = +slider.value, p = DATA.series[m][idx];
   document.getElementById('vval').textContent = V[idx].toFixed(1)+' m/s';
   document.getElementById('rVr').textContent = p.vr.toFixed(2);
   const st = document.getElementById('rSt');
-  st.textContent = p.status; st.className = 'pill '+(CLS[p.status]||'safe');
-  document.getElementById('rSf').textContent = p.sf.toFixed(2);
+  st.textContent = CLS[p.status] ? p.status : 'not evaluated'; st.className = 'pill '+(CLS[p.status]||'na');
+  document.getElementById('rSf').textContent = fmtSF(p.sf);
   const mk = document.getElementById('mark');
   mk.style.left = Math.min(p.vr/SCALEMAX*100, 100).toFixed(1)+'%';
   mk.setAttribute('data-v', p.vr.toFixed(1));

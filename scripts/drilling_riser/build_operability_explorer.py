@@ -196,6 +196,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     <div class="legend">
       <div class="item"><span class="ramp"></span> operable &larr; utilisation &rarr; inoperable (mid = 1.0)</div>
       <div class="item"><span class="sw" id="escsw"></span> escalate (recompute exact)</div>
+      <div class="item"><span class="sw" style="border-color:var(--muted)"></span> utilisation not evaluated</div>
     </div>
     <div class="toggle"><button id="tbtn" aria-expanded="false">Show data table</button></div>
     <div id="tblwrap" hidden></div>
@@ -231,9 +232,21 @@ function css(v){return getComputedStyle(document.documentElement).getPropertyVal
 function hex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
 function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t));}
 function rgb(c){return 'rgb('+c[0]+','+c[1]+','+c[2]+')';}
+// A missing utilisation reads "not evaluated" and never takes a colour of the ramp; a
+// utilisation that rounds onto the 1.0 limit gains digits until it differs from it, as
+// common.limits.display_round does (PRO-122).
+function isMissing(v){return v===null||v===undefined||!Number.isFinite(v);}
+function fmtUC(uc){
+  if(isMissing(uc)) return 'not evaluated';
+  let d=3, s=uc.toFixed(d);
+  if(Math.abs(uc-1)>1e-9*Math.max(1,Math.abs(uc))){ while(Number(s)===1&&d<12){ d++; s=uc.toFixed(d); } }
+  return s;
+}
 // diverging: gray(mid) at uc=1.0, blue(operable) toward 0, red(inoperable) toward 2 (clip).
-function ucColor(uc){
+function ucColor(uc,light){
   const op=hex(css('--operable')), ino=hex(css('--inoperable')), mid=hex(css('--mid'));
+  if(isMissing(uc)) return css('--surface');
+  if(uc<=1&&light!=='OPERABLE') return rgb(mid);
   if(uc<=1){ const t=Math.max(0,Math.min(1,(1-uc)/1)); return rgb(mix(mid,op,t)); }
   const t=Math.max(0,Math.min(1,(uc-1)/1)); return rgb(mix(mid,ino,t));
 }
@@ -263,8 +276,11 @@ function draw(){
         for(let d=-h;d<w;d+=7){ctx.beginPath();ctx.moveTo(x+d,y+h);ctx.lineTo(x+d+h,y);ctx.stroke();}
         ctx.restore();
         ctx.strokeStyle=css('--escalate'); ctx.lineWidth=2; ctx.strokeRect(x+1,y+1,w-2,h-2);
+      } else if(isMissing(uc)){
+        ctx.fillStyle=css('--surface'); ctx.fillRect(x,y,w,h);
+        ctx.strokeStyle=css('--muted'); ctx.lineWidth=1; ctx.strokeRect(x+0.5,y+0.5,w-1,h-1);
       } else {
-        ctx.fillStyle=ucColor(uc); ctx.fillRect(x,y,w,h);
+        ctx.fillStyle=ucColor(uc,light); ctx.fillRect(x,y,w,h);
       }
       cells.push({x,y,w,h,i,j,uc,light});
     }
@@ -286,7 +302,7 @@ function pick(ev){
   const c=cells.find(c=>px>=c.x&&px<=c.x+c.w&&py>=c.y&&py<=c.y+c.h);
   if(!c){tip.style.opacity=0;return;}
   tip.innerHTML='<b>'+active+'</b><br>offset '+OFF[c.i].toFixed(0)+'% &middot; current '+
-    CUR[c.j].toFixed(1)+' m/s<br>utilisation <b>'+c.uc.toFixed(3)+'</b> &middot; '+c.light;
+    CUR[c.j].toFixed(1)+' m/s<br>utilisation <b>'+fmtUC(c.uc)+'</b> &middot; '+c.light;
   tip.style.opacity=1;
   let tx=c.x+c.w+8, ty=c.y; if(tx>r.width-140)tx=c.x-140;
   tip.style.left=tx+'px'; tip.style.top=ty+'px';
@@ -299,7 +315,7 @@ function buildTable(){
   for(const c of CUR) h+='<th>'+c.toFixed(1)+'</th>'; h+='</tr></thead><tbody>';
   for(let i=OFF.length-1;i>=0;i--){ h+='<tr><th>'+OFF[i].toFixed(0)+'</th>';
     for(let j=0;j<CUR.length;j++){ const uc=g.uc[i][j],l=g.light[i][j];
-      const cls=l==='ESCALATE'?' class="esc"':''; h+='<td'+cls+'>'+uc.toFixed(3)+'<br>'+l+'</td>';}
+      const cls=l==='ESCALATE'?' class="esc"':''; h+='<td'+cls+'>'+fmtUC(uc)+'<br>'+l+'</td>';}
     h+='</tr>';}
   return h+'</tbody></table>';
 }
@@ -343,7 +359,7 @@ function setConfig(tok){
     const i=nearest(OFF,off), j=nearest(CUR,cur), g=DATA.configs[active];
     const uc=g.uc[i][j], light=g.light[i][j];
     el.innerHTML=active+' &middot; nearest node offset '+OFF[i].toFixed(0)+'% / current '+
-      CUR[j].toFixed(1)+' m/s &rarr; utilisation <b>'+uc.toFixed(3)+'</b> &middot; <b>'+light+'</b>';
+      CUR[j].toFixed(1)+' m/s &rarr; utilisation <b>'+fmtUC(uc)+'</b> &middot; <b>'+light+'</b>';
   }
   document.getElementById('screenbtn').onclick=screenPoint;
   screenPoint();

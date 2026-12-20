@@ -619,6 +619,14 @@ function drawVS(){
   TRACK.forEach((p,i)=>{ vsx.fillStyle=verdictColor(p.go_no_go); vsx.fillRect(i*w+1,0,w-2,H-8); });
   vsx.fillStyle=css('--dot'); vsx.fillRect(idx*w+w/2-1,H-6,2,6);
 }
+// A missing value reads "not evaluated"; a value that rounds onto its limit gains digits
+// until it differs from it, as common.limits.display_round does (PRO-122).
+function isMissing(v){return v===null||v===undefined||!Number.isFinite(v);}
+function fmtNear(v,digits,limit){
+  let d=digits, s=v.toFixed(d);
+  if(Math.abs(v-limit)>1e-9*Math.max(Math.abs(v),Math.abs(limit))){ while(Number(s)===limit&&d<12){ d++; s=v.toFixed(d); } }
+  return s;
+}
 function fmtT(s){ if(s===null) return '&infin;'; const m=Math.floor(s/60), r=Math.round(s%60); return m+':'+String(r).padStart(2,'0'); }
 
 // --- watch-circle plan: allowable radius ring + vessel-offset dot (linear scale, no physics) ---
@@ -670,14 +678,15 @@ function render(){
     p.offset_pct.toFixed(1)+'% WD) of allowable <b>'+p.r_watch_m.toFixed(0)+' m</b>'+
     (p.watch_frac!==null?' &middot; '+(p.watch_frac*100).toFixed(0)+'% of watch circle':'');
   // operability
-  const margin=p.operability_uc===null?null:(1-p.operability_uc);
-  document.getElementById('opv').textContent=margin===null?'—':(margin>=0?'+':'')+margin.toFixed(2);
+  const margin=isMissing(p.operability_uc)?null:(1-p.operability_uc);
+  document.getElementById('opv').textContent=margin===null?'not evaluated':(margin>=0?'+':'')+fmtNear(margin,2,0);
   setBar(document.getElementById('opbar'), p.operability_uc===null?1:p.operability_uc, statusColor(p.light));
   chip(document.getElementById('opchip'),document.getElementById('opic'),document.getElementById('oplt'),'operability: '+p.light,statusColor(p.light));
   // flex-joint
-  document.getElementById('fjv').innerHTML=p.flexjoint_uc.toFixed(3)+' <span class="unit">UC</span>';
-  setBar(document.getElementById('fjbar'), p.flexjoint_uc, p.flexjoint_uc<=1?css('--good'):css('--serious'));
-  document.getElementById('fjsub').innerHTML='measured '+(p.measured_angle_deg===null?'—':p.measured_angle_deg.toFixed(2)+'&deg;')+
+  const fjMissing=isMissing(p.flexjoint_uc);
+  document.getElementById('fjv').innerHTML=fjMissing?'not evaluated':fmtNear(p.flexjoint_uc,3,1)+' <span class="unit">UC</span>';
+  setBar(document.getElementById('fjbar'), fjMissing?0:p.flexjoint_uc, fjMissing?css('--muted'):(p.flexjoint_uc<=1?css('--good'):css('--serious')));
+  document.getElementById('fjsub').innerHTML='measured '+(isMissing(p.measured_angle_deg)?'not measured':p.measured_angle_deg.toFixed(2)+'&deg;')+
     ' &middot; predicted '+p.predicted_angle_deg.toFixed(2)+'&deg; &middot; corrected '+p.corrected_angle_deg.toFixed(2)+'&deg; (decision = max)';
   // wellhead moment indicator
   document.getElementById('whv').innerHTML=p.wh_moment_knm.toFixed(0)+' <span class="unit">kN&middot;m</span>';
@@ -685,8 +694,8 @@ function render(){
   document.getElementById('dov').innerHTML=p.time_to_limit_s===null?'station held':fmtT(p.time_to_limit_s)+' <span class="unit">to limit</span>';
   chip(document.getElementById('dochip'),document.getElementById('doic'),document.getElementById('dolt'),'drift-off: '+p.drift_status,driftColor(p.drift_status));
   document.getElementById('dosub').innerHTML=p.time_to_limit_s===null?'net drift force does not exceed station-keeping':
-    ('disconnect by '+(p.point_of_disconnect_m===null?'—':p.point_of_disconnect_m.toFixed(0)+' m')+
-     ' &middot; EDS lead '+(p.lead_time_margin_s===null?'—':p.lead_time_margin_s.toFixed(0)+' s'));
+    ('disconnect by '+(isMissing(p.point_of_disconnect_m)?'not evaluated':p.point_of_disconnect_m.toFixed(0)+' m')+
+     ' &middot; EDS lead '+(isMissing(p.lead_time_margin_s)?'not evaluated':p.lead_time_margin_s.toFixed(0)+' s'));
 }
 function step(d){ idx=(idx+d+TRACK.length)%TRACK.length; render(); }
 document.getElementById('scrub').max=TRACK.length-1;

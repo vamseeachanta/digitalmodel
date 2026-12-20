@@ -23,7 +23,7 @@
   .panel h2{font-size:13px;color:var(--navy);padding:4px 8px 8px}
   #verdict{font-size:13.5px;padding:10px 14px}
   #verdict .v{font-size:16px;font-weight:800}
-  #verdict .ACCEPT{color:#1f9d57}.RESTRICTED{color:#b7791f}.REPAIR{color:#c0392b}
+  #verdict .ACCEPT{color:#1f9d57}.RESTRICTED{color:#b7791f}.REPAIR{color:#c0392b}.NOT_EVALUATED{color:#5b6b86}
   #verdict table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
   #verdict td{padding:3px 6px;border-bottom:1px solid var(--line)}
   .note{color:var(--muted);font-size:12px;margin-top:14px;max-width:960px}
@@ -126,27 +126,35 @@ function draw(){
 }
 
 function verdict(){
+  // PRO-122: a duration without a computed placement reads NOT EVALUATED (it no longer
+  // borrows the 1 yr placement); missing values read "not evaluated"; wall to 3 decimals.
   const jid=$("joint").value, d=$("wdep").value, T=$("dur").value;
-  const key=`${jid}|${d}|${T==="0" ? "1" : T}`;
-  const pl = DATA.placements[key] || DATA.placements[`${jid}|${d}|3`];
+  const pl = DATA.placements[`${jid}|${d}|${T}`];
   const j = DATA.joints[jid];
+  const NE = "not evaluated", has = v => v!==null && v!==undefined && v!=="";
+  const num = v => typeof v==="number" && Number.isFinite(v);
+  const wall = num(j.wt_min_mm) ? j.wt_min_mm.toFixed(3) + " mm" : NE;
+  const computed = Object.keys(DATA.placements).filter(k=>k.startsWith(`${jid}|${d}|`))
+    .map(k=>k.split("|")[2]).join(", ");
+  const v = pl && has(pl.verdict) ? pl.verdict : "NOT EVALUATED";
+  const why = !pl ? `no string placement is computed for a ${T} yr campaign (computed: ${computed} yr)`
+    : pl.reason || "eligible zones: " + ((pl.zones||[]).join(", ") || "none");
   $("verdict").innerHTML = `
-    <div><span class="v ${pl.verdict}">${pl.verdict}</span>
-      &nbsp;<span style="color:#5b6b86">${pl.reason || "eligible zones: " +
-        (pl.zones.join(", ") || "—")}</span></div>
+    <div><span class="v ${v.replace(" ","_")}">${v}</span>
+      &nbsp;<span style="color:#5b6b86">${why}</span></div>
     <table>
-      <tr><td>joint</td><td><b>${pl.joint}</b> (${j.scan}, measured min wall
-        ${j.wt_min_mm} mm)</td></tr>
-      <tr><td>governing remaining life</td><td>${pl.min_life_years} yr</td></tr>
-      <tr><td>collapse-qualified depth</td><td>${pl.acceptable_depth_ft.toLocaleString()} ft
+      <tr><td>joint</td><td><b>${j.label}</b> (${j.scan}, measured min wall
+        ${wall})</td></tr>
+      <tr><td>governing remaining life</td><td>${pl && num(pl.min_life_years) ? pl.min_life_years + " yr" : NE}</td></tr>
+      <tr><td>collapse-qualified depth</td><td>${pl && num(pl.acceptable_depth_ft) ? pl.acceptable_depth_ft.toLocaleString() + " ft" : NE}
         (evacuated basis)</td></tr>
-      <tr><td>eligible string zones</td><td>${pl.zones.join(", ") || "none"}</td></tr>
+      <tr><td>eligible string zones</td><td>${pl ? ((pl.zones||[]).join(", ") || "none") : NE}</td></tr>
     </table>`;
   const dc = DATA.depth_curve;
   Plotly.newPlot("depthchart", [
     {x:dc.wt_min_mm, y:dc.depth_ft, mode:"lines", name:"qualified depth",
      line:{color:"#0B3D91",width:2.5}},
-    {x:[j.wt_min_mm], y:[pl.acceptable_depth_ft], mode:"markers", name:jid,
+    {x:[j.wt_min_mm], y:[pl ? pl.acceptable_depth_ft : null], mode:"markers", name:jid,
      marker:{size:11,color:"#c0392b",symbol:"diamond"}},
   ], {
     margin:{l:60,r:10,t:8,b:42}, paper_bgcolor:"#fff", plot_bgcolor:"#fff",

@@ -71,7 +71,9 @@ def test_router_writes_timeseries_and_provenance_report(tmp_path):
     routed = router(cfg)
 
     summary = routed["response_spectrum"]["summary"]
-    assert routed["screening_status"] == "pass"
+    # PRO-122: preprocessing applies no acceptance criterion, so it is never a pass.
+    assert routed["screening_status"] == "not_evaluated"
+    assert routed["response_spectrum"]["screening_status"] == "not_evaluated"
     assert summary["npts"] == 3
     assert summary["pga_m_s2"] == pytest.approx(1.0)
 
@@ -122,6 +124,7 @@ default:
     cfg = engine(inputfile=str(input_path))
 
     assert cfg["basename"] == "response_spectrum"
+    assert cfg["screening_status"] == "not_evaluated"
     assert cfg["response_spectrum"]["summary"]["pga_m_s2"] == pytest.approx(1.0)
     assert (tmp_path / "results" / "input_timeseries.csv").exists()
     assert (tmp_path / "results" / "input_report.html").exists()
