@@ -629,6 +629,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         od, strength, transition = self._api_rp_1111_burst_terms(
             pipe_flag, specification_code, load_condition_index
         )
+        if thickness <= 0.0:
+            return 0.0  # wall fully consumed (corrosion allowance = design wall)
         if od / thickness <= transition:
             return 0.45 * strength * math.log(od / (od - 2 * thickness))
         return 0.90 * strength * (thickness / (od - thickness))

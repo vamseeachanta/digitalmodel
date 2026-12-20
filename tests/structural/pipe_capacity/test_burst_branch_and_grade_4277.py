@@ -38,6 +38,11 @@ def test_burst_branch_uses_the_assessed_wall():
     assert thick == pytest.approx(2359.902, abs=5e-4)  # the former value
 
 
+def test_fully_consumed_wall_has_zero_burst_capacity():
+    # Corrosion allowance equal to the design wall leaves t = 0: ln(D/D) = 0.
+    assert _pc(0.5, 30.0).evaluate_burst_pressure_API_RP_1111("Outer_Pipe", SPEC, 0, 0.0) == 0.0
+
+
 def test_minimum_wall_round_trips_through_the_pressure_function():
     for p_i in (3000.0, 6000.0, 9000.0, 15000.0):
         pc = _pc(0.5, 30.0, p_internal=p_i, p_external=0.0)
