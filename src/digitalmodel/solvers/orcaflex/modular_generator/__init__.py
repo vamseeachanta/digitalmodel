@@ -46,7 +46,6 @@ from .post_validator import (
 )
 from .routers.fowt_router import FowtRouter
 from .routers.mooring_router import MooringRouter
-from .routers.vessel_router import VesselRouter
 from .schema.generic import GenericModel
 
 logger = logging.getLogger(__name__)
@@ -192,10 +191,6 @@ class ModularModelGenerator:
                 self.spec.mooring, stage_count=len(stages)
             )
             router_outputs.append(mooring_result)
-
-        # Route vessel from equipment (if standalone vessel model)
-        # VesselRouter is available for from_hull_catalog() calls
-        # but automatic routing requires explicit vessel spec
 
         if not router_outputs:
             return
