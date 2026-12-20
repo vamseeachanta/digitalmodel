@@ -1,0 +1,78 @@
+"""Worked examples of docs/registry/implementation-map-families.md, run on the current code (#5416)."""
+
+from pathlib import Path
+import yaml
+
+DOCUMENT = "docs/registry/implementation-map-families.md"
+
+
+def cases():
+    doc = yaml.safe_load(Path("docs/registry/implementation-map.yaml").read_text())
+    fam = {f["id"]: f for f in doc["families"]}
+    sc = fam["scour"]
+    calc = sorted(
+        e["symbol"] for e in sc["implementations"] if e["relation"] == "independent"
+    )
+    dele = sorted(
+        e["symbol"] for e in sc["implementations"] if e["relation"] == "delegate"
+    )
+    out = [
+        {
+            "label": "scour calculations",
+            "stated": [
+                "critical_sediment_motion",
+                "monopile_scour_depth",
+                "monopile_scour_depth_hec18",
+                "pipeline_scour_depth",
+                "rock_armour_thickness",
+            ],
+            "computed": calc,
+            "tolerance": 0,
+        },
+        {
+            "label": "scour delegates",
+            "stated": ["ScourWorkflow.router"],
+            "computed": dele,
+            "tolerance": 0,
+        },
+    ]
+    stated = {
+        "second-order-slow-drift-response": 5,
+        "extreme-statistics": 14,
+        "design-waves": 5,
+        "sloshing": 8,
+        "geotechnics": 22,
+        "scour": 6,
+    }
+    for k, n in stated.items():
+        out.append(
+            {
+                "label": f"members {k}",
+                "stated": n,
+                "computed": len(fam[k]["implementations"]) if k in fam else None,
+                "tolerance": 0,
+            }
+        )
+    out.append(
+        {
+            "label": "total members six families",
+            "stated": 60,
+            "computed": sum(len(fam[k]["implementations"]) for k in stated if k in fam),
+            "tolerance": 0,
+        }
+    )
+    rej = sum(
+        1
+        for r in doc["rejected_candidates"]
+        for f in (r.get("families") or [])
+        if f in stated
+    )
+    out.append(
+        {
+            "label": "rejected candidates (other matching names)",
+            "stated": 30,
+            "computed": rej,
+            "tolerance": 0,
+        }
+    )
+    return out
