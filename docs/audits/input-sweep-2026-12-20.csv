@@ -2563,393 +2563,393 @@ digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[0],negative,[0][0
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[1],negative,[0][0]=2.0,[0][0]=-1.0,changed number,open
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[2],negative,[0][2]=-6.0,[0][2]=2.0,changed number,open
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[3],negative,[0][3]=-8.0,[0][3]=4.0,changed number,open
-digitalmodel.solvers.benchmark.cases,resolve_variants,cores,negative,[0]=-8.0,[0]=1.0,changed number,open
-digitalmodel.solvers.ghs._windows_job,checked,value,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.ghs.comparison,tolerance,expected,negative,0.005,0.005,unchanged,open
-digitalmodel.solvers.ghs.comparison,tolerance,key,NaN,0.005,0.005,unchanged,open
-digitalmodel.solvers.ghs.comparison,tolerance,key,negative,0.005,0.005,unchanged,open
-digitalmodel.solvers.ghs.qualification,public_summary,private.pid,negative,schema_version=1.0,schema_version=1.0,unchanged,open
-digitalmodel.solvers.ghs.qualification,public_summary,private.scenarios[0].pid,negative,schema_version=1.0,schema_version=1.0,unchanged,open
-digitalmodel.solvers.ghs.runner,inspect_synthetic_events,events[0].returncode,negative,schema_version=1.0,schema_version=1.0,unchanged,open
-digitalmodel.solvers.mystran.convergence,richardson_extrapolation,coarse,negative,2.6666666666666665,2.0,changed number,open
-digitalmodel.solvers.mystran.convergence,richardson_extrapolation,fine,negative,-2.6666666666666665,2.0,changed number,open
-digitalmodel.solvers.openfoam.case_coupling,mean_flow_rate,v_transfer,negative,-2.0,2.0,changed number,open
-digitalmodel.solvers.openfoam.case_coupling,peak_flow_rate,v_transfer,negative,-3.141592653589793,3.141592653589793,changed number,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,amp,NaN,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,amp,negative,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,gate,NaN,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,gate,negative,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,label,negative,label=-1.0,label=1.0,changed number,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,path,NaN,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,path,negative,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,start,NaN,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.convergence_audit,audit_one,start,negative,label=1.0,label=1.0,unchanged,open
-digitalmodel.solvers.openfoam.cooling_geometry,rack_row,first,NaN,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,open
-digitalmodel.solvers.openfoam.cooling_geometry,rack_row,first,negative,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,open
-digitalmodel.solvers.openfoam.cooling_geometry,straight_fin_cold_plate,cover_height,NaN,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,open
-digitalmodel.solvers.openfoam.cooling_geometry,straight_fin_cold_plate,cover_height,negative,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,conduit.invert_elevation,NaN,0.06508819247759151,0.06508819247759151,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,conduit.invert_elevation,negative,0.06508819247759151,0.06508819247759151,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,head,negative,-0.06508819247759151,0.06508819247759151,changed number,open
-digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,dest.floor_elevation,negative,1.0,0.0,changed number,open
-digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,dest.height,NaN,0.0,0.0,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,source.floor_elevation,negative,-1.0,0.0,changed number,open
-digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,source.height,NaN,0.0,0.0,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.invert_elevation,NaN,0.304332648776156,0.304332648776156,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.invert_elevation,negative,0.304332648776156,0.304332648776156,unchanged,open
-digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.loss_coefficient,NaN,0.304332648776156,0.304332648776156,unchanged,open
-digitalmodel.solvers.openfoam.hull_free_surface,free_surface_target_cell_size,refinement_stages,negative,0.0001251380063842916,0.5125652741500584,changed number,open
-digitalmodel.solvers.openfoam.hull_placement,offset_interp,inner,negative,0.9,1.0,changed number,open
-digitalmodel.solvers.openfoam.hull_placement,offset_interp,outer,negative,-0.9,1.0,changed number,open
-digitalmodel.solvers.openfoam.hull_placement,offset_interp,ref,negative,1.0,1.0,unchanged,open
-digitalmodel.solvers.openfoam.hull_placement,offset_interp,t,negative,1.0,1.0,unchanged,open
-digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][0],negative,[0][0][0]=-1.0,[0][0][0]=-2.0,changed number,open
-digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][1],negative,[0][0][1]=-1.0,[0][0][1]=-2.0,changed number,open
-digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][2],negative,[0][0][0]=-2.0,[0][0][0]=-2.0,unchanged,open
-digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][1][1],negative,[0][1][1]=-1.0,[0][1][1]=0.0,changed number,open
-digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,length_scale_factor,NaN,k=0.06000000000000001,k=0.06000000000000001,unchanged,open
-digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,length_scale_factor,negative,k=0.06000000000000001,k=0.06000000000000001,unchanged,open
-digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,lpp,NaN,k=0.06000000000000001,k=0.06000000000000001,unchanged,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,fill_height,negative,[1][2]=-0.3,[1][2]=0.3,changed number,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[0],negative,[0][0]=-0.5,[0][0]=-1.0,changed number,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[1],negative,[1][1]=0.94,[1][1]=1.06,changed number,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[2],NaN,[0][0]=-1.0,[0][0]=-1.0,unchanged,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[2],negative,[0][0]=-1.0,[0][0]=-1.0,unchanged,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[0],negative,[0][0]=-3.0,[0][0]=-1.0,changed number,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[1],negative,[0][0]=-1.06,[0][0]=-1.0,changed number,open
-digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[2],negative,[0][0]=-1.5,[0][0]=-1.0,changed number,open
-digitalmodel.solvers.openfoam.region_refinement,refinement_for_extent,extent_m[1],NaN,level_required=0.0,level_required=2.0,zero,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[0],NaN,cases[0].period_ratio=0.85,cases[0].period_ratio=0.7,changed number,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[1],NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[2],NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[3],NaN,cases[5].period_ratio=1.075,cases[5].period_ratio=1.15,changed number,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_band,NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_band,negative,length=20.0,length=20.0,unchanged,open
-digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_center,NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,sample_rate,negative,[0][1]=-0.25,[0][1]=0.25,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[0],negative,[1][0]=0.125,[1][0]=0.025000000000000022,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[1],negative,[1][0]=0.22499999999999998,[1][0]=0.025000000000000022,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[2],negative,[1][0]=0.37499999999999994,[1][0]=0.025000000000000022,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[3],negative,[1][0]=0.525,[1][0]=0.025000000000000022,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[0],negative,[1][0]=0.1666666666666667,[1][0]=0.06000000000000002,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[1],negative,[1][1]=0.9908333333333336,[1][1]=0.12416666666666672,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[2],negative,[1][0]=0.16666666666666666,[1][0]=0.06000000000000002,changed number,open
-digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[3],negative,[1][1]=1.3575000000000004,[1][1]=0.12416666666666672,changed number,open
-digitalmodel.solvers.openfoam.study_archive,resolve_quantity,result_summary.a.b,negative,-2.0,2.0,changed number,open
-digitalmodel.solvers.openfoam.time_history,validate_synchronized_time,time[0],negative,[0]=-0.2,[0]=0.2,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[2],negative,selected_angles[2]=0.0,selected_angles[2]=-2.0,zero,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[3],negative,selected_angles[1]=-1.0,selected_angles[1]=0.0,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[4],negative,selected_angles[2]=-1.0,selected_angles[2]=-2.0,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[0],negative,fit_interval[0]=-2.0,fit_interval[0]=-2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[1],negative,selected_cl[0]=-0.4,selected_cl[0]=0.4,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[2],negative,fit_interval[0]=-2.0,fit_interval[0]=-2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[3],negative,selected_cl[1]=-0.2,selected_cl[1]=0.2,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[4],negative,selected_cl[2]=-1.0,selected_cl[2]=0.0,changed number,open
-digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,fit_interval[0],negative,fit_interval[0]=-1.0,fit_interval[0]=-2.0,changed number,open
-digitalmodel.solvers.openfoam.validation.cylinder,shedding_frequency,strouhal,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.cylinder,shedding_frequency,velocity,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.cylinder,strouhal_number,shedding_frequency,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.dam_break,dimensionless_front,x,negative,-2.0,2.0,changed number,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[0],NaN,samples=2.0,samples=2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[0],negative,samples=2.0,samples=2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[1],NaN,samples=2.0,samples=2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[1],negative,samples=2.0,samples=2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_from_coefficients,cv_double_body,negative,[0]=-1.0,[0]=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,cv_double_body,negative,one_plus_k=-1.0,one_plus_k=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,form_factor_band[0],negative,band[0]=-1.05,band[0]=1.05,changed number,open
-digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,form_factor_band[1],negative,band[1]=-1.45,band[1]=1.45,changed number,open
-digitalmodel.solvers.openfoam.validation.floating_body,heave_stiffness,rho,negative,-587.54052,587.54052,changed number,open
-digitalmodel.solvers.openfoam.validation.kcs_step1,three_grid_gci,maximum_asymptotic_deviation,NaN,h[0]=1.0,h[0]=1.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.kcs_step1,three_grid_gci,minimum_order,negative,h[0]=1.0,h[0]=1.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,diameter,negative,ka=-0.9548545192318503,ka=0.9548545192318503,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,g,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,rho,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,wave_height,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,Cm,negative,-20.548847040632758,20.548847040632758,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,diameter,negative,20.548847040632758,20.548847040632758,unchanged,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,g,negative,-20.548847040632758,20.548847040632758,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,rho,negative,-20.548847040632758,20.548847040632758,changed number,open
-digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,wave_height,negative,-20.548847040632758,20.548847040632758,changed number,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,coordinates[0],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,step_location,negative,x=22.0,x=2.0,changed number,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[0],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[1],negative,crossing_coordinate=12.6,crossing_coordinate=12.0,changed number,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[2],negative,crossing_coordinate=15.75,crossing_coordinate=12.0,changed number,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[3],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[4],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[5],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,averaging_window_adequacy,window_iterations,negative,window_iterations=-4000.0,window_iterations=4000.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[0],NaN,turning_points=2.0,turning_points=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[0],negative,u_i=1.05,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[1],NaN,turning_points=2.0,turning_points=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[1],negative,u_i=1.1,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[2],NaN,turning_points=1.0,turning_points=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[2],negative,u_i=1.05,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[3],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[3],negative,u_i=1.0,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[4],NaN,turning_points=1.0,turning_points=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[4],negative,u_i=1.05,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[5],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[5],negative,u_i=1.1,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[6],NaN,turning_points=2.0,turning_points=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[6],negative,u_i=1.05,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],negative,u_i=1.0,u_i=0.10000000000000003,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cf,negative,checks[3].value=2.0,checks[3].value=0.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,NaN,implausible_count=4.0,implausible_count=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,negative,checks[1].value=-1.0,checks[1].value=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,ct,negative,checks[0].value=3.0,checks[0].value=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,NaN,implausible_count=4.0,implausible_count=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,negative,checks[2].value=-1.0,checks[2].value=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[0],negative,checks[4].band[0]=-1.05,checks[4].band[0]=1.05,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[1],negative,checks[4].band[1]=-1.45,checks[4].band[1]=1.45,changed number,open
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,froude,negative,checks[5].froude=-1.0,checks[5].froude=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,froude_number,velocity,negative,-0.2599486838329898,0.2599486838329898,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.averaging_window,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.averaging_window,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.beam,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.beam,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.density,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.density,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.draft,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.draft,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.end_time,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.end_time,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.loa,negative,translate[0]=-3.7059142401500167,translate[0]=3.7059142401500167,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.lpp,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.lpp,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.mesh_scale,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.mesh_scale,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.ranks,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.ranks,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.reynolds,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.reynolds,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.velocity,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.velocity,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.wetted_surface,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.wetted_surface,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.write_interval,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.write_interval,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,kinematic_viscosity_for_reynolds,length,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,kinematic_viscosity_for_reynolds,velocity,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,resistance_coefficient,force,negative,-0.00371107252215261,0.00371107252215261,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,resistance_coefficient,velocity,negative,0.00371107252215261,0.00371107252215261,unchanged,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,ct_coarse,negative,ct_coarse=-0.0034888,ct_coarse=0.0034888,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,ct_fine,negative,ct_fine=-0.00356,ct_fine=0.00356,changed number,open
-digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,refinement_ratio,negative,ct_fine=0.00356,ct_fine=0.00356,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[0],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[0],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[1],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[1],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[2],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[2],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,min_frequency,negative,raw_frequency=0.0,raw_frequency=0.3333333333333333,zero,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,times[0],negative,raw_frequency=0.16666666666666666,raw_frequency=0.3333333333333333,changed number,open
-digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,times[1],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.breadth,negative,interfaceHeight1[0]=-0.15,interfaceHeight1[0]=0.15,changed number,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.cpb,negative,interfaceHeight1[0]=-0.15,interfaceHeight1[0]=0.15,changed number,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.delta_t,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.delta_t,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.end_time,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.end_time,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.fill,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.fill,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.height,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.height,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.length,negative,interfaceHeight1[2]=-0.45,interfaceHeight1[2]=0.45,changed number,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.max_co,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.max_co,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.roll_deg,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.roll_deg,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[0],negative,[1][0]=-0.5,[1][0]=0.5,changed number,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[1],negative,[0][0]=3.0,[0][0]=3.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[2],negative,[1][1]=-0.0625,[1][1]=0.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[3],negative,[1][2]=-1.0,[1][2]=1.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[0],negative,[0][0]=-3.0,[0][0]=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[1],negative,[0][0]=3.0,[0][0]=3.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[2],negative,[0][1]=-3.0,[0][1]=3.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[3],negative,[0][2]=-2.0,[0][2]=2.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_beam,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_beam,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_density,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_density,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_x,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_x,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_margin_x,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_margin_x,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nx,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nx,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nz,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nz,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z0,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z0,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z1,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z1,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.end_time,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.end_time,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[0],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[0],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[1],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[1],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[2],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[2],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[3],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[3],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[4],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[4],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[5],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[5],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[6],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[6],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[7],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[7],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.initial_heave_offset,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.initial_heave_offset,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nx,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nx,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nz,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nz,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.slab_thickness,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.slab_thickness,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[0],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[0],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[1],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[1],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_length,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_length,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.wave_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.wave_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.write_interval,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.write_interval,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,decay.omega_n,negative,omega_n_cfd=-7.45,omega_n_cfd=7.45,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,decay.zeta,negative,zeta_cfd=-0.126,zeta_cfd=0.126,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,forced_rao_near_resonance,negative,forced_rao_near_resonance=-0.744,forced_rao_near_resonance=0.744,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,build_decay_config,end_time,negative,end_time=-8.0,end_time=8.0,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,build_decay_config,offset,negative,initial_heave_offset=-0.03,initial_heave_offset=0.03,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,predict_peak_rao,zeta_total,negative,0.9782904550330173,0.9782904550330173,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,build_sweep_config,cells_per_wavelength,negative,wave_height=0.05,wave_height=0.05,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].period_s,NaN,points[0].rao_cfd=1.4,points[0].rao_cfd=1.8,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].period_s,negative,points[0].period_s=-1.0,points[0].period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].rao_cfd,NaN,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].rao_cfd,negative,points[1].rao_cfd=-1.4,points[1].rao_cfd=1.4,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].period_s,NaN,points[0].period_s=1.0,points[0].period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].period_s,negative,cfd_peak.period_s=-0.9,cfd_peak.period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].rao_cfd,NaN,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].rao_cfd,negative,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,body_x,NaN,[0]=2.0,[0]=2.0,unchanged,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,body_x,negative,[1]=18.0,[1]=8.4078,changed number,open
-digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,n_gauges,negative,[1]=18.0,[1]=8.4078,changed number,open
-digitalmodel.solvers.openfoam.warm_start.decision,decide,checkpoint,negative,ev=0.0,ev=200.0,zero,open
-digitalmodel.solvers.openfoam.warm_start.decision,decide,margin_fraction,negative,margin=-500.0,margin=500.0,changed number,open
-digitalmodel.solvers.openfoam.warm_start.decision,decide,n_cold,negative,ev=0.0,ev=200.0,zero,open
-digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.EA_kN,negative,EA=-612000.0,EA=612000.0,changed number,open
-digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.ID_m,negative,ID=-1.0,ID=0.0,changed number,open
-digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.MassPerUnitLength_kg_m,negative,MassPerUnitLength=-0.00014099999999999998,MassPerUnitLength=0.00014099999999999998,changed number,open
-digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.OD_m,negative,OD=-0.084,OD=0.084,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.x,negative,A.x=-1.0,A.x=1.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.y,NaN,A.x=1.0,A.x=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.y,negative,A.x=1.0,A.x=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_include,include.A.y,negative,A.y=-3.0,A.y=3.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_include,include.A.z,negative,A.z=-4.0,A.z=4.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.a,negative,General.a=-1.0,General.a=1.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.b,NaN,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.b,negative,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.Lines[0].x,NaN,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.Lines[0].x,negative,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.n,NaN,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.n,negative,General.a=1.0,General.a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.General.b,negative,General.b=-3.0,General.b=3.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.Lines[0].y,negative,Lines[0].y=-2.0,Lines[0].y=2.0,changed number,open
-digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.n,negative,n=-2.0,n=2.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,heading,negative,[0][1]=0.017754288451704826,[0][1]=-0.017145208250796143,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,heel,negative,[0][1]=-0.017754288451704826,[0][1]=-0.017145208250796143,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,trim,negative,[0][1]=-0.017754288451704826,[0][1]=-0.017145208250796143,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[0],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[1],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[2],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[3],negative,[1]=0.0,[1]=10.0,zero,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,roller_arcs[0],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,material_node_indices,node_stations[0],negative,[0]=4.0,[0]=4.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,lift_off,NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,lift_off,negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[0],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[0],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[1],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[1],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[2],NaN,[0]=4.0,[0]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[2],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[3],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[4],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[5],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[5],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[0],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[0],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[1],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[1],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[2],NaN,[0]=4.0,[0]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[2],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[3],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[4],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[5],NaN,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[5],negative,[0]=3.0,[0]=3.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,calculate_percentage_difference,actual,negative,-210.0,10.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,calculate_percentage_difference,expected,negative,210.0,10.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Direction,NaN,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Direction,negative,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Speed,NaN,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Speed,negative,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveHs,negative,-2.5,2.5,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveTp,NaN,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveTp,negative,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,NaN,2.5,2.5,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,negative,2.5,2.5,unchanged,open
+digitalmodel.solvers.benchmark.cases,resolve_variants,cores,negative,[0]=-8.0,[0]=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.ghs._windows_job,checked,value,negative,-1.0,1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.ghs.comparison,tolerance,expected,negative,0.005,0.005,unchanged,harmless - comparison tolerance helper; signed expected values are valid
+digitalmodel.solvers.ghs.comparison,tolerance,key,NaN,0.005,0.005,unchanged,harmless - comparison tolerance helper; signed expected values are valid
+digitalmodel.solvers.ghs.comparison,tolerance,key,negative,0.005,0.005,unchanged,harmless - comparison tolerance helper; signed expected values are valid
+digitalmodel.solvers.ghs.qualification,public_summary,private.pid,negative,schema_version=1.0,schema_version=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.ghs.qualification,public_summary,private.scenarios[0].pid,negative,schema_version=1.0,schema_version=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.ghs.runner,inspect_synthetic_events,events[0].returncode,negative,schema_version=1.0,schema_version=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.mystran.convergence,richardson_extrapolation,coarse,negative,2.6666666666666665,2.0,changed number,harmless - the extrapolated quantities are signed
+digitalmodel.solvers.mystran.convergence,richardson_extrapolation,fine,negative,-2.6666666666666665,2.0,changed number,harmless - the extrapolated quantities are signed
+digitalmodel.solvers.openfoam.case_coupling,mean_flow_rate,v_transfer,negative,-2.0,2.0,changed number,harmless - transferred volume is signed (direction of transfer)
+digitalmodel.solvers.openfoam.case_coupling,peak_flow_rate,v_transfer,negative,-3.141592653589793,3.141592653589793,changed number,harmless - transferred volume is signed (direction of transfer)
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,amp,NaN,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,amp,negative,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,gate,NaN,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,gate,negative,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,label,negative,label=-1.0,label=1.0,changed number,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,path,NaN,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,path,negative,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,start,NaN,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.convergence_audit,audit_one,start,negative,label=1.0,label=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.cooling_geometry,rack_row,first,NaN,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.cooling_geometry,rack_row,first,negative,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.cooling_geometry,straight_fin_cold_plate,cover_height,NaN,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.cooling_geometry,straight_fin_cold_plate,cover_height,negative,layers[0][1][0].lo[0]=0.0,layers[0][1][0].lo[0]=0.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,conduit.invert_elevation,NaN,0.06508819247759151,0.06508819247759151,unchanged,harmless - head is signed (flow direction); the invert elevation is not used by this function
+digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,conduit.invert_elevation,negative,0.06508819247759151,0.06508819247759151,unchanged,harmless - head is signed (flow direction); the invert elevation is not used by this function
+digitalmodel.solvers.openfoam.gravity_conduit,conduit_flow_rate,head,negative,-0.06508819247759151,0.06508819247759151,changed number,harmless - head is signed (flow direction); the invert elevation is not used by this function
+digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,dest.floor_elevation,negative,1.0,0.0,changed number,harmless - the head is signed by definition
+digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,dest.height,NaN,0.0,0.0,unchanged,harmless - the head is signed by definition
+digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,source.floor_elevation,negative,-1.0,0.0,changed number,harmless - the head is signed by definition
+digitalmodel.solvers.openfoam.gravity_conduit,signed_hydrostatic_head,source.height,NaN,0.0,0.0,unchanged,harmless - the head is signed by definition
+digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.invert_elevation,NaN,0.304332648776156,0.304332648776156,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.invert_elevation,negative,0.304332648776156,0.304332648776156,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.gravity_conduit,utube_natural_frequency,conduit.loss_coefficient,NaN,0.304332648776156,0.304332648776156,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.hull_free_surface,free_surface_target_cell_size,refinement_stages,negative,0.0001251380063842916,0.5125652741500584,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.hull_placement,offset_interp,inner,negative,0.9,1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_placement,offset_interp,outer,negative,-0.9,1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_placement,offset_interp,ref,negative,1.0,1.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_placement,offset_interp,t,negative,1.0,1.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][0],negative,[0][0][0]=-1.0,[0][0][0]=-2.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][1],negative,[0][0][1]=-1.0,[0][0][1]=-2.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][0][2],negative,[0][0][0]=-2.0,[0][0][0]=-2.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_refinement_edges,place_refinement_z_edges,boxes[0][1][1],negative,[0][1][1]=-1.0,[0][1][1]=0.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,length_scale_factor,NaN,k=0.06000000000000001,k=0.06000000000000001,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,length_scale_factor,negative,k=0.06000000000000001,k=0.06000000000000001,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.hull_turbulence,derive_inlet_turbulence,lpp,NaN,k=0.06000000000000001,k=0.06000000000000001,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,fill_height,negative,[1][2]=-0.3,[1][2]=0.3,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[0],negative,[0][0]=-0.5,[0][0]=-1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[1],negative,[1][1]=0.94,[1][1]=1.06,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[2],NaN,[0][0]=-1.0,[0][0]=-1.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,max_coords[2],negative,[0][0]=-1.0,[0][0]=-1.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[0],negative,[0][0]=-3.0,[0][0]=-1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[1],negative,[0][0]=-1.06,[0][0]=-1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.partial_fill,partial_fill_box,min_coords[2],negative,[0][0]=-1.5,[0][0]=-1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.openfoam.region_refinement,refinement_for_extent,extent_m[1],NaN,level_required=0.0,level_required=2.0,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[0],NaN,cases[0].period_ratio=0.85,cases[0].period_ratio=0.7,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[1],NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[2],NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.base_period_ratios[3],NaN,cases[5].period_ratio=1.075,cases[5].period_ratio=1.15,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_band,NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_band,negative,length=20.0,length=20.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.sloshing_sweep,generate_sweep,config.resonance_center,NaN,cases[8].conduit_capacity=0.0,cases[8].conduit_capacity=0.05,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,sample_rate,negative,[0][1]=-0.25,[0][1]=0.25,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[0],negative,[1][0]=0.125,[1][0]=0.025000000000000022,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[1],negative,[1][0]=0.22499999999999998,[1][0]=0.025000000000000022,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[2],negative,[1][0]=0.37499999999999994,[1][0]=0.025000000000000022,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_fft_spectrum,signal[3],negative,[1][0]=0.525,[1][0]=0.025000000000000022,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[0],negative,[1][0]=0.1666666666666667,[1][0]=0.06000000000000002,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[1],negative,[1][1]=0.9908333333333336,[1][1]=0.12416666666666672,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[2],negative,[1][0]=0.16666666666666666,[1][0]=0.06000000000000002,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.spectral_analysis,compute_welch_spectrum,signal[3],negative,[1][1]=1.3575000000000004,[1][1]=0.12416666666666672,changed number,harmless - signal samples are signed
+digitalmodel.solvers.openfoam.study_archive,resolve_quantity,result_summary.a.b,negative,-2.0,2.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.openfoam.time_history,validate_synchronized_time,time[0],negative,[0]=-0.2,[0]=0.2,changed number,harmless - time values are signed from an arbitrary origin
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[2],negative,selected_angles[2]=0.0,selected_angles[2]=-2.0,zero,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[3],negative,selected_angles[1]=-1.0,selected_angles[1]=0.0,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,angles[4],negative,selected_angles[2]=-1.0,selected_angles[2]=-2.0,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[0],negative,fit_interval[0]=-2.0,fit_interval[0]=-2.0,unchanged,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[1],negative,selected_cl[0]=-0.4,selected_cl[0]=0.4,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[2],negative,fit_interval[0]=-2.0,fit_interval[0]=-2.0,unchanged,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[3],negative,selected_cl[1]=-0.2,selected_cl[1]=0.2,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,cl[4],negative,selected_cl[2]=-1.0,selected_cl[2]=0.0,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.airfoil_polar,reduce_airfoil_polar,fit_interval[0],negative,fit_interval[0]=-1.0,fit_interval[0]=-2.0,changed number,harmless - angles of attack and lift coefficients are signed
+digitalmodel.solvers.openfoam.validation.cylinder,shedding_frequency,strouhal,negative,-1.0,1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.cylinder,shedding_frequency,velocity,negative,-1.0,1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.cylinder,strouhal_number,shedding_frequency,negative,-1.0,1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.dam_break,dimensionless_front,x,negative,-2.0,2.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[0],NaN,samples=2.0,samples=2.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[0],negative,samples=2.0,samples=2.0,unchanged,harmless - force history samples are signed
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[1],NaN,samples=2.0,samples=2.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,force_stability,series[1],negative,samples=2.0,samples=2.0,unchanged,harmless - force history samples are signed
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_from_coefficients,cv_double_body,negative,[0]=-1.0,[0]=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,cv_double_body,negative,one_plus_k=-1.0,one_plus_k=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,form_factor_band[0],negative,band[0]=-1.05,band[0]=1.05,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.double_body_form_factor,form_factor_verdict,form_factor_band[1],negative,band[1]=-1.45,band[1]=1.45,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.floating_body,heave_stiffness,rho,negative,-587.54052,587.54052,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.kcs_step1,three_grid_gci,maximum_asymptotic_deviation,NaN,h[0]=1.0,h[0]=1.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.kcs_step1,three_grid_gci,minimum_order,negative,h[0]=1.0,h[0]=1.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,diameter,negative,ka=-0.9548545192318503,ka=0.9548545192318503,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,g,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,rho,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,maccamy_fuchs_force,wave_height,negative,F_amplitude=-14.73892207898429,F_amplitude=14.73892207898429,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,Cm,negative,-20.548847040632758,20.548847040632758,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,diameter,negative,20.548847040632758,20.548847040632758,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,g,negative,-20.548847040632758,20.548847040632758,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,rho,negative,-20.548847040632758,20.548847040632758,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.maccamy_fuchs,morison_inertia_force,wave_height,negative,-20.548847040632758,20.548847040632758,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,coordinates[0],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,step_location,negative,x=22.0,x=2.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[0],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[1],negative,crossing_coordinate=12.6,crossing_coordinate=12.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[2],negative,crossing_coordinate=15.75,crossing_coordinate=12.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[3],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[4],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.reattachment,extract_reattachment,wall_shear[5],negative,crossing_coordinate=12.0,crossing_coordinate=12.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,averaging_window_adequacy,window_iterations,negative,window_iterations=-4000.0,window_iterations=4000.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[0],NaN,turning_points=2.0,turning_points=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[0],negative,u_i=1.05,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[1],NaN,turning_points=2.0,turning_points=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[1],negative,u_i=1.1,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[2],NaN,turning_points=1.0,turning_points=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[2],negative,u_i=1.05,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[3],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[3],negative,u_i=1.0,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[4],NaN,turning_points=1.0,turning_points=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[4],negative,u_i=1.05,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[5],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[5],negative,u_i=1.1,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[6],NaN,turning_points=2.0,turning_points=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[6],negative,u_i=1.05,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],negative,u_i=1.0,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cf,negative,checks[3].value=2.0,checks[3].value=0.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,NaN,implausible_count=4.0,implausible_count=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,negative,checks[1].value=-1.0,checks[1].value=1.0,changed number,harmless - the pressure-resistance coefficient is signed
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,ct,negative,checks[0].value=3.0,checks[0].value=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,NaN,implausible_count=4.0,implausible_count=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,negative,checks[2].value=-1.0,checks[2].value=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[0],negative,checks[4].band[0]=-1.05,checks[4].band[0]=1.05,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[1],negative,checks[4].band[1]=-1.45,checks[4].band[1]=1.45,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,froude,negative,checks[5].froude=-1.0,checks[5].froude=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,froude_number,velocity,negative,-0.2599486838329898,0.2599486838329898,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.averaging_window,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.averaging_window,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.beam,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.beam,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.density,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.density,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.draft,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.draft,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.end_time,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.end_time,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.loa,negative,translate[0]=-3.7059142401500167,translate[0]=3.7059142401500167,changed number,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.lpp,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.lpp,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.mesh_scale,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.mesh_scale,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.ranks,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.ranks,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.reynolds,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.reynolds,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.velocity,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.velocity,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.wetted_surface,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.wetted_surface,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.write_interval,NaN,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,hull_placement,config.write_interval,negative,translate[0]=3.7059142401500167,translate[0]=3.7059142401500167,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.ship_resistance,kinematic_viscosity_for_reynolds,length,negative,-1.0,1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,kinematic_viscosity_for_reynolds,velocity,negative,-1.0,1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,resistance_coefficient,force,negative,-0.00371107252215261,0.00371107252215261,changed number,harmless - force is signed and velocity enters squared
+digitalmodel.solvers.openfoam.validation.ship_resistance,resistance_coefficient,velocity,negative,0.00371107252215261,0.00371107252215261,unchanged,harmless - force is signed and velocity enters squared
+digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,ct_coarse,negative,ct_coarse=-0.0034888,ct_coarse=0.0034888,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,ct_fine,negative,ct_fine=-0.00356,ct_fine=0.00356,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.ship_resistance,v3_mesh_consistency,refinement_ratio,negative,ct_fine=0.00356,ct_fine=0.00356,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[0],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[0],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,harmless - elevation and time samples are signed
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[1],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[1],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,harmless - elevation and time samples are signed
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[2],NaN,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,elevation[2],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,harmless - elevation and time samples are signed
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,min_frequency,negative,raw_frequency=0.0,raw_frequency=0.3333333333333333,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,times[0],negative,raw_frequency=0.16666666666666666,raw_frequency=0.3333333333333333,changed number,harmless - elevation and time samples are signed
+digitalmodel.solvers.openfoam.validation.sloshing_2d_analysis,measure_natural_frequency,times[1],negative,raw_frequency=0.3333333333333333,raw_frequency=0.3333333333333333,unchanged,harmless - elevation and time samples are signed
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.breadth,negative,interfaceHeight1[0]=-0.15,interfaceHeight1[0]=0.15,changed number,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.cpb,negative,interfaceHeight1[0]=-0.15,interfaceHeight1[0]=0.15,changed number,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.delta_t,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.delta_t,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.end_time,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.end_time,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.fill,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.fill,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.height,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.height,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.length,negative,interfaceHeight1[2]=-0.45,interfaceHeight1[2]=0.45,changed number,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.max_co,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.max_co,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.roll_deg,NaN,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.sloshing_3d,wall_probe_locations,config.roll_deg,negative,interfaceHeight1[0]=0.15,interfaceHeight1[0]=0.15,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[0],negative,[1][0]=-0.5,[1][0]=0.5,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[1],negative,[0][0]=3.0,[0][0]=3.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[2],negative,[1][1]=-0.0625,[1][1]=0.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,wall_shear[3],negative,[1][2]=-1.0,[1][2]=1.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[0],negative,[0][0]=-3.0,[0][0]=3.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[1],negative,[0][0]=3.0,[0][0]=3.0,unchanged,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[2],negative,[0][1]=-3.0,[0][1]=3.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wall_skin_friction,skin_friction_profile,x[3],negative,[0][2]=-2.0,[0][2]=2.0,changed number,harmless - wall shear and coordinates are signed
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_beam,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_beam,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_density,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_density,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_x,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.body_x,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_margin_x,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_margin_x,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nx,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nx,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nz,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_nz,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z0,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z0,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z1,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.comp_z1,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.end_time,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.end_time,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[0],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[0],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[1],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[1],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[2],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[2],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[3],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[3],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[4],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[4],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[5],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[5],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[6],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[6],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[7],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.gauges_x[7],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.initial_heave_offset,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.initial_heave_offset,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nx,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nx,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nz,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.nz,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.slab_thickness,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.slab_thickness,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[0],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[0],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[1],NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.steady_window[1],negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_length,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.tank_length,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.wave_height,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.wave_height,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.write_interval,NaN,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body,absorption_status,config.write_interval,negative,kh=0.4359442919069677,kh=0.4359442919069677,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,decay.omega_n,negative,omega_n_cfd=-7.45,omega_n_cfd=7.45,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,decay.zeta,negative,zeta_cfd=-0.126,zeta_cfd=0.126,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,attribution,forced_rao_near_resonance,negative,forced_rao_near_resonance=-0.744,forced_rao_near_resonance=0.744,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,build_decay_config,end_time,negative,end_time=-8.0,end_time=8.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,build_decay_config,offset,negative,initial_heave_offset=-0.03,initial_heave_offset=0.03,changed number,harmless - the initial heave offset is signed
+digitalmodel.solvers.openfoam.validation.wave_excited_body_decay,predict_peak_rao,zeta_total,negative,0.9782904550330173,0.9782904550330173,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,build_sweep_config,cells_per_wavelength,negative,wave_height=0.05,wave_height=0.05,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].period_s,NaN,points[0].rao_cfd=1.4,points[0].rao_cfd=1.8,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].period_s,negative,points[0].period_s=-1.0,points[0].period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].rao_cfd,NaN,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[0].rao_cfd,negative,points[1].rao_cfd=-1.4,points[1].rao_cfd=1.4,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].period_s,NaN,points[0].period_s=1.0,points[0].period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].period_s,negative,cfd_peak.period_s=-0.9,cfd_peak.period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].rao_cfd,NaN,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,summarize_sweep,points[1].rao_cfd,negative,cfd_peak.period_s=1.0,cfd_peak.period_s=0.9,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,body_x,NaN,[0]=2.0,[0]=2.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,body_x,negative,[1]=18.0,[1]=8.4078,changed number,harmless - the body position is a signed coordinate
+digitalmodel.solvers.openfoam.validation.wave_excited_body_rao,sweep_gauges,n_gauges,negative,[1]=18.0,[1]=8.4078,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.warm_start.decision,decide,checkpoint,negative,ev=0.0,ev=200.0,zero,fixed - PRO-68
+digitalmodel.solvers.openfoam.warm_start.decision,decide,margin_fraction,negative,margin=-500.0,margin=500.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.warm_start.decision,decide,n_cold,negative,ev=0.0,ev=200.0,zero,fixed - PRO-68
+digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.EA_kN,negative,EA=-612000.0,EA=612000.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.ID_m,negative,ID=-1.0,ID=0.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.MassPerUnitLength_kg_m,negative,MassPerUnitLength=-0.00014099999999999998,MassPerUnitLength=0.00014099999999999998,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.library_generator,csv_row_to_line_type,row.OD_m,negative,OD=-0.084,OD=0.084,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.x,negative,A.x=-1.0,A.x=1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.y,NaN,A.x=1.0,A.x=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_include,base.A.y,negative,A.x=1.0,A.x=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_include,include.A.y,negative,A.y=-3.0,A.y=3.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_include,include.A.z,negative,A.z=-4.0,A.z=4.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.a,negative,General.a=-1.0,General.a=1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.b,NaN,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.General.b,negative,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.Lines[0].x,NaN,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.Lines[0].x,negative,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.n,NaN,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,base.n,negative,General.a=1.0,General.a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.General.b,negative,General.b=-3.0,General.b=3.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.Lines[0].y,negative,Lines[0].y=-2.0,Lines[0].y=2.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.model_merge,merge_variation,variation.n,negative,n=-2.0,n=2.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,heading,negative,[0][1]=0.017754288451704826,[0][1]=-0.017145208250796143,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,heel,negative,[0][1]=-0.017754288451704826,[0][1]=-0.017145208250796143,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.modular_generator.routers.fowt_attitude,vessel_rotation,trim,negative,[0][1]=-0.017754288451704826,[0][1]=-0.017145208250796143,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[0],negative,[0]=3.0,[0]=3.0,unchanged,harmless - forces and arc positions are signed readback values
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[1],negative,[0]=3.0,[0]=3.0,unchanged,harmless - forces and arc positions are signed readback values
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[2],negative,[0]=3.0,[0]=3.0,unchanged,harmless - forces and arc positions are signed readback values
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,forces[3],negative,[1]=0.0,[1]=10.0,zero,harmless - forces and arc positions are signed readback values
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,last_contact,roller_arcs[0],negative,[0]=3.0,[0]=3.0,unchanged,harmless - forces and arc positions are signed readback values
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,material_node_indices,node_stations[0],negative,[0]=4.0,[0]=4.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,lift_off,NaN,[0]=3.0,[0]=3.0,unchanged,harmless - the lift-off index is clamped to the first station
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,lift_off,negative,[0]=3.0,[0]=3.0,unchanged,harmless - the lift-off index is clamped to the first station
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[0],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[0],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[1],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[1],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[2],NaN,[0]=4.0,[0]=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[2],negative,[0]=2.0,[0]=3.0,changed number,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[3],negative,[0]=2.0,[0]=3.0,changed number,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[4],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[5],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,x[5],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[0],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[0],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[1],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[1],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[2],NaN,[0]=4.0,[0]=3.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[2],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[3],negative,[0]=2.0,[0]=3.0,changed number,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[4],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[5],NaN,[0]=3.0,[0]=3.0,unchanged,fixed - PRO-68
+digitalmodel.solvers.orcaflex.modular_generator.slay_readback,sag_bend_indices,z[5],negative,[0]=3.0,[0]=3.0,unchanged,harmless - coordinates are signed
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,calculate_percentage_difference,actual,negative,-210.0,10.0,changed number,harmless - compared values are signed
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,calculate_percentage_difference,expected,negative,210.0,10.0,changed number,harmless - compared values are signed
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Direction,NaN,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Direction,negative,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Speed,NaN,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.Current.Speed,negative,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveHs,negative,-2.5,2.5,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveTp,NaN,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.Environment.WaveTp,negative,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,NaN,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,extract_parameter_from_yaml,content.General.WaterDepth,negative,2.5,2.5,unchanged,harmless - generic data handling; values are passed through as given
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,NaN,True,False,pass from fail,fixed - PRO-58
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,negative,True,False,pass from fail,harmless - a negative lower bound is a valid range
 digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,value,NaN,True,False,pass from fail,fixed - PRO-58
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.a,negative,a=-1.0,a=1.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.c,negative,b.c=-2.0,b.c=2.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.d,NaN,a=1.0,a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.d,negative,a=1.0,a=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[0],negative,e[0]=-1.0,e[0]=1.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[1],negative,e[1]=-2.0,e[1]=2.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[2],negative,e[2]=-3.0,e[2]=3.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.b.d,negative,b.d=-30.0,b.d=30.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.b.f,negative,b.f=-4.0,b.f=4.0,changed number,open
-digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.g,negative,g=-5.0,g=5.0,changed number,open
-digitalmodel.solvers.orcaflex.parallel_runner,resolve_workers,n_cases,NaN,1.0,10.0,changed number,open
-digitalmodel.solvers.orcaflex.parallel_runner,resolve_workers,n_cases,negative,1.0,10.0,changed number,open
-digitalmodel.solvers.orcaflex.rainflow_bins,rainflow_bin_edges,rain_flow.range[0],negative,[0]=-1.0,[0]=0.0,changed number,open
-digitalmodel.solvers.orcaflex.rainflow_bins,rainflow_histogram,rain_flow.range[0],negative,[0]=1.0,[0]=2.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[0],negative,-0.22407410609198125,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[1],negative,-0.4649067955303078,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[2],negative,-0.6769297527918219,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[3],negative,-0.8192319205190405,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[0],negative,0.22407410609198125,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[1],negative,0.4649067955303078,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[2],negative,0.6769297527918219,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[3],negative,0.8192319205190405,0.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[0],negative,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[1],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[2],negative,[2]=0.0,[2]=1.0,zero,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,percent_difference,mean_difference,negative,-25.0,25.0,changed number,open
-digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,percent_difference,reference_mean,negative,25.0,25.0,unchanged,open
-digitalmodel.solvers.orcaflex.semantic_diff.taxonomy,is_semantically_equivalent,generated_yaml.Unknown.Flag,negative,[1][0].generated_value=-1.0,[1][0].generated_value=1.0,changed number,open
-digitalmodel.solvers.orcaflex.spec_upgrader,detect_model_type,spec.generic.line_types[0].properties.CoatingThickness,NaN,confidence=1.0,confidence=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.spec_upgrader,detect_model_type,spec.generic.line_types[0].properties.CoatingThickness,negative,confidence=1.0,confidence=1.0,unchanged,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,heading_deg,negative,[0]=5.000000000000001,[0]=-4.999999999999999,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,reference_point[0],negative,[0]=-5.000000000000001,[0]=-4.999999999999999,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,reference_point[1],negative,[0]=5.000000000000001,[0]=-4.999999999999999,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,heading_deg,negative,[0]=61.7109097675952,[0]=42.45282902672966,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,reference_point[0],negative,[0]=138.28909023240482,[0]=42.45282902672966,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,reference_point[1],negative,[0]=51.48005437401038,[0]=42.45282902672966,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[0],negative,[0]=-157.54717097327034,[0]=42.45282902672966,changed number,open
-digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[1],negative,[1]=-43.33073322836621,[1]=-3.3307332283662134,changed number,open
-digitalmodel.solvers.smoke.model_probe,plain,value,negative,-1.0,1.0,changed number,open
-digitalmodel.solvers.smoke.model_results,scalar,value,negative,-1.0,1.0,changed number,open
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.a,negative,a=-1.0,a=1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.c,negative,b.c=-2.0,b.c=2.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.d,NaN,a=1.0,a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.b.d,negative,a=1.0,a=1.0,unchanged,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[0],negative,e[0]=-1.0,e[0]=1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[1],negative,e[1]=-2.0,e[1]=2.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,base.e[2],negative,e[2]=-3.0,e[2]=3.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.b.d,negative,b.d=-30.0,b.d=30.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.b.f,negative,b.f=-4.0,b.f=4.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,merge_dicts_deep,override.g,negative,g=-5.0,g=5.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.parallel_runner,resolve_workers,n_cases,NaN,1.0,10.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.parallel_runner,resolve_workers,n_cases,negative,1.0,10.0,changed number,fixed - PRO-68
+digitalmodel.solvers.orcaflex.rainflow_bins,rainflow_bin_edges,rain_flow.range[0],negative,[0]=-1.0,[0]=0.0,changed number,harmless - a bin range below zero only adds empty bins
+digitalmodel.solvers.orcaflex.rainflow_bins,rainflow_histogram,rain_flow.range[0],negative,[0]=1.0,[0]=2.0,changed number,harmless - a bin range below zero only adds empty bins
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[0],negative,-0.22407410609198125,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[1],negative,-0.4649067955303078,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[2],negative,-0.6769297527918219,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_1[3],negative,-0.8192319205190405,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[0],negative,0.22407410609198125,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[1],negative,0.4649067955303078,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[2],negative,0.6769297527918219,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,cohens_d,sample_2[3],negative,0.8192319205190405,0.0,changed number,harmless - samples are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[0],negative,[0]=0.0,[0]=1.0,zero,fixed - PRO-68
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[1],negative,[1]=0.0,[1]=1.0,zero,fixed - PRO-68
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,holm_adjust,p_values[2],negative,[2]=0.0,[2]=1.0,zero,fixed - PRO-68
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,percent_difference,mean_difference,negative,-25.0,25.0,changed number,harmless - differences are signed
+digitalmodel.solvers.orcaflex.results_analysis.comparative_analysis,percent_difference,reference_mean,negative,25.0,25.0,unchanged,harmless - differences are signed
+digitalmodel.solvers.orcaflex.semantic_diff.taxonomy,is_semantically_equivalent,generated_yaml.Unknown.Flag,negative,[1][0].generated_value=-1.0,[1][0].generated_value=1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.orcaflex.spec_upgrader,detect_model_type,spec.generic.line_types[0].properties.CoatingThickness,NaN,confidence=1.0,confidence=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.orcaflex.spec_upgrader,detect_model_type,spec.generic.line_types[0].properties.CoatingThickness,negative,confidence=1.0,confidence=1.0,unchanged,harmless - not used by this function's result
+digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,heading_deg,negative,[0]=5.000000000000001,[0]=-4.999999999999999,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,reference_point[0],negative,[0]=-5.000000000000001,[0]=-4.999999999999999,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,rotate_to_global,reference_point[1],negative,[0]=5.000000000000001,[0]=-4.999999999999999,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,heading_deg,negative,[0]=61.7109097675952,[0]=42.45282902672966,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,reference_point[0],negative,[0]=138.28909023240482,[0]=42.45282902672966,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,reference_point[1],negative,[0]=51.48005437401038,[0]=42.45282902672966,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[0],negative,[0]=-157.54717097327034,[0]=42.45282902672966,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[1],negative,[1]=-43.33073322836621,[1]=-3.3307332283662134,changed number,harmless - coordinates and angles are signed
+digitalmodel.solvers.smoke.model_probe,plain,value,negative,-1.0,1.0,changed number,harmless - generic data handling; values are passed through as given
+digitalmodel.solvers.smoke.model_results,scalar,value,negative,-1.0,1.0,changed number,harmless - generic data handling; values are passed through as given
 digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.horizontal_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
 digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.lateral_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
 digitalmodel.specialized.rigging.axial_response,strain_from_extension,extension_m,negative,-0.01,0.01,changed number,open

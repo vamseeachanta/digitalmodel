@@ -9,6 +9,7 @@ Standard library only, so the module imports on hosts without any solver.
 """
 
 from __future__ import annotations
+import math
 
 import hashlib
 import json
@@ -24,6 +25,10 @@ def resolve_variants(variants, cores: int) -> list[int]:
     Any other string (``"default"``) is a solver-controlled setting and passes
     through unchanged.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(cores)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"cores must be a whole number >= 1, got {cores!r}")
     resolved: list = []
     for variant in variants:
         if variant in ("all", "default"):

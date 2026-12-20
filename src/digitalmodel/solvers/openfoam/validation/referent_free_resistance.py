@@ -261,6 +261,10 @@ def averaging_window_adequacy(
     A sample count without its iteration span is uninterpretable, so the span
     is carried in the verdict.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(window_iterations)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"window_iterations must be a whole number >= 1, got {window_iterations!r}")
     if samples < 1:
         raise ValueError(f"samples must be positive, got {samples}")
     statistic_available = samples >= MIN_SAMPLES_FOR_A_STATISTIC
@@ -332,6 +336,10 @@ def iterative_uncertainty(series: Sequence[float]) -> Dict[str, Any]:
     value is returned labelled rather than withheld - withholding it would make
     an unconverged run look like a converged one with no data.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(series, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"series must be finite, got an element {v}")
     values = [float(v) for v in series]
     n = len(values)
     if n < MIN_SAMPLES_FOR_A_STATISTIC:
@@ -612,6 +620,25 @@ def plausibility_report(
     None of these gate. They are evidence in the deliverable, in exactly the
     way ``scripts/cfd/yplus_after.sh`` made y+ evidence rather than a gate.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(ct)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"ct must be finite and > 0, got {ct!r}")
+    v = float(cp)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"cp must be finite, got {cp!r}")
+    v = float(cv)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cv must be finite and > 0, got {cv!r}")
+    v = float(cf)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cf must be finite and > 0, got {cf!r}")
+    v = float(froude)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"froude must be finite and >= 0, got {froude!r}")
+    for v in __import__('numpy').asarray(form_factor_band, dtype=float).ravel():
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"form_factor_band must be finite and > 0, got an element {v}")
     checks: List[Dict[str, Any]] = []
     identity_residual = abs((cp + cv) - ct)
     checks.append({
