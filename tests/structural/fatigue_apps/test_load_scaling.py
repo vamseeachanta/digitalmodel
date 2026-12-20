@@ -5,6 +5,8 @@ longer has. It now drives ``LoadScalingProcessor`` with two wind and two wave
 references and two fatigue seastates. Every expected value is worked out in
 the comments: wind factor (V / V_ref)^2, wave factor Hs / Hs_ref, and
 effective tension = wind factor x wind tension + wave factor x wave tension.
+The last test carries a scaled tension through rainflow counting to Miner
+damage on the ABS E (air) curve, also by hand.
 """
 
 import numpy as np
@@ -12,7 +14,11 @@ import pandas as pd
 import pytest
 import yaml
 
+from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
+    FatigueDamageCalculator,
+)
 from digitalmodel.structural.fatigue_apps.load_scaling import LoadScalingProcessor
+from digitalmodel.structural.fatigue_apps.rainflow_counter import RainflowCounter
 
 REFERENCES = pd.DataFrame(
     [
@@ -159,3 +165,51 @@ def test_scaled_effective_tension_hand_values(processor):
     second = p.apply_scaling("cfg", 1, 1)
     # 4.0 x [200, 220, 180] + 2.0 x [30, 20, 10] = [860, 920, 740] kN
     np.testing.assert_allclose(second.scaled_tension, [860.0, 920.0, 740.0])
+
+
+# Stress per unit tension for the damage hand check: a net area of 1000 mm^2,
+# so 1 kN / 1000 mm^2 = 1 N/mm^2 = 1 MPa. An assumption of this test only.
+MPA_PER_KN = 1.0
+
+
+def test_damage_under_scaled_tension_hand_values(processor):
+    """Scaled tension -> rainflow -> Miner damage, ABS E in air, SCF 1.
+
+    ABS E (air), June 2020, Table 1 as coded: N = 1.04e12 S^-3 above the knee
+    and N = 2.30e15 S^-5 below it. The two laws meet at
+    S = (2.30e15 / 1.04e12)^(1/2) = 47.03 MPa, N = 1.0e7.
+    """
+    p = processor()
+    calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES["ABS_E_AIR"])
+
+    # FC002: [860, 920, 740] kN. Reversals 860 -> 920 -> 740 leave two half
+    # cycles: 60 and 180 kN, so 60 and 180 MPa, both above 47.03 MPa.
+    second = p.apply_scaling("cfg", 1, 1)
+    ranges, counts = RainflowCounter().count_cycles(second.scaled_tension * MPA_PER_KN)
+    np.testing.assert_allclose(ranges, [60.0, 180.0])
+    np.testing.assert_allclose(counts, [0.5, 0.5])
+    # N(60) = 1.04e12 / 216000 = 4.814815e6; N(180) = 1.04e12 / 5.832e6 = 178326.5
+    assert calculator.cycles_to_failure(60.0) == pytest.approx(4.814815e6, rel=1e-6)
+    assert calculator.cycles_to_failure(180.0) == pytest.approx(178326.5, rel=1e-6)
+    # D = 0.5 / 4.814815e6 + 0.5 / 178326.5 = 0.5 (60^3 + 180^3) / 1.04e12
+    #   = 0.5 x 6.048e6 / 1.04e12 = 2.907692e-6
+    damage = calculator.calculate_damage(ranges, counts)
+    assert damage == pytest.approx(2.907692e-6, rel=1e-6)
+
+    # FC001: [50, 47.5, 52.5] kN. Half cycles of 2.5 and 5 MPa, below the knee:
+    # D = 0.5 (2.5^5 + 5^5) / 2.30e15 = 0.5 x 3222.65625 / 2.30e15 = 7.005775e-13
+    first = p.apply_scaling("cfg", 0, 1)
+    ranges, counts = RainflowCounter().count_cycles(first.scaled_tension * MPA_PER_KN)
+    np.testing.assert_allclose(ranges, [2.5, 5.0])
+    assert calculator.calculate_damage(ranges, counts) == pytest.approx(
+        7.005775e-13, rel=1e-6
+    )
+
+    # The same wind-only history at twice the wind speed: factor (20/10)^2 = 4
+    # on every range. On the m = 3 branch the damage rises by 4^3 = 64.
+    wind = np.asarray(TENSIONS["wind02"])  # ranges 20 and 40 kN
+    base = calculator.calculate_damage(*RainflowCounter().count_cycles(wind * 4.0))
+    doubled = calculator.calculate_damage(*RainflowCounter().count_cycles(wind * 16.0))
+    # 0.5 (80^3 + 160^3) / 1.04e12 = 2.215385e-6, and 64 times that
+    assert base == pytest.approx(2.215385e-6, rel=1e-6)
+    assert doubled == pytest.approx(64 * base, rel=1e-12)
