@@ -418,6 +418,10 @@ def engine(
         from digitalmodel.weather_window.workflow import router as weather_window
 
         cfg_base = weather_window(cfg_base)
+    elif basename == "platform_screen":
+        from digitalmodel.naval_architecture.platform_screen import router as platform_screen
+
+        cfg_base = platform_screen(cfg_base)
     elif basename == "esp_pump_hydraulics":
         from digitalmodel.production_engineering.esp_pump_hydraulics import (
             router as esp_pump_hydraulics,

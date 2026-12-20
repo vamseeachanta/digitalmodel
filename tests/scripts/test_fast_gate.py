@@ -510,3 +510,16 @@ def test_a_data_file_a_manifest_pins_is_not_skipped(monkeypatch, tmp_path):
     result = select_for(monkeypatch, tmp_path, ["data/study/raw/force.dat"])
     assert result["skip_tests"] is False
     assert "tests/scripts/test_fast_gate.py" in result["selected"]
+
+
+def test_a_data_file_a_record_pins_is_not_skipped(monkeypatch, tmp_path):
+    """No test names the file, but the riser register pins it, so its check nodes run
+    (Codex review on #5487, PRO-154)."""
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {})
+    monkeypatch.setattr(fast_gate, "pinned_nodes", lambda changed: {
+        "nodes": list(fast_gate.REGISTER_NODES),
+        "reasons": {"data/vessels/raw/floating__rao.json": "pinned by a committed record: 2 check nodes"}})
+    result = select_for(monkeypatch, tmp_path, ["data/vessels/raw/floating__rao.json"])
+    assert result["skip_tests"] is False
+    assert set(fast_gate.REGISTER_NODES) <= set(result["workflow_nodes"])

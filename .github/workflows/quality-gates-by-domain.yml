@@ -147,13 +147,28 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Find the last finished main run
+        id: covered
+        # Each push runs independently. Include changes since the last finished
+        # run as a fallback for manual cancellations or interrupted runners.
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.event.after }}
+        run: |
+          base=$(python3 scripts/ci/push_coverage_base.py --repo "$GITHUB_REPOSITORY" \
+            --workflow quality-gates-by-domain.yml --branch "$GITHUB_REF_NAME" \
+            --before "$PUSH_BEFORE_SHA" --head "$PUSH_AFTER_SHA")
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+
       - name: Detect matrix
         id: detect
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ steps.build_merge.outputs.tip }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_BEFORE_SHA: ${{ steps.covered.outputs.base || github.event.before }}
           PUSH_AFTER_SHA: ${{ github.event.after }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -365,7 +380,7 @@ jobs:
           # fetch file contents on demand. Every other shard, and any new one, keeps
           # the full checkout. tests/workflows/test_light_checkout.py checks the list.
           case "$SHARD" in
-            citations|field-development|infrastructure-core|misc)
+            citations|field-development|misc)
               echo "filter=blob:none" >> "$GITHUB_OUTPUT"
               printf 'sparse-checkout<<EOF\n/*\n!/docs/domains/\nEOF\n' >> "$GITHUB_OUTPUT"
               ;;

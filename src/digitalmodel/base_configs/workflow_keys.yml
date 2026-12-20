@@ -320,6 +320,7 @@ _read_by_code:
 - pipeline
 - pipeline_defect_screen
 - pitting_assessment
+- platform_screen
 - plot
 - plotSettings
 - plot_multiple

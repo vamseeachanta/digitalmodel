@@ -44,6 +44,10 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               and compares it (``run``). The nodes run in parallel over
               the pytest-xdist workers. Above ``WORKFLOW_MAX`` workflows a fixed
               sample of ``WORKFLOW_MAX`` runs, and the selection says so;
+            * a changed file that a committed record pins by path (the
+              implementation-map families, the production and NDE agent packs,
+              the riser input register; ``pinned_nodes``) adds the test nodes
+              that check that record (PRO-154);
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
               repository-wide contract tests
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
@@ -182,6 +186,75 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
     nodes = [f"{WORKFLOW_TEST}[{wid}]" for wid in run]
     nodes += [f"{ATLAS_STATUS_TEST}[{wid}]" for wid in sorted(atlases)]
     return {"nodes": nodes, "pages": sorted(pages), "reasons": reasons, "sampled": sampled}
+
+
+# Committed records that pin source or data files by path, read by a test without an import
+# (PRO-154): the domain checks failed on main for three of them after #5400 and #5446 moved
+# lines and rows, and no pull request ran them. A changed path a record pins selects only the
+# test nodes that check that record, so the gate stays inside its limit.
+FAMILY_TEST = "tests/docs/test_implementation_map_families.py"
+FAMILY_NODE = FAMILY_TEST + "::test_supplement_has_current_evidence_and_bounded_claims[{}]"
+IMPLEMENTATION_MAP = "docs/registry/implementation-map.yaml"
+PACK_TEST = "tests/docs/test_production_nde_agent_packs.py"
+PACK_NODE = PACK_TEST + "::test_pack_public_functions_and_locators[{}]"
+REGISTER_BUILDER = "scripts/riser_capability/build_database_register.py"
+REGISTER_RECORD = "docs/domains/risers/riser-input-database-register.json"
+REGISTER_NODES = (
+    "tests/riser_capability/test_database_register.py::test_counts_and_provenance_match_independent_sources",
+    "tests/riser_capability/test_database_register.py::test_deterministic_generation_and_read_only_check",
+)
+
+
+def _literal_assignment(path: Path, name: str):
+    """The literal value assigned to ``name`` at module level, or None."""
+    import ast
+
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
+            try:
+                return ast.literal_eval(node.value)
+            except ValueError:
+                return None
+    return None
+
+
+def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
+    """Test nodes of the committed records that pin a changed path (see the table above).
+
+    Returns ``nodes`` and ``reasons`` (per changed path)."""
+    paths = {detector.normalize_root(raw) for raw in changed}
+    hits: dict[str, set[str]] = {}
+    members = _literal_assignment(root / FAMILY_TEST, "MEMBERS") or {}
+    map_path = root / IMPLEMENTATION_MAP
+    if members and map_path.is_file():
+        import yaml
+
+        document = yaml.safe_load(map_path.read_text(encoding="utf-8")) or {}
+        for family in document.get("families", []):
+            if family.get("id") not in members:
+                continue
+            for entry in family.get("implementations", []):
+                if entry.get("path") in paths:
+                    hits.setdefault(entry["path"], set()).add(FAMILY_NODE.format(family["id"]))
+    packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
+    for path in paths:
+        for package in packs:
+            if path.startswith(f"src/digitalmodel/{package}/"):
+                hits.setdefault(path, set()).add(PACK_NODE.format(package))
+    register = root / REGISTER_RECORD
+    rows = json.loads(register.read_text(encoding="utf-8")).get("rows", []) if register.is_file() else []
+    register_paths = {row["path"] for row in rows if isinstance(row, dict) and row.get("path")}
+    for path in paths & (register_paths | {REGISTER_BUILDER}):
+        hits.setdefault(path, set()).update(REGISTER_NODES)
+    return {
+        "nodes": sorted(set().union(*hits.values())) if hits else [],
+        "reasons": {path: f"pinned by a committed record: {len(nodes)} check nodes"
+                    for path, nodes in sorted(hits.items())},
+    }
 
 
 def load_owners(text: str) -> dict:
@@ -454,15 +527,10 @@ def write_outputs(values: dict) -> None:
 def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
     """These checks read inputs outside their own package or test directory."""
     routes = {
-        "tests/docs/test_implementation_map_families.py": (
-            "docs/registry/implementation-map", "scripts/generate_implementation_map.py",
-            "src/digitalmodel/orca", "src/digitalmodel/geotechnical/", "src/digitalmodel/solvers/",
-            "src/digitalmodel/hydrodynamics/", "src/digitalmodel/subsea/pipeline/"),
-        "tests/docs/test_production_nde_agent_packs.py": (
-            "src/digitalmodel/production_engineering/", "src/digitalmodel/nde/"),
+        # pinned_nodes handles the records' individual source files.
+        FAMILY_TEST: ("docs/registry/implementation-map", "scripts/generate_implementation_map.py"),
         "tests/riser_capability/test_database_register.py": (
-            "data/", "config/pipe/", "docs/domains/orcaflex/library/", "docs/domains/risers/",
-            "scripts/riser_capability/", "src/digitalmodel/materials/", "src/digitalmodel/fatigue/"),
+            REGISTER_RECORD, "config/pipe/", "docs/domains/orcaflex/library/", "scripts/riser_capability/"),
         "tests/riser_capability/test_drilling_riser_worked_configurations.py": (
             "data/riser", "examples/workflows/riser-worked-configurations/", "scripts/riser_capability/",
             "src/digitalmodel/drilling_riser/", "docs/domains/risers/", "docs/domains/orcaflex/library/"),
@@ -485,6 +553,7 @@ def command_select(args: argparse.Namespace) -> int:
     owners = load_owners(text)
     result = select(changed, owners, domains, pr=args.pr)
     named: dict[str, list[str]] = {}
+    nodes: list[str] = []
     if args.pr:
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
         always = [*read_list(args.smoke), *read_list(args.contracts)]
@@ -506,16 +575,19 @@ def command_select(args: argparse.Namespace) -> int:
         publications = publication_tests(changed, runs["pages"])
         always.extend(sorted(publications))
         result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
-        nodes = [node for node in runs["nodes"] if node.partition("::")[0] not in result["selected"]]
-        for path, reason in runs["reasons"].items():
+        pinned = pinned_nodes(changed)
+        nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
+                 if node.partition("::")[0] not in result["selected"]]
+        for path, reason in [*runs["reasons"].items(), *pinned["reasons"].items()]:
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                        if path in result["reasons"] else reason)
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
     # A data file no code names can still be pinned by a manifest a test reads.
+    # Never drop a page or record check because the path has no direct test reference.
     skip = bool(args.pr and not named and not publications and not runs["pages"]
-                and not runs["nodes"] and skip_tests(changed))
+                and not runs["nodes"] and not pinned["nodes"] and skip_tests(changed))
     if skip:
         # The repository-wide contracts still run: they read the whole tree (#4793).
         contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}

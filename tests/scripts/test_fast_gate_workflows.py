@@ -149,11 +149,13 @@ def test_page_registry_change_checks_every_generator():
 
 
 @pytest.mark.parametrize("change,expected", [
-    ("src/digitalmodel/production_engineering/model.py", "test_production_nde_agent_packs.py"),
+    ("src/digitalmodel/production_engineering/vlp_correlations.py", "test_production_nde_agent_packs.py"),
     ("src/digitalmodel/geotechnical/piles.py", "test_implementation_map_families.py"),
     ("docs/domains/orcaflex/templates/mooring_systems/calm_buoy/base.yml", "test_exact_limit_risers_moorings.py"),
     ("config/pipe/sample.yml", "test_database_register.py"),
     ("examples/workflows/riser-worked-configurations/drilling-762m.yml", "test_drilling_riser_worked_configurations.py"),
 ])
 def test_publication_check_survives_time_filter(change, expected):
-    assert expected in {Path(path).name for path in fast_gate.publication_tests([change], [])}
+    paths = fast_gate.publication_tests([change], [])
+    paths.update(node.partition("::")[0] for node in fast_gate.pinned_nodes([change])["nodes"])
+    assert expected in {Path(path).name for path in paths}
