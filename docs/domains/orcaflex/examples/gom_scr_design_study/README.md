@@ -140,7 +140,7 @@ print(f"Success rate: {results['success_rate']}%")
 Generate specific models:
 
 ```python
-from digitalmodel.orcaflex.model_generator import generate_model
+from digitalmodel.solvers.orcaflex.model_generator import generate_model
 
 # Generate single model
 model = generate_model(
@@ -279,7 +279,7 @@ df.to_csv('results/custom_analysis.csv')
 ### Convert to .dat Format
 
 ```python
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 converter = OrcaFlexConverterEnhanced(
     input_dir=Path("models/"),

@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "0f1faf9db950560f41dd5f3191a86c29265dd10e37a60adfde49d84635b02be5",
-    "index.html": "e517c66011cf154ab1e6ac3f2779db414037032c5d8a6525fe713d42b377da82",
-    "results.json": "98a666879ad4e9f5e1ee2121e967467e84f70d8fa2a5ecaa7ba9acc49774c463"
+    "index.html": "2d30b514f6d1847e600d0069a8cd167de320b584f7afcdc2decb9f3302230b92",
+    "results.json": "95572b0f69df1ee5f3504968f572c07602c26b3c16ddafd78484d265a2c80afb"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "d962227bab3fd67b1eace7e877f2fe7d62674132",
@@ -13,11 +13,11 @@
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "scripts/reports/build_structural_analysis_module_report.py": "f8c6e4a255ff7b38dacdbd50ee5e4f46a77f864e195e2851bee9656bd6b101d8",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "3ee4bbf4044fa7dc02fd6449b8bd0e7f85c9d8e1d483d6f96e6239f409def8fc",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "d08aa7442115277c4a42d7810198961c73a4a6ba0e67ad976f7f7301b8ffedf8",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "2a5b1997f47530e295366ab409da8eaeaa4940cfec3697b1ecbb66f473fc5035",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "b6713e2b4a0f77c84fbcbf09e20d257f945435f5c319b32b0d45f3ef831dae92",
     "tests/reporting/test_structural_analysis_module_report.py": "ffbb230d4e53879d96f36a8618e1c4cbb05151478002fca875252a7ddd652d0d",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
   }

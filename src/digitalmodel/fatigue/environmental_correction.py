@@ -16,7 +16,8 @@ or as divisors on the allowable fatigue life.
 
 References
 ----------
-- DNV-RP-C203 (2021), Section 2.4 — S-N curves in seawater
+- DNV-RP-C203 (October 2011), Section 2.4 — S-N curves in seawater; the free-corrosion
+  conversion uses the 2011 Table 2-3 values (#2165); the 2021 edition was not checked
 - DNV-RP-C203 (October 2011), Section 1.2.2 — free-corrosion temperature reduction
 - API RP 2A-WSD (2014), Section 5.3 — Environmental effects
 - NORSOK N-004 (2013), Annex C.2.6 — Environmental factors
@@ -248,7 +249,8 @@ def environment_correction(
             desc = "Seawater with cathodic protection"
 
     elif env == "free_corrosion":
-        # DNV-RP-C203 (2021) Table 2-4: free corrosion (Table 2-3 in 2011)
+        # DNV-RP-C203 (2011) Table 2-3: free corrosion (Table 2-4 in the 2021
+        # layout, whose values were not checked)
         # Single slope, no endurance limit
         life_f = 0.33  # roughly factor 3 on life vs CP, factor 10 vs air
         log_a_adj = -0.4  # Class-independent estimate. Curve conversion uses Table 2-3.

@@ -1,11 +1,12 @@
 """
-DNV-RP-C203 (2021) S-N Curve Library
+DNV-RP-C203 (2011) S-N Curve Library
 
-Provides all detail categories from DNV-RP-C203 Table 2-1 (in-air),
-with environment adjustments for seawater with cathodic protection
-(Table 2-2) and free corrosion (Table 2-4). Table IDs are those of the
-2021 edition; see :mod:`digitalmodel.fatigue.c203_editions` for the
-2011 layout (free corrosion in Table 2-3).
+Provides all detail categories from DNV-RP-C203 (October 2011) Table 2-1
+(in air), with environment adjustments for seawater with cathodic
+protection (Table 2-2) and free corrosion (Table 2-3). The values were
+checked against the 2011 edition only; the 2021 edition, whose layout puts
+free corrosion in Table 2-4 (see :mod:`digitalmodel.fatigue.c203_editions`),
+was not checked (#1588).
 
 Values come from :mod:`digitalmodel.fatigue.c203_sn_tables`, verified
 against the 2011 edition, Tables 2-1 to 2-3 (#2165):

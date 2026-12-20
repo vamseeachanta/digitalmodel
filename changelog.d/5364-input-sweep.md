@@ -1,1 +1,2 @@
 - Reject invalid inputs that could hide overloads in structural, pipelay, subsea and marine calculations. Missing wave heights now interrupt weather windows, forecast start times and installation schedules (#5364).
+- Add an offline audit of NaN and negative inputs, save the 20 December findings, and defer section analysis imports until needed (#5364).

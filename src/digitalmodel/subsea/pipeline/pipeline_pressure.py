@@ -24,10 +24,13 @@ from digitalmodel.materials import legacy_pipeline_material_library_mpa
 
 
 # ---------------------------------------------------------------------------
-# Design constants — DNV-ST-F101 (2021)
+# Design constants — DNV-OS-F101 (October 2013), the edition they were checked
+# against (tests/subsea/pipeline/test_pipeline_pressure.py); DNV-ST-F101 (2021)
+# was not checked (#1588).
 # ---------------------------------------------------------------------------
 
-#: Safety class resistance factors (DNV-ST-F101 Table 5-3)
+#: Safety class resistance factors, pressure containment (DNV-OS-F101, October
+#: 2013, Table 5-3)
 GAMMA_SC: dict[str, float] = {
     "low": 1.046,
     "normal": 1.138,

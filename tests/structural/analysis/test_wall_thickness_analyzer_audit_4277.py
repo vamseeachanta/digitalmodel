@@ -98,7 +98,8 @@ def audit_analyzer(code=wt.DesignCode.DNV_ST_F101, edition=None):
 @pytest.mark.parametrize(
     "code, edition, reference",
     [
-        (wt.DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101 (2007)"),
+        # #1588: the legacy 2007 key runs as, and names, the checked 2013 edition.
+        (wt.DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101 (2013)"),
         (wt.DesignCode.API_RP_1111, 1999, "API RP 1111 (1999)"),
     ],
 )

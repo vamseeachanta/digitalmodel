@@ -15,7 +15,7 @@ from openpyxl import Workbook
 
 from digitalmodel.fatigue.assessment import AssessmentInput, AssessmentResult, assess_fatigue
 from digitalmodel.fatigue.c203_editions import (
-    DNV_RP_C203_IMPLEMENTED_EDITION, DNV_RP_C203_VERIFIED_EDITION,
+    DNV_RP_C203_IMPLEMENTED_EDITION, DNV_RP_C203_RESULT_EDITION,
 )
 from digitalmodel.reporting._metadata import package_code_edition
 from digitalmodel.reporting import (
@@ -126,9 +126,10 @@ def _report_sections(result: AssessmentResult, document: DocumentMeta) -> list[S
             "Displayed numbers use one decimal in scientific notation. Native JSON "
             "retains calculation precision.\n\n"
             f"DNV-RP-C203, Fatigue design of offshore steel structures, "
-            f"{DNV_RP_C203_IMPLEMENTED_EDITION}, S-N curves. Library values were checked "
-            f"against {DNV_RP_C203_VERIFIED_EDITION}; agreement with the implemented "
-            "edition is not established. ASTM E1049-85, Standard Practices for "
+            f"{DNV_RP_C203_RESULT_EDITION}, S-N curves. Library values were checked "
+            f"against the {DNV_RP_C203_RESULT_EDITION} edition only; the "
+            f"{DNV_RP_C203_IMPLEMENTED_EDITION} edition was not checked. ASTM E1049-85, "
+            "Standard Practices for "
             "Cycle Counting in Fatigue Analysis, Rainflow Counting.\n\n"
             "Curve classification, mean-stress corrections, thickness corrections "
             "and load representativeness require an engineering basis. If utilisation "
@@ -178,7 +179,7 @@ def export_assessment(
     ).add("native_calculation", native_path.name, digest=digest)
     spec = ReportSpec(document=document, sections=_report_sections(result, document),
                       standards=[StandardLabel(code_id=inp.design_code,
-                                               edition=DNV_RP_C203_IMPLEMENTED_EDITION,
+                                               edition=DNV_RP_C203_RESULT_EDITION,
                                                provenance="Repository S-N library")],
                       provenance=provenance, input_echo=_display_values(readback["input"]))
     report = write_report(spec, output_dir, "fatigue-analysis", pdf=pdf)

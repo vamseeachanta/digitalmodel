@@ -274,3 +274,39 @@ class TestPackageExport:
         """Package ShearFlowLoader is the same class as the submodule one."""
         from digitalmodel.hydrodynamics.well_datasets import ShearFlowLoader
         assert ShearFlowLoader is _sfl_mod.ShearFlowLoader
+
+
+# ---- #4979 PS-24: a short stream is not a full sample ----
+
+
+def _loader(monkeypatch, available):
+    # Other tests here reload the module, so it is looked up at call time.
+    import importlib
+
+    module = importlib.import_module(
+        "digitalmodel.hydrodynamics.well_datasets.shear_flow_loader"
+    )
+    monkeypatch.setattr(module, "WELL_AVAILABLE", True)
+    loader = module.ShearFlowLoader()
+    monkeypatch.setattr(loader, "_build_dataset", lambda: iter(range(available)))
+    monkeypatch.setattr(loader, "_extract_fields", lambda sample: {"step": sample})
+    return loader
+
+
+def test_stream_returns_exactly_n_steps(monkeypatch):
+    assert _loader(monkeypatch, 5).stream_sample(3) == [
+        {"step": 0},
+        {"step": 1},
+        {"step": 2},
+    ]
+
+
+def test_short_stream_is_refused(monkeypatch):
+    with pytest.raises(ValueError, match="gave 3 snapshots, fewer than the 5"):
+        _loader(monkeypatch, 3).stream_sample(5)
+
+
+@pytest.mark.parametrize("n_steps", [0, -1, 2.5, True])
+def test_invalid_step_count_is_refused(monkeypatch, n_steps):
+    with pytest.raises(ValueError, match="positive integer"):
+        _loader(monkeypatch, 5).stream_sample(n_steps)

@@ -128,6 +128,8 @@ def stawave1_equivalent_regular_table(
                 reason
                 or "Constant spectral equivalent of G-1; not a frequency-resolved response.",
                 "STAWAVE-1 spectral equivalent",
+                point.speed_m_s,
+                point.heading_deg,
             )
         )
     return rows

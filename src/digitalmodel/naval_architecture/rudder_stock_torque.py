@@ -22,7 +22,11 @@ from typing import Any, Iterable
 import yaml
 
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
-from digitalmodel.naval_architecture.yaw_moment import KNOT_TO_M_PER_S, M_PER_S_TO_KNOT
+from digitalmodel.naval_architecture.yaw_moment import (
+    KNOT_TO_M_PER_S,
+    M_PER_S_TO_KNOT,
+    behind_hull_flag,
+)
 
 CSV_HEADERS = [
     "case_id",
@@ -321,7 +325,7 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
             "stock.stock_to_center_of_pressure_arm_m",
             stock["stock_to_center_of_pressure_arm_m"],
         ),
-        behind_hull=bool(rudder.get("behind_hull", True)),
+        behind_hull=behind_hull_flag(rudder),
         rho_kg_m3=_validate_positive(
             "environment.rho_kg_m3", environment["rho_kg_m3"]
         ),

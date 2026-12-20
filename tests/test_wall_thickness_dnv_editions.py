@@ -5,8 +5,10 @@
 
 Verifies that:
 - DnvStF101Strategy accepts optional edition parameter
-- Default (no edition) uses latest edition (2021)
-- 2007 and 2021 editions have different gamma_SC values
+- Default (no edition) uses the checked edition, DNV-OS-F101 (2013) (#1588)
+- The legacy keys 2007 and 2021 still work, warn and are labelled 2013:
+  2007 holds the row for other limit states of the 2013 Table 5-3 and 2021
+  its pressure-containment row
 - Different editions produce different results
 - Edition info metadata is correct
 - M-T report works with DNV code
@@ -28,6 +30,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
     WallThicknessAnalyzer,
 )
+from digitalmodel.citations.edition_evidence import EditionLabelWarning
 from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import (
     DnvStF101Strategy,
     EDITION_FACTORS,
@@ -58,20 +61,24 @@ def make_10inch():
 # ===================================================================
 
 class TestDnvEditionConstruction:
-    def test_default_edition_is_latest(self):
+    def test_default_edition_is_checked_edition(self):
         strategy = DnvStF101Strategy()
-        assert strategy.edition_year == 2021
+        assert strategy.edition_year == 2013
 
     def test_latest_edition_constant(self):
         assert LATEST_EDITION == 2021
 
     def test_explicit_edition_2007(self):
-        strategy = DnvStF101Strategy(edition=2007)
-        assert strategy.edition_year == 2007
+        with pytest.warns(EditionLabelWarning, match="not a separate edition"):
+            strategy = DnvStF101Strategy(edition=2007)
+        assert strategy.requested_edition == 2007
+        assert strategy.edition_year == 2013
 
     def test_explicit_edition_2021(self):
-        strategy = DnvStF101Strategy(edition=2021)
-        assert strategy.edition_year == 2021
+        with pytest.warns(EditionLabelWarning, match=r"DNV-ST-F101 \(2021\) was not checked"):
+            strategy = DnvStF101Strategy(edition=2021)
+        assert strategy.requested_edition == 2021
+        assert strategy.edition_year == 2013
 
     def test_invalid_edition_raises_error(self):
         with pytest.raises(ValueError, match="edition"):
@@ -94,21 +101,22 @@ class TestDnvEditionConstruction:
         strategy = DnvStF101Strategy(edition=2021)
         assert isinstance(strategy.edition_info, CodeEdition)
         assert strategy.edition_info.code == DesignCode.DNV_ST_F101
-        assert strategy.edition_info.edition_year == 2021
+        assert strategy.edition_info.edition_year == 2013
 
     def test_2007_edition_label(self):
         strategy = DnvStF101Strategy(edition=2007)
         assert "DNV-OS-F101" in strategy.edition_info.edition_label
 
     def test_2021_edition_label(self):
+        """The 2021 key names the checked edition, not DNV-ST-F101 (2021)."""
         strategy = DnvStF101Strategy(edition=2021)
-        assert "DNV-ST-F101" in strategy.edition_info.edition_label
+        assert strategy.edition_info.edition_label == "DNV-OS-F101"
 
     def test_display_label_format(self):
         strategy = DnvStF101Strategy(edition=2021)
         label = strategy.edition_info.display_label
-        assert "DNV-ST-F101" in label
-        assert "2021" in label
+        assert "DNV-OS-F101 (2013)" in label
+        assert "2021" not in label
 
 
 # ===================================================================
@@ -165,9 +173,9 @@ class TestDnvEditionMetadata:
         for year in [2007, 2021]:
             assert EDITION_METADATA[year].code == DesignCode.DNV_ST_F101
 
-    def test_metadata_years_match(self):
-        for year in [2007, 2021]:
-            assert EDITION_METADATA[year].edition_year == year
+    def test_legacy_keys_carry_the_checked_edition(self):
+        for year in [2007, 2013, 2021]:
+            assert EDITION_METADATA[year].edition_year == 2013
 
 
 # ===================================================================

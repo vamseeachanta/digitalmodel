@@ -43,7 +43,7 @@ functions:
   - path: digitalmodel.fatigue.spectral_fatigue.dirlik_damage
     issue: 5061
     tool: spectral_fatigue_dirlik
-    standard: Dirlik (1985) closed-form range PDF (PhD thesis, University of Warwick), as restated in Metals (2021) Eqs. (8), (9); Palmgren-Miner damage rate nu_p E[S**m] / a; S-N slope and log10(a) supplied by the caller from a sourced curve, e.g. DNV-RP-C203 (2021) Table 2-1
+    standard: Dirlik (1985) closed-form range PDF (PhD thesis, University of Warwick), as restated in Metals (2021) Eqs. (8), (9); Palmgren-Miner damage rate nu_p E[S**m] / a; S-N slope and log10(a) supplied by the caller from a sourced curve, e.g. DNV-RP-C203 (2011) Table 2-1
     parameters: [moments, sn_slope, sn_intercept, duration]
     units:
       moments: m0 MPa**2, m1 MPa**2 rad/s, m2 MPa**2 (rad/s)**2, m4 MPa**2 (rad/s)**4 (angular-frequency moments)

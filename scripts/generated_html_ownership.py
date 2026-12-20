@@ -31,6 +31,10 @@ from pathlib import Path
 
 
 DISCOVERY_FALSE_POSITIVES = {
+    "scripts/audits/edition_labels.py": (
+        "scans src files (html among them) for edition labels and writes the "
+        "docs/audits edition-label Markdown and JSON, not docs/api pages"
+    ),
     "scripts/attestation_manifest.py": (
         "writes a caller-selected attestation summary, not committed docs/api pages"
     ),
