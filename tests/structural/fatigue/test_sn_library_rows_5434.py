@@ -1,0 +1,48 @@
+"""BS 7608 and AWS rows of StandardSNCurves come from the shared catalogue
+with their edition (#5434, PRO-118)."""
+
+import pytest
+
+from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves
+
+
+def test_bs_class_b_life_at_400_mpa_is_the_table_18_value():
+    # Table 18 class B: m = 4, log10 C2 = 15.00. The former row (A 3.9e12, m 3)
+    # gave 60,938 cycles at 400 MPa against 39,063 (1.56x long).
+    curve = StandardSNCurves.get_curve("BS", "B")
+    assert curve.m == 4.0
+    assert curve.get_allowable_cycles(400.0) == pytest.approx(1e15 / 400.0**4, rel=1e-9)
+    assert curve.standard_edition == "2014"
+
+
+@pytest.mark.parametrize(
+    "name, record",
+    [("A", "AWS-D1.1:A:air"), ("B1", "AWS-D1.1:B':air"), ("E1", "AWS-D1.1:E':air")],
+)
+def test_aws_rows_are_the_catalogue_rows(name, record):
+    # Category A: log10 A = 12.90 (7.94e12 MPa^3); the former row had 8.11e11.
+    rec = get_library_curve(record)
+    curve = StandardSNCurves.get_curve("AWS", name)
+    assert curve.A == pytest.approx(10.0**rec.log_a1, rel=1e-12)
+    assert curve.fatigue_limit == rec.endurance_limit
+    assert curve.standard_edition == "2020"
+
+
+def test_aws_c1_has_no_catalogue_row_and_is_refused():
+    with pytest.raises(ValueError, match="Unknown AWS curve class"):
+        StandardSNCurves.get_curve("AWS", "C1")
+
+
+def test_bs_w_is_class_w1_of_the_2014_edition():
+    rec = get_library_curve("BS7608:W1:air")
+    curve = StandardSNCurves.get_curve("BS", "W")
+    assert curve.A == pytest.approx(10.0**rec.log_a1, rel=1e-12)
+    assert curve.m2 == rec.m2
+
+
+def test_yaml_entry_with_a_class_outside_the_catalogue_is_refused(tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue import sn_curves as module
+
+    with pytest.raises(ValueError, match="C'"):
+        module._library_block(tmp_path / "x.yaml", "AWS", {"C1": {"A": 1e11, "m": 3.0, "fatigue_limit": 55.0}})

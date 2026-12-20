@@ -48,8 +48,6 @@ def test_sea_water_density_is_in_te_per_m3():
     for path, data in _yaml_files():
         environment = data.get("Environment")
         if isinstance(environment, dict) and "Density" in environment:
-            if path.parts[-3:-1] == ("scr_catenary",) or "scr_catenary" in path.parts:
-                continue  # filled from a lookup; listed as open in #5434
             checked += 1
             assert 0.9 < float(environment["Density"]) < 1.1, path.relative_to(ROOT)
     assert checked >= 20

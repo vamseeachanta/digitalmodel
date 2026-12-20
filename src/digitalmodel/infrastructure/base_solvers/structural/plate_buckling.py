@@ -139,20 +139,27 @@ class PlateBuckling:
         poisson_ratio = plate_cfg["poisson_ratio"]
         water_depth = round(plate_cfg["water_depth"] / 0.3048, 2)  # ft
 
-        s_by_l = breadth / length
+        # Ratios from the unrounded dimensions. t/s was rounded to 0.01 and
+        # then squared in the elastic resistance, which put sigma_E between
+        # 0.44x and 1.44x of exact (+44 % at t = 20 mm, s = 0.8 m) (issue
+        # #5434, PRO-118). The dimensions below stay rounded for display only.
+        length_exact = plate_cfg["length"] / 0.3048  # ft
+        breadth_exact = plate_cfg["breadth"] / 0.3048  # ft
+        thickness_exact = plate_cfg["thickness"] / 0.3048  # ft
+        s_by_l = breadth_exact / length_exact
         l_by_s = 1 / s_by_l
         c = 2 - s_by_l
-        t_by_s = thickness / breadth
+        t_by_s = thickness_exact / breadth_exact
         s_by_t = 1 / t_by_s
-        l_by_t = length / thickness
+        l_by_t = length_exact / thickness_exact
 
         plate_properties = {
-            "s/l": round(s_by_l, 2),
-            "l/s": round(l_by_s, 2),
-            "c": round(c, 2),
-            "t/s": round(t_by_s, 2),
-            "s/t": round(s_by_t, 2),
-            "l/t": round(l_by_t, 2),
+            "s/l": s_by_l,
+            "l/s": l_by_s,
+            "c": c,
+            "t/s": t_by_s,
+            "s/t": s_by_t,
+            "l/t": l_by_t,
             "yield_strength": yield_strength,
             "breadth": round(breadth, 2),
             "young_modulus": young_modulus,

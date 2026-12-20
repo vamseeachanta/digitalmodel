@@ -10,6 +10,7 @@ from typing import Dict, Any, List, Optional, Union
 import pandas as pd
 import yaml
 from digitalmodel.common.yaml_dump import NoAliasDumper
+from digitalmodel.solvers.orcaflex.library_generator import csv_row_to_line_type
 from datetime import datetime
 import logging
 
@@ -331,6 +332,14 @@ class OrcaFlexModelGenerator:
                 model['Line'] = {}
 
             model['Line'].update(riser_props)
+            # The CSV row is in kg/m, N and N.m^2; the templates are OrcaFlex
+            # SI (te/m, kN, kN.m^2), so the stiffness and mass fields the
+            # template reads are converted (#5434, PRO-118). The raw CSV
+            # 'Mass' column (kg/m) is kept under its own name.
+            si = csv_row_to_line_type(riser_props)
+            model['Line']['MassPerUnitLength'] = si['MassPerUnitLength']
+            model['Line']['EA'] = si['EA']
+            model['Line']['EI'] = si['EI'][0]
 
             # Apply overrides
             for key, value in config['riser'].items():
