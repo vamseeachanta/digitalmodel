@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
+from digitalmodel.common import validate as _v
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +115,11 @@ def compute_hoop_stress(
     float
         Hoop stress (psi).  Positive = tensile (burst load).
     """
+    _v.finite("differential_pressure_psi", differential_pressure_psi)
+    _v.positive("od_in", od_in)
+    _v.positive("id_in", id_in)
+    if id_in >= od_in:
+        raise ValueError(f"id_in must be below od_in, got {id_in} >= {od_in}")
     t = (od_in - id_in) / 2.0
     d_mean = (od_in + id_in) / 2.0
     return differential_pressure_psi * d_mean / (2.0 * t)

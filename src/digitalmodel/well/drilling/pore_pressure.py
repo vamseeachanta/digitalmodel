@@ -69,6 +69,7 @@ import math
 import statistics
 from pathlib import Path
 from typing import Any
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "PorePressureDistribution",
@@ -282,6 +283,8 @@ def eaton_pore_pressure(
         raise ValueError("log_type must be 'resistivity' or 'sonic'")
     if observed <= 0 or normal <= 0:
         raise ValueError("observed and normal log values must be > 0")
+    _v.positive("overburden_emw_ppg", overburden_emw_ppg)
+    _v.positive("normal_pressure_emw_ppg", normal_pressure_emw_ppg)
     if overburden_emw_ppg <= normal_pressure_emw_ppg:
         raise ValueError("overburden must exceed the normal pore pressure")
 
@@ -332,6 +335,10 @@ def bowers_pore_pressure(
     """
     if tvd_ft <= 0:
         raise ValueError("tvd_ft must be > 0")
+    _v.positive("overburden_emw_ppg", overburden_emw_ppg)
+    _v.positive("v0_ft_s", v0_ft_s)
+    if velocity_ft_s is not None:
+        _v.positive("velocity_ft_s", velocity_ft_s)
     if (velocity_ft_s is None) == (sonic_dt_us_ft is None):
         raise ValueError("provide exactly one of velocity_ft_s or sonic_dt_us_ft")
     if a <= 0 or b <= 0:

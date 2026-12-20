@@ -15,6 +15,7 @@ import yaml
 
 from .foundation import interpolate_py, spring_stations, spring_table_kn
 from .spec import FlexJoint, LineSection, RiserGlobalModelSpec, VesselMotion
+from digitalmodel.common import validate as _v
 
 MIN_OD_M = 1.0e-3  # sections with no displaced volume (e.g. a slip section) still need an OD
 CONN_KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
@@ -43,6 +44,7 @@ def equivalent_string_top_tension_n(spec: RiserGlobalModelSpec) -> float:
 
 def hydrodynamic_od_m(displaced_volume_per_m_m3: float) -> float:
     """Diameter whose circular area equals the displaced volume per metre."""
+    _v.non_negative("displaced_volume_per_m_m3", displaced_volume_per_m_m3)
     if displaced_volume_per_m_m3 <= 0:
         return MIN_OD_M
     return math.sqrt(4.0 * displaced_volume_per_m_m3 / math.pi)

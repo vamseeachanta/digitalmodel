@@ -488,435 +488,435 @@ digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.
 digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.dwt,negative,15.0,15.0,unchanged,open
 digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,NaN,15.0,15.0,unchanged,open
 digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,negative,15.0,15.0,unchanged,open
-digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[0].submerged_weight_kn,negative,-14.5,5.5,changed number,open
-digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[1].submerged_weight_kn,negative,9.0,5.5,changed number,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.ID_IN,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.ID_IN,negative,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.LENGTH_FT,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.LENGTH_FT,negative,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.OD_IN,NaN,id_mm=495.29999999999995,id_mm=495.29999999999995,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.OD_IN,negative,id_mm=495.29999999999995,id_mm=495.29999999999995,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.PRESSURE_RATING_PSI,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.PRESSURE_RATING_PSI,negative,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WALL_THICKNESS_IN,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WALL_THICKNESS_IN,negative,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_AIR_KIPS,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_AIR_KIPS,negative,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_WATER_KIPS,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
-digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_WATER_KIPS,negative,submerged_weight_kn=-16.903236,submerged_weight_kn=16.903236,changed number,open
-digitalmodel.drilling_riser.assembly,minimum_top_tension_16q,t_srmin_kn,negative,-1295.2380952380952,1295.2380952380952,changed number,open
-digitalmodel.drilling_riser.damping,modal_damping_equivalent,freq_hz,negative,-0.033007475966816885,0.033007475966816885,changed number,open
-digitalmodel.drilling_riser.damping,modal_damping_equivalent,mass_proportional,negative,0.02982437710497898,0.033007475966816885,changed number,open
-digitalmodel.drilling_riser.damping,modal_damping_equivalent,stiffness_proportional,negative,-0.02982437710497898,0.033007475966816885,changed number,open
-digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,omega_1,negative,[0]=-0.04,[0]=0.024,changed number,open
-digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,omega_2,negative,[0]=0.04,[0]=0.024,changed number,open
-digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,zeta,negative,[0]=-0.024,[0]=0.024,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.current_direction,negative,f_env_n=6698450.293894727,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.current_speed,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.return_period,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.return_period,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_direction,negative,f_env_n=6698497.563760017,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_hs,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_tp,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_tp,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wind_direction,negative,f_env_n=6698580.468546076,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wind_speed,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.m_eff_high_kg,negative,provenance.m_eff_band_kg[1]=-80000000.0,provenance.m_eff_band_kg[1]=80000000.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.m_eff_low_kg,negative,provenance.m_eff_band_kg[0]=-50000000.0,provenance.m_eff_band_kg[0]=50000000.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.t_eds_s,negative,lead_time_margin_s=120.0,lead_time_margin_s=-120.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.thrust_efficiency,negative,f_net_n=7698683.75,f_net_n=5698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.beam_m,negative,f_env_n=3481003.75,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.displacement_t,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.displacement_t,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.draft_m,negative,f_env_n=1949753.7499999998,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.length_m,negative,f_env_n=1949753.7499999998,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.windage_area_m2,negative,f_env_n=5167433.75,f_env_n=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.water_depth_ref_m,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,config.water_depth_ref_m,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_max_deg,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_max_deg,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_mean_deg,NaN,r_watch_m=300.0,r_watch_m=0.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_mean_deg,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,dp_state.total_available_thrust_n,negative,surviving_thrust_n=-1000000.0,surviving_thrust_n=1000000.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,t_now_s,negative,lead_time_margin_s=-119.0,lead_time_margin_s=-120.0,changed number,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,v0_mps,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,v0_mps,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,water_depth_m,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,open
-digitalmodel.drilling_riser.drift_off,drift_off_screen,x0_m,negative,time_to_limit_s=4.189022777617042,time_to_limit_s=0.0,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.current_direction,negative,[0]=6698450.293894727,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.current_speed,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.return_period,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.return_period,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_direction,negative,[0]=6698497.563760017,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_hs,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_tp,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_tp,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wind_direction,negative,[0]=6698580.468546076,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wind_speed,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_high_kg,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_high_kg,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_low_kg,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_low_kg,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.t_eds_s,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.t_eds_s,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.thrust_efficiency,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.thrust_efficiency,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.beam_m,negative,[0]=3481003.75,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.displacement_t,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.displacement_t,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.draft_m,negative,[0]=1949753.7499999998,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.length_m,negative,[0]=1949753.7499999998,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.windage_area_m2,negative,[0]=5167433.75,[0]=6698683.75,changed number,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.water_depth_ref_m,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.drift_off,environmental_force_n,config.water_depth_ref_m,negative,[0]=6698683.75,[0]=6698683.75,unchanged,open
-digitalmodel.drilling_riser.generic_campaign,horizontal_shift,direction,negative,[1]=-10.0,[1]=10.0,changed number,open
-digitalmodel.drilling_riser.generic_campaign,horizontal_shift,offset,negative,[1]=-10.0,[1]=10.0,changed number,open
-digitalmodel.drilling_riser.generic_campaign,tagged,value,negative,value=-1.0,value=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.build,hydrodynamic_od_m,displaced_volume_per_m_m3,negative,0.001,1.2666024736934256,changed number,open
-digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,closure_s,negative,[0].duration_s=-2.5,[0].duration_s=0.5,changed number,open
-digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,hold_n,negative,[0].tension_n=5100000.0,[0].tension_n=5700000.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,open_fraction,negative,[5].tension_n=0.0,[5].tension_n=3000000.0,zero,open
-digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,step_s,negative,[0].duration_s=2.5,[0].duration_s=0.5,changed number,open
-digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,t0_n,negative,[0].tension_n=-5100000.0,[0].tension_n=5700000.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,drive_off_ramp_s,NaN,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,drive_off_ramp_s,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,dt_s,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,duration_s,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.current_m_s,negative,x[1]=-0.0003202149371397771,x[1]=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.heading_deg,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.hs_m,NaN,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.hs_m,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.tp_s,NaN,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.tp_s,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.wind_u10_m_s,negative,x[1]=3.8275419580205606e-07,x[1]=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,initial_speed_m_s,negative,x[1]=-0.04967216982067979,x[1]=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,thrust_n,negative,x[1]=-1.0415080157879077e-09,x[1]=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.beam_m,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.current_cx,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.current_cy,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.displacement_t,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.draft_m,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.length_m,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_area_x_m2,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_area_y_m2,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_cx,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_cy,negative,t[0]=0.0,t[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,heading_deg,negative,[1]=-0.0043936376684304045,[1]=0.0043936376684304045,changed number,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,hs_m,negative,[0]=0.0,[0]=0.1258556667219186,zero,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,tp_s,negative,[0]=0.0,[0]=0.1258556667219186,zero,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_surge,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_surge,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_sway,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_sway,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.beam_m,negative,[0]=-0.1258556667219186,[0]=0.1258556667219186,changed number,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cx,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cx,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cy,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cy,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.displacement_t,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.displacement_t,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.draft_m,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.draft_m,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.length_m,negative,[1]=-0.0043936376684304045,[1]=0.0043936376684304045,changed number,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_x_m2,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_x_m2,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_y_m2,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_y_m2,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cx,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cx,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cy,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cy,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[0],NaN,bin_width=0.0,bin_width=0.73,zero,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[0],negative,counts[0]=1.0,counts[0]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[1],negative,counts[1]=1.0,counts[1]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[2],negative,counts[1]=1.0,counts[1]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[3],negative,counts[3]=0.0,counts[3]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[4],negative,counts[9]=1.0,counts[9]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[5],negative,counts[9]=1.0,counts[9]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[6],negative,counts[0]=1.0,counts[0]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[0],negative,[6]=10.0,[6]=9.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[1],negative,[0]=5.0,[0]=4.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[2],negative,[0]=5.0,[0]=4.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[3],negative,[0]=2.0,[0]=4.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[4],negative,[2]=2.0,[2]=7.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[5],negative,[2]=8.0,[2]=7.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[6],negative,[4]=9.0,[4]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[7],negative,[4]=9.0,[4]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[8],negative,[7]=10.0,[7]=9.0,changed number,open
-digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,length_m,NaN,0.0,6.0,zero,open
-digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,length_m,negative,0.0,6.0,zero,open
-digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,top_z_m,NaN,10.0,6.0,changed number,open
-digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,top_z_m,negative,10.0,6.0,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[0],NaN,2.0,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[0],negative,2.0,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[1],NaN,1.0,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[1],negative,1.0,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[2],NaN,1.5,1.5,unchanged,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[2],negative,1.5,1.5,unchanged,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[0],negative,0.5,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[1],negative,-0.5,1.5,changed number,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[2],NaN,1.5,1.5,unchanged,open
-digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[2],negative,1.5,1.5,unchanged,open
-digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,demand,negative,demand=-98.0,demand=98.0,changed number,open
-digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,reference,negative,reference=-100.0,reference=100.0,changed number,open
-digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,tolerance,negative,tolerance=-0.01,tolerance=0.01,changed number,open
-digitalmodel.drilling_riser.global_model.spec,tube_section,youngs_modulus_pa,negative,ea_n=-8391075853.854565,ea_n=8391075853.854565,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.a,negative,a=-123457.0,a=123457.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.b[0],negative,b[0]=-0.000123457,b[0]=0.000123457,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.b[1],negative,b[1]=-1.0,b[1]=-9876540000.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.d,negative,d=-3.0,d=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][0],NaN,[1]=3.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][0],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][1],NaN,[1]=3.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][0],NaN,[2]=3.0,[2]=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][0],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][1],NaN,[1]=4.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][0],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][1],NaN,[3]=1.0,[3]=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][1],negative,[1]=2.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][0],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][1],NaN,[1]=3.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][1],negative,[0]=3.0,[0]=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][0],NaN,[3]=4.0,[3]=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][0],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][1],NaN,[1]=5.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][1],negative,[1]=4.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][0],NaN,[3]=5.0,[3]=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][0],negative,[1]=0.0,[1]=1.0,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][1],NaN,[1]=3.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][1],negative,[1]=5.0,[1]=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[0],NaN,[2].t=0.0,[2].t=0.2,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[0],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[1],NaN,[3].t=0.3,[3].t=0.1,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[1],negative,[0].m=-1.0,[0].m=-3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[2],NaN,[2].t=0.0,[2].t=0.2,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[2],negative,[2].t=0.0,[2].t=0.2,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[3],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[0],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[0],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[1],negative,[0].p=-9.1,[0].p=9.1,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[2],negative,[1].p=-9.2,[1].p=9.2,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[3],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[0],NaN,[0].t=0.0,[0].t=0.1,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[0],negative,[1].t=0.0,[1].t=0.2,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[1],NaN,[0].t=0.3,[0].t=0.1,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[1],negative,[0].t=0.3,[0].t=0.1,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[2],NaN,[1].t=0.0,[1].t=0.2,zero,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[2],negative,[1].te=-4.0,[1].te=4.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[3],negative,[1].t=0.3,[1].t=0.2,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[0],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[0],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[1],negative,[0].t=-0.1,[0].t=0.1,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[2],negative,[1].t=-0.2,[1].t=0.2,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[3],negative,[0].t=0.1,[0].t=0.1,unchanged,open
-digitalmodel.drilling_riser.global_model.w5_channels,stats,values[0],negative,min=-1.0,min=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,stats,values[1],NaN,max=2.0,max=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,stats,values[1],negative,min=-3.0,min=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,stats,values[2],negative,min=-2.0,min=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,stats,values[3],negative,min=-2.0,min=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.mx[0],negative,[0].mx=-3.0,[0].mx=3.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.mx[1],negative,[1].mx=-6.0,[1].mx=6.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.my[0],negative,[0].my=-4.0,[0].my=4.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.my[1],negative,[1].my=-1.0,[1].my=-8.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.te[0],negative,[0].te=-1.0,[0].te=1.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.te[1],negative,[1].te=-2.0,[1].te=2.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,t[0],negative,[0].t=-1.0,[0].t=0.0,changed number,open
-digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,t[1],negative,[1].t=-1.0,[1].t=1.0,changed number,open
-digitalmodel.drilling_riser.heave_response,stop_margin,data.net_upstroke_m,negative,2.65,1.85,changed number,open
-digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.deck_elevation_m,negative,clearance_m=-39.0,clearance_m=11.0,changed number,open
-digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.still_water_elevation_m,negative,clearance_m=39.0,clearance_m=11.0,changed number,open
-digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.upward_heave_m,negative,clearance_m=10.0,clearance_m=11.0,changed number,open
-digitalmodel.drilling_riser.operability,operability_fraction,hs_limit,NaN,0.0,0.0,unchanged,open
-digitalmodel.drilling_riser.operability,operability_fraction,hs_limit,negative,0.0,0.0,unchanged,open
-digitalmodel.drilling_riser.operability,significant_wave_height_limit,allowable_motion_m,negative,-2.5,2.5,changed number,open
-digitalmodel.drilling_riser.operability,significant_wave_height_limit,rao_amplitude,negative,-2.5,2.5,changed number,open
-digitalmodel.drilling_riser.operability,watch_circle_radius_m,offset_pct,negative,-75.0,75.0,changed number,open
-digitalmodel.drilling_riser.operability,watch_circle_radius_m,water_depth_m,negative,-75.0,75.0,changed number,open
-digitalmodel.drilling_riser.operations_envelope,shedding_frequency_hz,strouhal,negative,-0.24104129840912747,0.24104129840912747,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,air_density,negative,342.0378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.added_mass_ratio,NaN,342.4053046875,342.4053046875,unchanged,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.added_mass_ratio,negative,342.4053046875,342.4053046875,unchanged,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.current_area_m2,negative,34.905304687500006,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.current_coefficient,negative,34.905304687500006,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.displacement_kg,NaN,342.4053046875,342.4053046875,unchanged,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.displacement_kg,negative,342.4053046875,342.4053046875,unchanged,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.exposed_length_m,negative,-34.5378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.wind_area_m2,negative,342.0378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.wind_coefficient,negative,342.0378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel_speed_m_s,negative,804.2065546875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,water_density,negative,-342.0378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.current_m_s,negative,34.905304687500006,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.hs_m,negative,342.4053046875,342.4053046875,unchanged,open
-digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.wind_m_s,negative,342.0378046875,342.4053046875,changed number,open
-digitalmodel.drilling_riser.operations_events,watch_circles,disconnect_offset_m,negative,disconnect_offset_m=-1.0,disconnect_offset_m=1.0,changed number,open
-digitalmodel.drilling_riser.operations_events,watch_circles,preparation_s,NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[3],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[3],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[2],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[3],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[3],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,open
-digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[3],negative,disconnect_time_s=-1.0,disconnect_time_s=1.0,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,po_kpa,negative,-3824.593499999997,4560.092249999998,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,rho_contents,negative,-22653.3615,4560.092249999998,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,rho_water,negative,-21917.86275,4560.092249999998,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,z_ref_m,negative,3824.593499999997,4560.092249999998,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[0],negative,-1.0,1.0,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[1],NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[1],negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[2],NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[2],negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[0],negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[1],NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[1],negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[2],NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[0],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[0],negative,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[1],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[1],negative,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[2],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[2],negative,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[3],negative,-0.41250000000000003,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[4],negative,0.41250000000000003,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[0],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[0],negative,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[1],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[1],negative,0.92,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[2],NaN,0.7875000000000001,0.7875000000000001,unchanged,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[2],negative,0.8666666666666667,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[3],negative,0.8083333333333333,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[4],negative,0.7523809523809524,0.7875000000000001,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,d,NaN,3.1938895972416505e-13,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,d,negative,65.7048110546352,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,h,NaN,3.1938895972416505e-13,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,h,negative,89.9,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,opening,NaN,3.1938895972416505e-13,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,opening,negative,0.0,44.99999999999988,zero,open
-digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,tol,NaN,44.95,44.99999999999988,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,reach,d,negative,-0.4826210990937363,0.5175312289501715,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,reach,h,negative,0.4826210990937363,0.5175312289501715,changed number,open
-digitalmodel.drilling_riser.postprocess.clearance,reach,theta_deg,negative,0.4826210990937363,0.5175312289501715,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,confidence,negative,ci_low=7.236383409733634,ci_low=6.994821561731349,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[0],negative,loc=3.2582490096673222,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[1],negative,loc=3.117575336660046,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[2],negative,loc=3.30903798126512,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[3],negative,loc=2.956595271333774,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[4],negative,loc=3.211229192417992,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[5],negative,loc=3.146338916741577,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[6],negative,loc=3.283623327530983,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[7],negative,loc=3.0566021848087157,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[8],negative,loc=3.1895720374927423,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[9],negative,loc=3.2329141139583406,loc=7.1156024857324915,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_quantile,loc,negative,3.5007346546248908,5.500734654624891,changed number,open
-digitalmodel.drilling_riser.postprocess.extremes,gumbel_quantile,scale,negative,-3.5007346546248908,5.500734654624891,changed number,open
-digitalmodel.drilling_riser.postprocess.pressure,burst_pressure_mpa,smts,negative,-62.383246250395075,249.5329850015803,changed number,open
-digitalmodel.drilling_riser.postprocess.pressure,burst_pressure_mpa,smys,negative,62.383246250395075,249.5329850015803,changed number,open
-digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,e,negative,-0.09999984539231636,0.09999984539231636,changed number,open
-digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,nu,negative,0.09999984539231636,0.09999984539231636,unchanged,open
-digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,smys,negative,-0.09999984539231636,0.09999984539231636,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[0],negative,8.875,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[1],negative,12.285714285714285,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[2],negative,10.125,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[3],negative,14.5,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[4],negative,9.375,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[5],negative,15.5,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[6],negative,9.875,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[7],negative,10.857142857142858,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[8],negative,8.875,8.5,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[0],negative,[0]=-1.0,[0]=0.0,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[1],negative,[3]=0.0,[3]=3.0,zero,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[2],negative,[1]=1.0,[1]=2.0,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[3],negative,[1]=1.0,[1]=2.0,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[4],negative,[2]=-1.0,[2]=0.0,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[5],negative,[2]=-1.0,[2]=0.0,changed number,open
-digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[6],negative,[2]=-3.0,[2]=0.0,changed number,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_max_deg,NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_max_deg,negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_mean_deg,negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.von_mises_design_factor,NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.von_mises_design_factor,negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,decision_static_angle_deg,negative,-1.0,1.0,changed number,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,dyn_angle_deg,NaN,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,dyn_angle_deg,negative,1.0,1.0,unchanged,open
-digitalmodel.drilling_riser.riser_properties,apparent_mass_from_ratio,submerged_to_dry_ratio_dimensionless,negative,-600.0,600.0,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_buoyancy_diameter_m,inputs.submerged_mass_kg_per_m,negative,0.5360260762999467,0.48620404429016195,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_joint_properties,inputs.poisson_ratio_dimensionless,negative,torsional_stiffness_n_m2=0.02411593110646272,torsional_stiffness_n_m2=0.012985501365018387,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_joint_properties,inputs.submerged_mass_per_joint_kg,negative,total_submerged_mass_kg=-3.0,total_submerged_mass_kg=3.0,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_soil_pressure_pa,inputs.line_load_n_per_m,negative,-20000.0,20000.0,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_tension_balance,inputs.inservice_mass_kg,negative,inservice_weight_n=-3000.0,inservice_weight_n=3000.0,changed number,open
-digitalmodel.drilling_riser.riser_properties,compute_tension_balance,inputs.top_tension_n,negative,bottom_tension_n=-13000.0,bottom_tension_n=7000.0,changed number,open
-digitalmodel.drilling_riser.section,cross_sectional_area,inner_diameter,negative,166.89710972195775,166.89710972195775,unchanged,open
-digitalmodel.drilling_riser.section,cross_sectional_area,outer_diameter,negative,166.89710972195775,166.89710972195775,unchanged,open
-digitalmodel.drilling_riser.section,moment_of_inertia,inner_diameter,negative,9550.947880572974,9550.947880572974,unchanged,open
-digitalmodel.drilling_riser.section,moment_of_inertia,outer_diameter,negative,9550.947880572974,9550.947880572974,unchanged,open
-digitalmodel.drilling_riser.section,polar_moment_of_inertia,inner_diameter,negative,19101.89576114595,19101.89576114595,unchanged,open
-digitalmodel.drilling_riser.section,polar_moment_of_inertia,outer_diameter,negative,19101.89576114595,19101.89576114595,unchanged,open
-digitalmodel.drilling_riser.section,section_properties,inner_diameter,negative,area=0.37699111843077526,area=0.37699111843077526,unchanged,open
-digitalmodel.drilling_riser.section,section_properties,outer_diameter,negative,area=0.37699111843077526,area=0.37699111843077526,unchanged,open
-digitalmodel.drilling_riser.section,section_properties,poisson_ratio,negative,shear_modulus=120000000000.0,shear_modulus=72000000000.0,changed number,open
-digitalmodel.drilling_riser.section,section_properties,youngs_modulus,negative,shear_modulus=-72000000000.0,shear_modulus=72000000000.0,changed number,open
-digitalmodel.drilling_riser.section,section_properties_imperial,inner_diameter_in,negative,area=0.018241469247509922,area=0.018241469247509922,unchanged,open
-digitalmodel.drilling_riser.section,section_properties_imperial,outer_diameter_in,negative,area=0.018241469247509922,area=0.018241469247509922,unchanged,open
-digitalmodel.drilling_riser.section,section_properties_imperial,poisson_ratio,negative,shear_modulus=114912621552.96666,shear_modulus=68947572931.78,changed number,open
-digitalmodel.drilling_riser.section,section_properties_imperial,youngs_modulus_ksi,negative,shear_modulus=-68947572931.78,shear_modulus=68947572931.78,changed number,open
-digitalmodel.drilling_riser.section,shear_modulus,youngs_modulus,negative,-20000000000.0,20000000000.0,changed number,open
-digitalmodel.drilling_riser.stackup,effective_tension,depth_factor,negative,925.0,675.0,changed number,open
-digitalmodel.drilling_riser.stackup,effective_tension,submerged_weight_kn,negative,925.0,675.0,changed number,open
-digitalmodel.drilling_riser.stackup,effective_tension,top_tension_kn,negative,-925.0,675.0,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,buoyancy_uplift_kn,negative,3756.7499999999995,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,f_bt,negative,3756.7499999999995,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,f_wt,negative,-1979.2500000000005,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,internal_area_m2,negative,443.25000000000034,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,mud_column_m,negative,-4079.25,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,mud_density_kn_m3,negative,-4079.25,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,seawater_column_m,negative,6743.25,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,seawater_density_kn_m3,negative,6743.25,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,submerged_weight_kn,negative,-1979.2500000000005,2220.7499999999995,changed number,open
-digitalmodel.drilling_riser.stackup,top_tension_required,dynamic_factor,negative,-625.0,625.0,changed number,open
-digitalmodel.drilling_riser.stackup,top_tension_required,submerged_weight_kn,negative,-625.0,625.0,changed number,open
-digitalmodel.drilling_riser.stackup,wall_thickness_required,design_pressure_mpa,negative,-7.247282608695652,7.247282608695652,changed number,open
-digitalmodel.drilling_riser.stackup,wall_thickness_required,od_mm,negative,-7.247282608695652,7.247282608695652,changed number,open
-digitalmodel.drilling_riser.stackup,wall_thickness_required,safety_factor,negative,-7.247282608695652,7.247282608695652,changed number,open
-digitalmodel.drilling_riser.stackup,wall_thickness_required,smys_mpa,negative,-7.247282608695652,7.247282608695652,changed number,open
-digitalmodel.drilling_riser.stackup_static_weights,adjusted_joint_weights,inputs.buoyancy_submerged_weight_n,negative,[1]=-1.0,[1]=-2000.0,changed number,open
-digitalmodel.drilling_riser.stackup_static_weights,adjusted_joint_weights,inputs.submerged_weight_n,negative,[1]=-2001.0,[1]=-2000.0,changed number,open
-digitalmodel.drilling_riser.stackup_static_weights,minimum_tension,inputs.additional_supported_weight_n,negative,factored_weight_n=396000.0,factored_weight_n=436000.0,changed number,open
-digitalmodel.drilling_riser.stackup_static_weights,minimum_tension,inputs.lower_package_submerged_weight_n,negative,additional_overpull_n=0.0,additional_overpull_n=64000.0,zero,open
-digitalmodel.drilling_riser.stackup_static_weights,section_weights,inputs.auxiliary_wet_weight_n_m,negative,reference_wet_weight_n_m=1360.0,reference_wet_weight_n_m=1440.0,changed number,open
-digitalmodel.drilling_riser.stackup_static_weights,section_weights,inputs.wet_joint_weight_n,negative,reference_wet_weight_n_m=-1360.0,reference_wet_weight_n_m=1440.0,changed number,open
-digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].top_tension_kn,negative,[0].top_tension_n=-2000000.0,[0].top_tension_n=2000000.0,changed number,open
-digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].total_available_thrust_kn,negative,[0].dp.total_available_thrust_n=-800000.0,[0].dp.total_available_thrust_n=800000.0,changed number,open
-digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].total_commanded_thrust_kn,negative,[0].dp.total_commanded_thrust_n=-600000.0,[0].dp.total_commanded_thrust_n=600000.0,changed number,open
-digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].vessel_offset_m,negative,[0].vessel_offset_m=-12.0,[0].vessel_offset_m=12.0,changed number,open
-digitalmodel.drilling_riser.tool_passage,annular_clearance_mm,riser_id_mm,negative,-403.22499999999997,92.07499999999999,changed number,open
-digitalmodel.drilling_riser.tool_passage,annular_clearance_mm,tool_od_mm,negative,403.22499999999997,92.07499999999999,changed number,open
-digitalmodel.drilling_riser.tool_passage,minimum_riser_id_required,clearance_mm,negative,100.0,300.0,changed number,open
-digitalmodel.drilling_riser.tool_passage,minimum_riser_id_required,tool_od_mm,negative,-100.0,300.0,changed number,open
-digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,connector_length_m,negative,9.5,13.5,changed number,open
-digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,margin_m,negative,10.5,13.5,changed number,open
-digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,tool_length_m,negative,-6.5,13.5,changed number,open
+digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[0].submerged_weight_kn,negative,-14.5,5.5,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[1].submerged_weight_kn,negative,9.0,5.5,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.ID_IN,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.ID_IN,negative,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.LENGTH_FT,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.LENGTH_FT,negative,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.OD_IN,NaN,id_mm=495.29999999999995,id_mm=495.29999999999995,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.OD_IN,negative,id_mm=495.29999999999995,id_mm=495.29999999999995,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.PRESSURE_RATING_PSI,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.PRESSURE_RATING_PSI,negative,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WALL_THICKNESS_IN,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WALL_THICKNESS_IN,negative,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_AIR_KIPS,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_AIR_KIPS,negative,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_WATER_KIPS,NaN,od_mm=533.4,od_mm=533.4,unchanged,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.WEIGHT_WATER_KIPS,negative,submerged_weight_kn=-16.903236,submerged_weight_kn=16.903236,changed number,"harmless - data-record normaliser; a non-positive or NaN value is treated as missing, and weight in water is signed"
+digitalmodel.drilling_riser.assembly,minimum_top_tension_16q,t_srmin_kn,negative,-1295.2380952380952,1295.2380952380952,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.damping,modal_damping_equivalent,freq_hz,negative,-0.033007475966816885,0.033007475966816885,changed number,fixed
+digitalmodel.drilling_riser.damping,modal_damping_equivalent,mass_proportional,negative,0.02982437710497898,0.033007475966816885,changed number,fixed
+digitalmodel.drilling_riser.damping,modal_damping_equivalent,stiffness_proportional,negative,-0.02982437710497898,0.033007475966816885,changed number,fixed
+digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,omega_1,negative,[0]=-0.04,[0]=0.024,changed number,fixed
+digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,omega_2,negative,[0]=0.04,[0]=0.024,changed number,fixed
+digitalmodel.drilling_riser.damping,rayleigh_damping_coefficients,zeta,negative,[0]=-0.024,[0]=0.024,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.current_direction,negative,f_env_n=6698450.293894727,f_env_n=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.current_speed,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.return_period,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.return_period,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_direction,negative,f_env_n=6698497.563760017,f_env_n=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_hs,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_tp,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wave_tp,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wind_direction,negative,f_env_n=6698580.468546076,f_env_n=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,drift_off_screen,condition.wind_speed,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.m_eff_high_kg,negative,provenance.m_eff_band_kg[1]=-80000000.0,provenance.m_eff_band_kg[1]=80000000.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.m_eff_low_kg,negative,provenance.m_eff_band_kg[0]=-50000000.0,provenance.m_eff_band_kg[0]=50000000.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.t_eds_s,negative,lead_time_margin_s=120.0,lead_time_margin_s=-120.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.thrust_efficiency,negative,f_net_n=7698683.75,f_net_n=5698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.beam_m,negative,f_env_n=3481003.75,f_env_n=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.displacement_t,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.displacement_t,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.draft_m,negative,f_env_n=1949753.7499999998,f_env_n=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.length_m,negative,f_env_n=1949753.7499999998,f_env_n=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.vessel.windage_area_m2,negative,f_env_n=5167433.75,f_env_n=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.water_depth_ref_m,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,config.water_depth_ref_m,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_max_deg,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_max_deg,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_mean_deg,NaN,r_watch_m=300.0,r_watch_m=0.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,criteria.flexjoint_angle_mean_deg,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,dp_state.total_available_thrust_n,negative,surviving_thrust_n=-1000000.0,surviving_thrust_n=1000000.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,t_now_s,negative,lead_time_margin_s=-119.0,lead_time_margin_s=-120.0,changed number,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,v0_mps,NaN,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,v0_mps,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,harmless - initial offset and velocity are signed along the drift
+digitalmodel.drilling_riser.drift_off,drift_off_screen,water_depth_m,negative,r_watch_m=0.0,r_watch_m=0.0,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,drift_off_screen,x0_m,negative,time_to_limit_s=4.189022777617042,time_to_limit_s=0.0,changed number,harmless - initial offset and velocity are signed along the drift
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.current_direction,negative,[0]=6698450.293894727,[0]=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.current_speed,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.return_period,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.return_period,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_direction,negative,[0]=6698497.563760017,[0]=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_hs,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_tp,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wave_tp,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wind_direction,negative,[0]=6698580.468546076,[0]=6698683.75,changed number,harmless - directions are signed angles
+digitalmodel.drilling_riser.drift_off,environmental_force_n,condition.wind_speed,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_high_kg,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_high_kg,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_low_kg,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.m_eff_low_kg,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.t_eds_s,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.t_eds_s,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.thrust_efficiency,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.thrust_efficiency,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.beam_m,negative,[0]=3481003.75,[0]=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.displacement_t,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.displacement_t,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.draft_m,negative,[0]=1949753.7499999998,[0]=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.length_m,negative,[0]=1949753.7499999998,[0]=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.vessel.windage_area_m2,negative,[0]=5167433.75,[0]=6698683.75,changed number,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.water_depth_ref_m,NaN,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.drift_off,environmental_force_n,config.water_depth_ref_m,negative,[0]=6698683.75,[0]=6698683.75,unchanged,fixed
+digitalmodel.drilling_riser.generic_campaign,horizontal_shift,direction,negative,[1]=-10.0,[1]=10.0,changed number,harmless - offset and direction are signed
+digitalmodel.drilling_riser.generic_campaign,horizontal_shift,offset,negative,[1]=-10.0,[1]=10.0,changed number,harmless - offset and direction are signed
+digitalmodel.drilling_riser.generic_campaign,tagged,value,negative,value=-1.0,value=1.0,changed number,harmless - tags a value of either sign
+digitalmodel.drilling_riser.global_model.build,hydrodynamic_od_m,displaced_volume_per_m_m3,negative,0.001,1.2666024736934256,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,closure_s,negative,[0].duration_s=-2.5,[0].duration_s=0.5,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,hold_n,negative,[0].tension_n=5100000.0,[0].tension_n=5700000.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,open_fraction,negative,[5].tension_n=0.0,[5].tension_n=3000000.0,zero,fixed
+digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,step_s,negative,[0].duration_s=2.5,[0].duration_s=0.5,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,anti_recoil_stages,t0_n,negative,[0].tension_n=-5100000.0,[0].tension_n=5700000.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,drive_off_ramp_s,NaN,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,drive_off_ramp_s,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,dt_s,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,duration_s,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.current_m_s,negative,x[1]=-0.0003202149371397771,x[1]=0.0,changed number,"harmless - heading, current and initial speed are signed"
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.heading_deg,negative,t[0]=0.0,t[0]=0.0,unchanged,"harmless - heading, current and initial speed are signed"
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.hs_m,NaN,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.hs_m,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.tp_s,NaN,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.tp_s,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,env.wind_u10_m_s,negative,x[1]=3.8275419580205606e-07,x[1]=0.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,initial_speed_m_s,negative,x[1]=-0.04967216982067979,x[1]=0.0,changed number,"harmless - heading, current and initial speed are signed"
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,thrust_n,negative,x[1]=-1.0415080157879077e-09,x[1]=0.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.beam_m,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.current_cx,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.current_cy,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.displacement_t,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.draft_m,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.length_m,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_area_x_m2,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_area_y_m2,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_cx,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,drift_trajectory,v.wind_cy,negative,t[0]=0.0,t[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,heading_deg,negative,[1]=-0.0043936376684304045,[1]=0.0043936376684304045,changed number,"harmless - heading, current and initial speed are signed"
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,hs_m,negative,[0]=0.0,[0]=0.1258556667219186,zero,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,tp_s,negative,[0]=0.0,[0]=0.1258556667219186,zero,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_surge,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_surge,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_sway,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.added_mass_sway,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.beam_m,negative,[0]=-0.1258556667219186,[0]=0.1258556667219186,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cx,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cx,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cy,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.current_cy,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.displacement_t,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.displacement_t,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.draft_m,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.draft_m,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.length_m,negative,[1]=-0.0043936376684304045,[1]=0.0043936376684304045,changed number,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_x_m2,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_x_m2,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_y_m2,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_area_y_m2,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cx,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cx,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cy,NaN,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.events,wave_drift_force_n,v.wind_cy,negative,[0]=0.1258556667219186,[0]=0.1258556667219186,unchanged,fixed
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[0],NaN,bin_width=0.0,bin_width=0.73,zero,fixed
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[0],negative,counts[0]=1.0,counts[0]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[1],negative,counts[1]=1.0,counts[1]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[2],negative,counts[1]=1.0,counts[1]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[3],negative,counts[3]=0.0,counts[3]=1.0,zero,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[4],negative,counts[9]=1.0,counts[9]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[5],negative,counts[9]=1.0,counts[9]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycle_histogram,half_cycles[6],negative,counts[0]=1.0,counts[0]=2.0,changed number,harmless - a negative half-cycle is counted as out of range; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[0],negative,[6]=10.0,[6]=9.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[1],negative,[0]=5.0,[0]=4.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[2],negative,[0]=5.0,[0]=4.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[3],negative,[0]=2.0,[0]=4.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[4],negative,[2]=2.0,[2]=7.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[5],negative,[2]=8.0,[2]=7.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[6],negative,[4]=9.0,[4]=2.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[7],negative,[4]=9.0,[4]=2.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.fatigue_channels,half_cycles,series[8],negative,[7]=10.0,[7]=9.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,length_m,NaN,0.0,6.0,zero,fixed
+digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,length_m,negative,0.0,6.0,zero,fixed
+digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,top_z_m,NaN,10.0,6.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.hand_checks,submerged_length_m,top_z_m,negative,10.0,6.0,changed number,harmless - top elevation is a signed coordinate
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[0],NaN,2.0,1.5,changed number,fixed
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[0],negative,2.0,1.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[1],NaN,1.0,1.5,changed number,fixed
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[1],negative,1.0,1.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[2],NaN,1.5,1.5,unchanged,fixed
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,t[2],negative,1.5,1.5,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[0],negative,0.5,1.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[1],negative,-0.5,1.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[2],NaN,1.5,1.5,unchanged,fixed
+digitalmodel.drilling_riser.global_model.orcaflex_run,window_mean,y[2],negative,1.5,1.5,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,demand,negative,demand=-98.0,demand=98.0,changed number,harmless - demand and reference are signed; the deviation is relative
+digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,reference,negative,reference=-100.0,reference=100.0,changed number,harmless - demand and reference are signed; the deviation is relative
+digitalmodel.drilling_riser.global_model.qualification,evaluate_gate,tolerance,negative,tolerance=-0.01,tolerance=0.01,changed number,fixed
+digitalmodel.drilling_riser.global_model.spec,tube_section,youngs_modulus_pa,negative,ea_n=-8391075853.854565,ea_n=8391075853.854565,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.a,negative,a=-123457.0,a=123457.0,changed number,harmless - rounds numbers of either sign
+digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.b[0],negative,b[0]=-0.000123457,b[0]=0.000123457,changed number,harmless - rounds numbers of either sign
+digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.b[1],negative,b[1]=-1.0,b[1]=-9876540000.0,changed number,harmless - rounds numbers of either sign
+digitalmodel.drilling_riser.global_model.w5_channels,compact,obj.d,negative,d=-3.0,d=3.0,changed number,harmless - rounds numbers of either sign
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][0],NaN,[1]=3.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][0],negative,[0]=0.0,[0]=0.0,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][1],NaN,[1]=3.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[0][1],negative,[0]=0.0,[0]=0.0,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][0],NaN,[2]=3.0,[2]=2.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][0],negative,[1]=0.0,[1]=1.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][1],NaN,[1]=4.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[1][1],negative,[0]=0.0,[0]=0.0,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][0],negative,[1]=0.0,[1]=1.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][1],NaN,[3]=1.0,[3]=3.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[2][1],negative,[1]=2.0,[1]=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][0],negative,[1]=0.0,[1]=1.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][1],NaN,[1]=3.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[3][1],negative,[0]=3.0,[0]=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][0],NaN,[3]=4.0,[3]=3.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][0],negative,[1]=0.0,[1]=1.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][1],NaN,[1]=5.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[4][1],negative,[1]=4.0,[1]=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][0],NaN,[3]=5.0,[3]=3.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][0],negative,[1]=0.0,[1]=1.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][1],NaN,[1]=3.0,[1]=1.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,convex_hull_indices,points[5][1],negative,[1]=5.0,[1]=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[0],NaN,[2].t=0.0,[2].t=0.2,zero,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[0],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[1],NaN,[3].t=0.3,[3].t=0.1,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[1],negative,[0].m=-1.0,[0].m=-3.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[2],NaN,[2].t=0.0,[2].t=0.2,zero,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[2],negative,[2].t=0.0,[2].t=0.2,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.m[3],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[0],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[0],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[1],negative,[0].p=-9.1,[0].p=9.1,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[2],negative,[1].p=-9.2,[1].p=9.2,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.p[3],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[0],NaN,[0].t=0.0,[0].t=0.1,zero,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[0],negative,[1].t=0.0,[1].t=0.2,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[1],NaN,[0].t=0.3,[0].t=0.1,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[1],negative,[0].t=0.3,[0].t=0.1,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[2],NaN,[1].t=0.0,[1].t=0.2,zero,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[2],negative,[1].te=-4.0,[1].te=4.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,series.te[3],negative,[1].t=0.3,[1].t=0.2,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[0],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[0],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[1],negative,[0].t=-0.1,[0].t=0.1,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[2],negative,[1].t=-0.2,[1].t=0.2,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[3],NaN,[0].t=0.1,[0].t=0.1,unchanged,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,extreme_rows,t[3],negative,[0].t=0.1,[0].t=0.1,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,stats,values[0],negative,min=-1.0,min=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,stats,values[1],NaN,max=2.0,max=3.0,changed number,fixed
+digitalmodel.drilling_riser.global_model.w5_channels,stats,values[1],negative,min=-3.0,min=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,stats,values[2],negative,min=-2.0,min=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,stats,values[3],negative,min=-2.0,min=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.mx[0],negative,[0].mx=-3.0,[0].mx=3.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.mx[1],negative,[1].mx=-6.0,[1].mx=6.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.my[0],negative,[0].my=-4.0,[0].my=4.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.my[1],negative,[1].my=-1.0,[1].my=-8.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.te[0],negative,[0].te=-1.0,[0].te=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,series.te[1],negative,[1].te=-2.0,[1].te=2.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,t[0],negative,[0].t=-1.0,[0].t=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.global_model.w5_channels,tm_hull_rows,t[1],negative,[1].t=-1.0,[1].t=1.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.heave_response,stop_margin,data.net_upstroke_m,negative,2.65,1.85,changed number,harmless - net upstroke is signed
+digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.deck_elevation_m,negative,clearance_m=-39.0,clearance_m=11.0,changed number,harmless - elevations and heave are signed
+digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.still_water_elevation_m,negative,clearance_m=39.0,clearance_m=11.0,changed number,harmless - elevations and heave are signed
+digitalmodel.drilling_riser.motion_clearance,deck_clearance_with_heave,data.upward_heave_m,negative,clearance_m=10.0,clearance_m=11.0,changed number,harmless - elevations and heave are signed
+digitalmodel.drilling_riser.operability,operability_fraction,hs_limit,NaN,0.0,0.0,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operability,operability_fraction,hs_limit,negative,0.0,0.0,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operability,significant_wave_height_limit,allowable_motion_m,negative,-2.5,2.5,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operability,significant_wave_height_limit,rao_amplitude,negative,-2.5,2.5,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operability,watch_circle_radius_m,offset_pct,negative,-75.0,75.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operability,watch_circle_radius_m,water_depth_m,negative,-75.0,75.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.operations_envelope,shedding_frequency_hz,strouhal,negative,-0.24104129840912747,0.24104129840912747,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,air_density,negative,342.0378046875,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.added_mass_ratio,NaN,342.4053046875,342.4053046875,unchanged,harmless - field not read by the force
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.added_mass_ratio,negative,342.4053046875,342.4053046875,unchanged,harmless - field not read by the force
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.current_area_m2,negative,34.905304687500006,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.current_coefficient,negative,34.905304687500006,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.displacement_kg,NaN,342.4053046875,342.4053046875,unchanged,harmless - field not read by the force
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.displacement_kg,negative,342.4053046875,342.4053046875,unchanged,harmless - field not read by the force
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.exposed_length_m,negative,-34.5378046875,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.wind_area_m2,negative,342.0378046875,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel.wind_coefficient,negative,342.0378046875,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,vessel_speed_m_s,negative,804.2065546875,342.4053046875,changed number,harmless - speeds are signed and enter relative to the vessel
+digitalmodel.drilling_riser.operations_events,environmental_force_n,water_density,negative,-342.0378046875,342.4053046875,changed number,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.current_m_s,negative,34.905304687500006,342.4053046875,changed number,harmless - speeds are signed and enter relative to the vessel
+digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.hs_m,negative,342.4053046875,342.4053046875,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,environmental_force_n,weather.wind_m_s,negative,342.0378046875,342.4053046875,changed number,harmless - speeds are signed and enter relative to the vessel
+digitalmodel.drilling_riser.operations_events,watch_circles,disconnect_offset_m,negative,disconnect_offset_m=-1.0,disconnect_offset_m=1.0,changed number,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,preparation_s,NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[3],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.offset_m[3],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[2],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[3],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.speed_m_s[3],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[0],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[0],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[1],NaN,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,fixed
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[1],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[2],negative,disconnect_offset_m=1.0,disconnect_offset_m=1.0,unchanged,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.operations_events,watch_circles,track.time_s[3],negative,disconnect_time_s=-1.0,disconnect_time_s=1.0,changed number,harmless - track samples are signed; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,po_kpa,negative,-3824.593499999997,4560.092249999998,changed number,fixed
+digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,rho_contents,negative,-22653.3615,4560.092249999998,changed number,fixed
+digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,rho_water,negative,-21917.86275,4560.092249999998,changed number,fixed
+digitalmodel.drilling_riser.postprocess.checks,bore_differential_kpa,z_ref_m,negative,3824.593499999997,4560.092249999998,changed number,harmless - reference elevation is signed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[0],negative,-1.0,1.0,changed number,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[1],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[1],negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[2],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,capacities[2],negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[0],negative,1.0,1.0,unchanged,harmless - the capacity curve may start at a negative net pressure
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[1],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[1],negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,envelope_min_capacity,pressures[2],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[0],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[0],negative,0.7875000000000001,0.7875000000000001,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[1],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[1],negative,0.7875000000000001,0.7875000000000001,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[2],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[2],negative,0.7875000000000001,0.7875000000000001,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[3],negative,-0.41250000000000003,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,xs[4],negative,0.41250000000000003,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[0],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[0],negative,0.7875000000000001,0.7875000000000001,unchanged,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[1],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[1],negative,0.92,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[2],NaN,0.7875000000000001,0.7875000000000001,unchanged,fixed
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[2],negative,0.8666666666666667,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[3],negative,0.8083333333333333,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.checks,zero_crossing,ys[4],negative,0.7523809523809524,0.7875000000000001,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,d,NaN,3.1938895972416505e-13,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,d,negative,65.7048110546352,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,h,NaN,3.1938895972416505e-13,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,h,negative,89.9,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,opening,NaN,3.1938895972416505e-13,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,opening,negative,0.0,44.99999999999988,zero,fixed
+digitalmodel.drilling_riser.postprocess.clearance,limiting_angle_deg,tol,NaN,44.95,44.99999999999988,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,reach,d,negative,-0.4826210990937363,0.5175312289501715,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,reach,h,negative,0.4826210990937363,0.5175312289501715,changed number,fixed
+digitalmodel.drilling_riser.postprocess.clearance,reach,theta_deg,negative,0.4826210990937363,0.5175312289501715,changed number,harmless - angle is signed
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,confidence,negative,ci_low=7.236383409733634,ci_low=6.994821561731349,changed number,fixed
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[0],negative,loc=3.2582490096673222,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[1],negative,loc=3.117575336660046,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[2],negative,loc=3.30903798126512,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[3],negative,loc=2.956595271333774,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[4],negative,loc=3.211229192417992,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[5],negative,loc=3.146338916741577,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[6],negative,loc=3.283623327530983,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[7],negative,loc=3.0566021848087157,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[8],negative,loc=3.1895720374927423,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_fit,values[9],negative,loc=3.2329141139583406,loc=7.1156024857324915,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_quantile,loc,negative,3.5007346546248908,5.500734654624891,changed number,harmless - location parameter is signed
+digitalmodel.drilling_riser.postprocess.extremes,gumbel_quantile,scale,negative,-3.5007346546248908,5.500734654624891,changed number,fixed
+digitalmodel.drilling_riser.postprocess.pressure,burst_pressure_mpa,smts,negative,-62.383246250395075,249.5329850015803,changed number,fixed
+digitalmodel.drilling_riser.postprocess.pressure,burst_pressure_mpa,smys,negative,62.383246250395075,249.5329850015803,changed number,fixed
+digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,e,negative,-0.09999984539231636,0.09999984539231636,changed number,fixed
+digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,nu,negative,0.09999984539231636,0.09999984539231636,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.drilling_riser.postprocess.pressure,collapse_pressure_mpa,smys,negative,-0.09999984539231636,0.09999984539231636,changed number,fixed
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[0],negative,8.875,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[1],negative,12.285714285714285,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[2],negative,10.125,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[3],negative,14.5,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[4],negative,9.375,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[5],negative,15.5,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[6],negative,9.875,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[7],negative,10.857142857142858,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,significant_range,series[8],negative,8.875,8.5,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[0],negative,[0]=-1.0,[0]=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[1],negative,[3]=0.0,[3]=3.0,zero,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[2],negative,[1]=1.0,[1]=2.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[3],negative,[1]=1.0,[1]=2.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[4],negative,[2]=-1.0,[2]=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[5],negative,[2]=-1.0,[2]=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.postprocess.stress_range,turning_points,series[6],negative,[2]=-3.0,[2]=0.0,changed number,harmless - samples of a signed series; NaN is refused
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_max_deg,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_max_deg,negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.flexjoint_angle_mean_deg,negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.von_mises_design_factor,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,criteria.von_mises_design_factor,negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,decision_static_angle_deg,negative,-1.0,1.0,changed number,harmless - static angle is signed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,dyn_angle_deg,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.response_correction,flexjoint_utilisation,dyn_angle_deg,negative,1.0,1.0,unchanged,fixed
+digitalmodel.drilling_riser.riser_properties,apparent_mass_from_ratio,submerged_to_dry_ratio_dimensionless,negative,-600.0,600.0,changed number,harmless - a negative ratio is a net-buoyant joint
+digitalmodel.drilling_riser.riser_properties,compute_buoyancy_diameter_m,inputs.submerged_mass_kg_per_m,negative,0.5360260762999467,0.48620404429016195,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.riser_properties,compute_joint_properties,inputs.poisson_ratio_dimensionless,negative,torsional_stiffness_n_m2=0.02411593110646272,torsional_stiffness_n_m2=0.012985501365018387,changed number,harmless - Poisson ratio can be negative above -1
+digitalmodel.drilling_riser.riser_properties,compute_joint_properties,inputs.submerged_mass_per_joint_kg,negative,total_submerged_mass_kg=-3.0,total_submerged_mass_kg=3.0,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.riser_properties,compute_soil_pressure_pa,inputs.line_load_n_per_m,negative,-20000.0,20000.0,changed number,harmless - line load is signed (uplift)
+digitalmodel.drilling_riser.riser_properties,compute_tension_balance,inputs.inservice_mass_kg,negative,inservice_weight_n=-3000.0,inservice_weight_n=3000.0,changed number,"harmless - in-service mass is signed (uplift), as the existing tests require"
+digitalmodel.drilling_riser.riser_properties,compute_tension_balance,inputs.top_tension_n,negative,bottom_tension_n=-13000.0,bottom_tension_n=7000.0,changed number,fixed
+digitalmodel.drilling_riser.section,cross_sectional_area,inner_diameter,negative,166.89710972195775,166.89710972195775,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,cross_sectional_area,outer_diameter,negative,166.89710972195775,166.89710972195775,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,moment_of_inertia,inner_diameter,negative,9550.947880572974,9550.947880572974,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,moment_of_inertia,outer_diameter,negative,9550.947880572974,9550.947880572974,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,polar_moment_of_inertia,inner_diameter,negative,19101.89576114595,19101.89576114595,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,polar_moment_of_inertia,outer_diameter,negative,19101.89576114595,19101.89576114595,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties,inner_diameter,negative,area=0.37699111843077526,area=0.37699111843077526,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties,outer_diameter,negative,area=0.37699111843077526,area=0.37699111843077526,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties,poisson_ratio,negative,shear_modulus=120000000000.0,shear_modulus=72000000000.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties,youngs_modulus,negative,shear_modulus=-72000000000.0,shear_modulus=72000000000.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties_imperial,inner_diameter_in,negative,area=0.018241469247509922,area=0.018241469247509922,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties_imperial,outer_diameter_in,negative,area=0.018241469247509922,area=0.018241469247509922,unchanged,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties_imperial,poisson_ratio,negative,shear_modulus=114912621552.96666,shear_modulus=68947572931.78,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,section_properties_imperial,youngs_modulus_ksi,negative,shear_modulus=-68947572931.78,shear_modulus=68947572931.78,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.section,shear_modulus,youngs_modulus,negative,-20000000000.0,20000000000.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,effective_tension,depth_factor,negative,925.0,675.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,effective_tension,submerged_weight_kn,negative,925.0,675.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,effective_tension,top_tension_kn,negative,-925.0,675.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,buoyancy_uplift_kn,negative,3756.7499999999995,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,f_bt,negative,3756.7499999999995,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,f_wt,negative,-1979.2500000000005,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,internal_area_m2,negative,443.25000000000034,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,mud_column_m,negative,-4079.25,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,mud_density_kn_m3,negative,-4079.25,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,seawater_column_m,negative,6743.25,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,seawater_density_kn_m3,negative,6743.25,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,minimum_slip_ring_tension,submerged_weight_kn,negative,-1979.2500000000005,2220.7499999999995,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,top_tension_required,dynamic_factor,negative,-625.0,625.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,top_tension_required,submerged_weight_kn,negative,-625.0,625.0,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,wall_thickness_required,design_pressure_mpa,negative,-7.247282608695652,7.247282608695652,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,wall_thickness_required,od_mm,negative,-7.247282608695652,7.247282608695652,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,wall_thickness_required,safety_factor,negative,-7.247282608695652,7.247282608695652,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup,wall_thickness_required,smys_mpa,negative,-7.247282608695652,7.247282608695652,changed number,open - not changed in PRO-62: the module is hashed into the generic campaign calculation identity (and operability.py into the operability atlas); a fix needs those records rebuilt
+digitalmodel.drilling_riser.stackup_static_weights,adjusted_joint_weights,inputs.buoyancy_submerged_weight_n,negative,[1]=-1.0,[1]=-2000.0,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.stackup_static_weights,adjusted_joint_weights,inputs.submerged_weight_n,negative,[1]=-2001.0,[1]=-2000.0,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.stackup_static_weights,minimum_tension,inputs.additional_supported_weight_n,negative,factored_weight_n=396000.0,factored_weight_n=436000.0,changed number,fixed
+digitalmodel.drilling_riser.stackup_static_weights,minimum_tension,inputs.lower_package_submerged_weight_n,negative,additional_overpull_n=0.0,additional_overpull_n=64000.0,zero,fixed
+digitalmodel.drilling_riser.stackup_static_weights,section_weights,inputs.auxiliary_wet_weight_n_m,negative,reference_wet_weight_n_m=1360.0,reference_wet_weight_n_m=1440.0,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.stackup_static_weights,section_weights,inputs.wet_joint_weight_n,negative,reference_wet_weight_n_m=-1360.0,reference_wet_weight_n_m=1440.0,changed number,harmless - submerged weight is signed: a buoyant joint weighs less than nothing in water
+digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].top_tension_kn,negative,[0].top_tension_n=-2000000.0,[0].top_tension_n=2000000.0,changed number,fixed
+digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].total_available_thrust_kn,negative,[0].dp.total_available_thrust_n=-800000.0,[0].dp.total_available_thrust_n=800000.0,changed number,fixed
+digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].total_commanded_thrust_kn,negative,[0].dp.total_commanded_thrust_n=-600000.0,[0].dp.total_commanded_thrust_n=600000.0,changed number,fixed
+digitalmodel.drilling_riser.telemetry_inputs,parse_snapshots,records[0].vessel_offset_m,negative,[0].vessel_offset_m=-12.0,[0].vessel_offset_m=12.0,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,annular_clearance_mm,riser_id_mm,negative,-403.22499999999997,92.07499999999999,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,annular_clearance_mm,tool_od_mm,negative,403.22499999999997,92.07499999999999,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,minimum_riser_id_required,clearance_mm,negative,100.0,300.0,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,minimum_riser_id_required,tool_od_mm,negative,-100.0,300.0,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,connector_length_m,negative,9.5,13.5,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,margin_m,negative,10.5,13.5,changed number,fixed
+digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,tool_length_m,negative,-6.5,13.5,changed number,fixed
 digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,capex_usd,negative,-1.9444530117556142,2.9444530117556145,changed number,open
 digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,fixed_opex_usd_per_year,negative,1.9444530117556142,2.9444530117556145,changed number,open
 digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,rate,negative,1.7,2.9444530117556145,changed number,open
@@ -4126,82 +4126,82 @@ digitalmodel.weather_window.workflow,window_workability,windows[1],NaN,[0]=2.0,[
 digitalmodel.weather_window.workflow,window_workability,windows[1],negative,[0]=2.0,[0]=3.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,windows[2],NaN,[0]=2.0,[0]=3.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,windows[2],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.well.completion.pump_down.friction,power_law_reynolds,velocity,negative,1.0,1.0,unchanged,open
-digitalmodel.well.completion.pump_down.friction,reynolds_number,velocity,negative,1.0,1.0,unchanged,open
-digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,overburden_emw_ppg,negative,-25.319005443763263,10.680994556236739,changed number,open
-digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,v0_ft_s,negative,-13.667497369035445,10.680994556236739,changed number,open
-digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,velocity_ft_s,negative,18.0,10.680994556236739,changed number,open
-digitalmodel.well.drilling.pore_pressure,eaton_pore_pressure,normal_pressure_emw_ppg,negative,-8.600000000000001,8.6,changed number,open
-digitalmodel.well.drilling.wellbore_stability,kirsch_wall,case.azimuth_deg,negative,hoop_psi[0]=1.1884963458116794e-19,hoop_psi[0]=-1.1884963458116794e-19,changed number,open
-digitalmodel.well.drilling.wellbore_stability,kirsch_wall,case.shmax_azimuth_deg,negative,radial_psi[0]=0.0,radial_psi[0]=0.0,unchanged,open
-digitalmodel.well.drilling.wellbore_stability,kirsch_wall,theta_deg,negative,hoop_psi[0]=1.1884963458116794e-19,hoop_psi[0]=-1.1884963458116794e-19,changed number,open
-digitalmodel.well.drilling.wellbore_stability,pressure_bounds,case.azimuth_deg,negative,fracture_initiation.pressure_psi=0.0,fracture_initiation.pressure_psi=0.0,unchanged,open
-digitalmodel.well.drilling.wellbore_stability,pressure_bounds,case.shmax_azimuth_deg,negative,fracture_initiation.pressure_psi=0.0,fracture_initiation.pressure_psi=0.0,unchanged,open
-digitalmodel.well.drilling.wellbore_stability,stress_in_well_axes,case.azimuth_deg,negative,[0][1]=-8.513706916341499e-19,[0][1]=8.513706916341499e-19,changed number,open
-digitalmodel.well.drilling.wellbore_stability,stress_in_well_axes,case.shmax_azimuth_deg,negative,[0][0]=1.0,[0][0]=1.0,unchanged,open
-digitalmodel.well.intervention.screening,screen_economics,net_price_usd_per_bbl,negative,net_cash_usd[0]=-206000.0,net_cash_usd[0]=56000.0,changed number,open
-digitalmodel.well.tubulars.casing,collapse_pressure,min_yield_psi,NaN,[0]=27.628698538238826,[0]=27.628698538238826,unchanged,open
-digitalmodel.well.tubulars.casing,collapse_pressure,min_yield_psi,negative,[0]=27.628698538238826,[0]=27.628698538238826,unchanged,open
-digitalmodel.well.tubulars.casing,collapse_pressure,od_in,negative,[0]=-873.8888888888889,[0]=27.628698538238826,changed number,open
-digitalmodel.well.tubulars.casing,collapse_pressure,wt_in,negative,[0]=-873.8888888888889,[0]=27.628698538238826,changed number,open
-digitalmodel.well.tubulars.casing,internal_yield_pressure,min_yield_psi,negative,-0.08581818181818181,0.0,changed number,open
-digitalmodel.well.tubulars.casing,internal_yield_pressure,od_in,negative,-0.0,0.0,unchanged,open
-digitalmodel.well.tubulars.casing,internal_yield_pressure,wt_in,negative,-0.0,0.0,unchanged,open
-digitalmodel.well.tubulars.casing,pipe_body_yield_strength,min_yield_psi,negative,-0.0,0.0,unchanged,open
-digitalmodel.well.tubulars.casing,pipe_body_yield_strength,od_in,negative,-6.283185307179586,0.0,changed number,open
-digitalmodel.well.tubulars.casing,pipe_body_yield_strength,wt_in,negative,-6.283185307179586,0.0,changed number,open
-digitalmodel.well.tubulars.casing_design,api_round_force_lbf,f_lbf,negative,-830000.0,830000.0,changed number,open
-digitalmodel.well.tubulars.casing_design,api_round_pressure_psi,p_psi,negative,-14530.0,14530.0,changed number,open
-digitalmodel.well.tubulars.casing_design,axial_load_profile,extra_tension_lbf,negative,[1][0]=233797.16513761468,[1][0]=233798.16513761468,changed number,open
-digitalmodel.well.tubulars.casing_design,axial_load_profile,mud_ppg,negative,[1][0]=318201.83486238535,[1][0]=233798.16513761468,changed number,open
-digitalmodel.well.tubulars.casing_design,axial_load_profile,td_ft,negative,[0][1]=-60.0,[0][1]=60.0,changed number,open
-digitalmodel.well.tubulars.casing_design,axial_load_profile,weight_ppf,negative,[1][0]=-233798.16513761468,[1][0]=233798.16513761468,changed number,open
-digitalmodel.well.tubulars.casing_design,buoyancy_factor,mud_ppg,negative,1.0152905198776758,1.0,changed number,open
-digitalmodel.well.tubulars.casing_design,burst_external_profile,mix_water_ppg,negative,pressures_psi[2]=332.79999999999995,pressures_psi[2]=3827.2,changed number,open
-digitalmodel.well.tubulars.casing_design,burst_external_profile,mud_ppg,negative,pressures_psi[1]=-2080.0,pressures_psi[1]=2080.0,changed number,open
-digitalmodel.well.tubulars.casing_design,burst_external_profile,pore_ppg,negative,pressures_psi[3]=1955.1999999999998,pressures_psi[3]=5699.2,changed number,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,axial_stress_psi,NaN,[0]=23595.83131284125,[0]=0.0,changed number,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,axial_stress_psi,negative,[0]=13477.238636363634,[0]=0.0,changed number,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,min_yield_psi,NaN,[0]=23595.83131284125,[0]=0.0,changed number,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,min_yield_psi,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,od_in,NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,od_in,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,wt_in,NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,wt_in,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,fluid_column_profile,density_ppg,negative,pressures_psi[1]=-5200.0,pressures_psi[1]=5200.0,changed number,open
-digitalmodel.well.tubulars.casing_design,fluid_column_profile,surface_pressure_psi,negative,pressures_psi[0]=-1.0,pressures_psi[0]=0.0,changed number,open
-digitalmodel.well.tubulars.casing_design,h2s_partial_pressure_psia,h2s_ppm,negative,-1.0,1.0,changed number,open
-digitalmodel.well.tubulars.casing_design,h2s_partial_pressure_psia,total_pressure_psia,negative,-1.0,1.0,changed number,open
-digitalmodel.well.tubulars.casing_design,injection_internal_profile,fluid_ppg,negative,pressures_psi[1]=3528.0,pressures_psi[1]=12472.0,changed number,open
-digitalmodel.well.tubulars.casing_design,injection_internal_profile,surface_pressure_psi,negative,pressures_psi[0]=-8000.0,pressures_psi[0]=8000.0,changed number,open
-digitalmodel.well.tubulars.casing_design,reduced_yield_under_tension,axial_stress_psi,negative,110000.0,110000.0,unchanged,open
-digitalmodel.well.tubulars.casing_design,reduced_yield_under_tension,min_yield_psi,negative,-110000.0,110000.0,changed number,open
-digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,gas_gradient_psi_ft,negative,10200.0,7800.0,changed number,open
-digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,reservoir_depth_ft,negative,10200.0,7800.0,changed number,open
-digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,reservoir_pressure_psi,negative,-10200.0,7800.0,changed number,open
-digitalmodel.well.tubulars.casing_design,sour_service_screen,h2s_ppm,negative,h2s_partial_psia=-1.0,h2s_partial_psia=1.0,changed number,open
-digitalmodel.well.tubulars.casing_design,sour_service_screen,total_pressure_psia,negative,h2s_partial_psia=-1.0,h2s_partial_psia=1.0,changed number,open
-digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,gas_gradient_psi_ft,negative,pressures_psi[0]=10200.0,pressures_psi[0]=7800.0,changed number,open
-digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,packer_fluid_ppg,negative,pressures_psi[1]=2184.0,pressures_psi[1]=13416.0,changed number,open
-digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,reservoir_depth_ft,negative,pressures_psi[0]=10200.0,pressures_psi[0]=7800.0,changed number,open
-digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,reservoir_pressure_psi,negative,pressures_psi[0]=-10200.0,pressures_psi[0]=7800.0,changed number,open
-digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,differential_pressure_psi,negative,-9168.508287292816,9168.508287292816,changed number,open
-digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,id_in,negative,27.26724917143719,9168.508287292816,changed number,open
-digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,od_in,negative,27.26724917143719,9168.508287292816,changed number,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_axial_psi,NaN,0.0,50000.0,zero,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_axial_psi,negative,50000.0,50000.0,unchanged,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_hoop_psi,NaN,0.0,50000.0,zero,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_hoop_psi,negative,50000.500007499926,50000.0,changed number,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,tau_psi,NaN,0.0,50000.0,zero,open
-digitalmodel.well.tubulars.design_envelope,compute_vme_stress,tau_psi,negative,50000.00003,50000.0,changed number,open
-digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,min_stress_psi,negative,23125.0,34375.0,changed number,open
-digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,min_tensile_psi,negative,-23125.0,34375.0,changed number,open
-digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,service_factor,negative,-34375.0,34375.0,changed number,open
-digitalmodel.well.tubulars.sucker_rod,rod_area,nominal_in,negative,0.6013204688511713,0.6013204688511713,unchanged,open
-digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,packer_fluid_ppg,negative,pressures_psi[1]=-3244.0,pressures_psi[1]=4244.0,changed number,open
-digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,surface_pressure_psi,negative,pressures_psi[0]=-500.0,pressures_psi[0]=500.0,changed number,open
-digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,gas_gradient_psi_ft,negative,pressures_psi[1]=2400.0,pressures_psi[1]=4000.0,changed number,open
-digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,sitp_psi,negative,pressures_psi[0]=-3200.0,pressures_psi[0]=3200.0,changed number,open
+digitalmodel.well.completion.pump_down.friction,power_law_reynolds,velocity,negative,1.0,1.0,unchanged,harmless - velocity is signed and used by its magnitude
+digitalmodel.well.completion.pump_down.friction,reynolds_number,velocity,negative,1.0,1.0,unchanged,harmless - velocity is signed and used by its magnitude
+digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,overburden_emw_ppg,negative,-25.319005443763263,10.680994556236739,changed number,fixed
+digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,v0_ft_s,negative,-13.667497369035445,10.680994556236739,changed number,fixed
+digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,velocity_ft_s,negative,18.0,10.680994556236739,changed number,fixed
+digitalmodel.well.drilling.pore_pressure,eaton_pore_pressure,normal_pressure_emw_ppg,negative,-8.600000000000001,8.6,changed number,fixed
+digitalmodel.well.drilling.wellbore_stability,kirsch_wall,case.azimuth_deg,negative,hoop_psi[0]=1.1884963458116794e-19,hoop_psi[0]=-1.1884963458116794e-19,changed number,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,kirsch_wall,case.shmax_azimuth_deg,negative,radial_psi[0]=0.0,radial_psi[0]=0.0,unchanged,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,kirsch_wall,theta_deg,negative,hoop_psi[0]=1.1884963458116794e-19,hoop_psi[0]=-1.1884963458116794e-19,changed number,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,pressure_bounds,case.azimuth_deg,negative,fracture_initiation.pressure_psi=0.0,fracture_initiation.pressure_psi=0.0,unchanged,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,pressure_bounds,case.shmax_azimuth_deg,negative,fracture_initiation.pressure_psi=0.0,fracture_initiation.pressure_psi=0.0,unchanged,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,stress_in_well_axes,case.azimuth_deg,negative,[0][1]=-8.513706916341499e-19,[0][1]=8.513706916341499e-19,changed number,harmless - azimuths are signed angles
+digitalmodel.well.drilling.wellbore_stability,stress_in_well_axes,case.shmax_azimuth_deg,negative,[0][0]=1.0,[0][0]=1.0,unchanged,harmless - azimuths are signed angles
+digitalmodel.well.intervention.screening,screen_economics,net_price_usd_per_bbl,negative,net_cash_usd[0]=-206000.0,net_cash_usd[0]=56000.0,changed number,harmless - a net price after costs can be negative
+digitalmodel.well.tubulars.casing,collapse_pressure,min_yield_psi,NaN,[0]=27.628698538238826,[0]=27.628698538238826,unchanged,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,collapse_pressure,min_yield_psi,negative,[0]=27.628698538238826,[0]=27.628698538238826,unchanged,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,collapse_pressure,od_in,negative,[0]=-873.8888888888889,[0]=27.628698538238826,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,collapse_pressure,wt_in,negative,[0]=-873.8888888888889,[0]=27.628698538238826,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,internal_yield_pressure,min_yield_psi,negative,-0.08581818181818181,0.0,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,internal_yield_pressure,od_in,negative,-0.0,0.0,unchanged,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,internal_yield_pressure,wt_in,negative,-0.0,0.0,unchanged,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,pipe_body_yield_strength,min_yield_psi,negative,-0.0,0.0,unchanged,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,pipe_body_yield_strength,od_in,negative,-6.283185307179586,0.0,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing,pipe_body_yield_strength,wt_in,negative,-6.283185307179586,0.0,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing_design,api_round_force_lbf,f_lbf,negative,-830000.0,830000.0,changed number,harmless - rounding keeps the sign
+digitalmodel.well.tubulars.casing_design,api_round_pressure_psi,p_psi,negative,-14530.0,14530.0,changed number,harmless - rounding keeps the sign
+digitalmodel.well.tubulars.casing_design,axial_load_profile,extra_tension_lbf,negative,[1][0]=233797.16513761468,[1][0]=233798.16513761468,changed number,harmless - extra tension is signed (overpull or set-down)
+digitalmodel.well.tubulars.casing_design,axial_load_profile,mud_ppg,negative,[1][0]=318201.83486238535,[1][0]=233798.16513761468,changed number,fixed
+digitalmodel.well.tubulars.casing_design,axial_load_profile,td_ft,negative,[0][1]=-60.0,[0][1]=60.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,axial_load_profile,weight_ppf,negative,[1][0]=-233798.16513761468,[1][0]=233798.16513761468,changed number,fixed
+digitalmodel.well.tubulars.casing_design,buoyancy_factor,mud_ppg,negative,1.0152905198776758,1.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,burst_external_profile,mix_water_ppg,negative,pressures_psi[2]=332.79999999999995,pressures_psi[2]=3827.2,changed number,fixed
+digitalmodel.well.tubulars.casing_design,burst_external_profile,mud_ppg,negative,pressures_psi[1]=-2080.0,pressures_psi[1]=2080.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,burst_external_profile,pore_ppg,negative,pressures_psi[3]=1955.1999999999998,pressures_psi[3]=5699.2,changed number,fixed
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,axial_stress_psi,NaN,[0]=23595.83131284125,[0]=0.0,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,axial_stress_psi,negative,[0]=13477.238636363634,[0]=0.0,changed number,harmless - axial stress is signed: compression gives the full yield
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,min_yield_psi,NaN,[0]=23595.83131284125,[0]=0.0,changed number,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,min_yield_psi,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,od_in,NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,od_in,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,wt_in,NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.well.tubulars.casing_design,collapse_pressure_under_tension,wt_in,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.well.tubulars.casing_design,fluid_column_profile,density_ppg,negative,pressures_psi[1]=-5200.0,pressures_psi[1]=5200.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,fluid_column_profile,surface_pressure_psi,negative,pressures_psi[0]=-1.0,pressures_psi[0]=0.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,h2s_partial_pressure_psia,h2s_ppm,negative,-1.0,1.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,h2s_partial_pressure_psia,total_pressure_psia,negative,-1.0,1.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,injection_internal_profile,fluid_ppg,negative,pressures_psi[1]=3528.0,pressures_psi[1]=12472.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,injection_internal_profile,surface_pressure_psi,negative,pressures_psi[0]=-8000.0,pressures_psi[0]=8000.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,reduced_yield_under_tension,axial_stress_psi,negative,110000.0,110000.0,unchanged,harmless - axial stress is signed: compression gives the full yield
+digitalmodel.well.tubulars.casing_design,reduced_yield_under_tension,min_yield_psi,negative,-110000.0,110000.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,gas_gradient_psi_ft,negative,10200.0,7800.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,reservoir_depth_ft,negative,10200.0,7800.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,shut_in_tubing_pressure,reservoir_pressure_psi,negative,-10200.0,7800.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,sour_service_screen,h2s_ppm,negative,h2s_partial_psia=-1.0,h2s_partial_psia=1.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,sour_service_screen,total_pressure_psia,negative,h2s_partial_psia=-1.0,h2s_partial_psia=1.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,gas_gradient_psi_ft,negative,pressures_psi[0]=10200.0,pressures_psi[0]=7800.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,packer_fluid_ppg,negative,pressures_psi[1]=2184.0,pressures_psi[1]=13416.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,reservoir_depth_ft,negative,pressures_psi[0]=10200.0,pressures_psi[0]=7800.0,changed number,fixed
+digitalmodel.well.tubulars.casing_design,tubing_leak_internal_profile,reservoir_pressure_psi,negative,pressures_psi[0]=-10200.0,pressures_psi[0]=7800.0,changed number,fixed
+digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,differential_pressure_psi,negative,-9168.508287292816,9168.508287292816,changed number,harmless - differential pressure is signed
+digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,id_in,negative,27.26724917143719,9168.508287292816,changed number,fixed
+digitalmodel.well.tubulars.design_envelope,compute_hoop_stress,od_in,negative,27.26724917143719,9168.508287292816,changed number,fixed
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_axial_psi,NaN,0.0,50000.0,zero,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_axial_psi,negative,50000.0,50000.0,unchanged,harmless - stresses are signed
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_hoop_psi,NaN,0.0,50000.0,zero,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,sigma_hoop_psi,negative,50000.500007499926,50000.0,changed number,harmless - stresses are signed
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,tau_psi,NaN,0.0,50000.0,zero,fixed - refused on main before PRO-62
+digitalmodel.well.tubulars.design_envelope,compute_vme_stress,tau_psi,negative,50000.00003,50000.0,changed number,harmless - stresses are signed
+digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,min_stress_psi,negative,23125.0,34375.0,changed number,harmless - minimum stress is signed
+digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,min_tensile_psi,negative,-23125.0,34375.0,changed number,fixed
+digitalmodel.well.tubulars.sucker_rod,modified_goodman_allowable,service_factor,negative,-34375.0,34375.0,changed number,fixed
+digitalmodel.well.tubulars.sucker_rod,rod_area,nominal_in,negative,0.6013204688511713,0.6013204688511713,unchanged,fixed
+digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,packer_fluid_ppg,negative,pressures_psi[1]=-3244.0,pressures_psi[1]=4244.0,changed number,fixed
+digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,surface_pressure_psi,negative,pressures_psi[0]=-500.0,pressures_psi[0]=500.0,changed number,fixed
+digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,gas_gradient_psi_ft,negative,pressures_psi[1]=2400.0,pressures_psi[1]=4000.0,changed number,fixed
+digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,sitp_psi,negative,pressures_psi[0]=-3200.0,pressures_psi[0]=3200.0,changed number,fixed
 digitalmodel.wind.coefficients,en1991_effective_slenderness,length,negative,-25.0,17.5,changed number,open
 digitalmodel.wind.coefficients,en1991_effective_slenderness,width,negative,-17.5,17.5,changed number,open
 digitalmodel.wind.gust,asce7_flexible_gust_factor,depth,negative,value=1.0762408618916783,value=1.0456944991962003,changed number,open

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.solvers.orcaflex import orcaflex_api
+from digitalmodel.common import validate as _v
 
 KN = 1000.0
 DEGENERATE_REL = 1.0e-4
@@ -382,8 +383,16 @@ def edp_release_history(model) -> dict[str, list[float]]:
     }
 
 
+def _finite_all(name, values) -> None:
+    """Refuse a NaN or infinite sample (#5364); signed samples are valid."""
+    for i, value in enumerate(values):
+        _v.finite(f"{name}[{i}]", value)
+
+
 def window_mean(t: list[float], y: list[float], centre: float, half_width: float) -> float:
     """Mean of ``y`` over the samples with |t - centre| <= half_width."""
+    _finite_all("t", t)
+    _finite_all("y", y)
     vals = [v for s, v in zip(t, y) if abs(s - centre) <= half_width + 1e-9]
     if not vals:
         raise ValueError(f"no samples within {half_width} s of t = {centre} s")
