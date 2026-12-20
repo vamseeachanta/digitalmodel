@@ -1,7 +1,7 @@
 {
   "response": "governing_utilisation",
-  "atlas_id": "96c157f59ddf",
-  "content_fingerprint": "96c157f59ddf027173ea6fe253c5ab92a66f7371d4bbe6cc4e817b158f5b62c6",
+  "atlas_id": "b7a99ac18d24",
+  "content_fingerprint": "b7a99ac18d24243641016db9d375e345b1ccc513cbdf2ea2332747e5a25e0f6e",
   "tier": "quasi_static_screening",
   "offset_pct": [
     0.0,
@@ -463,5 +463,5 @@
       "lead_time_s": -60.0
     }
   ],
-  "fingerprint": "c12227a9ed780ffd"
+  "fingerprint": "04c2bf6bfa54d302"
 }
