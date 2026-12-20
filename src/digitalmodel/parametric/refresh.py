@@ -147,6 +147,8 @@ SOURCE_FILES: dict[str, list[str]] = {
     "fpso_mooring_full": [
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+        # Chain EA, weight and MBL: #5446 changed EA and the atlas still read as current.
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
         "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
     ],
     "viv_analysis": [
