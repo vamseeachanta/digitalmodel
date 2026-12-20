@@ -28,7 +28,7 @@ Access record:
 
 The ST-0359 page does not state static or dynamic service. Naming it as the
 wind-farm cable reference does not establish dynamic applicability or
-validate the circular-arc model. The earlier repository labels for RP-0360
+validate the catenary model. The earlier repository labels for RP-0360
 (edition 2024-03 or 2021-09, "dynamic subsea power cables", a dynamic MBR
 clause) were not supported by the publisher's page.
 
@@ -36,9 +36,12 @@ clause) were not supported by the publisher's page.
 
 `mooring_design_fowt.py` emits `DNV-ST-0359`, revision `2025-12`, section
 `Scope (public product page)`. Its note states the public-source limits and
-the caller-supplied MBR basis. No numerical result changes: the regenerated
-FOWT atlas (`atlases/fowt_mooring/22ec552f1fb6`) has the same grid values and
-validation record as the atlas it replaces (`5cbbbbbc0caa`).
+the caller-supplied MBR basis. The change of citation changed no numerical
+result: the FOWT atlas regenerated for it (`atlases/fowt_mooring/22ec552f1fb6`) has the same grid values and
+validation record as the atlas it replaces (`5cbbbbbc0caa`). The atlas
+`78d2c397036f` replaces both: the check now uses the catenary minimum radius
+instead of a circular-arc radius (#4278, items 56 and 57), and its
+utilisations are 11 to 109 times higher.
 
 A configured wiki needs
 `wikis/engineering-standards/wiki/standards/dnv-st-0359.md` with matching
