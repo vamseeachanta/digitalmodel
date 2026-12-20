@@ -17031,26 +17031,6 @@ families:
     module: tests
     file_sha256: 4456e58be4cda5ee1cf01aedaddc1571de8792b2a4383fa3ef186e82fd2163f0
     body_sha256: eb1761b6f564a3e44a330f2bf2974ee27ea6a7e0770ac9b2d3c16e964fa7f8cd
-  - path: &a495b33186f tests/subsea/pipeline/test_on_bottom_stability.py
-    symbol: TestDragForce.test_scenario_1
-    line: 72
-    kind: function
-    what: *a7503bcdb06
-    signals: *a8877cfaafb
-    relation: test_helper
-    module: tests
-    file_sha256: c14b9767b62a8d2a0f28de2b36bb4b91a4a2a1b1ad296c3caebfe5bf71734968
-    body_sha256: 446c6324d09d49ec7bb0ca877e3198caccae20824fe0c9726b8877ff723a1409
-  - path: *a495b33186f
-    symbol: TestLiftForce.test_scenario_1
-    line: 82
-    kind: function
-    what: *a7503bcdb06
-    signals: *a8877cfaafb
-    relation: test_helper
-    module: tests
-    file_sha256: c14b9767b62a8d2a0f28de2b36bb4b91a4a2a1b1ad296c3caebfe5bf71734968
-    body_sha256: 08373eb54dfbdba076d80d3af975958b5a3a9d83640c5dda2239cb394efc43ac
   - path: *a12a2901be6
     symbol: get_dnv_circular_mock
     line: 145
@@ -26440,16 +26420,6 @@ families:
     delegates_to:
     - {path: *ab15d550f73, symbol: configuration}
     body_sha256: ec42d15158ad3036ce6561c15cb88cd5570471a56d0abf7c9245e7bb0c5aed47
-  - path: *a495b33186f
-    symbol: TestSubmergedWeight.test_bare_pipe
-    line: 104
-    kind: function
-    what: *a7503bcdb06
-    signals: *ab715199756
-    relation: test_helper
-    module: tests
-    file_sha256: c14b9767b62a8d2a0f28de2b36bb4b91a4a2a1b1ad296c3caebfe5bf71734968
-    body_sha256: 709bb0553402de5989e14674f729f1a0601878ea1fed0f7da8172712f5dfd0bc
   - path: src/digitalmodel/subsea/on_bottom_stability/dnv_rp_f109.py
     symbol: hydrodynamic_force_per_meter
     line: 81
@@ -35801,10 +35771,6 @@ rejected_candidates:
   families: [*a4a6997f7bf]
   reason: *aba6a311013
 - path: tests/solvers/orcaflex/core/scripts/run_core.py
-  symbol:
-  families: *af82562913d
-  reason: *aba6a311013
-- path: tests/solvers/orcaflex/examples_integration/test_converter.py
   symbol:
   families: *af82562913d
   reason: *aba6a311013

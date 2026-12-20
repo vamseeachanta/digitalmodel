@@ -12,6 +12,8 @@ sweep filtered by name. The lost list prevents a function-by-function comparison
 All 15 functions named in #5364 appear in the CSV. Signed quantities and Boolean
 predicates need review. Mark a case harmless only with a reason.
 
+**Status on 20 December 2026.** The sweep ran before the first fixes (#5369). The list now marks 98 findings as fixed and 6 as harmless; 4,231 are open. 16 of the marked rows come from the list in #5369, because this sweep did not report them; their valid result is blank. The counts below are from the sweep and do not change with the status.
+
 ## Functions with findings / functions called
 
 Each pair counts distinct functions in a module group. Groups with no successful baseline are omitted.

@@ -328,12 +328,13 @@ def test_d1_16_parsed_gaps_are_refused(tmp_path, monkeypatch):
     (tmp_path / "v.LIS").write_text(_lis_text())
     from digitalmodel.hydrodynamics.diffraction import aqwa_converter as module
 
-    parsed = module.parse_aqwa_lis_file(tmp_path / "v.LIS")
+    parsed = module.parse_listing_with_deck(tmp_path / "v.LIS", None)
     for name in ("raos", "added_mass", "damping"):
         gap = dict(parsed[name])
         gap.pop(next(iter(gap)))
         monkeypatch.setattr(
-            module, "parse_aqwa_lis_file", lambda *a, _d={**parsed, name: gap}, **k: _d
+            module, "parse_listing_with_deck",
+            lambda *a, _d={**parsed, name: gap}, **k: dict(_d),
         )
         with pytest.raises(ValueError, match="missing"):
             AQWAConverter(tmp_path, "v").convert_to_unified_schema(100.0)

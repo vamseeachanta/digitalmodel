@@ -167,6 +167,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
@@ -186,14 +187,22 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
 
 
+def _validate_amplitudes(tip_rao_amplitude: np.ndarray) -> None:
+    if not np.all(np.isfinite(tip_rao_amplitude) & (tip_rao_amplitude >= 0)):
+        raise ValueError("tip_rao_amplitude must contain finite values >= 0")
+
+
 def _wave_spectrum(
     frequencies: np.ndarray, hs_m: float, tp_s: float, spectrum_type: str, gamma: float
 ) -> np.ndarray:
+    if not np.isfinite(tp_s) or tp_s <= 0:
+        raise ValueError("tp_s must be finite and positive")
     name = spectrum_type.lower()
     if name == "pm":
         gamma = 1.0
@@ -217,6 +226,15 @@ def _jonswap_spectrum(
     retain their bandwidth loss. See docs/domains/installation/
     jonswap-normalisation.md for the public source and numerical basis.
     """
+    if not np.isfinite(hs) or hs < 0:
+        raise ValueError("hs_m must be finite and >= 0")
+    if not np.isfinite(wp) or wp <= 0:
+        raise ValueError("wp must be finite and positive")
+    if not np.isfinite(gamma) or gamma <= 0:
+        raise ValueError("gamma must be finite and positive")
+    if not np.all(np.isfinite(omega) & (omega >= 0)):
+        raise ValueError("frequencies must contain finite values >= 0")
+
     g = 9.80665
 
     # Spectral width parameter
@@ -236,5 +254,8 @@ def _jonswap_spectrum(
         S_pm = (alpha_pm * g**2 / omega**5) * np.exp(-1.25 * (wp / omega) ** 4)
         S = (S_pm * C_gamma) * gamma**a
 
-    S = np.nan_to_num(S, nan=0.0, posinf=0.0, neginf=0.0)
+    # The spectrum tends to zero at the origin. No other bin can be discarded.
+    S = np.where(omega == 0, 0.0, S)
+    if not np.all(np.isfinite(S)):
+        raise ValueError("wave spectrum must be finite")
     return S

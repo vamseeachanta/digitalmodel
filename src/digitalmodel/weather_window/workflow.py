@@ -28,20 +28,34 @@ Noble Denton 0027/ND; API RP 2MET.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 from digitalmodel.common.limits import within_limit
 
 
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
+def _validate_windows(windows: list[float], record_hours: float) -> None:
+    _positive(record_hours=record_hours)
+    if any(not math.isfinite(hours) or hours < 0 for hours in windows):
+        raise ValueError("windows must contain finite durations >= 0")
+
+
 def window_lengths_hours(
     hs_timeseries: list[float], hs_limit: float, time_step_hours: float
 ) -> list[float]:
-    """Durations (hours) of each continuous spell with Hs <= hs_limit."""
+    """Durations in hours. Missing readings break a spell and stay in the record."""
+    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
     windows: list[float] = []
     run = 0
     for hs in hs_timeseries:
-        if within_limit(hs, hs_limit):
+        if hs >= 0 and within_limit(hs, hs_limit):
             run += 1
         else:
             if run > 0:
@@ -61,6 +75,7 @@ WORKABILITY_BASIS = (
 
 def calm_hours_pct(windows: list[float], record_hours: float) -> float:
     """Percentage of record hours at or below the limit, any window length."""
+    _validate_windows(windows, record_hours)
     return 100.0 * sum(windows) / record_hours
 
 
@@ -72,6 +87,8 @@ def window_workability(
     A window is usable when its unrounded duration is at least
     ``required_duration_hours``.
     """
+    _validate_windows(windows, record_hours)
+    _positive(required_duration_hours=required_duration_hours)
     usable = [hours for hours in windows if within_limit(required_duration_hours, hours)]
     return len(usable), 100.0 * sum(usable) / record_hours
 
@@ -97,17 +114,15 @@ def assess_weather_window(
 
     if not hs_timeseries:
         raise ValueError("hs_timeseries must be a non-empty list")
-    if hs_limit <= 0.0:
-        raise ValueError("hs_limit must be positive")
-    if required_duration_hours <= 0.0:
-        raise ValueError("required_duration_hours must be positive")
-    if time_step_hours <= 0.0:
-        raise ValueError("time_step_hours must be positive")
+    if required_workability_pct is not None and not 0 <= required_workability_pct <= 100:
+        raise ValueError("required_workability_pct must be in [0, 100]")
 
-    persistence = analyse_persistence(
-        np.asarray(hs_timeseries, dtype=float), hs_limit, time_step_hours
-    )
     windows = window_lengths_hours(hs_timeseries, hs_limit, time_step_hours)
+    # The persistence helper counts anything below the limit, including -99.
+    heights = np.asarray(hs_timeseries, dtype=float)
+    persistence = analyse_persistence(
+        np.where(heights < 0, np.nan, heights), hs_limit, time_step_hours
+    )
     total_hours = len(hs_timeseries) * time_step_hours
     num_viable, workability_pct = window_workability(
         windows, required_duration_hours, total_hours

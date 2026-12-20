@@ -414,32 +414,32 @@ digitalmodel.cathodic_protection.reference_electrodes,convert_potential,potentia
 digitalmodel.cathodic_protection.reference_electrodes,convert_potential,zinc_potential_she_V,negative,0.4660000000000001,0.2660000000000001,changed number,open
 digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,leakage_current_A,negative,1591.364351752706,-1591.364351752706,changed number,open
 digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,offset_m,negative,-1591.2847802489812,-1591.364351752706,changed number,open
-digitalmodel.code_checks.dnv_os_f101,collapse_pressure,ovality,negative,24.733652743462503,18.86706539058678,changed number,open
-digitalmodel.code_checks.dnv_os_f101,collapse_pressure,poisson_ratio,negative,18.86706539058678,18.86706539058678,unchanged,open
-digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,diameter,negative,-0.0002747252747252748,0.0002747252747252748,changed number,open
-digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,poisson_ratio,negative,0.0002747252747252748,0.0002747252747252748,unchanged,open
+digitalmodel.code_checks.dnv_os_f101,collapse_pressure,ovality,negative,24.733652743462503,18.86706539058678,changed number,fixed
+digitalmodel.code_checks.dnv_os_f101,collapse_pressure,poisson_ratio,negative,18.86706539058678,18.86706539058678,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,diameter,negative,-0.0002747252747252748,0.0002747252747252748,changed number,fixed
+digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,poisson_ratio,negative,0.0002747252747252748,0.0002747252747252748,unchanged,harmless - Poisson ratio can be negative above -1
 digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,t,negative,-0.0002747252747252748,0.0002747252747252748,changed number,open
-digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,youngs_modulus,negative,-0.0002747252747252748,0.0002747252747252748,changed number,open
+digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,youngs_modulus,negative,-0.0002747252747252748,0.0002747252747252748,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_effective_tension,negative,utilisation=1.25020001,utilisation=1.25,changed number,open
 digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_moment,negative,utilisation=1.25,utilisation=1.25,unchanged,open
-digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_external,negative,utilisation=1.5625,utilisation=1.25,changed number,open
-digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_internal,negative,utilisation=1.5625,utilisation=1.25,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,diameter,negative,-14702653.618800232,13571680.263507906,changed number,open
+digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_external,negative,utilisation=1.5625,utilisation=1.25,changed number,harmless - signed pressures enter as an absolute difference
+digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_internal,negative,utilisation=1.5625,utilisation=1.25,changed number,harmless - signed pressures enter as an absolute difference
+digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,diameter,negative,-14702653.618800232,13571680.263507906,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,f_y,negative,-13571680.263507906,13571680.263507906,changed number,open
 digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,t,negative,-14702653.618800232,13571680.263507906,changed number,open
 digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,alpha_fab,negative,-0.1,0.1,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,diameter,negative,-0.1,0.1,changed number,open
+digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,diameter,negative,-0.1,0.1,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,f_y,negative,-0.1,0.1,changed number,open
 digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,t,negative,-0.1,0.1,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,diameter,negative,2433600000.0,2073600000.0,changed number,open
+digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,diameter,negative,2433600000.0,2073600000.0,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,f_y,negative,-2073600000.0,2073600000.0,changed number,open
 digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,t,negative,-2433600000.0,2073600000.0,changed number,open
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,diameter,negative,-39.97040325158949,43.30127018922194,changed number,open
-digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,NaN,43.30127018922194,43.30127018922194,unchanged,open
+digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,NaN,43.30127018922194,43.30127018922194,unchanged,fixed
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,negative,-44.76556435021012,43.30127018922194,changed number,open
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_y,negative,-43.30127018922194,43.30127018922194,changed number,open
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,t,negative,-39.97040325158949,43.30127018922194,changed number,open
-digitalmodel.code_checks.dnv_os_f101,propagation_check,net_external_pressure,negative,net_external_pressure=-1.0,net_external_pressure=1.0,changed number,open
+digitalmodel.code_checks.dnv_os_f101,propagation_check,net_external_pressure,negative,net_external_pressure=-1.0,net_external_pressure=1.0,changed number,harmless - net pressure is signed and negative for internal overpressure
 digitalmodel.code_checks.storage_tanks.defaults,api650_11th_material,design_temperature_c,negative,design_temperature_c=-20.0,design_temperature_c=20.0,changed number,open
 digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,open
 digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,open
@@ -1375,39 +1375,40 @@ digitalmodel.installation.pipelay.ils.criteria,sagbend_strain_limit,effective_te
 digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,bending_strain,negative,17874931737.1422,87091.29705238996,changed number,open
 digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,depth_m,negative,7.937325450338491,87091.29705238996,changed number,open
 digitalmodel.installation.pipelay.ils.criteria,sagbend_stress,effective_tension_n,negative,87091.70431503249,87091.29705238996,changed number,open
-digitalmodel.installation.pipelay.integrity,bending_strain_from_radius,outer_diameter,negative,-0.001,0.001,changed number,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,bend_radius,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.installation.pipelay.integrity,bending_strain_from_radius,outer_diameter,negative,-0.001,0.001,changed number,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,bend_radius,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,factor_of_safety,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_check,strain_concentration_factor,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.integrity,concrete_crushing_strain,bending_strain,negative,-0.002,0.002,changed number,open
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,factor_of_safety,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,strain_concentration_factor,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_strain,bending_strain,negative,-0.002,0.002,changed number,fixed
 digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,gravity,negative,-1973.6695053896565,1973.6695053896565,changed number,open
-digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,outer_diameter,negative,1973.6695053896565,1973.6695053896565,unchanged,open
-digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,water_density,negative,-1973.6695053896565,1973.6695053896565,changed number,open
+digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,outer_diameter,negative,1973.6695053896565,1973.6695053896565,unchanged,fixed
+digitalmodel.installation.pipelay.integrity,displaced_weight_per_length,water_density,negative,-1973.6695053896565,1973.6695053896565,changed number,fixed
 digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,sagbend_radius,negative,-300000.0,300000.0,changed number,open
-digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,submerged_weight_per_length,negative,-300000.0,300000.0,changed number,open
-digitalmodel.installation.pipelay.integrity,minimum_route_radius,bottom_tension,negative,-100.0,100.0,changed number,open
-digitalmodel.installation.pipelay.integrity,route_radius_factor_of_safety,planned_radius,negative,-1.5,1.5,changed number,open
-digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,dry_weight_per_length,negative,-4973.6695053896565,1026.3304946103435,changed number,open
+digitalmodel.installation.pipelay.integrity,horizontal_lay_tension,submerged_weight_per_length,negative,-300000.0,300000.0,changed number,fixed
+digitalmodel.installation.pipelay.integrity,is_weld_repair_acceptable,minimum_repair_length,negative,pass,,not classified,fixed
+digitalmodel.installation.pipelay.integrity,minimum_route_radius,bottom_tension,negative,-100.0,100.0,changed number,fixed
+digitalmodel.installation.pipelay.integrity,route_radius_factor_of_safety,planned_radius,negative,-1.5,1.5,changed number,fixed
+digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,dry_weight_per_length,negative,-4973.6695053896565,1026.3304946103435,changed number,fixed
 digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,gravity,negative,4973.6695053896565,1026.3304946103435,changed number,open
-digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,outer_diameter,negative,1026.3304946103435,1026.3304946103435,unchanged,open
-digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,water_density,negative,4973.6695053896565,1026.3304946103435,changed number,open
+digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,outer_diameter,negative,1026.3304946103435,1026.3304946103435,unchanged,fixed
+digitalmodel.installation.pipelay.integrity,submerged_weight_per_length,water_density,negative,4973.6695053896565,1026.3304946103435,changed number,fixed
 digitalmodel.installation.pipelay.integrity,top_lay_tension,sagbend_radius,negative,-200000.0,400000.0,changed number,open
-digitalmodel.installation.pipelay.integrity,top_lay_tension,submerged_weight_per_length,negative,-400000.0,400000.0,changed number,open
-digitalmodel.installation.pipelay.integrity,top_lay_tension,water_depth,negative,200000.0,400000.0,changed number,open
-digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum_repair_length,NaN,0.3,0.3,unchanged,open
-digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum_repair_length,negative,0.3,0.3,unchanged,open
-digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,total_weld_length,negative,0.05,0.3,changed number,open
-digitalmodel.installation.pipelay.stress,allowable_bend_radius,outer_diameter,negative,-130.718954248366,130.718954248366,changed number,open
-digitalmodel.installation.pipelay.stress,allowable_bend_radius,youngs_modulus,negative,-130.718954248366,130.718954248366,changed number,open
+digitalmodel.installation.pipelay.integrity,top_lay_tension,submerged_weight_per_length,negative,-400000.0,400000.0,changed number,fixed
+digitalmodel.installation.pipelay.integrity,top_lay_tension,water_depth,negative,200000.0,400000.0,changed number,fixed
+digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum_repair_length,NaN,0.3,0.3,unchanged,fixed
+digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,minimum_repair_length,negative,0.3,0.3,unchanged,fixed
+digitalmodel.installation.pipelay.integrity,weld_repair_allowable_length,total_weld_length,negative,0.05,0.3,changed number,fixed
+digitalmodel.installation.pipelay.stress,allowable_bend_radius,outer_diameter,negative,-130.718954248366,130.718954248366,changed number,fixed
+digitalmodel.installation.pipelay.stress,allowable_bend_radius,youngs_modulus,negative,-130.718954248366,130.718954248366,changed number,fixed
 digitalmodel.installation.pipelay.stress,axial_stress,axial_force,negative,-50.0,0.0,changed number,open
-digitalmodel.installation.pipelay.stress,bending_stress_from_radius,outer_diameter,negative,-200.0,200.0,changed number,open
-digitalmodel.installation.pipelay.stress,bending_stress_from_radius,youngs_modulus,negative,-200.0,200.0,changed number,open
-digitalmodel.installation.pipelay.stress,smys_stress_check,outer_diameter,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.installation.pipelay.stress,smys_stress_check,youngs_modulus,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.installation.pipelay.stress,bending_stress_from_radius,outer_diameter,negative,-200.0,200.0,changed number,fixed
+digitalmodel.installation.pipelay.stress,bending_stress_from_radius,youngs_modulus,negative,-200.0,200.0,changed number,fixed
+digitalmodel.installation.pipelay.stress,smys_stress_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.stress,smys_stress_check,youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,NaN,[0]=1.2,[0]=1.2,unchanged,open
 digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,negative,[0]=1.2,[0]=1.2,unchanged,open
 digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.apex_vertical_n,negative,towline.apex_vertical_n=-1.0,towline.apex_vertical_n=1.0,changed number,open
@@ -1565,8 +1566,8 @@ digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_moti
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[1],negative,0.6925127796406362,0.4164492998710483,changed number,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[2],negative,0.3581121092132731,0.4164492998710483,changed number,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,gamma,NaN,0.0,0.4164492998710483,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,NaN,0.0,0.4164492998710483,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,negative,0.4164492998710483,0.4164492998710483,unchanged,open
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,NaN,0.0,0.4164492998710483,zero,fixed
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,negative,0.4164492998710483,0.4164492998710483,unchanged,fixed
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[0],negative,0.4164492998710483,0.4164492998710483,unchanged,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[1],negative,0.4164492998710483,0.4164492998710483,unchanged,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[2],negative,0.4164492998710483,0.4164492998710483,unchanged,open
@@ -1577,8 +1578,8 @@ digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velo
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[1],negative,0.5604764437453906,0.3433838362459943,changed number,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[2],negative,0.3819349838536024,0.3433838362459943,changed number,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,gamma,NaN,0.0,0.3433838362459943,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,NaN,0.0,0.3433838362459943,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,negative,0.3433838362459943,0.3433838362459943,unchanged,open
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,NaN,0.0,0.3433838362459943,zero,fixed
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,negative,0.3433838362459943,0.3433838362459943,unchanged,fixed
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[0],negative,0.3433838362459943,0.3433838362459943,unchanged,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[1],negative,0.3433838362459943,0.3433838362459943,unchanged,open
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[2],negative,0.3433838362459943,0.3433838362459943,unchanged,open
@@ -2928,18 +2929,18 @@ digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[2],ne
 digitalmodel.structural.fatigue.sn_definitions,cycles_to_failure,definition.log10_intercept_cycles_pa_m,negative,9.882117688026187e-46,9882117.688026186,changed number,open
 digitalmodel.structural.fatigue.sn_definitions,intercept_cycles_pa_m,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,open
 digitalmodel.structural.fatigue.sn_definitions,stress_range_pa,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,open
-digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,dff,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,dff,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,dff,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,negative,passes=True,passes=False,pass from fail,open
@@ -2981,10 +2982,10 @@ digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fh
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,fa,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.effective_length,negative,allowable_stress=21.60467716142496,allowable_stress=21.599999999999998,changed number,open
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.elastic_modulus,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.outer_diameter,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.wall_thickness,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.yield_strength,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,fa,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,fa,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
@@ -2993,17 +2994,19 @@ digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.ou
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.outer_diameter,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.yield_strength,negative,allowable_stress=-0.6,allowable_stress=0.6,changed number,open
-digitalmodel.structural.jacket_topside.member_checks,bending_uc,fb,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.yield_strength,negative,allowable_stress=-0.6,allowable_stress=0.6,changed number,fixed
+digitalmodel.structural.jacket_topside.member_checks,bending_uc,fb,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,NaN,applied_stress=0.0,applied_stress=0.0,unchanged,open
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,negative,applied_stress=0.0,applied_stress=0.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fa,negative,applied_stress=-1.0,applied_stress=0.0,changed number,open
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fa,negative,applied_stress=-1.0,applied_stress=0.0,changed number,fixed
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fb,negative,unity_check=-1.3333333333333333,unity_check=0.0,changed number,open
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.effective_length,negative,allowable_stress=0.6005263363033677,allowable_stress=0.6,changed number,open
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.elastic_modulus,NaN,passes=True,passes=True,unchanged,open
+digitalmodel.structural.jacket_topside.member_checks,hydrostatic_pressure_checks,loads.fa,negative,pass,,not classified,fixed
+digitalmodel.structural.jacket_topside.member_checks,member_checks,loads.fa,negative,pass,,not classified,fixed
 digitalmodel.structural.load_balance,explain_gap,candidates.rounding,NaN,[0][1]=0.0,[0][1]=0.0,unchanged,open
 digitalmodel.structural.load_balance,explain_gap,candidates.rounding,negative,[0][1]=0.0,[0][1]=0.0,unchanged,open
 digitalmodel.structural.load_balance,load_sharing,level_a[0],negative,level_a_total=4.0,level_a_total=6.0,changed number,open
@@ -3319,22 +3322,27 @@ digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_
 digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.ultimate_strength,negative,0.021103961791706642,0.021103961791706642,unchanged,open
 digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.yield_strength,negative,-12.846116974029211,0.021103961791706642,changed number,open
 digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.youngs_modulus,negative,-0.021103961791706642,0.021103961791706642,changed number,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,fca_mm,NaN,pass,,not classified,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,material.poissons_ratio,negative,pass,,not classified,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,metal_loss_mm,NaN,pass,,not classified,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,panel.plate_thickness,NaN,pass,,not classified,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,panel.stiffener.spacing,NaN,pass,,not classified,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,fca_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,negative,utilization=-0.5250193279943697,utilization=0.5250193279943697,changed number,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.length,NaN,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.thickness,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.width,NaN,level=2.0,level=2.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.thickness,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.width,NaN,level=2.0,level=2.0,unchanged,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,NaN,level=2.0,level=2.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,negative,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,negative,level=2.0,level=2.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,NaN,level=2.0,level=2.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,negative,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,negative,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,negative,utilization=0.0,utilization=0.5250193279943697,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,negative,utilization=0.0,utilization=0.5250193279943697,zero,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,metal_loss_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_length_mm,NaN,level=2.0,level=2.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_width_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
@@ -3347,34 +3355,35 @@ digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_lo
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,fca_mm,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,NaN,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.thickness,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,NaN,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,NaN,level=1.0,level=1.0,unchanged,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.thickness,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,negative,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,NaN,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,negative,passes=True,passes=False,pass from fail,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,metal_loss_mm,NaN,passes=True,passes=False,pass from fail,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,metal_loss_mm,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,negative,passes=True,passes=False,pass from fail,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,NaN,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,negative,level=1.0,level=1.0,unchanged,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,negative,utilization=1.4824444786245088,utilization=1.4823977757442457,changed number,open
-digitalmodel.subsea.capping_stack.containment_capacity,check_containment,column_density,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,max_acceptable_loss,fca_mm,NaN,perforation with NaN loss,,not classified,fixed
+digitalmodel.subsea.capping_stack.containment_capacity,check_containment,column_density,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,check_containment,datum_to_mudline_tvd,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,open
-digitalmodel.subsea.capping_stack.containment_capacity,check_containment,reservoir_pressure,negative,is_contained=True,is_contained=False,pass from fail,open
-digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,column_density,negative,60504247.5,0.0,changed number,open
+digitalmodel.subsea.capping_stack.containment_capacity,check_containment,reservoir_pressure,negative,is_contained=True,is_contained=False,pass from fail,fixed
+digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,column_density,negative,60504247.5,0.0,changed number,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,datum_to_mudline_tvd,negative,60504247.5,0.0,changed number,open
-digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,reservoir_pressure,negative,0.0,0.0,unchanged,open
+digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,reservoir_pressure,negative,0.0,0.0,unchanged,fixed
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.daf,negative,feasible=True,feasible=False,pass from fail,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
@@ -3382,11 +3391,11 @@ digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,NaN,s
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,seawater_density,negative,submerged_weight=369588.12187499995,submerged_weight=218810.878125,changed number,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,stack.mass_air,negative,feasible=True,feasible=False,pass from fail,open
+digitalmodel.subsea.capping_stack.deployment,feasibility,seawater_density,negative,submerged_weight=369588.12187499995,submerged_weight=218810.878125,changed number,fixed
+digitalmodel.subsea.capping_stack.deployment,feasibility,stack.mass_air,negative,feasible=True,feasible=False,pass from fail,fixed
 digitalmodel.subsea.capping_stack.deployment,submerged_weight,displaced_volume,negative,29419.949999999997,19613.3,changed number,open
-digitalmodel.subsea.capping_stack.deployment,submerged_weight,mass_air,negative,-19613.3,19613.3,changed number,open
-digitalmodel.subsea.capping_stack.deployment,submerged_weight,seawater_density,negative,19613.3,19613.3,unchanged,open
+digitalmodel.subsea.capping_stack.deployment,submerged_weight,mass_air,negative,-19613.3,19613.3,changed number,fixed
+digitalmodel.subsea.capping_stack.deployment,submerged_weight,seawater_density,negative,19613.3,19613.3,unchanged,fixed
 digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.S,negative,S=-20.0,S=20.0,changed number,open
 digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.q,negative,q=-30.0,q=30.0,changed number,open
 digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.weightPerUnitLength,negative,weightPerUnitLength=-5.0,weightPerUnitLength=5.0,changed number,open
@@ -3396,7 +3405,9 @@ digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],NaN,cas
 digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],negative,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,open
 digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[2],negative,cases[0].control_value=40.0,cases[0].control_value=40.0,unchanged,open
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,allowable_stress,negative,passed=True,passed=False,pass from fail,open
-digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,negative,passed=True,passed=False,pass from fail,open
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,radius,NaN,pass,,not classified,fixed
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,NaN,pass,,not classified,fixed
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,negative,passed=True,passed=False,pass from fail,fixed
 digitalmodel.subsea.connectors.connector_design,end_cap_force,internal_pressure,negative,-1471027.5907976006,1471027.5907976006,changed number,open
 digitalmodel.subsea.connectors.connector_design,end_cap_force,seal_mean_diameter,negative,1471027.5907976006,1471027.5907976006,unchanged,open
 digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,delta_temperature,negative,thermal_strain=-1.17e-05,thermal_strain=1.17e-05,changed number,open
@@ -3405,6 +3416,7 @@ digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,thermal_
 digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,youngs_modulus,negative,restrained_stress=-2421900.0,restrained_stress=2421900.0,changed number,open
 digitalmodel.subsea.control_systems.reliability,signal_budget,launch_level_db,negative,received_level_db=-3.0,received_level_db=-1.0,changed number,open
 digitalmodel.subsea.control_systems.reliability,signal_budget,receiver_threshold_db,negative,margin_db=0.0,margin_db=-2.0,zero,open
+digitalmodel.subsea.flexible_pipes.design_checks_17J,allowable_wire_stress,smys,negative,-335,,not classified,fixed
 digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.mean_radius,NaN,0.0,0.0,unchanged,open
 digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.metallic_area,NaN,0.0,0.0,unchanged,open
 digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.smys,NaN,0.0,0.0,unchanged,open
@@ -3416,9 +3428,9 @@ digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armou
 digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.youngs_modulus,negative,152596823.595182,152596823.595182,unchanged,open
 digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.mean_radius,NaN,armour_stress=173205080.75688773,armour_stress=173205080.75688773,unchanged,open
 digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.youngs_modulus,negative,bending_stress=-207000000.0,bending_stress=207000000.0,changed number,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,minimum_bend_radius,negative,passes=True,passes=False,pass from fail,open
+digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,minimum_bend_radius,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.subsea.flexible_pipes.hose_properties,float_mass,data.net_buoyancy_mass_kg,negative,dry_mass_kg=3200.0,dry_mass_kg=800.0,changed number,open
-digitalmodel.subsea.hipps.overpressure,overpressure_envelope,p_initial,negative,passed=True,passed=False,pass from fail,open
+digitalmodel.subsea.hipps.overpressure,overpressure_envelope,p_initial,negative,passed=True,passed=False,pass from fail,fixed
 digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.grounded_length_m,negative,nodes_m[0][0]=-1.0,nodes_m[0][0]=1.0,changed number,open
 digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
 digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
@@ -3481,6 +3493,7 @@ digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[2],negative,[0]
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[0],negative,[1]=-1.0,[1]=1.0,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,fender_forces,sway_ft,NaN,0 lb,,not classified,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[0],negative,[0]=-1.0,[0]=1.0,changed number,open
@@ -3513,16 +3526,17 @@ digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],NaN,[0]=1.0
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_length_ft,negative,surge_lb=3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_length_ft,negative,surge_lb=-3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,separation_ft,negative,sway_lb=-43503.78237223605,sway_lb=43503.78237223605,changed number,open
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_length_ft,negative,surge_lb=3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_length_ft,negative,surge_lb=-3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,separation_ft,negative,sway_lb=-43503.78237223605,sway_lb=43503.78237223605,changed number,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,speed_fps,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,stagger_ft,negative,surge_lb=-109.39403876209813,surge_lb=4.994474951715775e-13,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,water_depth_ft,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,water_depth_ft,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,passing_ship_sweep,moored_length_ft,NaN,zero forces,,not classified,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,NaN,surge_lb=0.0,surge_lb=-55080.870882788586,zero,open
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,NaN,surge_lb=0.0,surge_lb=-55080.870882788586,zero,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,negative,surge_lb=-6675988.471764789,surge_lb=-55080.870882788586,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_draft_ft,negative,surge_lb=2200.7594051693736,surge_lb=-55080.870882788586,changed number,open
@@ -3573,7 +3587,7 @@ digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.yaw_moment_
 digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_direction_deg,negative,[1]=0.0017452406437283513,[1]=-0.0017452406437283513,changed number,open
 digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_speed_knots,negative,[0]=-0.09998476951563913,[0]=-0.09998476951563913,unchanged,open
 digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,yaw_rad,negative,[0]=-0.05255343215778944,[0]=-0.09998476951563913,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,NaN,1.0,1.0,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,NaN,1.0,1.0,unchanged,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,negative,1.0,1.0,unchanged,open
 digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.anchor_z_m,negative,anchor_z_m=-1.0,anchor_z_m=-100.0,changed number,open
 digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.bearing_deg,negative,anchor_y_m=-154.99999999999997,anchor_y_m=144.99999999999997,changed number,open
@@ -4017,6 +4031,7 @@ digitalmodel.wave_loads.coefficients,dnv_cm,cds,negative,2.0,2.0,unchanged,open
 digitalmodel.wave_loads.coefficients,dnv_cm,kc,negative,2.0,2.0,unchanged,open
 digitalmodel.wave_loads.coefficients,dnv_wake_amplification,cds,negative,1.483076923076923,0.5969230769230768,changed number,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_limit,NaN,workability_pct=0.0,workability_pct=50.0,zero,open
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries,negative,pass with -99 m sample,,not classified,fixed
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],NaN,workability_pct=0.0,workability_pct=50.0,zero,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],NaN,workability_pct=0.0,workability_pct=50.0,zero,open
@@ -4029,10 +4044,11 @@ digitalmodel.weather_window.workflow,assess_weather_window,required_duration_hou
 digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,NaN,operation_fits_window=True,operation_fits_window=True,unchanged,open
 digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,negative,screening_status=pass,screening_status=fail,pass from fail,open
 digitalmodel.weather_window.workflow,assess_weather_window,time_step_hours,NaN,num_viable_windows=0.0,num_viable_windows=1.0,zero,open
-digitalmodel.weather_window.workflow,calm_hours_pct,record_hours,negative,-600.0,600.0,changed number,open
+digitalmodel.weather_window.workflow,calm_hours_pct,record_hours,negative,-600.0,600.0,changed number,fixed
 digitalmodel.weather_window.workflow,calm_hours_pct,windows[0],negative,400.0,600.0,changed number,open
 digitalmodel.weather_window.workflow,calm_hours_pct,windows[1],negative,200.0,600.0,changed number,open
 digitalmodel.weather_window.workflow,calm_hours_pct,windows[2],negative,0.0,600.0,zero,open
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries,negative,9 h with -99 m sample,,not classified,fixed
 digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],NaN,[0]=6.0,[0]=9.0,changed number,open
 digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],negative,[0]=9.0,[0]=9.0,unchanged,open
 digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[1],NaN,[0]=3.0,[0]=9.0,changed number,open
@@ -4050,7 +4066,7 @@ digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[6],negat
 digitalmodel.weather_window.workflow,window_lengths_hours,time_step_hours,negative,[0]=-9.0,[0]=9.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,record_hours,negative,[1]=-600.0,[1]=600.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,required_duration_hours,NaN,[0]=0.0,[0]=3.0,zero,open
-digitalmodel.weather_window.workflow,window_workability,required_duration_hours,negative,[0]=3.0,[0]=3.0,unchanged,open
+digitalmodel.weather_window.workflow,window_workability,required_duration_hours,negative,[0]=3.0,[0]=3.0,unchanged,fixed
 digitalmodel.weather_window.workflow,window_workability,windows[0],NaN,[0]=2.0,[0]=3.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,windows[0],negative,[0]=2.0,[0]=3.0,changed number,open
 digitalmodel.weather_window.workflow,window_workability,windows[1],NaN,[0]=2.0,[0]=3.0,changed number,open
