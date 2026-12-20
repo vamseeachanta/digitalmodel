@@ -710,6 +710,15 @@ class PostGenerationValidator:
         """
         warnings: list[ValidationWarning] = []
         defined_types = {_object_name_key(n) for n in defined.get("SupportTypes", {})}
+        # OrcaFlex also writes collections name-keyed: ``New: <name>`` and a
+        # ``<name>:`` block (route A stern-chute model); the registry reads
+        # list-style collections only.
+        for data in files.values():
+            mapping = data.get("SupportTypes")
+            if isinstance(mapping, dict):
+                defined_types.update(
+                    _object_name_key(n) for n in self._mapping_style_names(mapping)
+                )
 
         for file_name, data in files.items():
             for section, objects in data.items():
@@ -735,6 +744,22 @@ class PostGenerationValidator:
                             )
                         )
         return warnings
+
+    @staticmethod
+    def _mapping_style_names(mapping: dict[str, Any]) -> list[str]:
+        """Object names of a name-keyed collection: the ``New`` entries and
+        every key whose value is an object block."""
+        names: list[str] = []
+        new = mapping.get("New")
+        if isinstance(new, list):
+            names.extend(str(n) for n in new)
+        elif new is not None:
+            names.append(str(new))
+        names.extend(
+            str(key) for key, value in mapping.items()
+            if key != "New" and isinstance(value, dict)
+        )
+        return names
 
     @staticmethod
     def _support_types_named(obj: dict[str, Any]) -> list[str]:

@@ -131,6 +131,26 @@ def test_post_check_accepts_a_defined_support_type_in_any_case():
     assert [f for f in findings if f.level == "error"] == []
 
 
+def test_post_check_reads_mapping_style_support_types():
+    """Review note on #5473: SupportTypes in OrcaFlex's name-keyed form
+    (``New: <name>`` then ``<name>: {...}``, as in the route A stern-chute
+    model) defines the type; a vessel that names it is not an error."""
+    files = _files("Chute SupportType")
+    files["13_supports.yml"] = {
+        "SupportTypes": {
+            "New": "Chute SupportType",
+            "Chute SupportType": {"Geometry": "U shaped", "Diameter": 0.1},
+        },
+    }
+    findings = PostGenerationValidator().validate_data(files)
+    assert [f for f in findings if f.level == "error"] == []
+
+    files["14_vessels.yml"]["Vessels"][0]["Supports"][0]["SupportType"] = "Other"
+    findings = PostGenerationValidator().validate_data(files)
+    errors = [f for f in findings if f.level == "error" and f.category == "reference"]
+    assert [e.object_name for e in errors] == ["VesselA"]
+
+
 def test_post_check_reads_support_type_from_a_table_header():
     files = _files("Support type2")
     files["15_buoys.yml"] = {
