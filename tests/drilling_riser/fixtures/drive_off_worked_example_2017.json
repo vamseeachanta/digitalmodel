@@ -6,7 +6,7 @@
   "licence_as_recorded_in_note": "CC BY 4.0",
   "licence_caveat": "Recorded only as the note states it in section 3; the note supplies no licence-page URL. The paper and licence page were not opened in this job.",
   "readiness": "Not a qualified computational benchmark: incomplete case inputs and incompatible model; note-only transcription.",
-  "module_argument_sources": {"length_m": "riser_length", "tension_n": "top_tension", "condition.current_speed": "surface_current_speed"},
+  "module_argument_sources": {"length_m": "riser_length", "tension_n": "top_tension", "condition.current_speed": "surface_current_speed", "section.drag_diameter_m": "hydrodynamic_diameter"},
   "inputs": {
     "vessel_mass": {"value": 40800000.0, "unit": "kg", "note_section": "5", "caveat": "Vessel mass, not a screening effective-mass band.", "note_wording": "mass 4.08e7 kg"},
     "surge_added_mass": {"value": 11800000.0, "unit": "kg", "note_section": "5", "caveat": "Zero-frequency added mass is described in section 3; no screening band is recorded.", "note_wording": "surge and sway added mass 1.18e7 and 4.32e7 kg"},
