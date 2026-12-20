@@ -41,7 +41,7 @@ Standards declared by source: DNVGL-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 2.171128437066586e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `mooring_fatigue/grid.parquet`: `284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c`
-- Source SHA-256 `mooring_fatigue/manifest.yaml`: `8671e94c17ef5a23fa0123521eaa0b04c4879b55a69b943ac0050be605852d98`
+- Source SHA-256 `mooring_fatigue/manifest.yaml`: `9a72588d77a9f3a66715d2d07d40f7ec10b059004d128c971bb7582df2b7f027`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -65,13 +65,13 @@ Standards declared by source: API-RP-2RD (2013).
 Interpolation validation: PASS; max_rel_error = 0.06073249884098285 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `code_check/grid.parquet`: `0d585026a0c9a8987e00945f6aaacea0aadc69f6d572a6b4d3e97402ccafb4c5`
-- Source SHA-256 `code_check/manifest.yaml`: `240022082094be530a0206efd9330bc0951008040e51ae8baa8fb15aeb7b2899`
+- Source SHA-256 `code_check/manifest.yaml`: `5e09ae8a56f437f37c03296b113990c162d4f0c233b7721c52c419eb0135cca0`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
 ## Build
 
-Built from digitalmodel commit `fff78c3b354a1117cc8a1ea1050b4d12fc9b70b5` on 2026-12-20 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `ce234a28ad6455b86a6ff4b5b639750898cfb0d3` on 2026-12-20 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
