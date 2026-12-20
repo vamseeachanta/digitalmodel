@@ -152,6 +152,10 @@ def form_factor_from_coefficients(
     cv_double_body: float, cf_ittc57: float
 ) -> Tuple[float, float]:
     """``((1 + k), k)`` from the double-body coefficient and the ITTC-57 line."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(cv_double_body)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cv_double_body must be finite and > 0, got {cv_double_body!r}")
     if cf_ittc57 <= 0:
         raise ValueError(
             f"C_f(ITTC-57) must be positive, got {cf_ittc57}. The form factor "
@@ -181,6 +185,10 @@ def form_factor_verdict(
       only say ``implausible`` or ``not_implausible``, and outside the
       declared class it declines to answer rather than guessing.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(form_factor_band, dtype=float).ravel():
+        if not (math.isfinite(v) and v > 0):
+            raise ValueError(f"form_factor_band must be finite and > 0, got an element {v}")
     one_plus_k, k = form_factor_from_coefficients(cv_double_body, cf_ittc57)
     lo, hi = form_factor_band
     checks = [_sign_check(one_plus_k, k), _band_check(one_plus_k, hull_class, lo, hi)]
@@ -341,6 +349,10 @@ def force_stability(series: Sequence[float]) -> Dict[str, Any]:
     matters, and it is scored against a budget derived from the resolution
     (1 + k) is reported to.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(series, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"series must be finite, got an element {v}")
     values = [float(v) for v in series]
     n = len(values)
     mean = sum(values) / n if n else float("nan")

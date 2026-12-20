@@ -97,6 +97,10 @@ def percent_difference(mean_difference: float, reference_mean: float) -> Optiona
 def holm_adjust(p_values: List[float]) -> List[float]:
     """Holm step-down adjusted p-values; NaN stays NaN and is not counted."""
     p = [float(v) for v in p_values]
+    # #5364: NaN marks a missing test; any other p-value must lie in [0, 1].
+    for v in p:
+        if not np.isnan(v) and not 0.0 <= v <= 1.0:
+            raise ValueError(f"p-values must be in [0, 1] or NaN, got {v}")
     finite = [i for i, v in enumerate(p) if not np.isnan(v)]
     m = len(finite)
     adjusted = [float('nan')] * len(p)
