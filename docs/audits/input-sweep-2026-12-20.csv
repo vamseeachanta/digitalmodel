@@ -1041,289 +1041,289 @@ digitalmodel.hull_wastage_screen.screen,lower_bound_mm,measured,negative,0.0,0.0
 digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,NaN,0.0,0.0,unchanged,open
 digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,negative,2.0,0.0,changed number,open
 digitalmodel.hull_wastage_screen.screen,not_evaluated,reason,negative,reason=-1.0,reason=1.0,changed number,open
-digitalmodel.hydrodynamics.added_resistance.energy,signed_sections,values[0],negative,[0]=-1.0,[0]=1.0,changed number,open
-digitalmodel.hydrodynamics.added_resistance.energy,wave_frequencies,point.heading_deg,negative,[0]=2.5066282746310002,[0]=2.5066282746310002,unchanged,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[0],negative,[0]=1.0669481001361345,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[1],negative,[0]=0.7423894985267098,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[2],negative,[0]=-0.5499732927165129,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[3],negative,[0]=-0.1625035534651766,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[0],negative,[0]=0.21832718036960497,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[1],negative,[0]=-0.3510289660928549,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[2],negative,[0]=-0.14470613617958858,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[3],negative,[0]=1.266387360182545,[0]=0.5484303762405774,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[0],negative,0.8943347104069714,0.8943347104069714,unchanged,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[1],negative,0.6463028898287109,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[2],negative,0.35369711017128924,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[3],negative,0.8943347104069714,0.8943347104069714,unchanged,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[0],negative,0.7008092668081591,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[1],negative,0.3835077191652576,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[2],negative,0.36087648214413454,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[3],negative,0.6291020544548163,0.8943347104069714,changed number,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,scale,NaN,0.8943347104069714,0.8943347104069714,unchanged,open
-digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,scale,negative,0.8943347104069714,0.8943347104069714,unchanged,open
-digitalmodel.hydrodynamics.berth_mooring,drag_load,load.application_m[0],negative,[2]=-600000.0,[2]=600000.0,changed number,open
-digitalmodel.hydrodynamics.berth_mooring,drag_load,load.application_m[1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.berth_mooring,drag_load,load.velocity_m_s[0],negative,[0]=-6029.925372672534,[0]=0.0,changed number,open
-digitalmodel.hydrodynamics.berth_mooring,drag_load,load.velocity_m_s[1],negative,[1]=-60000.0,[1]=60000.0,changed number,open
-digitalmodel.hydrodynamics.berthing_energy,contact_geometry,berthing_angle_deg,negative,[1]=76.42687416958981,[1]=64.42687416958981,changed number,open
-digitalmodel.hydrodynamics.berthing_energy,eccentricity_factor,phi_deg,negative,0.5234246324650765,0.5234246324650765,unchanged,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[0],negative,[0]=-40.0,[0]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[1],negative,[1]=-100.0,[1]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[2],negative,[2]=-160.0,[2]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[3],negative,[3]=-200.0,[3]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[0],negative,[0]=40.0,[0]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[1],negative,[1]=100.0,[1]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[2],negative,[2]=160.0,[2]=0.0,changed number,open
-digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[3],negative,[3]=200.0,[3]=0.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_float,value,negative,-1.0,1.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_round,digits,negative,0.0,1.0,zero,open
-digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_round,value,negative,-1.0,1.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,degrees_to_radians,v,negative,-3.141592653589793,3.141592653589793,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,density_kg_m3_to_t_m3,v,negative,-1.025,1.025,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,density_t_m3_to_kg_m3,v,negative,-1025.0,1025.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,hz_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_kg_m2_to_t_m2,v,negative,-5.0,5.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_t_m2_to_kg_m2,v,negative,-5000.0,5000.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,kg_to_tonnes,v,negative,-1.0,1.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,period_s_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,rad_per_s_to_period_s,v,negative,-10.00029493423458,10.00029493423458,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,radians_to_degrees,v,negative,-70.70299191914359,70.70299191914359,changed number,open
-digitalmodel.hydrodynamics.diffraction.diffraction_units,tonnes_to_kg,v,negative,-1000.0,1000.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.long_wave_limits,dynamic_amplification,natural_frequency,negative,1.000000000025,1.000000000025,unchanged,open
-digitalmodel.hydrodynamics.diffraction.long_wave_limits,dynamic_amplification,omega,negative,1.000000000025,1.000000000025,unchanged,open
-digitalmodel.hydrodynamics.diffraction.long_wave_limits,expected_rao,heading_deg,negative,0.000729572065789727,0.000729572065789727,unchanged,open
-digitalmodel.hydrodynamics.diffraction.long_wave_limits,judge,expected,negative,expected=-1.0,expected=1.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.long_wave_limits,judge,observed,negative,observed=-1.01,observed=1.01,changed number,open
-digitalmodel.hydrodynamics.diffraction.orcawave_runner,default_thread_count,cpu_count,negative,1.0,57.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.orcawave_runner,resolve_thread_count,explicit,negative,-8.0,8.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.rao_conventions,lag_to_lead_phase_rad,phase_lag_rad,negative,1.0,-1.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,critical_damping,added_inertia,negative,2641643504.33589,3810729342.7899075,changed number,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,damping_to_percent_critical,added_inertia,negative,0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,percent_critical_to_damping,added_inertia,negative,132082175.21679449,190536467.13949537,changed number,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,representable_value,value,negative,-190500000.0,190500000.0,changed number,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,resonant_basis,added_inertia_table[1][1],negative,stiffness=80000000.0,stiffness=80000000.0,unchanged,open
-digitalmodel.hydrodynamics.diffraction.roll_damping,to_orcawave_si,damping_newton_metre_second,negative,-0.001,0.001,changed number,open
-digitalmodel.hydrodynamics.fender_design,berth_configuration,berthing_angle_deg,negative,value=0.9,value=0.9,unchanged,open
-digitalmodel.hydrodynamics.fender_design,berth_configuration,ukc_over_draft,negative,value=0.9,value=0.9,unchanged,open
-digitalmodel.hydrodynamics.fender_design,contact_offset_m,berth.berthing_angle_deg,negative,-0.5,-0.5,unchanged,open
-digitalmodel.hydrodynamics.fender_design,eccentricity,berth.berthing_angle_deg,negative,phi_deg=44.00000000000001,phi_deg=45.00000000000001,changed number,open
-digitalmodel.hydrodynamics.fender_design,eccentricity_k2_numerator,phi_deg,negative,0.999847706754774,0.999847706754774,unchanged,open
-digitalmodel.hydrodynamics.fender_design,temperature_factor,temperature_c,negative,1.206,1.038,changed number,open
-digitalmodel.hydrodynamics.fender_design,ufc_f_cb,berthing_coefficient,negative,-0.3,0.3,changed number,open
-digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,inp.mesh_refinement_levels,NaN,similarity_score=1.0,similarity_score=1.0,unchanged,open
-digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,inp.mesh_refinement_levels,negative,similarity_score=1.0,similarity_score=1.0,unchanged,open
-digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,max_rao_scale_deviation,NaN,similarity_score=1.0,similarity_score=1.0,unchanged,open
-digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,max_rao_scale_deviation,negative,similarity_score=1.0,similarity_score=1.0,unchanged,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,open
-digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,open
-digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed,wave_number,omega[0],negative,[0]=0.05272890309283612,[0]=0.05272890309283612,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,calculate_forces_with_depth,passing_params.x,negative,[0]=-15522.663784737162,[0]=0.0,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,calculate_surge_force_infinite,x,negative,-0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,calculate_surge_force_infinite,y,negative,0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,calculate_sway_force_infinite,x,negative,3695121.9327055267,3696082.655712302,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,calculate_sway_force_infinite,y,negative,-3696082.655712302,3696082.655712302,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,ds1_dx,L,negative,0.0,-0.008,zero,open
-digitalmodel.hydrodynamics.passing_ship.formulations,ds1_dx,x,negative,0.008,-0.008,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,ds2_dx,L,negative,0.0,0.014600000000000002,zero,open
-digitalmodel.hydrodynamics.passing_ship.formulations,ds2_dx,x,negative,0.014600000000000002,0.014600000000000002,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,L1,negative,0.0,3.663573774335655e-06,zero,open
-digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,eta,negative,-2.622786569562774e-07,3.663573774335655e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,x,negative,8.738661552840534e-07,3.663573774335655e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,xi,negative,-3.663573774335655e-06,3.663573774335655e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,y,negative,-3.663573774335655e-06,3.663573774335655e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,L1,negative,0.0,1.8317868871678275e-06,zero,open
-digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,eta,negative,-6.556966423906935e-07,1.8317868871678275e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,x,negative,-1.3107992329260802e-06,1.8317868871678275e-06,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,xi,negative,1.8317868871678275e-06,1.8317868871678275e-06,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,y,negative,1.8317868871678275e-06,1.8317868871678275e-06,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,s1_function,L,negative,0.0,1.0,zero,open
-digitalmodel.hydrodynamics.passing_ship.formulations,s1_function,x,negative,0.9996,1.0,changed number,open
-digitalmodel.hydrodynamics.passing_ship.formulations,s2_function,L,negative,0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.passing_ship.formulations,s2_function,x,negative,-0.019992000000000003,0.0,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,C_T,negative,5.0,5.0,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,R,negative,5.0,5.0,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,V_A,negative,-5.0,5.0,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,x,negative,5.0,5.0,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,alpha_deg,NaN,1.6449340668482262,0.0,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,alpha_deg,negative,-0.04699811619566361,0.0,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,aspect_ratio,negative,-0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,J,negative,0.44300000000000006,0.394,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[0],negative,-0.394,0.394,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[1],negative,0.394,0.394,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[2],negative,0.394,0.394,unchanged,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,delta_deg,negative,F_sway=107877.5546677186,F_sway=-107877.5546677186,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,rudder.gamma_deg,negative,F_sway=-107861.12439362604,F_sway=-107877.5546677186,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.C_rp,negative,F_surge=19021.723500771182,F_surge=-19021.723500771182,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.kt_coeffs[1],negative,F_surge=616.5908293393258,F_surge=-19021.723500771182,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.kt_coeffs[2],negative,F_surge=-8106.05373043648,F_surge=-19021.723500771182,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.t,negative,F_surge=-27131.56591485,F_surge=-19021.723500771182,changed number,open
-digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.w,negative,F_surge=-8510.014824955146,F_surge=-19021.723500771182,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][0],negative,panels[0].edge_ratio=3.0,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][1],negative,panels[0].corner_angles_deg[0]=36.86989764584402,panels[0].corner_angles_deg[0]=45.0,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][2],negative,panels[0].min_projected_jacobian=-1.1547005383792515,panels[0].min_projected_jacobian=-1.0,changed number,open
+digitalmodel.hydrodynamics.added_resistance.energy,signed_sections,values[0],negative,[0]=-1.0,[0]=1.0,changed number,harmless - section positions are signed x coordinates
+digitalmodel.hydrodynamics.added_resistance.energy,wave_frequencies,point.heading_deg,negative,[0]=2.5066282746310002,[0]=2.5066282746310002,unchanged,harmless - heading is signed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[0],negative,[0]=1.0669481001361345,[0]=0.5484303762405774,changed number,harmless - damping entries are signed (off-diagonal coupling; sign-reversed data is what the indicator detects)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[1],negative,[0]=0.7423894985267098,[0]=0.5484303762405774,changed number,harmless - damping entries are signed (off-diagonal coupling; sign-reversed data is what the indicator detects)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[2],negative,[0]=-0.5499732927165129,[0]=0.5484303762405774,changed number,harmless - damping entries are signed (off-diagonal coupling; sign-reversed data is what the indicator detects)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[3],negative,[0]=-0.1625035534651766,[0]=0.5484303762405774,changed number,harmless - damping entries are signed (off-diagonal coupling; sign-reversed data is what the indicator detects)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[0],negative,[0]=0.21832718036960497,[0]=0.5484303762405774,changed number,fixed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[1],negative,[0]=-0.3510289660928549,[0]=0.5484303762405774,changed number,fixed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[2],negative,[0]=-0.14470613617958858,[0]=0.5484303762405774,changed number,fixed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,frequencies[3],negative,[0]=1.266387360182545,[0]=0.5484303762405774,changed number,fixed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[0],negative,0.8943347104069714,0.8943347104069714,unchanged,harmless - added-mass entries are signed (off-diagonal coupling)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[1],negative,0.6463028898287109,0.8943347104069714,changed number,harmless - added-mass entries are signed (off-diagonal coupling)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[2],negative,0.35369711017128924,0.8943347104069714,changed number,harmless - added-mass entries are signed (off-diagonal coupling)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,added_mass[3],negative,0.8943347104069714,0.8943347104069714,unchanged,harmless - added-mass entries are signed (off-diagonal coupling)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[0],negative,0.7008092668081591,0.8943347104069714,changed number,harmless - damping entries are signed; the indicator flags sign-reversed damping (existing test)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[1],negative,0.3835077191652576,0.8943347104069714,changed number,harmless - damping entries are signed; the indicator flags sign-reversed damping (existing test)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[2],negative,0.36087648214413454,0.8943347104069714,changed number,harmless - damping entries are signed; the indicator flags sign-reversed damping (existing test)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,damping[3],negative,0.6291020544548163,0.8943347104069714,changed number,harmless - damping entries are signed; the indicator flags sign-reversed damping (existing test)
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,scale,NaN,0.8943347104069714,0.8943347104069714,unchanged,fixed
+digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_error,scale,negative,0.8943347104069714,0.8943347104069714,unchanged,fixed
+digitalmodel.hydrodynamics.berth_mooring,drag_load,load.application_m[0],negative,[2]=-600000.0,[2]=600000.0,changed number,harmless - application point coordinates are signed
+digitalmodel.hydrodynamics.berth_mooring,drag_load,load.application_m[1],negative,[0]=0.0,[0]=0.0,unchanged,harmless - application point coordinates are signed
+digitalmodel.hydrodynamics.berth_mooring,drag_load,load.velocity_m_s[0],negative,[0]=-6029.925372672534,[0]=0.0,changed number,harmless - velocity components are signed
+digitalmodel.hydrodynamics.berth_mooring,drag_load,load.velocity_m_s[1],negative,[1]=-60000.0,[1]=60000.0,changed number,harmless - velocity components are signed
+digitalmodel.hydrodynamics.berthing_energy,contact_geometry,berthing_angle_deg,negative,[1]=76.42687416958981,[1]=64.42687416958981,changed number,harmless - berthing angle is signed
+digitalmodel.hydrodynamics.berthing_energy,eccentricity_factor,phi_deg,negative,0.5234246324650765,0.5234246324650765,unchanged,harmless - angle phi is signed; enters as cos squared
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[0],negative,[0]=-40.0,[0]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[1],negative,[1]=-100.0,[1]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[2],negative,[2]=-160.0,[2]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,computed[3],negative,[3]=-200.0,[3]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[0],negative,[0]=40.0,[0]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[1],negative,[1]=100.0,[1]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[2],negative,[2]=160.0,[2]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.capytaine.screening,normalised_difference,held[3],negative,[3]=200.0,[3]=0.0,changed number,harmless - compared coefficients are signed; scale uses abs(held)
+digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_float,value,negative,-1.0,1.0,changed number,harmless - generic JSON float pass-through of signed measurements
+digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_round,digits,negative,0.0,1.0,zero,harmless - negative digits round to tens per Python round
+digitalmodel.hydrodynamics.diffraction.benchmark_helpers,optional_round,value,negative,-1.0,1.0,changed number,harmless - generic rounding of signed measurements
+digitalmodel.hydrodynamics.diffraction.diffraction_units,degrees_to_radians,v,negative,-3.141592653589793,3.141592653589793,changed number,harmless - angles are signed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,density_kg_m3_to_t_m3,v,negative,-1.025,1.025,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,density_t_m3_to_kg_m3,v,negative,-1025.0,1025.0,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,hz_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_kg_m2_to_t_m2,v,negative,-5.0,5.0,changed number,"harmless - also converts signed products of inertia (Ixy, Ixz, Iyz)"
+digitalmodel.hydrodynamics.diffraction.diffraction_units,inertia_t_m2_to_kg_m2,v,negative,-5000.0,5000.0,changed number,harmless - also converts signed products of inertia (off-diagonal tensor entries)
+digitalmodel.hydrodynamics.diffraction.diffraction_units,kg_to_tonnes,v,negative,-1.0,1.0,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,period_s_to_rad_per_s,v,negative,-6.283185307179586,6.283185307179586,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,rad_per_s_to_period_s,v,negative,-10.00029493423458,10.00029493423458,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,radians_to_degrees,v,negative,-70.70299191914359,70.70299191914359,changed number,harmless - angles are signed
+digitalmodel.hydrodynamics.diffraction.diffraction_units,tonnes_to_kg,v,negative,-1000.0,1000.0,changed number,"harmless - also converts signed added-mass and damping matrices (orcawave_runner, orcawave_to_orcaflex)"
+digitalmodel.hydrodynamics.diffraction.long_wave_limits,dynamic_amplification,natural_frequency,negative,1.000000000025,1.000000000025,unchanged,fixed
+digitalmodel.hydrodynamics.diffraction.long_wave_limits,dynamic_amplification,omega,negative,1.000000000025,1.000000000025,unchanged,fixed
+digitalmodel.hydrodynamics.diffraction.long_wave_limits,expected_rao,heading_deg,negative,0.000729572065789727,0.000729572065789727,unchanged,harmless - heading is signed
+digitalmodel.hydrodynamics.diffraction.long_wave_limits,judge,expected,negative,expected=-1.0,expected=1.0,changed number,harmless - comparator values are signed; tolerance uses magnitudes
+digitalmodel.hydrodynamics.diffraction.long_wave_limits,judge,observed,negative,observed=-1.01,observed=1.01,changed number,harmless - comparator values are signed; tolerance uses magnitudes
+digitalmodel.hydrodynamics.diffraction.orcawave_runner,default_thread_count,cpu_count,negative,1.0,57.0,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.orcawave_runner,resolve_thread_count,explicit,negative,-8.0,8.0,changed number,fixed
+digitalmodel.hydrodynamics.diffraction.rao_conventions,lag_to_lead_phase_rad,phase_lag_rad,negative,1.0,-1.0,changed number,harmless - phase is signed
+digitalmodel.hydrodynamics.diffraction.roll_damping,critical_damping,added_inertia,negative,2641643504.33589,3810729342.7899075,changed number,harmless - added inertia is signed near irregular frequencies; total inertia is checked
+digitalmodel.hydrodynamics.diffraction.roll_damping,damping_to_percent_critical,added_inertia,negative,0.0,0.0,unchanged,harmless - added inertia is signed near irregular frequencies; total inertia is checked
+digitalmodel.hydrodynamics.diffraction.roll_damping,percent_critical_to_damping,added_inertia,negative,132082175.21679449,190536467.13949537,changed number,harmless - added inertia is signed near irregular frequencies; total inertia is checked
+digitalmodel.hydrodynamics.diffraction.roll_damping,representable_value,value,negative,-190500000.0,190500000.0,changed number,harmless - FIDP matrix entries are signed
+digitalmodel.hydrodynamics.diffraction.roll_damping,resonant_basis,added_inertia_table[1][1],negative,stiffness=80000000.0,stiffness=80000000.0,unchanged,harmless - added inertia is signed near irregular frequencies; total inertia is checked
+digitalmodel.hydrodynamics.diffraction.roll_damping,to_orcawave_si,damping_newton_metre_second,negative,-0.001,0.001,changed number,harmless - linear unit conversion of signed damping matrix entries
+digitalmodel.hydrodynamics.fender_design,berth_configuration,berthing_angle_deg,negative,value=0.9,value=0.9,unchanged,harmless - berthing angle is signed; magnitude used
+digitalmodel.hydrodynamics.fender_design,berth_configuration,ukc_over_draft,negative,value=0.9,value=0.9,unchanged,fixed
+digitalmodel.hydrodynamics.fender_design,contact_offset_m,berth.berthing_angle_deg,negative,-0.5,-0.5,unchanged,harmless - berthing angle is signed (bow or stern nearer the berth)
+digitalmodel.hydrodynamics.fender_design,eccentricity,berth.berthing_angle_deg,negative,phi_deg=44.00000000000001,phi_deg=45.00000000000001,changed number,harmless - berthing angle is signed (bow or stern nearer the berth)
+digitalmodel.hydrodynamics.fender_design,eccentricity_k2_numerator,phi_deg,negative,0.999847706754774,0.999847706754774,unchanged,harmless - angle phi is signed; enters as cos squared
+digitalmodel.hydrodynamics.fender_design,temperature_factor,temperature_c,negative,1.206,1.038,changed number,harmless - temperature in deg C is signed
+digitalmodel.hydrodynamics.fender_design,ufc_f_cb,berthing_coefficient,negative,-0.3,0.3,changed number,fixed
+digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,inp.mesh_refinement_levels,NaN,similarity_score=1.0,similarity_score=1.0,unchanged,fixed
+digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,inp.mesh_refinement_levels,negative,similarity_score=1.0,similarity_score=1.0,unchanged,fixed
+digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,max_rao_scale_deviation,NaN,similarity_score=1.0,similarity_score=1.0,unchanged,fixed
+digitalmodel.hydrodynamics.hull_library.analysis_setup,setup_hull_analysis,max_rao_scale_deviation,negative,similarity_score=1.0,similarity_score=1.0,unchanged,fixed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,a[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.hull_library.column_pontoon_patches,edge_key,b[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,harmless - vertex coordinates are signed
+digitalmodel.hydrodynamics.parametric_hull_analysis.forward_speed,wave_number,omega[0],negative,[0]=0.05272890309283612,[0]=0.05272890309283612,unchanged,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,calculate_forces_with_depth,passing_params.x,negative,[0]=-15522.663784737162,[0]=0.0,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,calculate_surge_force_infinite,x,negative,-0.0,0.0,unchanged,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,calculate_surge_force_infinite,y,negative,0.0,0.0,unchanged,harmless - lateral separation is signed (side of passing ship)
+digitalmodel.hydrodynamics.passing_ship.formulations,calculate_sway_force_infinite,x,negative,3695121.9327055267,3696082.655712302,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,calculate_sway_force_infinite,y,negative,-3696082.655712302,3696082.655712302,changed number,harmless - lateral separation is signed (side of passing ship)
+digitalmodel.hydrodynamics.passing_ship.formulations,ds1_dx,L,negative,0.0,-0.008,zero,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,ds1_dx,x,negative,0.008,-0.008,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,ds2_dx,L,negative,0.0,0.014600000000000002,zero,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,ds2_dx,x,negative,0.014600000000000002,0.014600000000000002,unchanged,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,L1,negative,0.0,3.663573774335655e-06,zero,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,eta,negative,-2.622786569562774e-07,3.663573774335655e-06,changed number,harmless - hull station positions from midship are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,x,negative,8.738661552840534e-07,3.663573774335655e-06,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,xi,negative,-3.663573774335655e-06,3.663573774335655e-06,changed number,harmless - hull station positions from midship are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,f_kernel,y,negative,-3.663573774335655e-06,3.663573774335655e-06,changed number,harmless - lateral separation is signed (side of passing ship)
+digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,L1,negative,0.0,1.8317868871678275e-06,zero,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,eta,negative,-6.556966423906935e-07,1.8317868871678275e-06,changed number,harmless - hull station positions from midship are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,x,negative,-1.3107992329260802e-06,1.8317868871678275e-06,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,xi,negative,1.8317868871678275e-06,1.8317868871678275e-06,unchanged,harmless - hull station positions from midship are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,g_kernel,y,negative,1.8317868871678275e-06,1.8317868871678275e-06,unchanged,harmless - lateral separation is signed (side of passing ship)
+digitalmodel.hydrodynamics.passing_ship.formulations,s1_function,L,negative,0.0,1.0,zero,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,s1_function,x,negative,0.9996,1.0,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.passing_ship.formulations,s2_function,L,negative,0.0,0.0,unchanged,fixed
+digitalmodel.hydrodynamics.passing_ship.formulations,s2_function,x,negative,-0.019992000000000003,0.0,changed number,harmless - stagger and section positions are signed
+digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,C_T,negative,5.0,5.0,unchanged,"harmless - negative C_T is the braking branch, handled explicitly (freestream)"
+digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,R,negative,5.0,5.0,unchanged,fixed
+digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,V_A,negative,-5.0,5.0,changed number,fixed
+digitalmodel.hydrodynamics.propeller_rudder,actuator_disk_velocity,x,negative,5.0,5.0,unchanged,harmless - axial position is signed; formula holds upstream of the disc
+digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,alpha_deg,NaN,1.6449340668482262,0.0,changed number,fixed
+digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,alpha_deg,negative,-0.04699811619566361,0.0,changed number,harmless - angle of attack is signed
+digitalmodel.hydrodynamics.propeller_rudder,flat_plate_rudder_cl,aspect_ratio,negative,-0.0,0.0,unchanged,fixed
+digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,J,negative,0.44300000000000006,0.394,changed number,harmless - polynomial evaluation is correct for signed J; callers pass J >= 0
+digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[0],negative,-0.394,0.394,changed number,harmless - polynomial coefficients are signed
+digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[1],negative,0.394,0.394,unchanged,harmless - polynomial coefficients are signed
+digitalmodel.hydrodynamics.propeller_rudder,kt_from_poly,coeffs[2],negative,0.394,0.394,unchanged,harmless - polynomial coefficients are signed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,delta_deg,negative,F_sway=107877.5546677186,F_sway=-107877.5546677186,changed number,harmless - rudder angle is signed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,rudder.gamma_deg,negative,F_sway=-107861.12439362604,F_sway=-107877.5546677186,changed number,harmless - dihedral angle is signed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.C_rp,negative,F_surge=19021.723500771182,F_surge=-19021.723500771182,changed number,fixed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.kt_coeffs[1],negative,F_surge=616.5908293393258,F_surge=-19021.723500771182,changed number,harmless - polynomial coefficients are signed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.kt_coeffs[2],negative,F_surge=-8106.05373043648,F_surge=-19021.723500771182,changed number,harmless - polynomial coefficients are signed
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.t,negative,F_surge=-27131.56591485,F_surge=-19021.723500771182,changed number,harmless - thrust deduction can be negative (thrust augmentation)
+digitalmodel.hydrodynamics.propeller_rudder,soding_forces,vessel.w,negative,F_surge=-8510.014824955146,F_surge=-19021.723500771182,changed number,"harmless - wake fraction can be negative (twin-screw, high-speed hulls)"
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][0],negative,panels[0].edge_ratio=3.0,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][1],negative,panels[0].corner_angles_deg[0]=36.86989764584402,panels[0].corner_angles_deg[0]=45.0,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[0][2],negative,panels[0].min_projected_jacobian=-1.1547005383792515,panels[0].min_projected_jacobian=-1.0,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][1],negative,panels[0].edge_ratio=2.82842712474619,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][2],negative,panels[0].edge_ratio=2.449489742783178,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][0],negative,panels[0].panel_index=0.0,panels[0].panel_index=0.0,unchanged,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][2],negative,panels[0].edge_ratio=1.732050807568877,panels[0].edge_ratio=2.23606797749979,changed number,open
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][1],negative,panels[0].edge_ratio=2.82842712474619,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][2],negative,panels[0].edge_ratio=2.449489742783178,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][0],negative,panels[0].panel_index=0.0,panels[0].panel_index=0.0,unchanged,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[2][2],negative,panels[0].edge_ratio=1.732050807568877,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
 digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][2],negative,panels[0].min_projected_jacobian=0.0,panels[0].min_projected_jacobian=-1.0,zero,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][0],negative,panels[1].min_projected_jacobian=0.9045340337332909,panels[1].min_projected_jacobian=0.8164965809277259,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][1],negative,panels[1].min_projected_jacobian=0.9045340337332909,panels[1].min_projected_jacobian=0.8164965809277259,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][2],negative,panels[1].edge_ratio=1.0,panels[1].edge_ratio=1.414213562373095,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][0],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][1],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][2],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][0],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][1],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][2],negative,panels[0].panel_index=0.0,panels[0].panel_index=0.0,unchanged,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][0],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][1],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,open
-digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][2],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,open
-digitalmodel.hydrodynamics.river_currents.bank_effects,bend_superelevation,speed,negative,0.2043302495063963,0.2043302495063963,unchanged,open
-digitalmodel.hydrodynamics.river_currents.profiles,river_velocity_profile,von_karman,NaN,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.river_currents.profiles,river_velocity_profile,von_karman,negative,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Fx_surge_N,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,open
-digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Fy_sway_N,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,open
-digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Mz_yaw_Nm,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.cores,NaN,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.cores,negative,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.corner,NaN,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.corner,negative,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.gravity,negative,29800.0,37300.0,changed number,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_depth,NaN,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_depth,negative,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_thickness_ratio,NaN,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_thickness_ratio,negative,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.n_between_levels,negative,3600.0,37300.0,changed number,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.skip_cycles,NaN,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.skip_cycles,negative,37300.0,37300.0,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.cores,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.cores,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.corner,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.corner,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_depth,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_depth,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_thickness_ratio,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_thickness_ratio,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.n_between_levels,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.n_between_levels,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.periods_simulated,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.skip_cycles,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.skip_cycles,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.cores,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.cores,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.corner,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.corner,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.gravity,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.gravity,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_depth,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_depth,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_thickness_ratio,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_thickness_ratio,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.n_between_levels,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.n_between_levels,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.periods_simulated,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.skip_cycles,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.skip_cycles,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[0],negative,[0]=0.14961272271383763,[0]=-0.14961272271383763,changed number,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[1],negative,[1]=0.15408736746872326,[1]=-0.15408736746872326,changed number,open
-digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[2],negative,[2]=0.009083118005899353,[2]=-0.009083118005899353,changed number,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,arc_points,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,arc_points,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.cores,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.cores,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.corner,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.corner,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.gravity,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.gravity,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_depth,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_depth,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_thickness_ratio,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_thickness_ratio,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.n_between_levels,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.n_between_levels,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.periods_simulated,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.skip_cycles,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.skip_cycles,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.cores,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.cores,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.corner,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.corner,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.gravity,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.gravity,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_depth,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_depth,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_thickness_ratio,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_thickness_ratio,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.n_between_levels,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.n_between_levels,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.periods_simulated,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.skip_cycles,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.skip_cycles,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_components,barge_eddy_damping,og,negative,217147423.36836243,203917270.83649093,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,bilge_keel_damping_section,og,negative,633181.6447070122,517478.13273727894,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,bilge_keel_lever,og,negative,10.144785458549629,9.518648643583816,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,eddy_damping_section,og,negative,15602.525109859158,16972.822536380365,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,eddy_pressure_ratio,og,negative,122.72373829510417,123.54498851817905,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b1,negative,0.5988263631567752,2.598826363156775,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b2,negative,0.9011736368432248,2.598826363156775,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b3,negative,1.0988263631567752,2.598826363156775,changed number,open
-digitalmodel.hydrodynamics.roll_damping_components,lift_damping,og,negative,0.0,0.0,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_decay_peaks,time_s[0],negative,b1=2.820417848474225,b1=2.3035339664941055,changed number,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[0],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[10],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[1],negative,b1=3.457093169875039,b1=3.4657359027997265,changed number,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[2],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[3],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[4],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[6],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[7],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[9],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,time_s[0],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,open
-digitalmodel.hydrodynamics.roll_damping_report,nice_ticks,lo,negative,[2]=0.0,[2]=0.2,zero,open
-digitalmodel.hydrodynamics.roll_damping_screening,parse_length,raw,negative,value=-3.0,value=3.0,changed number,open
-digitalmodel.hydrodynamics.roll_damping_screening,parse_value,base,negative,-0.4,0.4,changed number,open
-digitalmodel.hydrodynamics.roll_damping_screening,parse_value,raw.factor,negative,-0.4,0.4,changed number,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[0],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[1],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[2],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[3],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[0],negative,[0]=-0.008000000000000002,[0]=0.008000000000000002,changed number,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[1],negative,[1]=-0.125,[1]=0.125,changed number,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[2],negative,[2]=-0.5120000000000001,[2]=0.5120000000000001,changed number,open
-digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[3],negative,[3]=-1.0,[3]=1.0,changed number,open
-digitalmodel.hydrodynamics.seakeeping,motion_exceedance,threshold,negative,0.6065306597126334,1.0,changed number,open
-digitalmodel.hydrodynamics.section_radiation_2d,first_irregular_wavenumber,beam,negative,0.21795148420575225,0.21795148420575225,unchanged,open
-digitalmodel.hydrodynamics.section_radiation_2d,first_irregular_wavenumber,draft,negative,-0.21795148420575225,0.21795148420575225,changed number,open
-digitalmodel.hydrodynamics.sloshing,cylindrical_tank_periods,n_modes,negative,[0]=6.781356255535798,[0]=6.781356255535798,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,n_images,NaN,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,n_images,negative,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,stagger,NaN,[0]=0.0,[0]=-0.28199236772461034,zero,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,stagger,negative,[0]=0.28199236772461034,[0]=-0.28199236772461034,changed number,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,velocity,negative,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,n_images,NaN,stagger[0]=0.0,stagger[0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,n_images,negative,stagger[0]=0.0,stagger[0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,stagger[0],negative,stagger[0]=-1.0,stagger[0]=0.0,changed number,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,stagger[1],negative,stagger[1]=-50.0,stagger[1]=50.0,changed number,open
-digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,velocity,negative,stagger[0]=0.0,stagger[0]=0.0,unchanged,open
-digitalmodel.hydrodynamics.wave_spectra,default_frequency_grid,tp,negative,[0]=-94.24777960769379,[0]=94.24777960769379,changed number,open
-digitalmodel.hydrostatics.fluid_column,bar_to_psi,pressure_bar,negative,-14.503799999999998,14.503799999999998,changed number,open
-digitalmodel.hydrostatics.fluid_column,ft_to_m,depth_ft,negative,-3048.0,3048.0,changed number,open
-digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,density,negative,-64492480.85269754,64492480.85269754,changed number,open
-digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,gravity,negative,-64492480.85269754,64492480.85269754,changed number,open
-digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,height,negative,-64492480.85269754,64492480.85269754,changed number,open
-digitalmodel.hydrostatics.fluid_column,pa_to_psi,pressure_pa,negative,-19999.999998566997,19999.999998566997,changed number,open
-digitalmodel.hydrostatics.fluid_column,ppg_to_kg_m3,density_ppg,negative,-2156.875679303496,2156.875679303496,changed number,open
-digitalmodel.hydrostatics.fluid_column,psi_to_pa,pressure_psi,negative,-137894896.5098802,137894896.5098802,changed number,open
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][1],negative,panels[0].edge_ratio=1.5811388300841895,panels[0].edge_ratio=2.23606797749979,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][2],negative,panels[0].min_projected_jacobian=0.0,panels[0].min_projected_jacobian=-1.0,zero,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][0],negative,panels[1].min_projected_jacobian=0.9045340337332909,panels[1].min_projected_jacobian=0.8164965809277259,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][1],negative,panels[1].min_projected_jacobian=0.9045340337332909,panels[1].min_projected_jacobian=0.8164965809277259,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[4][2],negative,panels[1].edge_ratio=1.0,panels[1].edge_ratio=1.414213562373095,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][0],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][1],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[5][2],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][0],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][1],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[6][2],negative,panels[0].panel_index=0.0,panels[0].panel_index=0.0,unchanged,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][0],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][1],negative,panels[1].min_projected_jacobian=0.0,panels[1].min_projected_jacobian=0.8164965809277259,zero,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[7][2],negative,panels[1].edge_ratio=2.23606797749979,panels[1].edge_ratio=1.414213562373095,changed number,harmless - node coordinates are signed; moving a node legitimately changes panel shape
+digitalmodel.hydrodynamics.river_currents.bank_effects,bend_superelevation,speed,negative,0.2043302495063963,0.2043302495063963,unchanged,harmless - speed is signed; rise depends on speed squared
+digitalmodel.hydrodynamics.river_currents.profiles,river_velocity_profile,von_karman,NaN,[0][0]=0.0,[0][0]=0.0,unchanged,harmless - von_karman not read by the power_law model; log_law refuses it
+digitalmodel.hydrodynamics.river_currents.profiles,river_velocity_profile,von_karman,negative,[0][0]=0.0,[0][0]=0.0,unchanged,harmless - von_karman not read by the power_law model; log_law refuses it
+digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Fx_surge_N,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,harmless - loads are signed; resultant and abs(moment) are used
+digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Fy_sway_N,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,harmless - loads are signed; resultant and abs(moment) are used
+digitalmodel.hydrodynamics.river_currents.vessel_forces,towing_assessment,loads.Mz_yaw_Nm,negative,required_bollard_pull_N=12000.0,required_bollard_pull_N=12000.0,unchanged,harmless - loads are signed; resultant and abs(moment) are used
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.cores,NaN,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.cores,negative,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.corner,NaN,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.corner,negative,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.gravity,negative,29800.0,37300.0,changed number,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_depth,NaN,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_depth,negative,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_thickness_ratio,NaN,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.keel_thickness_ratio,negative,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.n_between_levels,negative,3600.0,37300.0,changed number,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.skip_cycles,NaN,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,estimate_cells,case.skip_cycles,negative,37300.0,37300.0,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.cores,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.cores,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.corner,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.corner,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_depth,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_depth,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_thickness_ratio,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.keel_thickness_ratio,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.n_between_levels,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.n_between_levels,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.periods_simulated,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.skip_cycles,NaN,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,ikeda_reference,case.skip_cycles,negative,per_m.eddy=6027761.055447242,per_m.eddy=6027761.055447242,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.cores,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.cores,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.corner,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.corner,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.gravity,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.gravity,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_depth,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_depth,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_thickness_ratio,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.keel_thickness_ratio,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.n_between_levels,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.n_between_levels,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.periods_simulated,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.skip_cycles,NaN,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,case.skip_cycles,negative,[0]=-0.14961272271383763,[0]=-0.14961272271383763,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[0],negative,[0]=0.14961272271383763,[0]=-0.14961272271383763,changed number,harmless - time is signed; sin(omega t) is correct for t < 0
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[1],negative,[1]=0.15408736746872326,[1]=-0.15408736746872326,changed number,harmless - time is signed; sin(omega t) is correct for t < 0
+digitalmodel.hydrodynamics.roll_cfd_2d,imposed_roll,t[2],negative,[2]=0.009083118005899353,[2]=-0.009083118005899353,changed number,harmless - time is signed; sin(omega t) is correct for t < 0
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,arc_points,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,arc_points,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.cores,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.cores,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.corner,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.corner,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.gravity,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.gravity,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_depth,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_depth,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_thickness_ratio,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.keel_thickness_ratio,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.n_between_levels,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.n_between_levels,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.periods_simulated,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.skip_cycles,NaN,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,section_polygon,case.skip_cycles,negative,[0][0]=-0.3,[0][0]=-0.3,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.cores,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.cores,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.corner,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.corner,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.gravity,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.gravity,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_depth,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_depth,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_thickness_ratio,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.keel_thickness_ratio,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.n_between_levels,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.n_between_levels,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.periods_simulated,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.skip_cycles,NaN,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_cfd_2d,stl_triangles,case.skip_cycles,negative,[0][0][0]=-0.02,[0][0][0]=-0.02,unchanged,fixed
+digitalmodel.hydrodynamics.roll_damping_components,barge_eddy_damping,og,negative,217147423.36836243,203917270.83649093,changed number,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_components,bilge_keel_damping_section,og,negative,633181.6447070122,517478.13273727894,changed number,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_components,bilge_keel_lever,og,negative,10.144785458549629,9.518648643583816,changed number,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_components,eddy_damping_section,og,negative,15602.525109859158,16972.822536380365,changed number,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_components,eddy_pressure_ratio,og,negative,122.72373829510417,123.54498851817905,changed number,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b1,negative,0.5988263631567752,2.598826363156775,changed number,harmless - fitted damping coefficients are signed
+digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b2,negative,0.9011736368432248,2.598826363156775,changed number,harmless - fitted damping coefficients are signed
+digitalmodel.hydrodynamics.roll_damping_components,equivalent_linear_damping,b3,negative,1.0988263631567752,2.598826363156775,changed number,harmless - fitted damping coefficients are signed
+digitalmodel.hydrodynamics.roll_damping_components,lift_damping,og,negative,0.0,0.0,unchanged,harmless - og is signed (roll axis above the waterline gives og < 0)
+digitalmodel.hydrodynamics.roll_damping_decay,fit_decay_peaks,time_s[0],negative,b1=2.820417848474225,b1=2.3035339664941055,changed number,harmless - time origin is arbitrary; only increments are used
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[0],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[10],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[1],negative,b1=3.457093169875039,b1=3.4657359027997265,changed number,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[2],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[3],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[4],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[6],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[7],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,roll_rad[9],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - roll angle is signed
+digitalmodel.hydrodynamics.roll_damping_decay,fit_roll_decay,time_s[0],negative,b1=3.4657359027997265,b1=3.4657359027997265,unchanged,harmless - time origin is arbitrary; only increments are used
+digitalmodel.hydrodynamics.roll_damping_report,nice_ticks,lo,negative,[2]=0.0,[2]=0.2,zero,harmless - axis lower bound is signed
+digitalmodel.hydrodynamics.roll_damping_screening,parse_length,raw,negative,value=-3.0,value=3.0,changed number,"harmless - generic parser; each variable is range-checked where used (hull dims, kxx, GM, amplitude)"
+digitalmodel.hydrodynamics.roll_damping_screening,parse_value,base,negative,-0.4,0.4,changed number,"harmless - generic parser; each variable is range-checked where used (hull dims, kxx, GM, amplitude)"
+digitalmodel.hydrodynamics.roll_damping_screening,parse_value,raw.factor,negative,-0.4,0.4,changed number,"harmless - generic parser; each variable is range-checked where used (hull dims, kxx, GM, amplitude)"
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[0],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,harmless - RAO amplitudes are signed transfer values; magnitude used
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[1],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,harmless - RAO amplitudes are signed transfer values; magnitude used
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[2],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,harmless - RAO amplitudes are signed transfer values; magnitude used
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,rao_amplitudes[3],negative,[0]=0.008000000000000002,[0]=0.008000000000000002,unchanged,harmless - RAO amplitudes are signed transfer values; magnitude used
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[0],negative,[0]=-0.008000000000000002,[0]=0.008000000000000002,changed number,fixed
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[1],negative,[1]=-0.125,[1]=0.125,changed number,fixed
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[2],negative,[2]=-0.5120000000000001,[2]=0.5120000000000001,changed number,fixed
+digitalmodel.hydrodynamics.seakeeping,compute_response_spectrum,wave_spectrum[3],negative,[3]=-1.0,[3]=1.0,changed number,fixed
+digitalmodel.hydrodynamics.seakeeping,motion_exceedance,threshold,negative,0.6065306597126334,1.0,changed number,fixed
+digitalmodel.hydrodynamics.section_radiation_2d,first_irregular_wavenumber,beam,negative,0.21795148420575225,0.21795148420575225,unchanged,fixed
+digitalmodel.hydrodynamics.section_radiation_2d,first_irregular_wavenumber,draft,negative,-0.21795148420575225,0.21795148420575225,changed number,fixed
+digitalmodel.hydrodynamics.sloshing,cylindrical_tank_periods,n_modes,negative,[0]=6.781356255535798,[0]=6.781356255535798,unchanged,fixed
+digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,n_images,NaN,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,harmless - n_images not read in deep water (depth=None); refused on main when depth is given
+digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,n_images,negative,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,harmless - n_images not read in deep water (depth=None); refused on main when depth is given
+digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,stagger,NaN,[0]=0.0,[0]=-0.28199236772461034,zero,fixed
+digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,stagger,negative,[0]=0.28199236772461034,[0]=-0.28199236772461034,changed number,harmless - stagger is signed (passing ship ahead or astern)
+digitalmodel.hydrodynamics.wang_passing_ship,wang_forces_scalar,velocity,negative,[0]=-0.28199236772461034,[0]=-0.28199236772461034,unchanged,harmless - velocity is signed (direction); forces depend on velocity squared
+digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,n_images,NaN,stagger[0]=0.0,stagger[0]=0.0,unchanged,harmless - n_images not read in deep water (depth=None); refused on main when depth is given
+digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,n_images,negative,stagger[0]=0.0,stagger[0]=0.0,unchanged,harmless - n_images not read in deep water (depth=None); refused on main when depth is given
+digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,stagger[0],negative,stagger[0]=-1.0,stagger[0]=0.0,changed number,harmless - stagger is signed (passing ship ahead or astern)
+digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,stagger[1],negative,stagger[1]=-50.0,stagger[1]=50.0,changed number,harmless - stagger is signed (passing ship ahead or astern)
+digitalmodel.hydrodynamics.wang_passing_ship,wang_passing_forces,velocity,negative,stagger[0]=0.0,stagger[0]=0.0,unchanged,harmless - velocity is signed (direction); forces depend on velocity squared
+digitalmodel.hydrodynamics.wave_spectra,default_frequency_grid,tp,negative,[0]=-94.24777960769379,[0]=94.24777960769379,changed number,fixed
+digitalmodel.hydrostatics.fluid_column,bar_to_psi,pressure_bar,negative,-14.503799999999998,14.503799999999998,changed number,harmless - gauge pressure is signed
+digitalmodel.hydrostatics.fluid_column,ft_to_m,depth_ft,negative,-3048.0,3048.0,changed number,harmless - linear length conversion of signed elevations; hydrostatic_pressure refuses negative height
+digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,density,negative,-64492480.85269754,64492480.85269754,changed number,fixed - refused on main
+digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,gravity,negative,-64492480.85269754,64492480.85269754,changed number,fixed - refused on main
+digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,height,negative,-64492480.85269754,64492480.85269754,changed number,fixed - refused on main
+digitalmodel.hydrostatics.fluid_column,pa_to_psi,pressure_pa,negative,-19999.999998566997,19999.999998566997,changed number,harmless - gauge pressure is signed
+digitalmodel.hydrostatics.fluid_column,ppg_to_kg_m3,density_ppg,negative,-2156.875679303496,2156.875679303496,changed number,fixed
+digitalmodel.hydrostatics.fluid_column,psi_to_pa,pressure_psi,negative,-137894896.5098802,137894896.5098802,changed number,harmless - gauge pressure is signed
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,reference_temperature_c,negative,131.25019671941797,1.0,changed number,open
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,test_temperature_c,negative,0.0076190361995248255,1.0,changed number,open
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,reference_temperature_c,negative,passes=True,passes=False,pass from fail,harmless - -25 C is inside the documented reference range of -50 to 200 C

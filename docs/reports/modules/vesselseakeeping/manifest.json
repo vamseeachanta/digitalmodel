@@ -7,15 +7,15 @@
     "examples/workflows/vessel-seakeeping/input.yml": "fc42a5a7c7d5601e4ca83d170ce34eeb43fe34fc84c773e018c417fc32e8debf",
     "examples/workflows/vessel-seakeeping/README.md": "5a2df6ab4e484fe8808b9c9f7ef936cb2d6815b5e3b5bd9b1314588e8b1f8e6d",
     "src/digitalmodel/vessel_seakeeping/workflow.py": "56cb111cb605be05f0849b61f0f8b22004fba0681aee875a27a6e494222cd028",
-    "src/digitalmodel/hydrodynamics/seakeeping.py": "1423e65763414baba04412ebfd4f89b08a813e8b3bb948c901ad9d84d394301f",
-    "src/digitalmodel/hydrodynamics/wave_spectra.py": "a03ee3352d00fc6bc3767120bbb4de37ef5fb68e070c093449033967392a6092",
+    "src/digitalmodel/hydrodynamics/seakeeping.py": "16cc9fcf35cdf05ff18625e32c492a472dc75ce2c0c7efb0af0daa03abb17666",
+    "src/digitalmodel/hydrodynamics/wave_spectra.py": "afa2f977132af24e9ab835411ef0a3e1659016654c09c586a0a5b7f50124ef80",
     "tests/hydrodynamics/test_seakeeping.py": "fed19fb73145ecd7f6b2cf74756b85eda11f4da2d04150c70bb4311b37aa46d5",
     "tests/reporting/test_vessel_seakeeping_module_report.py": "a49d7d8bfa08fcd262239e151863f2eb0a6bb9d52e1be7366a08f16ba124583d",
     "tests/reporting/test_seakeeping_report_contract.py": "de0925f7bb9ebc8074fe17c5c4b580b7c2720b8272b2e01c57b651b823799561",
     "tests/reporting/fixtures/vessel_seakeeping_hand_calculation.json": "ce982415fb536ec51003947c5bb72c858faa0aa757dc4003e65137a7d1e0d63e"
   },
   "artifacts": {
-    "index.html": "5e8a3fc7763c2f412d2da09b4b1f1850dacbc2a0823f01e4791fea46d4141e90",
+    "index.html": "194b724e97e86d23acd87c52509786571475ae2c58440418ffc9d1d469d1d1dc",
     "changes.json": "f80ff79cb97803effba9e6dbcb31cf3aee5e628093ce60cc96932f16a04e6cb8"
   }
 }

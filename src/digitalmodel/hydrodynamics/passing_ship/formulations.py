@@ -83,6 +83,18 @@ def _wang_double_integral(
     return result
 
 
+def _check_section_inputs(x: float, L: float, name: str = "L") -> None:
+    """Refuse a NaN position or a non-positive or non-finite vessel length (#5364).
+
+    ``x`` is a signed position from midship; a vessel length must be > 0.
+    Kept to plain comparisons because it runs inside the force integrands.
+    """
+    if x != x:
+        raise ValueError(f"x must be finite, got {x}")
+    if not 0.0 < L < math.inf:
+        raise ValueError(f"{name} must be finite and > 0, got {L}")
+
+
 # Sectional Area Functions
 def s1_function(x: float, L: float) -> float:
     """
@@ -98,6 +110,7 @@ def s1_function(x: float, L: float) -> float:
     Returns:
         S1 value (0 to 1)
     """
+    _check_section_inputs(x, L)
     if abs(x) > L/2:
         return 0.0
     
@@ -119,6 +132,7 @@ def s2_function(x: float, L: float) -> float:
     Returns:
         S2 value
     """
+    _check_section_inputs(x, L)
     if abs(x) > L/2:
         return 0.0
     
@@ -138,6 +152,7 @@ def ds1_dx(x: float, L: float) -> float:
     Returns:
         dS1/dx value
     """
+    _check_section_inputs(x, L)
     if abs(x) > L/2:
         return 0.0
     
@@ -156,6 +171,7 @@ def ds2_dx(x: float, L: float) -> float:
     Returns:
         dS2/dx value
     """
+    _check_section_inputs(x, L)
     if abs(x) > L/2:
         return 0.0
     
@@ -187,6 +203,12 @@ def f_kernel(xi: float, eta: float, x: float, y: float, L1: float, L2: float = N
     """
     if L2 is None:
         L2 = L1
+    for name, value in (("xi", xi), ("eta", eta), ("x", x), ("y", y)):
+        if value != value:
+            raise ValueError(f"{name} must be finite, got {value}")
+    for name, value in (("L1", L1), ("L2", L2)):
+        if not 0.0 < value < math.inf:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
 
     dx = (x + xi) - eta
     r_sq = dx**2 + y**2
@@ -222,6 +244,12 @@ def g_kernel(xi: float, eta: float, x: float, y: float, L1: float, L2: float = N
     """
     if L2 is None:
         L2 = L1
+    for name, value in (("xi", xi), ("eta", eta), ("x", x), ("y", y)):
+        if value != value:
+            raise ValueError(f"{name} must be finite, got {value}")
+    for name, value in (("L1", L1), ("L2", L2)):
+        if not 0.0 < value < math.inf:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
 
     dx = (x + xi) - eta
     r_sq = dx**2 + y**2

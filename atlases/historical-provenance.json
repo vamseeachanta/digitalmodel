@@ -8656,6 +8656,86 @@
         "atlases/viv_analysis/d349955c0af6/surrogate.json": "5dd515fb68be259c5908b4c0720bf33af7dea05754d7ceace8662585027fa44c",
         "atlases/viv_analysis/d349955c0af6/validation.json": "19eacb2d6b90f189b991637f6ac086d65db83ae3ef3cc4eddf0456930e75aaf1"
       }
+    },
+    {
+      "manifest": "atlases/spectral_fatigue/f4ca201e7981/manifest.yaml",
+      "workflow_id": "spectral-fatigue",
+      "recorded_code_version": "f81c9b52",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "f4ca201e7981bd6a03a6ba6031a1a93b6bd610e049864b1134908cd4b3af3b72",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "annual_damage",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "log",
+              "grid": [
+                1.0,
+                2.0,
+                3.0,
+                4.5,
+                6.0,
+                8.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "gamma": 3.3,
+          "stress_gain_MPa_per_m": 20.0,
+          "sn_slope": 3.0,
+          "sn_intercept": 12.164
+        },
+        "standards": [
+          {
+            "id": "DNV-RP-C203",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-C205",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/spectral-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/fatigue/spectral_fatigue.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
+        "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "afa2f977132af24e9ab835411ef0a3e1659016654c09c586a0a5b7f50124ef80"
+      },
+      "artifacts": {
+        "atlases/spectral_fatigue/f4ca201e7981/manifest.yaml": "44e9f95ecb6db941871dd36542ef4b8ca063116d315b5ae5375f0ca0320189d1",
+        "atlases/spectral_fatigue/f4ca201e7981/grid.parquet": "48ba183ba741a4307b81b0772ef18c66931b65c1bc9c757088deb4b03ec8f1e9",
+        "atlases/spectral_fatigue/f4ca201e7981/surrogate.json": "c152f2a73eefb319f5ef86868a36885f2048f44fea871520ebaeb56895e93e24",
+        "atlases/spectral_fatigue/f4ca201e7981/validation.json": "c799f480f66a3f914b8382e0caa10ab4a9bdd6bef784acc97b0d7db4e23364bc"
+      }
     }
   ]
 }
