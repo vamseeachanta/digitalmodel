@@ -46,3 +46,16 @@ def test_yaml_entry_with_a_class_outside_the_catalogue_is_refused(tmp_path, monk
 
     with pytest.raises(ValueError, match="C'"):
         module._library_block(tmp_path / "x.yaml", "AWS", {"C1": {"A": 1e11, "m": 3.0, "fatigue_limit": 55.0}})
+
+
+@pytest.mark.parametrize("name", ["B", "D", "E", "F", "F2", "G", "W"])
+def test_signal_processing_bs_rows_agree_with_standard_curves(name):
+    # The signal-processing SNCurve carried a copy of the same former BS rows.
+    from digitalmodel.signal_processing.signal_analysis.fatigue import SNCurve
+
+    signal = SNCurve(curve_type="standard", standard="BS", **{"class": name})
+    standard = StandardSNCurves.get_curve("BS", name)
+    for stress in (400.0, 100.0, 30.0, 10.0):
+        assert float(signal.get_allowable_cycles(stress)) == pytest.approx(
+            float(standard.get_allowable_cycles(stress)), rel=1e-9
+        )
