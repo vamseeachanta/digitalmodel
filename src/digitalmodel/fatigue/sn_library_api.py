@@ -18,7 +18,8 @@ Issue: #1676 (P0 — fatigue expansion)
 
 References
 ----------
-- DNV-RP-C203 (2021), Fatigue Design of Offshore Steel Structures
+- DNV-RP-C203 (October 2011), Fatigue Design of Offshore Steel Structures;
+  S-N values checked against this edition only, later editions not checked
 - BS 7608:2014, Fatigue design and assessment of steel structures
 - API RP 2A-WSD (2014), Section 5
 """

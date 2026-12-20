@@ -5,7 +5,8 @@ Comprehensive S-N Curve Library — 222 curves from 17 international standards
 This module is the **programmatic gateway** to every S-N curve digitalmodel
 ships.  It consolidates fatigue design curves from:
 
-  1. DNV-RP-C203 (2021)   — 14 classes × 3 environments = 42 curves
+  1. DNV-RP-C203 (2011)   — 14 classes × 3 environments = 42 curves
+                            (values checked against 2011; later editions not checked)
   2. API RP 2A-WSD         — 7 curves (WJ from the 21st edition; X, X', E, ET, K, K2
                             labelled 2014 and unconfirmed, see _build_api_curves)
   3. BS 7608 (2014)        — 10 classes × 2 environments = 20 curves
@@ -32,7 +33,8 @@ queryable via :func:`get_catalog`, :func:`search_curves`, and
 
 References
 ----------
-- DNV-RP-C203 (2021), Fatigue Design of Offshore Steel Structures
+- DNV-RP-C203 (October 2011), Fatigue Design of Offshore Steel Structures;
+  the S-N values were checked against this edition only (#2165, #1588)
 - API RP 2A-WSD (2014), Recommended Practice, Section 5
 - BS 7608:2014+A1:2015, Fatigue design and assessment of steel structures
 - IIW-2259-15 ex XIII-2460-13/XV-1440-13, Recommendations (2016)
@@ -64,6 +66,7 @@ from digitalmodel.citations.schema import Citation, validate_citation
 from . import c203_sn_tables as c203
 from .c203_editions import (
     DNV_RP_C203_IMPLEMENTED_EDITION,
+    DNV_RP_C203_RESULT_EDITION,
     DNV_RP_C203_VERIFIED_EDITION,
     c203_label,
     c203_sn_table,
@@ -347,11 +350,13 @@ def _sd(log_a: float, m: float, nd: float) -> float:
 
 
 def _build_dnv_curves() -> List[SNCurveRecord]:
-    """DNV-RP-C203 (2021) — 14 classes × 3 environments = 42 curves.
+    """DNV-RP-C203 (2011) — 14 classes × 3 environments = 42 curves.
 
-    Table 2-1 (in air), Table 2-2 (seawater with CP), Table 2-4 (free
-    corrosion); table IDs come from :mod:`.c203_editions`. Values come from
-    :mod:`.c203_sn_tables`, verified against the 2011 edition (#2165):
+    Table 2-1 (in air), Table 2-2 (seawater with CP), Table 2-3 (free
+    corrosion) of the 2011 edition; table IDs come from :mod:`.c203_editions`.
+    Values come from :mod:`.c203_sn_tables`, verified against the 2011 edition
+    (#2165). The records name that edition (#1588); the 2021 edition was not
+    checked.
 
     * air: knee at 1e7 cycles;
     * seawater with CP: knee at 1e6 cycles; the tabulated fatigue limit at
@@ -360,12 +365,14 @@ def _build_dnv_curves() -> List[SNCurveRecord]:
       fatigue limit;
     * thickness exponent k per class.
     """
-    edition = DNV_RP_C203_IMPLEMENTED_EDITION
+    edition = DNV_RP_C203_RESULT_EDITION
     verified = DNV_RP_C203_VERIFIED_EDITION
+    later = DNV_RP_C203_IMPLEMENTED_EDITION
 
     def _verified(environment: str) -> str:
-        return f"values verified against {c203_label(verified)} " + c203_sn_table(
-            environment, verified
+        return (
+            f"values verified against {c203_label(verified)} "
+            f"{c203_sn_table(environment, verified)}; the {later} edition was not checked"
         )
 
     out: List[SNCurveRecord] = []

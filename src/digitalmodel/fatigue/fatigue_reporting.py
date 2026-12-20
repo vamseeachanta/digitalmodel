@@ -15,7 +15,8 @@ and :mod:`digitalmodel.fatigue.crack_growth`.
 
 References
 ----------
-- DNV-RP-C203 (2021), Section 5, fatigue assessment. S-N values verified against the October 2011 tables.
+- DNV-RP-C203 (October 2011), fatigue assessment. S-N values verified against the
+  October 2011 tables; the 2021 edition was not checked (#1588).
 - NORSOK N-004 (2013), Annex C — Fatigue analysis reporting requirements
 """
 
@@ -107,7 +108,8 @@ def _utilisation_text(loc: "FatigueCheckLocation", digits: int) -> str:
 
 
 _DEFAULT_STANDARD = (
-    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
+    "DNV-RP-C203 (2011), S-N library values verified against the October 2011 edition; "
+    "the 2021 edition was not checked"
 )
 
 

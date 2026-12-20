@@ -1,11 +1,14 @@
 """DNV-ST-F101 wall thickness design code implementation."""
 
-# ABOUTME: DNV-ST-F101 submarine pipeline design code strategy implementation
+# ABOUTME: DNV-ST-F101 / DNV-OS-F101 (2013-checked) pipeline design code strategy
 # ABOUTME: Extracts burst, collapse, propagation, combined loading checks from monolithic analyzer
 
 import math
 import logging
+import warnings
 from typing import Dict, List, Optional, Tuple
+
+from digitalmodel.citations.edition_evidence import EditionLabelWarning
 
 from digitalmodel.structural.analysis.wall_thickness import (
     CodeEdition,
@@ -19,15 +22,45 @@ from .base import register_code
 
 logger = logging.getLogger(__name__)
 
-# Edition-keyed design parameters for DNV-ST-F101.
-# 2007 = DNV-OS-F101 (2007/2010/2013 editions, same factors)
-# 2021 = DNV-ST-F101 (2017/2019/2021, renumbered gamma_SC)
+# Edition-keyed design parameters for DNV-ST-F101 / DNV-OS-F101.
+#
+# The factors were checked against DNV-OS-F101 (October 2013) only (#1588):
+# Table 5-3 holds both safety class resistance factor rows, one for pressure
+# containment and one for the other limit states, and the checks below take
+# each limit state's row from DesignFactors (wall_thickness.py). Evidence:
+# tests/structural/analysis/wall_thickness_codes/test_low_class_system_pressure_test.py,
+# test_collapse_code_values_5141.py and tests/subsea/pipeline/test_pipeline_pressure.py.
+# DNV-OS-F101 2007/2010 and DNV-ST-F101 2017/2021 were not checked.
+#
+# Keys 2007 and 2021 are kept so existing callers keep working; they warn and
+# run as the 2013 edition (LEGACY_EDITIONS). Their numbers are unchanged:
+#   2007 holds the row for the other limit states of the 2013 Table 5-3 under
+#        "gamma_SC"; it is not another edition.
+#   2021 holds the pressure-containment row of the same 2013 table.
+CHECKED_EDITION = 2013
+
 EDITION_FACTORS: Dict[int, Dict] = {
-    2007: {
+    2013: {
         "f_y": 0.96,       # Material strength factor for SMYS
         "f_u": 0.96,       # Material strength factor for SMTS
         "f_0": 0.005,      # Default ovality (D_max-D_min)/D
         "gamma_m": 1.15,   # Material resistance factor
+        "gamma_SC": {      # Table 5-3, pressure containment
+            "low": 1.046,
+            "medium": 1.138,
+            "high": 1.308,
+        },
+        "gamma_SC_other": {  # Table 5-3, other limit states
+            "low": 1.04,
+            "medium": 1.14,
+            "high": 1.26,
+        },
+    },
+    2007: {
+        "f_y": 0.96,
+        "f_u": 0.96,
+        "f_0": 0.005,
+        "gamma_m": 1.15,
         "gamma_SC": {
             "low": 1.04,
             "medium": 1.14,
@@ -47,24 +80,53 @@ EDITION_FACTORS: Dict[int, Dict] = {
     },
 }
 
-EDITION_METADATA: Dict[int, CodeEdition] = {
-    2007: CodeEdition(DesignCode.DNV_ST_F101, 2007, "DNV-OS-F101"),
-    2021: CodeEdition(DesignCode.DNV_ST_F101, 2021, "DNV-ST-F101"),
+#: What each legacy edition key really is. The strategy warns and labels the
+#: result with the checked edition.
+LEGACY_EDITIONS: Dict[int, str] = {
+    2007: (
+        "DNV-ST-F101 edition=2007 is not a separate edition: its gamma_SC set "
+        "(1.04/1.14/1.26) is the row for the other limit states of DNV-OS-F101 "
+        "(October 2013) Table 5-3. The checks use the 2013 factors and are "
+        "labelled DNV-OS-F101 (2013); the 2007 edition was not checked."
+    ),
+    2021: (
+        "DNV-ST-F101 edition=2021: the factors were checked against DNV-OS-F101 "
+        "(October 2013) only; its gamma_SC set (1.046/1.138/1.308) is the "
+        "pressure-containment row of the 2013 Table 5-3. The checks are "
+        "labelled DNV-OS-F101 (2013); DNV-ST-F101 (2021) was not checked."
+    ),
 }
 
+_CHECKED_METADATA = CodeEdition(DesignCode.DNV_ST_F101, CHECKED_EDITION, "DNV-OS-F101")
+
+#: Label metadata by edition key; the legacy keys carry the checked edition.
+EDITION_METADATA: Dict[int, CodeEdition] = {
+    CHECKED_EDITION: _CHECKED_METADATA,
+    2007: _CHECKED_METADATA,
+    2021: _CHECKED_METADATA,
+}
+
+#: Edition used when none is given: the checked edition.
+DEFAULT_EDITION = CHECKED_EDITION
+
+#: Latest edition key offered. Kept for existing callers; it is a legacy key
+#: (see LEGACY_EDITIONS) and is not the default.
 LATEST_EDITION = 2021
 
 
 @register_code(DesignCode.DNV_ST_F101)
 class DnvStF101Strategy:
-    """DNV-ST-F101 submarine pipeline design checks.
+    """DNV-ST-F101 / DNV-OS-F101 submarine pipeline design checks.
 
-    Supports edition-aware factor lookup. When no edition is specified,
-    defaults to the latest edition (2021).
+    The factors were checked against DNV-OS-F101 (October 2013) only, and
+    results are labelled with that edition. When no edition is given the
+    strategy uses 2013.
 
-    Available editions:
-        - 2007: DNV-OS-F101 (2007/2010/2013)
-        - 2021: DNV-ST-F101 (2017/2019/2021)
+    Edition keys:
+        - 2013: DNV-OS-F101 (October 2013), the checked edition.
+        - 2007, 2021: legacy keys, kept working; they warn
+          (:class:`~digitalmodel.citations.edition_evidence.EditionLabelWarning`)
+          and run as 2013. See :data:`LEGACY_EDITIONS` for what each really is.
     """
 
     code_name = "DNV-ST-F101"
@@ -72,16 +134,21 @@ class DnvStF101Strategy:
 
     def __init__(self, edition: Optional[int] = None):
         if edition is None:
-            edition = LATEST_EDITION
+            edition = DEFAULT_EDITION
         if edition not in EDITION_FACTORS:
             available = sorted(EDITION_FACTORS.keys())
             raise ValueError(
                 f"Unknown edition {edition} for DNV-ST-F101. "
                 f"Available editions: {available}"
             )
-        self.edition_year = edition
-        self._factors = EDITION_FACTORS[edition]
+        if edition in LEGACY_EDITIONS:
+            warnings.warn(LEGACY_EDITIONS[edition], EditionLabelWarning, stacklevel=2)
+        #: Edition key the caller asked for (a legacy key is kept here).
+        self.requested_edition = edition
         self.edition_info = EDITION_METADATA[edition]
+        #: Edition the factors were checked against and the result names.
+        self.edition_year = self.edition_info.edition_year
+        self._factors = EDITION_FACTORS[edition]
         logger.info(
             "DnvStF101Strategy: using %s", self.edition_info.display_label
         )

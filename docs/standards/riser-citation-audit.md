@@ -9,6 +9,7 @@ The seven-input inventory records 158 literal citation occurrences, three editio
 | 1 | 2026-11-16 | Record the bounded citation evidence and unresolved applicability to support review. |
 | 2 | 2026-11-22 | Add the six occurrences introduced by #4066 (E015–E017, F004–F006): the OS-F201 (2010) combined-loading delegation and the F101 Eq. 5.9 collapse references. Historical OS-F201 labels are not counted as ST-F201 conflicts; the F101 references join M05 and M06. Line numbers of earlier rows still locate the recorded base. |
 | 3 | 2026-12-19 | #5101: the mooring chain factor of 5 cited API RP 2SK Table 5.5-1. The cited clause is now DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2]; rows G025–G032 updated. API RP 2SK (2005) 7.5 gives 3. |
+| 4 | 2026-12-20 | #1588: `codes.DNV_ST_F101` reads DNV-OS-F101 (2013), the edition the factors were checked against; A015 and B014 updated. DNV-ST-F101 is no longer a register designation, so its rows E011, E012, E016, E017, F006, G010, G012 and G014 are unmatched with that disposition and coverage is 28/37. |
 
 ## Evidence and coverage
 
@@ -24,14 +25,14 @@ The seven-input inventory records 158 literal citation occurrences, three editio
 | F | `src/digitalmodel/structural/analysis/wall_thickness_codes/manifest.yaml` | `272f217d597eb0f9000a8a2795ac41c7b2c44023dc894a9f2031c9b336d9aed2` |
 | G | `src/digitalmodel/structural/fatigue/worked_examples.py` | `b169385389ec5db52a255c1b078f4d55b3174b71128b8d63bd9cb4de8aa48e4a` |
 
-Register coverage is 28/36 unique designations (77.8%). Composite register labels contribute their separate named designations; Eurocode 3 maps to EN 1993-1-1. Explicit publisher/spelling aliases map DNVGL to DNV, hyphenated API and ASME labels to spaced labels, and abbreviated RP/STD or ST/OS labels to their full designations. These aliases preserve RP versus STD and OS versus ST and do not establish edition equivalence. The eight unmatched designations are API RP 2SK, DNV CN 30.1, DNV-OS-E301, DNV-OS-F201, DNV-RP-C203, DNV-RP-E301, ISO 13628-7 and OTC 20228. The methodology paper is retained in the denominator as an unmatched reference rather than silently excluded.
+Register coverage is 28/37 unique designations (75.7%). Composite register labels contribute their separate named designations; Eurocode 3 maps to EN 1993-1-1. Explicit publisher/spelling aliases map DNVGL to DNV, hyphenated API and ASME labels to spaced labels, and abbreviated RP/STD or ST/OS labels to their full designations. These aliases preserve RP versus STD and OS versus ST and do not establish edition equivalence. The nine unmatched designations are API RP 2SK, DNV CN 30.1, DNV-OS-E301, DNV-OS-F201, DNV-RP-C203, DNV-RP-E301, DNV-ST-F101, ISO 13628-7 and OTC 20228. The methodology paper is retained in the denominator as an unmatched reference rather than silently excluded.
 
 ## VERSION CONFLICT
 
 | ID | Observed evidence | Action and rationale |
 |---|---|---|
 | V01 | F201: A014 / E004 state 2021; G022 states 2018. | Deferred: compare the strength strategy and fatigue-factor applicability against their stated editions; unlike methods do not alone prove a calculation conflict. |
-| V02 | F101: A015 states 2021; G014 states 2017. | Deferred: establish the fatigue example's governing edition before reconciling its label with the strength register. |
+| V02 | F101: A015 states DNV-OS-F101 (2013); G014 states DNVGL-ST-F101 (2017). | Deferred: establish the fatigue example's governing edition before reconciling its label with the strength register. |
 | V03 | C203: B023 records a 2016 VIV reference; G004 and other C203 entries cite 2011 curves. | Deferred: the VIV implementation is outside the fixed inputs; this is a documented reference difference, not a verified implementation conflict. |
 
 Three differences remain unresolved. Historical OS-F201 (2010) mentions are not counted as ST-F201 conflicts. RP 2RD retains the register's unverified 2013 label: a holder of the earlier RP document must compare the strategy's checks and allowable-factor basis before resolving the edition. The existing register's publisher retrieval notes are historical evidence only; no publisher source was fetched for this audit.

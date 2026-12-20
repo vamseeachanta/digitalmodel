@@ -284,11 +284,12 @@ def test_notes_state_2011_verification_through_c203_editions():
         assert "not verified" not in r.note
 
 
-def test_edition_label_unchanged():
-    """The label question is out of scope for #2165: values are verified against
-    2011 and the records keep the implemented-edition label."""
+def test_edition_label_names_the_verified_edition():
+    """#1588: values are verified against 2011 (#2165), so the records name 2011
+    and say that the 2021 edition was not checked."""
     records = [r for r in get_catalog().curves if r.standard == "DNV-RP-C203"]
-    assert {r.standard_edition for r in records} == {ce.DNV_RP_C203_IMPLEMENTED_EDITION}
+    assert {r.standard_edition for r in records} == {ce.DNV_RP_C203_VERIFIED_EDITION}
+    assert all("the 2021 edition was not checked" in r.note for r in records)
 
 
 def test_catalog_count_unchanged():
