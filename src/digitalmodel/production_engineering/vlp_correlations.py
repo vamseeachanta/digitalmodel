@@ -154,6 +154,37 @@ def _tubing_area_ft2(tubing_id_in: float) -> float:
     return math.pi * d_ft**2 / 4.0
 
 
+def _require(name: str, value: float, ok: bool, valid: str) -> None:
+    if not (math.isfinite(value) and ok):
+        raise ValueError(f"{name} must be finite and {valid}, got {value}")
+
+
+def _check_traverse_inputs(
+    flow: FlowConditions,
+    tubing: TubingConfig,
+    fluid: FluidProperties,
+    whp_psi: float,
+) -> None:
+    """Refuse NaN and physically meaningless traverse inputs."""
+    _require("flow.q_l_bopd", flow.q_l_bopd, flow.q_l_bopd >= 0.0, ">= 0")
+    _require("flow.watercut", flow.watercut, 0.0 <= flow.watercut <= 1.0, "in [0, 1]")
+    _require("flow.gor_scf_per_bbl", flow.gor_scf_per_bbl, flow.gor_scf_per_bbl >= 0.0, ">= 0")
+    _check_tubing_fluid(tubing, fluid)
+    _require("whp_psi", whp_psi, whp_psi >= 0.0, ">= 0 (absolute pressure)")
+
+
+def _check_tubing_fluid(tubing: TubingConfig, fluid: FluidProperties) -> None:
+    _require("tubing.depth_ft", tubing.depth_ft, tubing.depth_ft >= 0.0, ">= 0")
+    _require("tubing.tubing_id_in", tubing.tubing_id_in, tubing.tubing_id_in > 0.0, "> 0")
+    _require("tubing.roughness_in", tubing.roughness_in, tubing.roughness_in >= 0.0, ">= 0")
+    _require("fluid.oil_api", fluid.oil_api, fluid.oil_api >= 0.0, ">= 0")
+    _require("fluid.gas_gravity", fluid.gas_gravity, fluid.gas_gravity > 0.0, "> 0")
+    _require(
+        "fluid.temperature_f", fluid.temperature_f,
+        fluid.temperature_f > -459.67, "> -459.67 (absolute zero)",
+    )
+
+
 def simplified_homogeneous_pwf(
     flow: FlowConditions,
     tubing: TubingConfig,
@@ -172,7 +203,12 @@ def simplified_homogeneous_pwf(
     2. Compute average pressure P_avg = (P_wh + P_wf_est) / 2
     3. Evaluate mixture density at P_avg
     4. Compute final P_wf with hydrostatic + friction terms
+
+    Raises ValueError for a NaN input, a negative rate, GOR, depth or roughness,
+    API gravity or wellhead pressure (psia), a diameter <= 0, a watercut outside
+    [0, 1], a gas gravity <= 0 or a temperature at or below absolute zero.
     """
+    _check_traverse_inputs(flow, tubing, fluid, whp_psi)
     # --- Step 1: first-pass hydrostatic estimate ---
     rho_liq = (
         fluid.oil_density_lb_ft3 * (1.0 - flow.watercut)
@@ -300,6 +336,12 @@ def vlp_curve(
             f"accepted names: {', '.join(methods)}"
         )
     fn = methods[correlation]
+    _require("watercut", watercut, 0.0 <= watercut <= 1.0, "in [0, 1]")
+    _require("gor_scf_per_bbl", gor_scf_per_bbl, gor_scf_per_bbl >= 0.0, ">= 0")
+    _check_tubing_fluid(tubing, fluid)
+    _require("whp_psi", whp_psi, whp_psi >= 0.0, ">= 0 (absolute pressure)")
+    for i, q in enumerate(rates_bopd):
+        _require(f"rates_bopd[{i}]", q, q >= 0.0, ">= 0")
     result = []
     for q in rates_bopd:
         flow = FlowConditions(

@@ -127,8 +127,8 @@ def size_esp(
         raise ValueError("head_per_stage_m must be positive")
     if bhp_per_stage_hp <= 0.0:
         raise ValueError("bhp_per_stage_hp must be positive")
-    if max_stages <= 0:
-        raise ValueError("max_stages must be positive")
+    if not math.isfinite(max_stages) or max_stages <= 0:
+        raise ValueError(f"max_stages must be finite and positive, got {max_stages}")
 
     net_lift = dynamic_fluid_level_m
     friction_head = hazen_williams_head_m(

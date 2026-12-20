@@ -1,13 +1,13 @@
 module,function,input,kind,result,valid result,effect,status
-digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,fuel.density_kg_per_m3,NaN,boil_off.bog_rate_percent_per_day=0.0,boil_off.bog_rate_percent_per_day=0.25180394882036966,zero,open
-digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,fuel.storage_temperature_k,NaN,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,open
-digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,tank.ambient_temperature_k,NaN,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,open
-digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,tank.ambient_temperature_k,negative,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,open
-digitalmodel.alt_fuel_ship_sizing.sail_forces,apparent_wind,twa_deg,negative,aws_mps=14.999492308596285,aws_mps=15.0,changed number,open
-digitalmodel.alt_fuel_ship_sizing.tonnage,tonnage,total_enclosed_volume_m3,NaN,cargo_term=2800.0000000000005,cargo_term=7500.000000000001,changed number,open
-digitalmodel.alt_fuel_ship_sizing.wind_assist,fold_twa_deg,twa_deg,negative,1.0,1.0,unchanged,open
-digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,NaN,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
-digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,negative,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,open
+digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,fuel.density_kg_per_m3,NaN,boil_off.bog_rate_percent_per_day=0.0,boil_off.bog_rate_percent_per_day=0.25180394882036966,zero,fixed
+digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,fuel.storage_temperature_k,NaN,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,fixed
+digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,tank.ambient_temperature_k,NaN,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,fixed
+digitalmodel.alt_fuel_ship_sizing.lh2_fuel_chain,size_fuel_chain,tank.ambient_temperature_k,negative,endurance_hours=333.3333333333333,endurance_hours=333.3333333333333,unchanged,fixed
+digitalmodel.alt_fuel_ship_sizing.sail_forces,apparent_wind,twa_deg,negative,aws_mps=14.999492308596285,aws_mps=15.0,changed number,harmless - wind angle is signed (port/starboard folded)
+digitalmodel.alt_fuel_ship_sizing.tonnage,tonnage,total_enclosed_volume_m3,NaN,cargo_term=2800.0000000000005,cargo_term=7500.000000000001,changed number,fixed
+digitalmodel.alt_fuel_ship_sizing.wind_assist,fold_twa_deg,twa_deg,negative,1.0,1.0,unchanged,harmless - wind angle is signed (folded by symmetry)
+digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,NaN,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,"harmless - a missing, NaN or negative /NERR limit is reported as an error and the status is INCOMPLETE"
+digitalmodel.ansys.cylinder_results_diagnostics,classify_diagnostics,nerr_nmerr,negative,totals.WARNING=0.0,totals.WARNING=0.0,unchanged,"harmless - a missing, NaN or negative /NERR limit is reported as an error and the status is INCOMPLETE"
 digitalmodel.asset_integrity.applicability,check_upper_limit,value,negative,ok=True,ok=False,pass from fail,harmless - generic comparator; a value below the upper limit is inside the range
 digitalmodel.asset_integrity.assessment.crack_fad,assess_crack_like_flaw,sigma_b_mpa,negative,kr=0.07736240700007954,kr=0.07794860481577323,changed number,open
 digitalmodel.asset_integrity.assessment.crack_fad,fad_curve_api579_level2,sigma_u_mpa,NaN,0.5722715576101317,0.5722715576101317,unchanged,open
@@ -295,11 +295,11 @@ digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm
 digitalmodel.asset_integrity.tank_settlement,reduce_bottom_profile,elevations_mm[3],negative,chord_deviations_mm[1]=-3.0,chord_deviations_mm[1]=-5.0,changed number,open
 digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,reference_elevation_mm,negative,drop_mm=11.0,drop_mm=10.0,changed number,open
 digitalmodel.asset_integrity.tank_settlement,reduce_edge_settlement,shell_elevation_mm,negative,drop_mm=-1.0,drop_mm=10.0,changed number,open
-digitalmodel.benchmarks.metrics,compute_time_domain_stats,seed,negative,seed=-3.0,seed=3.0,changed number,open
-digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[0],negative,mean=0.525,mean=0.625,changed number,open
-digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[1],negative,mean=0.375,mean=0.625,changed number,open
-digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[2],negative,mean=0.22499999999999998,mean=0.625,changed number,open
-digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[3],negative,mean=0.125,mean=0.625,changed number,open
+digitalmodel.benchmarks.metrics,compute_time_domain_stats,seed,negative,seed=-3.0,seed=3.0,changed number,harmless - seed is a label attached verbatim
+digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[0],negative,mean=0.525,mean=0.625,changed number,harmless - response signal values are signed
+digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[1],negative,mean=0.375,mean=0.625,changed number,harmless - response signal values are signed
+digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[2],negative,mean=0.22499999999999998,mean=0.625,changed number,harmless - response signal values are signed
+digitalmodel.benchmarks.metrics,compute_time_domain_stats,signal[3],negative,mean=0.125,mean=0.625,changed number,harmless - response signal values are signed
 digitalmodel.cad.generators.families,clamp_segment_volume,bolt_hole_d,NaN,0.10008345878194455,0.10008345878194455,unchanged,open
 digitalmodel.cad.generators.families,clamp_segment_volume,bolt_hole_d,negative,0.10008345878194455,0.10008345878194455,unchanged,open
 digitalmodel.cad.generators.families,clamp_segment_volume,inner_d,negative,0.10008345878194455,0.10008345878194455,unchanged,open
@@ -443,51 +443,51 @@ digitalmodel.code_checks.dnv_os_f101,propagation_check,net_external_pressure,neg
 digitalmodel.code_checks.storage_tanks.defaults,api650_11th_material,design_temperature_c,negative,design_temperature_c=-20.0,design_temperature_c=20.0,changed number,open
 digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
 digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
-digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,NaN,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,negative,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,environments.harsh_marine,negative,allowable_delta_v=-0.15,allowable_delta_v=0.15,changed number,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,environments.normal_industrial,NaN,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,environments.normal_industrial,negative,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,marginal_band_v,NaN,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion.galvanic_screening,screen_couple,marginal_band_v,negative,delta_v=0.4,delta_v=0.4,unchanged,open
-digitalmodel.corrosion_allowance.allowance,allowance_table,coating_credit_yr,NaN,[0].design_life_yr=50.0,[0].design_life_yr=50.0,unchanged,open
-digitalmodel.corrosion_allowance.allowance,allowance_table,coating_credit_yr,negative,[0].design_life_yr=50.0,[0].design_life_yr=50.0,unchanged,open
-digitalmodel.corrosion_allowance.allowance,allowance_table,design_life_yr,negative,[0].design_life_yr=-50.0,[0].design_life_yr=50.0,changed number,open
-digitalmodel.corrosion_allowance.allowance,reference_spread,wall_mm,negative,[0].wall_after_mm=-23.0,[0].wall_after_mm=17.0,changed number,open
-digitalmodel.corrosion_allowance.remaining_life,rate_from_readings,t_actual_mm,negative,3.0999999999999996,0.07499999999999996,changed number,open
-digitalmodel.corrosion_allowance.remaining_life,rate_from_readings,t_previous_mm,negative,-3.0999999999999996,0.07499999999999996,changed number,open
-digitalmodel.current_loads.codes,dnv_cd_reynolds_check,diameter,negative,reynolds=-840336.1344537815,reynolds=840336.1344537815,changed number,open
-digitalmodel.current_loads.codes,dnv_cd_reynolds_check,speed,negative,reynolds=-840336.1344537815,reynolds=840336.1344537815,changed number,open
-digitalmodel.current_loads.codes,reference_bases,cd_2sk,negative,[8].cd=-0.65,[8].cd=0.65,changed number,open
-digitalmodel.current_loads.loads,reynolds_number,diameter,negative,-840336.1344537815,840336.1344537815,changed number,open
-digitalmodel.current_loads.loads,reynolds_number,nu,negative,-840336.1344537815,840336.1344537815,changed number,open
-digitalmodel.current_loads.loads,reynolds_number,speed,negative,-840336.1344537815,840336.1344537815,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,beam,negative,-0.08333333333333337,0.08333333333333326,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,kb,negative,-1.9166666666666665,0.08333333333333326,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,kg,negative,2.083333333333333,0.08333333333333326,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,length,negative,-0.08333333333333337,0.08333333333333326,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,volume,negative,-0.08333333333333337,0.08333333333333326,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,cb,negative,1.1666666666666667,0.5,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,cwp,negative,1.1666666666666667,0.5,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,draft,negative,-0.5,0.5,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,default,NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,default,negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,draft,NaN,12.5,15.0,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,draft,negative,12.5,15.0,changed number,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.beam,NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.beam,negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.depth,NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.depth,negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[0],NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[0],negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[1],NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[1],negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[2],NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[2],negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.dwt,NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.dwt,negative,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,NaN,15.0,15.0,unchanged,open
-digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,negative,15.0,15.0,unchanged,open
+digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,NaN,delta_v=0.4,delta_v=0.4,unchanged,harmless - field not read by screen_couple unless that environment is selected (selected entry now refused)
+digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,negative,delta_v=0.4,delta_v=0.4,unchanged,harmless - field not read by screen_couple unless that environment is selected (selected entry now refused)
+digitalmodel.corrosion.galvanic_screening,screen_couple,environments.harsh_marine,negative,allowable_delta_v=-0.15,allowable_delta_v=0.15,changed number,fixed
+digitalmodel.corrosion.galvanic_screening,screen_couple,environments.normal_industrial,NaN,delta_v=0.4,delta_v=0.4,unchanged,harmless - field not read by screen_couple unless that environment is selected (selected entry now refused)
+digitalmodel.corrosion.galvanic_screening,screen_couple,environments.normal_industrial,negative,delta_v=0.4,delta_v=0.4,unchanged,harmless - field not read by screen_couple unless that environment is selected (selected entry now refused)
+digitalmodel.corrosion.galvanic_screening,screen_couple,marginal_band_v,NaN,delta_v=0.4,delta_v=0.4,unchanged,fixed
+digitalmodel.corrosion.galvanic_screening,screen_couple,marginal_band_v,negative,delta_v=0.4,delta_v=0.4,unchanged,fixed
+digitalmodel.corrosion_allowance.allowance,allowance_table,coating_credit_yr,NaN,[0].design_life_yr=50.0,[0].design_life_yr=50.0,unchanged,fixed
+digitalmodel.corrosion_allowance.allowance,allowance_table,coating_credit_yr,negative,[0].design_life_yr=50.0,[0].design_life_yr=50.0,unchanged,fixed
+digitalmodel.corrosion_allowance.allowance,allowance_table,design_life_yr,negative,[0].design_life_yr=-50.0,[0].design_life_yr=50.0,changed number,fixed
+digitalmodel.corrosion_allowance.allowance,reference_spread,wall_mm,negative,[0].wall_after_mm=-23.0,[0].wall_after_mm=17.0,changed number,fixed
+digitalmodel.corrosion_allowance.remaining_life,rate_from_readings,t_actual_mm,negative,3.0999999999999996,0.07499999999999996,changed number,fixed
+digitalmodel.corrosion_allowance.remaining_life,rate_from_readings,t_previous_mm,negative,-3.0999999999999996,0.07499999999999996,changed number,fixed
+digitalmodel.current_loads.codes,dnv_cd_reynolds_check,diameter,negative,reynolds=-840336.1344537815,reynolds=840336.1344537815,changed number,fixed
+digitalmodel.current_loads.codes,dnv_cd_reynolds_check,speed,negative,reynolds=-840336.1344537815,reynolds=840336.1344537815,changed number,fixed
+digitalmodel.current_loads.codes,reference_bases,cd_2sk,negative,[8].cd=-0.65,[8].cd=0.65,changed number,fixed
+digitalmodel.current_loads.loads,reynolds_number,diameter,negative,-840336.1344537815,840336.1344537815,changed number,fixed
+digitalmodel.current_loads.loads,reynolds_number,nu,negative,-840336.1344537815,840336.1344537815,changed number,fixed
+digitalmodel.current_loads.loads,reynolds_number,speed,negative,-840336.1344537815,840336.1344537815,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,beam,negative,-0.08333333333333337,0.08333333333333326,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,kb,negative,-1.9166666666666665,0.08333333333333326,changed number,harmless - vertical centres are signed coordinates from the baseline; NaN is refused
+digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,kg,negative,2.083333333333333,0.08333333333333326,changed number,harmless - vertical centres are signed coordinates from the baseline; NaN is refused
+digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,length,negative,-0.08333333333333337,0.08333333333333326,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,longitudinal_gm,volume,negative,-0.08333333333333337,0.08333333333333326,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,cb,negative,1.1666666666666667,0.5,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,cwp,negative,1.1666666666666667,0.5,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,morrish_kb,draft,negative,-0.5,0.5,changed number,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,default,NaN,15.0,15.0,unchanged,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,default,negative,15.0,15.0,unchanged,fixed
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,draft,NaN,12.5,15.0,changed number,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,draft,negative,12.5,15.0,changed number,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.beam,NaN,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.beam,negative,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.depth,NaN,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.depth,negative,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[0],NaN,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[0],negative,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[1],NaN,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[1],negative,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[2],NaN,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.drafts[2],negative,15.0,15.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.dwt,NaN,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.dwt,negative,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,NaN,15.0,15.0,unchanged,harmless - field not read by operating_draft
+digitalmodel.data_systems.data_procurement.vessel.client,operating_draft,vessel.length,negative,15.0,15.0,unchanged,harmless - field not read by operating_draft
 digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[0].submerged_weight_kn,negative,-14.5,5.5,changed number,open
 digitalmodel.drilling_riser.adapter,compute_riser_string_weight_kn,components[1].submerged_weight_kn,negative,9.0,5.5,changed number,open
 digitalmodel.drilling_riser.adapter,normalize_riser_component_record,record.ID_IN,NaN,od_mm=533.4,od_mm=533.4,unchanged,open
@@ -917,14 +917,14 @@ digitalmodel.drilling_riser.tool_passage,minimum_riser_id_required,tool_od_mm,ne
 digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,connector_length_m,negative,9.5,13.5,changed number,open
 digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,margin_m,negative,10.5,13.5,changed number,open
 digitalmodel.drilling_riser.tool_passage,spacing_requirement_m,tool_length_m,negative,-6.5,13.5,changed number,open
-digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,capex_usd,negative,-1.9444530117556142,2.9444530117556145,changed number,open
-digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,fixed_opex_usd_per_year,negative,1.9444530117556142,2.9444530117556145,changed number,open
-digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,rate,negative,1.7,2.9444530117556145,changed number,open
-digitalmodel.economics.lng_export_economics,discounted_payback_years,capex_usd,negative,-10.0,10.0,changed number,open
-digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,NaN,10.0,10.0,unchanged,open
-digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,negative,10.0,10.0,unchanged,open
-digitalmodel.economics.lng_export_economics,discounted_payback_years,rate,negative,10.0,10.0,unchanged,open
-digitalmodel.economics.lng_export_economics,simple_payback_years,capex_usd,negative,-1.0,1.0,changed number,open
+digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,capex_usd,negative,-1.9444530117556142,2.9444530117556145,changed number,fixed
+digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,fixed_opex_usd_per_year,negative,1.9444530117556142,2.9444530117556145,changed number,fixed
+digitalmodel.economics.lng_export_economics,breakeven_fee_usd_per_mmbtu,rate,negative,1.7,2.9444530117556145,changed number,fixed
+digitalmodel.economics.lng_export_economics,discounted_payback_years,capex_usd,negative,-10.0,10.0,changed number,fixed
+digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,NaN,10.0,10.0,unchanged,fixed
+digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,negative,10.0,10.0,unchanged,fixed
+digitalmodel.economics.lng_export_economics,discounted_payback_years,rate,negative,10.0,10.0,unchanged,fixed
+digitalmodel.economics.lng_export_economics,simple_payback_years,capex_usd,negative,-1.0,1.0,changed number,fixed
 digitalmodel.fatigue._deterministic,deterministic_power,exponent,negative,0.9554427922043668,1.0466351393921056,changed number,open
 digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,e,negative,4.0,1.0,changed number,open
 digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,t2,NaN,1.0,1.0,unchanged,open
@@ -980,26 +980,26 @@ digitalmodel.field_development.schematics.elements.seabed,compute_water_column_h
 digitalmodel.field_development.screening,cable_ampacity_screening,ambient_temp_c,negative,384.9151940712882,272.17614390954384,changed number,open
 digitalmodel.field_development.screening,voltage_drop_three_phase_v,reactance_ohm_per_m,negative,34.641016151377556,76.21023553303061,changed number,open
 digitalmodel.field_development.screening,voltage_drop_three_phase_v,resistance_ohm_per_m,negative,-34.641016151377556,76.21023553303061,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,ea,negative,[0]=777.9104156411989,[0]=778.5862566197922,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,h,negative,[0]=777.9104156411989,[0]=778.5862566197922,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,length,negative,[0]=-259.4273607261966,[0]=778.5862566197922,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,v,negative,[0]=922.0895843588011,[0]=778.5862566197922,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,w,negative,[0]=259.4273607261966,[0]=778.5862566197922,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,rotation,rx,negative,[0][1]=-0.8372224140299872,[0][1]=-0.07207501279569456,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,rotation,ry,negative,[0][1]=-0.8372224140299872,[0][1]=-0.07207501279569456,changed number,open
-digitalmodel.floating_wind.fowt_static_checks,rotation,rz,negative,[0][1]=0.8372224140299872,[0][1]=-0.07207501279569456,changed number,open
-digitalmodel.foam_system.sizing,darcy_weisbach_headloss_m,roughness_mm,NaN,6.23204643250119e-05,6.23204643250119e-05,unchanged,open
-digitalmodel.foam_system.sizing,pipe_velocity_m_s,flow_lpm,negative,-1.803756021708147,1.803756021708147,changed number,open
-digitalmodel.foam_system.sizing,proportioner_check,concentration_percent,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,concentration_percent,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,design_solution_flow_lpm,NaN,concentrate_flow_ok=True,concentrate_flow_ok=True,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,design_solution_flow_lpm,negative,design_solution_flow_lpm=-4500.0,design_solution_flow_lpm=4500.0,changed number,open
-digitalmodel.foam_system.sizing,proportioner_check,injection_rate_lpm,NaN,concentration_match_ok=True,concentration_match_ok=True,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,injection_rate_lpm,negative,injection_rate_lpm=-135.0,injection_rate_lpm=135.0,changed number,open
-digitalmodel.foam_system.sizing,proportioner_check,proportioner.max_concentrate_flow_lpm,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,proportioner.max_concentrate_flow_lpm,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,proportioner.rated_concentration_percent,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
-digitalmodel.foam_system.sizing,proportioner_check,proportioner.rated_concentration_percent,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,open
+digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,ea,negative,[0]=777.9104156411989,[0]=778.5862566197922,changed number,fixed
+digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,h,negative,[0]=777.9104156411989,[0]=778.5862566197922,changed number,fixed
+digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,length,negative,[0]=-259.4273607261966,[0]=778.5862566197922,changed number,fixed
+digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,v,negative,[0]=922.0895843588011,[0]=778.5862566197922,changed number,fixed
+digitalmodel.floating_wind.fowt_static_checks,catenary_endpoint,w,negative,[0]=259.4273607261966,[0]=778.5862566197922,changed number,fixed
+digitalmodel.floating_wind.fowt_static_checks,rotation,rx,negative,[0][1]=-0.8372224140299872,[0][1]=-0.07207501279569456,changed number,harmless - rotation angles are signed
+digitalmodel.floating_wind.fowt_static_checks,rotation,ry,negative,[0][1]=-0.8372224140299872,[0][1]=-0.07207501279569456,changed number,harmless - rotation angles are signed
+digitalmodel.floating_wind.fowt_static_checks,rotation,rz,negative,[0][1]=0.8372224140299872,[0][1]=-0.07207501279569456,changed number,harmless - rotation angles are signed
+digitalmodel.foam_system.sizing,darcy_weisbach_headloss_m,roughness_mm,NaN,6.23204643250119e-05,6.23204643250119e-05,unchanged,fixed
+digitalmodel.foam_system.sizing,pipe_velocity_m_s,flow_lpm,negative,-1.803756021708147,1.803756021708147,changed number,fixed
+digitalmodel.foam_system.sizing,proportioner_check,concentration_percent,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,concentration_percent,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,design_solution_flow_lpm,NaN,concentrate_flow_ok=True,concentrate_flow_ok=True,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,design_solution_flow_lpm,negative,design_solution_flow_lpm=-4500.0,design_solution_flow_lpm=4500.0,changed number,fixed
+digitalmodel.foam_system.sizing,proportioner_check,injection_rate_lpm,NaN,concentration_match_ok=True,concentration_match_ok=True,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,injection_rate_lpm,negative,injection_rate_lpm=-135.0,injection_rate_lpm=135.0,changed number,fixed
+digitalmodel.foam_system.sizing,proportioner_check,proportioner.max_concentrate_flow_lpm,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,proportioner.max_concentrate_flow_lpm,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,proportioner.rated_concentration_percent,NaN,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
+digitalmodel.foam_system.sizing,proportioner_check,proportioner.rated_concentration_percent,negative,design_solution_flow_lpm=4500.0,design_solution_flow_lpm=4500.0,unchanged,fixed
 digitalmodel.geotechnical.crosscheck,relative_difference,ours,negative,-2.1,0.1,changed number,open
 digitalmodel.geotechnical.database_schema,freeze,value,negative,-1.0,1.0,changed number,open
 digitalmodel.geotechnical.lateral_soil_response,linear_property_at_depth,end_value_si,negative,0.0,6000.0,zero,open
@@ -1036,11 +1036,11 @@ digitalmodel.geotechnical.pile_capacity,alpha_method_capacity_multilayer,layers[
 digitalmodel.geotechnical.piles,end_bearing_clay,nc,negative,unit_bearing_kpa=-160.0,unit_bearing_kpa=160.0,changed number,open
 digitalmodel.geotechnical.piles,end_bearing_clay,undrained_shear_strength_kpa,negative,unit_bearing_kpa=-160.0,unit_bearing_kpa=160.0,changed number,open
 digitalmodel.geotechnical.tabulated_py_curves,symmetric_spring_points,sensitivity_ratio,negative,[0].force_n=-25600.0,[0].force_n=-38400.0,changed number,open
-digitalmodel.hull_wastage_screen.screen,lower_bound_mm,measured,NaN,0.0,0.0,unchanged,open
-digitalmodel.hull_wastage_screen.screen,lower_bound_mm,measured,negative,0.0,0.0,unchanged,open
-digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,NaN,0.0,0.0,unchanged,open
-digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,negative,2.0,0.0,changed number,open
-digitalmodel.hull_wastage_screen.screen,not_evaluated,reason,negative,reason=-1.0,reason=1.0,changed number,open
+digitalmodel.hull_wastage_screen.screen,lower_bound_mm,measured,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.hull_wastage_screen.screen,lower_bound_mm,measured,negative,0.0,0.0,unchanged,fixed
+digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.hull_wastage_screen.screen,lower_bound_mm,uncertainty,negative,2.0,0.0,changed number,fixed
+digitalmodel.hull_wastage_screen.screen,not_evaluated,reason,negative,reason=-1.0,reason=1.0,changed number,harmless - reason is a message copied verbatim and not used in a calculation
 digitalmodel.hydrodynamics.added_resistance.energy,signed_sections,values[0],negative,[0]=-1.0,[0]=1.0,changed number,open
 digitalmodel.hydrodynamics.added_resistance.energy,wave_frequencies,point.heading_deg,negative,[0]=2.5066282746310002,[0]=2.5066282746310002,unchanged,open
 digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker,kramers_kronig_added_mass,damping[0],negative,[0]=1.0669481001361345,[0]=0.5484303762405774,changed number,open
@@ -1324,39 +1324,39 @@ digitalmodel.hydrostatics.fluid_column,hydrostatic_pressure,height,negative,-644
 digitalmodel.hydrostatics.fluid_column,pa_to_psi,pressure_pa,negative,-19999.999998566997,19999.999998566997,changed number,open
 digitalmodel.hydrostatics.fluid_column,ppg_to_kg_m3,density_ppg,negative,-2156.875679303496,2156.875679303496,changed number,open
 digitalmodel.hydrostatics.fluid_column,psi_to_pa,pressure_psi,negative,-137894896.5098802,137894896.5098802,changed number,open
-digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,reference_temperature_c,negative,131.25019671941797,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,test_temperature_c,negative,0.0076190361995248255,1.0,changed number,open
+digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,reference_temperature_c,negative,131.25019671941797,1.0,changed number,harmless - -25 C is inside the documented reference range of -50 to 200 C
+digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,arrhenius_correction_factor,test_temperature_c,negative,0.0076190361995248255,1.0,changed number,harmless - -25 C is inside the documented reference range of -50 to 200 C
 digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,reference_temperature_c,negative,passes=True,passes=False,pass from fail,harmless - -25 C is inside the documented reference range of -50 to 200 C
-digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,test_temperature_c,negative,test_temperature_c=-25.0,test_temperature_c=25.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[0],negative,1.85,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[1],negative,1.4300000000000002,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[2],negative,0.6499999999999999,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[3],negative,-0.06999999999999984,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[0],NaN,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[0],negative,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[1],NaN,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[1],negative,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[2],NaN,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[2],negative,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[3],NaN,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[3],negative,1.9300000000000002,1.9300000000000002,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[0],negative,1.85,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[1],negative,1.4300000000000002,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[2],negative,0.6499999999999999,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[3],negative,-0.06999999999999984,1.9300000000000002,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[0],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[1],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[2],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[3],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_xx,negative,1.7320508075688772,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_yy,negative,1.7320508075688772,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_zz,negative,2.0,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_xy,negative,2.0,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_yz,negative,2.0,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_zx,negative,2.0,1.0,changed number,open
-digitalmodel.infrastructure.base_solvers.well.wellpath3D,instantTab,x,negative,-1.0,1.0,changed number,open
-digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,NaN,8.0,8.0,unchanged,open
-digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,negative,8.0,8.0,unchanged,open
+digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,test_temperature_c,negative,test_temperature_c=-25.0,test_temperature_c=25.0,changed number,harmless - -25 C is inside the documented reference range of -50 to 200 C
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[0],negative,1.85,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[1],negative,1.4300000000000002,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[2],negative,0.6499999999999999,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,F[3],negative,-0.06999999999999984,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[0],NaN,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[0],negative,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[1],NaN,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[1],negative,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[2],NaN,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[2],negative,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[3],NaN,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,K[3],negative,1.9300000000000002,1.9300000000000002,unchanged,harmless - field not read by compute_compliance
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[0],negative,1.85,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[1],negative,1.4300000000000002,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[2],negative,0.6499999999999999,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_compliance,u[3],negative,-0.06999999999999984,1.9300000000000002,changed number,harmless - load and displacement components are signed
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[0],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,harmless - displacement components are signed; the magnitude is a norm
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[1],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,harmless - displacement components are signed; the magnitude is a norm
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[2],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,harmless - displacement components are signed; the magnitude is a norm
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_displacement_magnitude,displacement_vector[3],negative,[0]=0.5385164807134505,[0]=0.5385164807134505,unchanged,harmless - displacement components are signed; the magnitude is a norm
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_xx,negative,1.7320508075688772,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_yy,negative,1.7320508075688772,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,sigma_zz,negative,2.0,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_xy,negative,2.0,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_yz,negative,2.0,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.structural.utils.post_processing,compute_von_mises,tau_zx,negative,2.0,1.0,changed number,harmless - stress components are signed and enter as differences and squares
+digitalmodel.infrastructure.base_solvers.well.wellpath3D,instantTab,x,negative,-1.0,1.0,changed number,harmless - the argument is signed
+digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,NaN,8.0,8.0,unchanged,fixed
+digitalmodel.infrastructure.utils.parallel_processing,get_optimal_worker_count,num_tasks,negative,8.0,8.0,unchanged,fixed
 digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,NaN,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,open
 digitalmodel.installation.installation_pamphlet.calculations,assess_lifts,radius_m,negative,[0].mass_air_te=50.0,[0].mass_air_te=50.0,unchanged,open
 digitalmodel.installation.installation_pamphlet.calculations,compute_operability,hs_scatter_limits[0],NaN,[0].operability_pct=0.0,[0].operability_pct=16.7,zero,open
@@ -1409,23 +1409,23 @@ digitalmodel.installation.pipelay.stress,bending_stress_from_radius,outer_diamet
 digitalmodel.installation.pipelay.stress,bending_stress_from_radius,youngs_modulus,negative,-200.0,200.0,changed number,fixed
 digitalmodel.installation.pipelay.stress,smys_stress_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.installation.pipelay.stress,smys_stress_check,youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,NaN,[0]=1.2,[0]=1.2,unchanged,open
-digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,negative,[0]=1.2,[0]=1.2,unchanged,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.apex_vertical_n,negative,towline.apex_vertical_n=-1.0,towline.apex_vertical_n=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.horizontal_pull_n,negative,towline.horizontal_pull_n=-1.0,towline.horizontal_pull_n=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.length_m,negative,towline.length_m=-1.0,towline.length_m=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.sag_m,negative,towline.sag_m=-1.0,towline.sag_m=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.span_m,negative,towline.span_m=-1.0,towline.span_m=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.tug_vertical_n,negative,towline.tug_vertical_n=-1.0,towline.tug_vertical_n=1.0,changed number,open
-digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.weight_n_m,negative,towline.weight_n_m=-1.0,towline.weight_n_m=1.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,current.velocity_m_s[0],negative,current_n[0]=-30000.0,current_n[0]=-120000.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,current.velocity_m_s[1],negative,current_n[0]=-134164.07864998738,current_n[0]=-120000.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,tow_velocity_m_s[0],negative,current_n[0]=-30000.0,current_n[0]=-120000.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,tow_velocity_m_s[1],negative,current_n[0]=-134164.07864998738,current_n[0]=-120000.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[0],negative,wave_drift_n[0]=-1.0,wave_drift_n[0]=0.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[1],negative,wave_drift_n[1]=-1.0,wave_drift_n[1]=0.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[0],negative,wind_n[0]=-61.0,wind_n[0]=-6100.0,changed number,open
-digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[1],negative,wind_n[0]=-6130.424128883743,wind_n[0]=-6100.0,changed number,open
+digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,NaN,[0]=1.2,[0]=1.2,unchanged,fixed
+digitalmodel.lifting_lug.code_checks,lift_dynamic_factor,static_hook_load_t,negative,[0]=1.2,[0]=1.2,unchanged,fixed
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.apex_vertical_n,negative,towline.apex_vertical_n=-1.0,towline.apex_vertical_n=1.0,changed number,harmless - end vertical reactions are signed (positive upward) and enter by magnitude
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.horizontal_pull_n,negative,towline.horizontal_pull_n=-1.0,towline.horizontal_pull_n=1.0,changed number,fixed
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.length_m,negative,towline.length_m=-1.0,towline.length_m=1.0,changed number,fixed
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.sag_m,negative,towline.sag_m=-1.0,towline.sag_m=1.0,changed number,fixed
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.span_m,negative,towline.span_m=-1.0,towline.span_m=1.0,changed number,fixed
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.tug_vertical_n,negative,towline.tug_vertical_n=-1.0,towline.tug_vertical_n=1.0,changed number,harmless - end vertical reactions are signed (positive upward) and enter by magnitude
+digitalmodel.marine_operations.towing.config_optimizer,assess_configuration,towline.weight_n_m,negative,towline.weight_n_m=-1.0,towline.weight_n_m=1.0,changed number,fixed
+digitalmodel.marine_operations.towing.drift_force,drift_force,current.velocity_m_s[0],negative,current_n[0]=-30000.0,current_n[0]=-120000.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,current.velocity_m_s[1],negative,current_n[0]=-134164.07864998738,current_n[0]=-120000.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,tow_velocity_m_s[0],negative,current_n[0]=-30000.0,current_n[0]=-120000.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,tow_velocity_m_s[1],negative,current_n[0]=-134164.07864998738,current_n[0]=-120000.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[0],negative,wave_drift_n[0]=-1.0,wave_drift_n[0]=0.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[1],negative,wave_drift_n[1]=-1.0,wave_drift_n[1]=0.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[0],negative,wind_n[0]=-61.0,wind_n[0]=-6100.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
+digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[1],negative,wind_n[0]=-6130.424128883743,wind_n[0]=-6100.0,changed number,harmless - velocity and force components are signed in earth-fixed axes
 digitalmodel.marine_ops.arps,arps_cumulative,limit,NaN,0.6931471805599453,0.6931471805599453,unchanged,fixed
 digitalmodel.marine_ops.arps,arps_cumulative,qi,negative,-0.6931471805599453,0.6931471805599453,changed number,fixed
 digitalmodel.marine_ops.arps,arps_rate,qi,negative,-0.5,0.5,changed number,fixed
@@ -1732,12 +1732,12 @@ digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,NaN,kyy_pitch.va
 digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,negative,kyy_pitch.value=50.0,kyy_pitch.value=50.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
 digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,NaN,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
 digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,negative,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
-digitalmodel.materials.ffs_material_library,lookup_grade,temperature_degc,negative,temperature_degc=-20.0,temperature_degc=20.0,changed number,open
-digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,NaN,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,open
-digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,negative,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,open
-digitalmodel.materials.ffs_material_library,lower_bound_toughness,max_sigma_y_mpa,negative,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,open
-digitalmodel.mooring_analysis_workflow,linear_offset,force_xy_kn[0],negative,[0]=-3.1818181818181817,[0]=1.7272727272727273,changed number,open
-digitalmodel.mooring_analysis_workflow,linear_offset,force_xy_kn[1],negative,[0]=3.1818181818181817,[0]=1.7272727272727273,changed number,open
+digitalmodel.materials.ffs_material_library,lookup_grade,temperature_degc,negative,temperature_degc=-20.0,temperature_degc=20.0,changed number,harmless - degC temperature is signed
+digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,NaN,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,fixed
+digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,negative,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,fixed
+digitalmodel.materials.ffs_material_library,lower_bound_toughness,max_sigma_y_mpa,negative,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,fixed
+digitalmodel.mooring_analysis_workflow,linear_offset,force_xy_kn[0],negative,[0]=-3.1818181818181817,[0]=1.7272727272727273,changed number,harmless - horizontal force components are signed
+digitalmodel.mooring_analysis_workflow,linear_offset,force_xy_kn[1],negative,[0]=3.1818181818181817,[0]=1.7272727272727273,changed number,harmless - horizontal force components are signed
 digitalmodel.motion_forecast.conventions,heading_going_to_deg,heading_deg,negative,150.0,210.0,changed number,open
 digitalmodel.motion_forecast.reconstruct,time_derivative,t[0],negative,[0]=0.4285714285714286,[0]=1.0,changed number,open
 digitalmodel.motion_forecast.reconstruct,time_derivative,t[1],negative,[0]=-0.4285714285714286,[0]=1.0,changed number,open
@@ -2339,230 +2339,230 @@ digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[2],negative,[2]
 digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[3],negative,[3]=0.0,[3]=0.13364299933643,zero,harmless - coordinates are signed
 digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,rudder_angle_deg,negative,scalar_normal_force_N=-97417.40288622677,scalar_normal_force_N=97417.40288622677,changed number,harmless - rudder angle is signed
 digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,x_rudder_from_cg_m,negative,yaw_moment_Nm=-97417.40288622677,yaw_moment_Nm=-4383783.129880205,changed number,harmless - lever arm is a signed coordinate
-digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[0],negative,3.0,3.0,unchanged,open
-digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[1],negative,3.0,3.0,unchanged,open
-digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[2],negative,3.0,3.0,unchanged,open
-digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[3],negative,3.0,3.0,unchanged,open
-digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[4],negative,3.0,3.0,unchanged,open
-digitalmodel.nde.pulse_timing,pulse_peak_time,time_s[0],negative,3.0,3.0,unchanged,open
-digitalmodel.orcaflex.model_builder,build_mooring_line,azimuth,negative,azimuth_deg=-45.0,azimuth_deg=45.0,changed number,open
-digitalmodel.orcaflex.model_builder,build_mooring_line,water_depth,NaN,objects.line.EndBX=1414.213562373095,objects.line.EndBX=1620.1851746019652,changed number,open
-digitalmodel.orcaflex.model_builder,build_mooring_line,water_depth,negative,water_depth=-1000.0,water_depth=1000.0,changed number,open
-digitalmodel.orcaflex.model_builder,build_scr_model,hang_off_angle,negative,objects.line.EndBX=-211.59237685015793,objects.line.EndBX=211.5923768501581,changed number,open
-digitalmodel.orcaflex.mooring_design,calculate_pretension,horizontal_tension,negative,1.000000499999875,1.000000499999875,unchanged,open
-digitalmodel.orcaflex.mooring_design,calculate_pretension,submerged_weight_per_m,negative,1.000000499999875,1.000000499999875,unchanged,open
-digitalmodel.orcaflex.mooring_design,calculate_pretension,suspended_length,negative,1.000000499999875,1.000000499999875,unchanged,open
-digitalmodel.orcaflex.mooring_design,calculate_pretension,water_depth,NaN,1.000000499999875,1.000000499999875,unchanged,open
-digitalmodel.orcaflex.mooring_design,calculate_pretension,water_depth,negative,1.000000499999875,1.000000499999875,unchanged,open
-digitalmodel.orcaflex.mooring_design,estimate_line_length,scope_ratio,negative,-3000.0,3000.0,changed number,open
-digitalmodel.orcaflex.mooring_design,estimate_line_length,water_depth,negative,-3000.0,3000.0,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,coating_density,negative,952.1751906489606,952.1751906489606,unchanged,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,coating_thickness,negative,-1743.5685240295895,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,contents_density,negative,951.6938078427679,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,outer_diameter,negative,-2675.525636818465,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,seawater_density,negative,2373.217234529513,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,steel_density,negative,-2373.217234529513,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,calculate_weight_in_water,wall_thickness,negative,-2675.525636818465,952.1751906489606,changed number,open
-digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,horizontal_offset,negative,0.0,0.0,unchanged,open
-digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,water_depth,NaN,0.0,0.0,unchanged,open
-digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,water_depth,negative,0.0,0.0,unchanged,open
-digitalmodel.orcaflex.viv_screening,estimate_response_amplitude,decimals,NaN,0.0,0.0,unchanged,open
-digitalmodel.orcaflex.viv_screening,estimate_response_amplitude,decimals,negative,0.0,0.0,unchanged,open
-digitalmodel.orcaflex.viv_screening,round_positive,decimals,negative,1.0,1.0,unchanged,open
-digitalmodel.orcaflex.viv_screening,round_positive,value,negative,-1.0,1.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,displaced_volume_m3,negative,[3][3]=-201105000.0,[3][3]=201105000.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,g,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,gm_l,negative,[4][4]=-10055250000.0,[4][4]=10055250000.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,gm_t,negative,[3][3]=-201105000.0,[3][3]=201105000.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,rho,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,open
-digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,waterplane_area_m2,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,open
-digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[0],negative,[1][0]=180.0,[1][0]=0.0,changed number,open
-digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[1],negative,[1][1]=180.0,[1][1]=0.0,changed number,open
-digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[2],negative,[1][2]=180.0,[1][2]=0.0,changed number,open
-digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[3],negative,[1][3]=180.0,[1][3]=0.0,changed number,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,hs,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[0],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[3],NaN,[3]=0.0,[3]=4.36346747884913e-214,zero,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[3],negative,[3]=0.0,[3]=4.36346747884913e-214,zero,open
-digitalmodel.orcawave.wave_spectrum,issc_spectrum,tz,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,hs1,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,hs2,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[0],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[3],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[3],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,tp1,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.orcawave.wave_spectrum,ochi_hubble,tp2,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.power.datacenter.campus_cost,annual_energy_twh,it_mw,negative,-8.4096,8.4096,changed number,open
-digitalmodel.power.datacenter.campus_cost,annual_energy_twh,pue,negative,-8.4096,8.4096,changed number,open
-digitalmodel.power.datacenter.campus_economics,npv,flows[0],negative,0.5303300858899106,1.9445436482630054,changed number,open
-digitalmodel.power.datacenter.campus_economics,npv,flows[1],negative,0.5303300858899106,1.9445436482630054,changed number,open
-digitalmodel.power.datacenter.campus_economics,npv,flows[2],negative,0.8838834764831843,1.9445436482630054,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,frequency_hz,NaN,500.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,frequency_hz,negative,500.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.droop_percent,NaN,500.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.nominal_freq_hz,NaN,500.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.nominal_freq_hz,negative,500.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.rated_power_kw,NaN,0.0,0.0,unchanged,open
-digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.rated_power_kw,negative,0.0,0.0,unchanged,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.droop_percent,NaN,300.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.nominal_voltage_v,NaN,300.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.nominal_voltage_v,negative,300.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.rated_reactive_kvar,NaN,0.0,0.0,unchanged,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.rated_reactive_kvar,negative,0.0,0.0,unchanged,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,voltage_v,NaN,300.0,0.0,changed number,open
-digitalmodel.power.microgrid.droop_control,reactive_at_voltage,voltage_v,negative,300.0,0.0,changed number,open
-digitalmodel.process_piping.line_sizing,evaluate_line,flow.elevation_change_m,negative,nps=4.0,nps=4.0,unchanged,open
-digitalmodel.process_piping.line_sizing,size_line,flow.elevation_change_m,negative,nps=3.0,nps=3.0,unchanged,open
-digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,NaN,0.14,0.14,unchanged,open
-digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,negative,0.14,0.14,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,bhp_per_stage_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,open
+digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[0],negative,3.0,3.0,unchanged,harmless - pressure samples are signed and enter by magnitude
+digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[1],negative,3.0,3.0,unchanged,harmless - pressure samples are signed and enter by magnitude
+digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[2],negative,3.0,3.0,unchanged,harmless - pressure samples are signed and enter by magnitude
+digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[3],negative,3.0,3.0,unchanged,harmless - pressure samples are signed and enter by magnitude
+digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[4],negative,3.0,3.0,unchanged,harmless - pressure samples are signed and enter by magnitude
+digitalmodel.nde.pulse_timing,pulse_peak_time,time_s[0],negative,3.0,3.0,unchanged,harmless - timestamps are relative to the emission reference and may be negative
+digitalmodel.orcaflex.model_builder,build_mooring_line,azimuth,negative,azimuth_deg=-45.0,azimuth_deg=45.0,changed number,harmless - azimuth is a signed angle
+digitalmodel.orcaflex.model_builder,build_mooring_line,water_depth,NaN,objects.line.EndBX=1414.213562373095,objects.line.EndBX=1620.1851746019652,changed number,fixed
+digitalmodel.orcaflex.model_builder,build_mooring_line,water_depth,negative,water_depth=-1000.0,water_depth=1000.0,changed number,fixed
+digitalmodel.orcaflex.model_builder,build_scr_model,hang_off_angle,negative,objects.line.EndBX=-211.59237685015793,objects.line.EndBX=211.5923768501581,changed number,fixed - refused on main
+digitalmodel.orcaflex.mooring_design,calculate_pretension,horizontal_tension,negative,1.000000499999875,1.000000499999875,unchanged,fixed
+digitalmodel.orcaflex.mooring_design,calculate_pretension,submerged_weight_per_m,negative,1.000000499999875,1.000000499999875,unchanged,harmless - submerged weight is signed (negative is buoyant) and enters squared; NaN is refused
+digitalmodel.orcaflex.mooring_design,calculate_pretension,suspended_length,negative,1.000000499999875,1.000000499999875,unchanged,fixed
+digitalmodel.orcaflex.mooring_design,calculate_pretension,water_depth,NaN,1.000000499999875,1.000000499999875,unchanged,harmless - field not read by calculate_pretension
+digitalmodel.orcaflex.mooring_design,calculate_pretension,water_depth,negative,1.000000499999875,1.000000499999875,unchanged,harmless - field not read by calculate_pretension
+digitalmodel.orcaflex.mooring_design,estimate_line_length,scope_ratio,negative,-3000.0,3000.0,changed number,fixed
+digitalmodel.orcaflex.mooring_design,estimate_line_length,water_depth,negative,-3000.0,3000.0,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,coating_density,negative,952.1751906489606,952.1751906489606,unchanged,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,coating_thickness,negative,-1743.5685240295895,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,contents_density,negative,951.6938078427679,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,outer_diameter,negative,-2675.525636818465,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,seawater_density,negative,2373.217234529513,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,steel_density,negative,-2373.217234529513,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,calculate_weight_in_water,wall_thickness,negative,-2675.525636818465,952.1751906489606,changed number,fixed
+digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,horizontal_offset,negative,0.0,0.0,unchanged,fixed - refused on main
+digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,water_depth,NaN,0.0,0.0,unchanged,fixed - refused on main
+digitalmodel.orcaflex.riser_config,estimate_scr_hang_off_angle,water_depth,negative,0.0,0.0,unchanged,fixed - refused on main
+digitalmodel.orcaflex.viv_screening,estimate_response_amplitude,decimals,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.orcaflex.viv_screening,estimate_response_amplitude,decimals,negative,0.0,0.0,unchanged,fixed
+digitalmodel.orcaflex.viv_screening,round_positive,decimals,negative,1.0,1.0,unchanged,harmless - a negative decimals rounds to tens; round_positive keeps four significant figures instead of zero
+digitalmodel.orcaflex.viv_screening,round_positive,value,negative,-1.0,1.0,changed number,harmless - presentation rounding keeps the sign; only a positive value is kept from rounding to zero
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,displaced_volume_m3,negative,[3][3]=-201105000.0,[3][3]=201105000.0,changed number,fixed
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,g,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,fixed
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,gm_l,negative,[4][4]=-10055250000.0,[4][4]=10055250000.0,changed number,harmless - a negative GM is an unstable condition and gives a negative restoring term; NaN is refused
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,gm_t,negative,[3][3]=-201105000.0,[3][3]=201105000.0,changed number,harmless - a negative GM is an unstable condition and gives a negative restoring term; NaN is refused
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,rho,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,fixed
+digitalmodel.orcawave.hydro_coefficients,create_hydrostatic_restoring,waterplane_area_m2,negative,[2][2]=-30165750.0,[2][2]=30165750.0,changed number,fixed
+digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[0],negative,[1][0]=180.0,[1][0]=0.0,changed number,harmless - complex RAO components are signed; the sign enters the phase
+digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[1],negative,[1][1]=180.0,[1][1]=0.0,changed number,harmless - complex RAO components are signed; the sign enters the phase
+digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[2],negative,[1][2]=180.0,[1][2]=0.0,changed number,harmless - complex RAO components are signed; the sign enters the phase
+digitalmodel.orcawave.rao_processing,complex_to_amplitude_phase,z[3],negative,[1][3]=180.0,[1][3]=0.0,changed number,harmless - complex RAO components are signed; the sign enters the phase
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,hs,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[0],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[3],NaN,[3]=0.0,[3]=4.36346747884913e-214,zero,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,omega[3],negative,[3]=0.0,[3]=4.36346747884913e-214,zero,fixed
+digitalmodel.orcawave.wave_spectrum,issc_spectrum,tz,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,hs1,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,hs2,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[0],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[3],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,omega[3],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,tp1,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.orcawave.wave_spectrum,ochi_hubble,tp2,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.power.datacenter.campus_cost,annual_energy_twh,it_mw,negative,-8.4096,8.4096,changed number,fixed
+digitalmodel.power.datacenter.campus_cost,annual_energy_twh,pue,negative,-8.4096,8.4096,changed number,fixed
+digitalmodel.power.datacenter.campus_economics,npv,flows[0],negative,0.5303300858899106,1.9445436482630054,changed number,harmless - cash flows are signed
+digitalmodel.power.datacenter.campus_economics,npv,flows[1],negative,0.5303300858899106,1.9445436482630054,changed number,harmless - cash flows are signed
+digitalmodel.power.datacenter.campus_economics,npv,flows[2],negative,0.8838834764831843,1.9445436482630054,changed number,harmless - cash flows are signed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,frequency_hz,NaN,500.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,frequency_hz,negative,500.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.droop_percent,NaN,500.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.nominal_freq_hz,NaN,500.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.nominal_freq_hz,negative,500.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.rated_power_kw,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.power.microgrid.droop_control,power_at_frequency,governor.rated_power_kw,negative,0.0,0.0,unchanged,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.droop_percent,NaN,300.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.nominal_voltage_v,NaN,300.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.nominal_voltage_v,negative,300.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.rated_reactive_kvar,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,avr.rated_reactive_kvar,negative,0.0,0.0,unchanged,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,voltage_v,NaN,300.0,0.0,changed number,fixed
+digitalmodel.power.microgrid.droop_control,reactive_at_voltage,voltage_v,negative,300.0,0.0,changed number,fixed
+digitalmodel.process_piping.line_sizing,evaluate_line,flow.elevation_change_m,negative,nps=4.0,nps=4.0,unchanged,harmless - elevation change is signed
+digitalmodel.process_piping.line_sizing,size_line,flow.elevation_change_m,negative,nps=3.0,nps=3.0,unchanged,harmless - elevation change is signed
+digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,NaN,0.14,0.14,unchanged,harmless - field not read by ionic_strength
+digitalmodel.production_chemistry.scale_si,ionic_strength,brine.ph,negative,0.14,0.14,unchanged,harmless - field not read by ionic_strength
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,bhp_per_stage_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,fixed - refused on main
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,dynamic_fluid_level_m,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,negative,checks[2].allowable=-2000.0,checks[2].allowable=2000.0,changed number,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_stages,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per_day,NaN,flow_rate_m3_per_day=1200.0,flow_rate_m3_per_day=1200.0,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per_day,negative,flow_rate_m3_per_day=1200.0,flow_rate_m3_per_day=1200.0,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,open
-digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,negative,checks[1].allowable=-250.0,checks[1].allowable=250.0,changed number,open
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,fixed - refused on main
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_rate_m3_per_day,negative,checks[2].allowable=-2000.0,checks[2].allowable=2000.0,changed number,fixed - refused on main
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,max_stages,NaN,checks[1].passes=True,checks[1].passes=True,unchanged,fixed
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per_day,NaN,flow_rate_m3_per_day=1200.0,flow_rate_m3_per_day=1200.0,unchanged,fixed - refused on main
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,min_rate_m3_per_day,negative,flow_rate_m3_per_day=1200.0,flow_rate_m3_per_day=1200.0,unchanged,fixed - refused on main
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,NaN,checks[2].passes=True,checks[2].passes=True,unchanged,fixed - refused on main
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,motor_rating_hp,negative,checks[1].allowable=-250.0,checks[1].allowable=250.0,changed number,fixed - refused on main
 digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,wellhead_pressure_kpa,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,NaN,10.0,10.0,unchanged,open
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,negative,10.0,10.0,unchanged,open
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,decline_rate_per_yr,negative,10.0,10.0,unchanged,open
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,initial_rate,negative,0.0,10.0,zero,open
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,month,NaN,10.0,10.0,unchanged,open
-digitalmodel.production_engineering.marginal_well_economics,monthly_rate,month,negative,10.0,10.0,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,gor_scf_per_bbl,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,gor_scf_per_bbl,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[0],NaN,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[0],negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[1],NaN,[1]=1.433349261024212,[1]=1.4333651887150907,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[1],negative,[1]=1.433349261024212,[1]=1.4333651887150907,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[2],NaN,[2]=1.433349261024212,[2]=1.4333811164059695,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[2],negative,[2]=1.433349261024212,[2]=1.4333811164059695,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.depth_ft,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.depth_ft,negative,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.roughness_in,NaN,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.roughness_in,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.tubing_id_in,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.tubing_id_in,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,watercut,NaN,[0]=1.0,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,watercut,negative,[0]=1.070928028506834,[0]=1.433349261024212,changed number,open
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,whp_psi,negative,[0]=-0.566650738975788,[0]=1.433349261024212,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Splash[0],negative,data[0].y[0]=-1.0,data[0].y[0]=1.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Splash[1],negative,data[0].y[1]=-1.5,data[0].y[1]=1.5,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Splash[2],negative,data[0].y[2]=-2.0,data[0].y[2]=2.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Submerged[0],negative,data[1].y[0]=-12.0,data[1].y[0]=12.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Submerged[1],negative,data[1].y[1]=-13.0,data[1].y[1]=13.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,series.Submerged[2],negative,data[1].y[2]=-15.0,data[1].y[2]=15.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,x[0],negative,data[0].x[0]=-1.0,data[0].x[0]=0.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,x[1],negative,data[0].x[1]=-10.0,data[0].x[1]=10.0,changed number,open
-digitalmodel.reporting.figures,figure_from_columns,x[2],negative,data[0].x[2]=-20.0,data[0].x[2]=20.0,changed number,open
-digitalmodel.reservoir.volumetrics,incremental_recovery_stb,ooip,negative,-7999999.999999999,7999999.999999999,changed number,open
-digitalmodel.reservoir.volumetrics,incremental_recovery_stb,rf_from,negative,52000000.0,7999999.999999999,changed number,open
-digitalmodel.reservoir.volumetrics,incremental_recovery_stb,rf_to,negative,-52000000.0,7999999.999999999,changed number,open
-digitalmodel.reservoir.volumetrics,ooip_stb,inputs.area_acres,negative,-48487500.0,48487500.0,changed number,open
-digitalmodel.reservoir.volumetrics,ooip_stb,inputs.formation_volume_factor,negative,-48487500.0,48487500.0,changed number,open
-digitalmodel.reservoir.volumetrics,ooip_stb,inputs.net_pay_ft,negative,-48487500.0,48487500.0,changed number,open
-digitalmodel.reservoir.volumetrics,ooip_stb,inputs.oil_saturation,negative,-48487500.0,48487500.0,changed number,open
-digitalmodel.reservoir.volumetrics,ooip_stb,inputs.porosity,negative,-48487500.0,48487500.0,changed number,open
-digitalmodel.reservoir.volumetrics,recoverable_stb,ooip,negative,-25000000.0,25000000.0,changed number,open
-digitalmodel.reservoir.volumetrics,recoverable_stb,recovery_factor,negative,-25000000.0,25000000.0,changed number,open
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,NaN,10.0,10.0,unchanged,fixed
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,b_factor,negative,10.0,10.0,unchanged,fixed
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,decline_rate_per_yr,negative,10.0,10.0,unchanged,fixed
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,initial_rate,negative,0.0,10.0,zero,fixed
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,month,NaN,10.0,10.0,unchanged,fixed
+digitalmodel.production_engineering.marginal_well_economics,monthly_rate,month,negative,10.0,10.0,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.gor_scf_per_bbl,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.gor_scf_per_bbl,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.q_l_bopd,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.q_l_bopd,negative,1.4333174056424547,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.watercut,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,flow.watercut,negative,1.070928028506834,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.depth_ft,negative,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.roughness_in,NaN,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.roughness_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.tubing_id_in,NaN,1.0,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.tubing_id_in,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,whp_psi,negative,-0.566650738975788,1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,gor_scf_per_bbl,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,gor_scf_per_bbl,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[0],NaN,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[0],negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[1],NaN,[1]=1.433349261024212,[1]=1.4333651887150907,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[1],negative,[1]=1.433349261024212,[1]=1.4333651887150907,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[2],NaN,[2]=1.433349261024212,[2]=1.4333811164059695,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,rates_bopd[2],negative,[2]=1.433349261024212,[2]=1.4333811164059695,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.depth_ft,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.depth_ft,negative,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.roughness_in,NaN,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.roughness_in,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.tubing_id_in,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,tubing.tubing_id_in,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,watercut,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,watercut,negative,[0]=1.070928028506834,[0]=1.433349261024212,changed number,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,whp_psi,negative,[0]=-0.566650738975788,[0]=1.433349261024212,changed number,fixed
+digitalmodel.reporting.figures,figure_from_columns,series.Splash[0],negative,data[0].y[0]=-1.0,data[0].y[0]=1.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,series.Splash[1],negative,data[0].y[1]=-1.5,data[0].y[1]=1.5,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,series.Splash[2],negative,data[0].y[2]=-2.0,data[0].y[2]=2.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,series.Submerged[0],negative,data[1].y[0]=-12.0,data[1].y[0]=12.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,series.Submerged[1],negative,data[1].y[1]=-13.0,data[1].y[1]=13.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,series.Submerged[2],negative,data[1].y[2]=-15.0,data[1].y[2]=15.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,x[0],negative,data[0].x[0]=-1.0,data[0].x[0]=0.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,x[1],negative,data[0].x[1]=-10.0,data[0].x[1]=10.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reporting.figures,figure_from_columns,x[2],negative,data[0].x[2]=-20.0,data[0].x[2]=20.0,changed number,harmless - plotted x and y values are signed
+digitalmodel.reservoir.volumetrics,incremental_recovery_stb,ooip,negative,-7999999.999999999,7999999.999999999,changed number,fixed
+digitalmodel.reservoir.volumetrics,incremental_recovery_stb,rf_from,negative,52000000.0,7999999.999999999,changed number,fixed
+digitalmodel.reservoir.volumetrics,incremental_recovery_stb,rf_to,negative,-52000000.0,7999999.999999999,changed number,fixed
+digitalmodel.reservoir.volumetrics,ooip_stb,inputs.area_acres,negative,-48487500.0,48487500.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,ooip_stb,inputs.formation_volume_factor,negative,-48487500.0,48487500.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,ooip_stb,inputs.net_pay_ft,negative,-48487500.0,48487500.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,ooip_stb,inputs.oil_saturation,negative,-48487500.0,48487500.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,ooip_stb,inputs.porosity,negative,-48487500.0,48487500.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,recoverable_stb,ooip,negative,-25000000.0,25000000.0,changed number,fixed
+digitalmodel.reservoir.volumetrics,recoverable_stb,recovery_factor,negative,-25000000.0,25000000.0,changed number,fixed
 digitalmodel.residual.skill,is_significant,rmse_after,negative,True,False,pass from fail,fixed - PRO-58
-digitalmodel.residual.skill,rmse,a,negative,2.0,0.0,changed number,open
-digitalmodel.residual.skill,rmse,b,negative,2.0,0.0,changed number,open
-digitalmodel.residual.skill,skill_gain,rmse_after,negative,2.0,0.0,changed number,open
-digitalmodel.residual.skill,skill_gain,rmse_before,negative,-2.0,0.0,changed number,open
-digitalmodel.riser_fatigue.validation,finite_number,name,NaN,1.0,1.0,unchanged,open
-digitalmodel.riser_fatigue.validation,finite_number,name,negative,1.0,1.0,unchanged,open
-digitalmodel.riser_fatigue.validation,positive_damage,name,NaN,1.0,1.0,unchanged,open
-digitalmodel.riser_fatigue.validation,positive_damage,name,negative,1.0,1.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,arcs[0],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,arcs[1],negative,[1][0]=-10.0,[1][0]=10.0,changed number,open
-digitalmodel.riser_results.native,final_touchdown,arcs[2],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,arcs[3],negative,[0]=-30.0,[0]=30.0,changed number,open
-digitalmodel.riser_results.native,final_touchdown,arcs[4],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,clearance[0],negative,[1][0]=0.0,[1][0]=10.0,zero,open
-digitalmodel.riser_results.native,final_touchdown,clearance[1],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,clearance[2],negative,[0]=10.0,[0]=30.0,changed number,open
-digitalmodel.riser_results.native,final_touchdown,clearance[3],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.riser_results.native,final_touchdown,clearance[4],negative,[0]=30.0,[0]=30.0,unchanged,open
-digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[0],negative,[0][0]=-2.0,[0][0]=-1.0,changed number,open
-digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[1],negative,[0][0]=2.0,[0][0]=-1.0,changed number,open
-digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[2],negative,[0][2]=-6.0,[0][2]=2.0,changed number,open
-digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[3],negative,[0][3]=-8.0,[0][3]=4.0,changed number,open
+digitalmodel.residual.skill,rmse,a,negative,2.0,0.0,changed number,harmless - compared values are signed and enter as a squared difference
+digitalmodel.residual.skill,rmse,b,negative,2.0,0.0,changed number,harmless - compared values are signed and enter as a squared difference
+digitalmodel.residual.skill,skill_gain,rmse_after,negative,2.0,0.0,changed number,fixed
+digitalmodel.residual.skill,skill_gain,rmse_before,negative,-2.0,0.0,changed number,fixed
+digitalmodel.riser_fatigue.validation,finite_number,name,NaN,1.0,1.0,unchanged,"harmless - name is the error-message label, not a numeric input"
+digitalmodel.riser_fatigue.validation,finite_number,name,negative,1.0,1.0,unchanged,"harmless - name is the error-message label, not a numeric input"
+digitalmodel.riser_fatigue.validation,positive_damage,name,NaN,1.0,1.0,unchanged,"harmless - name is the error-message label, not a numeric input"
+digitalmodel.riser_fatigue.validation,positive_damage,name,negative,1.0,1.0,unchanged,"harmless - name is the error-message label, not a numeric input"
+digitalmodel.riser_results.native,final_touchdown,arcs[0],negative,[0]=30.0,[0]=30.0,unchanged,fixed
+digitalmodel.riser_results.native,final_touchdown,arcs[1],negative,[1][0]=-10.0,[1][0]=10.0,changed number,fixed
+digitalmodel.riser_results.native,final_touchdown,arcs[2],negative,[0]=30.0,[0]=30.0,unchanged,fixed
+digitalmodel.riser_results.native,final_touchdown,arcs[3],negative,[0]=-30.0,[0]=30.0,changed number,fixed
+digitalmodel.riser_results.native,final_touchdown,arcs[4],negative,[0]=30.0,[0]=30.0,unchanged,fixed
+digitalmodel.riser_results.native,final_touchdown,clearance[0],negative,[1][0]=0.0,[1][0]=10.0,zero,harmless - clearance is signed; a negative gap is seabed penetration and counts as contact
+digitalmodel.riser_results.native,final_touchdown,clearance[1],negative,[0]=30.0,[0]=30.0,unchanged,harmless - clearance is signed; a negative gap is seabed penetration and counts as contact
+digitalmodel.riser_results.native,final_touchdown,clearance[2],negative,[0]=10.0,[0]=30.0,changed number,harmless - clearance is signed; a negative gap is seabed penetration and counts as contact
+digitalmodel.riser_results.native,final_touchdown,clearance[3],negative,[0]=30.0,[0]=30.0,unchanged,harmless - clearance is signed; a negative gap is seabed penetration and counts as contact
+digitalmodel.riser_results.native,final_touchdown,clearance[4],negative,[0]=30.0,[0]=30.0,unchanged,harmless - clearance is signed; a negative gap is seabed penetration and counts as contact
+digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[0],negative,[0][0]=-2.0,[0][0]=-1.0,changed number,harmless - accelerations are signed
+digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[1],negative,[0][0]=2.0,[0][0]=-1.0,changed number,harmless - accelerations are signed
+digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[2],negative,[0][2]=-6.0,[0][2]=2.0,changed number,harmless - accelerations are signed
+digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[3],negative,[0][3]=-8.0,[0][3]=4.0,changed number,harmless - accelerations are signed
 digitalmodel.solvers.benchmark.cases,resolve_variants,cores,negative,[0]=-8.0,[0]=1.0,changed number,open
 digitalmodel.solvers.ghs._windows_job,checked,value,negative,-1.0,1.0,changed number,open
 digitalmodel.solvers.ghs.comparison,tolerance,expected,negative,0.005,0.005,unchanged,open
@@ -2950,9 +2950,9 @@ digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[0],neg
 digitalmodel.solvers.orcaflex.vessel_reference_point,vessel_origin,target[1],negative,[1]=-43.33073322836621,[1]=-3.3307332283662134,changed number,open
 digitalmodel.solvers.smoke.model_probe,plain,value,negative,-1.0,1.0,changed number,open
 digitalmodel.solvers.smoke.model_results,scalar,value,negative,-1.0,1.0,changed number,open
-digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.horizontal_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
-digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.lateral_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
-digitalmodel.specialized.rigging.axial_response,strain_from_extension,extension_m,negative,-0.01,0.01,changed number,open
+digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.horizontal_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,harmless - horizontal and lateral offsets are signed and enter as a length by hypot
+digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.lateral_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,harmless - horizontal and lateral offsets are signed and enter as a length by hypot
+digitalmodel.specialized.rigging.axial_response,strain_from_extension,extension_m,negative,-0.01,0.01,changed number,harmless - elongation is signed: negative is shortening
 digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,g,negative,-0.0,0.0,unchanged,open
 digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,rho,negative,-0.0,0.0,unchanged,open
 digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,design_pressure,negative,[2].internal_pressure=-25000000.0,[2].internal_pressure=25000000.0,changed number,open
@@ -3824,16 +3824,16 @@ digitalmodel.subsea.umbilicals.chemical_flow,mean_velocity,tube.length,NaN,0.109
 digitalmodel.subsea.umbilicals.chemical_flow,reynolds_number,tube.length,NaN,986.3057861483745,986.3057861483745,unchanged,open
 digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,fluid.viscosity,NaN,12507750.0,12507750.0,unchanged,open
 digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,vertical_drop,negative,-12507750.0,12507750.0,changed number,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,NaN,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,negative,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,height,NaN,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,height,negative,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,thickness,NaN,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,thickness,negative,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,width,NaN,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,fin_array_resistance,width,negative,0.4,0.4,unchanged,open
-digitalmodel.thermal.lumped_network,node_temperature,ambient,negative,-35.0,5.0,changed number,open
-digitalmodel.thermal.lumped_network,node_temperature,heat_load,negative,17.0,5.0,changed number,open
+digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,NaN,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,negative,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,height,NaN,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,height,negative,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,thickness,NaN,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,thickness,negative,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,width,NaN,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,fin_array_resistance,width,negative,0.4,0.4,unchanged,harmless - fin geometry not read when fin_count is 0 (fin_efficiency refuses it otherwise)
+digitalmodel.thermal.lumped_network,node_temperature,ambient,negative,-35.0,5.0,changed number,harmless - temperature is signed
+digitalmodel.thermal.lumped_network,node_temperature,heat_load,negative,17.0,5.0,changed number,harmless - heat load is signed (heat absorbed)
 digitalmodel.tug.bollard_pull,escort_force,bp_ahead_t,NaN,speed_kn=4.0,speed_kn=4.0,unchanged,open
 digitalmodel.tug.bollard_pull,escort_force,bp_ahead_t,negative,speed_kn=4.0,speed_kn=4.0,unchanged,open
 digitalmodel.tug.bollard_pull,escort_force,drag_coefficient,negative,braking_force_t=-11.949869137923837,braking_force_t=11.949869137923837,changed number,open
@@ -4043,89 +4043,89 @@ digitalmodel.tug.towline,speed_amplification_factor,cap,negative,-5.0,3.38559999
 digitalmodel.tug.towline,speed_amplification_factor,exponent,NaN,1.0,3.3855999999999993,changed number,open
 digitalmodel.tug.towline,speed_amplification_factor,exponent,negative,1.0,3.3855999999999993,changed number,open
 digitalmodel.tug.towline,speed_amplification_factor,reference_speed_kn,NaN,1.0,3.3855999999999993,changed number,open
-digitalmodel.verification,grid_convergence,f[1],negative,f[1]=-2.0,f[1]=2.0,changed number,open
-digitalmodel.verification,grid_convergence,f[2],negative,f[2]=-3.0,f[2]=3.0,changed number,open
-digitalmodel.verification,grid_convergence,fs,negative,gci_fine_pct=-125.00000000009102,gci_fine_pct=125.00000000009102,changed number,open
-digitalmodel.verification_uncertainty,least_squares_uncertainty,f[0],negative,f[0]=-1.0,f[0]=1.0,changed number,open
-digitalmodel.verification_uncertainty,least_squares_uncertainty,f[1],negative,f[1]=-1.0,f[1]=1.0,changed number,open
-digitalmodel.verification_uncertainty,least_squares_uncertainty,f[2],negative,f[2]=-1.0,f[2]=1.0,changed number,open
-digitalmodel.verification_uncertainty,least_squares_uncertainty,f[3],negative,f[3]=-2.0,f[3]=2.0,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[0],negative,mean=90.455,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[10],negative,mean=90.112,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[11],negative,mean=90.10299999999998,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[12],negative,mean=90.077,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[13],negative,mean=90.05,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[14],negative,mean=90.03399999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[15],negative,mean=90.025,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[16],negative,mean=89.988,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[17],negative,mean=89.961,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[18],negative,mean=89.909,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[19],negative,mean=89.87299999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[1],negative,mean=90.32699999999998,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[2],negative,mean=90.32,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[3],negative,mean=90.28399999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[4],negative,mean=90.24199999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[5],negative,mean=90.196,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[6],negative,mean=90.189,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[7],negative,mean=90.17099999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[8],negative,mean=90.15599999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[9],negative,mean=90.13799999999999,mean=100.145,changed number,open
-digitalmodel.verification_uncertainty,validation_statement,data,negative,error=202.9,error=2.9000000000000057,changed number,open
-digitalmodel.verification_uncertainty,validation_statement,result,negative,error=-202.9,error=2.9000000000000057,changed number,open
-digitalmodel.viv_screening.in_line_f105,build,damping_ratio,negative,k_s=-0.17765287921960846,k_s=0.17765287921960846,changed number,open
-digitalmodel.viv_screening.in_line_f105,build,mass_ratio,negative,k_s=-0.17765287921960846,k_s=0.17765287921960846,changed number,open
-digitalmodel.viv_screening.in_line_f105,reduction_factors,flow_angle_deg,negative,[0]=0.21266266715917892,[0]=0.22484308299250455,changed number,open
-digitalmodel.viv_screening.in_line_f105,reduction_factors,turbulence,negative,[0]=1.0,[0]=0.22484308299250455,changed number,open
-digitalmodel.viv_screening.in_line_f105,stability_parameter,damping_ratio,negative,-0.8882643960980422,0.8882643960980422,changed number,open
-digitalmodel.viv_screening.in_line_f105,stability_parameter,mass_ratio,negative,-0.8882643960980422,0.8882643960980422,changed number,open
-digitalmodel.wave_loads.codes,reference_bases,psi_high_kc,negative,[0].psi_high_kc=-1.0,[0].psi_high_kc=1.0,changed number,open
-digitalmodel.wave_loads.coefficients,dnv_cm,cds,NaN,2.0,2.0,unchanged,open
-digitalmodel.wave_loads.coefficients,dnv_cm,cds,negative,2.0,2.0,unchanged,open
-digitalmodel.wave_loads.coefficients,dnv_cm,kc,negative,2.0,2.0,unchanged,open
-digitalmodel.wave_loads.coefficients,dnv_wake_amplification,cds,negative,1.483076923076923,0.5969230769230768,changed number,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_limit,NaN,workability_pct=0.0,workability_pct=50.0,zero,open
+digitalmodel.verification,grid_convergence,f[1],negative,f[1]=-2.0,f[1]=2.0,changed number,harmless - solution values are signed
+digitalmodel.verification,grid_convergence,f[2],negative,f[2]=-3.0,f[2]=3.0,changed number,harmless - solution values are signed
+digitalmodel.verification,grid_convergence,fs,negative,gci_fine_pct=-125.00000000009102,gci_fine_pct=125.00000000009102,changed number,fixed
+digitalmodel.verification_uncertainty,least_squares_uncertainty,f[0],negative,f[0]=-1.0,f[0]=1.0,changed number,harmless - solution values are signed
+digitalmodel.verification_uncertainty,least_squares_uncertainty,f[1],negative,f[1]=-1.0,f[1]=1.0,changed number,harmless - solution values are signed
+digitalmodel.verification_uncertainty,least_squares_uncertainty,f[2],negative,f[2]=-1.0,f[2]=1.0,changed number,harmless - solution values are signed
+digitalmodel.verification_uncertainty,least_squares_uncertainty,f[3],negative,f[3]=-2.0,f[3]=2.0,changed number,harmless - solution values are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[0],negative,mean=90.455,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[10],negative,mean=90.112,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[11],negative,mean=90.10299999999998,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[12],negative,mean=90.077,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[13],negative,mean=90.05,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[14],negative,mean=90.03399999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[15],negative,mean=90.025,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[16],negative,mean=89.988,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[17],negative,mean=89.961,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[18],negative,mean=89.909,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[19],negative,mean=89.87299999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[1],negative,mean=90.32699999999998,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[2],negative,mean=90.32,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[3],negative,mean=90.28399999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[4],negative,mean=90.24199999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[5],negative,mean=90.196,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[6],negative,mean=90.189,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[7],negative,mean=90.17099999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[8],negative,mean=90.15599999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,repeat_run_uncertainty,results[9],negative,mean=90.13799999999999,mean=100.145,changed number,harmless - repeat-run results are signed
+digitalmodel.verification_uncertainty,validation_statement,data,negative,error=202.9,error=2.9000000000000057,changed number,harmless - result and data are signed and enter as a difference
+digitalmodel.verification_uncertainty,validation_statement,result,negative,error=-202.9,error=2.9000000000000057,changed number,harmless - result and data are signed and enter as a difference
+digitalmodel.viv_screening.in_line_f105,build,damping_ratio,negative,k_s=-0.17765287921960846,k_s=0.17765287921960846,changed number,fixed
+digitalmodel.viv_screening.in_line_f105,build,mass_ratio,negative,k_s=-0.17765287921960846,k_s=0.17765287921960846,changed number,fixed
+digitalmodel.viv_screening.in_line_f105,reduction_factors,flow_angle_deg,negative,[0]=0.21266266715917892,[0]=0.22484308299250455,changed number,fixed
+digitalmodel.viv_screening.in_line_f105,reduction_factors,turbulence,negative,[0]=1.0,[0]=0.22484308299250455,changed number,fixed
+digitalmodel.viv_screening.in_line_f105,stability_parameter,damping_ratio,negative,-0.8882643960980422,0.8882643960980422,changed number,fixed
+digitalmodel.viv_screening.in_line_f105,stability_parameter,mass_ratio,negative,-0.8882643960980422,0.8882643960980422,changed number,fixed
+digitalmodel.wave_loads.codes,reference_bases,psi_high_kc,negative,[0].psi_high_kc=-1.0,[0].psi_high_kc=1.0,changed number,fixed
+digitalmodel.wave_loads.coefficients,dnv_cm,cds,NaN,2.0,2.0,unchanged,fixed
+digitalmodel.wave_loads.coefficients,dnv_cm,cds,negative,2.0,2.0,unchanged,fixed
+digitalmodel.wave_loads.coefficients,dnv_cm,kc,negative,2.0,2.0,unchanged,fixed
+digitalmodel.wave_loads.coefficients,dnv_wake_amplification,cds,negative,1.483076923076923,0.5969230769230768,changed number,fixed
+digitalmodel.weather_window.workflow,assess_weather_window,hs_limit,NaN,workability_pct=0.0,workability_pct=50.0,zero,fixed - refused on main
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries,negative,pass with -99 m sample,,not classified,fixed
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],NaN,workability_pct=0.0,workability_pct=50.0,zero,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],NaN,workability_pct=0.0,workability_pct=50.0,zero,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],NaN,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],NaN,workability_pct=0.0,workability_pct=50.0,zero,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[0],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],NaN,workability_pct=0.0,workability_pct=50.0,zero,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[1],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],NaN,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
 digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],negative,screening_status=pass,screening_status=fail,pass from fail,fixed - on main before PRO-58: a negative height is a missing reading and breaks the spell
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],NaN,calm_hours_pct=50.0,calm_hours_pct=75.0,changed number,open
-digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,open
-digitalmodel.weather_window.workflow,assess_weather_window,required_duration_hours,NaN,workability_pct=0.0,workability_pct=50.0,zero,open
-digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,NaN,operation_fits_window=True,operation_fits_window=True,unchanged,open
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],NaN,calm_hours_pct=50.0,calm_hours_pct=75.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[3],negative,hs_limit_m=1.0,hs_limit_m=1.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,assess_weather_window,required_duration_hours,NaN,workability_pct=0.0,workability_pct=50.0,zero,fixed - refused on main
+digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,NaN,operation_fits_window=True,operation_fits_window=True,unchanged,fixed - refused on main
 digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,negative,screening_status=pass,screening_status=fail,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.weather_window.workflow,assess_weather_window,time_step_hours,NaN,num_viable_windows=0.0,num_viable_windows=1.0,zero,open
+digitalmodel.weather_window.workflow,assess_weather_window,time_step_hours,NaN,num_viable_windows=0.0,num_viable_windows=1.0,zero,fixed - refused on main
 digitalmodel.weather_window.workflow,calm_hours_pct,record_hours,negative,-600.0,600.0,changed number,fixed
-digitalmodel.weather_window.workflow,calm_hours_pct,windows[0],negative,400.0,600.0,changed number,open
-digitalmodel.weather_window.workflow,calm_hours_pct,windows[1],negative,200.0,600.0,changed number,open
-digitalmodel.weather_window.workflow,calm_hours_pct,windows[2],negative,0.0,600.0,zero,open
+digitalmodel.weather_window.workflow,calm_hours_pct,windows[0],negative,400.0,600.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,calm_hours_pct,windows[1],negative,200.0,600.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,calm_hours_pct,windows[2],negative,0.0,600.0,zero,fixed - refused on main
 digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries,negative,9 h with -99 m sample,,not classified,fixed
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],NaN,[0]=6.0,[0]=9.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],negative,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[1],NaN,[0]=3.0,[0]=9.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[1],negative,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[2],NaN,[0]=6.0,[0]=9.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[2],negative,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[3],NaN,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[3],negative,[0]=18.0,[0]=9.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[4],NaN,[1]=3.0,[1]=6.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[4],negative,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[5],NaN,[1]=3.0,[1]=6.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[5],negative,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[6],NaN,[0]=9.0,[0]=9.0,unchanged,open
-digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[6],negative,[1]=9.0,[1]=6.0,changed number,open
-digitalmodel.weather_window.workflow,window_lengths_hours,time_step_hours,negative,[0]=-9.0,[0]=9.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,record_hours,negative,[1]=-600.0,[1]=600.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,required_duration_hours,NaN,[0]=0.0,[0]=3.0,zero,open
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],NaN,[0]=6.0,[0]=9.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[0],negative,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[1],NaN,[0]=3.0,[0]=9.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[1],negative,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[2],NaN,[0]=6.0,[0]=9.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[2],negative,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[3],NaN,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[3],negative,[0]=18.0,[0]=9.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[4],NaN,[1]=3.0,[1]=6.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[4],negative,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[5],NaN,[1]=3.0,[1]=6.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[5],negative,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[6],NaN,[0]=9.0,[0]=9.0,unchanged,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,hs_timeseries[6],negative,[1]=9.0,[1]=6.0,changed number,harmless - a NaN or negative Hs is a missing reading that ends the window and stays in the record (#5369)
+digitalmodel.weather_window.workflow,window_lengths_hours,time_step_hours,negative,[0]=-9.0,[0]=9.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,record_hours,negative,[1]=-600.0,[1]=600.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,required_duration_hours,NaN,[0]=0.0,[0]=3.0,zero,fixed - refused on main
 digitalmodel.weather_window.workflow,window_workability,required_duration_hours,negative,[0]=3.0,[0]=3.0,unchanged,fixed
-digitalmodel.weather_window.workflow,window_workability,windows[0],NaN,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,windows[0],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,windows[1],NaN,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,windows[1],negative,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,windows[2],NaN,[0]=2.0,[0]=3.0,changed number,open
-digitalmodel.weather_window.workflow,window_workability,windows[2],negative,[0]=2.0,[0]=3.0,changed number,open
+digitalmodel.weather_window.workflow,window_workability,windows[0],NaN,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,windows[0],negative,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,windows[1],NaN,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,windows[1],negative,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,windows[2],NaN,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
+digitalmodel.weather_window.workflow,window_workability,windows[2],negative,[0]=2.0,[0]=3.0,changed number,fixed - refused on main
 digitalmodel.well.completion.pump_down.friction,power_law_reynolds,velocity,negative,1.0,1.0,unchanged,open
 digitalmodel.well.completion.pump_down.friction,reynolds_number,velocity,negative,1.0,1.0,unchanged,open
 digitalmodel.well.drilling.pore_pressure,bowers_pore_pressure,overburden_emw_ppg,negative,-25.319005443763263,10.680994556236739,changed number,open
@@ -4202,25 +4202,25 @@ digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,packer_flu
 digitalmodel.well.tubulars.tubing_design,packer_fluid_annulus_profile,surface_pressure_psi,negative,pressures_psi[0]=-500.0,pressures_psi[0]=500.0,changed number,open
 digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,gas_gradient_psi_ft,negative,pressures_psi[1]=2400.0,pressures_psi[1]=4000.0,changed number,open
 digitalmodel.well.tubulars.tubing_design,shut_in_tubing_profile,sitp_psi,negative,pressures_psi[0]=-3200.0,pressures_psi[0]=3200.0,changed number,open
-digitalmodel.wind.coefficients,en1991_effective_slenderness,length,negative,-25.0,17.5,changed number,open
-digitalmodel.wind.coefficients,en1991_effective_slenderness,width,negative,-17.5,17.5,changed number,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,depth,negative,value=1.0762408618916783,value=1.0456944991962003,changed number,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.alpha_bar,negative,value=0.9717101071980395,value=1.0456944991962003,changed number,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.c,negative,value=-5.570674564881071,value=1.0456944991962003,changed number,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.eps_bar,negative,value=1.081837825503868,value=1.0456944991962003,changed number,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.z_min_ft,NaN,value=1.0456944991962003,value=1.0456944991962003,unchanged,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.z_min_ft,negative,value=1.0456944991962003,value=1.0456944991962003,unchanged,open
-digitalmodel.wind.gust,asce7_flexible_gust_factor,width,negative,value=1.071026358497504,value=1.0456944991962003,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,cf,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,mass_per_length,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,mean_speed,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,natural_frequency,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,rho,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.gust,en1991_aerodynamic_decrement,width,negative,-0.5,0.5,changed number,open
-digitalmodel.wind.loads,dynamic_pressure,speed,negative,540.0,540.0,unchanged,open
-digitalmodel.wind.loads,wind_force,coefficient,negative,force=-1080.0,force=1080.0,changed number,open
-digitalmodel.wind.loads,wind_force,speed,negative,pressure=540.0,pressure=540.0,unchanged,open
-digitalmodel.wind.vortex,vortex_check,speed,negative,speed=-5.0,speed=5.0,changed number,open
+digitalmodel.wind.coefficients,en1991_effective_slenderness,length,negative,-25.0,17.5,changed number,fixed
+digitalmodel.wind.coefficients,en1991_effective_slenderness,width,negative,-17.5,17.5,changed number,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,depth,negative,value=1.0762408618916783,value=1.0456944991962003,changed number,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.alpha_bar,negative,value=0.9717101071980395,value=1.0456944991962003,changed number,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.c,negative,value=-5.570674564881071,value=1.0456944991962003,changed number,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.eps_bar,negative,value=1.081837825503868,value=1.0456944991962003,changed number,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.z_min_ft,NaN,value=1.0456944991962003,value=1.0456944991962003,unchanged,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,exposure.z_min_ft,negative,value=1.0456944991962003,value=1.0456944991962003,unchanged,fixed
+digitalmodel.wind.gust,asce7_flexible_gust_factor,width,negative,value=1.071026358497504,value=1.0456944991962003,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,cf,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,mass_per_length,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,mean_speed,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,natural_frequency,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,rho,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.gust,en1991_aerodynamic_decrement,width,negative,-0.5,0.5,changed number,fixed
+digitalmodel.wind.loads,dynamic_pressure,speed,negative,540.0,540.0,unchanged,harmless - wind speed enters squared
+digitalmodel.wind.loads,wind_force,coefficient,negative,force=-1080.0,force=1080.0,changed number,harmless - force coefficient is signed (suction or lift)
+digitalmodel.wind.loads,wind_force,speed,negative,pressure=540.0,pressure=540.0,unchanged,harmless - wind speed enters squared
+digitalmodel.wind.vortex,vortex_check,speed,negative,speed=-5.0,speed=5.0,changed number,fixed
 digitalmodel.wind_energy.atmosphere,air_density,temperature_c,negative,1.3673727849901942,1.2250122659906946,changed number,open
 digitalmodel.wind_energy.atmosphere,air_density_at_height,height_m,negative,1.0000960075525454,0.9999039994985978,changed number,open
 digitalmodel.wind_energy.atmosphere,air_density_at_height,rho_surface,negative,-0.9999039994985978,0.9999039994985978,changed number,open
@@ -4365,25 +4365,25 @@ digitalmodel.wind_energy.wake,grid_layout,spacing_y_m,negative,x[0]=-1680.0,x[0]
 digitalmodel.wind_energy.waves,design_wave,depth_m,NaN,[0]=7.44,[0]=7.44,unchanged,open
 digitalmodel.wind_energy.waves,design_wave,depth_m,negative,[0]=-78.0,[0]=7.44,changed number,open
 digitalmodel.wind_energy.waves,design_wave,hs_m,negative,[0]=-7.44,[0]=7.44,changed number,open
-digitalmodel.wind_propulsion.aero,apparent_wind,ship_speed_mps,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,open
-digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,open
-digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,negative,speed_mps=11.180339887498949,speed_mps=11.180339887498949,unchanged,open
-digitalmodel.wind_propulsion.aero,apparent_wind,tws_mps,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,open
-digitalmodel.wind_propulsion.aero,fold_angle,angle_deg,negative,1.0,1.0,unchanged,open
-digitalmodel.wind_propulsion.aero,force_from_coefficient,coefficient,negative,-0.18375,0.18375,changed number,open
-digitalmodel.wind_propulsion.aero,heel_angle_deg,g,negative,-5.852716538156235,5.852716538156235,changed number,open
-digitalmodel.wind_propulsion.aero,heel_angle_deg,heel_moment_nm,negative,-5.852716538156235,5.852716538156235,changed number,open
-digitalmodel.wind_propulsion.aero,wind_at_height,alpha,negative,8.572439828530728,11.665290395761165,changed number,open
-digitalmodel.wind_propulsion.aero,wind_at_height,v10_mps,negative,-11.665290395761165,11.665290395761165,changed number,open
-digitalmodel.wind_propulsion.aero,wind_at_height,z_cap_m,NaN,11.665290395761165,11.665290395761165,unchanged,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[0],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[1],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[2],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[0],negative,[0].aws_mps=-1.0,[0].aws_mps=1.0,changed number,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[1],negative,[3].aws_mps=-2.0,[3].aws_mps=2.0,changed number,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[2],negative,[6].aws_mps=-3.0,[6].aws_mps=3.0,changed number,open
-digitalmodel.wind_propulsion.performance,unit_coefficient_table,rho,negative,[0].q_pa=-0.6125,[0].q_pa=0.6125,changed number,open
+digitalmodel.wind_propulsion.aero,apparent_wind,ship_speed_mps,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,fixed
+digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,fixed
+digitalmodel.wind_propulsion.aero,apparent_wind,twa_deg,negative,speed_mps=11.180339887498949,speed_mps=11.180339887498949,unchanged,harmless - wind angles are signed and folded by port/starboard symmetry
+digitalmodel.wind_propulsion.aero,apparent_wind,tws_mps,NaN,angle_deg=0.0,angle_deg=63.43494882292201,zero,fixed
+digitalmodel.wind_propulsion.aero,fold_angle,angle_deg,negative,1.0,1.0,unchanged,harmless - wind angles are signed and folded by port/starboard symmetry
+digitalmodel.wind_propulsion.aero,force_from_coefficient,coefficient,negative,-0.18375,0.18375,changed number,harmless - force coefficient is signed: negative thrust is drag
+digitalmodel.wind_propulsion.aero,heel_angle_deg,g,negative,-5.852716538156235,5.852716538156235,changed number,fixed
+digitalmodel.wind_propulsion.aero,heel_angle_deg,heel_moment_nm,negative,-5.852716538156235,5.852716538156235,changed number,harmless - heel moment is signed by side; NaN is refused
+digitalmodel.wind_propulsion.aero,wind_at_height,alpha,negative,8.572439828530728,11.665290395761165,changed number,fixed
+digitalmodel.wind_propulsion.aero,wind_at_height,v10_mps,negative,-11.665290395761165,11.665290395761165,changed number,fixed
+digitalmodel.wind_propulsion.aero,wind_at_height,z_cap_m,NaN,11.665290395761165,11.665290395761165,unchanged,fixed
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[0],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,harmless - wind angles are signed and folded by port/starboard symmetry
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[1],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,harmless - wind angles are signed and folded by port/starboard symmetry
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,awa_deg[2],negative,[0].aws_mps=1.0,[0].aws_mps=1.0,unchanged,harmless - wind angles are signed and folded by port/starboard symmetry
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[0],negative,[0].aws_mps=-1.0,[0].aws_mps=1.0,changed number,fixed
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[1],negative,[3].aws_mps=-2.0,[3].aws_mps=2.0,changed number,fixed
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,aws_mps[2],negative,[6].aws_mps=-3.0,[6].aws_mps=3.0,changed number,fixed
+digitalmodel.wind_propulsion.performance,unit_coefficient_table,rho,negative,[0].q_pa=-0.6125,[0].q_pa=0.6125,changed number,fixed
 digitalmodel.workflows.installation_response_metrics,classify_case,metrics.peak.value,negative,status=pass,status=fail,pass from fail,harmless - caller-supplied maximum on a signed value; a negative peak is below the maximum
-digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[0],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
-digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[1],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
-digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[2],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,open
+digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[0],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,harmless - tension is signed: negative is compression
+digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[1],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,harmless - tension is signed: negative is compression
+digitalmodel.workflows.installation_response_metrics,tension_event_metrics,tension[2],negative,minimum_signed_tension=-1.0,minimum_signed_tension=0.0,changed number,harmless - tension is signed: negative is compression

@@ -37,6 +37,18 @@ def assess_configuration(
 ) -> TowConfiguration:
     """Resolve the apex load and report strength ratios, even for overloads."""
     positive(padeye_spacing_m=padeye_spacing_m, dynamic_factor=dynamic_factor)
+    positive(
+        **{
+            "towline.length_m": towline.length_m,
+            "towline.weight_n_m": towline.weight_n_m,
+            "towline.horizontal_pull_n": towline.horizontal_pull_n,
+        }
+    )
+    nonnegative(**{"towline.span_m": towline.span_m, "towline.sag_m": towline.sag_m})
+    # End reactions are signed (positive upward) and enter by magnitude.
+    for name in ("apex_vertical_n", "tug_vertical_n"):
+        if not math.isfinite(getattr(towline, name)):
+            raise ValueError(f"towline.{name} must be finite")
     if dynamic_factor < 1:
         raise ValueError("dynamic_factor must be at least one")
     if not 0 < apex_angle_deg < 180:

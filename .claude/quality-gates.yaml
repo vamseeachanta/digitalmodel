@@ -543,8 +543,10 @@ gates:
         "tests/simple_engine_test.py",
         "tests/test_engine.py",
         "tests/test_engine_isolated.py",
+        "tests/test_input_sweep_5364_rest_b.py",
+        "tests/test_input_sweep_5364_rest_c.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/__init__.py tests/additional_engine_tests.py tests/simple_engine_test.py tests/test_engine.py tests/test_engine_isolated.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/__init__.py tests/additional_engine_tests.py tests/test_input_sweep_5364_rest_b.py tests/test_input_sweep_5364_rest_c.py tests/simple_engine_test.py tests/test_engine.py tests/test_engine_isolated.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

@@ -97,6 +97,9 @@ def decimal(value):
 
 
 def lower_bound_mm(measured, uncertainty):
+    for name, value in (("measured", measured), ("uncertainty", uncertainty)):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and >= 0 mm, got {value}")
     return max(0., float(decimal(measured) - decimal(uncertainty)))
 
 

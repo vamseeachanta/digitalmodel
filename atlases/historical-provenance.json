@@ -8656,6 +8656,64 @@
         "atlases/viv_analysis/d349955c0af6/surrogate.json": "5dd515fb68be259c5908b4c0720bf33af7dea05754d7ceace8662585027fa44c",
         "atlases/viv_analysis/d349955c0af6/validation.json": "19eacb2d6b90f189b991637f6ac086d65db83ae3ef3cc4eddf0456930e75aaf1"
       }
+    },
+    {
+      "manifest": "atlases/esp_pump_hydraulics/0ce44290852c/manifest.yaml",
+      "workflow_id": "esp-pump-hydraulics",
+      "recorded_code_version": "0cdafd3d",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "0ce44290852c3d38e5b62c9eea69eddab626f340a4706d63b2911d99983d50d9",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "flow_rate_m3_per_day",
+              "scale": "linear",
+              "grid": [
+                700,
+                1000,
+                1300,
+                1600,
+                1900
+              ]
+            },
+            {
+              "name": "dynamic_fluid_level_m",
+              "scale": "linear",
+              "grid": [
+                1200,
+                1500,
+                1800,
+                2100,
+                2400
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/esp-pump-hydraulics/input.yml",
+        "response_sources": [
+          "src/digitalmodel/production_engineering/esp_pump_hydraulics.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "39bdd998df4ab8057ff13909c41e42757bb82cb25c9fc15d6dd8f32b7b8584ec",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/esp-pump-hydraulics/input.yml": "0bf1d31d8382b38abfd35dd6cd1e37c974e3db04ff71fcb04227ec1e280e086d",
+        "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "01eeb0aa31748374c9a5bd667968c8ec3070edede11f100d1fd31bd311a0d3fe"
+      },
+      "artifacts": {
+        "atlases/esp_pump_hydraulics/0ce44290852c/manifest.yaml": "aeba80627628fd86594473b18faf2f4739332729ce7ae89a837155942a3168b6",
+        "atlases/esp_pump_hydraulics/0ce44290852c/grid.parquet": "3579e3ea6b09f4b4c1eebec08bbe3b2c94e8aadeb0cf13e1309d2a52a2901f3c",
+        "atlases/esp_pump_hydraulics/0ce44290852c/surrogate.json": "9539107a2c41fd22f4325cff552b48e7fd3d4998c7a0a78a1087c0732c147e02",
+        "atlases/esp_pump_hydraulics/0ce44290852c/validation.json": "396bbeb1c66259722f244906be99458a905ce64530078347ab1c5b2ae1f400bf"
+      }
     }
   ]
 }
