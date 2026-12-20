@@ -41,6 +41,8 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.signal import savgol_filter
 
+from digitalmodel.marine_ops._checks import finite_all, non_negative, positive
+
 from .damping import estimate_damping_profile
 from ..solver_guards import deviation_metadata, validate_stroke
 
@@ -111,6 +113,8 @@ class RodString:
             raise ValueError("rod string must have at least one section")
         if np.any(self.diameters <= 0) or np.any(self.lengths <= 0):
             raise ValueError("rod diameters and lengths must all be positive")
+        if not (np.isfinite(self.diameters).all() and np.isfinite(self.lengths).all()):
+            raise ValueError("rod diameters and lengths must all be finite")
 
         if self.densities is None:
             self.densities = np.full(n, STEEL_DENSITY_KG_M3)
@@ -123,6 +127,12 @@ class RodString:
         self.coupling_diameters = np.asarray(
             self.coupling_diameters, dtype=np.float64
         )
+        for name in ("densities", "moduli", "coupling_diameters"):
+            values = getattr(self, name)
+            if values.shape != (n,):
+                raise ValueError(f"rod {name} must have one value per section ({n})")
+            if not (np.isfinite(values).all() and (values > 0).all()):
+                raise ValueError(f"rod {name} must all be finite and positive")
 
     @property
     def total_length(self) -> float:
@@ -363,6 +373,10 @@ def build_simulation(
         )
     if strokes_per_minute <= 0:
         raise ValueError(f"strokes_per_minute must be positive; got {strokes_per_minute}")
+    finite_all("position", position)
+    finite_all("load", load)
+    positive(fluid_density=fluid_density, gravity=gravity)
+    non_negative(friction_coefficient=friction_coefficient)
 
     sim = Simulation()
     # Up is the positive marching direction, so negate the conventional card.

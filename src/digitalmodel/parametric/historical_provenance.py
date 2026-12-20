@@ -359,6 +359,68 @@ def verify_artifacts(record: dict, root: Path, *, revision: str | None = None) -
         raise EvidenceError("Manifest provenance mismatch")
 
 
+ARTIFACT_NAMES = ("manifest.yaml", "grid.parquet", "surrogate.json", "validation.json")
+REGENERATION = "first-matching-artifact-publication"
+
+
+def inventory_gaps(root: Path = ROOT, index: dict | None = None) -> dict[str, list[str]]:
+    """Computed atlas manifests without an index entry, and entries without a manifest.
+
+    A computed manifest records both a code version and a content fingerprint.
+    #5377 rebuilt an atlas without its entry and turned main red (#5385).
+    """
+    root = Path(root)
+    if index is None:
+        index = json.loads((root / INDEX).read_text(encoding="utf-8"))
+    computed = set()
+    for path in sorted((root / "atlases").glob("*/*/manifest.yaml")):
+        provenance = yaml.safe_load(path.read_text(encoding="utf-8"))["provenance"]
+        if provenance.get("code_version") and provenance.get("content_fingerprint"):
+            computed.add(path.relative_to(root).as_posix())
+    listed = {row["manifest"] for row in index["atlases"]}
+    return {"missing": sorted(computed - listed), "unlisted": sorted(listed - computed)}
+
+
+def regeneration_record(workflow_id: str, manifest: str, root: Path = ROOT) -> dict:
+    """Index entry for an atlas just built from the working tree (#5385).
+
+    The entry binds the artifact and source digests; the publication commit is
+    found later as the first commit that holds those bytes. The source bytes
+    must reconstruct the manifest's fingerprint, or no entry is produced.
+    """
+    manifest = _relative(manifest)
+    read = archive_reader(root)
+    provenance = fast_yaml.safe_load(read(manifest))["provenance"]
+    if provenance.get("workflow_id") != workflow_id:
+        raise EvidenceError(f"Manifest workflow is not {workflow_id}: {manifest}")
+    folder = PurePosixPath(manifest).parent
+    record = {
+        "manifest": manifest,
+        "workflow_id": workflow_id,
+        "recorded_code_version": provenance["code_version"],
+        "source_publication": REGENERATION,
+        "algorithm": "legacy-raw-v1",
+        "content_fingerprint": provenance["content_fingerprint"],
+        "status": "VERIFIED",
+        **source_record(workflow_id, read),
+        "artifacts": {
+            str(folder / name): sha256(read(str(folder / name))) for name in ARTIFACT_NAMES
+        },
+    }
+    verify_artifacts(record, root)
+    verify_sources(record, read)
+    return record
+
+
+def write_record(record: dict, root: Path = ROOT) -> None:
+    """Add ``record`` to the index, replacing an entry for the same manifest."""
+    path = Path(root) / INDEX
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["atlases"] = [row for row in data["atlases"] if row["manifest"] != record["manifest"]]
+    data["atlases"].append(record)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
     read = archive_reader(root)
     drift = []

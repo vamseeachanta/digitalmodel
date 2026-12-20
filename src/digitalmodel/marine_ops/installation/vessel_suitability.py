@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+from digitalmodel.marine_ops._checks import positive
 from digitalmodel.marine_ops.vessel_db.confidence import (
     ConfidenceTier,
     capability_score,
@@ -51,6 +52,7 @@ class LiftRequirement:
     daf_basis: str = field(init=False, default="")
 
     def __post_init__(self) -> None:
+        positive(weight_te=self.weight_te, radius_m=self.radius_m)
         self.daf, self.daf_basis = lift_dynamic_factor(
             self.weight_te, self.daf, self.lift_location
         )

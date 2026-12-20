@@ -156,6 +156,8 @@ def swing_period_hand(pile: Pile, crane: Crane, draft_m: float, *, density_kg_m3
     length and ``L`` the pile length. The inertia is that of a uniform rod plus a full
     cylinder of water outside and the water inside.
     """
+    if not (math.isfinite(draft_m) and draft_m >= 0.0):
+        raise ValueError(f"draft_m must be finite and >= 0, got {draft_m}")
     length, below = pile.length_m, draft_m + crane.gripper_elevation_m
     above = length - below
     wire = crane.tip_elevation_m - (length - draft_m)

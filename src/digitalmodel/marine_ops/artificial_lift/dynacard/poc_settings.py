@@ -39,6 +39,7 @@ import math
 from typing import List, Optional
 
 import numpy as np
+from digitalmodel.marine_ops._checks import fraction, non_negative, positive
 from pydantic import BaseModel
 
 from .models import CardData
@@ -287,6 +288,8 @@ def automatic_idle_time(
 
     Returns dict(next_idle_min, target_cycle_min, over_pumped).
     """
+    positive(target_cycle_min=target_cycle_min)
+    non_negative(average_run_min=average_run_min, minimum_idle_min=minimum_idle_min)
     over_pumped = average_run_min < 0.5 * target_cycle_min
     cycle = target_cycle_min / 2.0 if over_pumped else target_cycle_min
     next_idle = max(minimum_idle_min, cycle - average_run_min)
@@ -309,6 +312,9 @@ def estimate_production_bpd(
     Standard beam-lift displacement formula; pump efficiency ~0.85 for a
     pump with moderate wear.
     """
+    positive(plunger_diameter_in=plunger_diameter_in)
+    non_negative(spm=spm, downhole_stroke_in=downhole_stroke_in)
+    fraction(pump_efficiency=pump_efficiency, runtime_fraction=runtime_fraction)
     return round(
         0.1166 * plunger_diameter_in ** 2 * spm * downhole_stroke_in
         * pump_efficiency * runtime_fraction, 1,
@@ -324,6 +330,7 @@ def separator_capacity_bpd(quiet_zone_area_sqin: float) -> float:
     area. Separator length adds no capacity - it only needs to hold 1.5-2x
     the pump volume so gas cannot short-circuit to the dip tube.
     """
+    non_negative(quiet_zone_area_sqin=quiet_zone_area_sqin)
     return round(quiet_zone_area_sqin * SEPARATOR_CAPACITY_BPD_PER_SQIN, 0)
 
 

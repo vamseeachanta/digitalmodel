@@ -1152,7 +1152,7 @@ Each row gives the map's method classification, relation to this module, agreeme
 | `compute_operability` [src/digitalmodel/installation/installation_pamphlet/calculations.py:L598-L603] | Scatter-based operability summary | independent | not checked | none established at pin |
 | `OperabilityInput.calculate_operability` [src/digitalmodel/orcaflex/weather_window.py:L143-L161] | Occurrence-weighted Hs/Tp operability; active wind/current limits are rejected | independent | not checked | none established at pin |
 | `analyse_persistence` [src/digitalmodel/orcaflex/weather_window.py:L206-L263] | Contiguous weather-window persistence | independent | not checked | none established at pin |
-| `assess_weather_window` [src/digitalmodel/weather_window/workflow.py:L48-L99] | Weather-window workflow wrapper | independent | not checked | none established at pin |
+| `assess_weather_window` [src/digitalmodel/weather_window/workflow.py:L48-L117] | Weather-window workflow wrapper | independent | not checked | none established at pin |
 | `seastate_operability` [src/digitalmodel/subsea/rov/seastate_limits.py:L88-L133] | Single-sea-state Hs check; alpha restricted to (0, 1], unlike installation criteria | independent | no | none established at pin |
 | `scatter_operability` [src/digitalmodel/subsea/rov/seastate_limits.py:L158-L222] | Scatter occurrence operability | independent | not checked | none established at pin |
 | `rao_based_operability` [src/digitalmodel/subsea/rov/seastate_limits.py:L251-L318] | RAO-constrained operability | independent | not checked | none established at pin |
@@ -1201,7 +1201,7 @@ The following 40 reviewed methods have no implementation entry in any map family
 | `src/digitalmodel/installation/installation_pamphlet/calculations.py::compute_operability` | [src/digitalmodel/installation/installation_pamphlet/calculations.py:L598-L603] |
 | `src/digitalmodel/orcaflex/weather_window.py::OperabilityInput.calculate_operability` | [src/digitalmodel/orcaflex/weather_window.py:L143-L161] |
 | `src/digitalmodel/orcaflex/weather_window.py::analyse_persistence` | [src/digitalmodel/orcaflex/weather_window.py:L206-L263] |
-| `src/digitalmodel/weather_window/workflow.py::assess_weather_window` | [src/digitalmodel/weather_window/workflow.py:L48-L99] |
+| `src/digitalmodel/weather_window/workflow.py::assess_weather_window` | [src/digitalmodel/weather_window/workflow.py:L48-L117] |
 | `src/digitalmodel/subsea/rov/seastate_limits.py::seastate_operability` | [src/digitalmodel/subsea/rov/seastate_limits.py:L88-L133] |
 | `src/digitalmodel/subsea/rov/seastate_limits.py::scatter_operability` | [src/digitalmodel/subsea/rov/seastate_limits.py:L158-L222] |
 | `src/digitalmodel/subsea/rov/seastate_limits.py::rao_based_operability` | [src/digitalmodel/subsea/rov/seastate_limits.py:L251-L318] |
