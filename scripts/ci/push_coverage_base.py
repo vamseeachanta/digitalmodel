@@ -23,7 +23,7 @@ import subprocess
 import sys
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 
 FINISHED = {"success", "failure", "timed_out"}
 
@@ -50,17 +50,32 @@ def git_is_ancestor(ancestor: str, head: str) -> bool:
     return result.returncode == 0
 
 
-def main_push_runs(repo: str, workflow: str, branch: str) -> list[dict]:
+MAX_PAGES = 10  # 1,000 completed runs; beyond that the push's own range is used
+
+
+def main_push_runs(repo: str, workflow: str, branch: str,
+                   fetch: Callable[[str], dict] | None = None) -> Iterator[dict]:
+    """Completed main-push runs, newest first, page by page as they are consumed.
+
+    A long series of cancelled runs can fill a page; the next page is read until a
+    finished run is found or ``MAX_PAGES`` pages are read (review of #5487)."""
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
-    query = urllib.parse.urlencode({"branch": branch, "event": "push", "status": "completed",
-                                    "per_page": 30})
-    request = urllib.request.Request(
-        f"{api}/repos/{repo}/actions/workflows/{workflow}/runs?{query}",
-        headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                 "Accept": "application/vnd.github+json"},
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)["workflow_runs"]
+
+    def get(url: str) -> dict:
+        request = urllib.request.Request(url, headers={
+            "Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)
+
+    fetch = fetch or get
+    for page in range(1, MAX_PAGES + 1):
+        query = urllib.parse.urlencode({"branch": branch, "event": "push", "status": "completed",
+                                        "per_page": 100, "page": page})
+        runs = fetch(f"{api}/repos/{repo}/actions/workflows/{workflow}/runs?{query}")["workflow_runs"]
+        yield from runs
+        if len(runs) < 100:
+            return
+    raise RuntimeError(f"no finished run in the newest {MAX_PAGES} pages")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,12 +87,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--head", required=True)
     args = parser.parse_args(argv)
     try:
-        runs = main_push_runs(args.repo, args.workflow, args.branch)
+        chosen = choose_base(main_push_runs(args.repo, args.workflow, args.branch),
+                             args.before, args.head, git_is_ancestor)
     except Exception as error:  # noqa: BLE001 - any failure keeps the push's own range
         print(f"no run list ({type(error).__name__}); using the push's before commit",
               file=sys.stderr)
-        runs = []
-    print(choose_base(runs, args.before, args.head, git_is_ancestor))
+        chosen = args.before
+    print(chosen)
     return 0
 
 

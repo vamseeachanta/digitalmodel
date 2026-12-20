@@ -512,6 +512,7 @@ def command_select(args: argparse.Namespace) -> int:
     owners = load_owners(text)
     result = select(changed, owners, domains, pr=args.pr)
     named: dict[str, list[str]] = {}
+    nodes: list[str] = []
     if args.pr:
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
         always = [*read_list(args.smoke), *read_list(args.contracts)]
@@ -541,7 +542,9 @@ def command_select(args: argparse.Namespace) -> int:
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
     # A data file no code names can still be pinned by a manifest a test reads.
-    skip = bool(args.pr and not named and skip_tests(changed))
+    # A workflow or pinned-record node also keeps the selection: a data file a record pins
+    # (the riser register's vessel tables) is named by no test, yet its check must run (#5487).
+    skip = bool(args.pr and not named and not nodes and skip_tests(changed))
     if skip:
         # The repository-wide contracts still run: they read the whole tree (#4793).
         contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}

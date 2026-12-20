@@ -47,3 +47,29 @@ def test_the_domain_workflow_uses_the_base_on_push():
     assert "scripts/ci/push_coverage_base.py" in covered["run"]
     assert detect["env"]["PUSH_BEFORE_SHA"] == "${{ steps.covered.outputs.base || github.event.before }}"
     assert workflow["permissions"]["actions"] == "read"
+
+
+def test_pages_are_read_until_a_finished_run():
+    # A full page of cancelled runs, then the finished one on page 2 (review of #5487).
+    pages = {1: [run(f"C{i}", "cancelled") for i in range(100)], 2: [run("A", "success")]}
+    asked = []
+
+    def fetch(url):
+        page = int(url.rsplit("page=", 1)[1])
+        asked.append(page)
+        return {"workflow_runs": pages.get(page, [])}
+
+    runs = base.main_push_runs("o/r", "w.yml", "main", fetch=fetch)
+    assert base.choose_base(runs, "C0", "HEAD", always) == "A"
+    assert asked == [1, 2]
+
+
+def test_a_finished_run_on_page_one_reads_no_more_pages():
+    asked = []
+
+    def fetch(url):
+        asked.append(url)
+        return {"workflow_runs": [run("A", "success")] + [run("Z", "success")] * 99}
+
+    assert base.choose_base(base.main_push_runs("o/r", "w.yml", "main", fetch=fetch), "B", "C", always) == "A"
+    assert len(asked) == 1
