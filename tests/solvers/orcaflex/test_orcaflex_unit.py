@@ -126,6 +126,22 @@ class TestImportStructure:
         if orcaflex.CORE_AVAILABLE:
             assert orcaflex.ModelInterface is not None
 
+    @pytest.mark.parametrize('name', ['BaseAnalysisEngine', 'AnalysisConfiguration',
+                                      'OrcaFlexPostProcessor'])
+    def test_removed_export_names_its_removal(self, name):
+        """#4964: a removed export raises ImportError naming the issue, not None."""
+        import digitalmodel.solvers.orcaflex as orcaflex
+
+        with pytest.raises(ImportError, match=f"{name} was removed in #4964"):
+            getattr(orcaflex, name)
+
+    @pytest.mark.parametrize('name', ['ComponentRegistry', 'register_component',
+                                      'get_component'])
+    def test_removed_core_registry_names_its_removal(self, name):
+        """#4964: the core registry exports went with core/registry.py."""
+        with pytest.raises(ImportError, match="core/registry.py in #4964"):
+            exec(f"from digitalmodel.solvers.orcaflex.core import {name}", {})
+
     def test_cli_commands_dictionary(self):
         """Test CLI commands dictionary structure"""
         assert isinstance(CLI_COMMANDS, dict)

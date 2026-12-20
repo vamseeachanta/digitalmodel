@@ -113,38 +113,6 @@ def test_basic_functionality():
     return True
 
 
-def test_orcaflex_integration():
-    """Test OrcaFlex integration"""
-    print("\n" + "="*60)
-    print("OrcaFlex Integration Test")
-    print("="*60)
-    
-    try:
-        from digitalmodel.solvers.orcaflex.time_trace_processor import (
-            OrcaFlexTimeTraceProcessor, TimeTraceConfig, create_default_config
-        )
-        
-        print("   [OK] OrcaFlexTimeTraceProcessor imported")
-        print("   [OK] TimeTraceConfig available")
-        print("   [OK] create_default_config available")
-        
-        # Test configuration creation
-        config = create_default_config(
-            file_path=Path("test.sim"),
-            objects=["Line1"],
-            variables=["Tension"]
-        )
-        
-        print(f"   [OK] Configuration created with {len(config.__dict__)} settings")
-        print("   [OK] OrcaFlex integration ready")
-        
-        return True
-        
-    except Exception as e:
-        print(f"   [FAIL] Error: {e}")
-        return False
-
-
 def main():
     """Run all tests"""
     print("\n" + "#"*60)
@@ -155,9 +123,6 @@ def main():
     
     # Basic functionality tests
     results.append(("Basic Functionality", test_basic_functionality()))
-    
-    # OrcaFlex integration test
-    results.append(("OrcaFlex Integration", test_orcaflex_integration()))
     
     # Summary
     print("\n" + "#"*60)

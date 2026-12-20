@@ -208,7 +208,6 @@ def test_sequential_run_without_failures_returns(monkeypatch):
 @pytest.mark.parametrize(
     "module",
     [
-        "digitalmodel.solvers.orcaflex.time_trace_processor",
         "digitalmodel.solvers.orcaflex.orcaflex_analysis_components",
     ],
 )

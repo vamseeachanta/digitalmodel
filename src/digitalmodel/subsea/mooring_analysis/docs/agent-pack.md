@@ -518,8 +518,6 @@ The following location ledger includes every mapped entry for the three families
 | `OrcaFlexBatchConverter._real_convert`; mapped wrapper | [src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py:L163-L191] |
 | `OrcaFlexBatchConverter._mock_convert`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py:L193-L231] |
 | `YamlConverter.convert_batch`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/converter.py:L36-L65] |
-| `DownloadedExamplesIntegrator._infer_components`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L108-L168] |
-| `DownloadedExamplesIntegrator._extract_common_configs`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L356-L385] |
 | `KnowledgeIntegrator._extract_patterns`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L83-L102] |
 | `KnowledgeIntegrator.build_searchable_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L223-L261] |
 | `detect_format`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] |

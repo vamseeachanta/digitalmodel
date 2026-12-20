@@ -14,9 +14,6 @@ pytest.importorskip("bs4")
 
 from digitalmodel.solvers.orcaflex import template_generator
 from digitalmodel.solvers.orcaflex.examples_integration import manifest as manifests
-from digitalmodel.solvers.orcaflex.examples_integration.complete_downloader import (
-    CompleteOrcaflexDownloader,
-)
 from digitalmodel.solvers.orcaflex.examples_integration.downloader import (
     OrcaflexExampleDownloader,
 )
@@ -47,21 +44,19 @@ def _zip(tmp_path, code):
     return path
 
 
-def test_three_downloaders_write_one_layout(tmp_path):
+def test_downloaders_write_one_layout(tmp_path):
     response = SimpleNamespace(content=b"direct")
     direct = OrcaflexExampleDownloader(base_dir=tmp_path)
     direct._download_with_retry = lambda url: response
     assert direct.download_example(
         {"name": "x", "url": "https://example.com/x.dat", "category": "B02", "file_type": "dat"})
     EnhancedOrcaflexDownloader(base_dir=tmp_path).extract_zip_file(_zip(tmp_path, "A01"), ZIP_INFO)
-    CompleteOrcaflexDownloader(base_dir=tmp_path).extract_zip_file(
-        _zip(tmp_path, "C03"), {**ZIP_INFO, "category_code": "C03", "filename": "C03.zip"})
 
     examples = OrcaflexExampleDownloader(base_dir=tmp_path).manifest["examples"]
-    assert sorted(examples) == ["A01/model.dat", "B02/x.dat", "C03/model.dat"]
+    assert sorted(examples) == ["A01/model.dat", "B02/x.dat"]
     assert {tuple(entry) for entry in examples.values()} == {manifests.EXAMPLE_FIELDS}
     assert examples["A01/model.dat"]["checksum"] == hashlib.md5(b"content of A01").hexdigest()
-    assert examples["C03/model.dat"]["size"] == len("content of C03")
+    assert examples["A01/model.dat"]["size"] == len("content of A01")
     assert len(list(tmp_path.rglob("*manifest.json"))) == 1
 
 

@@ -1443,8 +1443,6 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `OrcaFlexBatchConverter._real_convert` [src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py:L163-L191] | Mapped: Builds OrcaFlex model text or model sections | wrapper | not checked | none |
 | `OrcaFlexBatchConverter._mock_convert` [src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py:L193-L231] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `YamlConverter.convert_batch` [src/digitalmodel/solvers/orcaflex/examples_integration/converter.py:L36-L65] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `DownloadedExamplesIntegrator._infer_components` [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L108-L168] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `DownloadedExamplesIntegrator._extract_common_configs` [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L356-L385] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `KnowledgeIntegrator._extract_patterns` [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L83-L102] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `KnowledgeIntegrator.build_searchable_index` [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L223-L261] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `detect_format` [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -2322,12 +2320,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `TimeSeriesComponents.count_cycles` [src/digitalmodel/signal_processing/time_series/time_series_components.py:L644-L657] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `OPPTimeSeries.get_histogram_object_from_orcaflex_run` [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L441-L471] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
 | `OPPTimeSeries.get_detailed_histogram_df_columns` [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L473-L494] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage; AST-equivalent definition after docstring removal | copy | not checked | this pack |
-| `OPPTimeSeriesV2.process_histograms` [src/digitalmodel/solvers/orcaflex/opp_time_series_v2.py:L241-L282] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
 | `OrcaFlexAnalysis.get_histogram_object_from_orcaflex_run` [src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py:L470-L492] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
 | `OrcaFlexAnalysis.get_detailed_histogram_df_columns` [src/digitalmodel/solvers/orcaflex/orcaflex_analysis_components.py:L755-L767] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage; AST-equivalent definition after docstring removal | copy | not checked | this pack |
-| `OrcaFlexTimeTraceProcessor._perform_fatigue_analysis` [src/digitalmodel/solvers/orcaflex/time_trace_processor.py:L248-L338] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
-| `OrcaFlexTimeTraceProcessor._parallel_fatigue_analysis` [src/digitalmodel/solvers/orcaflex/time_trace_processor.py:L420-L448] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
-| `OrcaFlexTimeTraceProcessor._analyze_single_trace` [src/digitalmodel/solvers/orcaflex/time_trace_processor.py:L451-L496] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | this pack |
 | `router` [src/digitalmodel/spectral_fatigue/workflow.py:L37-L76] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
 | `_sn_curve` [src/digitalmodel/spectral_fatigue/workflow.py:L139-L143] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | independent | not checked | none |
 | `quick_fatigue_analysis` [src/digitalmodel/structural/fatigue/__init__.py:L226-L305] | Mapped: Evaluates stress-life curves, cycle counts or cumulative damage | caller | not checked | none |
@@ -2606,7 +2600,6 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `OrcaFlexModelRunner.run_single_model` [src/digitalmodel/solvers/orcaflex/run_to_sim.py:L67-L143] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `run_models` [src/digitalmodel/solvers/orcaflex/run_to_sim.py:L271-L341] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `save_orcaflex_views` [src/digitalmodel/solvers/orcaflex/schematic_capture.py:L79-L148] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
-| `OrcaFlexTimeTraceProcessor._load_from_orcaflex` [src/digitalmodel/solvers/orcaflex/time_trace_processor.py:L128-L171] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | this pack |
 | `BatchProcessor._default_processor` [src/digitalmodel/solvers/orcaflex/universal/batch_processor.py:L258-L314] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `UniversalOrcaFlexRunner._process_single_model` [src/digitalmodel/solvers/orcaflex/universal/universal_runner.py:L371-L460] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
 | `OrcaWaveOrchestrator._convert_to_orcaflex` [src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py:L433-L469] | Mapped: Runs or coordinates external solver work and its results | independent | not checked | none |
@@ -2932,7 +2925,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `opp_range_graph.py`. [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L1-L1]
 - `opp_summary.py`. [src/digitalmodel/solvers/orcaflex/opp_summary.py:L2-L2]
 - `opp_time_series.py`. [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L2-L2]
-- `opp_time_series_v2.py`. [src/digitalmodel/solvers/orcaflex/opp_time_series_v2.py:L1-L6]
 - `opp_visualization.py`. [src/digitalmodel/solvers/orcaflex/opp_visualization.py:L1-L1]
 - `orcaflex.py`. [src/digitalmodel/solvers/orcaflex/orcaflex.py:L1-L1]
 - `orcaflex_analysis.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_analysis.py:L2-L2]
@@ -2967,7 +2959,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `spec_author.py`. [src/digitalmodel/solvers/orcaflex/spec_author.py:L1-L6]
 - `spec_upgrader.py`. [src/digitalmodel/solvers/orcaflex/spec_upgrader.py:L1-L6]
 - `template_generator.py`. [src/digitalmodel/solvers/orcaflex/template_generator.py:L1-L6]
-- `time_trace_processor.py`. [src/digitalmodel/solvers/orcaflex/time_trace_processor.py:L1-L6]
 - `umbilical_analysis_components.py`. [src/digitalmodel/solvers/orcaflex/umbilical_analysis_components.py:L2-L2]
 - `umbilical_installation_IV_to_host.py`. [src/digitalmodel/solvers/orcaflex/umbilical_installation_IV_to_host.py:L1-L1]
 - `umbilical_installation_lower_2nd_end.py`. [src/digitalmodel/solvers/orcaflex/umbilical_installation_lower_2nd_end.py:L1-L1]

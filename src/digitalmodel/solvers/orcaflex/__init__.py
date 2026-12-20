@@ -44,6 +44,7 @@ def __getattr__(name: str) -> Any:
         The requested export, or its historical unavailable fallback.
 
     Raises:
+        ImportError: The name is a former export removed in #4964.
         AttributeError: The name is not a public optional component.
     """
     for module_name, flag, exports in _EXPORT_GROUPS:
@@ -58,7 +59,27 @@ def __getattr__(name: str) -> Any:
             values[flag] = False
         globals().update(values)
         return values[name]
+    if name in _REMOVED_4964:
+        raise ImportError(
+            f"digitalmodel.solvers.orcaflex.{name} was removed in #4964: "
+            f"{_REMOVED_4964[name]}"
+        )
     raise AttributeError(f"Unknown optional component: {name}")
+
+
+# Former exports removed in #4964. They always resolved to None, because no
+# module defined them; importing one now says so instead of returning None.
+_REMOVED_4964 = {
+    "BaseAnalysisEngine": (
+        "the core package never defined it, and core/analysis_engine.py is "
+        "gone. No replacement is provided."),
+    "AnalysisConfiguration": (
+        "the core package never defined it, and core/analysis_engine.py is "
+        "gone. No replacement is provided."),
+    "OrcaFlexPostProcessor": (
+        "opp.py never defined it; the post-processor class is "
+        "opp.OrcaFlexPostProcess."),
+}
 
 __all__ = [
     # Version

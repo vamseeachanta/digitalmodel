@@ -185,7 +185,6 @@ _read_by_code:
 - fab_tol_pct
 - farm
 - fatg_spectral_fatigue
-- fatigue_analysis
 - fatigue_data
 - features
 - ffs
@@ -222,7 +221,6 @@ _read_by_code:
 - headings_source
 - hipps_setpoint_MPa
 - histogram
-- histogram_settings
 - hole_diameter_mm
 - hull_girder_screening
 - hull_wastage_screen
@@ -268,12 +266,10 @@ _read_by_code:
 - masterlink
 - material
 - mbr_limit_m
-- mean_stress_correction
 - mes
 - modal_plots
 - modal_sets
 - mode_shape_plots
-- model_dict
 - model_file
 - modes
 - mooring
@@ -331,7 +327,6 @@ _read_by_code:
 - pore_pressure
 - pre_conditions
 - preprocess
-- preprocessing
 - pressure_loss
 - primary_key
 - production
@@ -371,7 +366,6 @@ _read_by_code:
 - save_data
 - save_output_data_to_local_computer
 - scale
-- scf
 - schema
 - scour
 - screening_reason
@@ -388,14 +382,11 @@ _read_by_code:
 - slick_top_m
 - slope_stability
 - sloshing
-- sn_class
 - sn_curve
-- sn_standard
 - software
 - solver_method
 - sources
 - span_rectification
-- spectral_analysis
 - spectral_fatigue
 - stack_up
 - stackups
@@ -404,7 +395,6 @@ _read_by_code:
 - start_row
 - stocks
 - stress_strain
-- stress_unit
 - string
 - structural_model
 - structure

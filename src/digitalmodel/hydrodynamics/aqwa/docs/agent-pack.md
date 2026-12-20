@@ -797,7 +797,6 @@ Every row below identifies one implementation row at the map revision, preservin
 | 78 | `src/digitalmodel/solvers/orcaflex/run_to_sim.py` / `OrcaFlexModelRunner.run_single_model` | independent; [docs/registry/implementation-map.yaml:L25270-L25279] |
 | 79 | `src/digitalmodel/solvers/orcaflex/run_to_sim.py` / `run_models` | independent; [docs/registry/implementation-map.yaml:L25280-L25289] |
 | 80 | `src/digitalmodel/solvers/orcaflex/schematic_capture.py` / `save_orcaflex_views` | independent; [docs/registry/implementation-map.yaml:L25290-L25299] |
-| 81 | `src/digitalmodel/solvers/orcaflex/time_trace_processor.py` / `OrcaFlexTimeTraceProcessor._load_from_orcaflex` | independent; [docs/registry/implementation-map.yaml:L25300-L25309] |
 | 82 | `src/digitalmodel/solvers/orcaflex/universal/batch_processor.py` / `BatchProcessor._default_processor` | independent; [docs/registry/implementation-map.yaml:L25310-L25319] |
 | 83 | `src/digitalmodel/solvers/orcaflex/universal/universal_runner.py` / `UniversalOrcaFlexRunner._process_single_model` | independent; [docs/registry/implementation-map.yaml:L25320-L25329] |
 | 84 | `src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py` / `OrcaWaveOrchestrator._convert_to_orcaflex` | independent; [docs/registry/implementation-map.yaml:L25330-L25339] |
