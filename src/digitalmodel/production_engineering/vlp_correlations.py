@@ -177,7 +177,9 @@ def _check_tubing_fluid(tubing: TubingConfig, fluid: FluidProperties) -> None:
     _require("tubing.depth_ft", tubing.depth_ft, tubing.depth_ft >= 0.0, ">= 0")
     _require("tubing.tubing_id_in", tubing.tubing_id_in, tubing.tubing_id_in > 0.0, "> 0")
     _require("tubing.roughness_in", tubing.roughness_in, tubing.roughness_in >= 0.0, ">= 0")
-    _require("fluid.oil_api", fluid.oil_api, fluid.oil_api >= 0.0, ">= 0")
+    # API gravity below zero is a valid extra-heavy oil (SG > 1.076); the
+    # density conversion 141.5 / (131.5 + API) needs API > -131.5.
+    _require("fluid.oil_api", fluid.oil_api, fluid.oil_api > -131.5, "> -131.5")
     _require("fluid.gas_gravity", fluid.gas_gravity, fluid.gas_gravity > 0.0, "> 0")
     _require(
         "fluid.temperature_f", fluid.temperature_f,

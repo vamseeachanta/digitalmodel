@@ -108,8 +108,10 @@ BAD = {
     "simplified_homogeneous_pwf gor": (
         lambda: _pwf(flow=vlp.FlowConditions(1000.0, 0.3, -500.0)),
         "flow.gor_scf_per_bbl"),
-    "simplified_homogeneous_pwf api": (
-        lambda: _pwf(fluid=vlp.FluidProperties(oil_api=-35.0)), "fluid.oil_api"),
+    "simplified_homogeneous_pwf api NaN": (
+        lambda: _pwf(fluid=vlp.FluidProperties(oil_api=NAN)), "fluid.oil_api"),
+    "simplified_homogeneous_pwf api at -131.5": (
+        lambda: _pwf(fluid=vlp.FluidProperties(oil_api=-131.5)), "fluid.oil_api"),
     "simplified_homogeneous_pwf gas gravity": (
         lambda: _pwf(fluid=vlp.FluidProperties(gas_gravity=NAN)), "fluid.gas_gravity"),
     "simplified_homogeneous_pwf temperature": (
@@ -271,6 +273,9 @@ def test_bad_input_is_refused(name):
 VALID = {
     "simplified_homogeneous_pwf": (lambda: _pwf(), 2513.0765254504336),
     "hagedorn_brown_pwf": (lambda: _pwf(vlp.hagedorn_brown_pwf), 2513.0765254504336),
+    # Extra-heavy oil: API -5 gives SG 141.5 / 126.5 = 1.119 (Codex review, #5400).
+    "simplified_homogeneous_pwf api -5": (
+        lambda: _pwf(fluid=vlp.FluidProperties(oil_api=-5.0)), 3104.7413940661986),
     "vlp_curve": (
         lambda: _curve(),
         [2470.0064048075164, 2482.827444448706, 2513.0765254504336],
