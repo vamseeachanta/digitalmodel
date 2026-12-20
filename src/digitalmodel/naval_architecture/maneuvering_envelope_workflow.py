@@ -27,6 +27,7 @@ import yaml
 
 from digitalmodel.hydrodynamics.propeller_rudder import RudderGeometry, VesselPropulsion
 from digitalmodel.naval_architecture import maneuvering_envelope as me
+from digitalmodel.naval_architecture.yaw_moment import behind_hull_flag
 
 KNOT_TO_M_PER_S = me.KNOT_TO_M_PER_S
 M_PER_S_TO_KNOT = me.M_PER_S_TO_KNOT
@@ -210,7 +211,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         rudder_span_m=_positive("rudder.span_m", rudder["span_m"]),
         rudder_aspect_ratio=_positive("rudder.aspect_ratio", rudder["aspect_ratio"]),
         x_rudder_from_cg_m=_positive("rudder.x_from_cg_m", rudder["x_from_cg_m"]),
-        behind_hull=bool(rudder.get("behind_hull", True)),
+        behind_hull=behind_hull_flag(rudder),
         prop_diameter_m=_positive("propulsion.diameter_m", prop["diameter_m"]),
         kt_coeffs=kt_coeffs,
         thrust_deduction=_finite("propulsion.thrust_deduction", prop["thrust_deduction"]),
