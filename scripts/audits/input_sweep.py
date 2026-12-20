@@ -545,7 +545,7 @@ def probe(fn, samples, seconds, counts):
 
 def audit_module(module, cases, seconds):
     # Keep import output and exception messages (potentially private) out of reports.
-    with open(os.devnull, "w") as sink:
+    with open(os.devnull, "w", encoding="utf-8") as sink:
         os.dup2(sink.fileno(), 1)
         os.dup2(sink.fileno(), 2)
     sys.dont_write_bytecode = True
