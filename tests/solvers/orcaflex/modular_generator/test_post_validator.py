@@ -490,13 +490,107 @@ class TestConnectionTargets:
             level="error",
             category="reference",
             message=(
-                f"Line 'Leg1' {end} references '{target}' which "
-                "is not a defined Vessel, 6D Buoy, 3D Buoy, Constraint, "
-                "Turbine, other Line, or built-in connection"
+                f"Line 'Leg1' {end} connection is a {type(target).__name__}, "
+                "not the name of a defined Vessel, 6D Buoy, 3D Buoy, "
+                "Constraint, Turbine, other Line, or built-in connection"
             ),
             file="objects.yml",
             object_name="Leg1",
         )]
+
+    def test_container_diagnostic_does_not_render_the_value(self, validator):
+        target = {"Name": "Host", "Rows": [list(range(50))] * 50}
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", "EndAConnection": target}]}}
+        [warning] = validator.validate_data(files)
+        assert warning.message == (
+            "Line 'Leg1' End A connection is a dict, not the name of a "
+            "defined Vessel, 6D Buoy, 3D Buoy, Constraint, Turbine, other "
+            "Line, or built-in connection"
+        )
+
+    @pytest.mark.parametrize("end_index", [0, 1])
+    def test_tabular_container_cell_reports_type(self, validator, end_index):
+        rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
+        rows[end_index][0] = ["Host"]
+        files = {"objects.yml": {"Lines": [{
+            "Name": "Leg1", "Connection, ConnectionX, ConnectionY, ConnectionZ": rows,
+        }]}}
+        end = "End A" if end_index == 0 else "End B"
+        assert [w.message for w in validator.validate_data(files)] == [
+            f"Line 'Leg1' {end} connection is a list, not the name of a "
+            "defined Vessel, 6D Buoy, 3D Buoy, Constraint, Turbine, other "
+            "Line, or built-in connection"
+        ]
+
+    # Headers that place the Connection column elsewhere or omit X; the
+    # target is read from the named column (Orcina text data file format).
+    _REORDERED_HEADERS = [
+        ("ConnectionX, Connection, ConnectionY, ConnectionZ", 1),
+        ("ConnectionX, ConnectionY, ConnectionZ, Connection", 3),
+        ("Connection, ConnectionY, ConnectionZ", 0),
+        ("Connection", 0),
+        ("ConnectionX ,  Connection , ConnectionZ", 1),
+    ]
+
+    @pytest.mark.parametrize(("header", "column"), _REORDERED_HEADERS)
+    @pytest.mark.parametrize("end_index", [0, 1])
+    def test_named_connection_column_detects_self(self, validator, header, column, end_index):
+        width = len(header.split(","))
+        rows = [[0] * width, [0] * width]
+        rows[0][column], rows[1][column] = "Fixed", "Anchored"
+        rows[end_index][column] = "7"
+        files = {"objects.yml": {"Lines": [{"Name": "7", header: rows}]}}
+        end = "End A" if end_index == 0 else "End B"
+        assert [w.message for w in validator.validate_data(files)] == [
+            f"Line '7' {end} cannot connect to itself via '7'"
+        ]
+
+    @pytest.mark.parametrize(("header", "column"), _REORDERED_HEADERS)
+    @pytest.mark.parametrize("end_index", [0, 1])
+    def test_named_connection_column_reports_missing_target(
+        self, validator, header, column, end_index
+    ):
+        width = len(header.split(","))
+        rows = [[0] * width, [0] * width]
+        rows[0][column], rows[1][column] = "Fixed", "Anchored"
+        rows[end_index][column] = "MissingHost"
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", header: rows}]}}
+        end = "End A" if end_index == 0 else "End B"
+        assert [w.message for w in validator.validate_data(files)] == [
+            f"Line 'Leg1' {end} references 'MissingHost' which is not a "
+            "defined Vessel, 6D Buoy, 3D Buoy, Constraint, Turbine, other "
+            "Line, or built-in connection"
+        ]
+
+    def test_coordinate_cell_equal_to_line_name_is_not_a_self_connection(self, validator):
+        # Before #4255 the first cell was taken as the target, so a reordered
+        # header accepted [7, Fixed] as a self-connection or missed [0, "7"].
+        rows = [[7, "Fixed", 0, 0], [7, "Anchored", 0, 0]]
+        files = {"objects.yml": {"Lines": [{
+            "Name": "7", "ConnectionX, Connection, ConnectionY, ConnectionZ": rows,
+        }]}}
+        assert validator.validate_data(files) == []
+
+    def test_coordinates_only_table_is_ignored(self, validator):
+        rows = [[7, 0, 0], [7, 0, 0]]
+        files = {"objects.yml": {"Lines": [{
+            "Name": "7", "ConnectionX, ConnectionY, ConnectionZ": rows,
+        }]}}
+        assert validator.validate_data(files) == []
+
+    def test_mid_line_connection_table_is_not_read_as_end_connections(self, validator):
+        # The mid-line header has no exact ``Connection`` column; its rows
+        # start with an arc length that may equal a numeric line name.
+        files = {"objects.yml": {"Lines": [{
+            "Name": "10",
+            "Connection, ConnectionX, ConnectionY, ConnectionZ": [
+                ["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0],
+            ],
+            "MidLineConnectionArclength, MidLineConnection, MidLineConnectionX": [
+                [10, "Fixed", 0],
+            ],
+        }]}}
+        assert validator.validate_data(files) == []
 
     @pytest.mark.parametrize(("key", "end"), [
         ("EndAConnection", "End A"), ("EndBConnection", "End B"),
