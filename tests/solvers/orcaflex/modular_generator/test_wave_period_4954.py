@@ -119,6 +119,14 @@ def test_typed_key_replaces_the_opposite_key_of_the_raw_train():
     assert train["WaveTz"] == 8 and "WaveTp" not in train
 
 
+def test_tp_over_an_automatic_jonswap_train_is_refused():
+    raw = [{"Name": "W", "WaveType": "JONSWAP", "WaveJONSWAPParameters": "Automatic",
+            "WaveHs": 3, "WaveTz": 8}]
+    with pytest.raises(ValueError, match="Automatic"):
+        _train({"type": "jonswap", "height": 3, "tp": 10}, raw)
+    assert _train({"type": "jonswap", "height": 3, "tz": 8}, raw)["WaveTz"] == 8
+
+
 def test_raw_period_is_kept_when_the_typed_train_gives_none():
     raw = [{"Name": "W", "WaveType": "Ochi-Hubble", "WaveHs": 3, "WaveTz": 9}]
     assert _train({"type": "Ochi-Hubble", "height": 3}, raw)["WaveTz"] == 9
