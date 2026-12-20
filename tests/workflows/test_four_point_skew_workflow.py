@@ -10,10 +10,12 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
+
 
 def test_workflow_cli_and_registry(tmp_path):
     root = Path(__file__).resolve().parents[2]
-    registry = yaml.safe_load((root / "docs/registry/workflows.yaml").read_text())
+    registry = load_registry()
     row = next(row for row in registry["workflows"] if row["id"] == "four-point-skew")
     assert row["test"] == "tests/workflows/test_four_point_skew_workflow.py::test_workflow_cli_and_registry"
     fixture = yaml.safe_load((root / row["input"]).read_text())

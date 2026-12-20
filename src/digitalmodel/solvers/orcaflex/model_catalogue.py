@@ -8,10 +8,16 @@ from html import escape
 import importlib.util
 from pathlib import Path
 import re
+import sys
 from types import ModuleType
 from typing import Iterable, cast
 
 import yaml
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from digitalmodel.workflow_registry import load_registry, registry_path, row_path
 
 ROOTS = ("library/model_library", "templates", "library/templates")
 STRUCTURAL_FOLDERS = (
@@ -223,7 +229,13 @@ def find_usage(root: Path, groups: list) -> dict[str, list[str]]:
         for owner, name in names.items()
     }
     usage: dict[str, list[str]] = {owner: [] for owner in owners}
-    candidates = [root / "docs/registry/workflows.yaml"]
+    candidates = []
+    if registry_path(root).is_file():
+        registry = load_registry(registry_path(root))
+        candidates.extend(
+            root / row_path(row["id"], row.get("version", 1))
+            for row in registry["workflows"]
+        )
     for folder in ("tests", "examples/workflows"):
         candidates += sorted((root / folder).rglob("*"))
     for path in candidates:

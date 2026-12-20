@@ -19,6 +19,7 @@ import sys
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.asset_integrity.api579_coverage import assess_coverage, router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -158,8 +159,7 @@ def test_engine_route_is_registered_without_importing_solver_integrations():
         and isinstance(node.args[0], ast.Name) and node.args[0].id == "cfg_base"
         for statement in branches[0].body for node in ast.walk(statement)
     )
-    registry_path = ROOT / "docs/registry/workflows.yaml"
-    registry = yaml.safe_load(registry_path.read_text(encoding="utf-8"))
+    registry = load_registry()
     entry = next(row for row in registry["workflows"] if row["id"] == "api579-coverage-screen")
     assert entry["basename"] == "api579_coverage_screen"
     assert entry["result"] == {"kind": "in_memory", "key": "api579_coverage_screen"}

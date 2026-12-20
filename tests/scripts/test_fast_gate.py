@@ -327,6 +327,8 @@ def test_a_change_runs_the_documents_that_record_it(monkeypatch, tmp_path, chang
     "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",  # #5345
     "examples/workflows/fpso-mooring-full/input.yml",
     "docs/registry/workflows.yaml",
+    "docs/registry/workflows/added.yaml",
+    "src/digitalmodel/workflow_registry.py",
     "src/digitalmodel/parametric/refresh.py",
     "atlases/fpso_mooring_full/default.txt",
     "atlases/esp_pump_hydraulics/31e26d883763/manifest.yaml",  # #5377: a new atlas (#5385)

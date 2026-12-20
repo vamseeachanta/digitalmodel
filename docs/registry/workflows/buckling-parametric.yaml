@@ -1,0 +1,13 @@
+order: 124
+id: buckling-parametric             # #3285-OWNED; bare in-repo id; #3283 references golden illustratively
+basename: buckling_parametric
+title: DNV-RP-C201 plate-buckling parametric sweep (results.json + O(1) index)
+input: examples/workflows/buckling-parametric/input.yml
+outputs:
+  - examples/workflows/buckling-parametric/results/input.yml     # save_cfg dump
+  - examples/workflows/buckling-parametric/results/results.json  # write_outputs (meta.generated_at omitted -> byte-stable)
+  - examples/workflows/buckling-parametric/results/cases.csv     # write_outputs cases table
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[buckling-parametric]
+runtime: offline
+result:
+  kind: files                       # results.json {meta,lookup,index,index_status,curves} + cases.csv

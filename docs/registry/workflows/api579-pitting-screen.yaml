@@ -1,0 +1,12 @@
+order: 129
+id: api579-pitting-screen
+basename: api579_pitting_screen
+title: Offline api579-pitting-screen geometric screening and FFS report
+input: examples/workflows/api579-pitting-screen/input.yml
+outputs:
+  - examples/workflows/api579-pitting-screen/results/pitting-report.html
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[api579-pitting-screen]
+runtime: offline
+result:
+  kind: in_memory
+  key: api579_pitting_screen

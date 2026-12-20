@@ -1,0 +1,9 @@
+order: 49
+id: sn-curve-comparison
+basename: sn_curve
+title: DNV-RP-C203 S-N curve comparison over a common stress grid
+input: examples/workflows/sn-curve-comparison/input.yml
+outputs:
+  - examples/workflows/sn-curve-comparison/results/input_sn_curve.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[sn-curve-comparison]
+runtime: offline

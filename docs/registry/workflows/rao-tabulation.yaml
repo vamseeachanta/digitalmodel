@@ -1,0 +1,18 @@
+order: 36
+id: rao-tabulation
+basename: rao_tabulation
+title: Offline 6-DOF vessel RAO amplitude and phase tabulation
+input: examples/workflows/rao-tabulation/input.yml
+outputs:
+  - examples/workflows/rao-tabulation/results/input_rao.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[rao-tabulation]
+runtime: offline
+parametric:
+  physics: linear
+  response: heave_m
+  response_kwargs: {database_path: examples/workflows/rao-tabulation/input.yml}
+  tolerance: {metric: max_rel_error, threshold: 0.05}
+  axes:
+    - {name: frequency_rad_s, scale: linear, grid: [0.349066, 0.448799, 0.628319, 1.047198]}
+    - {name: heading_deg, scale: linear, grid: [0.0, 90.0]}
+  atlas: atlases/rao_tabulation

@@ -1,0 +1,11 @@
+order: 81
+id: rudder-stock-torque
+basename: naval_arch
+title: Preliminary rudder-stock torque and steering-gear holding-torque screen
+input: examples/workflows/rudder-stock-torque/input.yml
+outputs:
+  - examples/workflows/rudder-stock-torque/results/input.yml
+  - examples/workflows/rudder-stock-torque/results/rudder_stock_torque/rudder_stock_torque_sweep.csv
+  - examples/workflows/rudder-stock-torque/results/rudder_stock_torque/rudder_stock_torque_sweep.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[rudder-stock-torque]
+runtime: offline

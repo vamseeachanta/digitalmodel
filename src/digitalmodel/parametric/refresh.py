@@ -27,10 +27,9 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
-import yaml
+from digitalmodel.workflow_registry import load_registry
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -229,7 +228,7 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 
 
 def _registry_rows() -> list[dict[str, Any]]:
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))["workflows"]
+    return load_registry()["workflows"]
 
 
 def _row(workflow_id: str) -> dict[str, Any]:

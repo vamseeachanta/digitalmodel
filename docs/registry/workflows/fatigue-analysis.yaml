@@ -1,0 +1,9 @@
+order: 8
+id: fatigue-analysis
+basename: fatigue_analysis
+title: Miner fatigue damage from direct S-N cycle bins
+input: examples/workflows/fatigue-analysis/input.yml
+outputs:
+  - examples/workflows/fatigue-analysis/results/input.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[fatigue-analysis]
+runtime: offline
