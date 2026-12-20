@@ -126,8 +126,10 @@ def misalignment_scf(
 # ---------------------------------------------------------------------------
 # Representative weld-toe geometry for ship bracket toes. A ground/tapered
 # "soft" toe presents a shallow flank angle and a generous effective radius; a
-# square "hard" toe is a steep, near-sharp toe. Values feed the validated
-# IIW/DNV fillet-toe SCF (scf_library.scf_fillet_weld_toe).
+# square "hard" toe is a steep, near-sharp toe. Values feed the fillet-toe
+# SCF (scf_library.scf_fillet_weld_toe), whose formula has no held source; the
+# returned SCF names that assumption (#4949). The preset angles and radii have
+# no stated source either.
 _HARD_TOE_ANGLE_DEG = 45.0
 _HARD_TOE_RADIUS_MM = 1.0
 _SOFT_TOE_ANGLE_DEG = 20.0
