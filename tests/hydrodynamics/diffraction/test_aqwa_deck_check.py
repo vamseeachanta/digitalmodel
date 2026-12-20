@@ -186,6 +186,38 @@ def test_multi_structure_deck_is_not_checked(tmp_path):
     assert "structures [1, 2]" in check["reason"]
 
 
+def _with_deck1_bodies(deck, bodies):
+    """Prepend a Deck 1 with one ``STRC n`` card per body, as aqwa_backend writes it."""
+    deck1 = ["*********************************** DECK  1 ************************************",
+             "          COOR", "      NOD5"]
+    deck1 += [f"{' ':>6s}STRC{' ':>4s}{n:>5d}" for n in bodies]
+    deck.write_text("\n".join([*deck1, " END", deck.read_text(encoding="ascii")]), encoding="ascii")
+    return deck
+
+
+def test_multi_body_deck_with_one_shared_header_is_not_checked(tmp_path):
+    # Two bodies under one ELM1 and one FDR1 header: on main only the headers
+    # were counted, so this deck was reported as checked against body 1.
+    deck = _with_deck1_bodies(_deck(tmp_path), (1, 2))
+    assert deck_layout(deck)["structures"] == [1, 2]
+    check = parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]
+    assert check["status"] == NOT_CHECKED
+    assert "structures [1, 2]" in check["reason"]
+
+
+def test_single_body_strc_card_keeps_the_check(tmp_path):
+    deck = _with_deck1_bodies(_deck(tmp_path), (1,))
+    assert deck_layout(deck)["structures"] == [1]
+    assert parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]["status"] == CHECKED
+
+
+def test_strc_card_without_a_number_is_refused(tmp_path):
+    deck = _deck(tmp_path)
+    deck.write_text(f"{' ':>6s}STRC\n" + deck.read_text(encoding="ascii"), encoding="ascii")
+    with pytest.raises(ValueError, match="STRC card"):
+        deck_layout(deck)
+
+
 def test_external_database_deck_is_not_checked(tmp_path):
     deck6 = [
         "          FDR1",

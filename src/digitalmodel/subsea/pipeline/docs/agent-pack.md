@@ -692,7 +692,7 @@ Source: digitalmodel, _Implementation map_, revision `b5acbe5f61ed4c755c1f7ea4fa
 | F3:77        | `_resolve_arrow_direction_in_body_frame`; `independent`                                      | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L39-L60]                   |
 | F3:78        | `polar_force_overlay`; `independent`                                                         | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L273-L357]                 |
 | F3:79        | `threshold_speed_for_steerage`; `independent`                                                | [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L211-L246]                                         |
-| F3:80        | `run_maneuvering_envelope_sweep`; `independent`                                              | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L233-L345]                                |
+| F3:80        | `run_maneuvering_envelope_sweep`; `independent`                                              | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L232-L344]                                |
 | F3:81        | `SplashZoneInput.calculate_splash_zone_loads`; `independent`                                 | [src/digitalmodel/orcaflex/installation_analysis.py:L245-L298]                                                  |
 | F3:82        | `compute_wind_current_drift`; `independent`                                                  | [src/digitalmodel/orcawave/drift_forces.py:L224-L298]                                                           |
 | F3:83        | `KnowledgeIntegrator._extract_configurations`; `independent`                                 | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L104-L121]                                |
@@ -1180,7 +1180,7 @@ Source: digitalmodel, _Implementation map_, revision `b5acbe5f61ed4c755c1f7ea4fa
 | F5:33        | `(file-level record)`; `independent`                            | [src/digitalmodel/structural/analysis/wall_thickness_parametric.py:L1-L575]                         |
 | F5:34        | `ParametricSweep.run`; `independent`                            | [src/digitalmodel/structural/analysis/wall_thickness_parametric.py:L66-L147]                        |
 | F5:35        | `(file-level record)`; `independent`                            | [src/digitalmodel/subsea/catenary_riser/models.py:L1-L460]                                          |
-| F5:36        | `(file-level record)`; `independent`                            | [src/digitalmodel/subsea/pipeline/pipeline_pressure.py:L1-L781]                                     |
+| F5:36        | `(file-level record)`; `independent`                            | [src/digitalmodel/subsea/pipeline/pipeline_pressure.py:L1-L807]                                     |
 | F5:37        | `WallThicknessSizingWorkflow.run`; `independent`                | [src/digitalmodel/subsea/pipeline/pipeline_pressure_workflow.py:L279-L355]                          |
 | F5:38        | `(file-level record)`; `independent`                            | [src/digitalmodel/well/tubulars/casing_design.py:L1-L715]                                           |
 | F5:39        | `(file-level record)`; `test_helper`                            | [tests/fixtures/test_vectors/mooring_risers/riser_material_properties.yaml:L1-L70]                  |

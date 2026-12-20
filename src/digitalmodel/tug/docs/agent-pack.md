@@ -65,17 +65,17 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `cycle_energy` | Finite positive `installed_power_kw`; nonempty `profile`; every duration finite and nonnegative, fraction finite within the closed unit interval | Sum of phase power times duration in kWh; zero-load and zero-duration phases permitted; invalid inputs raise `ValueError` | [src/digitalmodel/tug/emissions.py:L75-L91] |
 | `size_hybrid` | Same power/profile validation through `cycle_energy`; `baseline_fraction` strictly inside the unit interval; implementation default exists | `HybridSizingResult`; integrates only phase demand above baseline; zero total energy returns zero battery share; no efficiency/reserve model | [src/digitalmodel/tug/emissions.py:L94-L134] |
 | `fuel_and_emissions` | Power/profile as above; case-normalized `fuel` must be a stored key; optional `sfoc_g_per_kwh`, `nox_rate_g_per_kwh` and `rated_rpm`; SFOC/NOx rates are not domain-checked | `EmissionsResult`; omitted SFOC scales with stored fuel heating-value ratio; CO2 uses stored carbon factor; compliance flag compares rate to encoded limit | [src/digitalmodel/tug/emissions.py:L137-L188] |
-| `AssistedVessel` | Required `name`, `contact_low_m`, `contact_high_m`; no band-order or finite checks | Contact-band record above waterline in metres; `name` is an identifier, not a physical property | [src/digitalmodel/tug/fendering.py:L21-L26] |
-| `FenderHeightResult` | Required fields; no checks | `fender_height_m`, `fender_face_height_m`, `mean_overlap_fraction`, `worst_vessel`, `worst_overlap_fraction`, `all_vessels_contact` | [src/digitalmodel/tug/fendering.py:L30-L38] |
-| `BerthingEnergyResult` | Required fields; no checks | `berthing_energy_kj`, `fender_rated_energy_kj`, dimensionless `utilisation`, `adequate` boolean | [src/digitalmodel/tug/fendering.py:L42-L48] |
-| `optimize_fender_height` | Nonempty `fleet`, positive `fender_face_height_m` by comparison; `search_step_m` has a default but no positive/finite validation | `FenderHeightResult`; grid scan maximizes mean face overlap; ties retain first candidate; contact flag only means positive geometric overlap | [src/digitalmodel/tug/fendering.py:L61-L110] |
-| `berthing_energy` | Positive `displacement_t` mass, nonnegative normal `approach_speed_m_s`; `fender_rated_energy_kj` and mass/eccentricity/softness coefficients unchecked; defaults exist | `BerthingEnergyResult`; utilization is required/rated energy, infinite for nonpositive rating; adequacy compares utilization to unity | [src/digitalmodel/tug/fendering.py:L113-L160] |
+| `AssistedVessel` | Required `name`, `contact_low_m`, `contact_high_m`; no band-order or finite checks | Contact-band record above waterline in metres; `name` is an identifier, not a physical property | [src/digitalmodel/tug/fendering.py:L22-L27] |
+| `FenderHeightResult` | Required fields; no checks | `fender_height_m`, `fender_face_height_m`, `mean_overlap_fraction`, `worst_vessel`, `worst_overlap_fraction`, `all_vessels_contact` | [src/digitalmodel/tug/fendering.py:L31-L39] |
+| `BerthingEnergyResult` | Required fields; no checks | `berthing_energy_kj`, `fender_rated_energy_kj`, dimensionless `utilisation`, `adequate` boolean | [src/digitalmodel/tug/fendering.py:L43-L49] |
+| `optimize_fender_height` | Nonempty `fleet`, positive `fender_face_height_m` by comparison; `search_step_m` has a default but no positive/finite validation | `FenderHeightResult`; grid scan maximizes mean face overlap; ties retain first candidate; contact flag only means positive geometric overlap | [src/digitalmodel/tug/fendering.py:L62-L111] |
+| `berthing_energy` | Positive `displacement_t` mass, nonnegative normal `approach_speed_m_s`; `fender_rated_energy_kj` and mass/eccentricity/softness coefficients unchecked; defaults exist | `BerthingEnergyResult`; utilization is required/rated energy, infinite for nonpositive rating; adequacy compares utilization to unity | [src/digitalmodel/tug/fendering.py:L114-L178] |
 | `GirtingResult` | Required fields; no checks | `towline_force_t`, `tow_point_lever_m`, optional `equilibrium_heel_deg`, `deck_edge_angle_deg`, optional `margin_deg`, `critical_towline_t`, `girting_safe` | [src/digitalmodel/tug/stability_girting.py:L30-L41] |
 | `heeling_arm_curve` | `towline_force_t`, `tow_point_lever_m`, positive `displacement_t`; optional `heel_angles_deg`; force, lever and angles unchecked | List of `(heel_deg, heeling_arm_m)` pairs; omitted angles select the encoded sampling grid | [src/digitalmodel/tug/stability_girting.py:L44-L74] |
 | `critical_towline_force` | Nonempty, ordered `gz_curve` pairs `(heel_deg, gz_m)` are a caller precondition; positive `tow_point_lever_m` checked; `displacement_t`, `deck_edge_angle_deg` not validated up front | Transverse tonnes-force from a bounded bisection over the sampled equilibrium criterion; zero if sampled positive upper bound is absent | [src/digitalmodel/tug/stability_girting.py:L125-L183] |
 | `assess_girting` | Caller-supplied `gz_curve`, `towline_force_t`, `tow_point_lever_m`, `displacement_t`, `deck_edge_angle_deg`; validation is delegated and branch-dependent | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L186-L244] |
-| `angle_of_vanishing_stability` | Nonempty ordered `gz_curve`; shape, finite values and sign convention unchecked | Degrees from first positive-to-nonpositive crossing; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L247-L258] |
-| `is_self_righting` | `gz_curve` as above; `threshold_deg` default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L261-L266] |
+| `angle_of_vanishing_stability` | Nonempty `gz_curve` of finite (heel, GZ) pairs with strictly increasing heels, refused otherwise (#5364); sign convention unchecked | Degrees at the first nonpositive GZ after the first heel, interpolated from a positive point or the previous heel if GZ was not positive; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L247-L270] |
+| `is_self_righting` | `gz_curve` as above; `threshold_deg` in (0, 180], default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L273-L278] |
 | `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate`, `rule` (rule, edition and clause) | [src/digitalmodel/tug/towline.py:L70-L82] |
 | `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L85-L113] |
 | `towline_load` | Finite positive `bollard_pull_t` and optional `selected_mbl_t`, finite `dynamic_factor` at least unity; case-normalized `society` must be a `TOWLINE_RULES` key (`DNV`, `DNV-2010`, `ABS`); `LR` raises `ValueError` | `TowlineLoadResult`; the cited class factor, read at the bollard pull, multiplies design load; absent selection returns `None` for adequacy | [src/digitalmodel/tug/towline.py:L116-L186] |
@@ -115,7 +115,7 @@ The implementation routes are:
   [src/digitalmodel/tug/stability_girting.py:L92-L244]
 - Fender height is a grid search over mean vertical overlap; berthing energy
   is a coefficient-weighted kinetic-energy screen.
-  [src/digitalmodel/tug/fendering.py:L61-L160]
+  [src/digitalmodel/tug/fendering.py:L62-L178]
 - Towline speed amplification is a clipped power law. Required MBL is the class
   factor at the bollard pull times the amplified pull; snapback is a
   linear-spring energy proxy.
@@ -215,17 +215,17 @@ these negative tests. This is inventory consistency, not equation verification.
   finite resolution from the caller. Zero resolution divides by zero; negative
   resolution does not define a meaningful search. Tied optima retain the first
   scanned centre; no continuous optimum is established.
-  [src/digitalmodel/tug/fendering.py:L84-L110]
+  [src/digitalmodel/tug/fendering.py:L85-L111]
 - Girting needs ordered, nonempty, physically qualified GZ samples. The critical
   load depends on sampled bounds and interpolation; equality at the deck edge
   has no positive margin. A last-sample angle returned without a crossing is
-  not evidence of self-righting. [src/digitalmodel/tug/stability_girting.py:L92-L266]
+  not evidence of self-righting. [src/digitalmodel/tug/stability_girting.py:L92-L278]
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
   [src/digitalmodel/tug/towline.py:L168-L186]
   [src/digitalmodel/tug/stability_girting.py:L221-L244]
-  [src/digitalmodel/tug/fendering.py:L147-L160]
+  [src/digitalmodel/tug/fendering.py:L165-L178]
 - Battery sizing omits efficiencies, reserve, degradation and transient response.
   Fuel comparisons omit lifecycle accounting; negative or nonfinite SFOC/NOx
   inputs are not comprehensively rejected.
@@ -265,7 +265,7 @@ Call the tug APIs through their submodules; the initializer has no dispatcher,
 CLI or engine registration. No alternative implementation, licensed solver or
 external benchmark is qualified here.
 [src/digitalmodel/tug/stability_girting.py:L23-L26]
-[src/digitalmodel/tug/stability_girting.py:L269-L278]
+[src/digitalmodel/tug/stability_girting.py:L287-L296]
 
 ## 10. Coverage and open items
 
