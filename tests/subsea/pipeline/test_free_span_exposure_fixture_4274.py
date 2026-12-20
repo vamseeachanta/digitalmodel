@@ -154,14 +154,13 @@ def test_item53_fixture_f_class_equation_matches_table_and_worked_example(vector
 
 
 @pytest.mark.parametrize("gap", [0, 0.4, 0.8, 1.0])
-def test_item54_fixture_gap_interpolation_endpoints_and_examples(vector, gap):
+def test_item54_fixture_gap_equation_endpoints_and_examples(vector, gap):
     from digitalmodel.subsea.pipeline.free_span.span_natural_frequency import _added_mass_coefficient
 
     equation = vector["equations"][0]
-    assert equation["latex"] == r"C_a(e/D) = 1.5 - 0.5 \cdot \min((e/D)/0.8, 1.0) \quad \text{for } e/D \geq 0"
-    assert "approximation" in equation["description"]
-    assert "1.5" in equation["description"] and "0.8" in equation["description"]
-    expected = 1.5 + (1 - 1.5) * min(gap / 0.8, 1)
+    assert equation["latex"] == r"C_a(e/D) = 0.68 + \frac{1.6}{1 + 5 (e/D)} \quad \text{for } 0 \leq e/D < 0.8"
+    assert "Sec. 6.9.1" in equation["description"] and "0.8" in equation["description"]
+    expected = {0: 2.28, 0.4: 0.68 + 1.6 / 3, 0.8: 1.0, 1.0: 1.0}[gap]
     assert _added_mass_coefficient(gap) == pytest.approx(expected)
     for example in vector["worked_examples"]:
         if example["inputs"].get("e_over_D") == gap:

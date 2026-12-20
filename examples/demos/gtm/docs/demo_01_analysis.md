@@ -23,13 +23,14 @@ screen means that the fatigue analysis named in the clause is required.
 |---|---|---|
 | 1 | 2026-12-05 | The coefficient, exposed diameter and support descriptions are corrected to match the resolved case contract. |
 | 2 | 2026-12-19 | The limit is the Sec. 2.3 limit of `SpanAllowableLength` (#5242). Earlier revisions reported the span at cross-flow onset without safety factors (15.9 m for the case above) and counted in-line VIV as acceptable. |
+| 3 | 2026-12-19 | The added mass near the seabed is that of Sec. 6.9.1 (#5245). At e/D = 0.5 the coefficient goes from 1.188 to 1.137, so the limits there are up to 0.7 % longer. Two of the 680 verdicts go from `FAIL_CF` to `FAIL_IL`, a 20 m span of the 16 inch pipeline at 1.0 m/s and of the jumper at 0.4 m/s; none changes between pass and fail. The other gap ratios do not change. |
 
 ## 2. Calculation
 
 | Step | Basis |
 |---|---|
 | Mass per length | steel + coating + contents + added mass on the diameter with coating |
-| Added mass coefficient | that of the free-span module: 1.0 for e/D of 0.8 and above, higher near the seabed. It differs from Sec. 6.9.1 for e/D under 0.8 (#5245) |
+| Added mass coefficient | 1.0 for e/D of 0.8 and above, higher near the seabed: 1.137 at e/D = 0.5 (Sec. 6.9.1) |
 | Natural frequency | f_n = C_n/(2π) √(EI/m)/L²; C_n = π² pinned, 22.373 fixed; EI of the steel section |
 | In-line limit | f_n/γ_IL > U/(V_R,onset,IL D) (1 − (L/D)/250), Sec. 2.3.3 |
 | Cross-flow limit | f_n/γ_CF > U/(V_R,onset,CF D), Sec. 2.3.4 |
