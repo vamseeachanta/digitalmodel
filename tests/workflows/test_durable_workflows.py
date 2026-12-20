@@ -2080,9 +2080,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert res["fatigue_proxy"] > 0.0
     elif workflow["id"] == "ffs-campaign-demo":
         result = cfg["ffs_campaign"]
-        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 6, 1]
+        # #5415 (PRO-121): PIPE-02 risk 6 -> 12; PIPE-03 re-rates instead of REPAIR.
+        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 12, 1]
         assert len(result["sufficiency"]) == 5
-        assert set(result["repair_recommendations"]) == {"PIPE-03", "PIPE-04"}
+        assert set(result["repair_recommendations"]) == {"PIPE-04"}
         report = (output_root / workflow["outputs"][0]).read_text(encoding="utf-8")
         assert report == result["report_html"]
         saved = yaml.safe_load((input_path.parent / "results/input.yml").read_text(encoding="utf-8"))

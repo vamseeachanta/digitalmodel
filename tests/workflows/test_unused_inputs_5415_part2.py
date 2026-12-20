@@ -140,7 +140,9 @@ def test_ffs_repair_context_without_repair_verdict_is_named(tmp_path):
         cfg["ffs_campaign"]["components"][2]["repair_context"]
     )
     named = {e["input"] for e in _run(cfg, tmp_path)["ffs_campaign"]["inputs_not_used"]}
-    assert named == {"ffs_campaign.components[PIPE-01].repair_context"}
+    # PIPE-03 re-rates since #5415 (PRO-121), so its repair context is not read either.
+    assert named == {"ffs_campaign.components[PIPE-01].repair_context",
+                     "ffs_campaign.components[PIPE-03].repair_context"}
 
 
 def test_propeller_rudder_flat_plate_method_uses_rudder_geometry(tmp_path):

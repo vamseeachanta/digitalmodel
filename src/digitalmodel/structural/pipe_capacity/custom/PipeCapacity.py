@@ -615,7 +615,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             basis = "k_basis not given: the lowest k governs (lower burst capacity)"
         update_deep_dictionary(
             self.cfg,
-            {self.cfg["basename"]: {pipe_flag: {load_condition: {specification_code: {
+            {self.cfg.get("basename", "pipe_capacity"): {pipe_flag: {load_condition: {specification_code: {
                 "k_used": {"k": k, "row": row, "basis": basis}}}}}},
         )
         return k
