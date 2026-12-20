@@ -194,10 +194,25 @@ LOCAL_BUCKLING_C = 0.3
 MAX_DT_RATIO = 300.0
 
 
+def _require_nonnegative(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0")
+
+
+def _validate_section(section: TubularSection) -> None:
+    for name in ("outer_diameter", "wall_thickness", "yield_strength", "elastic_modulus"):
+        value = getattr(section, name)
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    if section.wall_thickness >= section.outer_diameter / 2:
+        raise ValueError("wall_thickness must be less than half the outer_diameter")
+    _require_nonnegative(effective_length=section.effective_length)
+
+
 def _check_dt_ratio(section: TubularSection) -> float:
     """Return D/t, refusing D/t > 300 (Sec. 3.2.3: refer to API Bulletin 2U)."""
-    if section.outer_diameter <= 0.0 or section.wall_thickness <= 0.0:
-        raise ValueError("outer_diameter and wall_thickness must be positive")
+    _validate_section(section)
     dt = section.dt_ratio
     if dt > MAX_DT_RATIO:
         raise ValueError(
@@ -240,8 +255,6 @@ def _local_buckling_stresses(section: TubularSection) -> Dict[str, float]:
     dt = _check_dt_ratio(section)
     E = section.elastic_modulus
     Fy = section.yield_strength
-    if Fy <= 0.0 or E <= 0.0:
-        raise ValueError("yield_strength and elastic_modulus must be positive")
     Fxe = 2.0 * LOCAL_BUCKLING_C * E / dt
     if dt <= 60.0:
         Fxc = Fy
@@ -292,8 +305,6 @@ def _allowable_bending(section: TubularSection) -> float:
     dt = _check_dt_ratio(section)
     Fy = section.yield_strength
     E = section.elastic_modulus
-    if Fy <= 0.0 or E <= 0.0:
-        raise ValueError("yield_strength and elastic_modulus must be positive")
     if dt <= 1500.0 / Fy:
         return 0.75 * Fy
     if dt <= 3000.0 / Fy:
@@ -332,8 +343,10 @@ def axial_tension_uc(
     -------
     MemberCheckResult
     """
+    _validate_section(section)
+    _require_nonnegative(fa=fa)
     Ft = 0.6 * section.yield_strength
-    uc = fa / Ft if Ft > 0.0 else float("inf")
+    uc = fa / Ft
     return MemberCheckResult(
         check_type="axial_tension",
         applied_stress=fa,
@@ -364,6 +377,7 @@ def axial_compression_uc(
     -------
     MemberCheckResult
     """
+    _require_nonnegative(fa=fa)
     Fa = _allowable_compression(section)
     uc = fa / Fa
     E = section.elastic_modulus
@@ -412,6 +426,7 @@ def bending_uc(
     -------
     MemberCheckResult
     """
+    _require_nonnegative(fb=fb)
     Fb = _allowable_bending(section)
     uc = fb / Fb
     return MemberCheckResult(
@@ -453,6 +468,7 @@ def combined_axial_bending_uc(
     -------
     MemberCheckResult
     """
+    _require_nonnegative(fa=loads.fa, fb=loads.fb, Cm=loads.Cm)
     fa = loads.fa
     fb = loads.fb
     Cm = loads.Cm
@@ -573,6 +589,8 @@ def hydrostatic_pressure_checks(
     fb > fa + 0.5 fh, per the note to Sec. 3.3.4).  Without a stated
     pressure both are NOT_EVALUATED.
     """
+    _validate_section(section)
+    _require_nonnegative(fa=loads.fa, fb=loads.fb)
     p = loads.hydrostatic_pressure
     if p is None:
         reason = (
@@ -607,6 +625,10 @@ def hydrostatic_pressure_checks(
             "connections, Eq. 3.2.5-5) is required with a hydrostatic pressure"
         )
 
+    for name in ("unstiffened_length", "sf_axial_compression"):
+        value = getattr(loads, name)
+        if value is not None and (not math.isfinite(value) or value <= 0):
+            raise ValueError(f"{name} must be finite and positive")
     hoop = _hydro.hoop_buckling_uc(
         D, t, Fy, E, p, loads.unstiffened_length, loads.one_third_increase
     )

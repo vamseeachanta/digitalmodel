@@ -17,6 +17,7 @@ API 17R jumper bend design; flexible-pipe MBR per API 17J/17B.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -58,14 +59,17 @@ def bending_from_radius(
     -------
     BendingResult
     """
-    if radius <= 0:
-        raise ValueError("radius must be > 0")
+    for name, value in (("radius", radius), ("youngs_modulus", youngs_modulus),
+                        ("outer_diameter", section.outer_diameter)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    # Positive infinity is the documented default for stress-only calculations.
+    if not allowable_stress > 0:
+        raise ValueError("allowable_stress must be > 0")
     kappa = 1.0 / radius
     sigma_b = youngs_modulus * (section.outer_diameter / 2.0) / radius
     moment = youngs_modulus * section.moment_of_inertia / radius
-    util = sigma_b / allowable_stress if allowable_stress not in (0, float("inf")) else (
-        0.0 if allowable_stress == float("inf") else float("inf")
-    )
+    util = sigma_b / allowable_stress
     return BendingResult(
         curvature=kappa,
         bending_stress=sigma_b,

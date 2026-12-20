@@ -40,6 +40,7 @@ Units are consistent with the rest of ``structural_analysis``: lengths/thickness
 in mm, stresses in MPa.
 """
 
+import math
 from dataclasses import dataclass, field
 from typing import Dict, Optional
 
@@ -88,6 +89,32 @@ class MetalLossFFSResult:
 # ---------------------------------------------------------------------------
 # Input validation helpers
 # ---------------------------------------------------------------------------
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
+def _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m):
+    _positive(yield_strength=material.yield_strength,
+              youngs_modulus=material.youngs_modulus, gamma_m=gamma_m)
+    if not -1 < material.poissons_ratio <= 0.5:
+        raise ValueError("poissons_ratio must be in (-1, 0.5]")
+    for name, value in (("sigma_x", sigma_x), ("sigma_y", sigma_y), ("tau", tau)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+    if isinstance(geometry, StiffenedPanelGeometry):
+        stiffener = geometry.stiffener
+        _positive(plate_length=geometry.plate_length, plate_thickness=geometry.plate_thickness,
+                  spacing=stiffener.spacing, web_height=stiffener.web_height,
+                  web_thickness=stiffener.web_thickness,
+                  torsional_restraint_spacing=geometry.torsional_restraint_spacing)
+        if stiffener.section_type != "flatbar":
+            _positive(flange_width=stiffener.flange_width, flange_thickness=stiffener.flange_thickness)
+    else:
+        _positive(length=geometry.length, width=geometry.width, thickness=geometry.thickness)
+
+
 def _validate_loss_inputs(t_nominal: float, metal_loss_mm: float, fca_mm: float) -> float:
     """Validate metal-loss inputs and return the remaining thickness (mm).
 
@@ -95,12 +122,9 @@ def _validate_loss_inputs(t_nominal: float, metal_loss_mm: float, fca_mm: float)
     thickness (``t_nominal - metal_loss - fca``) is not strictly positive --
     a non-positive remaining wall is a perforation, not a buckling problem.
     """
-    if t_nominal <= 0:
-        raise ValueError(f"nominal thickness must be > 0, got {t_nominal}")
-    if metal_loss_mm < 0:
-        raise ValueError(f"metal_loss_mm must be >= 0, got {metal_loss_mm}")
-    if fca_mm < 0:
-        raise ValueError(f"fca_mm must be >= 0, got {fca_mm}")
+    for name, value in (("metal_loss_mm", metal_loss_mm), ("fca_mm", fca_mm)):
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0")
     t_rem = t_nominal - metal_loss_mm - fca_mm
     if t_rem <= 0:
         raise ValueError(
@@ -159,6 +183,7 @@ def assess_plate_uniform_loss(
     that critical stress is monotonically increasing in thickness, the retained
     fraction is in ``(0, 1]`` and decreases monotonically with metal loss.
     """
+    _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
     t_nom = geometry.thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
@@ -223,6 +248,7 @@ def assess_panel_uniform_loss(
     mode switching and decreases monotonically with loss. ``details`` records
     whether the governing mode changed vs nominal.
     """
+    _validate_buckling_inputs(panel, material, sigma_x, sigma_y, tau, gamma_m)
     t_nom = panel.plate_thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 
@@ -295,13 +321,11 @@ def max_acceptable_loss(
     so a simple bisection on the utilisation = 1 crossing is exact to ``tol_mm``.
     """
     t_nom = geometry.plate_thickness if is_panel else geometry.thickness
-    if t_nom <= 0:
-        raise ValueError(f"nominal thickness must be > 0, got {t_nom}")
-    if fca_mm < 0:
-        raise ValueError(f"fca_mm must be >= 0, got {fca_mm}")
-    if fca_mm >= t_nom:
+    _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
+    _positive(tol_mm=tol_mm)
+    if not math.isfinite(fca_mm) or not 0 <= fca_mm < t_nom:
         raise ValueError(
-            f"fca_mm ({fca_mm}) consumes the whole wall ({t_nom}); no loss budget.")
+            f"fca_mm must be finite and in [0, {t_nom})")
 
     evaluator = _panel_eval if is_panel else _plate_eval
 
@@ -399,10 +423,12 @@ def assess_plate_local_loss(
     buckles at a higher stress); the governing full-plate nominal utilisation is
     recorded in ``details["full_plate_nominal_utilization"]`` for context.
     """
-    if patch_length_mm <= 0 or patch_width_mm <= 0:
-        raise ValueError("patch dimensions must be > 0")
-    if patch_length_mm > geometry.length or patch_width_mm > geometry.width:
-        raise ValueError("patch cannot be larger than the plate it sits in")
+    _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
+    _positive(patch_length_mm=patch_length_mm, patch_width_mm=patch_width_mm)
+    if patch_length_mm > geometry.length:
+        raise ValueError("patch_length_mm must not exceed plate length")
+    if patch_width_mm > geometry.width:
+        raise ValueError("patch_width_mm must not exceed plate width")
 
     t_nom = geometry.thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)

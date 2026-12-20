@@ -158,6 +158,8 @@ def _weibull_histogram(
     pd.DataFrame
         Columns: ``range`` (MPa), ``count`` (cycles over design life).
     """
+    if not math.isfinite(design_life_years) or design_life_years <= 0:
+        raise ValueError("design_life_years must be finite and positive")
     total_cycles = design_life_years * cycles_per_year
 
     # Bin edges from 0 to 1.5× scale
@@ -412,6 +414,9 @@ def _compute_example(
     references: List[str],
 ) -> ExampleResult:
     """Run damage accumulation and build ExampleResult."""
+    for parameter, value in (("scf", scf), ("dff", dff)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{parameter} must be finite and positive")
     eff = histogram.copy()
     eff["range"] = histogram["range"] * scf
 
