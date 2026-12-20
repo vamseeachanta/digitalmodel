@@ -59,6 +59,10 @@ class LiquefactionResult:
 
 def stress_reduction_factor(depth_m: float) -> float:
     """Depth stress-reduction factor rd (Liao & Whitman 1986)."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(depth_m)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"depth_m must be finite and >= 0, got {depth_m!r}")
     if depth_m < 0.0:
         raise ValueError("depth_m must be non-negative")
     if depth_m <= 9.15:
@@ -81,6 +85,16 @@ def cyclic_stress_ratio(
     pga_g: float, sigma_v_kpa: float, sigma_v_eff_kpa: float, rd: float
 ) -> float:
     """Seed-Idriss cyclic stress ratio CSR = 0.65 (a_max/g)(sv/sv') rd."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(pga_g)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"pga_g must be finite and >= 0, got {pga_g!r}")
+    v = float(rd)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rd must be finite and > 0, got {rd!r}")
+    v = float(sigma_v_kpa)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"sigma_v_kpa must be finite and > 0, got {sigma_v_kpa!r}")
     if sigma_v_eff_kpa <= 0.0:
         raise ValueError("sigma_v_eff_kpa must be positive")
     return 0.65 * pga_g * (sigma_v_kpa / sigma_v_eff_kpa) * rd
@@ -108,6 +122,10 @@ def assess_liquefaction(
     k_sigma: float = 1.0,
 ) -> LiquefactionResult:
     """Per-layer factor of safety against liquefaction triggering."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(k_sigma)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"k_sigma must be finite and > 0, got {k_sigma!r}")
     if pga_g <= 0.0:
         raise ValueError("pga_g must be positive")
     if not layers:

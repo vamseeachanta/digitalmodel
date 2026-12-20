@@ -108,6 +108,19 @@ def speed_amplification_factor(
     Returns:
         Dynamic amplification factor (>= 1.0).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(assist_speed_kn)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"assist_speed_kn must be finite and >= 0, got {assist_speed_kn!r}")
+    v = float(reference_speed_kn)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"reference_speed_kn must be finite and > 0, got {reference_speed_kn!r}")
+    v = float(exponent)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"exponent must be finite and >= 0, got {exponent!r}")
+    v = float(cap)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cap must be finite and > 0, got {cap!r}")
     if assist_speed_kn < 0 or reference_speed_kn <= 0:
         raise ValueError("invalid speeds")
     raw = (assist_speed_kn / reference_speed_kn) ** exponent

@@ -27,6 +27,7 @@ HostType.TLP
 """
 
 from __future__ import annotations
+import math
 
 from dataclasses import dataclass, field
 from enum import Enum
@@ -343,6 +344,16 @@ def concept_selection(
     >>> result.selected_host.value
     'TLP'
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(water_depth)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"water_depth must be finite and > 0, got {water_depth!r}")
+    v = float(reservoir_size_mmbbl)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"reservoir_size_mmbbl must be finite and > 0, got {reservoir_size_mmbbl!r}")
+    # None or an infinite distance means no infrastructure nearby.
+    if distance_to_infra_km is not None and not (float(distance_to_infra_km) >= 0):
+        raise ValueError(f"distance_to_infra_km must be >= 0 or None, got {distance_to_infra_km!r}")
     # --- Validation ---
     if water_depth <= 0:
         raise ValueError(
