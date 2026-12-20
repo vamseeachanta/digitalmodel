@@ -99,7 +99,7 @@ def build_results(root=ROOT):
     def response(state, fraction, with_shape=False):
         tension, offset = state["mean_tension_kn"] * 1000, fraction * v["water_depth_m"]
         r = solve_static_response(length_m=length, top_offset_m=offset, tension_n=tension, ei_nm2=ei,
-                                  current_load_n_per_m=load)
+                                  current_load_n_per_m=load, constant_tension=True)
         ref = closed_form_static(length, offset, tension, ei, load)
         scale = offset / length + load * length / (2 * tension)
         row = {"offset_fraction": fraction, "offset_m": offset, "angle_lower_deg": r.angle_lower_deg,
@@ -157,9 +157,9 @@ def build_results(root=ROOT):
                                 "change_percent": 100 * (row["angle_lower_deg"] / ref["angle_lower_deg"] - 1)})
     tension, offset = base["mean_tension_kn"] * 1000, v["offset_fractions"][-1] * v["water_depth_m"]
     tilt = solve_static_response(length_m=length, top_offset_m=offset, tension_n=tension, ei_nm2=ei,
-                                 current_load_n_per_m=0.0)
+                                 current_load_n_per_m=0.0, constant_tension=True)
     drag = solve_static_response(length_m=length, top_offset_m=0.0, tension_n=tension, ei_nm2=ei,
-                                 current_load_n_per_m=load)
+                                 current_load_n_per_m=load, constant_tension=True)
     limits = {"offset_only": {"offset_m": offset, "angle_lower_rad": tilt.angle_lower_rad,
                               "angle_upper_rad": tilt.angle_upper_rad, "rigid_tilt_rad": offset / length,
                               "max_moment_nm": tilt.max_bending_moment_nm},

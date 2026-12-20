@@ -186,25 +186,46 @@ def tensioner_capability(p):
                   relative(check.utilization, hand), system_capacity_kn=check.capacity_kn)
 
 
+def string_angles_rad(offset, load, low, high, length, ei):
+    """End slopes of the string with linearly varying tension, with pinned-end layers (#4860).
+
+    ``T y' = C - w z``, ``C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb)``; each
+    end adds the bending-layer term ``-/+ y''/k`` with ``k = sqrt(T/EI)`` at that end.
+    Returns ``(lower string slope, lower slope with layer, upper slope with layer)``.
+    """
+    q = (high - low) / length
+    log = math.log(high / low)
+    c = (offset + load * (length / q - low * log / q**2)) * q / log
+
+    def curvature(z, t):
+        return -(q * (c - load * z) + load * t) / t**2
+
+    lower = c / low + curvature(0.0, low) / math.sqrt(low / ei)
+    upper = (c - load * length) / high - curvature(length, high) / math.sqrt(high / ei)
+    return c / low, lower, upper
+
+
 def static_response(p):
     b, c = drilling_basis(p), constants()
-    depth, tension, ei = p["water_depth_m"], b["mean_kn"] * 1000, b["tube"]["ei_nm2"]
+    depth, ei = p["water_depth_m"], b["tube"]["ei_nm2"]
+    low, high = b["bottom_kn"] * 1000, b["top_kn"] * 1000
     offset = watch_circle_radius_m(p["offset_pct"], depth)
     load = 0.5 * c["seawater_density_kg_m3"] * c["drag_coefficient"] * b["foam_od"] * b["speed"] ** 2
-    r = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=tension, ei_nm2=ei,
-                              current_load_n_per_m=load)
-    k = math.sqrt(tension / ei)
-    hand = offset / depth + load / tension * (depth / 2 - math.tanh(k * depth / 2) / k)
-    # String with linearly varying tension: T y' = C - w z; C from the top offset.
-    low, high = b["bottom_kn"] * 1000, b["top_kn"] * 1000
-    q = (high - low) / depth
-    log = math.log(high / low)
-    varying = (offset + load * (depth / q - low * log / q**2)) * q / log / low
+    # Tension varies from the lower flex joint (top less the apparent weight) to the top (#4860).
+    r = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=high, ei_nm2=ei,
+                              current_load_n_per_m=load, bottom_tension_n=low)
+    # Revision 2 value for the verdict comparison: constant mid-length tension.
+    constant = solve_static_response(length_m=depth, top_offset_m=offset, tension_n=b["mean_kn"] * 1000,
+                                     ei_nm2=ei, current_load_n_per_m=load, constant_tension=True)
+    string, hand, _ = string_angles_rad(offset, load, low, high, depth, ei)
     angle = max(abs(r.angle_lower_deg), abs(r.angle_upper_deg))
     limit = study()["drilling"]["flexjoint_mean_limit_deg"]["value"]
-    return result(verdict(angle / limit), "static flex-joint angle against the mean limit", angle / limit,
+    return result(verdict(angle / limit), "static flex-joint angle against the mean limit, tension varying along "
+                  "the riser; comparator is the string formula with end layers", angle / limit,
                   relative(r.angle_lower_rad, hand), lower_angle_deg=r.angle_lower_deg,
-                  upper_angle_deg=r.angle_upper_deg, lower_angle_varying_tension_deg=math.degrees(math.atan(varying)),
+                  upper_angle_deg=r.angle_upper_deg, lower_angle_varying_tension_deg=math.degrees(math.atan(string)),
+                  lower_angle_constant_tension_deg=constant.angle_lower_deg,
+                  small_angle_exceeded=r.small_angle_exceeded,
                   max_bending_moment_knm=r.max_bending_moment_nm / 1000)
 
 
@@ -254,22 +275,25 @@ def operating_envelope(p):
     pool = [v for v in (size["moonpool_length_m"], size["moonpool_width_m"]) if v]
     r = compute_operating_envelope(
         section=_section(b), water_depth_m=p["water_depth_m"], length_m=p["water_depth_m"],
-        tension_n=b["mean_kn"] * 1000, criteria=_criteria(), offsets_pct=offsets, current_speeds_mps=[b["speed"]],
+        tension_n=b["top_kn"] * 1000, bottom_tension_n=b["bottom_kn"] * 1000, criteria=_criteria(),
+        offsets_pct=offsets, current_speeds_mps=[b["speed"]],
         seastates=[SeaState(p["hs_m"], p["tp_s"])], rao_heave_m_per_m=vertical,
         rig_limits=RigEnvelopeLimits(tj_stroke_m=_stroke_available(p), moonpool_half_min_m=min(pool) / 2 if pool else None))
     at = offsets.index(p["offset_pct"])
     values = {k: float(v[at, 0, 0]) for k, v in r.per_limit_utilisation.items() if np.isfinite(v[at, 0, 0])}
     governing = max(values, key=values.get)
     load = CurrentProfile(b["speed"]).drag_load_n_per_m(b["od"])  # the tool has no foam diameter
-    tension, ei = b["mean_kn"] * 1000, b["tube"]["ei_nm2"]
-    k, depth = math.sqrt(tension / ei), p["water_depth_m"]
-    hand = math.degrees(p["offset_pct"] / 100 + load / tension * (depth / 2 - math.tanh(k * depth / 2) / k)) / 2.0
+    depth = p["water_depth_m"]
+    _, lower, upper = string_angles_rad(watch_circle_radius_m(p["offset_pct"], depth), load, b["bottom_kn"] * 1000,
+                                        b["top_kn"] * 1000, depth, b["tube"]["ei_nm2"])
+    hand = math.degrees(max(abs(lower), abs(upper))) / 2.0
     mask = r.allowable_mask[:, 0, 0]
     return result(verdict(values[governing]), f"governing limit: {governing}", values[governing],
                   relative(values["flexjoint_angle"], hand), governing_limit=governing,
                   max_operable_offset_pct=float(max((o for o, ok in zip(offsets, mask) if ok), default=-1.0)),
                   von_mises_utilisation=values["von_mises"], flexjoint_utilisation=values["flexjoint_angle"],
-                  moonpool_utilisation=values.get("moonpool"))
+                  moonpool_utilisation=values.get("moonpool"),
+                  small_angle_exceeded=bool(r.small_angle_exceeded[at, 0]))
 
 
 def operability_atlas(p):
@@ -302,7 +326,8 @@ def drift_off(p):
     sea = EnvironmentalConditions(wave_hs=p["hs_m"], wave_tp=p["tp_s"], wave_direction=0.0, current_speed=b["speed"],
                                   current_direction=0.0, wind_speed=p["wind_m_s"], wind_direction=0.0)
     r = drift_off_screen(DPState(), sea, section=_section(b), water_depth_m=p["water_depth_m"],
-                         length_m=p["water_depth_m"], tension_n=b["mean_kn"] * 1000, criteria=_criteria(), config=config)
+                         length_m=p["water_depth_m"], tension_n=b["top_kn"] * 1000,
+                         bottom_tension_n=b["bottom_kn"] * 1000, criteria=_criteria(), config=config)
     # Full reflection of a long-crested irregular sea: rho g Hs^2 / 16 per metre of beam.
     wave = 1025 * 9.81 * p["hs_m"] ** 2 / 16 * size["beam_m"]
     force = (wave + 0.5 * 1025 * size["loa_m"] * size["draft_m"] * b["speed"] ** 2
