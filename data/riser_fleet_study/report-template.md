@@ -1,5 +1,7 @@
 # Fleet-wide brute-force riser run, December 2026
 
+Revision 4, 20 December 2026. Two desk decisions were applied and the whole run was repeated ([#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868), [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866)). The VIV screen has a long-riser path for risers longer than 100 diameters, and the drillship tensioner row is read as a system rating of all 16 units, an assumption.
+
 Revision 3, 20 December 2026. The drilling-riser static response, operating envelope and drift-off screen now use the effective tension varying from the top tension to the lower flex-joint tension (top tension less the apparent weight of riser and contents), and flag angles above 10° ([#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860)). The whole run was repeated.
 
 Revision 2, 19 December 2026. The whole run was repeated after four corrections to the tools. Drillship tensioner passes are withdrawn, the moonpool check no longer uses vessel offset, the drift-off screen uses a lower wave-drift force, and the VIV screen states its S-N curve.
@@ -9,10 +11,10 @@ Revision 2, 19 December 2026. The whole run was repeated after four corrections 
 The run covered {{cases}} cases and made {{runs}} tool runs in {{wall}} s. The closed-form tools do their arithmetic correctly: every closed-form comparator agrees within 0.1 %, and no run ended in an unexpected error ({{exceptions}} exceptions). The varying-tension flex-joint angle has no closed form; its comparator, the string formula with a first-order end layer, agrees within 0.1 % for {{static_compared_close}} of {{static_compared}} distinct inputs and differs by up to {{static_compared_max_pct}} % where the end layer is a large share of the angle (short risers at low bottom tension). On such a case a finite-element beam reproduces the tool to 1e-5 (`tests/drilling_riser/test_varying_tension_default.py`). The weak points are modelling choices and missing inputs:
 
 - **Lower flex-joint angle now uses varying tension (revision 3).** Revision 2 used one constant mid-length tension. With tension varying along the riser, the lower angle is {{angle_ratio_bare_min}} to {{angle_ratio_bare_max}} times the revision 2 value on bare joints and {{angle_ratio_foam_min}} to {{angle_ratio_foam_max}} times on foamed joints (cases up to 10° at constant tension). Of the {{static_pass_constant}} cases that passed the 2° mean limit at constant tension, {{static_pass_lost}} now exceed it and {{static_pass_gained}} change the other way; {{static_pass}} pass. {{angle_over_10}} cases have a flex-joint angle above 10° and carry the small-angle flag.
-- **No drillship has a tensioner verdict.** The sources do not settle whether the 3,600 kips in the drillship row is per unit or for the whole system, so all {{drillship_stopped}} drillship cases stop. Revision 1 passed them by reading it as per unit.
+- **{{drillship_fail}} drillship cases exceed the tensioner rating (revision 4).** The 3,600 kips of the drillship row is now read as the rating of the whole 16-unit system, 225 kips for each unit. That reading is an assumption, the lower of the two in the registry summaries, because the source page is not public. With one unit failed, {{drillship_pass}} drillship cases pass and {{drillship_fail}} exceed the rating; an independent count of top tension above 3,375 kips gives {{drillship_fail_total}}. Every case that exceeds it is a bare riser (no foam) at 2,377 m or deeper.
 - **Moonpool clearance is not evaluated.** The check now needs the drop from the upper flex joint to the hull bottom, which the public rig table does not give. {{moonpool_cases}} cases have a moonpool size and {{moonpool_checked}} are checked. A pass of the operating envelope does not cover the moonpool.
 - **Foam drag is missing from the operating envelope.** The tool puts current on the 21 in pipe, not the 49 in foam. Of {{foam_pass_tool}} foamed cases inside its angle limit, {{foam_pass_lost}} exceed it with drag on the foam.
-- **The VIV screen escalates in all {{viv_escalated}} of {{viv_ran}} runs** and never clears or fails a riser.
+- **The VIV screen now gives verdicts on long risers, but clears none (revision 4).** All {{viv_long}} of {{viv_ran}} runs are longer than 100 diameters and take the long-riser path. A mode counts when its power-in length is more than 10 % of the riser length, an assumed input. The unit modal stress is the pinned-beam value E (OD/2) D (nπ/L)². The damage of the dominant mode decides the verdict. {{viv_fail}} runs fail: the dominant mode uses more than the allowable damage. {{viv_t10}} escalate because it uses more than 10 % of the allowable, where the multi-mode response would matter. The other {{viv_t6}} would clear on cross-flow alone, but in-line lock-in is not assessed for risers, so they escalate (T6). {{viv_pass}} runs pass. The verdict is the same at power-in fractions of 5 % and 20 % in {{viv_sensitivity_same}} of {{viv_ran}} runs. In the benign class, {{viv_long_pass_benign}} of {{viv_benign}} runs clear on cross-flow alone.
 
 For the fleet itself, required top tension grows linearly with depth, and foam matters more than any other input. A bare riser at 3,000 m needs 16 to 20 MN, against 4 to 7 MN with 90 % foam. Nearly all SCR and SLWR cases have a feasible static shape from 500 m to 3,000 m; the failures are in shallow water.
 
@@ -98,7 +100,7 @@ A zero difference shows that the code evaluates its formula correctly. It does n
 
 {{stop_table}}
 
-Table 7. The 15 most frequent reasons that a tool gave no verdict. Rules T1 to T4 belong to the VIV screen: no modal stress, high amplitude, three or more modes, and modal coverage. The full list is `data/riser_fleet_study/not-run-reasons.csv`.
+Table 7. The 15 most frequent reasons that a tool gave no verdict. Rules T6 and T10 belong to the VIV screen: in-line lock-in not assessed, and dominant-mode damage above 10 % of the allowable on the long-riser path. The full list is `data/riser_fleet_study/not-run-reasons.csv`.
 
 ## Ranked tool failures
 
@@ -108,10 +110,10 @@ Ranked by effect on a verdict, then by cases affected.
 |---|---|---|---|
 | 1 | Constant tension understated the lower flex-joint angle; no small-angle warning | corrected in revision 3; {{static_pass_lost}} of {{static_pass_constant}} constant-tension passes now fail; {{angle_over_10}} angles above 10° are flagged | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860), corrected |
 | 2 | Moonpool clearance has no input for the flex-joint height above the hull bottom | {{moonpool_cases}} cases with moonpool data, not evaluated | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862), check corrected |
-| 3 | Basis of the drillship tensioner row not confirmed | {{drillship_stopped}} drillship cases without a verdict; {{drillship_fail_total}} exceed capacity if the row is a system total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
+| 3 | Basis of the drillship tensioner row not confirmed | read as a system rating by desk decision (an assumption); {{drillship_fail}} drillship cases exceed it | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866), assumed |
 | 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |
 | 5 | Wave-drift force was 8 times the full-reflection bound | corrected; {{drift_fail}} of {{drift_ran}} drift-off runs still fail | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
-| 6 | VIV screen never reaches a verdict | all {{viv_ran}} runs | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868) |
+| 6 | VIV screen never reached a verdict on long risers | long-riser path added; {{viv_fail}} fail, {{viv_t10}} escalate on dominant-mode damage, {{viv_t6}} escalate only because in-line lock-in is not assessed | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868), in-line open |
 | 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | [#4870](https://github.com/vamseeachanta/digitalmodel/issues/4870) |
 | 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | [#4872](https://github.com/vamseeachanta/digitalmodel/issues/4872) |
 | 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | [worldenergydata #2298](https://github.com/vamseeachanta/worldenergydata/issues/2298) |
@@ -123,7 +125,7 @@ Table 8. Ranked failures. Numbers are counts of cases, not of distinct inputs.
 
 - **Operability atlas.** Where its depth matches, its verdict differs from a direct envelope run in {{atlas_pass_envelope_fail}} cases that pass in the atlas only and {{atlas_fail_envelope_pass}} that pass in the direct run only. The difference is the atlas's fixed tension, {{atlas_tension_min}} to {{atlas_tension_max}} times the tension each case needs, and its pipe-only drag.
 - **Drift-off.** The watch circle is zero in {{drift_zero_circle}} of {{drift_ran}} runs, because the current alone exceeds the angle limit. The wave-drift force is now the full-reflection bound, ρgHs²/16 per metre of beam.
-- **Tensioners.** With 3,600 kips read as a system total, {{drillship_fail_total}} of {{drillship_cases}} drillship cases would exceed capacity. No verdict is given until the basis is confirmed.
+- **Tensioners.** With 3,600 kips read as a system total, {{drillship_fail}} of {{drillship_cases}} drillship cases exceed capacity with one unit failed. The open-water rating of the completion/workover riser uses the same row and now passes on drillships too.
 
 ## Reproduce
 
