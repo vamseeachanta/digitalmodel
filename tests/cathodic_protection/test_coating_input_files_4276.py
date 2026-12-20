@@ -33,7 +33,7 @@ def test_the_three_coating_files_are_present():
 
 @pytest.mark.parametrize("path", FILES, ids=[f.stem for f in FILES])
 def test_coating_file_runs_and_states_the_solver_results(path):
-    doc = yaml.safe_load(path.read_text())
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert "resistance_ohm_m2" not in doc["inputs"].get("coating", {})
     results = _run(doc["inputs"])
     stated = doc["results_on_main"]
@@ -55,7 +55,7 @@ def test_coating_file_runs_and_states_the_solver_results(path):
 
 @pytest.mark.parametrize("path", FILES, ids=[f.stem for f in FILES])
 def test_stated_change_against_good_coating(path):
-    doc = yaml.safe_load(path.read_text())
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     good_inputs = copy.deepcopy(doc["inputs"])
     good_inputs["pipeline"].update(coating_breakdown_a=0.005, coating_breakdown_b=0.002)
     good, case = _run(good_inputs), _run(doc["inputs"])

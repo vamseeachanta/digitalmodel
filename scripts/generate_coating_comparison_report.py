@@ -24,7 +24,7 @@ def create_comparison_data():
     import yaml
     from digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection import (
         CathodicProtection)
-    load = lambda n: yaml.safe_load(Path(f"config/input/cp_{n}_coating.yaml").read_text())["inputs"]  # noqa: E731
+    load = lambda n: yaml.safe_load(Path(f"config/input/cp_{n}_coating.yaml").read_text(encoding="utf-8"))["inputs"]  # noqa: E731
     good = copy.deepcopy(load("average"))
     good["pipeline"].update(coating_breakdown_a=0.005, coating_breakdown_b=0.002)
     cases = {"Excellent": load("excellent"), "Good": good, "Average": load("average"), "Poor": load("poor")}
