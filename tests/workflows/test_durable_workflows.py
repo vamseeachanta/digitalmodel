@@ -2151,6 +2151,21 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         with pytest.raises(FileExistsError, match="retain previous analysis"):
             engine(inputfile=str(input_path))
         assert {path: path.read_bytes() for path in outputs} == retained
+    elif workflow["id"] == "platform-screen":
+        payload = cfg["platform_screen"]
+        result = payload["result"]
+        summary = output_root / workflow["outputs"][0]
+        assert json.loads(summary.read_text(encoding="utf-8"))["screening_status"] == "PASS"
+        assert result["overall_verdict"] == "PASS" and not result["not_evaluated"]
+        assert len(result["table"]) == 9
+        stab = result["engines"]["stability"]
+        # Ring hull at 20 m: (2 x 72 x 12 x 8 + 2 x 12 x 48 x 8 + 4 x 12 x 12 x 12) m3 x 1.025 t/m3.
+        assert stab["displacement_t"] == pytest.approx(29952.0 * 1.025, rel=1e-12)
+        # Seven of eight 16 x 11 x 7 m tanks, 98 % usable, 1.025 t/m3.
+        assert stab["ballast_usable_with_one_unavailable_t"] == pytest.approx(7 * 16 * 11 * 7 * 0.98 * 1.025)
+        assert stab["ballast_required_t"] == pytest.approx(stab["displacement_t"] - stab["loads"]["total_t"])
+        assert result["governing_check"] == "ballast needed within the tanks, largest tank unavailable"
+        assert result["sensitivity"]["moves_governing_margin_most"] == "draft_m"
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         result = cfg["pipeline_defect_screen"]
         assert len(result["methods"]) == 6
