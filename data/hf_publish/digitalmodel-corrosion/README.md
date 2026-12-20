@@ -50,7 +50,7 @@ Rows: 768. Columns: allowable_delta_v, anodic_member, delta_v, environment, envi
 
 ## Build
 
-Built from digitalmodel commit `e9870daa7a1aa736fe1e260521c315413059abf0` on 2026-12-20 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `fff78c3b354a1117cc8a1ea1050b4d12fc9b70b5` on 2026-12-20 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|

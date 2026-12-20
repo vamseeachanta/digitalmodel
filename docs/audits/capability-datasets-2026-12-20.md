@@ -5,7 +5,7 @@ The website capability page reads two tables from Hugging Face datasets that are
 - `aceengineer/digitalmodel-atlas-explorer`, config `mooring_fatigue`;
 - `aceengineer/digitalmodel-corrosion`, config `cathodic_protection`.
 
-Both datasets are rebuilt from main into `data/hf_publish/`, with their other configs, because each upload replaces a whole dataset. The column names do not change. The rebuild was made at commit `e9870daa7a1aa736fe1e260521c315413059abf0` on 2026-12-20. The commit, date, standards and editions are in each `README.md` (section "Build") and in `build_record.json`.
+Both datasets are rebuilt from main into `data/hf_publish/`, with their other configs, because each upload replaces a whole dataset. The column names do not change. The rebuild was made at commit `fff78c3b354a1117cc8a1ea1050b4d12fc9b70b5` on 2026-12-20. The commit, date, standards and editions are in each `README.md` (section "Build") and in `build_record.json`.
 
 The comparison below uses the website snapshots in `data/hf-cache/` of aceengineer-website at main on 2026-12-20. Each snapshot holds the first 100 rows of the published table and its total row count.
 
