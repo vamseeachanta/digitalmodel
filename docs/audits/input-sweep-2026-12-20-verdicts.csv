@@ -1,0 +1,104 @@
+module,function,input,kind,result,valid result,effect,status
+digitalmodel.asset_integrity.applicability,check_upper_limit,value,negative,ok=True,ok=False,pass from fail,harmless - generic comparator; a value below the upper limit is inside the range
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,gamma_m,negative,acceptable=True,acceptable=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.asset_integrity.ffs_lookup,evaluate_plate_metal_loss,sigma_x_mpa,negative,acceptable=True,acceptable=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
+digitalmodel.cathodic_protection.api_rp_1632,check_protection_potential,measured_potential_V_CSE,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
+digitalmodel.cathodic_protection.iso_15589_2,check_protection_potential,measured_V_AgAgCl,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
+digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
+digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[1][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
+digitalmodel.hydrodynamics.quad_mesh_quality,assess_quad_mesh,nodes[3][0],negative,panels[0].checks.convexity.status=pass,panels[0].checks.convexity.status=fail,pass from fail,harmless - node coordinates are signed; moving a node legitimately changes convexity
+digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_astm_g42,evaluate_g42,reference_temperature_c,negative,passes=True,passes=False,pass from fail,harmless - -25 C is inside the documented reference range of -50 to 200 C
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,bend_radius,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,crushing_strain_limit,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,factor_of_safety,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.integrity,concrete_crushing_check,strain_concentration_factor,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.stress,smys_stress_check,outer_diameter,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.installation.pipelay.stress,smys_stress_check,youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,rods_parted,static_peak_load_lbs,negative,True,False,pass from fail,fixed - PRO-58
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,dynamic_fluid_level_m,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
+digitalmodel.production_engineering.esp_pump_hydraulics,size_esp,wellhead_pressure_kpa,negative,checks[0].passes=True,checks[0].passes=False,pass from fail,fixed - PRO-58
+digitalmodel.residual.skill,is_significant,rmse_after,negative,True,False,pass from fail,fixed - PRO-58
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,NaN,True,False,pass from fail,fixed - PRO-58
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,min_value,negative,True,False,pass from fail,harmless - a negative lower bound is a valid range
+digitalmodel.solvers.orcaflex.modular_input_validation.utils,is_within_range,value,NaN,True,False,pass from fail,fixed - PRO-58
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,mooring_chain,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,pipeline_girth_weld,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,fa,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.elastic_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.wall_thickness,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,fa,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.jacket_topside.member_checks,bending_uc,fb,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[0],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed forces enter by magnitude; the sweep replaced the negative baseline -20 by -1, a smaller load"
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[3],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed torque enters by magnitude; the sweep replaced the negative baseline -12 by -1, a smaller load"
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_moment,negative,passes=True,passes=False,pass from fail,"harmless - the signed moment enters as |Md|; the sweep replaced -1207.9 by -1, a smaller moment"
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_sc,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,moment_resistance,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,axial_stress_mpa,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,applied_shear_mpa,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,fca_mm,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.thickness,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,metal_loss_mm,NaN,passes=True,passes=False,pass from fail,fixed
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
+digitalmodel.subsea.capping_stack.containment_capacity,check_containment,reservoir_pressure,negative,is_contained=True,is_contained=False,pass from fail,fixed
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.daf,negative,feasible=True,feasible=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.subsea.capping_stack.deployment,feasibility,stack.mass_air,negative,feasible=True,feasible=False,pass from fail,fixed
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,allowable_stress,negative,passed=True,passed=False,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,negative,passed=True,passed=False,pass from fail,fixed
+digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,minimum_bend_radius,negative,passes=True,passes=False,pass from fail,fixed
+digitalmodel.subsea.hipps.overpressure,overpressure_envelope,p_initial,negative,passed=True,passed=False,pass from fail,fixed
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,p_header,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].dp_jumper,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].p_tree,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,dp_jumper,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_header,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_tree,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,depth,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,rho_sw,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
+digitalmodel.tug.fendering,berthing_energy,eccentricity_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
+digitalmodel.tug.fendering,berthing_energy,mass_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
+digitalmodel.tug.fendering,berthing_energy,softness_coefficient,negative,adequate=True,adequate=False,pass from fail,fixed - PRO-58
+digitalmodel.tug.stability_girting,is_self_righting,threshold_deg,negative,True,False,pass from fail,fixed - PRO-58
+digitalmodel.weather_window.workflow,assess_weather_window,hs_timeseries[2],negative,screening_status=pass,screening_status=fail,pass from fail,fixed - on main before PRO-58: a negative height is a missing reading and breaks the spell
+digitalmodel.weather_window.workflow,assess_weather_window,required_workability_pct,negative,screening_status=pass,screening_status=fail,pass from fail,fixed - refused on main before PRO-58
+digitalmodel.workflows.installation_response_metrics,classify_case,metrics.peak.value,negative,status=pass,status=fail,pass from fail,harmless - caller-supplied maximum on a signed value; a negative peak is below the maximum
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[1][1],NaN,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[1][1],negative,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
+digitalmodel.tug.stability_girting,is_self_righting,gz_curve[2][1],NaN,True,False,pass from fail,fixed - PRO-58 - found by the PRO-58 rerun; not in the 20 Dec list
