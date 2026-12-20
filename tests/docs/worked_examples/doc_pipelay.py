@@ -45,7 +45,7 @@ def _synthetic_wiki():
         for r in RECS:
             path = os.path.join(wiki, r["wiki_path"])
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w") as f:
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(
                     "---\n"
                     + "\n".join(f"{k}: {v}" for k, v in r.items() if k != "wiki_path")

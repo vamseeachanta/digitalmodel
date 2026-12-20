@@ -9,7 +9,7 @@ DOCUMENT = "docs/domains/asset-integrity/jacket-damaged-member-screen.md"
 
 def cases():
     cfg = yaml.safe_load(
-        open("examples/workflows/jacket-damaged-member-screen/input.yml")
+        open("examples/workflows/jacket-damaged-member-screen/input.yml", encoding="utf-8")
     )
     r = screen_campaign(cfg)
     dent, corr, sev = r["members"]

@@ -7,7 +7,7 @@ DOCUMENT = "docs/registry/implementation-map-families.md"
 
 
 def cases():
-    doc = yaml.safe_load(Path("docs/registry/implementation-map.yaml").read_text())
+    doc = yaml.safe_load(Path("docs/registry/implementation-map.yaml").read_text(encoding="utf-8"))
     fam = {f["id"]: f for f in doc["families"]}
     sc = fam["scour"]
     calc = sorted(

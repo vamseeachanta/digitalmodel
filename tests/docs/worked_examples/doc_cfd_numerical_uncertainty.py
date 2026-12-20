@@ -145,7 +145,7 @@ def cases():
     add("T4 GUM s", 1.489, rr.standard_deviation, 5e-4)
     add("T4 GUM s/sqrt20", 0.333, rr.standard_deviation / math.sqrt(20), 5e-4)
     # Table 5
-    rec = json.loads(Path("docs/api/cfd/sloshing-convergence.json").read_text())
+    rec = json.loads(Path("docs/api/cfd/sloshing-convergence.json").read_text(encoding="utf-8"))
     sw = rec["mesh_sweep"]
     r = least_squares_uncertainty(
         [1 / s["cells_per_breadth"] for s in sw], [s["freq_meas_hz"] for s in sw]

@@ -152,7 +152,7 @@ def cases():
         )
     )
     pos, up, dn = [], [], []
-    with open("docs/collide_pe/dynacard-undulations/dynacard_digitized.csv") as f:
+    with open("docs/collide_pe/dynacard-undulations/dynacard_digitized.csv", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             pos.append(float(row["position_in"]))
             up.append(float(row["upstroke_load_lb"]))

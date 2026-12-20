@@ -10,7 +10,7 @@ from digitalmodel.marine_ops.installation.hanging_monopile_report import calcula
 DOCUMENT = "docs/domains/installation/hanging-monopile-lowering.md"
 
 
-CFG = yaml.safe_load(open("examples/workflows/hanging-monopile/input.yml"))[
+CFG = yaml.safe_load(open("examples/workflows/hanging-monopile/input.yml", encoding="utf-8"))[
     "hanging_monopile"
 ]
 # depth: (pile alone, c1, c2, coupling, grip6, grip8, grip10, bs6, bs8, bs10)
