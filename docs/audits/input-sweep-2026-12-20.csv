@@ -2453,7 +2453,7 @@ digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,flow.waterc
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
-digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,harmless - API gravity is signed above -131.5 (specific gravity above 1.076); NaN and -131.5 or below are refused
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
 digitalmodel.production_engineering.vlp_correlations,beggs_brill_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
@@ -2472,7 +2472,7 @@ digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,flow.wat
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
-digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,harmless - API gravity is signed above -131.5 (specific gravity above 1.076); NaN and -131.5 or below are refused
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
 digitalmodel.production_engineering.vlp_correlations,hagedorn_brown_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
@@ -2491,7 +2491,7 @@ digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.gas_gravity,negative,1.433349261024212,1.433349261024212,unchanged,fixed
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,NaN,1.0,1.433349261024212,changed number,fixed
-digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.oil_api,negative,1.433349261024212,1.433349261024212,unchanged,harmless - API gravity is signed above -131.5 (specific gravity above 1.076); NaN and -131.5 or below are refused
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,NaN,1.0,1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,fluid.temperature_f,negative,1.433349261024212,1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
 digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,tubing.depth_ft,NaN,1.0,1.433349261024212,changed number,fixed
@@ -2504,7 +2504,7 @@ digitalmodel.production_engineering.vlp_correlations,simplified_homogeneous_pwf,
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.gas_gravity,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
-digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,fixed
+digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.oil_api,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,harmless - API gravity is signed above -131.5 (specific gravity above 1.076); NaN and -131.5 or below are refused
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,fluid.temperature_f,negative,[0]=1.433349261024212,[0]=1.433349261024212,unchanged,harmless - degF temperature is signed (refused at or below absolute zero)
 digitalmodel.production_engineering.vlp_correlations,vlp_curve,gor_scf_per_bbl,NaN,[0]=1.0,[0]=1.433349261024212,changed number,fixed
