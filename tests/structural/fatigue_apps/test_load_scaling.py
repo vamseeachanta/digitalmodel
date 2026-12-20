@@ -194,7 +194,7 @@ def test_damage_under_scaled_tension_hand_values(processor):
     # D = 0.5 / 4.814815e6 + 0.5 / 178326.5 = 0.5 (60^3 + 180^3) / 1.04e12
     #   = 0.5 x 6.048e6 / 1.04e12 = 2.907692e-6
     damage = calculator.calculate_damage(ranges, counts)
-    assert damage == pytest.approx(2.907692e-6, rel=1e-6)
+    assert damage == pytest.approx(2.907692e-6, rel=1e-6, abs=0.0)
 
     # FC001: [50, 47.5, 52.5] kN. Half cycles of 2.5 and 5 MPa, below the knee:
     # D = 0.5 (2.5^5 + 5^5) / 2.30e15 = 0.5 x 3222.65625 / 2.30e15 = 7.005775e-13
@@ -202,7 +202,7 @@ def test_damage_under_scaled_tension_hand_values(processor):
     ranges, counts = RainflowCounter().count_cycles(first.scaled_tension * MPA_PER_KN)
     np.testing.assert_allclose(ranges, [2.5, 5.0])
     assert calculator.calculate_damage(ranges, counts) == pytest.approx(
-        7.005775e-13, rel=1e-6
+        7.005775e-13, rel=1e-6, abs=0.0
     )
 
     # The same wind-only history at twice the wind speed: factor (20/10)^2 = 4
@@ -211,5 +211,5 @@ def test_damage_under_scaled_tension_hand_values(processor):
     base = calculator.calculate_damage(*RainflowCounter().count_cycles(wind * 4.0))
     doubled = calculator.calculate_damage(*RainflowCounter().count_cycles(wind * 16.0))
     # 0.5 (80^3 + 160^3) / 1.04e12 = 2.215385e-6, and 64 times that
-    assert base == pytest.approx(2.215385e-6, rel=1e-6)
-    assert doubled == pytest.approx(64 * base, rel=1e-12)
+    assert base == pytest.approx(2.215385e-6, rel=1e-6, abs=0.0)
+    assert doubled == pytest.approx(64 * base, rel=1e-12, abs=0.0)
