@@ -272,3 +272,13 @@ def test_drift_off_stub_library_is_licensed_false_and_registered():
     assert ok.in_range and ok.value >= 1.0
     bad = atlas.predict({"mode": "drilling", "current_speed_mps": 9.9, "hs_m": 3.0})
     assert not bad.in_range
+
+
+def test_missing_thrust_gets_zero_credit_not_an_error():
+    # PRO-87 (review note on #5392): DPState declares total_available_thrust_n
+    # optional; with no thruster online, None means no thrust credit, the same
+    # result as 0 N.
+    none = _screen(DPState(thrusters_online=0), _cond())
+    zero = _screen(DPState(thrusters_online=0, total_available_thrust_n=0.0), _cond())
+    assert none.status == zero.status
+    assert none.time_to_limit_s == zero.time_to_limit_s

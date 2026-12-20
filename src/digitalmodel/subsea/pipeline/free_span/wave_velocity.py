@@ -86,7 +86,7 @@ def jonswap_gamma(Hs: float, Tp: float) -> float:
     float
         Peak enhancement factor γ.
     """
-    _v.positive("Hs", Hs)
+    _v.non_negative("Hs", Hs)  # 0: calm sea
     _v.positive("Tp", Tp)
     phi = Tp / math.sqrt(Hs) if Hs > 0 else 5.0
     if phi <= 3.6:
@@ -123,7 +123,7 @@ def jonswap_spectrum(
         a finite frequency grid retains its bandwidth loss. The source and
         numerical basis are in docs/domains/installation/jonswap-normalisation.md.
     """
-    _v.positive("Hs", Hs)
+    _v.non_negative("Hs", Hs)  # 0: calm sea
     _v.positive("Tp", Tp)
     _v.non_negative_values("omega", omega)
     if gamma is None:
@@ -275,8 +275,9 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     ndarray
         Velocity transfer function G(ω) [1/s].
     """
-    _v.non_negative_values("omega", omega)
-    _v.non_negative_values("k", k)
+    # Masked entries are excluded bins: only the unmasked values are checked.
+    _v.non_negative_values("omega", omega.compressed() if np.ma.isMaskedArray(omega) else omega)
+    _v.non_negative_values("k", k.compressed() if np.ma.isMaskedArray(k) else k)
     _v.positive("depth", depth)
     _v.finite("z_pipe", z_pipe)
     asarray = np.ma.asarray if np.ma.isMaskedArray(k) else np.asarray

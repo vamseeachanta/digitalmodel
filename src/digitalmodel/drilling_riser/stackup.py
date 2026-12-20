@@ -164,7 +164,7 @@ def minimum_slip_ring_tension(
     ):
         _v.non_negative(_name, _value)
     _v.positive("f_wt", f_wt)
-    _v.positive("f_bt", f_bt)
+    _v.non_negative("f_bt", f_bt)  # 0: complete loss of buoyancy
     weight_term = submerged_weight_kn * f_wt
     buoyancy_term = buoyancy_uplift_kn * f_bt
     pressure_term = internal_area_m2 * (

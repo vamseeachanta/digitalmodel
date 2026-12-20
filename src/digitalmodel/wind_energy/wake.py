@@ -53,7 +53,10 @@ def grid_layout(n_rows: int, n_cols: int, spacing_x_m: float, spacing_y_m: float
 
     ``rotation_deg`` turns the whole grid clockwise about its centre.
     """
-    _v.positive("spacing_x_m", spacing_x_m)
+    if n_cols == 1:  # one column: zero x spacing gives no coincident turbines
+        _v.non_negative("spacing_x_m", spacing_x_m)
+    else:
+        _v.positive("spacing_x_m", spacing_x_m)
     _v.non_negative("spacing_y_m", spacing_y_m)
     _v.finite("rotation_deg", rotation_deg)
     ix, iy = np.meshgrid(np.arange(n_cols), np.arange(n_rows))
