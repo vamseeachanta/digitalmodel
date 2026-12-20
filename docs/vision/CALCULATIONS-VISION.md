@@ -218,9 +218,9 @@ Which calculations unlock which workflow patterns:
 
 ## Calculation Report Standard
 
-All calculations follow the calculation-report skill pattern:
+Use the [YAML report generator](../domains/reporting/yaml-calculation-report.md) for the worked examples.
 - YAML schema: `config/reporting/calculation-report-schema.yaml`
-- Generator: `scripts/reporting/generate-calc-report.py`
+- Generator: `scripts/reporting/generate_calc_report.py`
 - Examples: `examples/reporting/` (3 new this sprint: pile capacity, on-bottom stability, SEPD decline)
 
 Report structure:
