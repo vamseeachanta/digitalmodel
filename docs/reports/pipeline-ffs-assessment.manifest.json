@@ -839,7 +839,7 @@
     "src/digitalmodel/asset_integrity/pipeline_defect_screen.py": "60096aad7312b6b7b2914230ca5b3a92db2b6e7da1fe28f482bec6e8863a8a12",
     "src/digitalmodel/asset_integrity/pipeline_defect_screen_inputs.py": "875626eb053a5333f082ee5c83486a048dee77dcc102e6bdbeed4e5e86aa7f1c",
     "src/digitalmodel/asset_integrity/rstreng_2d.py": "8e361406979de5095e2412fb7ffed0c4a5c0e433a26ecf5b2361f18b93293064",
-    "src/digitalmodel/codes.py": "339657665d6afa81bbde24243914f5146696f7e10e980e69d7af853cbec2cc54",
+    "src/digitalmodel/codes.py": "dd70c12966531003e3dee8f2df670ade65764135f2134adbabdb52ef5a0617c9",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
     "src/digitalmodel/reporting/assets/assessment_report.html.j2": "6ca3b435cf7104e4a8500fa97c514ceff8723f4a0e255adef08b484ea5740fb0",
     "src/digitalmodel/reporting/engine.py": "98723c8735157f2ae839bc8cd6ebf94ad6e1702ea780da3f119d62a76aed76f4",

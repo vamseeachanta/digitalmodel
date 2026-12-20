@@ -96,7 +96,7 @@
       "pressure_containment": 0.6325611504282622,
       "propagation_buckling": 0.9624743461208269
     },
-    "code_reference": "DNV-ST-F101 (2021)",
+    "code_reference": "DNV-OS-F101 (2013)",
     "details": {
       "collapse": {
         "f_0": 0.005,
@@ -154,7 +154,7 @@
       "pressure_containment": 0.6325611504282622,
       "propagation_buckling": 0.9624743461208269
     },
-    "code_reference": "DNV-ST-F101 (2021)",
+    "code_reference": "DNV-OS-F101 (2013)",
     "details": {
       "collapse": {
         "f_0": 0.005,
