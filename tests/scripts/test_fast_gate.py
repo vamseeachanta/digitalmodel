@@ -483,7 +483,7 @@ def test_scoped_search_keeps_nested_suffix_tests_and_rejects_git_errors(tmp_path
     root = _named_repo(tmp_path)
     name = "tests/nested/crane_test.py"
     (root / name).parent.mkdir()
-    (root / name).write_text('SOURCE = "crane_demo.py"\n')
+    (root / name).write_text('SOURCE = "crane_demo.py"\n', encoding="utf-8")
     subprocess.run(["git", "add", name], cwd=root, check=True)
     demo = "examples/demos/lift/crane_demo.py"
     assert fast_gate.named_tests([demo], root)[demo] == [name, "tests/test_demo.py"]

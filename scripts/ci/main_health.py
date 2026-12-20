@@ -59,7 +59,7 @@ def main():
     now = datetime.now(UTC)
     report = {"time": now.isoformat(), "commit": None, "nightly_commit": None}
     problems, tests = [], set()
-    with open(__file__) as lock:
+    with open(__file__, "rb") as lock:
         try:
             if sys.argv[1:] not in ([], ["--dry-run"]):
                 raise ValueError

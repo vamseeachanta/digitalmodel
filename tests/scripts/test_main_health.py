@@ -25,7 +25,7 @@ if case == "error":
     sys.exit(1)
 if endpoint.endswith("commits/main"):
     print("b"*40 if case == "moving" and os.path.exists("seen") else head)
-    if case == "moving": open("seen","w").close()
+    if case == "moving": open("seen","wb").close()
 elif "event=push" in endpoint and "head_sha="+head in endpoint:
     names = "quality-gates-by-domain.yml quality-gates.yml repo-structure.yml".split()
     runs = [run(name) for name in names]
@@ -48,11 +48,12 @@ elif endpoint.endswith("jobs/2/logs"):
     print("FAIL tests/js/sample.test.js")
 else:
     sys.exit(1)
-"""
+""",
+        encoding="utf-8",
     )
     gh.chmod(0o700)
     ssh = tmp_path / "ssh"
-    ssh.write_text("#!/bin/sh\nexit 1\n")
+    ssh.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     ssh.chmod(0o700)
     for case in (
         "success",
