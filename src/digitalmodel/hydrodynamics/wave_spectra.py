@@ -21,7 +21,8 @@ LEGACY_N_POINTS = 100
 # significant heave by at most 0.18 % for Tp = 3 to 20 s
 # (scripts/studies/response_grid_convergence.py). The legacy grid is not
 # converged below Tp of about 10 s: the band is renormalised to Hs, so energy
-# above 2 rad/s is moved into the band (up to 28 % in damage at Tp = 4 s).
+# above 2 rad/s is moved into the band; legacy damage is 39 % above the
+# converged value at Tp = 4 s, and catalog heave is held at Hs/2.
 RESPONSE_FREQ_MAX = 8.0
 RESPONSE_N_POINTS = 400
 

@@ -9019,12 +9019,12 @@
       }
     },
     {
-      "manifest": "atlases/spectral_fatigue/f31bf6651167/manifest.yaml",
+      "manifest": "atlases/spectral_fatigue/1bf57be204c7/manifest.yaml",
       "workflow_id": "spectral-fatigue",
-      "recorded_code_version": "fa091a012",
+      "recorded_code_version": "d8501c1f4",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "f31bf6651167c231764f1710c21614cdcd0ef979ae90c812ed99c2b9404bdb3d",
+      "content_fingerprint": "1bf57be204c7cb5a1a96269b7bdbc2f6dc9fea63375e7c538f66608bd34d8194",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -9089,13 +9089,13 @@
         "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
         "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
         "src/digitalmodel/fatigue/spectral_fatigue.py": "8798b3bc1d747cef7e2bca05b54ba409d3e2cc750bd24b0622f91e710ff8ce11",
-        "src/digitalmodel/hydrodynamics/wave_spectra.py": "2d184d92d608fe04fd7255ebfa159d537f60f98c7b36046052ee95204feebc1a"
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "b8308e016b64c01ef609968a406b870f0a144015d3989f50e1515bc37764fbc4"
       },
       "artifacts": {
-        "atlases/spectral_fatigue/f31bf6651167/manifest.yaml": "23718956542bd828bcb03a2b93ebcc3bf3f5d081cb5d0e7f880354a791f0f0d5",
-        "atlases/spectral_fatigue/f31bf6651167/grid.parquet": "48ba183ba741a4307b81b0772ef18c66931b65c1bc9c757088deb4b03ec8f1e9",
-        "atlases/spectral_fatigue/f31bf6651167/surrogate.json": "cd445027a7901387cab851b0cdce2d079a4faf98da9f3fa968270f1a77617595",
-        "atlases/spectral_fatigue/f31bf6651167/validation.json": "c799f480f66a3f914b8382e0caa10ab4a9bdd6bef784acc97b0d7db4e23364bc"
+        "atlases/spectral_fatigue/1bf57be204c7/manifest.yaml": "149ef8a8ff663d99f57f6bacb0eaf2e5d957515702ac6745c47b680c9710ff66",
+        "atlases/spectral_fatigue/1bf57be204c7/grid.parquet": "48ba183ba741a4307b81b0772ef18c66931b65c1bc9c757088deb4b03ec8f1e9",
+        "atlases/spectral_fatigue/1bf57be204c7/surrogate.json": "b9e81ad8f2d6d048baf207aaad8138c0ea7203ed7cb4a336b3ac3d4084cb74a0",
+        "atlases/spectral_fatigue/1bf57be204c7/validation.json": "c799f480f66a3f914b8382e0caa10ab4a9bdd6bef784acc97b0d7db4e23364bc"
       }
     }
   ]
