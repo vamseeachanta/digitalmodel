@@ -54,17 +54,17 @@ ROUGH_INDICATOR_NOTE = (
 
 def _pv_segment_sum(w: np.ndarray, b: np.ndarray, c: float) -> float:
     """P.V. integral over [w0, wN] of B(w') / (w' - c) for piecewise-linear B."""
-    total = 0.0
-    for k in range(len(w) - 1):
-        wa, wb = w[k], w[k + 1]
-        slope = (b[k + 1] - b[k]) / (wb - wa)
-        b_at_c = b[k] + slope * (c - wa)
-        # integral of (B(c) + slope (w' - c)) / (w' - c); a log term at an end
-        # equal to c cancels with the adjacent segment (B is continuous).
-        log_b = np.log(abs(wb - c)) if wb != c else 0.0
-        log_a = np.log(abs(wa - c)) if wa != c else 0.0
-        total += b_at_c * (log_b - log_a) + slope * (wb - wa)
-    return total
+    if len(w) < 2:
+        return 0.0
+    width = np.diff(w)
+    slope = np.diff(b) / width
+    b_at_c = b[:-1] + slope * (c - w[:-1])
+    # integral of (B(c) + slope (w' - c)) / (w' - c); a log term at an end
+    # equal to c cancels with the adjacent segment (B is continuous).
+    distance = np.abs(w - c)
+    log = np.log(np.where(distance == 0.0, 1.0, distance))
+    # cumsum adds the segments in order, so the rounding is that of a running total
+    return np.cumsum(b_at_c * np.diff(log) + slope * width)[-1]
 
 
 def kramers_kronig_added_mass(

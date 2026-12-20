@@ -100,11 +100,45 @@ def repository_snapshot() -> Iterator[None]:
     still runs for every record. Files of the working tree are always read again.
     The repository must not change inside the block.
     """
-    token = _SNAPSHOT.set({})
+    answers: dict = {}
+    token = _SNAPSHOT.set(answers)
     try:
         yield
     finally:
         _SNAPSHOT.reset(token)
+        for answer in answers.values():
+            if isinstance(answer, _BlobReader):
+                answer.close()
+
+
+class _BlobReader:
+    """One ``git cat-file --batch`` process that returns blobs by object ID."""
+
+    def __init__(self, root: Path):
+        self._process = subprocess.Popen(
+            ["git", "-C", str(root), "cat-file", "--batch"], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=_git_env(),
+        )
+
+    def read(self, blob: str) -> bytes:
+        self._process.stdin.write(blob.encode("ascii") + b"\n")
+        self._process.stdin.flush()
+        # "<id> <type> <size>", the bytes and a newline; "<id> missing" without bytes.
+        header = self._process.stdout.readline().split()
+        if len(header) != 3:
+            raise OSError(f"Unavailable Git object: {blob}")
+        data = self._process.stdout.read(int(header[2]) + 1)
+        if len(data) != int(header[2]) + 1 or header[1] != b"blob":
+            raise OSError(f"Unavailable Git blob: {blob}")
+        return data[:-1]
+
+    def close(self) -> None:
+        self._process.stdout.close()
+        try:
+            self._process.stdin.close()
+        except OSError:  # the process ended early; its reads already failed
+            pass
+        self._process.wait()
 
 
 def _git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
@@ -123,6 +157,20 @@ def _git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     return answer
 
 
+def _blob(root: Path, blob: str) -> bytes:
+    """The bytes of one blob; OSError or EvidenceError when it is unavailable."""
+    answers = _SNAPSHOT.get()
+    if answers is None:
+        return _git(root, "cat-file", "blob", blob)
+    key = (str(root), "blob", blob)
+    if key not in answers:
+        reader = (str(root), "blob reader")
+        if reader not in answers:
+            answers[reader] = _BlobReader(root)
+        answers[key] = answers[reader].read(blob)
+    return answers[key]
+
+
 def _tree_entry(root: Path, revision: str, name: str) -> bytes:
     """The ``ls-tree`` line of one path, or no bytes when the path is absent."""
     answers = _SNAPSHOT.get()
@@ -137,7 +185,7 @@ def _tree_entry(root: Path, revision: str, name: str) -> bytes:
     return answers[key].get(name.encode(), b"")
 
 
-def _run_git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
+def _git_env() -> dict[str, str]:
     env = {key: value for key, value in os.environ.items()
            if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                           "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}}
@@ -145,10 +193,14 @@ def _run_git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     # A missing legacy commit in a partial clone is resolved locally, offline.
     env["GIT_NO_LAZY_FETCH"] = "1"
     env["GIT_ALLOW_PROTOCOL"] = ""
+    return env
+
+
+def _run_git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     try:
         return subprocess.check_output(
             ["git", "-C", str(root), *args], input=input_bytes, stderr=subprocess.DEVNULL,
-            env=env,
+            env=_git_env(),
         )
     except (OSError, subprocess.CalledProcessError):
         raise EvidenceError("Unavailable Git evidence or retained history") from None
@@ -182,7 +234,10 @@ def git_reader(root: Path, revision: str) -> Reader:
         name = _relative(name)
         if legacy:
             try:
-                return legacy_evidence.read_legacy(root, revision, name, require_main=True)
+                return legacy_evidence.read_legacy(
+                    root, revision, name, require_main=True,
+                    read_blob=None if _SNAPSHOT.get() is None else lambda blob: _blob(root, blob),
+                )
             except ValueError as error:
                 raise EvidenceError(str(error)) from error
         # git show on a symlink returns the target text, not source bytes.
@@ -190,7 +245,10 @@ def git_reader(root: Path, revision: str) -> Reader:
         if not entry.startswith(b"100644 ") and not entry.startswith(b"100755 "):
             raise EvidenceError(f"Unavailable regular source blob: {name}")
         # The same blob serves every revision that kept the file unchanged.
-        return _git(root, "cat-file", "blob", entry.split(None, 3)[2].decode("ascii"))
+        try:
+            return _blob(root, entry.split(None, 3)[2].decode("ascii"))
+        except OSError:
+            raise EvidenceError("Unavailable Git evidence or retained history") from None
 
     return read
 
@@ -308,8 +366,8 @@ def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
         try:
             # Hash validated bytes without writing objects or re-opening a path.
             actual = _git(root, "hash-object", f"--path={name}", "--stdin", input_bytes=read(name))
-            expected = _git(root, "rev-parse", f"{revision}:{name}")
-            unchanged = actual == expected
+            entry = _tree_entry(root, revision, name)
+            unchanged = bool(entry) and actual.strip() == entry.split(None, 3)[2]
         except EvidenceError:
             unchanged = False
         if not unchanged:
