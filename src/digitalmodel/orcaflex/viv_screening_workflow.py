@@ -33,6 +33,7 @@ from typing import Any
 
 import pandas as pd
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.viv_screening import (
     CF_LOCK_IN_VR_LOW_MASS_RATIO,
     DECLARED_BEAM_INPUTS,
@@ -81,6 +82,7 @@ class VIVParametricScreeningWorkflow:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         params = cfg.get("viv_parametric_screening", {}) or {}
+        refuse_unknown_keys("viv_parametric_screening", params, ("input", "beam", "n_modes"))
         _require_declared(params)
         vin = VIVScreeningInput(**params["input"])
         if vin.lock_in_vr_range != CF_LOCK_IN_VR_LOW_MASS_RATIO:

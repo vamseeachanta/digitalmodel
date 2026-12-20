@@ -23,6 +23,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.mooring_design import MooringLineDesign, MooringLineSegment
 
 
@@ -72,11 +73,7 @@ _NOT_USED_REASON = (
 
 def _refuse_unknown(where: str, block: Any, allowed: set[str]) -> None:
     """Refuse a misspelled or unknown key instead of ignoring it (#5415)."""
-    if not isinstance(block, dict):
-        return
-    unknown = sorted(set(block) - allowed)
-    if unknown:
-        raise ValueError(f"{where}: unknown key(s) {unknown}; allowed: {sorted(allowed)}")
+    refuse_unknown_keys(where, block, allowed)
 
 
 def _inputs_not_used(design_cfg: dict[str, Any]) -> list[dict[str, str]]:
