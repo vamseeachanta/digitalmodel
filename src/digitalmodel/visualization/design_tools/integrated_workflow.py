@@ -14,8 +14,13 @@ from typing import Dict, List, Optional, Union
 
 # Import custom modules
 try:
-    from freecad_integration import FreeCADWorkflow, AIDesignAssistant, FREECAD_AVAILABLE
-    from blender_integration import BlenderWorkflow, AIVisualizationAssistant, BLENDER_EXECUTABLE
+    # Package imports: the former top-level names resolved only when this
+    # file ran as a script from its own folder, so inside the package
+    # FreeCAD and Blender were always reported unavailable (#4982).
+    from digitalmodel.visualization.design_tools.freecad_integration import (
+        FreeCADWorkflow, AIDesignAssistant, FREECAD_AVAILABLE)
+    from digitalmodel.visualization.design_tools.blender_integration import (
+        BlenderWorkflow, AIVisualizationAssistant, BLENDER_EXECUTABLE)
 except ImportError as e:
     print(f"Warning: Could not import integration modules - {e}")
     FREECAD_AVAILABLE = False

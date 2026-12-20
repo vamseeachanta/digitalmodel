@@ -1,0 +1,383 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Callers find the AQWA deck and report whether the listing matches it (#2107).
+
+Fixtures are hand-counted: the listing has 3 frequencies (0.200, 0.400 and
+0.600 rad/s) and 2 headings (0 and 90 degrees), so 3 added-mass rows, 3
+damping rows and 3 x 2 = 6 RAO rows. Values are ordinal and carry no
+physical meaning.
+"""
+
+import json
+from math import pi
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from digitalmodel.hydrodynamics.aqwa.dat_frequency import read_frequency_grid_file
+from digitalmodel.hydrodynamics.diffraction.aqwa_converter import AQWAConverter
+from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import (
+    CHECKED,
+    FREQUENCIES_CHECKED,
+    NOT_CHECKED,
+    deck_layout,
+    find_companion_deck,
+    parse_listing_with_deck,
+)
+from digitalmodel.hydrodynamics.diffraction.aqwa_result_extractor import (
+    AQWAResultExtractor,
+)
+from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
+    AQWARunResult,
+    AQWARunStatus,
+)
+from digitalmodel.hydrodynamics.diffraction.batch_processor import (
+    BatchConfiguration,
+    BatchProcessor,
+)
+
+FREQUENCIES = (0.2, 0.4, 0.6)
+HEADINGS = (0.0, 90.0)
+
+REPO = Path(__file__).resolve().parents[3]
+SHIP_DIR = REPO / "docs" / "domains" / "aqwa" / "examples" / "03_dat" / "001_ship_raos"
+SHIP_LIS = SHIP_DIR / "001_SHIP_RAOS.LIS"
+
+
+def _listing(folder, name="RUN.LIS", frequencies=FREQUENCIES, headings=HEADINGS):
+    coefficients = " ".join(f"{k + 1:.4E}" for k in range(12))
+    lines = []
+    for table in ("ADDED MASS", "DAMPING"):
+        lines.append(f"{table}-VARIATION WITH WAVE PERIOD/FREQUENCY")
+        lines.extend(f"  {2 * pi / f:.6f} {f:.3f} {coefficients}" for f in frequencies)
+    lines.append("R.A.O.S-VARIATION WITH WAVE PERIOD/FREQUENCY")
+    for heading in headings:
+        for j, f in enumerate(frequencies):
+            pairs = " ".join(f"{10 * j + k + 1:.4f} 0.0000" for k in range(6))
+            lines.append(f"  {2 * pi / f:.6f} {f:.3f} {heading:.2f} {pairs}")
+    path = Path(folder) / name
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def _card(keyword, index, value, structure=1):
+    return f"     {structure}{keyword}{index:5d}{index:5d}{value:10.4f}"
+
+
+def _fdr(structure, frequencies, headings):
+    cards = [_card("FREQ", i + 1, f, structure) for i, f in enumerate(frequencies)]
+    cards += [_card("DIRN", i + 1, h, structure) for i, h in enumerate(headings)]
+    return [f"          FDR{structure}", *cards, " END"]
+
+
+def _deck(
+    folder,
+    name="run.dat",
+    frequencies=FREQUENCIES,
+    headings=HEADINGS,
+    *,
+    deck2=("          ELM1", " END"),
+    deck6=None,
+):
+    deck6 = deck6 if deck6 is not None else _fdr(1, frequencies, headings)
+    text = "\n".join(
+        [
+            "*********************************** DECK  2 ************************************",
+            *deck2,
+            "*********************************** DECK  6 ************************************",
+            *deck6,
+            "",
+        ]
+    )
+    path = Path(folder) / name
+    path.write_text(text, encoding="ascii")
+    return path
+
+
+# ---- finding the deck ----
+
+
+def test_companion_deck_is_found_whatever_the_case(tmp_path):
+    lis = _listing(tmp_path)
+    deck = _deck(tmp_path, name="run.dat")
+    (tmp_path / "other.dat").write_text("", encoding="ascii")
+    assert find_companion_deck(lis) == deck
+
+
+def test_no_companion_deck(tmp_path):
+    assert find_companion_deck(_listing(tmp_path)) is None
+
+
+def test_two_decks_differing_only_in_case_are_refused(tmp_path):
+    lis = _listing(tmp_path)
+    _deck(tmp_path, name="run.dat")
+    _deck(tmp_path, name="RUN.DAT")
+    if len(list(tmp_path.glob("*.*"))) < 3:
+        pytest.skip("case-insensitive file system")
+    with pytest.raises(ValueError, match="Ambiguous AQWA deck"):
+        find_companion_deck(lis)
+
+
+# ---- comparing listing and deck ----
+
+
+def test_without_a_deck_the_result_says_not_checked(tmp_path):
+    check = parse_listing_with_deck(_listing(tmp_path), None)["deck_check"]
+    assert check["status"] == NOT_CHECKED == "not checked against the deck"
+    assert check["deck"] is None
+    assert (check["listed_frequency_count"], check["listed_heading_count"]) == (3, 2)
+    assert check["declared_frequency_count"] is None
+
+
+def test_matching_deck_is_checked(tmp_path):
+    parsed = parse_listing_with_deck(_listing(tmp_path), _deck(tmp_path))
+    check = parsed["deck_check"]
+    assert check["status"] == CHECKED
+    assert (check["declared_frequency_count"], check["declared_heading_count"]) == (
+        3,
+        2,
+    )
+    assert (check["listed_frequency_count"], check["listed_heading_count"]) == (3, 2)
+    assert len(parsed["added_mass"]) == len(parsed["damping"]) == 3
+    assert len(parsed["raos"]) == 6
+
+
+def test_frequency_count_mismatch_is_refused(tmp_path):
+    deck = _deck(tmp_path, frequencies=(0.2, 0.4, 0.6, 0.8))
+    with pytest.raises(ValueError, match="declared 4, observed 3"):
+        parse_listing_with_deck(_listing(tmp_path), deck)
+
+
+def test_heading_count_mismatch_is_refused(tmp_path):
+    deck = _deck(tmp_path, headings=(0.0, 45.0, 90.0))
+    with pytest.raises(ValueError, match="declared 3, observed 2"):
+        parse_listing_with_deck(_listing(tmp_path), deck)
+
+
+def test_symmetric_deck_checks_frequencies_only(tmp_path):
+    deck2 = ("          ELM1", "     1SYMX", " END")
+    deck = _deck(tmp_path, headings=(0.0, 45.0, 90.0), deck2=deck2)
+    assert deck_layout(deck) == {"structures": [1], "symmetry": ["SYMX"]}
+    check = parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]
+    assert check["status"] == FREQUENCIES_CHECKED
+    assert "SYMX" in check["reason"]
+    assert (check["declared_frequency_count"], check["declared_heading_count"]) == (
+        3,
+        None,
+    )
+
+
+def test_symmetric_deck_still_refuses_a_frequency_mismatch(tmp_path):
+    deck2 = ("          ELM1", "     1SYMY", " END")
+    deck = _deck(tmp_path, frequencies=(0.2, 0.4), deck2=deck2)
+    with pytest.raises(ValueError, match="declared 2, observed 3"):
+        parse_listing_with_deck(_listing(tmp_path), deck)
+
+
+def test_multi_structure_deck_is_not_checked(tmp_path):
+    deck2 = ("          ELM1", " END", "          ELM2", " END")
+    deck6 = _fdr(1, FREQUENCIES, HEADINGS) + ["          FDR2", " END"]
+    deck = _deck(tmp_path, deck2=deck2, deck6=deck6)
+    assert deck_layout(deck)["structures"] == [1, 2]
+    check = parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]
+    assert check["status"] == NOT_CHECKED
+    assert "structures [1, 2]" in check["reason"]
+
+
+def test_external_database_deck_is_not_checked(tmp_path):
+    deck6 = [
+        "          FDR1",
+        "      FILE          run.hyd",
+        "      CSTR    1",
+        "      CPDB",
+        " END",
+    ]
+    deck = _deck(tmp_path, deck6=deck6)
+    check = parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]
+    assert check["status"] == NOT_CHECKED
+    assert "FILE/CSTR/CPDB" in check["reason"]
+
+
+def test_malformed_deck_is_refused(tmp_path):
+    deck6 = ["          FDR1", _card("XXXX", 1, 0.2), " END"]
+    with pytest.raises(ValueError, match="Unknown deck-6 card"):
+        parse_listing_with_deck(_listing(tmp_path), _deck(tmp_path, deck6=deck6))
+
+
+def test_strict_mode_compares_a_multi_structure_deck(tmp_path):
+    deck2 = ("          ELM1", " END", "          ELM2", " END")
+    deck6 = _fdr(1, FREQUENCIES, HEADINGS) + _fdr(2, (0.2,), (0.0,))
+    deck = _deck(tmp_path, deck2=deck2, deck6=deck6)
+    check = parse_listing_with_deck(_listing(tmp_path), deck, strict=True)["deck_check"]
+    assert check["status"] == CHECKED
+    with pytest.raises(ValueError, match="declared 1, observed 3"):
+        parse_listing_with_deck(_listing(tmp_path), deck, structure=2, strict=True)
+
+
+# ---- callers ----
+
+
+def test_converter_without_deck_notes_not_checked(tmp_path):
+    _listing(tmp_path)
+    converter = AQWAConverter(tmp_path, "RUN", find_deck=True)
+    results = converter.convert_to_unified_schema(100.0)
+    assert converter.deck_check["status"] == NOT_CHECKED
+    assert "Deck check: not checked against the deck" in results.notes
+
+
+def test_converter_finds_and_checks_the_deck(tmp_path):
+    _listing(tmp_path)
+    deck = _deck(tmp_path)
+    converter = AQWAConverter(tmp_path, "RUN", find_deck=True)
+    results = converter.convert_to_unified_schema(100.0)
+    assert converter.deck_check["status"] == CHECKED
+    assert "Deck check: checked (run.dat)" in results.notes
+    assert str(deck) in results.source_files
+    assert results.raos.heave.magnitude.shape == (3, 2)
+
+
+def test_converter_refuses_a_listing_shorter_than_its_deck(tmp_path):
+    _listing(tmp_path)
+    _deck(tmp_path, frequencies=(0.2, 0.4, 0.6, 0.8))
+    with pytest.raises(ValueError, match="declared 4, observed 3"):
+        AQWAConverter(tmp_path, "RUN", find_deck=True).convert_to_unified_schema(100.0)
+
+
+def _cli_convert(tmp_path, *extra):
+    from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+    return CliRunner().invoke(
+        cli,
+        [
+            "convert-aqwa",
+            str(tmp_path),
+            "RUN",
+            "-d",
+            "100",
+            "-o",
+            str(tmp_path / "out"),
+            "--no-validate",
+            "-f",
+            "summary",
+            *extra,
+        ],
+    )
+
+
+def test_cli_reports_not_checked_without_a_deck(tmp_path):
+    _listing(tmp_path)
+    result = _cli_convert(tmp_path)
+    assert result.exit_code == 0, result.output
+    assert "[NOT CHECKED AGAINST THE DECK]" in result.output
+
+
+def test_cli_finds_the_deck_and_refuses_a_mismatch(tmp_path):
+    _listing(tmp_path)
+    _deck(tmp_path, headings=(0.0, 45.0, 90.0))
+    result = _cli_convert(tmp_path)
+    assert result.exit_code == 1
+    assert "declared 3, observed 2" in result.output
+
+
+def test_cli_uses_a_named_deck(tmp_path):
+    _listing(tmp_path)
+    named = _deck(tmp_path, name="declared.dat")
+    result = _cli_convert(tmp_path, "--deck", str(named))
+    assert result.exit_code == 0, result.output
+    assert "[CHECKED] Deck check: checked (declared.dat)" in result.output
+
+
+def _batch(tmp_path, **config):
+    processor = BatchProcessor(
+        [
+            BatchConfiguration(
+                vessel_name="RUN",
+                source_type="aqwa",
+                source_path=tmp_path,
+                water_depth=100.0,
+                output_dir=tmp_path / "out",
+                export_formats=["summary"],
+                validate=False,
+                **config,
+            )
+        ]
+    )
+    return processor, processor.process_configuration(processor.configurations[0])
+
+
+def test_batch_flags_a_listing_without_deck(tmp_path):
+    _listing(tmp_path)
+    processor, result = _batch(tmp_path)
+    assert result.status == "warning"
+    assert result.deck_check["status"] == NOT_CHECKED
+    processor.report.results.append(result)
+    processor.export_report(tmp_path / "report.json")
+    exported = json.loads((tmp_path / "report.json").read_text())
+    assert exported["results"][0]["deck_check"]["status"] == NOT_CHECKED
+
+
+def test_batch_checks_the_deck_and_refuses_a_mismatch(tmp_path):
+    _listing(tmp_path)
+    _deck(tmp_path)
+    _, result = _batch(tmp_path)
+    assert result.status == "success"
+    assert result.deck_check["status"] == CHECKED
+    bad = _deck(tmp_path, name="bad.dat", frequencies=(0.2, 0.4))
+    _, result = _batch(tmp_path, dat_file=bad)
+    assert result.status == "error"
+    assert "declared 2, observed 3" in result.error_message
+
+
+def _run(tmp_path, input_file=None):
+    run = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=tmp_path, spec_name="RUN"
+    )
+    run.input_file = input_file
+    return run
+
+
+def test_extractor_compares_with_the_run_deck(tmp_path):
+    lis = _listing(tmp_path)
+    deck = _deck(tmp_path, name="input.dat")
+    run = _run(tmp_path, input_file=deck)
+    run.lis_file = lis
+    extracted = AQWAResultExtractor(water_depth=100.0).extract(run)
+    assert extracted.success, extracted.error_message
+    assert extracted.deck_check["status"] == CHECKED
+    assert extracted.deck_check["deck"] == str(deck)
+
+
+def test_extractor_refuses_a_mismatch_and_a_missing_recorded_deck(tmp_path):
+    _listing(tmp_path)
+    _deck(tmp_path, headings=(90.0,))
+    extracted = AQWAResultExtractor(water_depth=100.0).extract(
+        _run(tmp_path, input_file=tmp_path / "run.dat")
+    )
+    assert not extracted.success
+    assert "declared 1, observed 2" in extracted.error_message
+    run = _run(tmp_path, input_file=tmp_path / "gone.dat")
+    run.lis_file = tmp_path / "RUN.LIS"
+    extracted = AQWAResultExtractor(water_depth=100.0).extract(run)
+    assert not extracted.success
+    assert "Recorded AQWA input deck not found" in extracted.error_message
+
+
+def test_extractor_without_deck_reports_not_checked(tmp_path):
+    _listing(tmp_path)
+    extracted = AQWAResultExtractor(water_depth=100.0).extract(_run(tmp_path))
+    assert extracted.success, extracted.error_message
+    assert extracted.deck_check["status"] == NOT_CHECKED
+
+
+@pytest.mark.skipif(not SHIP_LIS.exists(), reason="shipped AQWA example absent")
+def test_shipped_example_finds_its_deck_and_checks():
+    """001_SHIP_RAOS.LIS beside 001_ship_raos.dat: 8 HRTZ, 9 DIRN, one structure."""
+    deck = find_companion_deck(SHIP_LIS)
+    assert deck is not None and deck.name == "001_ship_raos.dat"
+    frequencies, headings = read_frequency_grid_file(deck)
+    assert (len(frequencies), len(headings)) == (8, 9)
+    check = parse_listing_with_deck(SHIP_LIS, deck)["deck_check"]
+    assert check["status"] == CHECKED
+    assert (check["listed_frequency_count"], check["listed_heading_count"]) == (8, 9)

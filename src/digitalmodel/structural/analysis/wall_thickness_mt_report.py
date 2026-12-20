@@ -185,6 +185,33 @@ CONDITIONS_BY_CODE = {
 }
 
 
+#: Every M-T chart and table in this report is in wall (true) tension: the
+#: key points use T_y = A x SMYS and the stress is T/A (#4277 item 36).
+WALL_TENSION_AXIS = "Wall tension T_w (kN)"
+WALL_TENSION_NOTE = (
+    "Tension in the charts and tables is wall (true) tension T<sub>w</sub>. "
+    "Convert an effective tension from a global analysis with "
+    "T<sub>w</sub> = T<sub>eff</sub> + P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub> "
+    "(closed-end thrust above) before reading it against these limits."
+)
+
+
+def end_thrust(D: float, d_i: float, internal_pressure: float, external_pressure: float) -> float:
+    """Closed-end pressure thrust p_i A_i - p_e A_o [N] (#4277 item 36).
+
+    Wall tension is ``T_w = T_eff + end_thrust`` with ``A_i = pi d_i^2 / 4``
+    and ``A_o = pi D^2 / 4``.
+    """
+    return (internal_pressure * math.pi * d_i**2 / 4
+            - external_pressure * math.pi * D**2 / 4)
+
+
+def wall_tension(effective_tension: float, D: float, d_i: float,
+                 internal_pressure: float, external_pressure: float) -> float:
+    """Wall (true) tension from effective tension [N]: T_eff + p_i A_i - p_e A_o."""
+    return effective_tension + end_thrust(D, d_i, internal_pressure, external_pressure)
+
+
 def _most_restrictive(conditions: List[Dict]) -> Dict:
     """Lowest design factor; the first listed entry wins a tie (#4277 item 38)."""
     return min(conditions, key=lambda cond: cond["f_d"])
@@ -780,7 +807,7 @@ def _build_pressure_sensitivity_chart(
             f"Pressure Sensitivity — {first_cond['name']} Envelope "
             f"(f<sub>d</sub> = {first_cond['f_d']})"
         ),
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
@@ -950,7 +977,7 @@ def _build_contour_chart(
             f"P<sub>i</sub>={pi / 1e6:.1f} MPa, "
             f"P<sub>e</sub>={pe / 1e6:.1f} MPa</sub>"
         ),
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN\u00b7m)",
         template="plotly_white",
         hovermode="closest",
@@ -1115,7 +1142,7 @@ def _build_envelope_chart(
 
     fig.update_layout(
         title="Allowable Bending Envelope by Operating Condition",
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title=WALL_TENSION_AXIS,
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
@@ -1289,7 +1316,7 @@ def _build_html(
             indices.append(n_total - 1)
 
         # Header row
-        hdr_cells = "<th>Tension (kN)</th>"
+        hdr_cells = "<th>Wall tension T<sub>w</sub> (kN)</th>"
         for condition in conditions:
             name = condition["name"]
             hdr_cells += f"<th>{name}<br>M<sub>allow</sub> (kN&middot;m)</th>"
@@ -1662,7 +1689,9 @@ def _build_html(
                         <tr><td>External Pressure (P<sub>e</sub>)</td><td>{_fmt_mpa(pe)} MPa</td></tr>
                         <tr><td>Net Pressure (P<sub>net</sub>)</td><td>{_fmt_mpa(p_net)} MPa</td></tr>
                         <tr><td>Hoop Stress (&sigma;<sub>h</sub>)</td><td>{_fmt_mpa(sigma_h)} MPa</td></tr>
+                        <tr><td>Closed-end thrust (P<sub>i</sub>A<sub>i</sub> &minus; P<sub>e</sub>A<sub>o</sub>)</td><td>{end_thrust(geometry.outer_diameter, geometry.outer_diameter - 2 * geometry.wall_thickness, pi, pe) / 1e3:.1f} kN</td></tr>
                     </table>
+                    <p class="note">{WALL_TENSION_NOTE}</p>
                 </div>
                 <div class="data-group">
                     <h3>Derived Section Properties</h3>

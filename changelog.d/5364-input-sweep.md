@@ -1,0 +1,1 @@
+- Reject invalid inputs that could hide overloads in structural, pipelay, subsea and marine calculations. Missing wave heights now interrupt weather windows, forecast start times and installation schedules (#5364).

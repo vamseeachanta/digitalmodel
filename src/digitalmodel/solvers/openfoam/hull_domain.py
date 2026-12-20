@@ -23,7 +23,7 @@ meshes, it converges, and it answers a different question.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .domain_builder import DomainBuilder
@@ -63,17 +63,26 @@ class HullDomainError(ValueError):
     """A domain that would emit an invalid or inverted blockMeshDict."""
 
 
-# --- Extents, in multiples of Lpp measured from MIDSHIP --------------------- #
+# --- Extents, in multiples of Lpp measured from the HULL'S ENDS ------------- #
 #
 #  DEFAULTS: every one is also a ``HullCaseConfig`` field, so a case can trim
 #  its own far field. These reproduce the DTC tutorial's own proportions (whose
 #  domain the KCS validation case uses) to within rounding.
 #
-#  MEASURED FROM THE ORIGIN OF THE CASE FRAME = the hull's AFT PERPENDICULAR,
-#  not midship and not the hull's ends. This claimed the ITTC 7.5-03-02-03
-#  minimums measured from the ends, which assumed a translation the builder
-#  does not perform: true forward clearance is ``upstream_lpp - LOA/Lpp``.
-#  Far-field sizing, deliberately left alone by #2033, which fixed resolution.
+#  MEASURED FROM THE HULL'S BOUNDING BOX in case coordinates (#2033): the inlet
+#  is ``upstream_lpp`` lengths ahead of the bow (bbox max x) and the outlet
+#  ``downstream_lpp`` lengths behind the stern (bbox min x). Before this, both
+#  planes were placed about the case origin (the aft perpendicular), on the
+#  assumption that the hull had been translated, which nothing performs; the
+#  true forward clearance was then ``upstream_lpp - x_bow/Lpp``, about 1.0 Lpp
+#  for the 2.0 default.
+#
+#  Datum: ITTC 7.5-03-02-04 Rev 02 (2024) asks for about 1 L upstream,
+#  downstream and to the side (summarised in
+#  docs/domains/cfd/ship-resistance-cfd-practice.md, section 1). The datum the
+#  procedure measures from was not read in the primary text here; a clearance
+#  is taken from the hull's end because that is the distance the flow has to
+#  develop before it reaches the body, and after it leaves.
 
 UPSTREAM_LPP = 2.0
 DOWNSTREAM_LPP = 4.5
@@ -128,9 +137,11 @@ INNER_MARGIN_Z_LPP = 0.024
 class HullDomain:
     """The computational domain, in the emitted case's own coordinates.
 
-    ``config`` is exactly what ``DomainBuilder.from_hull_dims`` returned, kept
-    so a reader can see the delegation. ``x_inlet``/``x_outlet`` are that box
-    mirrored into the template's flow direction.
+    ``config`` is the box ``DomainBuilder.from_hull_dims`` returned, shifted in
+    x so its upstream and downstream faces sit the requested multiples of Lpp
+    from the hull's bow and stern (#2033); y, z and the cell size are its own.
+    ``x_inlet``/``x_outlet`` are that box mirrored into the template's flow
+    direction, so ``x_inlet == -config.min_coords[0]`` holds.
     """
 
     config: DomainConfig
@@ -419,6 +430,8 @@ def build_hull_domain(
         base_cell_size=base_cell_size,
     )
 
+    config = _shift_to_hull_ends(manifest, config, upstream_lpp, downstream_lpp)
+
     # Mirror x: DomainBuilder's upstream (-x) is the template's inlet (+x).
     x_inlet = -config.min_coords[0]
     x_outlet = -config.max_coords[0]
@@ -435,6 +448,44 @@ def build_hull_domain(
         location_in_mesh=_location_in_mesh(
             manifest, x_outlet, config.min_coords[1], z_levels, draft
         ),
+    )
+
+
+def _shift_to_hull_ends(
+    manifest: HullManifest,
+    config: DomainConfig,
+    upstream_lpp: float,
+    downstream_lpp: float,
+) -> DomainConfig:
+    """Move the x faces so each clearance is measured from the hull's end.
+
+    ``DomainBuilder`` places its faces ``upstream_factor * L`` and
+    ``downstream_factor * L`` from x = 0 in its own frame (flow in +x). The
+    case frame has its origin at the aft perpendicular and the bow at +x, so
+    in DomainBuilder's mirrored frame the bow sits at ``-bbox_max_x`` and the
+    stern at ``-bbox_min_x``. The returned box keeps the builder's lengths
+    and puts them ahead of the bow and behind the stern:
+
+        x_inlet  = bbox_max_x + upstream_lpp * Lpp
+        x_outlet = bbox_min_x - downstream_lpp * Lpp
+    """
+    lpp = manifest.lpp_m
+    stern_x, bow_x = manifest.bbox_min_m[0], manifest.bbox_max_m[0]
+    if not (math.isfinite(stern_x) and math.isfinite(bow_x) and stern_x < bow_x):
+        raise HullDomainError(
+            f"hull bounding box must have finite, ordered x bounds; got "
+            f"{stern_x} to {bow_x}"
+        )
+    for name, value in (("upstream_lpp", upstream_lpp),
+                        ("downstream_lpp", downstream_lpp)):
+        if not math.isfinite(value) or value <= 0:
+            raise HullDomainError(f"{name} must be finite and positive, got {value}")
+    x_inlet = bow_x + upstream_lpp * lpp
+    x_outlet = stern_x - downstream_lpp * lpp
+    return replace(
+        config,
+        min_coords=[-x_inlet, *config.min_coords[1:]],
+        max_coords=[-x_outlet, *config.max_coords[1:]],
     )
 
 

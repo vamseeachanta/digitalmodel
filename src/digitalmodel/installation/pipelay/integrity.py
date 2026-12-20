@@ -61,6 +61,18 @@ G_STANDARD: float = 9.80665
 # inputs so the screening check is exact and transparent).
 
 
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
+def _nonnegative(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0")
+
+
 def bending_strain_from_radius(outer_diameter: float, bend_radius: float) -> float:
     """Outer-fibre bending strain of a tube bent to a radius of curvature.
 
@@ -79,8 +91,7 @@ def bending_strain_from_radius(outer_diameter: float, bend_radius: float) -> flo
     float
         Dimensionless outer-fibre bending strain.
     """
-    if bend_radius <= 0.0:
-        raise ValueError("bend_radius must be positive")
+    _positive(outer_diameter=outer_diameter, bend_radius=bend_radius)
     return (outer_diameter / 2.0) / bend_radius
 
 
@@ -90,8 +101,9 @@ def concrete_crushing_strain(bending_strain: float, strain_concentration_factor:
     ``eps_concrete = SCF * eps_bend`` where ``SCF >= 1`` is the strain
     concentration factor from the composite-section (Verley & Ness) response.
     """
-    if strain_concentration_factor < 1.0:
-        raise ValueError("strain_concentration_factor must be >= 1.0")
+    _nonnegative(bending_strain=bending_strain)
+    if not math.isfinite(strain_concentration_factor) or strain_concentration_factor < 1.0:
+        raise ValueError("strain_concentration_factor must be finite and >= 1.0")
     return strain_concentration_factor * bending_strain
 
 
@@ -133,12 +145,13 @@ def concrete_crushing_check(
     CrushingCheck
         Strains, allowable, utilisation and pass/fail flag.
     """
-    if factor_of_safety <= 0.0:
-        raise ValueError("factor_of_safety must be positive")
+    _positive(factor_of_safety=factor_of_safety, crushing_strain_limit=crushing_strain_limit)
     eps_bend = bending_strain_from_radius(outer_diameter, bend_radius)
     eps_conc = concrete_crushing_strain(eps_bend, strain_concentration_factor)
     allowable = crushing_strain_limit / factor_of_safety
+    _positive(allowable_strain=allowable)
     util = eps_conc / allowable
+    _nonnegative(utilisation=util)
     return CrushingCheck(
         bending_strain=eps_bend,
         concrete_strain=eps_conc,
@@ -185,10 +198,9 @@ def minimum_route_radius(
     float
         Minimum stable route radius [length].
     """
-    if lateral_friction <= 0.0:
-        raise ValueError("lateral_friction must be positive")
-    if submerged_weight_per_length <= 0.0:
-        raise ValueError("submerged_weight_per_length must be positive")
+    _nonnegative(bottom_tension=bottom_tension)
+    _positive(lateral_friction=lateral_friction,
+              submerged_weight_per_length=submerged_weight_per_length)
     return bottom_tension / (lateral_friction * submerged_weight_per_length)
 
 
@@ -197,8 +209,7 @@ def route_radius_factor_of_safety(planned_radius: float, minimum_radius: float) 
 
     ``FoS = planned_radius / minimum_radius`` (target ~1.5).
     """
-    if minimum_radius <= 0.0:
-        raise ValueError("minimum_radius must be positive")
+    _positive(planned_radius=planned_radius, minimum_radius=minimum_radius)
     return planned_radius / minimum_radius
 
 
@@ -216,6 +227,13 @@ def route_radius_factor_of_safety(planned_radius: float, minimum_radius: float) 
 PARTIAL_PENETRATION_FRACTION: float = 0.30
 FULL_PENETRATION_FRACTION: float = 0.20
 DEFAULT_MIN_REPAIR_LENGTH: float = 0.050  # 50 mm in metres
+
+
+def _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length):
+    _positive(total_weld_length=total_weld_length)
+    _nonnegative(minimum_repair_length=minimum_repair_length)
+    if not 0.0 < allowable_fraction <= 1.0:
+        raise ValueError("allowable_fraction must be in (0, 1]")
 
 
 def weld_repair_allowable_length(
@@ -244,8 +262,7 @@ def weld_repair_allowable_length(
     float
         Allowable weld-repair length [length].
     """
-    if not 0.0 < allowable_fraction <= 1.0:
-        raise ValueError("allowable_fraction must be in (0, 1]")
+    _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length)
     return max(allowable_fraction * total_weld_length, minimum_repair_length)
 
 
@@ -256,6 +273,8 @@ def is_weld_repair_acceptable(
     minimum_repair_length: float = DEFAULT_MIN_REPAIR_LENGTH,
 ) -> bool:
     """True if a proposed repair length is between the minimum and the fractional limit."""
+    _validate_weld(total_weld_length, allowable_fraction, minimum_repair_length)
+    _nonnegative(repair_length=repair_length)
     fractional_limit = allowable_fraction * total_weld_length
     return within_limit(minimum_repair_length, repair_length) and within_limit(
         repair_length, fractional_limit
@@ -297,6 +316,7 @@ def displaced_weight_per_length(
     gravity : float, optional
         Gravitational acceleration [m/s^2]. Default 9.80665.
     """
+    _positive(outer_diameter=outer_diameter, water_density=water_density, gravity=gravity)
     return water_density * gravity * (math.pi / 4.0) * outer_diameter**2
 
 
@@ -324,6 +344,7 @@ def submerged_weight_per_length(
     float
         Submerged unit weight [N/m] (positive = net-down / bottom-stable).
     """
+    _nonnegative(dry_weight_per_length=dry_weight_per_length)
     return dry_weight_per_length - displaced_weight_per_length(
         outer_diameter, water_density, gravity
     )
@@ -339,6 +360,8 @@ def horizontal_lay_tension(submerged_weight_per_length: float, sagbend_radius: f
     sagbend_radius : float
         Minimum (touch-down) radius of curvature of the sagbend [length].
     """
+    _nonnegative(submerged_weight_per_length=submerged_weight_per_length)
+    _positive(sagbend_radius=sagbend_radius)
     return submerged_weight_per_length * sagbend_radius
 
 
@@ -364,5 +387,6 @@ def top_lay_tension(
     float
         Top tension at the lay vessel [force].
     """
+    _nonnegative(water_depth=water_depth)
     h = horizontal_lay_tension(submerged_weight_per_length, sagbend_radius)
     return h + submerged_weight_per_length * water_depth

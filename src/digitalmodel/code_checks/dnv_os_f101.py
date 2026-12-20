@@ -41,11 +41,13 @@ SQRT3 = math.sqrt(3.0)
 
 def plastic_axial_capacity(diameter: float, t: float, f_y: float) -> float:
     """Plastic axial-force capacity ``Sp = fy * pi * (D - t) * t`` [force]."""
+    _require_pipe_inputs(diameter, t, f_y=f_y)
     return f_y * math.pi * (diameter - t) * t
 
 
 def plastic_moment_capacity(diameter: float, t: float, f_y: float) -> float:
     """Plastic moment capacity ``Mp = fy * (D - t)^2 * t`` [moment]."""
+    _require_pipe_inputs(diameter, t, f_y=f_y)
     return f_y * (diameter - t) ** 2 * t
 
 
@@ -206,6 +208,9 @@ def elastic_collapse_pressure(
     diameter: float, t: float, youngs_modulus: float, poisson_ratio: float = 0.3
 ) -> float:
     """Elastic (thin-shell) collapse pressure ``Pel = 2 E (t/D)^3 / (1 - nu^2)``."""
+    _require_pipe_inputs(diameter, t, youngs_modulus=youngs_modulus)
+    if not -1.0 < poisson_ratio <= 0.5:
+        raise ValueError("poisson_ratio must be above -1 and at most 0.5")
     return 2.0 * youngs_modulus * (t / diameter) ** 3 / (1.0 - poisson_ratio**2)
 
 
@@ -217,6 +222,7 @@ def plastic_collapse_pressure(
     ``alpha_fab`` is the fabrication (manufacturing-process) factor (1.0 for
     seamless, < 1 for welded; supplied by the caller).
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
     return f_y * alpha_fab * 2.0 * (t / diameter)
 
 
@@ -266,13 +272,8 @@ def collapse_pressure(
         positive, the wall fills the section, or ovality or Poisson's ratio is
         not usable.
     """
-    _require_pipe_inputs(
-        diameter, t, f_y=f_y, youngs_modulus=youngs_modulus, alpha_fab=alpha_fab
-    )
-    if not math.isfinite(ovality):
-        raise ValueError("ovality must be finite")
-    if not -1.0 < poisson_ratio <= 0.5:
-        raise ValueError("poisson_ratio must be above -1 and at most 0.5")
+    if not math.isfinite(ovality) or ovality < 0:
+        raise ValueError("ovality must be finite and >= 0")
     if ovality < MINIMUM_OVALITY:
         ovality = MINIMUM_OVALITY  # DNV code minimum imperfection
 
