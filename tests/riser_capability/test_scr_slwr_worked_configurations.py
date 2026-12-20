@@ -521,3 +521,15 @@ def test_revision_history_follows_summary_and_retains_rows(renderer, results, mo
         assert "| " + " | ".join(row) + " |" in original
         assert "| " + " | ".join(row) + " |" in reissued
     assert "| next | 2026-11-14 | Additional issue. |" in reissued
+
+
+def test_half_point_rounding_ignores_floating_point_noise(builder):
+    """The bend-radius limit is 54.76875, on a 6-digit half-point; one ulp either side
+    must not change the committed digit (issue #5482)."""
+    import math
+
+    value = 54.76875
+    expected = float(format(value, ".6g"))
+    assert expected == 54.7687
+    for noisy in (math.nextafter(value, 0.0), value, math.nextafter(value, math.inf)):
+        assert builder.round_values(noisy) == expected
