@@ -24,6 +24,7 @@ from digitalmodel.cathodic_protection.api_rp_1632 import (
     CURRENT_DENSITY_BARE,
     anode_resistance_vertical_rod,
 )
+from digitalmodel.common import validate as _v
 
 
 class CoatingType(Enum):
@@ -131,6 +132,9 @@ def design_ground_bed(
     parallel combination for the ground bed. Anode count is determined by
     keeping individual anode current output below 2 A (manufacturer limit).
     """
+    _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
+    _v.non_negative("total_current_a", total_current_a)
+    _v.positive("anode_length_m", anode_length_m)
     max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
 

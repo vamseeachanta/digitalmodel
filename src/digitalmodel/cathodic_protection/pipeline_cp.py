@@ -29,6 +29,7 @@ from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 _MA_PER_A: float = 1000.0
 
@@ -474,6 +475,7 @@ def soil_resistivity_correction(
     float
         Correction factor (>1 for low resistivity, <1 for high).
     """
+    _v.positive("resistivity_ohm_m", resistivity_ohm_m)
     if resistivity_ohm_m <= 0:
         return 1.0
     return float((reference_ohm_m / resistivity_ohm_m) ** 0.3)

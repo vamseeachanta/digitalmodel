@@ -21,6 +21,7 @@ criterion. No design factors, distribution fitting or unit conversion are used.
 """
 
 import math
+from digitalmodel.common import validate as _v
 
 
 def normal_limit_state(
@@ -52,6 +53,8 @@ def normal_limit_state(
         ValueError: If a mean is not finite, a deviation is not finite or is
             negative, or both deviations are zero.
     """
+    _v.finite("resistance_mean", resistance_mean)
+    _v.finite("load_mean", load_mean)
     for name, mean in (
         ("resistance_mean", resistance_mean),
         ("load_mean", load_mean),

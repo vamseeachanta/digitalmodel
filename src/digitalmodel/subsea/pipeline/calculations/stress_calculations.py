@@ -17,6 +17,7 @@ from digitalmodel.units import Q_
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 logger = logging.getLogger(__name__)
 
@@ -334,6 +335,11 @@ def calculate_utilization(
     Raises:
         ValueError: If method is not recognized
     """
+    _v.finite("applied_tension", applied_tension)
+    _v.finite("applied_moment", applied_moment)
+    _v.positive("yield_tension", yield_tension)
+    _v.positive("yield_moment", yield_moment)
+    _v.positive("pressure_corrected_factor", pressure_corrected_factor)
     if method.lower() == "method1":
         # Linear interaction (Method 1)
         tension_term = abs(applied_tension) / yield_tension
@@ -372,6 +378,9 @@ def apply_temperature_derating(
         This is a placeholder implementation. Actual derating curves
         should be based on specific material standards.
     """
+    _v.positive("yield_strength", yield_strength)
+    _v.positive("ultimate_strength", ultimate_strength)
+    _v.finite("temperature_celsius", temperature_celsius)
     # Placeholder implementation - actual derating would depend on material type and standard
     if temperature_celsius <= 50:
         # No derating below 50°C

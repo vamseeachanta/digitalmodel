@@ -370,77 +370,77 @@ digitalmodel.cad.generators.families,weld_neck_flange_volume,od,negative,-0.0392
 digitalmodel.cad.generators.families,weld_neck_flange_volume,raised_face_h,NaN,-0.039269908169872414,-0.039269908169872414,unchanged,open
 digitalmodel.cad.generators.families,weld_neck_flange_volume,raised_face_h,negative,-0.039269908169872414,-0.039269908169872414,unchanged,open
 digitalmodel.cad.generators.families,weld_neck_flange_volume,thickness,negative,0.039269908169872414,-0.039269908169872414,changed number,open
-digitalmodel.cathodic_protection._kernels,positive_quadratic_root,b,negative,37671.25888992028,364.84612853305396,changed number,open
-digitalmodel.cathodic_protection._kernels,positive_quadratic_root,c,negative,1419.6349760392234,364.84612853305396,changed number,open
-digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,length_m,negative,-0.13,0.16999999999999998,changed number,open
-digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,thickness_m,negative,0.030000000000000013,0.16999999999999998,changed number,open
-digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,width_m,negative,-0.07,0.16999999999999998,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,I_per_anode_A,negative,-6.2785388127853885,6.2785388127853885,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,W_anode_kg,negative,-6.2785388127853885,6.2785388127853885,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,anode_resistance_vertical_rod,rho,negative,-4.754105552398839,4.754105552398839,changed number,open
+digitalmodel.cathodic_protection._kernels,positive_quadratic_root,b,negative,37671.25888992028,364.84612853305396,changed number,harmless - quadratic coefficients are signed
+digitalmodel.cathodic_protection._kernels,positive_quadratic_root,c,negative,1419.6349760392234,364.84612853305396,changed number,harmless - quadratic coefficients are signed
+digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,length_m,negative,-0.13,0.16999999999999998,changed number,fixed
+digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,thickness_m,negative,0.030000000000000013,0.16999999999999998,changed number,fixed
+digitalmodel.cathodic_protection.anode_sizing,fresh_short_flush_area,width_m,negative,-0.07,0.16999999999999998,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,I_per_anode_A,negative,-6.2785388127853885,6.2785388127853885,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,anode_life_years,W_anode_kg,negative,-6.2785388127853885,6.2785388127853885,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,anode_resistance_vertical_rod,rho,negative,-4.754105552398839,4.754105552398839,changed number,fixed
 digitalmodel.cathodic_protection.api_rp_1632,check_protection_potential,measured_potential_V_CSE,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
-digitalmodel.cathodic_protection.api_rp_1632,current_demand,current_density_mA_m2,negative,-0.215,0.215,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,current_demand,surface_area_m2,negative,-0.215,0.215,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,current_per_anode,rho,negative,-0.026293063673549957,0.026293063673549957,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,current_density_mA_m2,negative,-8.0,9.0,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,rho,negative,-8.0,9.0,changed number,open
-digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,surface_area_m2,negative,-8.0,9.0,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,density_kg_m3,negative,-0.0011605426900292697,0.0011605426900292697,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,molar_mass_g_mol,negative,-0.0011605426900292697,0.0011605426900292697,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,valence,negative,-0.0011605426900292697,0.0011605426900292697,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,oxygen_limiting_current_density,electrons,negative,-0.38594132848,0.38594132848,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,pitting_rate_estimate,general_corrosion_rate_mm_yr,negative,-3.0,3.0,changed number,open
-digitalmodel.cathodic_protection.corrosion_rate,pitting_rate_estimate,pitting_factor,negative,-3.0,3.0,changed number,open
-digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,H_in,NaN,0.12401574803149606,0.12401574803149606,unchanged,open
-digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,H_in,negative,0.12401574803149606,0.12401574803149606,unchanged,open
-digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,r_eq_in,NaN,0.12401574803149606,0.12401574803149606,unchanged,open
-digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,r_eq_in,negative,0.12401574803149606,0.12401574803149606,unchanged,open
-digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,anode_length_m,NaN,anode_spacing_m=3.0,anode_spacing_m=4.5,changed number,open
-digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,soil_resistivity_ohm_m,negative,ground_bed_resistance_ohm=-21.619468555104056,ground_bed_resistance_ohm=21.619468555104056,changed number,open
-digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,total_current_a,negative,anode_length_m=1.5,anode_length_m=1.5,unchanged,open
-digitalmodel.cathodic_protection.iccp_design,cable_sizing,temperature_c,negative,min_area_mm2=73.74,min_area_mm2=87.5,changed number,open
-digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_anode_V,negative,2.5316455696202524,3.1645569620253164,changed number,open
-digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_struct_V,negative,0.6329113924050639,3.1645569620253164,changed number,open
+digitalmodel.cathodic_protection.api_rp_1632,current_demand,current_density_mA_m2,negative,-0.215,0.215,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,current_demand,surface_area_m2,negative,-0.215,0.215,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,current_per_anode,rho,negative,-0.026293063673549957,0.026293063673549957,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,current_density_mA_m2,negative,-8.0,9.0,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,rho,negative,-8.0,9.0,changed number,fixed
+digitalmodel.cathodic_protection.api_rp_1632,number_of_anodes,surface_area_m2,negative,-8.0,9.0,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,density_kg_m3,negative,-0.0011605426900292697,0.0011605426900292697,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,molar_mass_g_mol,negative,-0.0011605426900292697,0.0011605426900292697,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,faraday_rate_factor,valence,negative,-0.0011605426900292697,0.0011605426900292697,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,oxygen_limiting_current_density,electrons,negative,-0.38594132848,0.38594132848,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,pitting_rate_estimate,general_corrosion_rate_mm_yr,negative,-3.0,3.0,changed number,fixed
+digitalmodel.cathodic_protection.corrosion_rate,pitting_rate_estimate,pitting_factor,negative,-3.0,3.0,changed number,fixed
+digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,H_in,NaN,0.12401574803149606,0.12401574803149606,unchanged,fixed
+digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,H_in,negative,0.12401574803149606,0.12401574803149606,unchanged,fixed
+digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,r_eq_in,NaN,0.12401574803149606,0.12401574803149606,unchanged,fixed
+digitalmodel.cathodic_protection.dnv_rp_b401,flush_anode_resistance,r_eq_in,negative,0.12401574803149606,0.12401574803149606,unchanged,fixed
+digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,anode_length_m,NaN,anode_spacing_m=3.0,anode_spacing_m=4.5,changed number,fixed
+digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,soil_resistivity_ohm_m,negative,ground_bed_resistance_ohm=-21.619468555104056,ground_bed_resistance_ohm=21.619468555104056,changed number,fixed
+digitalmodel.cathodic_protection.fuel_system_cp,design_ground_bed,total_current_a,negative,anode_length_m=1.5,anode_length_m=1.5,unchanged,fixed
+digitalmodel.cathodic_protection.iccp_design,cable_sizing,temperature_c,negative,min_area_mm2=73.74,min_area_mm2=87.5,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_anode_V,negative,2.5316455696202524,3.1645569620253164,changed number,harmless - electrode potentials are signed
+digitalmodel.cathodic_protection.iso_15589_2,anode_output_current,E_struct_V,negative,0.6329113924050639,3.1645569620253164,changed number,harmless - electrode potentials are signed
 digitalmodel.cathodic_protection.iso_15589_2,check_protection_potential,measured_V_AgAgCl,negative,pass=True,pass=False,pass from fail,harmless - potentials are signed; the protection criteria are negative volts
-digitalmodel.cathodic_protection.iso_15589_2,initial_current_density,T_seawater_C,negative,200.0,150.0,changed number,open
-digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,depth_m,NaN,90.0,70.0,changed number,open
-digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,temperature_c,NaN,120.0,70.0,changed number,open
-digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,temperature_c,negative,120.0,70.0,changed number,open
-digitalmodel.cathodic_protection.marine_cp,seawater_current_density,depth_m,NaN,value=0.11,value=0.1,changed number,open
-digitalmodel.cathodic_protection.marine_cp,seawater_current_density,temperature_c,NaN,value=0.12,value=0.1,changed number,open
-digitalmodel.cathodic_protection.marine_cp,seawater_current_density,temperature_c,negative,value=0.12,value=0.1,changed number,open
-digitalmodel.cathodic_protection.pipeline_cp,soil_resistivity_correction,resistivity_ohm_m,negative,1.0,1.9952623149688795,changed number,open
-digitalmodel.cathodic_protection.reference_electrodes,convert_potential,potential_V,negative,0.1160000000000001,0.2660000000000001,changed number,open
-digitalmodel.cathodic_protection.reference_electrodes,convert_potential,zinc_potential_she_V,negative,0.4660000000000001,0.2660000000000001,changed number,open
-digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,leakage_current_A,negative,1591.364351752706,-1591.364351752706,changed number,open
-digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,offset_m,negative,-1591.2847802489812,-1591.364351752706,changed number,open
+digitalmodel.cathodic_protection.iso_15589_2,initial_current_density,T_seawater_C,negative,200.0,150.0,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,depth_m,NaN,90.0,70.0,changed number,fixed - refused on main before PRO-63
+digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,temperature_c,NaN,120.0,70.0,changed number,fixed - refused on main before PRO-63
+digitalmodel.cathodic_protection.marine_cp,get_seawater_current_density,temperature_c,negative,120.0,70.0,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.cathodic_protection.marine_cp,seawater_current_density,depth_m,NaN,value=0.11,value=0.1,changed number,fixed - refused on main before PRO-63
+digitalmodel.cathodic_protection.marine_cp,seawater_current_density,temperature_c,NaN,value=0.12,value=0.1,changed number,fixed - refused on main before PRO-63
+digitalmodel.cathodic_protection.marine_cp,seawater_current_density,temperature_c,negative,value=0.12,value=0.1,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.cathodic_protection.pipeline_cp,soil_resistivity_correction,resistivity_ohm_m,negative,1.0,1.9952623149688795,changed number,fixed
+digitalmodel.cathodic_protection.reference_electrodes,convert_potential,potential_V,negative,0.1160000000000001,0.2660000000000001,changed number,harmless - electrode potentials are signed
+digitalmodel.cathodic_protection.reference_electrodes,convert_potential,zinc_potential_she_V,negative,0.4660000000000001,0.2660000000000001,changed number,harmless - electrode potentials are signed
+digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,leakage_current_A,negative,1591.364351752706,-1591.364351752706,changed number,harmless - leakage current and offset are signed
+digitalmodel.cathodic_protection.stray_current,point_source_shift_mV,offset_m,negative,-1591.2847802489812,-1591.364351752706,changed number,harmless - leakage current and offset are signed
 digitalmodel.code_checks.dnv_os_f101,collapse_pressure,ovality,negative,24.733652743462503,18.86706539058678,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,collapse_pressure,poisson_ratio,negative,18.86706539058678,18.86706539058678,unchanged,harmless - Poisson ratio can be negative above -1
 digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,diameter,negative,-0.0002747252747252748,0.0002747252747252748,changed number,fixed
 digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,poisson_ratio,negative,0.0002747252747252748,0.0002747252747252748,unchanged,harmless - Poisson ratio can be negative above -1
-digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,t,negative,-0.0002747252747252748,0.0002747252747252748,changed number,open
+digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,t,negative,-0.0002747252747252748,0.0002747252747252748,changed number,fixed - refused on main before PRO-63
 digitalmodel.code_checks.dnv_os_f101,elastic_collapse_pressure,youngs_modulus,negative,-0.0002747252747252748,0.0002747252747252748,changed number,fixed
-digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_effective_tension,negative,utilisation=1.25020001,utilisation=1.25,changed number,open
-digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_moment,negative,utilisation=1.25,utilisation=1.25,unchanged,open
+digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_effective_tension,negative,utilisation=1.25020001,utilisation=1.25,changed number,harmless - forces and moments are signed
+digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,design_moment,negative,utilisation=1.25,utilisation=1.25,unchanged,harmless - forces and moments are signed
 digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_external,negative,utilisation=1.5625,utilisation=1.25,changed number,harmless - signed pressures enter as an absolute difference
 digitalmodel.code_checks.dnv_os_f101,local_buckling_lcc,pressure_internal,negative,utilisation=1.5625,utilisation=1.25,changed number,harmless - signed pressures enter as an absolute difference
 digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,diameter,negative,-14702653.618800232,13571680.263507906,changed number,fixed
-digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,f_y,negative,-13571680.263507906,13571680.263507906,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,t,negative,-14702653.618800232,13571680.263507906,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,alpha_fab,negative,-0.1,0.1,changed number,open
+digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,f_y,negative,-13571680.263507906,13571680.263507906,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,plastic_axial_capacity,t,negative,-14702653.618800232,13571680.263507906,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,alpha_fab,negative,-0.1,0.1,changed number,fixed - refused on main before PRO-63
 digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,diameter,negative,-0.1,0.1,changed number,fixed
-digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,f_y,negative,-0.1,0.1,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,t,negative,-0.1,0.1,changed number,open
+digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,f_y,negative,-0.1,0.1,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,plastic_collapse_pressure,t,negative,-0.1,0.1,changed number,fixed - refused on main before PRO-63
 digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,diameter,negative,2433600000.0,2073600000.0,changed number,fixed
-digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,f_y,negative,-2073600000.0,2073600000.0,changed number,open
-digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,t,negative,-2433600000.0,2073600000.0,changed number,open
-digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,diameter,negative,-39.97040325158949,43.30127018922194,changed number,open
+digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,f_y,negative,-2073600000.0,2073600000.0,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,plastic_moment_capacity,t,negative,-2433600000.0,2073600000.0,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,diameter,negative,-39.97040325158949,43.30127018922194,changed number,fixed - refused on main before PRO-63
 digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,NaN,43.30127018922194,43.30127018922194,unchanged,fixed
-digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,negative,-44.76556435021012,43.30127018922194,changed number,open
-digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_y,negative,-43.30127018922194,43.30127018922194,changed number,open
-digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,t,negative,-39.97040325158949,43.30127018922194,changed number,open
+digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_u,negative,-44.76556435021012,43.30127018922194,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,f_y,negative,-43.30127018922194,43.30127018922194,changed number,fixed - refused on main before PRO-63
+digitalmodel.code_checks.dnv_os_f101,pressure_containment_resistance,t,negative,-39.97040325158949,43.30127018922194,changed number,fixed - refused on main before PRO-63
 digitalmodel.code_checks.dnv_os_f101,propagation_check,net_external_pressure,negative,net_external_pressure=-1.0,net_external_pressure=1.0,changed number,harmless - net pressure is signed and negative for internal overpressure
-digitalmodel.code_checks.storage_tanks.defaults,api650_11th_material,design_temperature_c,negative,design_temperature_c=-20.0,design_temperature_c=20.0,changed number,open
+digitalmodel.code_checks.storage_tanks.defaults,api650_11th_material,design_temperature_c,negative,design_temperature_c=-20.0,design_temperature_c=20.0,changed number,harmless - temperatures and temperature changes are signed
 digitalmodel.common.limits,within_limit,value,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
 digitalmodel.common.limits,within_limit_each,values,negative,True,False,pass from fail,harmless - generic comparator; a negative value is legitimately below the limit
 digitalmodel.corrosion.galvanic_screening,screen_couple,environments.controlled_indoor,NaN,delta_v=0.4,delta_v=0.4,unchanged,open
@@ -3429,401 +3429,401 @@ digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_un
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,negative,utilization=1.4824444786245088,utilization=1.4823977757442457,changed number,open
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,max_acceptable_loss,fca_mm,NaN,perforation with NaN loss,,not classified,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,check_containment,column_density,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,fixed
-digitalmodel.subsea.capping_stack.containment_capacity,check_containment,datum_to_mudline_tvd,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,open
+digitalmodel.subsea.capping_stack.containment_capacity,check_containment,datum_to_mudline_tvd,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.capping_stack.containment_capacity,check_containment,reservoir_pressure,negative,is_contained=True,is_contained=False,pass from fail,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,column_density,negative,60504247.5,0.0,changed number,fixed
-digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,datum_to_mudline_tvd,negative,60504247.5,0.0,changed number,open
+digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,datum_to_mudline_tvd,negative,60504247.5,0.0,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.capping_stack.containment_capacity,shut_in_wellhead_pressure,reservoir_pressure,negative,0.0,0.0,unchanged,fixed
 digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.daf,negative,feasible=True,feasible=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
-digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,open
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.hs_limit,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,NaN,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.capping_stack.deployment,feasibility,scenario.water_depth,negative,submerged_weight=218810.878125,submerged_weight=218810.878125,unchanged,fixed - refused on main before PRO-63
 digitalmodel.subsea.capping_stack.deployment,feasibility,seawater_density,negative,submerged_weight=369588.12187499995,submerged_weight=218810.878125,changed number,fixed
 digitalmodel.subsea.capping_stack.deployment,feasibility,stack.mass_air,negative,feasible=True,feasible=False,pass from fail,fixed
-digitalmodel.subsea.capping_stack.deployment,submerged_weight,displaced_volume,negative,29419.949999999997,19613.3,changed number,open
+digitalmodel.subsea.capping_stack.deployment,submerged_weight,displaced_volume,negative,29419.949999999997,19613.3,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.capping_stack.deployment,submerged_weight,mass_air,negative,-19613.3,19613.3,changed number,fixed
 digitalmodel.subsea.capping_stack.deployment,submerged_weight,seawater_density,negative,19613.3,19613.3,unchanged,fixed
-digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.S,negative,S=-20.0,S=20.0,changed number,open
-digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.q,negative,q=-30.0,q=30.0,changed number,open
-digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.weightPerUnitLength,negative,weightPerUnitLength=-5.0,weightPerUnitLength=5.0,changed number,open
-digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[0],NaN,cases[0].control_value=50.0,cases[0].control_value=40.0,changed number,open
-digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[0],negative,cases[0].control_value=50.0,cases[0].control_value=40.0,changed number,open
-digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],NaN,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,open
-digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],negative,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,open
-digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[2],negative,cases[0].control_value=40.0,cases[0].control_value=40.0,unchanged,open
+digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.S,negative,S=-20.0,S=20.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.q,negative,q=-30.0,q=30.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.legacy.catenaryMethods,catenaryForces,data.weightPerUnitLength,negative,weightPerUnitLength=-5.0,weightPerUnitLength=5.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[0],NaN,cases[0].control_value=50.0,cases[0].control_value=40.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[0],negative,cases[0].control_value=50.0,cases[0].control_value=40.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],NaN,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[1],negative,cases[1].control_value=60.0,cases[1].control_value=50.0,changed number,fixed
+digitalmodel.subsea.catenary_riser.planning,sweep_simple,top_tensions[2],negative,cases[0].control_value=40.0,cases[0].control_value=40.0,unchanged,fixed
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,allowable_stress,negative,passed=True,passed=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,radius,NaN,pass,,not classified,fixed
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,NaN,pass,,not classified,fixed
 digitalmodel.subsea.connectors.bending_analysis,bending_from_radius,youngs_modulus,negative,passed=True,passed=False,pass from fail,fixed
-digitalmodel.subsea.connectors.connector_design,end_cap_force,internal_pressure,negative,-1471027.5907976006,1471027.5907976006,changed number,open
-digitalmodel.subsea.connectors.connector_design,end_cap_force,seal_mean_diameter,negative,1471027.5907976006,1471027.5907976006,unchanged,open
-digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,delta_temperature,negative,thermal_strain=-1.17e-05,thermal_strain=1.17e-05,changed number,open
-digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,length,negative,free_growth=-1.17e-05,free_growth=1.17e-05,changed number,open
-digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,thermal_expansion_coeff,negative,thermal_strain=-1.17e-05,thermal_strain=1.17e-05,changed number,open
-digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,youngs_modulus,negative,restrained_stress=-2421900.0,restrained_stress=2421900.0,changed number,open
-digitalmodel.subsea.control_systems.reliability,signal_budget,launch_level_db,negative,received_level_db=-3.0,received_level_db=-1.0,changed number,open
-digitalmodel.subsea.control_systems.reliability,signal_budget,receiver_threshold_db,negative,margin_db=0.0,margin_db=-2.0,zero,open
+digitalmodel.subsea.connectors.connector_design,end_cap_force,internal_pressure,negative,-1471027.5907976006,1471027.5907976006,changed number,harmless - net internal pressure is signed
+digitalmodel.subsea.connectors.connector_design,end_cap_force,seal_mean_diameter,negative,1471027.5907976006,1471027.5907976006,unchanged,fixed
+digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,delta_temperature,negative,thermal_strain=-1.17e-05,thermal_strain=1.17e-05,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,length,negative,free_growth=-1.17e-05,free_growth=1.17e-05,changed number,fixed
+digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,thermal_expansion_coeff,negative,thermal_strain=-1.17e-05,thermal_strain=1.17e-05,changed number,fixed
+digitalmodel.subsea.connectors.thermal_expansion,thermal_expansion_load,youngs_modulus,negative,restrained_stress=-2421900.0,restrained_stress=2421900.0,changed number,fixed
+digitalmodel.subsea.control_systems.reliability,signal_budget,launch_level_db,negative,received_level_db=-3.0,received_level_db=-1.0,changed number,harmless - decibel levels are signed
+digitalmodel.subsea.control_systems.reliability,signal_budget,receiver_threshold_db,negative,margin_db=0.0,margin_db=-2.0,zero,harmless - decibel levels are signed
 digitalmodel.subsea.flexible_pipes.design_checks_17J,allowable_wire_stress,smys,negative,-335,,not classified,fixed
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.mean_radius,NaN,0.0,0.0,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.metallic_area,NaN,0.0,0.0,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.smys,NaN,0.0,0.0,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.youngs_modulus,negative,-0.0,0.0,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.mean_radius,NaN,152596823.595182,152596823.595182,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.smys,NaN,152596823.595182,152596823.595182,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.wire_thickness,NaN,152596823.595182,152596823.595182,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.youngs_modulus,NaN,152596823.595182,152596823.595182,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.youngs_modulus,negative,152596823.595182,152596823.595182,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.mean_radius,NaN,armour_stress=173205080.75688773,armour_stress=173205080.75688773,unchanged,open
-digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.youngs_modulus,negative,bending_stress=-207000000.0,bending_stress=207000000.0,changed number,open
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.mean_radius,NaN,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.metallic_area,NaN,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.smys,NaN,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_bending_stress,armour.youngs_modulus,negative,-0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.mean_radius,NaN,152596823.595182,152596823.595182,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.smys,NaN,152596823.595182,152596823.595182,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.wire_thickness,NaN,152596823.595182,152596823.595182,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.youngs_modulus,NaN,152596823.595182,152596823.595182,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,armour_tension_stress,armour.youngs_modulus,negative,152596823.595182,152596823.595182,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.mean_radius,NaN,armour_stress=173205080.75688773,armour_stress=173205080.75688773,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,armour.youngs_modulus,negative,bending_stress=-207000000.0,bending_stress=207000000.0,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.flexible_pipes.design_checks_17J,verify_flexible_pipe,minimum_bend_radius,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.subsea.flexible_pipes.hose_properties,float_mass,data.net_buoyancy_mass_kg,negative,dry_mass_kg=3200.0,dry_mass_kg=800.0,changed number,open
+digitalmodel.subsea.flexible_pipes.hose_properties,float_mass,data.net_buoyancy_mass_kg,negative,dry_mass_kg=3200.0,dry_mass_kg=800.0,changed number,harmless - net buoyancy mass is signed
 digitalmodel.subsea.hipps.overpressure,overpressure_envelope,p_initial,negative,passed=True,passed=False,pass from fail,fixed
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.grounded_length_m,negative,nodes_m[0][0]=-1.0,nodes_m[0][0]=1.0,changed number,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_vertical_rad,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_vertical_rad,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.horizontal_tension_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.horizontal_tension_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.rise_m,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.rise_m,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.suspended_span_m,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.suspended_span_m,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_tension_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_tension_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,open
-digitalmodel.subsea.lift_design_basis,finite_number,value,negative,True,True,unchanged,open
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.grounded_length_m,negative,nodes_m[0][0]=-1.0,nodes_m[0][0]=1.0,changed number,fixed
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_horizontal_rad,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_vertical_rad,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.hangoff_angle_from_vertical_rad,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.horizontal_tension_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.horizontal_tension_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.rise_m,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.rise_m,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.suspended_span_m,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.suspended_span_m,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_tension_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_tension_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,NaN,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.jumper_tools.jumper_fe_model,mesh_catenary,config.top_vertical_force_n,negative,nodes_m[0][0]=1.0,nodes_m[0][0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.lift_design_basis,finite_number,value,negative,True,True,unchanged,harmless - checks finiteness of a value of either sign
 digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,p_header,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
-digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].dp_jumper,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,open
-digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].p_tree,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,open
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].dp_jumper,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[0].p_tree,NaN,wells[0].feasible=True,wells[0].feasible=True,unchanged,fixed - refused on main before PRO-63
 digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].dp_jumper,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.manifolds.pressure_balance,manifold_balance,wells[1].p_tree,NaN,wells[1].feasible=True,wells[1].feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.manifolds.pressure_balance,well_balance,dp_jumper,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_header,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.manifolds.pressure_balance,well_balance,p_tree,NaN,feasible=True,feasible=False,pass from fail,fixed - PRO-58
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,horizontal_distance_ft,negative,[0]=0.00015230484360873042,[0]=1.9998476951563913,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.angle_deg,negative,[1]=0.9825475935627165,[1]=1.0174524064372834,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.fairlead_x_ft,negative,[0]=-0.00015230484360873042,[0]=1.9998476951563913,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.fairlead_y_ft,negative,[1]=-0.9825475935627165,[1]=1.0174524064372834,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.line_type,NaN,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.line_type,negative,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.pretension_percent,NaN,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.pretension_percent,negative,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.h[0],negative,[0]=1.333333333333333,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[0],negative,[0]=-1.0,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[0],negative,[1]=-1.0,[1]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,horizontal_distance_ft,negative,[0]=0.00015230484360873042,[0]=1.9998476951563913,changed number,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.angle_deg,negative,[1]=0.9825475935627165,[1]=1.0174524064372834,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.fairlead_x_ft,negative,[0]=-0.00015230484360873042,[0]=1.9998476951563913,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.fairlead_y_ft,negative,[1]=-0.9825475935627165,[1]=1.0174524064372834,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.line_type,NaN,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.line_type,negative,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.pretension_percent,NaN,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_position,line.pretension_percent,negative,[0]=1.9998476951563913,[0]=1.9998476951563913,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.h[0],negative,[0]=1.333333333333333,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[0],negative,[0]=-1.0,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.u[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[0],negative,[1]=-1.0,[1]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,anchor_pull,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
 digitalmodel.subsea.mooring_analysis.dynmoor,fender_forces,sway_ft,NaN,0 lb,,not classified,fixed
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[0],negative,[0]=-1.0,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[0],negative,[1]=-1.0,[1]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.u[0],negative,[0]=1.6666666666666665,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.u[1],negative,[0]=2.6,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[0],negative,[0]=-1.0,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.h[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[0],negative,[1]=-1.0,[1]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.u[0],negative,[0]=1.6666666666666665,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.u[1],negative,[0]=2.6,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[0],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,interp_table,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_length_ft,negative,surge_lb=3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,moored_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_length_ft,negative,surge_lb=-3.1479261139335337e-13,surge_lb=4.994474951715775e-13,changed number,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,passing_midship_area_ft2,negative,surge_lb=-4.994474951715775e-13,surge_lb=4.994474951715775e-13,changed number,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,separation_ft,negative,sway_lb=-43503.78237223605,sway_lb=43503.78237223605,changed number,fixed
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,speed_fps,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,stagger_ft,negative,surge_lb=-109.39403876209813,surge_lb=4.994474951715775e-13,changed number,open
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,speed_fps,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,harmless - speed and stagger are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,stagger_ft,negative,surge_lb=-109.39403876209813,surge_lb=4.994474951715775e-13,changed number,harmless - speed and stagger are signed
 digitalmodel.subsea.mooring_analysis.dynmoor,parship_forces,water_depth_ft,negative,surge_lb=4.994474951715775e-13,surge_lb=4.994474951715775e-13,unchanged,fixed
 digitalmodel.subsea.mooring_analysis.dynmoor,passing_ship_sweep,moored_length_ft,NaN,zero forces,,not classified,fixed
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,open
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,NaN,surge_lb=0.0,surge_lb=-55080.870882788586,zero,fixed
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,negative,surge_lb=-6675988.471764789,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_draft_ft,negative,surge_lb=2200.7594051693736,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_length_ft,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,separation_ft,negative,surge_lb=-6692899.618263168,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,speed_fps,negative,surge_lb=-55080.870882788586,surge_lb=-55080.870882788586,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,stagger_ft,NaN,surge_lb=0.0,surge_lb=-55080.870882788586,zero,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,stagger_ft,negative,surge_lb=-53832.31880581991,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,water_depth_ft,negative,surge_lb=-2200.7594051693736,surge_lb=-55080.870882788586,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[0],negative,[1]=-0.001,[1]=0.001,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[0],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[0],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[0],negative,[0]=1.333333333333333,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[0],negative,[0]=-1.0,[0]=1.0,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[1],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[2],NaN,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.frontal_force_100kt_kips,negative,[0]=0.09998476951563913,[0]=-0.09998476951563913,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.lateral_force_100kt_kips,negative,[1]=0.0017452406437283513,[1]=-0.0017452406437283513,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.yaw_moment_100kt_kip_ft,negative,[2]=0.0017452406437283513,[2]=-0.0017452406437283513,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_direction_deg,negative,[1]=0.0017452406437283513,[1]=-0.0017452406437283513,changed number,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_speed_knots,negative,[0]=-0.09998476951563913,[0]=-0.09998476951563913,unchanged,open
-digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,yaw_rad,negative,[0]=-0.05255343215778944,[0]=-0.09998476951563913,changed number,open
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,moored_length_ft,negative,surge_lb=-6675988.471764789,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_displacement_kips,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_draft_ft,negative,surge_lb=2200.7594051693736,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,passing_length_ft,negative,surge_lb=55080.870882788586,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,separation_ft,negative,surge_lb=-6692899.618263168,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,speed_fps,negative,surge_lb=-55080.870882788586,surge_lb=-55080.870882788586,unchanged,harmless - speed and stagger are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,stagger_ft,NaN,surge_lb=0.0,surge_lb=-55080.870882788586,zero,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,stagger_ft,negative,surge_lb=-53832.31880581991,surge_lb=-55080.870882788586,changed number,harmless - speed and stagger are signed
+digitalmodel.subsea.mooring_analysis.dynmoor,pership_forces,water_depth_ft,negative,surge_lb=-2200.7594051693736,surge_lb=-55080.870882788586,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.bottom_slope_deg,NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.bottom_slope_deg,negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.h[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.ha[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[0],negative,[1]=-0.001,[1]=0.001,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.p[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[0],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[0],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[1],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[2],NaN,[0]=1.0,[0]=1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.t[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.total_length_ft,NaN,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.total_length_ft,negative,[0]=1.0,[0]=1.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[0],negative,[0]=1.333333333333333,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.u[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[0],negative,[0]=-1.0,[0]=1.0,changed number,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[1],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[1],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[2],NaN,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,qinter_table,table.z[2],negative,[0]=1.0,[0]=1.0,unchanged,harmless - line-table entries are interpolated as tabulated; NaN is refused
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.frontal_force_100kt_kips,negative,[0]=0.09998476951563913,[0]=-0.09998476951563913,changed number,"harmless - wind coefficients, directions and yaw are signed"
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.lateral_force_100kt_kips,negative,[1]=0.0017452406437283513,[1]=-0.0017452406437283513,changed number,"harmless - wind coefficients, directions and yaw are signed"
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,model.yaw_moment_100kt_kip_ft,negative,[2]=0.0017452406437283513,[2]=-0.0017452406437283513,changed number,"harmless - wind coefficients, directions and yaw are signed"
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_direction_deg,negative,[1]=0.0017452406437283513,[1]=-0.0017452406437283513,changed number,"harmless - wind coefficients, directions and yaw are signed"
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,wind_speed_knots,negative,[0]=-0.09998476951563913,[0]=-0.09998476951563913,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.dynmoor,static_wind_force,yaw_rad,negative,[0]=-0.05255343215778944,[0]=-0.09998476951563913,changed number,"harmless - wind coefficients, directions and yaw are signed"
 digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,NaN,1.0,1.0,unchanged,fixed
-digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,negative,1.0,1.0,unchanged,open
-digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.anchor_z_m,negative,anchor_z_m=-1.0,anchor_z_m=-100.0,changed number,open
-digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.bearing_deg,negative,anchor_y_m=-154.99999999999997,anchor_y_m=144.99999999999997,changed number,open
-digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_x_m,negative,anchor_x_m=249.8076211353316,anchor_x_m=269.8076211353316,changed number,open
-digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_y_m,negative,anchor_y_m=148.99999999999997,anchor_y_m=144.99999999999997,changed number,open
-digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_z_m,negative,chord_length_m=315.91296269700615,chord_length_m=310.4834939252005,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,absolute_stability_check,W_s_N_m,negative,[2].W_s_N_m=-1000.0,[2].W_s_N_m=1000.0,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,absolute_stability_margin,W_s_N_m,negative,[1]=-100.0,[1]=100.0,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,diameter_mean_current,heading_rad,negative,-0.46895595278148844,0.46895595278148844,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,generalized_stability_check,W_s_N_m,negative,[2].W_s_N_m=-1000.0,[2].W_s_N_m=1000.0,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,hydrodynamic_force_per_meter,U_m_s,negative,-6.309906522443271,800.8775934775567,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,hydrodynamic_force_per_meter,a_m_s2,negative,6.309906522443271,800.8775934775567,changed number,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,lift_force_per_meter,U_m_s,negative,518.90625,518.90625,unchanged,open
-digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,transverse_current_at_height,heading_rad,negative,-0.8414709848078965,0.8414709848078965,changed number,open
-digitalmodel.subsea.on_bottom_stability.simplified,drag_force_per_meter,current_velocity_ms,negative,179.375,179.375,unchanged,open
-digitalmodel.subsea.on_bottom_stability.simplified,hydrodynamic_loads,water_acceleration_m_s2,negative,inertia_n_per_m=-211.88471652136363,inertia_n_per_m=211.88471652136363,changed number,open
-digitalmodel.subsea.on_bottom_stability.simplified,hydrodynamic_loads,water_velocity_m_s,negative,drag_n_per_m=-322.875,drag_n_per_m=322.875,changed number,open
-digitalmodel.subsea.on_bottom_stability.simplified,inertia_force_per_meter,acceleration_ms2,negative,-331.0698695646306,331.0698695646306,changed number,open
-digitalmodel.subsea.on_bottom_stability.simplified,lift_force_per_meter,current_velocity_ms,negative,0.5,0.5,unchanged,open
-digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,D,negative,sagbend_strain=-0.0008096249999999999,sagbend_strain=0.0008096249999999999,changed number,open
-digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,rho_sw,NaN,sagbend_strain=0.0008096249999999999,sagbend_strain=0.0008096249999999999,unchanged,open
-digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,rho_sw,negative,sagbend_strain=0.0008096249999999999,sagbend_strain=0.0008096249999999999,unchanged,open
-digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_overbend_bending_strain,D,negative,-0.0010795,0.0010795,changed number,open
-digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_sagbend_bending_strain,D,negative,-0.0008096249999999999,0.0008096249999999999,changed number,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,temperature_celsius,negative,temperature=-1.0,temperature=1.0,changed number,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,ultimate_strength,negative,ultimate_strength=-1.0,ultimate_strength=1.0,changed number,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,yield_strength,negative,yield_strength=-1.0,yield_strength=1.0,changed number,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,applied_moment,negative,2.0,2.0,unchanged,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,applied_tension,negative,2.0,2.0,unchanged,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,pressure_corrected_factor,negative,-2.0,2.0,changed number,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,yield_moment,negative,0.0,2.0,zero,open
-digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,yield_tension,negative,0.0,2.0,zero,open
-digitalmodel.subsea.pipeline.free_span.jumper_modes,decompose_current,current_dir_deg,negative,[1]=-0.49999999999999994,[1]=0.49999999999999994,changed number,open
-digitalmodel.subsea.pipeline.free_span.jumper_modes,decompose_current,plane_normal_azimuth_deg,negative,[0]=0.8571673007021123,[0]=0.8660254037844387,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Hs,NaN,1.0,5.0,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Hs,negative,1.0,5.0,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Tp,negative,5.0,5.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Hs,NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Hs,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Tp,NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Tp,negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[0],negative,[0]=-0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[3],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[3],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[0],negative,[0]=0.42000000000000004,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[1],negative,[0]=0.18,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[2],negative,[0]=0.07999999999999997,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[3],negative,[0]=0.28,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[0],negative,[0]=0.62,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[1],negative,[0]=0.78,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[2],negative,[0]=0.88,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[3],negative,[0]=-1.32,[0]=0.48,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,depth,NaN,[0]=0.0,[0]=1.0132979126878945,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,depth,negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[0],NaN,[0]=0.0,[0]=1.0132979126878945,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[0],negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[1],NaN,[1]=0.0,[1]=1.0819767068693265,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[1],negative,[1]=-1.0819767068693265,[1]=1.0819767068693265,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[2],NaN,[2]=0.0,[2]=1.2047525616349655,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[2],negative,[2]=-1.2047525616349652,[2]=1.2047525616349655,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[3],NaN,[3]=0.0,[3]=1.3130352854993315,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[3],negative,[3]=-1.3130352854993312,[3]=1.3130352854993315,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[0],NaN,[0]=0.0,[0]=1.0132979126878945,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[0],negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[1],NaN,[1]=0.0,[1]=1.0819767068693265,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[1],negative,[1]=-1.0819767068693265,[1]=1.0819767068693265,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[2],NaN,[2]=0.0,[2]=1.2047525616349655,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[2],negative,[2]=-1.2047525616349655,[2]=1.2047525616349655,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[3],NaN,[3]=0.0,[3]=1.3130352854993315,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[3],negative,[3]=-1.3130352854993315,[3]=1.3130352854993315,changed number,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,z_pipe,NaN,[0]=0.0,[0]=1.0132979126878945,zero,open
-digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,z_pipe,negative,[0]=1.0132979126878945,[0]=1.0132979126878945,unchanged,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,internal_area_m2,NaN,0.0,1937520.0,zero,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,internal_pressure_pa,NaN,0.0,1937520.0,zero,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,poisson_ratio,NaN,0.0,1937520.0,zero,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,poisson_ratio,negative,1937520.0,1937520.0,unchanged,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,residual_lay_tension_N,NaN,0.0,1937520.0,zero,open
-digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,residual_lay_tension_N,negative,1937521.0,1937520.0,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,D,negative,design_factor=0.8,design_factor=0.8,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,SMYS,negative,pressure=-3.6227460128293547,pressure=3.6227460128293547,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,g,negative,water_depth=-360.2840320061017,water_depth=360.2840320061017,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,rho_sw,negative,water_depth=-360.2840320061017,water_depth=360.2840320061017,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,t,negative,design_factor=0.8,design_factor=0.8,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,D,negative,21.628178005671646,21.628178005671646,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,E,negative,-21.628178005671646,21.628178005671646,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,SMYS,negative,-21.628178005671646,21.628178005671646,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,nu,negative,21.628178005671646,21.628178005671646,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,t,negative,21.628178005671646,21.628178005671646,unchanged,open
+digitalmodel.subsea.mooring_analysis.dynmoor,wind_height_coefficient,height_ft,negative,1.0,1.0,unchanged,fixed
+digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.anchor_z_m,negative,anchor_z_m=-1.0,anchor_z_m=-100.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.bearing_deg,negative,anchor_y_m=-154.99999999999997,anchor_y_m=144.99999999999997,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_x_m,negative,anchor_x_m=249.8076211353316,anchor_x_m=269.8076211353316,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_y_m,negative,anchor_y_m=148.99999999999997,anchor_y_m=144.99999999999997,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.mooring_analysis.endpoint_geometry,mooring_endpoint_geometry,data.fairlead_z_m,negative,chord_length_m=315.91296269700615,chord_length_m=310.4834939252005,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,absolute_stability_check,W_s_N_m,negative,[2].W_s_N_m=-1000.0,[2].W_s_N_m=1000.0,changed number,"harmless - a negative submerged weight is a floating pipe, which fails the stability check"
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,absolute_stability_margin,W_s_N_m,negative,[1]=-100.0,[1]=100.0,changed number,"harmless - a negative submerged weight is a floating pipe, which fails the stability check"
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,diameter_mean_current,heading_rad,negative,-0.46895595278148844,0.46895595278148844,changed number,harmless - headings are signed angles
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,generalized_stability_check,W_s_N_m,negative,[2].W_s_N_m=-1000.0,[2].W_s_N_m=1000.0,changed number,"harmless - a negative submerged weight is a floating pipe, which fails the stability check"
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,hydrodynamic_force_per_meter,U_m_s,negative,-6.309906522443271,800.8775934775567,changed number,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,hydrodynamic_force_per_meter,a_m_s2,negative,6.309906522443271,800.8775934775567,changed number,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,lift_force_per_meter,U_m_s,negative,518.90625,518.90625,unchanged,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.dnv_rp_f109,transverse_current_at_height,heading_rad,negative,-0.8414709848078965,0.8414709848078965,changed number,harmless - headings are signed angles
+digitalmodel.subsea.on_bottom_stability.simplified,drag_force_per_meter,current_velocity_ms,negative,179.375,179.375,unchanged,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.simplified,hydrodynamic_loads,water_acceleration_m_s2,negative,inertia_n_per_m=-211.88471652136363,inertia_n_per_m=211.88471652136363,changed number,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.simplified,hydrodynamic_loads,water_velocity_m_s,negative,drag_n_per_m=-322.875,drag_n_per_m=322.875,changed number,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.simplified,inertia_force_per_meter,acceleration_ms2,negative,-331.0698695646306,331.0698695646306,changed number,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.on_bottom_stability.simplified,lift_force_per_meter,current_velocity_ms,negative,0.5,0.5,unchanged,harmless - particle velocity and acceleration are signed
+digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,D,negative,sagbend_strain=-0.0008096249999999999,sagbend_strain=0.0008096249999999999,changed number,fixed
+digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,rho_sw,NaN,sagbend_strain=0.0008096249999999999,sagbend_strain=0.0008096249999999999,unchanged,fixed
+digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_bending_check,rho_sw,negative,sagbend_strain=0.0008096249999999999,sagbend_strain=0.0008096249999999999,unchanged,fixed
+digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_overbend_bending_strain,D,negative,-0.0010795,0.0010795,changed number,fixed
+digitalmodel.subsea.pipeline.api_rp_1111_installation,slay_sagbend_bending_strain,D,negative,-0.0008096249999999999,0.0008096249999999999,changed number,fixed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,temperature_celsius,negative,temperature=-1.0,temperature=1.0,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,ultimate_strength,negative,ultimate_strength=-1.0,ultimate_strength=1.0,changed number,fixed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,apply_temperature_derating,yield_strength,negative,yield_strength=-1.0,yield_strength=1.0,changed number,fixed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,applied_moment,negative,2.0,2.0,unchanged,harmless - forces and moments are signed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,applied_tension,negative,2.0,2.0,unchanged,harmless - forces and moments are signed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,pressure_corrected_factor,negative,-2.0,2.0,changed number,fixed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,yield_moment,negative,0.0,2.0,zero,fixed
+digitalmodel.subsea.pipeline.calculations.stress_calculations,calculate_utilization,yield_tension,negative,0.0,2.0,zero,fixed
+digitalmodel.subsea.pipeline.free_span.jumper_modes,decompose_current,current_dir_deg,negative,[1]=-0.49999999999999994,[1]=0.49999999999999994,changed number,harmless - headings are signed angles
+digitalmodel.subsea.pipeline.free_span.jumper_modes,decompose_current,plane_normal_azimuth_deg,negative,[0]=0.8571673007021123,[0]=0.8660254037844387,changed number,harmless - headings are signed angles
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Hs,NaN,1.0,5.0,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Hs,negative,1.0,5.0,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_gamma,Tp,negative,5.0,5.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Hs,NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Hs,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Tp,NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,Tp,negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[0],negative,[0]=-0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[1],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[2],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[3],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,jonswap_spectrum,omega[3],negative,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[0],negative,[0]=0.42000000000000004,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[1],negative,[0]=0.18,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[2],negative,[0]=0.07999999999999997,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,Sv[3],negative,[0]=0.28,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[0],negative,[0]=0.62,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[1],negative,[0]=0.78,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[2],negative,[0]=0.88,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,spectral_moments,omega[3],negative,[0]=-1.32,[0]=0.48,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,depth,NaN,[0]=0.0,[0]=1.0132979126878945,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,depth,negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[0],NaN,[0]=0.0,[0]=1.0132979126878945,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[0],negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[1],NaN,[1]=0.0,[1]=1.0819767068693265,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[1],negative,[1]=-1.0819767068693265,[1]=1.0819767068693265,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[2],NaN,[2]=0.0,[2]=1.2047525616349655,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[2],negative,[2]=-1.2047525616349652,[2]=1.2047525616349655,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[3],NaN,[3]=0.0,[3]=1.3130352854993315,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,k[3],negative,[3]=-1.3130352854993312,[3]=1.3130352854993315,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[0],NaN,[0]=0.0,[0]=1.0132979126878945,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[0],negative,[0]=-1.0132979126878945,[0]=1.0132979126878945,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[1],NaN,[1]=0.0,[1]=1.0819767068693265,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[1],negative,[1]=-1.0819767068693265,[1]=1.0819767068693265,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[2],NaN,[2]=0.0,[2]=1.2047525616349655,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[2],negative,[2]=-1.2047525616349655,[2]=1.2047525616349655,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[3],NaN,[3]=0.0,[3]=1.3130352854993315,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,omega[3],negative,[3]=-1.3130352854993315,[3]=1.3130352854993315,changed number,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,z_pipe,NaN,[0]=0.0,[0]=1.0132979126878945,zero,fixed
+digitalmodel.subsea.pipeline.free_span.wave_velocity,velocity_transfer,z_pipe,negative,[0]=1.0132979126878945,[0]=1.0132979126878945,unchanged,harmless - pipe elevation is a signed coordinate
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,internal_area_m2,NaN,0.0,1937520.0,zero,fixed
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,internal_pressure_pa,NaN,0.0,1937520.0,zero,fixed
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,poisson_ratio,NaN,0.0,1937520.0,zero,fixed
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,poisson_ratio,negative,1937520.0,1937520.0,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,residual_lay_tension_N,NaN,0.0,1937520.0,zero,fixed
+digitalmodel.subsea.pipeline.global_buckling.hobbs_lateral,effective_driving_force,residual_lay_tension_N,negative,1937521.0,1937520.0,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,D,negative,design_factor=0.8,design_factor=0.8,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,SMYS,negative,pressure=-3.6227460128293547,pressure=3.6227460128293547,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,g,negative,water_depth=-360.2840320061017,water_depth=360.2840320061017,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,rho_sw,negative,water_depth=-360.2840320061017,water_depth=360.2840320061017,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_arrestor_limit,t,negative,design_factor=0.8,design_factor=0.8,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,D,negative,21.628178005671646,21.628178005671646,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,E,negative,-21.628178005671646,21.628178005671646,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,SMYS,negative,-21.628178005671646,21.628178005671646,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,nu,negative,21.628178005671646,21.628178005671646,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.subsea.pipeline.pipeline_pressure,api_collapse_pressure,t,negative,21.628178005671646,21.628178005671646,unchanged,fixed
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,D,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,SMYS,negative,p_c=-0.09999984539231636,p_c=0.09999984539231636,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,epsilon,negative,utilization=133.2,utilization=133.2,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,NaN,utilization=133.2,utilization=133.2,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,negative,utilization=133.2,utilization=133.2,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,NaN,utilization=133.2,utilization=133.2,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,negative,utilization=161.77147274512075,utilization=133.2,changed number,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,SMYS,negative,p_c=-0.09999984539231636,p_c=0.09999984539231636,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,epsilon,negative,utilization=133.2,utilization=133.2,unchanged,harmless - strain and external pressure enter as signed terms of the interaction
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,NaN,utilization=133.2,utilization=133.2,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_e,negative,utilization=133.2,utilization=133.2,unchanged,harmless - strain and external pressure enter as signed terms of the interaction
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,NaN,utilization=133.2,utilization=133.2,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,p_i,negative,utilization=161.77147274512075,utilization=133.2,changed number,fixed
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,NaN,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_external_check,t,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,NaN,utilization=0.0,utilization=0.6575728761954029,zero,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,negative,utilization=0.17235404815947233,utilization=0.6575728761954029,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,M,negative,pass=True,pass=True,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,T_e,negative,pass=True,pass=True,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,mat.SMTS,NaN,utilization=0.22501241093872945,utilization=0.6575728761954029,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,mat.SMYS,NaN,utilization=0.0,utilization=0.6575728761954029,zero,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,p_e,negative,utilization=0.6866830903023001,utilization=0.6575728761954029,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,t,NaN,utilization=0.0,utilization=0.6575728761954029,zero,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,t,negative,utilization=0.0,utilization=0.6575728761954029,zero,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,D,negative,-92.55737832877203,92.55737832877203,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,E,negative,-92.55737832877203,92.55737832877203,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,nu,negative,92.55737832877203,92.55737832877203,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,t,negative,-92.55737832877203,92.55737832877203,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,D,negative,pass=True,pass=True,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,SMYS,negative,p_c=-21.628178005671646,p_c=21.628178005671646,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,depth,negative,utilization=0.0,utilization=0.6641633360598362,zero,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,ovality,negative,p_allowable=-0.7968276107352711,p_allowable=15.139724603970151,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,rho_sw,negative,utilization=-0.6641633360598362,utilization=0.6641633360598362,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,t,negative,pass=True,pass=True,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_ovality_reduction_factor,ovality,negative,-0.05263157894736842,0.047619047619047616,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,SMYS,negative,p_p=-4.528432516036695,p_p=4.528432516036695,changed number,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,NaN,utilization=0.0,utilization=0.6575728761954029,zero,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,D,negative,utilization=0.17235404815947233,utilization=0.6575728761954029,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,M,negative,pass=True,pass=True,unchanged,harmless - forces and moments are signed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,T_e,negative,pass=True,pass=True,unchanged,harmless - forces and moments are signed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,mat.SMTS,NaN,utilization=0.22501241093872945,utilization=0.6575728761954029,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,mat.SMYS,NaN,utilization=0.0,utilization=0.6575728761954029,zero,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,p_e,negative,utilization=0.6866830903023001,utilization=0.6575728761954029,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,t,NaN,utilization=0.0,utilization=0.6575728761954029,zero,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_combined_loading_internal_check,t,negative,utilization=0.0,utilization=0.6575728761954029,zero,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,D,negative,-92.55737832877203,92.55737832877203,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,E,negative,-92.55737832877203,92.55737832877203,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,nu,negative,92.55737832877203,92.55737832877203,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.subsea.pipeline.pipeline_pressure,api_elastic_collapse_pressure,t,negative,-92.55737832877203,92.55737832877203,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,D,negative,pass=True,pass=True,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,SMYS,negative,p_c=-21.628178005671646,p_c=21.628178005671646,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,depth,negative,utilization=0.0,utilization=0.6641633360598362,zero,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,ovality,negative,p_allowable=-0.7968276107352711,p_allowable=15.139724603970151,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,rho_sw,negative,utilization=-0.6641633360598362,utilization=0.6641633360598362,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_external_collapse_check,t,negative,pass=True,pass=True,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_ovality_reduction_factor,ovality,negative,-0.05263157894736842,0.047619047619047616,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,SMYS,negative,p_p=-4.528432516036695,p_p=4.528432516036695,changed number,fixed - refused on main before PRO-63
 digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,depth,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
 digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_check,rho_sw,negative,pass=True,pass=False,pass from fail,fixed - PRO-58
-digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_pressure,SMYS,negative,-4.528432516036695,4.528432516036695,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,SMYS,negative,-450.35504000762734,450.35504000762734,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,g,negative,-450.35504000762734,450.35504000762734,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,rho_sw,negative,-450.35504000762734,450.35504000762734,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,depth,negative,0.0,0.0,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,g,NaN,0.0,0.0,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,g,negative,0.0,0.0,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,rho_sw,NaN,0.0,0.0,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,rho_sw,negative,0.0,0.0,unchanged,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,D,negative,-37.073997218865614,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,mat.SMTS,NaN,41.56921938165306,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_corr,negative,-1890.7738581621459,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_fab_neg,negative,40.582041140784106,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_nom,negative,-37.073997218865614,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,temp_derating,negative,40.24382398107861,40.16349698710441,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,D,negative,-27.202572614024504,29.46945366519321,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,mat.SMTS,NaN,30.50088454347497,29.46945366519321,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,t_nom,negative,-27.202572614024504,29.46945366519321,changed number,open
-digitalmodel.subsea.pipeline.pipeline_pressure,dnv_system_pressure_test,factor,negative,-25.0,25.0,changed number,open
-digitalmodel.subsea.pipeline.reliability,normal_limit_state,load_mean,negative,[0]=4.0,[0]=0.0,changed number,open
-digitalmodel.subsea.pipeline.reliability,normal_limit_state,resistance_mean,negative,[0]=-4.0,[0]=0.0,changed number,open
-digitalmodel.subsea.pipeline.thermal_expansion,free_thermal_expansion,temperature_change,negative,-0.3,0.3,changed number,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][0],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][1],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][2],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][0],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][1],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][2],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][0],negative,witness_b[0]=1.1102230246251565e-16,witness_b[0]=0.0,changed number,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][1],negative,witness_b[1]=0.0,witness_b[1]=3.0,zero,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][2],negative,witness_b[2]=0.0,witness_b[2]=4.0,zero,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][0],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][1],negative,witness_b[1]=0.0,witness_b[1]=3.0,zero,open
-digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][2],negative,witness_b[2]=0.0,witness_b[2]=4.0,zero,open
-digitalmodel.subsea.rov.seastate_limits,scatter_operability,hs_limit,NaN,operability_pct=0.0,operability_pct=80.0,zero,open
-digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[0].hs,NaN,operability_pct=30.0,operability_pct=80.0,changed number,open
-digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[1].hs,NaN,operability_pct=50.0,operability_pct=80.0,changed number,open
-digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[2].hs,NaN,operability_pct=80.0,operability_pct=80.0,unchanged,open
-digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,axial_force,negative,inputs.axial_force=-1.0,inputs.axial_force=0.0,changed number,open
-digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,bending_moment,negative,inputs.bending_moment=-1.0,inputs.bending_moment=0.0,changed number,open
-digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,shear_force,negative,inputs.shear_force=-1.0,inputs.shear_force=0.0,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,correct_roll,roll_deg,negative,forward_depth_m[0]=1.0174550649282177,forward_depth_m[0]=0.9825449350717824,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[0],negative,across_track_m[0]=-1.0,across_track_m[0]=1.0,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[1],negative,across_track_m[1]=-2.0,across_track_m[1]=2.0,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[2],negative,across_track_m[2]=-3.0,across_track_m[2]=3.0,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,estimate_latency,along_track_shift_m,negative,-0.08,0.08,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,estimate_pitch,along_track_shift_m,negative,-26.56505117707799,26.56505117707799,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[0],negative,roll_deg=8.455027677177455,roll_deg=5.710593137499643,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[1],negative,roll_deg=5.69174584228698,roll_deg=5.710593137499643,changed number,open
-digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[2],negative,roll_deg=0.0,roll_deg=5.710593137499643,zero,open
-digitalmodel.subsea.trees.design_checks,tree_rating_check,p_design,NaN,temperature_ok=True,temperature_ok=True,unchanged,open
-digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_max,NaN,rwp=10000.0,rwp=10000.0,unchanged,open
-digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_min,NaN,rwp=10000.0,rwp=10000.0,unchanged,open
-digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_min,negative,rwp=10000.0,rwp=10000.0,unchanged,open
-digitalmodel.subsea.umbilicals.chemical_flow,check_delivery,injection_pressure,negative,required_pressure=-32429440.36180237,required_pressure=7570559.638197631,changed number,open
-digitalmodel.subsea.umbilicals.chemical_flow,check_delivery,vertical_drop,negative,static_pressure=-12507750.0,static_pressure=12507750.0,changed number,open
-digitalmodel.subsea.umbilicals.chemical_flow,mean_velocity,tube.length,NaN,0.10964029118833252,0.10964029118833252,unchanged,open
-digitalmodel.subsea.umbilicals.chemical_flow,reynolds_number,tube.length,NaN,986.3057861483745,986.3057861483745,unchanged,open
-digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,fluid.viscosity,NaN,12507750.0,12507750.0,unchanged,open
-digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,vertical_drop,negative,-12507750.0,12507750.0,changed number,open
+digitalmodel.subsea.pipeline.pipeline_pressure,api_propagating_buckle_pressure,SMYS,negative,-4.528432516036695,4.528432516036695,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,SMYS,negative,-450.35504000762734,450.35504000762734,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,g,negative,-450.35504000762734,450.35504000762734,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_transition_water_depth,rho_sw,negative,-450.35504000762734,450.35504000762734,changed number,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,depth,negative,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,g,NaN,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,g,negative,0.0,0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,rho_sw,NaN,0.0,0.0,unchanged,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,api_water_pressure,rho_sw,negative,0.0,0.0,unchanged,fixed
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,D,negative,-37.073997218865614,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,mat.SMTS,NaN,41.56921938165306,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_corr,negative,-1890.7738581621459,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_fab_neg,negative,40.582041140784106,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,t_nom,negative,-37.073997218865614,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_burst_resistance,temp_derating,negative,40.24382398107861,40.16349698710441,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,D,negative,-27.202572614024504,29.46945366519321,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,mat.SMTS,NaN,30.50088454347497,29.46945366519321,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_maop,t_nom,negative,-27.202572614024504,29.46945366519321,changed number,fixed - refused on main before PRO-63
+digitalmodel.subsea.pipeline.pipeline_pressure,dnv_system_pressure_test,factor,negative,-25.0,25.0,changed number,fixed
+digitalmodel.subsea.pipeline.reliability,normal_limit_state,load_mean,negative,[0]=4.0,[0]=0.0,changed number,harmless - a generic normal limit state; the means are signed
+digitalmodel.subsea.pipeline.reliability,normal_limit_state,resistance_mean,negative,[0]=-4.0,[0]=0.0,changed number,harmless - a generic normal limit state; the means are signed
+digitalmodel.subsea.pipeline.thermal_expansion,free_thermal_expansion,temperature_change,negative,-0.3,0.3,changed number,harmless - temperatures and temperature changes are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][0],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][1],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[0][2],negative,witness_a[0]=10.0,witness_a[0]=0.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][0],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][1],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_a[1][2],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][0],negative,witness_b[0]=1.1102230246251565e-16,witness_b[0]=0.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][1],negative,witness_b[1]=0.0,witness_b[1]=3.0,zero,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[0][2],negative,witness_b[2]=0.0,witness_b[2]=4.0,zero,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][0],negative,centerline_distance=5.0,centerline_distance=5.0,unchanged,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][1],negative,witness_b[1]=0.0,witness_b[1]=3.0,zero,harmless - coordinates and angles are signed
+digitalmodel.subsea.riser.trajectory_clearance,minimum_surface_gap,centerline_b[1][2],negative,witness_b[2]=0.0,witness_b[2]=4.0,zero,harmless - coordinates and angles are signed
+digitalmodel.subsea.rov.seastate_limits,scatter_operability,hs_limit,NaN,operability_pct=0.0,operability_pct=80.0,zero,fixed
+digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[0].hs,NaN,operability_pct=30.0,operability_pct=80.0,changed number,fixed
+digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[1].hs,NaN,operability_pct=50.0,operability_pct=80.0,changed number,fixed
+digitalmodel.subsea.rov.seastate_limits,scatter_operability,scatter_diagram[2].hs,NaN,operability_pct=80.0,operability_pct=80.0,unchanged,fixed
+digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,axial_force,negative,inputs.axial_force=-1.0,inputs.axial_force=0.0,changed number,harmless - forces and moments are signed
+digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,bending_moment,negative,inputs.bending_moment=-1.0,inputs.bending_moment=0.0,changed number,harmless - forces and moments are signed
+digitalmodel.subsea.structural_checks.api_rp2a,elastic_tubular_demands,shear_force,negative,inputs.shear_force=-1.0,inputs.shear_force=0.0,changed number,harmless - forces and moments are signed
+digitalmodel.subsea.survey_qa.patch_test,correct_roll,roll_deg,negative,forward_depth_m[0]=1.0174550649282177,forward_depth_m[0]=0.9825449350717824,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[0],negative,across_track_m[0]=-1.0,across_track_m[0]=1.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[1],negative,across_track_m[1]=-2.0,across_track_m[1]=2.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,correct_roll,swaths.across_track_m[2],negative,across_track_m[2]=-3.0,across_track_m[2]=3.0,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,estimate_latency,along_track_shift_m,negative,-0.08,0.08,changed number,harmless - along-track shift is signed
+digitalmodel.subsea.survey_qa.patch_test,estimate_pitch,along_track_shift_m,negative,-26.56505117707799,26.56505117707799,changed number,harmless - along-track shift is signed
+digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[0],negative,roll_deg=8.455027677177455,roll_deg=5.710593137499643,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[1],negative,roll_deg=5.69174584228698,roll_deg=5.710593137499643,changed number,harmless - coordinates and angles are signed
+digitalmodel.subsea.survey_qa.patch_test,estimate_roll,swaths.across_track_m[2],negative,roll_deg=0.0,roll_deg=5.710593137499643,zero,harmless - coordinates and angles are signed
+digitalmodel.subsea.trees.design_checks,tree_rating_check,p_design,NaN,temperature_ok=True,temperature_ok=True,unchanged,fixed
+digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_max,NaN,rwp=10000.0,rwp=10000.0,unchanged,fixed
+digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_min,NaN,rwp=10000.0,rwp=10000.0,unchanged,fixed
+digitalmodel.subsea.trees.design_checks,tree_rating_check,t_well_min,negative,rwp=10000.0,rwp=10000.0,unchanged,harmless - temperatures and temperature changes are signed
+digitalmodel.subsea.umbilicals.chemical_flow,check_delivery,injection_pressure,negative,required_pressure=-32429440.36180237,required_pressure=7570559.638197631,changed number,fixed
+digitalmodel.subsea.umbilicals.chemical_flow,check_delivery,vertical_drop,negative,static_pressure=-12507750.0,static_pressure=12507750.0,changed number,harmless - vertical drop is signed (uphill or downhill)
+digitalmodel.subsea.umbilicals.chemical_flow,mean_velocity,tube.length,NaN,0.10964029118833252,0.10964029118833252,unchanged,harmless - field not read by this function
+digitalmodel.subsea.umbilicals.chemical_flow,reynolds_number,tube.length,NaN,986.3057861483745,986.3057861483745,unchanged,harmless - field not read by this function
+digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,fluid.viscosity,NaN,12507750.0,12507750.0,unchanged,harmless - field not read by this function
+digitalmodel.subsea.umbilicals.chemical_flow,static_pressure,vertical_drop,negative,-12507750.0,12507750.0,changed number,harmless - vertical drop is signed (uphill or downhill)
 digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,NaN,0.4,0.4,unchanged,open
 digitalmodel.thermal.lumped_network,fin_array_resistance,conductivity,negative,0.4,0.4,unchanged,open
 digitalmodel.thermal.lumped_network,fin_array_resistance,height,NaN,0.4,0.4,unchanged,open
