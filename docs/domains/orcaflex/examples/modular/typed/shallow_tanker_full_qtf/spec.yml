@@ -52,7 +52,7 @@ environment:
   waves:
     type: jonswap
     height: 2.5                   # Hs (m)
-    period: 10                    # Tp (s)
+    tp: 10                        # Tp (s)
     direction: 180                # head seas (deg)
   seabed:
     stiffness:

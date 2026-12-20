@@ -69,6 +69,7 @@ ENV_KEYS = (
     "speed",
     "hs",
     "tp",
+    "tz",
 )
 ENV_TYPES = "airy|Airy|dean_stream|Dean stream|JONSWAP|jonswap|Flat".split("|")
 COUNT_RULE = (
