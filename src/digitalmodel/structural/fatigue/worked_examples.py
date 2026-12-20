@@ -414,9 +414,9 @@ def _compute_example(
     references: List[str],
 ) -> ExampleResult:
     """Run damage accumulation and build ExampleResult."""
-    for name, value in (("scf", scf), ("dff", dff)):
+    for parameter, value in (("scf", scf), ("dff", dff)):
         if not math.isfinite(value) or value <= 0:
-            raise ValueError(f"{name} must be finite and positive")
+            raise ValueError(f"{parameter} must be finite and positive")
     eff = histogram.copy()
     eff["range"] = histogram["range"] * scf
 
