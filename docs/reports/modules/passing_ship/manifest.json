@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "cb015a6e2a755af16e71cd3e16add2bebada4ad684681f66f5952c6cc8f4f7d9",
     "changes.json": "8f504b0e7b5d8e254e4a6471159d4f3fc91ac8deae5b28c4fa0b5339e6895585",
-    "index.html": "fe1da4573249010531a45214b9745f77f3d4f9e8fc959b609107c390ea250d01",
+    "index.html": "84d54d21c515fe06d3eb27c127dc49203264c4abb47eef515538e04de2da6945",
     "results.json": "b40f3f3da5d2a723004d0594e375f301341d186e87212ac2928fbcb3dc8d5e36"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -21,10 +21,10 @@
     "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "0d15d84da1728a8e388e3ce4b7d345625447a6206844ae9816480313031fa7c8",
     "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "e2b34cdccc32a5598d9ea3a7654992214f255673803500ab79f54ace418100bb",
     "src/digitalmodel/hydrodynamics/passing_ship/force_time_history.py": "88e77371b6437bd67e828c03c3085d50085484a01c3445d0328977317f376649",
-    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
+    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "a41352f51534cd3ae69405aa2f5712146d71c1f3f64eff7e8fd23c63602ac195",
     "src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py": "fc005fe4e921650b1e691639b3a3bc5800c6276bc604eaa4a88c11c4726d6623",
     "src/digitalmodel/hydrodynamics/passing_ship/workflow.py": "5d823ac471ae08be3a057e1bee35493fab460335ce8fba9aa690797a56d477e7",
-    "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "9ed042010fe7362ea941f2dc4e83a15be10ea0761107f443c22891ea1d468767",
+    "src/digitalmodel/hydrodynamics/wang_passing_ship.py": "a45febad276ff4d899484dbd3494541ca08fa81800a4afdcb6e802fb1a19be38",
     "tests/hydrodynamics/passing_ship/test_review_fixes_3326.py": "56094bf594e0b75e2108d502e02a2dfa1d58124994de4e950abc9779d48ea655",
     "tests/reporting/test_passing_ship_module_report.py": "4d2664be060a8367c34e7649007f391a00812d743f2ce1c989f264012d352bbc"
   }

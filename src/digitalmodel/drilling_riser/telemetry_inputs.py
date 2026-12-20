@@ -37,6 +37,7 @@ from datetime import datetime
 from typing import Iterable, Mapping, Optional, Sequence
 
 from digitalmodel.drilling_riser.operability import watch_circle_radius_m
+from digitalmodel.common import validate as _v
 
 _KN_TO_N = 1000.0
 
@@ -144,6 +145,10 @@ def parse_snapshots(records: Iterable[Mapping[str, object]]) -> list[TelemetrySn
         offset = rec.get("vessel_offset_m")
         if offset is None:
             continue
+        _v.non_negative("vessel_offset_m", float(offset))
+        for key in ("top_tension_kn", "total_available_thrust_kn", "total_commanded_thrust_kn"):
+            if rec.get(key) is not None:
+                _v.non_negative(key, float(rec[key]))
         heading = rec.get("vessel_heading_deg")
         snapshots.append(
             TelemetrySnapshot(

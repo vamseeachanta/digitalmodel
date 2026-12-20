@@ -59,6 +59,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 # API 6A discrete rated working pressures (psi) — eq. (1).
 API_6A_RATED_WORKING_PRESSURES_PSI: tuple[int, ...] = (
@@ -177,6 +178,9 @@ def tree_rating_check(
         On a negative ``p_design``, an RWP not in the API 6A list, an unknown
         temperature class, or ``t_well_min > t_well_max``.
     """
+    _v.finite("p_design", p_design)
+    _v.finite("t_well_min", t_well_min)
+    _v.finite("t_well_max", t_well_max)
     if p_design < 0.0:
         raise ValueError(f"p_design must be >= 0, got {p_design!r}")
     if rwp not in API_6A_RATED_WORKING_PRESSURES_PSI:

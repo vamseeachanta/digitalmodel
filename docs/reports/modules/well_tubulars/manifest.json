@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "8f44925a9f08fcdbcc3840c87b315735c93cc1f97350d14641a1ece4753a1ad4",
     "changes.json": "c43b486c3e8cc07df15adb390f4b1f35643edf86cd75125b484a43f5423fae98",
-    "index.html": "f36b2e74ba15f0775b67ccacc4c399e95d6f3ea0960662cf1de0d98dda928e78",
+    "index.html": "dfdd82ffc0f6d62d29fc97084a78718a5044f8663a57a874e254eccb65239440",
     "results.json": "fb3b178633e87e6c387e9599483cc54546d907818867c75b6068109682e60752"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
@@ -14,10 +14,10 @@
     "scripts/reports/build_well_tubulars_module_report.py": "2fb1ee6f0b70117683b3b176af8ef2e5ef5228859a546aed60beb241e0f55065",
     "src/digitalmodel/well/tubulars/__init__.py": "04cf3a9f7dc7e523bcd3b91b56777bd06f4053037192416c4e8872e1f858976f",
     "src/digitalmodel/well/tubulars/casing.py": "5fd50886951d3b80476b083df7aad30a57974de5213ee22980ede763d0bdb826",
-    "src/digitalmodel/well/tubulars/casing_design.py": "67bb6372f0e9cf62ea64321b3d2e9a95d2bee51c958c727ecd2cf9c308222b51",
-    "src/digitalmodel/well/tubulars/design_envelope.py": "a0152125ef1c7323af4cf82103b4f5bf0f6d4a4cf592477bce670b19caaeeb6a",
-    "src/digitalmodel/well/tubulars/sucker_rod.py": "8cd51b3f22c2bc2676832b9fb80b4ec843d7a25d40841c03482ae7f661bd1fb3",
-    "src/digitalmodel/well/tubulars/tubing_design.py": "3e6b359944ab8dd356fbf0d008847e22f94a2ab0a550105899802a66d11aa663",
+    "src/digitalmodel/well/tubulars/casing_design.py": "976203757625c6832b8f1a5c43a0b687e711f94743e1e2f674a82039e6edbe68",
+    "src/digitalmodel/well/tubulars/design_envelope.py": "44763e0e117070c2bfc82fece6ab01ebab5fd954e8964272d31637f57ddc99fe",
+    "src/digitalmodel/well/tubulars/sucker_rod.py": "5266057ceb649e1d71ff88c8aca1cbaa105c1ba156a28b11e025e5e3d8af79b6",
+    "src/digitalmodel/well/tubulars/tubing_design.py": "9ae96cf5679a1d5d5c040aa42d59cb426c13cca7de56588974569b7a6f4b1ef6",
     "tests/reporting/test_well_tubulars_module_report.py": "3c541233181398e6bccf087b2d5e624028106c9c807a3f4e74834373bf0f31a8"
   }
 }

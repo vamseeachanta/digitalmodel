@@ -633,6 +633,37 @@ class CathodicProtection:
             "spacing_valid": spacing_valid,
         }
 
+    @staticmethod
+    def _coating_bulk_resistivity(coating, pipeline):
+        """Coating bulk resistivity (ohm-m) and the basis it came from (#4276 item 30)."""
+        import math
+
+        def positive(name, value):
+            value = float(value)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
+            return value
+
+        if "resistivity_ohm_m" in coating:
+            if "resistance_ohm_m2" in coating:
+                raise ValueError(
+                    "give coating.resistivity_ohm_m (ohm-m) or coating.resistance_ohm_m2 "
+                    "(ohm-m^2), not both")
+            return positive("coating.resistivity_ohm_m", coating["resistivity_ohm_m"]), (
+                "coating.resistivity_ohm_m")
+        if "resistance_ohm_m2" in coating:
+            resistance = positive("coating.resistance_ohm_m2", coating["resistance_ohm_m2"])
+            thickness = coating.get("thickness_m", pipeline.get("coating_thickness_m"))
+            if thickness is None or not float(thickness) > 0:
+                raise ValueError(
+                    "coating.resistance_ohm_m2 is an area-specific resistance (ohm-m^2); "
+                    "give the coating thickness (coating.thickness_m or "
+                    "pipeline.coating_thickness_m) to convert it, or give "
+                    "coating.resistivity_ohm_m")
+            thickness = positive("coating thickness", thickness)
+            return resistance / thickness, "coating.resistance_ohm_m2 / coating thickness"
+        return 1.0, "default 1.0 ohm-m (no coating resistance given)"
+
     def _dnv_attenuation(self, inputs, geometry, current_densities, coating_breakdown, anode_spacing):
         """
         Calculate current distribution and potential decay along pipeline.
@@ -667,16 +698,25 @@ class CathodicProtection:
         # Calculate inner diameter
         inner_diameter_m = outer_diameter_m - (2.0 * wall_thickness_m)
 
-        # Extract coating resistivity from configuration
-        # NOTE: Parameter is named "resistance_ohm_m2" for historical reasons, but is actually
-        # coating RESISTIVITY in Ω·m, not resistance in Ω·m². The formula requires resistivity.
-        # Typical values: 0.05-1.0 Ω·m produce attenuation lengths of 100-500m
-        # Bug fix: Changed from wrong default of 50000 (way too high) to 1.0 (good quality coating)
+        # Coating input with an explicit dimension (#4276 item 30). The formula
+        # needs bulk resistivity in ohm-m:
+        # - ``coating.resistivity_ohm_m``: bulk resistivity, used as given;
+        # - ``coating.resistance_ohm_m2``: area-specific resistance in ohm-m^2,
+        #   converted with the coating thickness, rho = R / t. The thickness
+        #   is required (``coating.thickness_m`` or ``pipeline.coating_thickness_m``).
+        # With neither, the former default of 1.0 ohm-m bulk resistivity is
+        # kept and reported as the basis.
         coating = inputs.get("coating", {})
-        coating_resistivity_ohm_m = coating.get("resistance_ohm_m2", 1.0)  # Despite name, this is resistivity in Ω·m
+        coating_resistivity_ohm_m, coating_resistivity_basis = self._coating_bulk_resistivity(
+            coating, inputs.get("pipeline", {}))
 
-        # Steel resistivity (carbon steel typical value)
-        steel_resistivity_ohm_m = 1.7e-7  # ohm-m for carbon steel
+        # Steel resistivity: the supplied pipeline value, the same one that
+        # sets the longitudinal resistance (was fixed at 1.7e-7 ohm-m).
+        steel_resistivity_ohm_m = float(
+            inputs.get("pipeline", {}).get("resistivity_ohm_m", 0.2e-6))
+        if not math.isfinite(steel_resistivity_ohm_m) or steel_resistivity_ohm_m <= 0:
+            raise ValueError(
+                f"pipeline.resistivity_ohm_m must be finite and > 0, got {steel_resistivity_ohm_m}")
 
         # DNV RP-F103 2010 attenuation length formula:
         # La = sqrt((D × t × ρ_coating) / (4 × ρ_steel × ln(D/d)))
@@ -834,6 +874,9 @@ class CathodicProtection:
 
         return {
             "attenuation_length_m": round(attenuation_length_m, 3),
+            "coating_resistivity_ohm_m": coating_resistivity_ohm_m,
+            "coating_resistivity_basis": coating_resistivity_basis,
+            "steel_resistivity_ohm_m": steel_resistivity_ohm_m,
             "potential_decay_factor": round(potential_decay_factor, 6),
             "midpoint_distance_m": round(midpoint_distance_m, 3),
             "governing_distance_m": round(governing_distance_m, 3),
@@ -1209,8 +1252,10 @@ class CathodicProtection:
         icf = current_densities["final_coated"] * coated_area / 1000.0
 
         initial_uncoated = current_densities["initial_uncoated"] * uncoated_area / 1000.0
-        disbond_icm = current_densities["mean_uncoated_disbonding"] * uncoated_area / 1000.0
-        disbond_icf = current_densities["final_uncoated_disbonding"] * uncoated_area / 1000.0
+        # Disbondment exposes steel under the coating, so it applies to the
+        # originally coated area only (#4276 item 36).
+        disbond_icm = current_densities["mean_uncoated_disbonding"] * coated_area / 1000.0
+        disbond_icf = current_densities["final_uncoated_disbonding"] * coated_area / 1000.0
 
         return {
             "coated": {

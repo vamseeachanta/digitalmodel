@@ -168,6 +168,20 @@ class RollSectionCase:
             v = getattr(self, name)
             if not (math.isfinite(v) and v > 0.0):
                 raise ValueError(f"{name} must be finite and positive")
+        if not (math.isfinite(self.gravity) and self.gravity > 0.0):
+            raise ValueError(f"gravity must be finite and > 0, got {self.gravity}")
+        if self.period is not None and not (math.isfinite(self.period) and self.period > 0.0):
+            raise ValueError(f"period must be None or finite and > 0, got {self.period}")
+        for name in ("corner", "keel_depth", "keel_thickness_ratio", "skip_cycles"):
+            v = getattr(self, name)
+            if not (math.isfinite(v) and v >= 0.0):
+                raise ValueError(f"{name} must be finite and >= 0, got {v}")
+        if not (math.isfinite(self.periods_simulated) and self.periods_simulated > 0):
+            raise ValueError(f"periods_simulated must be finite and > 0, got {self.periods_simulated}")
+        for name in ("cores", "n_between_levels"):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not (math.isfinite(v) and v >= 1 and v == int(v)):
+                raise ValueError(f"{name} must be an integer >= 1, got {v}")
         if self.depth <= self.draft:
             raise ValueError("depth must exceed draft")
         if self.shape == "rounded" and not (0.0 < self.corner < min(self.draft, self.beam / 2)):
@@ -372,6 +386,12 @@ def section_polygon(case: RollSectionCase, arc_points: int = 24) -> np.ndarray:
     Starts at the starboard deck edge, runs down the starboard side, along the
     bottom, up the port side and back along the deck.
     """
+    if isinstance(arc_points, bool) or not (
+        isinstance(arc_points, (int, float)) and math.isfinite(arc_points)
+        and arc_points >= 2 and arc_points == int(arc_points)
+    ):
+        raise ValueError(f"arc_points must be an integer >= 2, got {arc_points}")
+    arc_points = int(arc_points)
     s = 1.0 / case.scale
     b2, d, top = case.beam / 2 * s, case.draft * s, (case.depth - case.draft) * s
     pts: list[tuple[float, float]] = []
