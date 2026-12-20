@@ -87,8 +87,8 @@ def bending_stress_from_radius(
     Raises
     ------
     ValueError
-        If an input or the resulting stress is nonfinite, or the radius is
-        nonpositive. The message names the invalid quantity.
+        If an input or the resulting stress is nonfinite, or the diameter, radius
+        or modulus is nonpositive. The message names the invalid quantity.
     """
     _validate_bending_inputs(outer_diameter, youngs_modulus)
     _require_finite(bend_radius=bend_radius)
@@ -249,8 +249,8 @@ def allowable_bend_radius(
     Raises
     ------
     ValueError
-        If an input or the resulting radius is nonfinite, SMYS or the computed
-        allowable stress is nonpositive, or the fraction is outside its range.
+        If an input or the resulting radius is nonfinite, the diameter, modulus,
+        SMYS or allowable stress is nonpositive, or the fraction is outside its range.
     """
     _validate_bending_inputs(outer_diameter, youngs_modulus)
     _require_finite(smys=smys, allowable_fraction=allowable_fraction)

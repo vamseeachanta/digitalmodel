@@ -27,8 +27,8 @@ Noble Denton 0027/ND; API RP 2MET.
 
 from __future__ import annotations
 
-import math
 import json
+import math
 from pathlib import Path
 from typing import Any
 

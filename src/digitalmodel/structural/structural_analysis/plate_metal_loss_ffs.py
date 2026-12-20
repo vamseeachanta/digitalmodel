@@ -423,11 +423,13 @@ def assess_plate_local_loss(
     buckles at a higher stress); the governing full-plate nominal utilisation is
     recorded in ``details["full_plate_nominal_utilization"]`` for context.
     """
-    _positive(patch_length_mm=patch_length_mm, patch_width_mm=patch_width_mm)
-    if patch_length_mm > geometry.length or patch_width_mm > geometry.width:
-        raise ValueError("patch cannot be larger than the plate it sits in")
-
     _validate_buckling_inputs(geometry, material, sigma_x, sigma_y, tau, gamma_m)
+    _positive(patch_length_mm=patch_length_mm, patch_width_mm=patch_width_mm)
+    if patch_length_mm > geometry.length:
+        raise ValueError("patch_length_mm must not exceed plate length")
+    if patch_width_mm > geometry.width:
+        raise ValueError("patch_width_mm must not exceed plate width")
+
     t_nom = geometry.thickness
     t_rem = _validate_loss_inputs(t_nom, metal_loss_mm, fca_mm)
 

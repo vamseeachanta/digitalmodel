@@ -1,6 +1,7 @@
 """Invalid-input regressions and unchanged calculation values for #5364."""
 
 from dataclasses import replace
+from inspect import signature
 from math import nan, pi
 
 import numpy as np
@@ -225,8 +226,6 @@ def test_crane_response(response, expected, height):
     (dynmoor.wind_height_coefficient, (51,), 1.1, "height_ft"),
 ])
 def test_sibling_inputs(function, args, expected, field):
-    from inspect import signature
-
     assert function(*args) == pytest.approx(expected)
     inputs = signature(function).bind(*args).arguments
     inputs[field] = nan if field in {"f_u", "effective_tension", "applied_radius", "height_ft"} else -1
@@ -250,21 +249,29 @@ def test_window_lengths():
     assert workflow.window_lengths_hours([1, -99, 1], 2, 3) == [3, 3]
 
 
-def test_member_checks_require_stress_magnitudes():
+@pytest.mark.parametrize("check,field,expected", [
+    (axial_tension_uc, "fa", 0.5),
+    (bending_uc, "fb", 15 / (50 * (0.84 - 1.74 * 50 * 48 / 29000))),
+])
+def test_member_stress_magnitudes(check, field, expected):
+    section = TubularSection(24, 0.5, 50)
+    assert check(section, 15).unity_check == pytest.approx(expected)
+    with pytest.raises(ValueError, match=field):
+        check(section, -15)
+
+
+@pytest.mark.parametrize("check,key,expected", [
+    (combined_axial_bending_uc, None, 0.5),
+    (member_checks, "governing", 0.5),
+    (hydrostatic_pressure_checks, "axial_pressure", 0),
+])
+def test_member_load_magnitudes(check, key, expected):
     section = TubularSection(24, 0.5, 50)
     loads = MemberLoads(fa=15, fb=0, is_tension=True, hydrostatic_pressure=0)
-    assert axial_tension_uc(section, 15).unity_check == 0.5
-    assert bending_uc(section, 0).unity_check == 0
-    assert combined_axial_bending_uc(section, loads).unity_check == 0.5
-    assert member_checks(section, loads)["governing"].unity_check == 0.5
-    assert hydrostatic_pressure_checks(section, loads)["axial_pressure"].unity_check == 0
+    result = check(section, loads)
+    assert (result[key] if key else result).unity_check == expected
     with pytest.raises(ValueError, match="fa"):
-        axial_tension_uc(section, -15)
-    with pytest.raises(ValueError, match="fb"):
-        bending_uc(section, -1)
-    for check in (combined_axial_bending_uc, member_checks, hydrostatic_pressure_checks):
-        with pytest.raises(ValueError, match="fa"):
-            check(section, replace(loads, fa=-15))
+        check(section, replace(loads, fa=-15))
 
 
 def test_fender_deflection():
