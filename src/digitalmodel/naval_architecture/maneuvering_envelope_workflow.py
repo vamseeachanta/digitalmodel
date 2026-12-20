@@ -28,6 +28,7 @@ import yaml
 from digitalmodel.hydrodynamics.propeller_rudder import RudderGeometry, VesselPropulsion
 from digitalmodel.naval_architecture import maneuvering_envelope as me
 from digitalmodel.naval_architecture.yaw_moment import behind_hull_flag
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 
 KNOT_TO_M_PER_S = me.KNOT_TO_M_PER_S
 M_PER_S_TO_KNOT = me.M_PER_S_TO_KNOT
@@ -121,6 +122,22 @@ class ManeuveringEnvelopeInput:
     raw: dict[str, Any]
 
 
+_RUDDER_KEYS = ("area_m2", "span_m", "aspect_ratio", "x_from_cg_m", "behind_hull")
+_LOADING_KEYS = (
+    "name", "draft_m", "Cb", "rudder_effective_area_m2", "lateral_underwater_area_m2",
+    "windage_area_m2", "inflow_factor_engine_off", "inflow_factor_engine_on",
+)
+# The heading-hold rudder force is Soding/Brix (C_rp x thrust), which takes no
+# rudder aspect ratio; no calculation of the sweep reads the lateral underwater
+# area (#5415). Both are validated and listed beside the result.
+_RUDDER_NOT_USED = {
+    "aspect_ratio": "not used: the heading-hold rudder force is Soding/Brix, C_rp x thrust",
+}
+_LOADING_NOT_USED = {
+    "lateral_underwater_area_m2": "not used by any calculation of the manoeuvring envelope sweep",
+}
+
+
 def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringEnvelopeInput:
     """Validate the documented manoeuvring-envelope input contract."""
 
@@ -132,9 +149,11 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     if missing:
         raise ValueError(f"missing required top-level sections: {missing}")
 
+    refuse_unknown_keys("maneuvering_envelope", payload, sorted(required | {"imo"}))
     case = payload["case"]
     ship = payload["ship"]
     rudder = payload["rudder"]
+    refuse_unknown_keys("maneuvering_envelope.rudder", rudder, _RUDDER_KEYS)
     prop = payload["propulsion"]
     env = payload["environment"]
     if not isinstance(env, dict):
@@ -162,6 +181,10 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     loadings_cfg = payload["loading_conditions"]
     if not loadings_cfg:
         raise ValueError("loading_conditions must contain at least one entry")
+    for index, lc in enumerate(loadings_cfg):
+        refuse_unknown_keys(
+            f"maneuvering_envelope.loading_conditions[{index}]", lc, _LOADING_KEYS
+        )
     loadings = tuple(
         _Loading(
             name=str(lc["name"]),
@@ -342,8 +365,12 @@ def run_maneuvering_envelope_sweep(config: ManeuveringEnvelopeInput) -> dict[str
                 "engine_off_rudder_yaw_moment_MNm": n_off / 1e6,
             })
 
+    not_used = inputs_not_used("rudder", config.raw.get("rudder"), _RUDDER_NOT_USED)
+    for index, lc in enumerate(config.raw.get("loading_conditions") or []):
+        not_used += inputs_not_used(f"loading_conditions[{index}]", lc, _LOADING_NOT_USED)
     return {
         "metadata": {
+            "inputs_not_used": not_used,
             "case_id": config.case_id,
             "case_description": config.case_description,
             "lbp_m": config.lbp_m,

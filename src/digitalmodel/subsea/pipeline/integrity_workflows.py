@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
+
 
 #: Accepted ``metocean.load_basis`` values for the F109 workflow (#4277 item 42).
 #: ``peak_amplitudes``: velocity and acceleration are extreme-cycle amplitudes,
@@ -110,6 +112,7 @@ def run_free_span(cfg: dict) -> dict:
     )
 
     free_span = cfg["free_span"]
+    refuse_unknown_keys("free_span", free_span, _FREE_SPAN_KEYS)
     pipe_span = dict(free_span["pipe_span"])
     pipe_span["bc"] = BoundaryConditionF105(pipe_span["bc"])
     pipe_span["environment"] = EnvironmentType(pipe_span["environment"])
@@ -122,7 +125,22 @@ def run_free_span(cfg: dict) -> dict:
     ).assess()
 
     free_span["result"] = asdict(result)
+    free_span["inputs_not_used"] = inputs_not_used(
+        "free_span", free_span, _FREE_SPAN_NOT_USED
+    )
     return cfg
+
+
+_FREE_SPAN_KEYS = {"pipe_span", "submerged_weight_N_m", "alpha", "KC"}
+# FreespanVIVFatigue validates the submerged weight but no reported quantity
+# depends on it: the allowable span of DNV-RP-F105 (2006) Sec. 2.3 does not
+# (#5415). Only the expected scour span, which the result does not hold, uses it.
+_FREE_SPAN_NOT_USED = {
+    "submerged_weight_N_m": (
+        "validated only: no quantity in the result depends on it; the allowable "
+        "span screens do not use the submerged weight"
+    ),
+}
 
 
 def run_lateral_buckling(cfg: dict) -> dict:
@@ -130,7 +148,10 @@ def run_lateral_buckling(cfg: dict) -> dict:
     from digitalmodel.subsea.pipeline.pipeline import Pipeline
 
     cfg.setdefault("calculation", {})["name"] = "lateral_buckling"
-    return Pipeline().router(cfg)
+    not_used = _refuse_and_list_buckling_inputs(cfg, "lateral_buckling")
+    cfg = Pipeline().router(cfg)
+    cfg["pipeline"]["lateral_buckling"]["inputs_not_used"] = not_used
+    return cfg
 
 
 def run_upheaval_buckling(cfg: dict) -> dict:
@@ -138,4 +159,55 @@ def run_upheaval_buckling(cfg: dict) -> dict:
     from digitalmodel.subsea.pipeline.pipeline import Pipeline
 
     cfg.setdefault("calculation", {})["name"] = "upheaval_buckling"
-    return Pipeline().router(cfg)
+    not_used = _refuse_and_list_buckling_inputs(cfg, "upheaval_buckling")
+    cfg = Pipeline().router(cfg)
+    cfg["pipeline"]["upheaval_buckling"]["inputs_not_used"] = not_used
+    return cfg
+
+
+# Keys the lateral and upheaval buckling calculations read (#5415). The engine
+# merges the module base config first, so these are checked on the merged cfg.
+_PIPELINE_KEYS = {
+    "lateral_buckling": ("length", "water_depth", "soil", "tension", "route", "crossection"),
+    "upheaval_buckling": (
+        "length", "required_download", "water_depth", "soil", "tension", "crossection",
+    ),
+}
+_NOT_READ = "not read by the {name} calculation"
+_CROSSECTION_NOT_USED = {
+    "WeldFactor": _NOT_READ,
+    "Manufacturing": _NOT_READ,
+}
+_UPHEAVAL_NOT_USED = {
+    ("tension", "start"): _NOT_READ,
+    ("tension", "end"): _NOT_READ,
+    ("soil", "displacement_at_full_friction_mobilization"): (
+        "enters only the soil-pipe friction model, which no result of the "
+        "upheaval buckling calculation reads"
+    ),
+}
+
+
+def _refuse_and_list_buckling_inputs(cfg: dict, name: str) -> list[dict[str, str]]:
+    """Refuse unknown block keys; list supplied inputs the calculation does not read."""
+    refuse_unknown_keys("calculation", cfg.get("calculation"), ("name",))
+    refuse_unknown_keys("inputs", cfg.get("inputs"), ("seawater_density",))
+    pipeline = cfg.get("pipeline") or {}
+    refuse_unknown_keys("pipeline", pipeline, _PIPELINE_KEYS[name])
+    reason = _NOT_READ.format(name=name.replace("_", " "))
+    not_used = inputs_not_used("inputs", cfg.get("inputs"), {"seawater_density": reason})
+    for index, section in enumerate(pipeline.get("crossection") or []):
+        where = f"pipeline.crossection[{index}]"
+        not_used += inputs_not_used(
+            where, section, {key: reason for key in _CROSSECTION_NOT_USED}
+        )
+        pressure = ((section or {}).get("external_fluid") or {}).get("pressure")
+        not_used += inputs_not_used(
+            f"{where}.external_fluid.pressure", pressure, {"reference_depth": reason}
+        )
+    if name == "upheaval_buckling":
+        for (block, key), text in _UPHEAVAL_NOT_USED.items():
+            not_used += inputs_not_used(
+                f"pipeline.{block}", pipeline.get(block), {key: text.format(name="upheaval buckling")}
+            )
+    return not_used

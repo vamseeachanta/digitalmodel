@@ -88,13 +88,46 @@ def derived(result, given):
     return result
 
 
+def echoes_removed(result, given):
+    """Drop input echoes at any depth: also a block echoed below another name.
+
+    A result file can hold ``{**cfg["block"], ...}`` at its top level, so it is
+    stripped against the whole cfg and then against each top-level block (the
+    review note on #5419). Only a key whose value equals the input value is an
+    echo here, so a computed result that shares a name with an input is kept.
+    """
+    out = _strip_equal(result, given)
+    if isinstance(given, dict):
+        for block in given.values():
+            if isinstance(block, dict):
+                out = _strip_equal(out, block)
+    return out
+
+
+def _strip_equal(result, given):
+    if not (isinstance(result, dict) and isinstance(given, dict)):
+        return result
+    out = {}
+    for key, value in result.items():
+        if key in given and value == given[key]:
+            continue
+        if key in given and isinstance(value, dict) and isinstance(given[key], dict):
+            rest = _strip_equal(value, given[key])
+            if rest:
+                out[key] = rest
+        else:
+            out[key] = value
+    return out
+
+
 def fingerprint(cfg_base, cfg, root):
     """SHA-256 of what the engine derived: new cfg leaves and written files."""
     import hashlib
     import json
     import re
 
-    text = json.dumps(derived(cfg_base, cfg), sort_keys=True, default=repr)
+    text = json.dumps(echoes_removed(derived(cfg_base, cfg), cfg), sort_keys=True,
+                      default=repr)
     text = re.sub(r"0x[0-9a-f]+", "0x", text.replace(root, "<root>"))
     # Run clocks (Analysis.start_time and the like) differ between runs.
     text = re.sub(r"datetime\.datetime\([^)]*\)", "datetime", text)
@@ -110,8 +143,8 @@ def fingerprint(cfg_base, cfg, root):
                 except yaml.YAMLError:
                     parsed = None
                 if isinstance(parsed, dict):
-                    data = json.dumps(derived(parsed, cfg), sort_keys=True,
-                                      default=repr).encode()
+                    data = json.dumps(echoes_removed(derived(parsed, cfg), cfg),
+                                      sort_keys=True, default=repr).encode()
             data = re.sub(rb"\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(\.\d+)?", b"<time>", data)
             data = re.sub(rb"datetime\.datetime\([^)]*\)", b"<time>", data)
             digest.update(data)

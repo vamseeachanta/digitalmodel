@@ -7,9 +7,18 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
+
 from .assessment import FFSComponent, FFSReport, GridParser, assess_component
 from .assessment.screening_report import finite_number
 from .rbi_screening import RBIParameters, screen_ffs_result
+
+
+_CAMPAIGN_KEYS = ("campaign_id", "synthetic_data", "code_max_interval_yr", "components")
+_ROW_KEYS = (
+    "component", "consequence_class", "row_spacing_in", "grid", "input_units",
+    "repair_context",
+)
 
 
 def _read_grid(row: dict, nominal_wt_in: float):
@@ -90,10 +99,15 @@ def run_campaign(campaign: dict) -> dict:
     components = campaign.get("components")
     if not isinstance(components, list) or not components:
         raise ValueError("components must be a non-empty list")
+    refuse_unknown_keys("ffs_campaign", campaign, _CAMPAIGN_KEYS)
     params = RBIParameters(code_max_interval_yr=finite_number(campaign, "code_max_interval_yr"))
     seen = set()
-    field, register, repairs = [], [], {}
+    field, register, repairs, not_used = [], [], {}, []
     for row in components:
+        refuse_unknown_keys(
+            f"ffs_campaign.components[{row.get('component', {}).get('component_id')}]",
+            row, _ROW_KEYS,
+        )
         key = row["component"].get("component_id")
         if not isinstance(key, str) or not key.strip() or key.strip() in seen:
             raise ValueError(f"Expected a unique non-empty component_id, got {key!r}")
@@ -108,6 +122,12 @@ def run_campaign(campaign: dict) -> dict:
         })
         if result.repair_recommendation is not None:
             repairs[key] = result.repair_recommendation
+        elif row.get("repair_context"):
+            not_used.append({
+                "input": f"ffs_campaign.components[{key}].repair_context",
+                "reason": f"not used: the verdict is {result.verdict}; a repair "
+                          "context is read only for a REPAIR verdict",
+            })
         # A positive planning estimate cannot defer field work or a failed screen.
         interval, basis = risk.recommended_interval_yr, risk.governing
         # passes also withholds clearance on field status (#3279 A11), so the
@@ -133,6 +153,7 @@ def run_campaign(campaign: dict) -> dict:
         "sufficiency": field,
         "rbi_rank_register": register,
         "repair_recommendations": repairs,
+        "inputs_not_used": not_used,
     }
     payload["report_html"] = FFSReport.generate_campaign_html(payload)
     return payload
