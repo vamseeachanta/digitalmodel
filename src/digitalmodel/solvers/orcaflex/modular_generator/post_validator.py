@@ -105,6 +105,23 @@ def _object_name_key(name: Any) -> str:
     return str(name).casefold()
 
 
+def _header_column_index(header: Any, column: str) -> int | None:
+    """Return the position of ``column`` in a comma-separated table header.
+
+    OrcaFlex text data files write a multi-column table under one key that
+    lists its column names separated by commas (Orcina OrcaFlex webhelp,
+    "Text data files", unversioned:
+    https://www.orcina.com/webhelp/OrcaFlex/Content/html/Textdatafiles.htm).
+    Names are trimmed and matched exactly, so ``MidLineConnection`` does not
+    match ``Connection``. Returns ``None`` when the column is absent.
+    """
+    names = [name.strip() for name in str(header).split(",")]
+    try:
+        return names.index(column)
+    except ValueError:
+        return None
+
+
 @dataclass
 class ValidationWarning:
     """A single validation finding."""
@@ -396,19 +413,19 @@ class PostGenerationValidator:
                     )
                     if key in line_obj
                 ]
-                # Collect connection rows (multi-column header).
+                # Collect connection rows (multi-column header). The target
+                # is read from the column named exactly ``Connection``,
+                # wherever it sits; tables without that column are ignored.
                 for key, value in line_obj.items():
-                    if (
-                        "Connection" in str(key)
-                        and "ConnectionX" in str(key)
-                    ):
-                        if not isinstance(value, list):
-                            continue
-                        for row_idx, row in enumerate(value):
-                            if isinstance(row, list) and len(row) >= 1:
-                                connections.append((
-                                    "End A" if row_idx == 0 else "End B", row[0]
-                                ))
+                    column = _header_column_index(key, "Connection")
+                    if column is None or not isinstance(value, list):
+                        continue
+                    for row_idx, row in enumerate(value):
+                        if isinstance(row, list) and len(row) > column:
+                            connections.append((
+                                "End A" if row_idx == 0 else "End B",
+                                row[column],
+                            ))
                 for end_label, target in connections:
                     self_connection = (
                         isinstance(target, (str, int, float))
@@ -442,6 +459,13 @@ class PostGenerationValidator:
                                     f"Line '{line_name}' {end_label} cannot "
                                     f"connect to itself via '{target}'"
                                     if self_connection else
+                                    f"Line '{line_name}' {end_label} "
+                                    f"connection is a "
+                                    f"{type(target).__name__}, not the name "
+                                    f"of a defined Vessel, 6D Buoy, 3D Buoy, "
+                                    f"Constraint, Turbine, other Line, "
+                                    f"or built-in connection"
+                                    if isinstance(target, (list, dict)) else
                                     f"Line '{line_name}' {end_label} "
                                     f"references '{target}' which "
                                     f"is not a defined Vessel, 6D Buoy, 3D Buoy, "
