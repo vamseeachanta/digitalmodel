@@ -20,8 +20,9 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.materials import legacy_riser_pipe_grades_mpa
 
 
@@ -76,6 +77,12 @@ class RiserPipeProperties(BaseModel):
     contents_density: float = Field(800.0, ge=0.0, description="Internal fluid density (kg/m^3)")
     corrosion_allowance: float = Field(0.003, ge=0.0, description="Corrosion allowance (m)")
     seawater_density: float = Field(1025.0, gt=0.0, description="Seawater density (kg/m^3)")
+
+    @model_validator(mode="after")
+    def _validate_section(self):
+        if not 2 * self.wall_thickness < self.outer_diameter:
+            raise ValueError("wall_thickness must be less than outer_diameter / 2")
+        return self
 
     @property
     def inner_diameter(self) -> float:
@@ -443,20 +450,44 @@ def estimate_scr_hang_off_angle(
     horizontal_offset: float,
     riser_length: Optional[float] = None,
 ) -> float:
-    """Estimate SCR hang-off angle from vertical based on geometry.
+    """Hang-off angle of the catenary that touches down at ``horizontal_offset``.
 
-    Simple geometric estimate: theta ≈ atan(x_offset / depth).
-    For more accurate results, use SCRDesignInput.calculate_geometry().
+    Inextensible catenary, horizontal at touchdown, angle q from vertical at
+    the top: ``x / h = sin q / (1 - sin q) * asinh(1 / tan q)``. The ratio rises
+    with q, so the angle is found by bisection. The straight line from hang-off
+    to touchdown, atan(x / h), is much flatter and is not the pipe angle.
 
     Args:
-        water_depth: Water depth (m).
+        water_depth: Height of the hang-off point above the seabed (m).
         horizontal_offset: Horizontal distance from vessel to TDP (m).
-        riser_length: If provided, refines estimate.
+        riser_length: Optional total length (m); it must cover the suspended length.
 
     Returns:
         Hang-off angle from vertical (degrees).
+
+    Raises:
+        ValueError: An input is not finite or out of range, or the riser is
+            shorter than the suspended catenary.
     """
-    if horizontal_offset <= 0:
+    positive("water_depth", water_depth)
+    if non_negative("horizontal_offset", horizontal_offset) == 0:
         return 0.0
-    angle_rad = math.atan(horizontal_offset / water_depth)
-    return math.degrees(angle_rad)
+    ratio = horizontal_offset / water_depth
+    low, high = 0.0, math.pi / 2.0
+    for _ in range(200):
+        angle = (low + high) / 2.0
+        if not low < angle < high:
+            break
+        sine = math.sin(angle)
+        if sine >= 1.0 or sine / (1.0 - sine) * math.asinh(1.0 / math.tan(angle)) > ratio:
+            high = angle
+        else:
+            low = angle
+    angle = (low + high) / 2.0
+    if riser_length is not None:
+        suspended = water_depth * math.cos(angle) / (1.0 - math.sin(angle))
+        if positive("riser_length", riser_length) < suspended:
+            raise ValueError(
+                f"riser_length {riser_length} m is shorter than the suspended length {suspended:.1f} m"
+            )
+    return math.degrees(angle)

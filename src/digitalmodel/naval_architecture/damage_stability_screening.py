@@ -336,6 +336,8 @@ def damage_gz_analysis(
             raise ValueError(f"damage GZ analysis: {name} must be finite")
     if displacement_t <= 0.0:
         raise ValueError("damage GZ analysis: displacement_t must be > 0")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"damage GZ analysis: steps must be an integer >= 1, got {steps}")
     if transverse_moment_t_m < 0.0:
         raise ValueError(
             "damage GZ analysis: transverse_moment_t_m must be >= 0 "

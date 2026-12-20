@@ -24,6 +24,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.common.validate import positive
+
 G = 9.80665
 
 
@@ -42,7 +44,13 @@ class HungRiser:
         return self.weight_in_water_n_m * self.length_m + self.end_weight_n
 
     def natural_period_s(self) -> float:
-        """First axial period: x tan(x) = (riser mass) / (end mass)."""
+        """First axial period: x tan(x) = (riser mass) / (end mass).
+
+        Raises ValueError unless length, stiffness and both masses are finite
+        and positive: a zero length has no period, not a period of 0 s.
+        """
+        for name in ("length_m", "axial_stiffness_n", "moving_mass_kg_m", "end_mass_kg"):
+            positive(name, getattr(self, name))
         target = self.moving_mass_kg_m * self.length_m / self.end_mass_kg
         low, high = 1e-9, math.pi / 2 - 1e-9
         for _ in range(200):

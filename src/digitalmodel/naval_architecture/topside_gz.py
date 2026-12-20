@@ -175,12 +175,17 @@ class SectionStability:
 
 
 def box_section(beam_m: float, depth_m: float) -> np.ndarray:
+    for name, value in (("beam_m", beam_m), ("depth_m", depth_m)):
+        if not (isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     half = beam_m / 2
     return np.array([[-half, 0.0], [half, 0.0], [half, depth_m], [-half, depth_m]])
 
 
 def circle_section(radius_m: float, n: int = 3600) -> np.ndarray:
     """Circle of the given radius with its lowest point at z = 0."""
+    if not (isfinite(radius_m) and radius_m > 0.0):
+        raise ValueError(f"radius_m must be finite and > 0, got {radius_m}")
     t = np.linspace(-np.pi / 2, 3 * np.pi / 2, n, endpoint=False)
     return np.column_stack((radius_m * np.cos(t), radius_m * (1 + np.sin(t))))
 

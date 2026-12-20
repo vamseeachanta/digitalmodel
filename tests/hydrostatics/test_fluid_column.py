@@ -3,6 +3,8 @@
 Oracle values are the computed cells of a generic "Fluid Column and
 Pressure" design spreadsheet (seabed-pressure worksheet). All inputs
 are generic round numbers — no project- or client-specific data.
+The worksheet rounds psi to 6894.744825 Pa, 1.8 ppm below the exact
+6894.757293; psi checks against it use rel=3e-6.
 
 Worksheet scenario (generic):
     density        = 18.0 ppg          -> 2156.875679 kg/m^3
@@ -36,19 +38,18 @@ class TestUnitConversions:
         assert ft_to_m(10000.0) == pytest.approx(3048.0, rel=1e-9)
 
     def test_psi_to_pa(self):
-        assert psi_to_pa(20000.0) == pytest.approx(137894896.5, rel=1e-6)
+        assert psi_to_pa(20000.0) == pytest.approx(20000 * 6894.757293168361, rel=1e-12)
 
     def test_pa_to_psi_roundtrip(self):
-        assert pa_to_psi(137894896.5) == pytest.approx(20000.0, rel=1e-6)
+        assert pa_to_psi(137894896.5) == pytest.approx(20000.0, rel=3e-6)
 
     def test_surface_pressure_pa_to_psi(self):
         # 73402415.65 Pa -> 10646.13956 psi (worksheet)
-        assert pa_to_psi(73402415.65) == pytest.approx(10646.13956, rel=1e-6)
+        assert pa_to_psi(73402415.65) == pytest.approx(10646.13956, rel=3e-6)
 
     def test_bar_psi_roundtrip(self):
-        # 1 bar = 1e5 Pa -> ~14.5038 psi (uses the sheet's psi<->Pa factor,
-        # so it agrees with the literature 14.5037738 to ~1e-5, not exactly).
-        assert bar_to_psi(1.0) == pytest.approx(14.5037738, rel=1e-5)
+        # 1 bar = 1e5 Pa / 6894.757293168 Pa = 14.503773773 psi
+        assert bar_to_psi(1.0) == pytest.approx(14.503773773020923, rel=1e-12)
         # round-trip must be exact regardless of the constant chosen
         assert psi_to_bar(bar_to_psi(1.0)) == pytest.approx(1.0, rel=1e-12)
 

@@ -38,6 +38,7 @@ import math
 from numbers import Real
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
 
 STANDARD_WIND_PRESSURE_PA = 504.0
 """IS Code 2008 Part A 2.3.2 wind pressure for unrestricted service [N/m2]."""
@@ -94,11 +95,13 @@ def table_lookup(table: tuple[tuple[float, float], ...], x: float) -> float:
 
 def factor_x1(beam_m: float, draft_m: float) -> float:
     """Table 2.3.4-1: X1 from B/d."""
+    positive(beam_m=beam_m, draft_m=draft_m)
     return table_lookup(TABLE_X1_B_OVER_D, beam_m / draft_m)
 
 
 def factor_x2(block_coefficient: float) -> float:
     """Table 2.3.4-2: X2 from the block coefficient CB."""
+    positive(block_coefficient=block_coefficient)
     return table_lookup(TABLE_X2_CB, block_coefficient)
 
 
@@ -110,17 +113,20 @@ def factor_k(
     ``bilge_keel_area_m2`` is Ak, the total overall area of bilge keels, the
     lateral projected area of a bar keel, or their sum.
     """
+    positive(lwl_m=lwl_m, beam_m=beam_m)
     if bilge == "sharp":
         return SHARP_BILGE_K
     if bilge != "round":
         raise ValueError("bilge must be 'round' or 'sharp'")
     if bilge_keel_area_m2 is None:
         raise ValueError("round bilge needs bilge_keel_area_m2 (0 for none)")
+    non_negative(bilge_keel_area_m2=bilge_keel_area_m2)
     return table_lookup(TABLE_K_AK_RATIO, 100.0 * bilge_keel_area_m2 / (lwl_m * beam_m))
 
 
 def factor_s(roll_period_s: float) -> float:
     """Table 2.3.4-4: s from the natural roll period T [s]."""
+    positive(roll_period_s=roll_period_s)
     return table_lookup(TABLE_S_ROLL_PERIOD, roll_period_s)
 
 
@@ -128,17 +134,22 @@ def roll_period_estimate_s(
     beam_m: float, draft_m: float, lwl_m: float, gm_m: float
 ) -> float:
     """Part A 2.3.4 estimate ``T = 2 C B / sqrt(GM)``."""
+    positive(beam_m=beam_m, draft_m=draft_m, lwl_m=lwl_m, gm_m=gm_m)
     c = 0.373 + 0.023 * (beam_m / draft_m) - 0.043 * (lwl_m / 100.0)
     return 2.0 * c * beam_m / math.sqrt(gm_m)
 
 
 def roll_factor_r(kg_m: float, draft_m: float) -> float:
     """``r = 0.73 + 0.6 OG/d`` with ``OG = KG - d``."""
+    finite(kg_m=kg_m)
+    positive(draft_m=draft_m)
     return 0.73 + 0.6 * (kg_m - draft_m) / draft_m
 
 
 def roll_angle_phi1_deg(k: float, x1: float, x2: float, r: float, s: float) -> float:
     """``phi1 = 109 k X1 X2 sqrt(r s)`` [deg]."""
+    positive(k=k, x1=x1, x2=x2)
+    finite(r=r, s=s)
     if r * s < 0.0:
         raise ValueError("r * s must be >= 0")
     return 109.0 * k * x1 * x2 * math.sqrt(r * s)
@@ -149,6 +160,12 @@ def wind_lever_lw1_m(
     displacement_t: float,
 ) -> float:
     """``lw1 = P A Z / (1000 g Delta)`` [m]."""
+    non_negative(
+        wind_pressure_pa=wind_pressure_pa,
+        windage_area_m2=windage_area_m2,
+        windage_lever_m=windage_lever_m,
+    )
+    positive(displacement_t=displacement_t)
     return (wind_pressure_pa * windage_area_m2 * windage_lever_m
             / (1000.0 * G_M_S2 * displacement_t))
 

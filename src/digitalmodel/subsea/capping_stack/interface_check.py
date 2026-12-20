@@ -31,8 +31,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.units import PA_PER_PSI
 
-PSI_TO_PA = 6894.757
+PSI_TO_PA = PA_PER_PSI
 INCH_TO_M = 0.0254
 
 

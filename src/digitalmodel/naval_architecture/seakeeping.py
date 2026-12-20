@@ -88,6 +88,7 @@ def natural_roll_period(
             to include A44 at the supplied frequency (DNV-RP-C205, 2010,
             7.1.3.6). This holds the added moment fixed.
     """
+    finite(c_roll=c_roll)
     return _rotational_period("roll", gm_m, beam_m, kxx_m, inertia)
 
 
@@ -172,6 +173,7 @@ def natural_pitch_period(
             to include A55 at the supplied frequency (DNV-RP-C205, 2010,
             7.1.3.6). This holds the added moment fixed.
     """
+    finite(displacement_tonnes=displacement_tonnes)
     return _rotational_period("pitch", gml_m, lwl_m, kyy_m, inertia)
 
 

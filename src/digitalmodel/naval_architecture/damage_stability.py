@@ -31,6 +31,27 @@ from digitalmodel.naval_architecture.reference_constants import (
 from digitalmodel.common.limits import within_limit
 
 
+def _check_gz_curve(angles_deg: Sequence[float], gz_values: Sequence[float]) -> None:
+    """Refuse a GZ curve with a non-finite point or heel angles out of order.
+
+    Heel angles and GZ levers are signed, so negative values are accepted; the
+    angles must be finite and strictly increasing (#5364).
+    """
+    if len(angles_deg) != len(gz_values) or not angles_deg:
+        raise ValueError("angles_deg and gz_values need equal, nonzero lengths")
+    for i, (angle, gz) in enumerate(zip(angles_deg, gz_values)):
+        if not math.isfinite(angle):
+            raise ValueError(f"angles_deg[{i}] must be finite, got {angle}")
+        if not math.isfinite(gz):
+            raise ValueError(f"gz_values[{i}] must be finite, got {gz}")
+    for i in range(1, len(angles_deg)):
+        if angles_deg[i] <= angles_deg[i - 1]:
+            raise ValueError(
+                f"angles_deg must be strictly increasing: angles_deg[{i}] = "
+                f"{angles_deg[i]} follows {angles_deg[i - 1]}"
+            )
+
+
 def interpolate_gz(
     angles_deg: Sequence[float],
     gz_values: Sequence[float],
@@ -40,6 +61,7 @@ def interpolate_gz(
 
     Raises ValueError for an angle outside the table; GZ is not extrapolated.
     """
+    _check_gz_curve(angles_deg, gz_values)
     if not angles_deg[0] <= target_deg <= angles_deg[-1]:
         raise ValueError(
             f"target_deg={target_deg} is outside the GZ curve "
@@ -63,6 +85,8 @@ def gz_area_under_curve(
 
     Returns area in m·rad (angles converted to radians for integration).
     """
+    _check_gz_curve(angles_deg, gz_values)
+    finite(limit_deg=limit_deg)
     area = 0.0
     for i in range(len(angles_deg) - 1):
         a0 = angles_deg[i]
@@ -89,6 +113,7 @@ def angle_of_max_gz(
     gz_values: list[float],
 ) -> float:
     """Return the angle (degrees) at which GZ is maximum."""
+    _check_gz_curve(angles_deg, gz_values)
     max_idx = gz_values.index(max(gz_values))
     return angles_deg[max_idx]
 

@@ -1776,519 +1776,522 @@ digitalmodel.motion_forecast.wave_source,synthesize_forecast,origin_time,negativ
 digitalmodel.motion_forecast.wave_source,synthesize_forecast,phase_reference_location[0],negative,phase_reference_location[0]=-1.0,phase_reference_location[0]=0.0,changed number,open
 digitalmodel.motion_forecast.wave_source,synthesize_forecast,phase_reference_location[1],negative,phase_reference_location[1]=-1.0,phase_reference_location[1]=0.0,changed number,open
 digitalmodel.motion_forecast.wave_source,synthesize_forecast,tp,negative,components[0].amplitude=-0.0,components[0].amplitude=3.2075769059293495e-08,zero,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,degree,NaN,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,degree,negative,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[0],NaN,[1][0]=1.0,[1][0]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[0],negative,[0][1]=0.0,[0][1]=4.0,zero,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[1],NaN,[1][0]=2.0,[1][0]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[1],negative,[0][1]=-1.0,[0][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[2],NaN,[1][0]=3.0,[1][0]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[2],negative,[0][1]=-1.0,[0][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[3],NaN,[1][1]=1.0,[1][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[3],negative,[0][1]=-4.0,[0][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[4],NaN,[1][1]=1.0,[1][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[4],negative,[1][1]=1.0,[1][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[5],NaN,[1][1]=2.0,[1][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[5],negative,[1][1]=2.0,[1][1]=4.0,changed number,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,relative_tol,NaN,[0][1]=0.0,[0][1]=4.0,zero,open
-digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,relative_tol,negative,[0][1]=0.0,[0][1]=4.0,zero,open
-digitalmodel.naval_architecture.compliance,check_max_trim,trim_m,negative,value=1.0,value=1.0,unchanged,open
-digitalmodel.naval_architecture.compliance,check_min_freeboard,freeboard_m,negative,value=-1.0,value=1.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[0],NaN,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[0],negative,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[1],NaN,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[1],negative,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[2],negative,-3.0,3.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[0],NaN,1.0,3.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[0],negative,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[1],NaN,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[1],negative,3.0,3.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[2],NaN,2.0,3.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[2],negative,2.0,3.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gm_m,negative,criteria[5].value=-0.15,criteria[5].value=0.15,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[0],negative,criteria[0].value=-0.0227,criteria[0].value=0.0646,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[1],negative,criteria[0].value=0.0297,criteria[0].value=0.0646,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[2],negative,criteria[0].value=0.0017,criteria[0].value=0.0646,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[3],negative,criteria[0].value=0.0332,criteria[0].value=0.0646,changed number,open
-digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[4],negative,criteria[1].value=0.0718,criteria[1].value=0.0809,changed number,open
-digitalmodel.naval_architecture.damage_stability,flooded_gm,intact_gm_m,negative,-2.0125,0.9875,changed number,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[0],negative,0.046542113386515455,0.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[1],NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[1],negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[2],NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[2],negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[0],NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[0],negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[1],NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[1],negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[2],NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[2],negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,limit_deg,NaN,0.06981317007977318,0.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,limit_deg,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[0],negative,1.6666666666666665,1.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[1],NaN,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[1],negative,2.6,1.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[0],negative,-1.0,1.0,changed number,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[1],NaN,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[1],negative,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[2],NaN,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[2],negative,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[0],negative,residual_area_m_rad=0.0,residual_area_m_rad=0.11170037467583549,zero,open
-digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[1],negative,residual_area_m_rad=0.0,residual_area_m_rad=0.11170037467583549,zero,open
-digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[2],negative,range_end_deg=17.142861328125,range_end_deg=24.000029296875,changed number,open
-digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[3],negative,range_end_deg=21.666650390625,range_end_deg=24.000029296875,changed number,open
-digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,steps,negative,range_end_deg=23.999977111816406,range_end_deg=24.000029296875,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,gm_m,NaN,wind_criterion_ok=True,wind_criterion_ok=True,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,gm_m,negative,gm_m=-2.0,gm_m=2.0,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heel_angle_deg,NaN,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heel_angle_deg,negative,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heeling_arm_m,NaN,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heeling_arm_m,negative,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.wind_pressure_kpa,NaN,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.wind_pressure_kpa,negative,gm_m=2.0,gm_m=2.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_end,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_end,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_start,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_start,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gm,kb_m,negative,-8.600000000000001,11.399999999999999,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gm,kg_m,negative,41.4,11.399999999999999,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,gm_m,negative,[0][0]=9.9,[0][0]=9.9,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kg_m,negative,[0][1]=9.09192910027941,[0][1]=8.74807089972059,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[0],negative,[0][0]=9.9,[0][0]=9.9,unchanged,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[1],negative,[0][1]=8.54807089972059,[0][1]=8.74807089972059,changed number,open
-digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[2],negative,[0][1]=-8.89192910027941,[0][1]=8.74807089972059,changed number,open
-digitalmodel.naval_architecture.fundamentals,circular_normal_stress,axial_force_lb,negative,-318.3098861837907,318.3098861837907,changed number,open
-digitalmodel.naval_architecture.fundamentals,displaced_volume_to_weight_lt,volume_ft3,negative,-114.28571428571429,114.28571428571429,changed number,open
-digitalmodel.naval_architecture.fundamentals,engineering_strain,elongation_ft,negative,-1.0,1.0,changed number,open
-digitalmodel.naval_architecture.fundamentals,interpolate_water_density,temp_f,negative,1.94,1.93776,changed number,open
-digitalmodel.naval_architecture.fundamentals,mass_to_weight,mass_slug,negative,-32.17,32.17,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][0],negative,centroid_m[0]=-2.0,centroid_m[0]=0.0,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][1],negative,centroid_m[1]=-3.0,centroid_m[1]=0.0,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][2],negative,centroid_m[2]=-4.0,centroid_m[2]=0.0,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][0],negative,centroid_m[0]=0.5,centroid_m[0]=0.0,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][1],negative,centroid_m[1]=1.0,centroid_m[1]=0.0,changed number,open
-digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][2],negative,centroid_m[2]=1.5,centroid_m[2]=0.0,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c12,t_over_l,negative,0.479948,1.0,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c13,cstern,negative,0.991,1.009,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c15,l3_over_vol,negative,-1.69385,-1.69385,unchanged,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c16,cp,negative,-28.931498,1.02344,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,abt,negative,0.0,0.021191048493160156,zero,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,beam,negative,-0.021191048493160156,0.021191048493160156,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,draft,negative,-0.021191048493160156,0.021191048493160156,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,hb,negative,0.010172954265551966,0.021191048493160156,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,tf,negative,-0.012409168571140439,0.021191048493160156,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c4,t_over_l,negative,-1.0,0.04,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,at,negative,1.0,0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,beam,negative,1.8,0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,cm,negative,1.8,0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,draft,negative,1.8,0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,beam,negative,-0.7910419999999998,-1.749688,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,cp,negative,8.076219,-1.749688,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,draft,negative,-2.451723,-1.749688,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,lwl,negative,-1.142569,-1.749688,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,cp,negative,-0.12311367012188894,-0.12311367012188894,unchanged,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,fn,negative,-0.12311367012188894,-0.12311367012188894,unchanged,open
-digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,l3_over_vol,negative,-0.12311367012188894,-0.12311367012188894,unchanged,open
-digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,beam,NaN,1.0859999999999999,1.416,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,beam,negative,1.476,1.416,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,cp,negative,-1.476,1.416,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,lwl,NaN,1.0859999999999999,1.416,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,lwl,negative,1.476,1.416,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,cp,negative,2.012,0.02,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,lcb_pct,negative,-0.02,0.02,changed number,open
-digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,lwl,negative,-0.02,0.02,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,lwl,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,lwl,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,speed_ms,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,speed_ms,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,hb,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,hb,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,speed_ms,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,speed_ms,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,tf,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,tf,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,effective_power,resistance_n,negative,-10000.0,10000.0,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,effective_power,speed_ms,negative,-10000.0,10000.0,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,form_factor_k1,cstern,negative,1.1130061463787102,1.1163552120147544,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,form_factor_k1,lcb_pct,negative,1.112003188320824,1.1163552120147544,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,total_resistance,cstern,negative,195306.116461234,195697.75322257646,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,total_resistance,hb,negative,195697.75322257646,195697.75322257646,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,total_resistance,lcb_pct,negative,195274.48240468506,195697.75322257646,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,beam,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,beam,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,cwp,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,cwp,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,lwl,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,lwl,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,speed_ms,NaN,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,speed_ms,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,cstern,NaN,29692.337265497383,29692.337265497383,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,cstern,negative,29692.337265497383,29692.337265497383,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,hb,negative,29692.337265497383,29692.337265497383,unchanged,open
-digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,lcb_pct,negative,29777.988233561155,29692.337265497383,changed number,open
-digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,tf,negative,29692.337265497383,29692.337265497383,unchanged,open
-digitalmodel.naval_architecture.hull_fixtures,box_mesh,beam,negative,[0][0][1]=1.0,[0][0][1]=-1.0,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,box_mesh,depth,negative,[0][4][2]=-2.0,[0][4][2]=2.0,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,box_mesh,length,negative,[0][0][0]=5.0,[0][0][0]=-5.0,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,beam,negative,1.5,-1.5,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,draft,negative,4.5,-1.5,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,length,negative,-1.5,-1.5,unchanged,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,x,negative,-1.5,-1.5,unchanged,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,z_baseline,negative,4.5,-1.5,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_mesh,beam,negative,[1][0][2]=0.0,[1][0][2]=2.0,zero,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_mesh,length,negative,[1][0][2]=0.0,[1][0][2]=2.0,zero,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,beam,negative,2.698065978383222,2.698065978383222,unchanged,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,draft,negative,-2.698065978383222,2.698065978383222,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,epsrel,NaN,2.6980659783832217,2.698065978383222,changed number,open
-digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,length,negative,-2.698065978383222,2.698065978383222,changed number,open
-digitalmodel.naval_architecture.hull_form,block_coefficient,displacement_m3,negative,-0.5333333333333333,0.5333333333333333,changed number,open
-digitalmodel.naval_architecture.hull_form,displacement_from_cb,beam_m,negative,-64550.4,64550.4,changed number,open
-digitalmodel.naval_architecture.hull_form,displacement_from_cb,cb,negative,-64550.4,64550.4,changed number,open
-digitalmodel.naval_architecture.hull_form,displacement_from_cb,draft_m,negative,-64550.4,64550.4,changed number,open
-digitalmodel.naval_architecture.hull_form,displacement_from_cb,lwl_m,negative,-64550.4,64550.4,changed number,open
-digitalmodel.naval_architecture.hull_form,displacement_from_cb,rho,negative,-64550.4,64550.4,changed number,open
-digitalmodel.naval_architecture.hull_form,estimate_rig_hull_dimensions,water_depth_ft,NaN,loa_m=228.0,loa_m=238.0,changed number,open
-digitalmodel.naval_architecture.hull_form,estimate_rig_hull_dimensions,water_depth_ft,negative,loa_m=228.0,loa_m=238.0,changed number,open
-digitalmodel.naval_architecture.hull_form,froude_number,speed_ms,negative,-0.22322627882793158,0.22322627882793158,changed number,open
-digitalmodel.naval_architecture.hull_form,lcb_from_cb,cb,negative,-24.17,-2.83,changed number,open
-digitalmodel.naval_architecture.hull_form,midship_coefficient,midship_area_m2,negative,-0.9473684210526315,0.9473684210526315,changed number,open
-digitalmodel.naval_architecture.hull_form,prismatic_coefficient,cb,negative,-0.663265306122449,0.663265306122449,changed number,open
-digitalmodel.naval_architecture.hull_form,validate_drilling_rig_hull_form,record.WATER_DEPTH_RATING_FT,NaN,loa_m=238.0,loa_m=238.0,unchanged,open
-digitalmodel.naval_architecture.hull_form,validate_drilling_rig_hull_form,record.WATER_DEPTH_RATING_FT,negative,loa_m=238.0,loa_m=238.0,unchanged,open
-digitalmodel.naval_architecture.hull_form,waterplane_coefficient,waterplane_area_m2,negative,-0.7,0.7,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_moment_fraction,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_moment_fraction,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_shear_fraction,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_shear_fraction,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.displacement_t,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.displacement_t,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.lcg_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.lcg_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_hogging_t_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_hogging_t_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_sagging_t_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_sagging_t_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_shear_t,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_shear_t,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[0],NaN,[0][1]=2.0,[0][1]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[0],negative,[0][1]=-1.0,[0][1]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[1],NaN,[1][1]=3.0,[1][1]=2.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[1],negative,[0][1]=-2.0,[0][1]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[2],negative,[0][1]=-3.0,[0][1]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_hogging_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_hogging_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_sagging_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_sagging_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_shear_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_shear_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,w_per_m[3],negative,[0][0]=0.5899999999999999,[0][0]=0.19999999999999973,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[0],negative,[0][0]=0.10333333333333339,[0][0]=0.19999999999999973,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[2],negative,[0][0]=0.7914285714285715,[0][0]=0.19999999999999973,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[3],negative,[0][0]=0.7400000000000002,[0][0]=0.19999999999999973,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[1],negative,[0][1]=0.2,[0][1]=0.5,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[2],negative,[0][2]=0.2,[0][2]=0.8,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[3],negative,[0][3]=0.2,[0][3]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x_b[0],negative,[0][0]=0.37142857142857144,[0][0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[0],negative,x_m[0]=-0.2,x_m[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[1],negative,hogging_t_m[1]=0.0,hogging_t_m[1]=0.038868898408752336,zero,open
-digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[2],negative,hogging_t_m[2]=0.0,hogging_t_m[2]=0.02961439878762082,zero,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[0],negative,buoyancy_per_m_t[0]=0.034999999999999976,buoyancy_per_m_t[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[1],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[1],negative,buoyancy_per_m_t[0]=0.895,buoyancy_per_m_t[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[2],negative,buoyancy_per_m_t[0]=0.05999999999999983,buoyancy_per_m_t[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[3],negative,buoyancy_per_m_t[0]=-0.19000000000000022,buoyancy_per_m_t[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[0],negative,weight_per_m_t[0]=-0.2,weight_per_m_t[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[1],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[1],negative,weight_per_m_t[1]=-0.5,weight_per_m_t[1]=0.5,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[2],negative,weight_per_m_t[2]=-0.8,weight_per_m_t[2]=0.8,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[3],negative,weight_per_m_t[3]=-1.0,weight_per_m_t[3]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[0],negative,x_m[0]=-0.2,x_m[0]=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[1],negative,x_m[1]=-0.5,x_m[1]=0.5,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[2],negative,x_m[2]=-0.8,x_m[2]=0.8,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,open
-digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[3],negative,x_m[3]=-1.0,x_m[3]=1.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_smith,hard_corner_element,z_m,negative,z_m=-4.0,z_m=4.0,changed number,open
-digitalmodel.naval_architecture.hull_girder_strength,bending_stress_mpa,moment_kn_m,negative,40.0,40.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,msw_sagging_kn_m,negative,sagging_kn_m=0.0,sagging_kn_m=2.0,zero,open
-digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.hogging_kn_m,negative,hogging_kn_m=0.0,hogging_kn_m=2.0,zero,open
-digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.sagging_kn_m,negative,sagging_kn_m=0.0,sagging_kn_m=2.0,zero,open
-digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.wave_coefficient,NaN,hogging_kn_m=2.0,hogging_kn_m=2.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.wave_coefficient,negative,hogging_kn_m=2.0,hogging_kn_m=2.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,required_section_modulus_m3,moment_kn_m,negative,0.001,0.001,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,section_modulus_check,moment_kn_m,negative,stress_mpa=400.0,stress_mpa=400.0,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,msw_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,mwv_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,open
-digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,ultimate_moment_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,open
-digitalmodel.naval_architecture.hull_properties,capacity_plan,cm,negative,midship_area_ft2=-1939.9999999999998,midship_area_ft2=1939.9999999999998,changed number,open
-digitalmodel.naval_architecture.hull_properties,capacity_plan,cw,negative,waterplane_area_ft2=-34560.0,waterplane_area_ft2=34560.0,changed number,open
-digitalmodel.naval_architecture.hull_properties,capacity_plan,frame_spacing_ft,NaN,moulded_volume_ft3=780000.0,moulded_volume_ft3=780000.0,unchanged,open
-digitalmodel.naval_architecture.hull_properties,capacity_plan,frame_spacing_ft,negative,moulded_volume_ft3=780000.0,moulded_volume_ft3=780000.0,unchanged,open
-digitalmodel.naval_architecture.hull_properties,stability_curve_estimate,beam_ft,NaN,[0].angle_deg=0.0,[0].angle_deg=0.0,unchanged,open
-digitalmodel.naval_architecture.hull_properties,stability_curve_estimate,step_deg,NaN,[0].angle_deg=0.0,[0].angle_deg=0.0,unchanged,open
-digitalmodel.naval_architecture.hydrostatics,buoyant_force,volume_ft3,negative,-1280.0,1280.0,changed number,open
-digitalmodel.naval_architecture.hydrostatics,submerged_volume,displacement_lt,negative,-143589.7435897436,143589.7435897436,changed number,open
-digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,displacement_lt,negative,2.366568914956012,1.6334310850439884,changed number,open
-digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,distance_ft,negative,2.366568914956012,1.6334310850439884,changed number,open
-digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,initial_tcg_ft,negative,-2.366568914956012,1.6334310850439884,changed number,open
-digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,weight_moved_lt,negative,2.366568914956012,1.6334310850439884,changed number,open
-digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,initial_kg_ft,negative,-17.34303435114504,18.7743320610687,changed number,open
-digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,weight_kg_ft,negative,17.34303435114504,18.7743320610687,changed number,open
-digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,weight_lt,negative,18.21192384769539,18.7743320610687,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_k,beam_m,NaN,0.7,0.7,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_k,beam_m,negative,0.7,0.7,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_k,lwl_m,NaN,0.7,0.7,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_k,lwl_m,negative,0.7,0.7,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_s,roll_period_s,negative,0.1,0.1,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_x1,beam_m,negative,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_x1,draft_m,negative,1.0,1.0,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,factor_x2,block_coefficient,negative,0.75,0.75,unchanged,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,k,negative,-21.8,21.8,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,x1,negative,-21.8,21.8,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,x2,negative,-21.8,21.8,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_factor_r,draft_m,negative,-0.6199999999999999,0.88,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_factor_r,kg_m,negative,-0.6199999999999999,0.88,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,beam_m,negative,-8.273832020067626,13.281677716424344,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,draft_m,negative,8.273832020067626,13.281677716424344,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,lwl_m,negative,16.09042595481572,13.281677716424344,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,displacement_t,negative,-0.06165137614678899,0.06165137614678899,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,wind_pressure_pa,negative,-0.06165137614678899,0.06165137614678899,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,windage_area_m2,negative,-0.06165137614678899,0.06165137614678899,changed number,open
-digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,windage_lever_m,negative,-0.06165137614678899,0.06165137614678899,changed number,open
-digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[0],negative,64.0,96.0,changed number,open
-digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[1],negative,-32.0,96.0,changed number,open
-digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[2],negative,64.0,96.0,changed number,open
-digitalmodel.naval_architecture.integration,simpsons_first_rule,spacing,negative,-96.0,96.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,quantise,negative,open_edge_count=0.0,open_edge_count=3.0,zero,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][0],negative,bounds.x[0]=-1.0,bounds.x[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][1],negative,bounds.y[0]=-1.0,bounds.y[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][0],NaN,bounds.x[1]=0.0,bounds.x[1]=1.0,zero,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][0],negative,bounds.x[1]=0.0,bounds.x[1]=1.0,zero,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][1],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][1],negative,bounds.y[0]=-1.0,bounds.y[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][2],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][0],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][0],negative,bounds.x[0]=-1.0,bounds.x[0]=0.0,changed number,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][1],NaN,bounds.y[1]=0.0,bounds.y[1]=1.0,zero,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][1],negative,bounds.y[1]=0.0,bounds.y[1]=1.0,zero,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][2],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,open
-digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,open
-digitalmodel.naval_architecture.loading_computer,gz_wall_sided,bm_t_m,negative,0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.loading_computer,gz_wall_sided,gm_m,negative,-0.0,0.0,unchanged,open
-digitalmodel.naval_architecture.loading_computer,gz_wall_sided,heel_deg,negative,-0.01163671008713263,0.0,changed number,open
-digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Nr_prime,negative,0.015024,9.9e-05,changed number,open
-digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Nv_prime,negative,0.003075,9.9e-05,changed number,open
-digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yr_prime,negative,5.099999999999999e-05,9.9e-05,changed number,open
-digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yv_prime,negative,0.005024,9.9e-05,changed number,open
-digitalmodel.naval_architecture.maneuverability,drift_angle,lwl_m,negative,-40.138604888211624,40.138604888211624,changed number,open
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,degree,NaN,[0][0]=0.0,[0][0]=0.0,unchanged,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,degree,negative,[0][0]=0.0,[0][0]=0.0,unchanged,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[0],NaN,[1][0]=1.0,[1][0]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[0],negative,[0][1]=0.0,[0][1]=4.0,zero,harmless - knot values are a signed parameter range; the knots must not decrease
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[1],NaN,[1][0]=2.0,[1][0]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[1],negative,[0][1]=-1.0,[0][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[2],NaN,[1][0]=3.0,[1][0]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[2],negative,[0][1]=-1.0,[0][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[3],NaN,[1][1]=1.0,[1][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[3],negative,[0][1]=-4.0,[0][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[4],NaN,[1][1]=1.0,[1][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[4],negative,[1][1]=1.0,[1][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[5],NaN,[1][1]=2.0,[1][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,knots[5],negative,[1][1]=2.0,[1][1]=4.0,changed number,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,relative_tol,NaN,[0][1]=0.0,[0][1]=4.0,zero,fixed
+digitalmodel.naval_architecture.brep_tessellate,knot_vector_to_occ,relative_tol,negative,[0][1]=0.0,[0][1]=4.0,zero,fixed
+digitalmodel.naval_architecture.compliance,check_max_trim,trim_m,negative,value=1.0,value=1.0,unchanged,harmless - trim is signed and checked by its magnitude
+digitalmodel.naval_architecture.compliance,check_min_freeboard,freeboard_m,negative,value=-1.0,value=1.0,changed number,harmless - a negative freeboard is a submerged deck edge and fails the minimum
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[0],NaN,3.0,3.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[0],negative,3.0,3.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[1],NaN,3.0,3.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[1],negative,3.0,3.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,angles_deg[2],negative,-3.0,3.0,changed number,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[0],NaN,1.0,3.0,changed number,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[0],negative,3.0,3.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[1],NaN,3.0,3.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[1],negative,3.0,3.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[2],NaN,2.0,3.0,changed number,fixed
+digitalmodel.naval_architecture.damage_stability,angle_of_max_gz,gz_values[2],negative,2.0,3.0,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gm_m,negative,criteria[5].value=-0.15,criteria[5].value=0.15,changed number,harmless - a negative GM is an unstable condition and fails the GM criterion
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[0],negative,criteria[0].value=-0.0227,criteria[0].value=0.0646,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[1],negative,criteria[0].value=0.0297,criteria[0].value=0.0646,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[2],negative,criteria[0].value=0.0017,criteria[0].value=0.0646,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[3],negative,criteria[0].value=0.0332,criteria[0].value=0.0646,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,check_imo_intact_stability,gz_values[4],negative,criteria[1].value=0.0718,criteria[1].value=0.0809,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,flooded_gm,intact_gm_m,negative,-2.0125,0.9875,changed number,harmless - a negative GM is an unstable condition and fails the GM criterion
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[0],negative,0.046542113386515455,0.0,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[1],NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[1],negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[2],NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,angles_deg[2],negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[0],NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[0],negative,0.0,0.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[1],NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[1],negative,0.0,0.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[2],NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,gz_values[2],negative,0.0,0.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,limit_deg,NaN,0.06981317007977318,0.0,changed number,fixed
+digitalmodel.naval_architecture.damage_stability,gz_area_under_curve,limit_deg,negative,0.0,0.0,unchanged,harmless - the integration limit is a signed heel angle
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[0],negative,1.6666666666666665,1.0,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[1],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,angles_deg[1],negative,2.6,1.0,changed number,fixed
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[0],negative,-1.0,1.0,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[1],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[1],negative,1.0,1.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[2],NaN,1.0,1.0,unchanged,fixed
+digitalmodel.naval_architecture.damage_stability,interpolate_gz,gz_values[2],negative,1.0,1.0,unchanged,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[0],negative,residual_area_m_rad=0.0,residual_area_m_rad=0.11170037467583549,zero,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[1],negative,residual_area_m_rad=0.0,residual_area_m_rad=0.11170037467583549,zero,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[2],negative,range_end_deg=17.142861328125,range_end_deg=24.000029296875,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,curve.gz_m[3],negative,range_end_deg=21.666650390625,range_end_deg=24.000029296875,changed number,harmless - heel angles and GZ levers are signed; NaN and unordered angles are refused
+digitalmodel.naval_architecture.damage_stability_screening,damage_gz_analysis,steps,negative,range_end_deg=23.999977111816406,range_end_deg=24.000029296875,changed number,fixed
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,gm_m,NaN,wind_criterion_ok=True,wind_criterion_ok=True,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,gm_m,negative,gm_m=-2.0,gm_m=2.0,changed number,harmless - a negative GM is an unstable condition and fails the GM criterion
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heel_angle_deg,NaN,gm_m=2.0,gm_m=2.0,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heel_angle_deg,negative,gm_m=2.0,gm_m=2.0,unchanged,harmless - field not used by the check; the wind verdict comes from wind_result.passing
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heeling_arm_m,NaN,gm_m=2.0,gm_m=2.0,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.heeling_arm_m,negative,gm_m=2.0,gm_m=2.0,unchanged,harmless - field not used by the check; the wind verdict comes from wind_result.passing
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.wind_pressure_kpa,NaN,gm_m=2.0,gm_m=2.0,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,check_intact_stability,wind_result.wind_pressure_kpa,negative,gm_m=2.0,gm_m=2.0,unchanged,harmless - field not used by the check; the wind verdict comes from wind_result.passing
+digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_end,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_end,negative,0.0,0.0,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_start,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.floating_platform_stability,compute_area_under_gz,angle_start,negative,0.0,0.0,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.floating_platform_stability,compute_gm,kb_m,negative,-8.600000000000001,11.399999999999999,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.floating_platform_stability,compute_gm,kg_m,negative,41.4,11.399999999999999,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,gm_m,negative,[0][0]=9.9,[0][0]=9.9,unchanged,harmless - a negative GM is an unstable condition and fails the GM criterion
+digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kg_m,negative,[0][1]=9.09192910027941,[0][1]=8.74807089972059,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[0],negative,[0][0]=9.9,[0][0]=9.9,unchanged,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[1],negative,[0][1]=8.54807089972059,[0][1]=8.74807089972059,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.floating_platform_stability,compute_gz_curve,kn_values[2],negative,[0][1]=-8.89192910027941,[0][1]=8.74807089972059,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.fundamentals,circular_normal_stress,axial_force_lb,negative,-318.3098861837907,318.3098861837907,changed number,harmless - force is signed: negative is compression
+digitalmodel.naval_architecture.fundamentals,displaced_volume_to_weight_lt,volume_ft3,negative,-114.28571428571429,114.28571428571429,changed number,fixed
+digitalmodel.naval_architecture.fundamentals,engineering_strain,elongation_ft,negative,-1.0,1.0,changed number,harmless - elongation is signed: negative is shortening
+digitalmodel.naval_architecture.fundamentals,interpolate_water_density,temp_f,negative,1.94,1.93776,changed number,harmless - Fahrenheit temperature is signed; the table clamps outside 50 to 80 F
+digitalmodel.naval_architecture.fundamentals,mass_to_weight,mass_slug,negative,-32.17,32.17,changed number,fixed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][0],negative,centroid_m[0]=-2.0,centroid_m[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][1],negative,centroid_m[1]=-3.0,centroid_m[1]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[0][2],negative,centroid_m[2]=-4.0,centroid_m[2]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][0],negative,centroid_m[0]=0.5,centroid_m[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][1],negative,centroid_m[1]=1.0,centroid_m[1]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.gyradius,gyradius_from_point_masses,coordinates_m[1][2],negative,centroid_m[2]=1.5,centroid_m[2]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c12,t_over_l,negative,0.479948,1.0,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c13,cstern,negative,0.991,1.009,changed number,harmless - Holtrop stern coefficient Cstern is signed (-25 to +10)
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c15,l3_over_vol,negative,-1.69385,-1.69385,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c16,cp,negative,-28.931498,1.02344,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,abt,negative,0.0,0.021191048493160156,zero,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,beam,negative,-0.021191048493160156,0.021191048493160156,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,draft,negative,-0.021191048493160156,0.021191048493160156,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,hb,negative,0.010172954265551966,0.021191048493160156,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c3,tf,negative,-0.012409168571140439,0.021191048493160156,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c4,t_over_l,negative,-1.0,0.04,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,at,negative,1.0,0.19999999999999996,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,beam,negative,1.8,0.19999999999999996,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,cm,negative,1.8,0.19999999999999996,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,coeff_c5,draft,negative,1.8,0.19999999999999996,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,beam,negative,-0.7910419999999998,-1.749688,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,cp,negative,8.076219,-1.749688,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,draft,negative,-2.451723,-1.749688,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m1,lwl,negative,-1.142569,-1.749688,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,cp,negative,-0.12311367012188894,-0.12311367012188894,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,fn,negative,-0.12311367012188894,-0.12311367012188894,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,exponent_m2,l3_over_vol,negative,-0.12311367012188894,-0.12311367012188894,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,beam,NaN,1.0859999999999999,1.416,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,beam,negative,1.476,1.416,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,cp,negative,-1.476,1.416,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,lwl,NaN,1.0859999999999999,1.416,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,lambda_wave,lwl,negative,1.476,1.416,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,cp,negative,2.012,0.02,changed number,fixed
+digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,lcb_pct,negative,-0.02,0.02,changed number,harmless - LCB is a signed percentage of Lwl from midship
+digitalmodel.naval_architecture.holtrop_coefficients,length_of_run,lwl,negative,-0.02,0.02,changed number,fixed
+digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,lwl,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,lwl,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,speed_ms,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,appendage_resistance,speed_ms,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,hb,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,hb,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,speed_ms,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,speed_ms,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,tf,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,bulbous_bow_resistance,tf,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,effective_power,resistance_n,negative,-10000.0,10000.0,changed number,fixed
+digitalmodel.naval_architecture.holtrop_mennen,effective_power,speed_ms,negative,-10000.0,10000.0,changed number,fixed
+digitalmodel.naval_architecture.holtrop_mennen,form_factor_k1,cstern,negative,1.1130061463787102,1.1163552120147544,changed number,harmless - Holtrop stern coefficient Cstern is signed (-25 to +10)
+digitalmodel.naval_architecture.holtrop_mennen,form_factor_k1,lcb_pct,negative,1.112003188320824,1.1163552120147544,changed number,harmless - LCB is a signed percentage of Lwl from midship
+digitalmodel.naval_architecture.holtrop_mennen,total_resistance,cstern,negative,195306.116461234,195697.75322257646,changed number,harmless - Holtrop stern coefficient Cstern is signed (-25 to +10)
+digitalmodel.naval_architecture.holtrop_mennen,total_resistance,hb,negative,195697.75322257646,195697.75322257646,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,total_resistance,lcb_pct,negative,195274.48240468506,195697.75322257646,changed number,harmless - LCB is a signed percentage of Lwl from midship
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,beam,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,beam,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,cwp,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,cwp,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,lwl,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,lwl,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,speed_ms,NaN,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,transom_resistance,speed_ms,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,cstern,NaN,29692.337265497383,29692.337265497383,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,cstern,negative,29692.337265497383,29692.337265497383,unchanged,harmless - Holtrop stern coefficient Cstern is signed (-25 to +10)
+digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,hb,negative,29692.337265497383,29692.337265497383,unchanged,fixed
+digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,lcb_pct,negative,29777.988233561155,29692.337265497383,changed number,harmless - LCB is a signed percentage of Lwl from midship
+digitalmodel.naval_architecture.holtrop_mennen,wave_resistance,tf,negative,29692.337265497383,29692.337265497383,unchanged,fixed
+digitalmodel.naval_architecture.hull_fixtures,box_mesh,beam,negative,[0][0][1]=1.0,[0][0][1]=-1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,box_mesh,depth,negative,[0][4][2]=-2.0,[0][4][2]=2.0,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,box_mesh,length,negative,[0][0][0]=5.0,[0][0][0]=-5.0,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,beam,negative,1.5,-1.5,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,draft,negative,4.5,-1.5,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,length,negative,-1.5,-1.5,unchanged,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,x,negative,-1.5,-1.5,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.hull_fixtures,wigley_half_breadth,z_baseline,negative,4.5,-1.5,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.hull_fixtures,wigley_mesh,beam,negative,[1][0][2]=0.0,[1][0][2]=2.0,zero,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_mesh,length,negative,[1][0][2]=0.0,[1][0][2]=2.0,zero,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,beam,negative,2.698065978383222,2.698065978383222,unchanged,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,draft,negative,-2.698065978383222,2.698065978383222,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,epsrel,NaN,2.6980659783832217,2.698065978383222,changed number,fixed
+digitalmodel.naval_architecture.hull_fixtures,wigley_wetted_area_reference,length,negative,-2.698065978383222,2.698065978383222,changed number,fixed
+digitalmodel.naval_architecture.hull_form,block_coefficient,displacement_m3,negative,-0.5333333333333333,0.5333333333333333,changed number,fixed
+digitalmodel.naval_architecture.hull_form,displacement_from_cb,beam_m,negative,-64550.4,64550.4,changed number,fixed
+digitalmodel.naval_architecture.hull_form,displacement_from_cb,cb,negative,-64550.4,64550.4,changed number,fixed
+digitalmodel.naval_architecture.hull_form,displacement_from_cb,draft_m,negative,-64550.4,64550.4,changed number,fixed
+digitalmodel.naval_architecture.hull_form,displacement_from_cb,lwl_m,negative,-64550.4,64550.4,changed number,fixed
+digitalmodel.naval_architecture.hull_form,displacement_from_cb,rho,negative,-64550.4,64550.4,changed number,fixed
+digitalmodel.naval_architecture.hull_form,estimate_rig_hull_dimensions,water_depth_ft,NaN,loa_m=228.0,loa_m=238.0,changed number,fixed
+digitalmodel.naval_architecture.hull_form,estimate_rig_hull_dimensions,water_depth_ft,negative,loa_m=228.0,loa_m=238.0,changed number,fixed
+digitalmodel.naval_architecture.hull_form,froude_number,speed_ms,negative,-0.22322627882793158,0.22322627882793158,changed number,harmless - speed is signed: negative is astern
+digitalmodel.naval_architecture.hull_form,lcb_from_cb,cb,negative,-24.17,-2.83,changed number,fixed
+digitalmodel.naval_architecture.hull_form,midship_coefficient,midship_area_m2,negative,-0.9473684210526315,0.9473684210526315,changed number,fixed
+digitalmodel.naval_architecture.hull_form,prismatic_coefficient,cb,negative,-0.663265306122449,0.663265306122449,changed number,fixed
+digitalmodel.naval_architecture.hull_form,validate_drilling_rig_hull_form,record.WATER_DEPTH_RATING_FT,NaN,loa_m=238.0,loa_m=238.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.hull_form,validate_drilling_rig_hull_form,record.WATER_DEPTH_RATING_FT,negative,loa_m=238.0,loa_m=238.0,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.hull_form,waterplane_coefficient,waterplane_area_m2,negative,-0.7,0.7,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.bending_moment_t_m[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.buoyancy_per_m_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_moment_fraction,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_moment_fraction,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_shear_fraction,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.closure_shear_fraction,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.displacement_t,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.displacement_t,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.lcg_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.lcg_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_hogging_t_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_hogging_t_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_sagging_t_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_sagging_t_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_shear_t,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.max_shear_t,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.shear_force_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[0],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[0],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[1],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[1],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[2],NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.weight_per_m_t[2],negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[0],NaN,[0][1]=2.0,[0][1]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[0],negative,[0][1]=-1.0,[0][1]=1.0,changed number,harmless - station positions are signed coordinates; NaN and descending stations are refused
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[1],NaN,[1][1]=3.0,[1][1]=2.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[1],negative,[0][1]=-2.0,[0][1]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_m[2],negative,[0][1]=-3.0,[0][1]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_hogging_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_hogging_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_sagging_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_sagging_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_shear_m,NaN,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,assessment_grid,result.x_max_shear_m,negative,[0][1]=1.0,[0][1]=1.0,unchanged,"harmless - field not read by the grid, which uses the station positions only"
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,w_per_m[3],negative,[0][0]=0.5899999999999999,[0][0]=0.19999999999999973,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[0],negative,[0][0]=0.10333333333333339,[0][0]=0.19999999999999973,changed number,harmless - station positions are signed coordinates; NaN and descending stations are refused
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[2],negative,[0][0]=0.7914285714285715,[0][0]=0.19999999999999973,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_box,x[3],negative,[0][0]=0.7400000000000002,[0][0]=0.19999999999999973,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[1],negative,[0][1]=-0.5,[0][1]=0.5,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[2],negative,[0][2]=-0.8,[0][2]=0.8,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,b_per_m[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[1],negative,[0][1]=0.2,[0][1]=0.5,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[2],negative,[0][2]=0.2,[0][2]=0.8,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x[3],negative,[0][3]=0.2,[0][3]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,buoyancy_direct,x_b[0],negative,[0][0]=0.37142857142857144,[0][0]=0.2,changed number,harmless - station positions are signed coordinates; NaN and descending stations are refused
+digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[0],negative,x_m[0]=-0.2,x_m[0]=0.2,changed number,harmless - station positions are signed coordinates; NaN and descending stations are refused
+digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[1],negative,hogging_t_m[1]=0.0,hogging_t_m[1]=0.038868898408752336,zero,fixed
+digitalmodel.naval_architecture.hull_girder_screening,rule_wave_loads,x[2],negative,hogging_t_m[2]=0.0,hogging_t_m[2]=0.02961439878762082,zero,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[0],negative,buoyancy_per_m_t[0]=0.034999999999999976,buoyancy_per_m_t[0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[1],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[1],negative,buoyancy_per_m_t[0]=0.895,buoyancy_per_m_t[0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[2],negative,buoyancy_per_m_t[0]=0.05999999999999983,buoyancy_per_m_t[0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,b_per_m[3],negative,buoyancy_per_m_t[0]=-0.19000000000000022,buoyancy_per_m_t[0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[0],negative,weight_per_m_t[0]=-0.2,weight_per_m_t[0]=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[1],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[1],negative,weight_per_m_t[1]=-0.5,weight_per_m_t[1]=0.5,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[2],negative,weight_per_m_t[2]=-0.8,weight_per_m_t[2]=0.8,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,w_per_m[3],negative,weight_per_m_t[3]=-1.0,weight_per_m_t[3]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[0],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[0],negative,x_m[0]=-0.2,x_m[0]=0.2,changed number,harmless - station positions are signed coordinates; NaN and descending stations are refused
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[1],negative,x_m[1]=-0.5,x_m[1]=0.5,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[2],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[2],negative,x_m[2]=-0.8,x_m[2]=0.8,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[3],NaN,x_max_shear_m=0.5,x_max_shear_m=0.2,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_screening,still_water_sf_bm,x[3],negative,x_m[3]=-1.0,x_m[3]=1.0,changed number,fixed
+digitalmodel.naval_architecture.hull_girder_smith,hard_corner_element,z_m,negative,z_m=-4.0,z_m=4.0,changed number,harmless - element height is a signed coordinate
+digitalmodel.naval_architecture.hull_girder_strength,bending_stress_mpa,moment_kn_m,negative,40.0,40.0,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,msw_sagging_kn_m,negative,sagging_kn_m=0.0,sagging_kn_m=2.0,zero,harmless - bending moments are signed: sagging is negative
+digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.hogging_kn_m,negative,hogging_kn_m=0.0,hogging_kn_m=2.0,zero,harmless - bending moments are signed: sagging is negative
+digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.sagging_kn_m,negative,sagging_kn_m=0.0,sagging_kn_m=2.0,zero,harmless - bending moments are signed: sagging is negative
+digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.wave_coefficient,NaN,hogging_kn_m=2.0,hogging_kn_m=2.0,unchanged,harmless - field not read by the envelope
+digitalmodel.naval_architecture.hull_girder_strength,combined_bending_moment,wave.wave_coefficient,negative,hogging_kn_m=2.0,hogging_kn_m=2.0,unchanged,harmless - field not read by the envelope
+digitalmodel.naval_architecture.hull_girder_strength,required_section_modulus_m3,moment_kn_m,negative,0.001,0.001,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_girder_strength,section_modulus_check,moment_kn_m,negative,stress_mpa=400.0,stress_mpa=400.0,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,msw_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,mwv_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_girder_strength,ultimate_strength_check,ultimate_moment_kn_m,negative,design_moment_kn_m=2.2,design_moment_kn_m=2.2,unchanged,harmless - bending moment is signed (hogging positive) and used by its magnitude
+digitalmodel.naval_architecture.hull_properties,capacity_plan,cm,negative,midship_area_ft2=-1939.9999999999998,midship_area_ft2=1939.9999999999998,changed number,fixed
+digitalmodel.naval_architecture.hull_properties,capacity_plan,cw,negative,waterplane_area_ft2=-34560.0,waterplane_area_ft2=34560.0,changed number,fixed
+digitalmodel.naval_architecture.hull_properties,capacity_plan,frame_spacing_ft,NaN,moulded_volume_ft3=780000.0,moulded_volume_ft3=780000.0,unchanged,fixed
+digitalmodel.naval_architecture.hull_properties,capacity_plan,frame_spacing_ft,negative,moulded_volume_ft3=780000.0,moulded_volume_ft3=780000.0,unchanged,fixed
+digitalmodel.naval_architecture.hull_properties,stability_curve_estimate,beam_ft,NaN,[0].angle_deg=0.0,[0].angle_deg=0.0,unchanged,fixed
+digitalmodel.naval_architecture.hull_properties,stability_curve_estimate,step_deg,NaN,[0].angle_deg=0.0,[0].angle_deg=0.0,unchanged,fixed
+digitalmodel.naval_architecture.hydrostatics,buoyant_force,volume_ft3,negative,-1280.0,1280.0,changed number,fixed
+digitalmodel.naval_architecture.hydrostatics,submerged_volume,displacement_lt,negative,-143589.7435897436,143589.7435897436,changed number,fixed
+digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,displacement_lt,negative,2.366568914956012,1.6334310850439884,changed number,fixed
+digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,distance_ft,negative,2.366568914956012,1.6334310850439884,changed number,fixed
+digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,initial_tcg_ft,negative,-2.366568914956012,1.6334310850439884,changed number,harmless - transverse centre is a signed coordinate
+digitalmodel.naval_architecture.hydrostatics,transverse_cg_after_weight_shift,weight_moved_lt,negative,2.366568914956012,1.6334310850439884,changed number,fixed
+digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,initial_kg_ft,negative,-17.34303435114504,18.7743320610687,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,weight_kg_ft,negative,17.34303435114504,18.7743320610687,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.hydrostatics,vertical_cg_after_weight_change,weight_lt,negative,18.21192384769539,18.7743320610687,changed number,harmless - a negative weight is a removal
+digitalmodel.naval_architecture.imo_weather_criterion,factor_k,beam_m,NaN,0.7,0.7,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_k,beam_m,negative,0.7,0.7,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_k,lwl_m,NaN,0.7,0.7,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_k,lwl_m,negative,0.7,0.7,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_s,roll_period_s,negative,0.1,0.1,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_x1,beam_m,negative,1.0,1.0,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_x1,draft_m,negative,1.0,1.0,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,factor_x2,block_coefficient,negative,0.75,0.75,unchanged,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,k,negative,-21.8,21.8,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,x1,negative,-21.8,21.8,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_angle_phi1_deg,x2,negative,-21.8,21.8,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_factor_r,draft_m,negative,-0.6199999999999999,0.88,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_factor_r,kg_m,negative,-0.6199999999999999,0.88,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,beam_m,negative,-8.273832020067626,13.281677716424344,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,draft_m,negative,8.273832020067626,13.281677716424344,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,roll_period_estimate_s,lwl_m,negative,16.09042595481572,13.281677716424344,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,displacement_t,negative,-0.06165137614678899,0.06165137614678899,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,wind_pressure_pa,negative,-0.06165137614678899,0.06165137614678899,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,windage_area_m2,negative,-0.06165137614678899,0.06165137614678899,changed number,fixed
+digitalmodel.naval_architecture.imo_weather_criterion,wind_lever_lw1_m,windage_lever_m,negative,-0.06165137614678899,0.06165137614678899,changed number,fixed
+digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[0],negative,64.0,96.0,changed number,harmless - ordinates are signed
+digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[1],negative,-32.0,96.0,changed number,harmless - ordinates are signed
+digitalmodel.naval_architecture.integration,simpsons_first_rule,ordinates[2],negative,64.0,96.0,changed number,harmless - ordinates are signed
+digitalmodel.naval_architecture.integration,simpsons_first_rule,spacing,negative,-96.0,96.0,changed number,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,quantise,negative,open_edge_count=0.0,open_edge_count=3.0,zero,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][0],negative,bounds.x[0]=-1.0,bounds.x[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][1],negative,bounds.y[0]=-1.0,bounds.y[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][0][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][0],NaN,bounds.x[1]=0.0,bounds.x[1]=1.0,zero,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][0],negative,bounds.x[1]=0.0,bounds.x[1]=1.0,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][1],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][1],negative,bounds.y[0]=-1.0,bounds.y[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][2],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][1][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][0],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][0],negative,bounds.x[0]=-1.0,bounds.x[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][1],NaN,bounds.y[1]=0.0,bounds.y[1]=1.0,zero,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][1],negative,bounds.y[1]=0.0,bounds.y[1]=1.0,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][2],NaN,triangle_count=1.0,triangle_count=1.0,unchanged,fixed
+digitalmodel.naval_architecture.kcs_geometry,check_surface,tris[0][2][2],negative,bounds.z[0]=-1.0,bounds.z[0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.loading_computer,gz_wall_sided,bm_t_m,negative,0.0,0.0,unchanged,fixed
+digitalmodel.naval_architecture.loading_computer,gz_wall_sided,gm_m,negative,-0.0,0.0,unchanged,harmless - a negative GM is an unstable condition and fails the GM criterion
+digitalmodel.naval_architecture.loading_computer,gz_wall_sided,heel_deg,negative,-0.01163671008713263,0.0,changed number,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Nr_prime,negative,0.015024,9.9e-05,changed number,harmless - manoeuvring derivatives are signed
+digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Nv_prime,negative,0.003075,9.9e-05,changed number,harmless - manoeuvring derivatives are signed
+digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yr_prime,negative,5.099999999999999e-05,9.9e-05,changed number,harmless - manoeuvring derivatives are signed
+digitalmodel.naval_architecture.maneuverability,directional_stability_criterion,Yv_prime,negative,0.005024,9.9e-05,changed number,harmless - manoeuvring derivatives are signed
+digitalmodel.naval_architecture.maneuverability,drift_angle,lwl_m,negative,-40.138604888211624,40.138604888211624,changed number,fixed
 digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
 digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Nv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
 digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yr_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
 digitalmodel.naval_architecture.maneuverability,is_directionally_stable,Yv_prime,negative,True,False,pass from fail,harmless - hydrodynamic derivatives are signed; the sign enters the stability criterion
-digitalmodel.naval_architecture.maneuverability,nomoto_steady_yaw_rate,rudder_angle_deg,negative,-0.18325957145940458,0.18325957145940458,changed number,open
-digitalmodel.naval_architecture.maneuverability,rudder_lift_coefficient,rudder_angle_deg,negative,-0.9763450747559707,0.9763450747559707,changed number,open
-digitalmodel.naval_architecture.maneuverability,rudder_normal_force,rho_kg_m3,negative,-1000753.70162487,1000753.70162487,changed number,open
-digitalmodel.naval_architecture.maneuverability,rudder_normal_force,rudder_angle_deg,negative,-1000753.70162487,1000753.70162487,changed number,open
-digitalmodel.naval_architecture.maneuverability,speed_in_turn,rudder_angle_deg,negative,9.0,9.0,unchanged,open
-digitalmodel.naval_architecture.maneuverability,speed_in_turn,velocity_m_s,negative,-9.0,9.0,changed number,open
-digitalmodel.naval_architecture.maneuverability,steady_turning_radius,velocity_m_s,negative,84.15300546448088,84.15300546448088,unchanged,open
-digitalmodel.naval_architecture.maneuverability,steady_turning_radius,yaw_rate_rad_s,negative,84.15300546448088,84.15300546448088,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,CYc,negative,-512.5,512.5,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,current_speed_m_s,negative,512.5,512.5,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,draft_m,negative,-512.5,512.5,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,lbp_m,negative,-512.5,512.5,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_yaw_moment_ocimf,CXYc,negative,-512.5,512.5,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,current_yaw_moment_ocimf,current_speed_m_s,negative,512.5,512.5,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,engine_off_rudder_yaw_moment,lever_arm_m,negative,-25.80184299930862,25.80184299930862,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,engine_off_rudder_yaw_moment,rudder_angle_deg,negative,-25.80184299930862,25.80184299930862,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,steady_turning_radius_over_L,K_prime,negative,1.604923795884659,1.604923795884659,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,steady_turning_radius_over_L,rudder_angle_deg,negative,1.604923795884659,1.604923795884659,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,K_prime,negative,3.209847591769318,3.209847591769318,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,rudder_angle_deg,negative,3.209847591769318,3.209847591769318,unchanged,open
-digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,transient_factor,negative,-3.209847591769318,3.209847591769318,changed number,open
-digitalmodel.naval_architecture.maneuvering_envelope,threshold_speed_for_steerage,rudder_angle_deg,negative,1.4708026188656411,1.4708026188656411,unchanged,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[0],negative,[0]=-12.0,[0]=2.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[1],negative,[1]=-2.0,[1]=-3.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[2],negative,[2]=-14.0,[2]=4.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[0],negative,[0]=12.0,[0]=2.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[1],negative,[1]=-1.0,[1]=-3.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[2],negative,[2]=14.0,[2]=4.0,changed number,open
-digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[0],negative,[0]=170.0,[0]=170.0,unchanged,open
-digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[1],negative,[0]=170.0,[0]=170.0,unchanged,open
-digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[2],negative,[0]=170.0,[0]=170.0,unchanged,open
-digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[0],negative,[0]=13.0,[0]=13.0,unchanged,open
-digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[1],negative,[0]=13.0,[0]=13.0,unchanged,open
-digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[2],negative,[0]=13.0,[0]=13.0,unchanged,open
-digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,beam,negative,volume=-0.075,volume=0.075,changed number,open
-digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,draft,negative,volume=-0.075,volume=0.075,changed number,open
-digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,length,negative,volume=-0.075,volume=0.075,changed number,open
-digitalmodel.naval_architecture.platforms.tlp,tlp_setdown,horizontal_offset_m,negative,vertical_span_m=4.898979485566356,vertical_span_m=5.0,changed number,open
-digitalmodel.naval_architecture.propeller,advance_angle,D,negative,180.0,0.0,changed number,open
-digitalmodel.naval_architecture.propeller,advance_angle,V_A,negative,357.3963917088528,0.0,changed number,open
-digitalmodel.naval_architecture.propeller,advance_angle,n,negative,180.0,0.0,changed number,open
-digitalmodel.naval_architecture.propeller,cq_star_from_kq,J,negative,0.436331866002716,0.436331866002716,unchanged,open
-digitalmodel.naval_architecture.propeller,cq_star_from_kq,KQ,negative,-0.436331866002716,0.436331866002716,changed number,open
-digitalmodel.naval_architecture.propeller,ct_star_from_kt,J,negative,0.436331866002716,0.436331866002716,unchanged,open
-digitalmodel.naval_architecture.propeller,ct_star_from_kt,KT,negative,-0.436331866002716,0.436331866002716,changed number,open
-digitalmodel.naval_architecture.propeller,four_quadrant_thrust,rho,negative,-1165269.4829000002,1165269.4829000002,changed number,open
-digitalmodel.naval_architecture.propeller,four_quadrant_torque,rho,negative,-865335.7838249999,865335.7838249999,changed number,open
-digitalmodel.naval_architecture.propeller,kq_from_cq_star,J,negative,2.291833528367088,2.291833528367088,unchanged,open
-digitalmodel.naval_architecture.propeller,kq_from_cq_star,cq_star,negative,-2.291833528367088,2.291833528367088,changed number,open
-digitalmodel.naval_architecture.propeller,kt_from_ct_star,J,negative,2.291833528367088,2.291833528367088,unchanged,open
-digitalmodel.naval_architecture.propeller,kt_from_ct_star,ct_star,negative,-2.291833528367088,2.291833528367088,changed number,open
-digitalmodel.naval_architecture.propeller,reference_velocity,D,negative,8.0,8.0,unchanged,open
-digitalmodel.naval_architecture.propeller,reference_velocity,V_A,negative,8.0,8.0,unchanged,open
-digitalmodel.naval_architecture.propeller,reference_velocity,n,negative,13.597891524546908,8.0,changed number,open
-digitalmodel.naval_architecture.resistance,froude_speed_scaling,model_speed_fps,negative,-9.571924648301641,9.571924648301641,changed number,open
-digitalmodel.naval_architecture.resistance,shaft_horsepower,ehp,negative,-50000.0,50000.0,changed number,open
-digitalmodel.naval_architecture.resistance_trim_comparison,relative_change,inputs.reference,negative,-1.8,-0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.resistance_trim_comparison,relative_change,inputs.value,negative,-1.8,-0.19999999999999996,changed number,open
-digitalmodel.naval_architecture.rudder_stock_torque,rudder_stock_torque,rudder_angle_deg,negative,scalar_normal_force_N=-2965514.7239610874,scalar_normal_force_N=2965514.7239610874,changed number,open
-digitalmodel.naval_architecture.scantlings,material_factor_f1,yield_mpa,negative,-1.0,1.0,changed number,open
-digitalmodel.naval_architecture.seakeeping,encounter_frequency,heading_deg,negative,1.321916411824669,1.321916411824669,unchanged,open
-digitalmodel.naval_architecture.seakeeping,encounter_frequency,speed_ms,negative,0.2780835881753313,1.321916411824669,changed number,open
-digitalmodel.naval_architecture.seakeeping,natural_pitch_period,displacement_tonnes,NaN,6.142299697174785,6.142299697174785,unchanged,open
-digitalmodel.naval_architecture.seakeeping,natural_pitch_period,displacement_tonnes,negative,6.142299697174785,6.142299697174785,unchanged,open
-digitalmodel.naval_architecture.seakeeping,natural_roll_period,c_roll,NaN,24.072800168527767,24.072800168527767,unchanged,open
-digitalmodel.naval_architecture.seakeeping,natural_roll_period,c_roll,negative,24.072800168527767,24.072800168527767,unchanged,open
-digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[0],negative,12.0,12.0,unchanged,open
-digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[1],negative,12.0,12.0,unchanged,open
-digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[2],negative,12.0,12.0,unchanged,open
-digitalmodel.naval_architecture.ship_data,estimate_vessel_hydrostatics,dims.displacement_lt,NaN,cb=0.65,cb=0.5833333333333334,changed number,open
-digitalmodel.naval_architecture.ship_data,estimate_vessel_hydrostatics,dims.displacement_lt,negative,cb=0.65,cb=0.5833333333333334,changed number,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.BEAM_M,NaN,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.BEAM_M,negative,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DISPLACEMENT_TONNES,NaN,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DISPLACEMENT_TONNES,negative,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DP_CLASS,negative,dp_class=-3.0,dp_class=3.0,changed number,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.LOA_M,NaN,beam_ft=78.74015748031495,beam_ft=78.74015748031495,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.LOA_M,negative,beam_ft=78.74015748031495,beam_ft=78.74015748031495,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.WATER_DEPTH_RATING_FT,negative,water_depth_rating_ft=-10000.0,water_depth_rating_ft=10000.0,changed number,open
-digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.YEAR_BUILT,negative,year_built=-2001.0,year_built=2001.0,changed number,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.BEAM_M,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.BEAM_M,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DISPLACEMENT_TONNES,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DISPLACEMENT_TONNES,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DP_CLASS,negative,dp_class=-3.0,dp_class=3.0,changed number,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DRAFT_M,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DRAFT_M,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.GROSS_TONNAGE,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.GROSS_TONNAGE,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.LOA_M,NaN,beam_ft=290.0262467191601,beam_ft=290.0262467191601,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.LOA_M,negative,beam_ft=290.0262467191601,beam_ft=290.0262467191601,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.MAIN_CRANE_CAPACITY_T,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.MAIN_CRANE_CAPACITY_T,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,open
-digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.YEAR_BUILT,negative,year_built=-1985.0,year_built=1985.0,changed number,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].beam_ft,NaN,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].beam_ft,negative,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].draft_ft,NaN,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].draft_ft,negative,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].loa_ft,NaN,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].loa_ft,negative,[0]=0.0,[0]=1.0,zero,open
-digitalmodel.naval_architecture.stability,free_surface_correction,kg_ft,negative,[1]=40.83533030477587,[1]=3.035330304775869,changed number,open
-digitalmodel.naval_architecture.stability,free_surface_correction,km_ft,negative,[1]=-41.94466969522413,[1]=3.035330304775869,changed number,open
-digitalmodel.naval_architecture.stability,gz_after_cg_shift,delta_kg_ft,negative,6.0,6.25,changed number,open
-digitalmodel.naval_architecture.stability,gz_after_cg_shift,gz_ft,negative,-4.75,6.25,changed number,open
-digitalmodel.naval_architecture.stability,gz_after_cg_shift,heel_deg,negative,4.75,6.25,changed number,open
-digitalmodel.naval_architecture.stability,gz_after_cg_shift,tcg_ft,negative,7.116025403784438,6.25,changed number,open
-digitalmodel.naval_architecture.stability,gz_from_cross_curves,heel_deg,negative,12.5,7.5,changed number,open
-digitalmodel.naval_architecture.stability,gz_from_cross_curves,kg_ft,negative,12.5,7.5,changed number,open
-digitalmodel.naval_architecture.stability,gz_from_cross_curves,kn_ft,negative,-12.5,7.5,changed number,open
-digitalmodel.naval_architecture.stability,gz_with_tcg_correction,gz_ft,negative,-2.3258770483143634,1.5741229516856365,changed number,open
-digitalmodel.naval_architecture.stability,gz_with_tcg_correction,heel_deg,negative,1.5741229516856365,1.5741229516856365,unchanged,open
-digitalmodel.naval_architecture.stability,gz_with_tcg_correction,tcg_ft,negative,2.3258770483143634,1.5741229516856365,changed number,open
-digitalmodel.naval_architecture.stability,list_angle_deg,tcg_ft,negative,-45.0,45.0,changed number,open
-digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,kb_ft,negative,-28.508333333333333,1.4916666666666671,changed number,open
-digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,kg_ft,negative,28.491666666666667,1.4916666666666671,changed number,open
-digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,moved_weight_lt,negative,1.5083333333333329,1.4916666666666671,changed number,open
-digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,new_pos_ft,negative,1.5250000000000004,1.4916666666666671,changed number,open
-digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,old_pos_ft,negative,1.4749999999999996,1.4916666666666671,changed number,open
-digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,list_deg,negative,1.4650898701435648,1.4650898701435648,unchanged,open
-digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,trim_deg,negative,1.5349101298564352,1.4650898701435648,changed number,open
-digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,x_gauge_m,negative,1.5349101298564352,1.4650898701435648,changed number,open
-digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,y_gauge_m,negative,1.4650898701435648,1.4650898701435648,unchanged,open
-digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,expansion_coefficient_per_c,negative,820.5128205128206,780.4878048780488,changed number,open
-digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,reference_temperature_c,negative,758.2938388625593,780.4878048780488,changed number,open
-digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,temperature_c,negative,846.5608465608466,780.4878048780488,changed number,open
-digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,initial_trim_m,negative,[0]=4.55,[0]=4.85,changed number,open
-digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,lever_arm_m,negative,[0]=4.75,[0]=4.85,changed number,open
-digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,mass_t,negative,[0]=4.75,[0]=4.85,changed number,open
-digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,mean_draft_m,negative,[0]=-5.15,[0]=4.85,changed number,open
-digitalmodel.naval_architecture.trim_ballast,even_keel_transfer_mass,initial_trim_m,negative,666.6666666666666,200.0,changed number,open
-digitalmodel.naval_architecture.trim_ballast,even_keel_transfer_mass,lever_arm_m,negative,-200.0,200.0,changed number,open
-digitalmodel.naval_architecture.trim_ballast,trim_change_from_weight_shift,lever_arm_m,negative,0.1,-0.1,changed number,open
-digitalmodel.naval_architecture.trim_ballast,trim_change_from_weight_shift,mass_t,negative,-0.002,-0.1,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,draft_m,negative,draft_fwd_m=-8.05,draft_fwd_m=5.05,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,reference_length_m,negative,reference_length_m=-100.0,reference_length_m=100.0,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,trim_m,negative,draft_fwd_m=6.05,draft_fwd_m=5.05,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,x_aft_m,negative,x_aft_m=-1.0,x_aft_m=0.0,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,end_drafts,draft_m,negative,[0]=-5.2,[0]=4.8,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,end_drafts,trim_m,negative,[0]=4.5,[0]=4.8,changed number,open
-digitalmodel.naval_architecture.trim_hydrostatics,trim_angle_rad,trim_m,negative,-0.009999666686665238,0.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,displacements_t[0],negative,[1]=2.666666666666667,[1]=2.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[0],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[0],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[1],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[1],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[2],NaN,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[2],negative,[0]=0.0,[0]=0.0,unchanged,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][0],negative,[0]=-0.5,[0]=0.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][1],negative,[1]=1.0,[1]=2.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][2],negative,[2]=1.0,[2]=3.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][0],negative,[0]=-0.5,[0]=0.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][1],negative,[1]=-1.0,[1]=2.0,changed number,open
-digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][2],negative,[2]=-1.0,[2]=3.0,changed number,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.freeboard,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nx,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nz_dry,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nz_wet,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[0],negative,[0]=0.0,[0]=0.03734571997345718,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[1],negative,[1]=0.0,[1]=0.08341074983410751,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[2],negative,[2]=0.0,[2]=0.11753151957531521,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[3],negative,[3]=0.0,[3]=0.13364299933643,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[0],negative,[0]=0.0,[0]=0.03734571997345718,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[1],negative,[1]=0.0,[1]=0.08341074983410751,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[2],negative,[2]=0.0,[2]=0.11753151957531521,zero,open
-digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[3],negative,[3]=0.0,[3]=0.13364299933643,zero,open
-digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,rudder_angle_deg,negative,scalar_normal_force_N=-97417.40288622677,scalar_normal_force_N=97417.40288622677,changed number,open
-digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,x_rudder_from_cg_m,negative,yaw_moment_Nm=-97417.40288622677,yaw_moment_Nm=-4383783.129880205,changed number,open
+digitalmodel.naval_architecture.maneuverability,nomoto_steady_yaw_rate,rudder_angle_deg,negative,-0.18325957145940458,0.18325957145940458,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuverability,rudder_lift_coefficient,rudder_angle_deg,negative,-0.9763450747559707,0.9763450747559707,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuverability,rudder_normal_force,rho_kg_m3,negative,-1000753.70162487,1000753.70162487,changed number,fixed
+digitalmodel.naval_architecture.maneuverability,rudder_normal_force,rudder_angle_deg,negative,-1000753.70162487,1000753.70162487,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuverability,speed_in_turn,rudder_angle_deg,negative,9.0,9.0,unchanged,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuverability,speed_in_turn,velocity_m_s,negative,-9.0,9.0,changed number,fixed
+digitalmodel.naval_architecture.maneuverability,steady_turning_radius,velocity_m_s,negative,84.15300546448088,84.15300546448088,unchanged,harmless - velocity and yaw rate are signed; the radius is a magnitude
+digitalmodel.naval_architecture.maneuverability,steady_turning_radius,yaw_rate_rad_s,negative,84.15300546448088,84.15300546448088,unchanged,harmless - velocity and yaw rate are signed; the radius is a magnitude
+digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,CYc,negative,-512.5,512.5,changed number,harmless - OCIMF current coefficients are signed
+digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,current_speed_m_s,negative,512.5,512.5,unchanged,harmless - current speed enters squared and the direction is in the coefficient
+digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,draft_m,negative,-512.5,512.5,changed number,fixed
+digitalmodel.naval_architecture.maneuvering_envelope,current_lateral_force_ocimf,lbp_m,negative,-512.5,512.5,changed number,fixed
+digitalmodel.naval_architecture.maneuvering_envelope,current_yaw_moment_ocimf,CXYc,negative,-512.5,512.5,changed number,harmless - OCIMF current coefficients are signed
+digitalmodel.naval_architecture.maneuvering_envelope,current_yaw_moment_ocimf,current_speed_m_s,negative,512.5,512.5,unchanged,harmless - current speed enters squared and the direction is in the coefficient
+digitalmodel.naval_architecture.maneuvering_envelope,engine_off_rudder_yaw_moment,lever_arm_m,negative,-25.80184299930862,25.80184299930862,changed number,harmless - lever arm is a signed coordinate
+digitalmodel.naval_architecture.maneuvering_envelope,engine_off_rudder_yaw_moment,rudder_angle_deg,negative,-25.80184299930862,25.80184299930862,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuvering_envelope,steady_turning_radius_over_L,K_prime,negative,1.604923795884659,1.604923795884659,unchanged,harmless - turning index is signed with the rudder angle
+digitalmodel.naval_architecture.maneuvering_envelope,steady_turning_radius_over_L,rudder_angle_deg,negative,1.604923795884659,1.604923795884659,unchanged,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,K_prime,negative,3.209847591769318,3.209847591769318,unchanged,harmless - turning index is signed with the rudder angle
+digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,rudder_angle_deg,negative,3.209847591769318,3.209847591769318,unchanged,harmless - rudder angle is signed
+digitalmodel.naval_architecture.maneuvering_envelope,tactical_diameter_over_L,transient_factor,negative,-3.209847591769318,3.209847591769318,changed number,fixed
+digitalmodel.naval_architecture.maneuvering_envelope,threshold_speed_for_steerage,rudder_angle_deg,negative,1.4708026188656411,1.4708026188656411,unchanged,harmless - rudder angle is signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[0],negative,[0]=-12.0,[0]=2.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[1],negative,[1]=-2.0,[1]=-3.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.point_m[2],negative,[2]=-14.0,[2]=4.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[0],negative,[0]=12.0,[0]=2.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[1],negative,[1]=-1.0,[1]=-3.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,coordinate_offset,inputs.reference_m[2],negative,[2]=14.0,[2]=4.0,changed number,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[0],negative,[0]=170.0,[0]=170.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[1],negative,[0]=170.0,[0]=170.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,cuboid_centroidal_inertia,inputs.centre_m[2],negative,[0]=170.0,[0]=170.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[0],negative,[0]=13.0,[0]=13.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[1],negative,[0]=13.0,[0]=13.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.mass_properties,parallel_axis_inertia,inputs.offset_m[2],negative,[0]=13.0,[0]=13.0,unchanged,harmless - coordinates are signed
+digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,beam,negative,volume=-0.075,volume=0.075,changed number,fixed
+digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,draft,negative,volume=-0.075,volume=0.075,changed number,fixed
+digitalmodel.naval_architecture.parametric_hull_generator,reference_hydrostatics,length,negative,volume=-0.075,volume=0.075,changed number,fixed
+digitalmodel.naval_architecture.platforms.tlp,tlp_setdown,horizontal_offset_m,negative,vertical_span_m=4.898979485566356,vertical_span_m=5.0,changed number,harmless - offset is signed and used by its magnitude
+digitalmodel.naval_architecture.propeller,advance_angle,D,negative,180.0,0.0,changed number,fixed
+digitalmodel.naval_architecture.propeller,advance_angle,V_A,negative,357.3963917088528,0.0,changed number,harmless - four-quadrant advance speed and rotation rate are signed
+digitalmodel.naval_architecture.propeller,advance_angle,n,negative,180.0,0.0,changed number,harmless - four-quadrant advance speed and rotation rate are signed
+digitalmodel.naval_architecture.propeller,cq_star_from_kq,J,negative,0.436331866002716,0.436331866002716,unchanged,harmless - advance ratio is signed and enters squared
+digitalmodel.naval_architecture.propeller,cq_star_from_kq,KQ,negative,-0.436331866002716,0.436331866002716,changed number,harmless - four-quadrant thrust and torque coefficients are signed
+digitalmodel.naval_architecture.propeller,ct_star_from_kt,J,negative,0.436331866002716,0.436331866002716,unchanged,harmless - advance ratio is signed and enters squared
+digitalmodel.naval_architecture.propeller,ct_star_from_kt,KT,negative,-0.436331866002716,0.436331866002716,changed number,harmless - four-quadrant thrust and torque coefficients are signed
+digitalmodel.naval_architecture.propeller,four_quadrant_thrust,rho,negative,-1165269.4829000002,1165269.4829000002,changed number,fixed
+digitalmodel.naval_architecture.propeller,four_quadrant_torque,rho,negative,-865335.7838249999,865335.7838249999,changed number,fixed
+digitalmodel.naval_architecture.propeller,kq_from_cq_star,J,negative,2.291833528367088,2.291833528367088,unchanged,harmless - advance ratio is signed and enters squared
+digitalmodel.naval_architecture.propeller,kq_from_cq_star,cq_star,negative,-2.291833528367088,2.291833528367088,changed number,harmless - four-quadrant thrust and torque coefficients are signed
+digitalmodel.naval_architecture.propeller,kt_from_ct_star,J,negative,2.291833528367088,2.291833528367088,unchanged,harmless - advance ratio is signed and enters squared
+digitalmodel.naval_architecture.propeller,kt_from_ct_star,ct_star,negative,-2.291833528367088,2.291833528367088,changed number,harmless - four-quadrant thrust and torque coefficients are signed
+digitalmodel.naval_architecture.propeller,reference_velocity,D,negative,8.0,8.0,unchanged,fixed
+digitalmodel.naval_architecture.propeller,reference_velocity,V_A,negative,8.0,8.0,unchanged,harmless - four-quadrant advance speed and rotation rate are signed
+digitalmodel.naval_architecture.propeller,reference_velocity,n,negative,13.597891524546908,8.0,changed number,harmless - four-quadrant advance speed and rotation rate are signed
+digitalmodel.naval_architecture.resistance,froude_speed_scaling,model_speed_fps,negative,-9.571924648301641,9.571924648301641,changed number,harmless - speed is signed: negative is astern
+digitalmodel.naval_architecture.resistance,shaft_horsepower,ehp,negative,-50000.0,50000.0,changed number,fixed
+digitalmodel.naval_architecture.resistance_trim_comparison,relative_change,inputs.reference,negative,-1.8,-0.19999999999999996,changed number,harmless - reference and value are signed
+digitalmodel.naval_architecture.resistance_trim_comparison,relative_change,inputs.value,negative,-1.8,-0.19999999999999996,changed number,harmless - reference and value are signed
+digitalmodel.naval_architecture.rudder_stock_torque,rudder_stock_torque,rudder_angle_deg,negative,scalar_normal_force_N=-2965514.7239610874,scalar_normal_force_N=2965514.7239610874,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.scantlings,material_factor_f1,yield_mpa,negative,-1.0,1.0,changed number,fixed
+digitalmodel.naval_architecture.seakeeping,encounter_frequency,heading_deg,negative,1.321916411824669,1.321916411824669,unchanged,harmless - heading is a signed angle
+digitalmodel.naval_architecture.seakeeping,encounter_frequency,speed_ms,negative,0.2780835881753313,1.321916411824669,changed number,harmless - speed is signed: negative is astern
+digitalmodel.naval_architecture.seakeeping,natural_pitch_period,displacement_tonnes,NaN,6.142299697174785,6.142299697174785,unchanged,fixed
+digitalmodel.naval_architecture.seakeeping,natural_pitch_period,displacement_tonnes,negative,6.142299697174785,6.142299697174785,unchanged,harmless - parameter retained for compatibility and not used; NaN is refused
+digitalmodel.naval_architecture.seakeeping,natural_roll_period,c_roll,NaN,24.072800168527767,24.072800168527767,unchanged,fixed
+digitalmodel.naval_architecture.seakeeping,natural_roll_period,c_roll,negative,24.072800168527767,24.072800168527767,unchanged,harmless - parameter retained for compatibility and not used; NaN is refused
+digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[0],negative,12.0,12.0,unchanged,harmless - RAO values are signed and enter squared
+digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[1],negative,12.0,12.0,unchanged,harmless - RAO values are signed and enter squared
+digitalmodel.naval_architecture.seakeeping,significant_motion,rao_values[2],negative,12.0,12.0,unchanged,harmless - RAO values are signed and enter squared
+digitalmodel.naval_architecture.ship_data,estimate_vessel_hydrostatics,dims.displacement_lt,NaN,cb=0.65,cb=0.5833333333333334,changed number,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,estimate_vessel_hydrostatics,dims.displacement_lt,negative,cb=0.65,cb=0.5833333333333334,changed number,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.BEAM_M,NaN,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.BEAM_M,negative,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DISPLACEMENT_TONNES,NaN,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DISPLACEMENT_TONNES,negative,loa_ft=396.9816272965879,loa_ft=396.9816272965879,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.DP_CLASS,negative,dp_class=-3.0,dp_class=3.0,changed number,harmless - record metadata copied verbatim and not used in a calculation
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.LOA_M,NaN,beam_ft=78.74015748031495,beam_ft=78.74015748031495,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.LOA_M,negative,beam_ft=78.74015748031495,beam_ft=78.74015748031495,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.WATER_DEPTH_RATING_FT,negative,water_depth_rating_ft=-10000.0,water_depth_rating_ft=10000.0,changed number,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_drilling_rig_record,record.YEAR_BUILT,negative,year_built=-2001.0,year_built=2001.0,changed number,harmless - record metadata copied verbatim and not used in a calculation
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.BEAM_M,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.BEAM_M,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DISPLACEMENT_TONNES,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DISPLACEMENT_TONNES,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DP_CLASS,negative,dp_class=-3.0,dp_class=3.0,changed number,harmless - record metadata copied verbatim and not used in a calculation
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DRAFT_M,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.DRAFT_M,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.GROSS_TONNAGE,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.GROSS_TONNAGE,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.LOA_M,NaN,beam_ft=290.0262467191601,beam_ft=290.0262467191601,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.LOA_M,negative,beam_ft=290.0262467191601,beam_ft=290.0262467191601,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.MAIN_CRANE_CAPACITY_T,NaN,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.MAIN_CRANE_CAPACITY_T,negative,loa_ft=659.4488188976377,loa_ft=659.4488188976377,unchanged,harmless - data-record normaliser treats a non-positive or NaN value as missing
+digitalmodel.naval_architecture.ship_data,normalize_fleet_record,record.YEAR_BUILT,negative,year_built=-1985.0,year_built=1985.0,changed number,harmless - record metadata copied verbatim and not used in a calculation
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].beam_ft,NaN,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].beam_ft,negative,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].draft_ft,NaN,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].draft_ft,negative,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].loa_ft,NaN,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.ship_dimensions,merge_template_into_registry,vessels[0].loa_ft,negative,[0]=0.0,[0]=1.0,zero,harmless - the invalid vessel entry is refused and counted as skipped
+digitalmodel.naval_architecture.stability,free_surface_correction,kg_ft,negative,[1]=40.83533030477587,[1]=3.035330304775869,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.stability,free_surface_correction,km_ft,negative,[1]=-41.94466969522413,[1]=3.035330304775869,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.stability,gz_after_cg_shift,delta_kg_ft,negative,6.0,6.25,changed number,harmless - GZ and the KG shift are signed
+digitalmodel.naval_architecture.stability,gz_after_cg_shift,gz_ft,negative,-4.75,6.25,changed number,harmless - GZ and the KG shift are signed
+digitalmodel.naval_architecture.stability,gz_after_cg_shift,heel_deg,negative,4.75,6.25,changed number,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.stability,gz_after_cg_shift,tcg_ft,negative,7.116025403784438,6.25,changed number,harmless - transverse centre is a signed coordinate
+digitalmodel.naval_architecture.stability,gz_from_cross_curves,heel_deg,negative,12.5,7.5,changed number,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.stability,gz_from_cross_curves,kg_ft,negative,12.5,7.5,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.stability,gz_from_cross_curves,kn_ft,negative,-12.5,7.5,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.stability,gz_with_tcg_correction,gz_ft,negative,-2.3258770483143634,1.5741229516856365,changed number,harmless - GZ and the KG shift are signed
+digitalmodel.naval_architecture.stability,gz_with_tcg_correction,heel_deg,negative,1.5741229516856365,1.5741229516856365,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.stability,gz_with_tcg_correction,tcg_ft,negative,2.3258770483143634,1.5741229516856365,changed number,harmless - transverse centre is a signed coordinate
+digitalmodel.naval_architecture.stability,list_angle_deg,tcg_ft,negative,-45.0,45.0,changed number,harmless - transverse centre is a signed coordinate
+digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,kb_ft,negative,-28.508333333333333,1.4916666666666671,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,kg_ft,negative,28.491666666666667,1.4916666666666671,changed number,harmless - vertical centres are signed coordinates from the baseline
+digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,moved_weight_lt,negative,1.5083333333333329,1.4916666666666671,changed number,harmless - positions are signed; a negative weight is the reverse shift
+digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,new_pos_ft,negative,1.5250000000000004,1.4916666666666671,changed number,harmless - positions are signed; a negative weight is the reverse shift
+digitalmodel.naval_architecture.submarines,submerged_bg_after_weight_shift,old_pos_ft,negative,1.4749999999999996,1.4916666666666671,changed number,harmless - positions are signed; a negative weight is the reverse shift
+digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,list_deg,negative,1.4650898701435648,1.4650898701435648,unchanged,harmless - gauge offsets and slope angles are signed
+digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,trim_deg,negative,1.5349101298564352,1.4650898701435648,changed number,harmless - gauge offsets and slope angles are signed
+digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,x_gauge_m,negative,1.5349101298564352,1.4650898701435648,changed number,harmless - gauge offsets and slope angles are signed
+digitalmodel.naval_architecture.tank_gauging.contents,centre_sounding,y_gauge_m,negative,1.4650898701435648,1.4650898701435648,unchanged,harmless - gauge offsets and slope angles are signed
+digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,expansion_coefficient_per_c,negative,820.5128205128206,780.4878048780488,changed number,harmless - Celsius temperatures are signed; water below 4 C has a negative expansion coefficient
+digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,reference_temperature_c,negative,758.2938388625593,780.4878048780488,changed number,harmless - Celsius temperatures are signed; water below 4 C has a negative expansion coefficient
+digitalmodel.naval_architecture.tank_gauging.contents,density_at_temperature,temperature_c,negative,846.5608465608466,780.4878048780488,changed number,harmless - Celsius temperatures are signed; water below 4 C has a negative expansion coefficient
+digitalmodel.naval_architecture.topside_gz,box_section,beam_m,negative,[0][0]=10.0,[0][0]=-10.0,changed number,fixed
+digitalmodel.naval_architecture.topside_gz,box_section,depth_m,negative,[2][1]=-10.0,[2][1]=10.0,changed number,fixed
+digitalmodel.naval_architecture.topside_gz,circle_section,radius_m,negative,[0][0]=-3.061616997868383e-16,[0][0]=3.061616997868383e-16,changed number,fixed
+digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,initial_trim_m,negative,[0]=4.55,[0]=4.85,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,lever_arm_m,negative,[0]=4.75,[0]=4.85,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,mass_t,negative,[0]=4.75,[0]=4.85,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,drafts_after_weight_shift,mean_draft_m,negative,[0]=-5.15,[0]=4.85,changed number,fixed
+digitalmodel.naval_architecture.trim_ballast,even_keel_transfer_mass,initial_trim_m,negative,666.6666666666666,200.0,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,even_keel_transfer_mass,lever_arm_m,negative,-200.0,200.0,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,trim_change_from_weight_shift,lever_arm_m,negative,0.1,-0.1,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_ballast,trim_change_from_weight_shift,mass_t,negative,-0.002,-0.1,changed number,"harmless - trim, lever arm and transferred mass are signed by direction"
+digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,draft_m,negative,draft_fwd_m=-8.05,draft_fwd_m=5.05,changed number,fixed
+digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,reference_length_m,negative,reference_length_m=-100.0,reference_length_m=100.0,changed number,fixed
+digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,trim_m,negative,draft_fwd_m=6.05,draft_fwd_m=5.05,changed number,harmless - trim and the aft reference are signed
+digitalmodel.naval_architecture.trim_hydrostatics,attitude_for,x_aft_m,negative,x_aft_m=-1.0,x_aft_m=0.0,changed number,harmless - trim and the aft reference are signed
+digitalmodel.naval_architecture.trim_hydrostatics,end_drafts,draft_m,negative,[0]=-5.2,[0]=4.8,changed number,fixed
+digitalmodel.naval_architecture.trim_hydrostatics,end_drafts,trim_m,negative,[0]=4.5,[0]=4.8,changed number,harmless - trim and the aft reference are signed
+digitalmodel.naval_architecture.trim_hydrostatics,trim_angle_rad,trim_m,negative,-0.009999666686665238,0.0,changed number,harmless - trim and the aft reference are signed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,displacements_t[0],negative,[1]=2.666666666666667,[1]=2.0,changed number,fixed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[0],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[0],negative,[0]=0.0,[0]=0.0,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[1],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[1],negative,[0]=0.0,[0]=0.0,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[2],NaN,[0]=0.0,[0]=0.0,unchanged,fixed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,heel_deg[2],negative,[0]=0.0,[0]=0.0,unchanged,harmless - heel and trim angles are signed
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][0],negative,[0]=-0.5,[0]=0.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][1],negative,[1]=1.0,[1]=2.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[0][2],negative,[2]=1.0,[2]=3.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][0],negative,[0]=-0.5,[0]=0.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][1],negative,[1]=-1.0,[1]=2.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.vessel_stability_screening,kn_at_displacement,kn_grid_m[1][2],negative,[2]=-1.0,[2]=3.0,changed number,harmless - KN levers are signed with heel
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.freeboard,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,harmless - hull field not read by the offsets
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nx,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,harmless - hull field not read by the offsets
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nz_dry,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,harmless - hull field not read by the offsets
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,hull.nz_wet,NaN,[0]=0.03734571997345718,[0]=0.03734571997345718,unchanged,harmless - hull field not read by the offsets
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[0],negative,[0]=0.0,[0]=0.03734571997345718,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[1],negative,[1]=0.0,[1]=0.08341074983410751,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[2],negative,[2]=0.0,[2]=0.11753151957531521,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,x[3],negative,[3]=0.0,[3]=0.13364299933643,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[0],negative,[0]=0.0,[0]=0.03734571997345718,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[1],negative,[1]=0.0,[1]=0.08341074983410751,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[2],negative,[2]=0.0,[2]=0.11753151957531521,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.wigley_geometry,wigley_offsets,z[3],negative,[3]=0.0,[3]=0.13364299933643,zero,harmless - coordinates are signed
+digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,rudder_angle_deg,negative,scalar_normal_force_N=-97417.40288622677,scalar_normal_force_N=97417.40288622677,changed number,harmless - rudder angle is signed
+digitalmodel.naval_architecture.yaw_moment,rudder_yaw_moment,x_rudder_from_cg_m,negative,yaw_moment_Nm=-97417.40288622677,yaw_moment_Nm=-4383783.129880205,changed number,harmless - lever arm is a signed coordinate
 digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[0],negative,3.0,3.0,unchanged,open
 digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[1],negative,3.0,3.0,unchanged,open
 digitalmodel.nde.pulse_timing,pulse_peak_time,pressure[2],negative,3.0,3.0,unchanged,open

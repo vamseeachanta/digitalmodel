@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_components import (
 )
 from digitalmodel.infrastructure.base_solvers.viv.shear7_model_components import Shear7ModelComponents
 from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class VerticalRiser:
@@ -280,13 +281,12 @@ class VerticalRiser:
         quantities_si["J"] = quantities_imperial["J"] * _in4_to_m4
         quantities_si["Jo"] = quantities_imperial["Jo"] * _in4_to_m4
         quantities_si["Ji"] = quantities_imperial["Ji"] * _in4_to_m4
-        quantities_si["EI"] = quantities_imperial["EI"] * 6.894745 * (0.0254**4)
-        quantities_si["EA"] = quantities_imperial["EA"] * 6.894745 * (0.0254**2)
-        quantities_si["GJ"] = quantities_imperial["GJ"] * 6.894745 * (0.0254**4)
+        quantities_si["EI"] = quantities_imperial["EI"] * KPA_PER_PSI * (0.0254**4)
+        quantities_si["EA"] = quantities_imperial["EA"] * KPA_PER_PSI * (0.0254**2)
+        quantities_si["GJ"] = quantities_imperial["GJ"] * KPA_PER_PSI * (0.0254**4)
         quantities_si["E"] = Q_(quantities_imperial["E"], "psi").to("kPa").magnitude
-        quantities_si["SMYS"] = quantities_imperial["SMYS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
+        quantities_si["SMYS"] = quantities_imperial["SMYS"] * KPA_PER_PSI
+        quantities_si["SMUS"] = quantities_imperial["SMUS"] * KPA_PER_PSI
 
         return quantities_si
 

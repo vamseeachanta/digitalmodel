@@ -204,7 +204,7 @@ class TestSpanNaturalFrequency:
         """Negative Se (compression) reduces natural frequency per F105 Eq 6.8-1."""
         from dataclasses import replace
         fn_base = SpanNaturalFrequency(ref_input).fn_IL()
-        inp_compression = replace(ref_input, effective_axial_force_N=-200_000.0)  # 200 kN compression
+        inp_compression = replace(ref_input, effective_axial_force_N=-100_000.0)  # below the 156 kN Euler load
         fn_compression = SpanNaturalFrequency(inp_compression).fn_IL()
         assert fn_compression < fn_base
 

@@ -196,17 +196,18 @@ class SpanNaturalFrequency:
         Se = effective axial force (positive = tension, raises fn)
         Pcr = k_bc × EI / L², with k_bc from Euler end conditions.
         The multiplicative axial correction remains an approximation for
-        fixed and mixed supports. At and beyond Pcr, the legacy zero-frequency
-        clamp is retained; is_axially_stable exposes the loss of stability.
+        fixed and mixed supports. At and beyond Pcr the straight span has
+        buckled and has no natural frequency: ValueError, not 0 Hz.
         """
         _validate_finite("ce", ce, minimum=0.0)
+        self.require_axial_stability()
         inp = self._inp
         C1 = _C1[inp.bc]
         sag_ratio = inp.sag_m / inp.od_m
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
         Pcr = self.critical_compressive_load_N
-        axial_factor = math.sqrt(max(0.0, 1.0 + inp.effective_axial_force_N / Pcr))
+        axial_factor = math.sqrt(1.0 + inp.effective_axial_force_N / Pcr)
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
             self._EI / self._m_e
         )
