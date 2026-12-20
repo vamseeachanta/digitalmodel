@@ -1,11 +1,20 @@
-# ABOUTME: Holtrop-Mennen (1984) statistical resistance prediction method
+# ABOUTME: Holtrop-Mennen (1982) statistical resistance prediction method
 # ABOUTME: RT = RF(1+k1) + RAPP + RW + RB + RTR + RA for ship powering
-"""Holtrop-Mennen resistance prediction (1984 revision).
+"""Holtrop-Mennen resistance prediction, 1982 formulation.
 
-Refs: Holtrop & Mennen (1982), Holtrop (1984).
+H82: J. Holtrop and G.G.J. Mennen, "An approximate power prediction method",
+International Shipbuilding Progress 29 (335), 1982, pp. 166-170. The numerical
+example on p. 170 (total 1793.26 kN) is reproduced component by component in
+tests/naval_architecture/test_holtrop_published_example.py.
+
+H84: J. Holtrop, "A statistical re-analysis of resistance and propulsion data",
+International Shipbuilding Progress 31 (363), 1984, pp. 272-276. Two limits are
+taken from it: Fn <= 0.4 for this wave formula and hB <= 0.6 TF. Its revised
+form factor and revised wave exponent m4 are not used; H84 prints no example.
 """
 
 import math
+import warnings
 
 from digitalmodel.naval_architecture.holtrop_coefficients import (
     G,
@@ -18,15 +27,28 @@ from digitalmodel.naval_architecture.holtrop_coefficients import (
     coeff_c5,
     coeff_c12,
     coeff_c13,
-    coeff_c15,
     exponent_m1,
+    exponent_m2,
     lambda_wave,
     length_of_run,
 )
+from digitalmodel.naval_architecture.resistance import ittc_1957_cf
 
 
-#: Upper Froude number of the Holtrop-Mennen wave-resistance regression used here.
+#: Upper Froude number for the wave-resistance formula used here (H84 section 2).
 FN_MAX_WAVE = 0.4
+
+#: Upper limit of bulb centre height over forward draught (H84 section 2).
+HB_OVER_TF_MAX = 0.6
+
+#: Hull-form envelope over all ship types of the method, (low, high). Secondary
+#: source: W.R. Gaafer, Int. J. Interdisciplinary Research and Innovations 9 (1),
+#: 2021, p. 4 (limitation table by ship type). H82 and H84 print no such table, so
+#: a value outside is flagged by range_flags and not refused.
+FORM_ENVELOPE = {"Cp": (0.55, 0.85), "L/B": (3.9, 9.5), "B/T": (2.1, 4.0)}
+
+#: Stern shape parameters tabulated in H82 p. 166.
+CSTERN_RANGE = (-10, 10)
 
 
 def _validate_positive(**kwargs: float) -> None:
@@ -51,14 +73,70 @@ def _validate_finite(**kwargs: float) -> None:
             raise ValueError(f"{name} must be finite, got {value}")
 
 
+def _validate_non_negative(**kwargs: float) -> None:
+    """Raise ValueError if any argument is non-finite or negative."""
+    for name, value in kwargs.items():
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
+def _validate_bulb(abt: float, tf: float, hb: float) -> None:
+    """Refuse a bulb outside 0 <= hB <= 0.6 TF (H84 section 2)."""
+    _validate_non_negative(abt=abt)
+    if abt == 0.0:
+        return
+    _validate_positive(tf=tf)
+    _validate_non_negative(hb=hb)
+    if hb > HB_OVER_TF_MAX * tf:
+        raise ValueError(
+            f"bulb centre height hb = {hb} exceeds {HB_OVER_TF_MAX} tf = "
+            f"{HB_OVER_TF_MAX * tf}, the upper limit of the method"
+        )
+
+
+def _run_length(lwl: float, cp: float, lcb_pct: float) -> float:
+    """Length of run, refused where the regression has no real positive value."""
+    _validate_finite(lcb_pct=lcb_pct)
+    if not 0.25 < cp < 0.95:
+        raise ValueError(f"cp must be between 0.25 and 0.95 for the regression, got {cp}")
+    lr = length_of_run(lwl, cp, lcb_pct)
+    if lr <= 0.0 or 1.0 - cp - 0.0225 * abs(lcb_pct) <= 0.0:
+        raise ValueError(
+            f"cp = {cp} with lcb_pct = {lcb_pct} is outside the regression: the "
+            "length of run or a (1 - cp +/- 0.0225 lcb) term is not positive"
+        )
+    return lr
+
+
+def range_flags(
+    lwl: float, beam: float, draft: float, cp: float, cstern: float,
+) -> list[str]:
+    """List the hull-form parameters outside the stated range of the method."""
+    _validate_positive(lwl=lwl, beam=beam, draft=draft, cp=cp)
+    _validate_finite(cstern=cstern)
+    values = {"Cp": cp, "L/B": lwl / beam, "B/T": beam / draft}
+    flags = [
+        f"{name} = {values[name]:.3f} is outside {low} to {high}"
+        for name, (low, high) in FORM_ENVELOPE.items()
+        if not low <= values[name] <= high
+    ]
+    low, high = CSTERN_RANGE
+    if not low <= cstern <= high:
+        flags.append(f"Cstern = {cstern} is outside {low} to {high}")
+    return flags
+
+
 def form_factor_k1(
     lwl: float, beam: float, draft: float,
     cp: float, lcb_pct: float, cstern: int,
 ) -> float:
-    """Form factor (1+k1) from hull parameters. Typically 1.1-1.45."""
+    """Form factor (1+k1) from hull parameters (H82 p. 166).
+
+    lcb_pct is forward of 0.5 LWL as a percentage of LWL.
+    """
     _validate_positive(lwl=lwl, beam=beam, draft=draft, cp=cp)
     t_over_l = draft / lwl
-    lr = length_of_run(lwl, cp, lcb_pct)
+    lr = _run_length(lwl, cp, lcb_pct)
     _c12 = coeff_c12(t_over_l)
     _c13 = coeff_c13(cstern)
     k1_inner = (
@@ -74,7 +152,10 @@ def wetted_surface_holtrop(
     lwl: float, beam: float, draft: float,
     cb: float, cm: float, cwp: float, abt: float,
 ) -> float:
-    """Holtrop wetted surface approximation (m^2)."""
+    """Wetted surface approximation in m^2 (H82 p. 166)."""
+    _validate_positive(lwl=lwl, beam=beam, draft=draft)
+    _validate_coefficient(cb=cb, cm=cm, cwp=cwp)
+    _validate_non_negative(abt=abt)
     s = lwl * (2.0 * draft + beam) * math.sqrt(cm) * (
         0.4530 + 0.4425 * cb - 0.2862 * cm
         - 0.003467 * beam / draft + 0.3696 * cwp
@@ -86,9 +167,10 @@ def frictional_resistance(
     lwl: float, speed_ms: float, wetted_surface: float,
 ) -> float:
     """Frictional resistance RF using ITTC 1957 (N)."""
-    _validate_positive(lwl=lwl, speed_ms=speed_ms)
-    rn = speed_ms * lwl / NU_SW
-    cf = 0.075 / (math.log10(rn) - 2.0) ** 2
+    _validate_positive(
+        lwl=lwl, speed_ms=speed_ms, wetted_surface=wetted_surface,
+    )
+    cf = ittc_1957_cf(speed_ms * lwl / NU_SW)
     return 0.5 * RHO_SW * speed_ms ** 2 * wetted_surface * cf
 
 
@@ -98,14 +180,22 @@ def wave_resistance(
     lcb_pct: float, cstern: int, speed_ms: float,
     abt: float, tf: float, hb: float, at: float,
 ) -> float:
-    """Wave-making resistance RW (N) for Fn <= 0.4.
+    """Wave-making resistance RW in N for Fn <= 0.4 (H82 p. 167).
 
-    Raises ValueError for non-finite inputs, form coefficients outside (0, 1]
-    and Fn above the 0.4 range of the regression implemented here (NA-07).
+    Raises ValueError for non-finite inputs, form coefficients outside (0, 1],
+    a bulb or transom outside the hull section, and Fn above 0.4 (NA-07).
     """
     _validate_positive(lwl=lwl, beam=beam, draft=draft, speed_ms=speed_ms)
     _validate_coefficient(cb=cb, cm=cm, cwp=cwp, cp=cp)
-    _validate_finite(lcb_pct=lcb_pct, abt=abt, tf=tf, hb=hb, at=at)
+    _validate_finite(tf=tf, hb=hb)
+    _validate_bulb(abt, tf, hb)
+    _validate_non_negative(at=at)
+    if cwp == 1.0:
+        raise ValueError("cwp must be below 1: the entrance half-angle reaches 90 deg")
+    if at > beam * draft * cm:
+        raise ValueError(
+            f"transom area at = {at} exceeds the midship area {beam * draft * cm}"
+        )
     fn = speed_ms / math.sqrt(G * lwl)
     if fn > FN_MAX_WAVE:
         raise ValueError(
@@ -115,22 +205,19 @@ def wave_resistance(
     vol = lwl * beam * draft * cb
     weight = RHO_SW * G * vol
 
-    lr = length_of_run(lwl, cp, lcb_pct)
+    lr = _run_length(lwl, cp, lcb_pct)
     _c1 = coeff_c1(lwl, beam, draft, cb, cwp, cp, lcb_pct, lr)
-    _c3 = coeff_c3(abt, beam, draft, tf)
-    _c2 = coeff_c2(_c3)
-    _c5 = coeff_c5(at, beam, draft, cwp)
+    _c2 = coeff_c2(coeff_c3(abt, beam, draft, tf, hb))
+    _c5 = coeff_c5(at, beam, draft, cm)
 
     _m1 = exponent_m1(lwl, draft, beam, vol, cp)
     d = -0.9
-    l3_vol = lwl ** 3 / vol
-    _c15 = coeff_c15(l3_vol)
-    m4 = _c15 * 0.4 * math.exp(-0.034 * fn ** (-3.29))
+    _m2 = exponent_m2(cp, lwl ** 3 / vol, fn)
     _lambda = lambda_wave(lwl, beam, cp)
 
     rw_over_w = (
         _c1 * _c2 * _c5
-        * math.exp(_m1 * fn ** d + m4 * math.cos(_lambda * fn ** (-2)))
+        * math.exp(_m1 * fn ** d + _m2 * math.cos(_lambda * fn ** (-2)))
     )
     rw = rw_over_w * weight
     # NA-07: max(0.0, nan) returns 0.0, so a non-finite result is refused
@@ -144,7 +231,7 @@ def appendage_resistance(
     speed_ms: float, appendage_areas: list[float],
     appendage_factors: list[float], lwl: float,
 ) -> float:
-    """Appendage resistance RAPP (N)."""
+    """Appendage resistance RAPP in N; factors are 1+k2 (H82 p. 167)."""
     # NA-08: zip() truncates to the shorter list, so missing factors silently
     # drop appendages from (1+k2); the lists must correspond one-to-one.
     if len(appendage_areas) != len(appendage_factors):
@@ -162,8 +249,7 @@ def appendage_resistance(
                 f"appendage_factors[{i}] must be finite and >= 0, got {factor}"
             )
     _validate_positive(speed_ms=speed_ms, lwl=lwl)
-    rn = speed_ms * lwl / NU_SW
-    cf = 0.075 / (math.log10(rn) - 2.0) ** 2
+    cf = ittc_1957_cf(speed_ms * lwl / NU_SW)
     s_app = sum(appendage_areas)
     if s_app == 0.0:
         return 0.0
@@ -176,13 +262,18 @@ def appendage_resistance(
 def bulbous_bow_resistance(
     speed_ms: float, abt: float, tf: float, hb: float,
 ) -> float:
-    """Bulbous bow resistance RB (N)."""
-    if abt <= 0.0:
+    """Bulbous bow resistance RB in N (H82 p. 168)."""
+    _validate_bulb(abt, tf, hb)
+    if abt == 0.0:
         return 0.0
-    depth = tf - hb - 0.25 * math.sqrt(abt)
-    if depth <= 0.0:
-        return 0.0
-    fn_i = speed_ms / math.sqrt(G * depth)
+    _validate_positive(speed_ms=speed_ms)
+    radicand = G * (tf - hb - 0.25 * math.sqrt(abt)) + 0.15 * speed_ms ** 2
+    if radicand <= 0.0:
+        raise ValueError(
+            f"bulb area abt = {abt} is too large for tf = {tf} and hb = {hb}: the "
+            "immersion Froude number has no real value"
+        )
+    fn_i = speed_ms / math.sqrt(radicand)
     pb = 0.56 * math.sqrt(abt) / (tf - 1.5 * hb)
     return (
         0.11 * math.exp(-3.0 * pb ** (-2))
@@ -195,25 +286,33 @@ def transom_resistance(
     speed_ms: float, at: float, beam: float,
     cwp: float, lwl: float,
 ) -> float:
-    """Immersed transom resistance RTR (N)."""
-    if at <= 0.0:
+    """Immersed transom resistance RTR in N (H82 p. 168)."""
+    _validate_non_negative(at=at)
+    if at == 0.0:
         return 0.0
-    fn_t = speed_ms / math.sqrt(
-        2.0 * G * at / (beam + beam * cwp) + 1e-10
-    )
+    _validate_positive(speed_ms=speed_ms, beam=beam)
+    _validate_coefficient(cwp=cwp)
+    fn_t = speed_ms / math.sqrt(2.0 * G * at / (beam + beam * cwp))
     c6 = max(0.0, 0.2 * (1.0 - 0.2 * fn_t))
     return 0.5 * RHO_SW * speed_ms ** 2 * at * c6
 
 
-def correlation_allowance(lwl: float, cb: float, draft: float = 0.0) -> float:
-    """Model-ship correlation allowance CA (dimensionless)."""
-    t_over_l = draft / lwl if draft > 0 else 0.04
-    _c4 = coeff_c4(t_over_l)
+def correlation_allowance(
+    lwl: float, cb: float, draft: float, c2: float = 1.0,
+) -> float:
+    """Model-ship correlation allowance CA (H82 p. 168).
+
+    draft is the forward draught TF. c2 is the bulb coefficient of the wave
+    resistance, coeff_c2(coeff_c3(...)); 1.0 is its value without a bulb.
+    """
+    _validate_positive(lwl=lwl, draft=draft)
+    _validate_coefficient(cb=cb, c2=c2)
+    _c4 = coeff_c4(draft / lwl)
     ca = (
         0.006 * (lwl + 100.0) ** (-0.16)
         - 0.00205
         + 0.003 * math.sqrt(lwl / 7.5)
-        * cb ** 4 * (0.04 - _c4)
+        * cb ** 4 * c2 * (0.04 - _c4)
     )
     return ca
 
@@ -226,8 +325,14 @@ def total_resistance(
     appendage_areas: list[float] | None = None,
     appendage_factors: list[float] | None = None,
 ) -> float:
-    """Total resistance RT (N) combining all components."""
-    _validate_positive(lwl=lwl, speed_ms=speed_ms)
+    """Total resistance RT in N, the sum of all components (H82 p. 166).
+
+    tf is needed without a bulb too: it enters the correlation allowance.
+    A UserWarning names each parameter outside the range given by range_flags.
+    """
+    _validate_positive(lwl=lwl, speed_ms=speed_ms, tf=tf)
+    for flag in range_flags(lwl, beam, draft, cp, cstern):
+        warnings.warn(f"Holtrop-Mennen range: {flag}", UserWarning, stacklevel=2)
     s = wetted_surface_holtrop(lwl, beam, draft, cb, cm, cwp, abt)
     k1 = form_factor_k1(lwl, beam, draft, cp, lcb_pct, cstern)
     rf = frictional_resistance(lwl, speed_ms, s)
@@ -240,7 +345,8 @@ def total_resistance(
     )
     rb = bulbous_bow_resistance(speed_ms, abt, tf, hb)
     rtr = transom_resistance(speed_ms, at, beam, cwp, lwl)
-    ca = correlation_allowance(lwl, cb, draft)
+    c2 = coeff_c2(coeff_c3(abt, beam, draft, tf, hb))
+    ca = correlation_allowance(lwl, cb, tf, c2)
     ra = 0.5 * RHO_SW * speed_ms ** 2 * s * ca
     return rf * k1 + rapp + rw + rb + rtr + ra
 
