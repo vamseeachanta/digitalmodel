@@ -26,6 +26,14 @@ import pandas as pd
 _MM_PER_INCH = 25.4
 _SUPPORTED_UNITS = {"in", "inch", "inches", "mm", "millimeter", "millimeters"}
 
+# DataFrame ``attrs`` key recording where the axial row labels came from (#3851).
+# ``"generated"`` marks labels the parser created (NumPy array, CSV without an
+# index column); ``"supplied"`` marks a coordinate column read from the source.
+# Absent means a caller-built DataFrame, judged from its index alone.
+AXIAL_COORDINATES_ATTR = "ffs_axial_coordinates"
+GENERATED_COORDINATES = "generated"
+SUPPLIED_COORDINATES = "supplied"
+
 
 class GridParser:
     """Static helpers for normalising wall-thickness grid data."""
@@ -83,8 +91,19 @@ class GridParser:
         if drop_all_nan_rows:
             result = result.dropna(how="all")
 
+        # Carry the axial-coordinate origin through normalisation, so a
+        # generated label is never re-read as a supplied coordinate (#3851).
+        origin = df.attrs.get(AXIAL_COORDINATES_ATTR)
+        if origin is not None:
+            result.attrs[AXIAL_COORDINATES_ATTR] = origin
+
         GridParser.validate_readings(result, require_measured=False)
         return result
+
+    @staticmethod
+    def axial_coordinate_origin(df: pd.DataFrame) -> Optional[str]:
+        """Return ``"generated"``, ``"supplied"`` or None (caller-built frame)."""
+        return df.attrs.get(AXIAL_COORDINATES_ATTR)
 
     @staticmethod
     def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
@@ -136,7 +155,9 @@ class GridParser:
             input_units: Passed to :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
             skip_footer: Number of trailing data rows to skip.
-            index_col: Column to use as row labels, or None.
+            index_col: Column to use as row labels, or None.  A column is
+                recorded as supplied axial coordinates (inches); without one
+                the row labels are recorded as generated (#3851).
 
         Returns:
             Normalised DataFrame in inches.
@@ -149,6 +170,9 @@ class GridParser:
             "index_col": index_col,
         }
         df = pd.read_csv(source, **read_kwargs)
+        df.attrs[AXIAL_COORDINATES_ATTR] = (
+            GENERATED_COORDINATES if index_col is None else SUPPLIED_COORDINATES
+        )
         return GridParser.from_dataframe(
             df,
             data_correction_factor=data_correction_factor,
@@ -170,7 +194,8 @@ class GridParser:
             input_units: Passed to :meth:`from_dataframe`.
 
         Returns:
-            Normalised DataFrame in inches.
+            Normalised DataFrame in inches.  Its row labels are recorded as
+            generated: an array carries no axial coordinates (#3851).
 
         Raises:
             ValueError: If array is not 2-D.
@@ -181,6 +206,7 @@ class GridParser:
                 "Reshape the array before calling from_numpy()."
             )
         df = pd.DataFrame(array)
+        df.attrs[AXIAL_COORDINATES_ATTR] = GENERATED_COORDINATES
         return GridParser.from_dataframe(
             df,
             data_correction_factor=data_correction_factor,

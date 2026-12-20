@@ -81,6 +81,10 @@ class Level2Engine:
         t_min_in: Code-required minimum wall thickness (inches).
         rsf_a: Allowable remaining strength factor (default 0.9).
         row_spacing_in: Explicit axial pitch, overriding inferred index gaps.
+        flaw_length_in: Optional LML flaw length (inches), overriding the
+            extent found by the engine's flaw mask.  A caller that has already
+            characterized the flaw extent (the pitting equivalent LTA, #3851)
+            passes it here, so the Folias/RSF physics stays in this engine.
 
     Raises:
         ValueError: If assessment_type is not ``'GML'`` or ``'LML'``; if OD,
@@ -98,6 +102,7 @@ class Level2Engine:
         rsf_a: float = 0.9,
         *,
         row_spacing_in: float | None = None,
+        flaw_length_in: float | None = None,
     ) -> None:
         normalised = assessment_type.strip().upper()
         if normalised not in _SUPPORTED_TYPES:
@@ -121,6 +126,10 @@ class Level2Engine:
         self._row_spacing = (
             finite_number({"row_spacing_in": row_spacing_in}, "row_spacing_in")
             if row_spacing_in is not None else None
+        )
+        self._flaw_length = (
+            finite_number({"flaw_length_in": flaw_length_in}, "flaw_length_in")
+            if flaw_length_in is not None else None
         )
 
     # ------------------------------------------------------------------
@@ -245,7 +254,8 @@ class Level2Engine:
         # t_c: future thickness outside the flaw = t_min (conservative)
         t_c = self._t_min
 
-        spacing_assumed = self._row_spacing is None and len(grid_df) == 1
+        spacing_assumed = (self._row_spacing is None and self._flaw_length is None
+                           and len(grid_df) == 1)
         l_a, lam, mt = self._lml_geometry(grid_df, allow_assumed_spacing=True)
 
         # Thickness ratio Rt = t_mm / t_c (t_c validated finite and positive)
@@ -309,8 +319,14 @@ class Level2Engine:
         """Shared geometry for assessment and projection-domain qualification.
 
         The flaw length is the complete axial extent from the first to the last
-        flawed row, not the count of flawed rows (#3279 A07).
+        flawed row, not the count of flawed rows (#3279 A07).  A supplied
+        ``flaw_length_in`` replaces that extent (#3851).
         """
+        nominal_id = self._od - 2.0 * self._t_min
+        if self._flaw_length is not None:
+            length = self._flaw_length
+            return (length, self._shell_parameter(length, nominal_id, self._t_min),
+                    self._folias_factor(length, nominal_id, self._t_min))
         flaw_rows = np.flatnonzero(
             (grid_df < self._nominal_wt * _FLAW_THRESHOLD_RATIO).any(axis=1).to_numpy())
         if self._row_spacing is not None:
@@ -321,7 +337,6 @@ class Level2Engine:
             spacing = self._infer_spacing(grid_df.index)
         row_extent = int(flaw_rows[-1] - flaw_rows[0] + 1) if flaw_rows.size else 1
         length = row_extent * spacing
-        nominal_id = self._od - 2.0 * self._t_min
         return (length, self._shell_parameter(length, nominal_id, self._t_min),
                 self._folias_factor(length, nominal_id, self._t_min))
 
