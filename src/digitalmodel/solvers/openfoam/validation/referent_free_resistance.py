@@ -620,19 +620,11 @@ def plausibility_report(
     None of these gate. They are evidence in the deliverable, in exactly the
     way ``scripts/cfd/yplus_after.sh`` made y+ evidence rather than a gate.
     """
-    # #5364: refuse NaN and values with no physical meaning.
-    v = float(ct)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"ct must be finite and > 0, got {ct!r}")
-    v = float(cp)
-    if not (math.isfinite(v) and True):
-        raise ValueError(f"cp must be finite, got {cp!r}")
-    v = float(cv)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"cv must be finite and > 0, got {cv!r}")
-    v = float(cf)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"cf must be finite and > 0, got {cf!r}")
+    # #5364: refuse NaN. A finite non-positive measured coefficient is not
+    # refused: the sign checks below report it as evidence.
+    for name, value in (("ct", ct), ("cp", cp), ("cv", cv), ("cf", cf)):
+        if not math.isfinite(float(value)):
+            raise ValueError(f"{name} must be finite, got {value!r}")
     v = float(froude)
     if not (math.isfinite(v) and v >= 0):
         raise ValueError(f"froude must be finite and >= 0, got {froude!r}")

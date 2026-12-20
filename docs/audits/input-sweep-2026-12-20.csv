@@ -2563,7 +2563,7 @@ digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[0],negative,[0][0
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[1],negative,[0][0]=2.0,[0][0]=-1.0,changed number,open
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[2],negative,[0][2]=-6.0,[0][2]=2.0,changed number,open
 digitalmodel.seismic.baseline,pre_event_mean,acceleration_m_s2[3],negative,[0][3]=-8.0,[0][3]=4.0,changed number,open
-digitalmodel.solvers.benchmark.cases,resolve_variants,cores,negative,[0]=-8.0,[0]=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.benchmark.cases,resolve_variants,cores,negative,[0]=-8.0,[0]=1.0,changed number,"fixed - PRO-79 - refused by run_pack, the only caller; cases.py is pinned by the parametric RAO pilot record"
 digitalmodel.solvers.ghs._windows_job,checked,value,negative,-1.0,1.0,changed number,harmless - generic data handling; values are passed through as given
 digitalmodel.solvers.ghs.comparison,tolerance,expected,negative,0.005,0.005,unchanged,harmless - comparison tolerance helper; signed expected values are valid
 digitalmodel.solvers.ghs.comparison,tolerance,key,NaN,0.005,0.005,unchanged,harmless - comparison tolerance helper; signed expected values are valid
@@ -2695,12 +2695,12 @@ digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_unce
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[6],negative,u_i=1.05,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],NaN,u_i=0.10000000000000003,u_i=0.10000000000000003,unchanged,fixed - PRO-68
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,iterative_uncertainty,series[7],negative,u_i=1.0,u_i=0.10000000000000003,changed number,harmless - iteration history samples are signed
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cf,negative,checks[3].value=2.0,checks[3].value=0.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cf,negative,checks[3].value=2.0,checks[3].value=0.0,changed number,"harmless - a measured non-positive coefficient is reported by the sign checks, not refused; NaN is refused"
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,NaN,implausible_count=4.0,implausible_count=3.0,changed number,fixed - PRO-68
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cp,negative,checks[1].value=-1.0,checks[1].value=1.0,changed number,harmless - the pressure-resistance coefficient is signed
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,ct,negative,checks[0].value=3.0,checks[0].value=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,ct,negative,checks[0].value=3.0,checks[0].value=1.0,changed number,"harmless - a measured non-positive coefficient is reported by the sign checks, not refused; NaN is refused"
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,NaN,implausible_count=4.0,implausible_count=3.0,changed number,fixed - PRO-68
-digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,negative,checks[2].value=-1.0,checks[2].value=1.0,changed number,fixed - PRO-68
+digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,cv,negative,checks[2].value=-1.0,checks[2].value=1.0,changed number,"harmless - a measured non-positive coefficient is reported by the sign checks, not refused; NaN is refused"
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[0],negative,checks[4].band[0]=-1.05,checks[4].band[0]=1.05,changed number,fixed - PRO-68
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,form_factor_band[1],negative,checks[4].band[1]=-1.45,checks[4].band[1]=1.45,changed number,fixed - PRO-68
 digitalmodel.solvers.openfoam.validation.referent_free_resistance,plausibility_report,froude,negative,checks[5].froude=-1.0,checks[5].froude=1.0,changed number,fixed - PRO-68

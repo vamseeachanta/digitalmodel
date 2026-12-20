@@ -9,7 +9,6 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.solvers.benchmark import cases
 from digitalmodel.solvers.openfoam import hull_free_surface, hull_turbulence, partial_fill
 from digitalmodel.solvers.openfoam import region_refinement, sloshing_sweep, spectral_analysis
 from digitalmodel.solvers.openfoam.validation import (
@@ -68,7 +67,7 @@ CASES = {
     "iterative_uncertainty": (rfr.iterative_uncertainty, dict(series=SERIES), [dict(series=SERIES[:-1] + [NAN])]),
     "plausibility_report": (rfr.plausibility_report,
                             dict(ct=4.0e-3, cp=0.5e-3, cv=3.5e-3, cf=3.0e-3, froude=0.26),
-                            [dict(ct=-4.0e-3), dict(cv=-3.5e-3), dict(cf=-3.0e-3), dict(froude=-0.26),
+                            [dict(ct=NAN), dict(cv=NAN), dict(cf=NAN), dict(froude=-0.26),
                              dict(cp=NAN)]),
     "froude_number": (ship_resistance.froude_number, dict(velocity=2.0, length=7.0), [dict(velocity=-2.0)]),
     "kinematic_viscosity_for_reynolds": (ship_resistance.kinematic_viscosity_for_reynolds,
@@ -97,7 +96,6 @@ CASES = {
                              [dict(row=dict(ROW, OD_m=-0.3)), dict(row=dict(ROW, ID_m=0.4)),
                               dict(row=dict(ROW, MassPerUnitLength_kg_m=-120.0)), dict(row=dict(ROW, EA_kN=-5.0e6))]),
     "resolve_workers": (parallel_runner.resolve_workers, dict(max_workers=2, n_cases=4), [dict(n_cases=-4)]),
-    "resolve_variants": (cases.resolve_variants, dict(variants=[1, "all"], cores=8), [dict(cores=-8)]),
     "holm_adjust": (holm_adjust, dict(p_values=[0.01, 0.04, NAN]), [dict(p_values=[-0.01, 0.04]),
                                                                    dict(p_values=[0.01, 1.5])]),
     "sag_bend_indices": (slay_readback.sag_bend_indices,
@@ -130,3 +128,25 @@ def test_sloshing_sweep_refuses_bad_ratios_and_band():
                     dict(resonance_band=-0.15), dict(resonance_center=NAN)):
         with pytest.raises(ValueError):
             sloshing_sweep.generate_sweep(_sweep_config(**changes))
+
+
+def test_run_pack_refuses_a_non_positive_core_count(tmp_path):
+    """resolve_variants turned cores=-8 into a variant of -8 cores (#5364).
+
+    cases.py is pinned by the parametric RAO pilot record, so run_pack, the
+    only caller of resolve_variants, refuses the count before any work.
+    """
+    from digitalmodel.solvers.benchmark import runner
+
+    for bad in (-8, 0, NAN, 2.5):
+        with pytest.raises(ValueError, match="cores"):
+            runner.run_pack([], tmp_path / "work", machine_label="test", cores=bad)
+    with pytest.raises(ValueError, match="physical_cores"):
+        runner.run_pack([], tmp_path / "work", machine_label="test", cores=8, physical_cores=-1)
+
+
+def test_measured_non_positive_viscous_coefficient_is_reported_not_refused():
+    """A run with Cv < 0 keeps its verification report (Codex review, #5395)."""
+    report = rfr.plausibility_report(ct=0.002, cp=0.003, cv=-0.001, cf=0.003, froude=0.26)
+    verdicts = {c["name"]: c["verdict"] for c in report["checks"]}
+    assert verdicts["viscous_component_sign"] == "violated"
