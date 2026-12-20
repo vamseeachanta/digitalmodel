@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "a889a30f546369f8ea6761b105898257f3b05a96b48844a955c0360a24dc8d69",
     "changes.json": "4296ba325485cf8580687ee10210764f9ef51a61c3a1f8da7297d98592129a16",
-    "index.html": "f60167b204402cb9c61155d3f6994b9c6bbc270065f92732bedb79e882007757",
+    "index.html": "8cfc847a27984651cab17273c1a7e6858e76b5d389dea495a0ece7c0d2a39fef",
     "results.json": "1815f69510b18ecf37deba93f776a2fd85ab3b349861fca7cd43693e3784fcfd"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -14,11 +14,11 @@
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
     "src/digitalmodel/structural/parachute/docs/worked-synthetic-canopy-drag.md": "81e5cc90afa1a2c5bd0697c67bdc296cdb959fc04f318b463d386e394987826d",
-    "src/digitalmodel/structural/parachute/frame_geometry_3d.py": "f5a964d4e0af2f384cdc9cf680639178a86fe425c22ba9683709f0464a8c6ab9",
+    "src/digitalmodel/structural/parachute/frame_geometry_3d.py": "53a3050803a00fe26c4f4c7532c04c713be03c1d39d2f0aa1e10aa12e801a540",
     "src/digitalmodel/structural/parachute/frame_model.py": "2a161d4b9ee8651d0fdcbbd37dbdb41a152a114ee36330be1e75b668a7f2a7fd",
     "src/digitalmodel/structural/parachute/frame_solver.py": "3752781cb66925f4403d06ea99bfda62264f1b4a997e0e9403457fd1e7158954",
-    "src/digitalmodel/structural/parachute/member_check.py": "d395e18dcece3c8cd55573a364bc85d6061b591b017b2c8d7cc53d6ec3ec025d",
-    "src/digitalmodel/structural/parachute/parachute_drag.py": "a3cb0b36a08f003fc333edd03a4e13d54e69f829173f9ef580dd8e2e29fb303d",
+    "src/digitalmodel/structural/parachute/member_check.py": "7a82990b897b433ffe8ac27bf5ef65df4890e5dd571b665646d08269ac9763dc",
+    "src/digitalmodel/structural/parachute/parachute_drag.py": "dccbe71ecec466d94aca0e3f67ee0296942e10d72cceea782e7dad12aa92beb7",
     "tests/reporting/test_parachute_module_report.py": "34a7bcac1cb62a4a724ee4494ef99a2e95e506c281eb2ce50d04d475c1d20a21",
     "tests/structural/parachute/test_frame_solver.py": "d02d2e38eb99d6361e2417122f21035ffb1b4bf7caa2552a714b0426fea398e0"
   }

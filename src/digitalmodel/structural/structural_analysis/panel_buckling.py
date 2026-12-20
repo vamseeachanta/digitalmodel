@@ -107,6 +107,15 @@ class StiffenerGeometry:
                 f"section_type must be 'tee', 'flatbar' or 'angle', got {self.section_type!r}"
             )
         self.section_type = st
+        # #5364: NaN or negative dimensions gave a tripping capacity.
+        for name in ("web_height", "web_thickness", "spacing"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"stiffener {name} must be finite and > 0 mm, got {value}")
+        for name in ("flange_width", "flange_thickness"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"stiffener {name} must be finite and >= 0 mm, got {value}")
         if st == "flatbar":
             # A flat-bar has no flange.
             self.flange_width = 0.0
@@ -130,8 +139,16 @@ class StiffenedPanelGeometry:
     torsional_restraint_spacing: Optional[float] = None  # L_T (mm)
 
     def __post_init__(self):
+        for name in ("plate_length", "plate_thickness"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0 mm, got {value}")
         if self.torsional_restraint_spacing is None:
             self.torsional_restraint_spacing = self.plate_length
+        elif (not math.isfinite(self.torsional_restraint_spacing)
+              or self.torsional_restraint_spacing <= 0):
+            raise ValueError("torsional_restraint_spacing must be finite and > 0 mm, "
+                             f"got {self.torsional_restraint_spacing}")
 
 
 @dataclass
