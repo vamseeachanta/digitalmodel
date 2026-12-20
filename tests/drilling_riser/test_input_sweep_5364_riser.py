@@ -340,3 +340,14 @@ EXPECTED = {
 @pytest.mark.parametrize("name", sorted(VALID))
 def test_valid_result_unchanged(name):
     assert VALID[name]() == pytest.approx(EXPECTED[name], rel=1e-12, abs=1e-12)
+
+
+def test_zero_buoyancy_factor_is_complete_loss_of_buoyancy():
+    # PRO-87 (review note on #5401): f_bt = 0 removes the buoyancy credit:
+    # 1,000 x 1.05 - 400 x 0 + 0 = 1,050 kN with no internal area.
+    from digitalmodel.drilling_riser.stackup import minimum_slip_ring_tension
+
+    assert minimum_slip_ring_tension(1000.0, 400.0, 0.0, 15.0, 100.0, 10.0, 100.0,
+                                     f_wt=1.05, f_bt=0.0) == pytest.approx(1050.0)
+    with pytest.raises(ValueError, match="f_bt"):
+        minimum_slip_ring_tension(1000.0, 400.0, 0.0, 15.0, 100.0, 10.0, 100.0, f_bt=-0.1)

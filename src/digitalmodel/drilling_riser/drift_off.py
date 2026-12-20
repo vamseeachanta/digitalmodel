@@ -243,7 +243,8 @@ def drift_off_screen(
     _v.finite("v0_mps", v0_mps)
     _v.non_negative("t_now_s", t_now_s)
     _v.positive("water_depth_m", water_depth_m)
-    _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
+    if dp_state.total_available_thrust_n is not None:  # None: no thrust credit
+        _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
     _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
     _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
     m_eff_low = float(config["m_eff_low_kg"])

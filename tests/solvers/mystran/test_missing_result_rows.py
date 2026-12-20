@@ -83,3 +83,13 @@ def test_unreadable_displacement_row_is_refused(tmp_path):
     # main ended the block at grid 2 and lost grid 3 (3.0E-04), reporting 0.0.
     with pytest.raises(ValueError, match="grid 2 has a non-numeric value"):
         _parse(tmp_path, DISP.format(t2="1.0-104"))
+
+
+def test_failed_reparse_leaves_no_result_to_read(tmp_path):
+    # PRO-87 (review note on #5403): a reused parser that raised on its second
+    # listing used to return the partial 10 from that listing instead of refusing.
+    parser = _parse(tmp_path, HEADER + CENTER.format(vm="1.0E+01") + GRD.format(vm="2.0E+02") + END)
+    with pytest.raises(ValueError, match="F06 stress value"):
+        parser.parse_f06_text(HEADER + CENTER.format(vm="1.0E+01") + GRD.format(vm="*********") + END)
+    with pytest.raises(FileNotFoundError):  # no parsed result: it reparses the (absent) file
+        parser.get_max_von_mises()

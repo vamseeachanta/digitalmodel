@@ -4349,7 +4349,7 @@ digitalmodel.wind_energy.monopile,first_mode,pile_d_m,negative,f1_hz=433.6870774
 digitalmodel.wind_energy.monopile,first_mode,pile_t_m,negative,f1_hz=36.30409116037619,f1_hz=33.16759435470371,changed number,fixed
 digitalmodel.wind_energy.monopile_checks,can_layout,can_length_m,negative,[0].top_m=15.0,[0].top_m=-44.0,changed number,fixed
 digitalmodel.wind_energy.monopile_checks,can_layout,embedment_m,negative,[0].bottom_m=-34.0,[0].bottom_m=-46.0,changed number,fixed
-digitalmodel.wind_energy.monopile_checks,can_layout,interface_m,negative,[6].top_m=-15.0,[6].top_m=-14.0,changed number,fixed
+digitalmodel.wind_energy.monopile_checks,can_layout,interface_m,negative,[6].top_m=-15.0,[6].top_m=-14.0,changed number,harmless - interface is a signed elevation above still water level; below the mudline is refused (PRO-87)
 digitalmodel.wind_energy.monopile_checks,can_layout,water_depth_m,negative,[0].bottom_m=15.0,[0].bottom_m=-46.0,changed number,fixed
 digitalmodel.wind_energy.monopile_checks,maccamy_fuchs_cm,ka,negative,2.000422171955125,2.000422171955125,unchanged,fixed
 digitalmodel.wind_energy.monopile_checks,strength_wall_m,axial_kn,negative,0.000954929658551372,0.0015915494309189536,changed number,harmless - axial force and moment are signed and used by their magnitude

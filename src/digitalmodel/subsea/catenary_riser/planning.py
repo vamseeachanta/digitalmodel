@@ -115,6 +115,7 @@ def sweep_simple(
     or a=(s²-d²)/(2d). Each control contributes one independently solved case.
     Invalid candidates are retained with a reason rather than dropped.
     """
+    top_tensions = tuple(top_tensions)  # a single-pass iterable is read twice
     for _i, _tension in enumerate(top_tensions):
         _v.positive(f"top_tensions[{_i}]", _tension)
     _positive("water_depth", water_depth)

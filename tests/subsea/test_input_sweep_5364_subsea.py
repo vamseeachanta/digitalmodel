@@ -254,3 +254,34 @@ EXPECTED = {
 @pytest.mark.parametrize("name", sorted(VALID))
 def test_valid_result_unchanged(name):
     assert VALID[name]() == pytest.approx(EXPECTED[name], rel=1e-12, abs=1e-12)
+
+
+def test_single_pass_top_tensions_are_swept():
+    # PRO-87 (review note on #5394): the check used up a generator, so no case
+    # came back. H = T - w d = 50 - 10 x 2 = 30.
+    from digitalmodel.subsea.catenary_riser.planning import sweep_simple
+
+    result = sweep_simple(water_depth=2.0, weight=10.0, hang_off_angles=[],
+                          top_tensions=iter([50.0]), suspended_lengths=[])
+    assert [c.control_value for c in result.cases] == [50.0]
+
+
+def test_masked_wave_numbers_are_not_checked():
+    # PRO-87 (review note on #5394): a negative placeholder under the mask is
+    # an excluded bin, not an input.
+    from digitalmodel.subsea.pipeline.free_span.wave_velocity import velocity_transfer
+
+    omega = np.array([0.5, 0.6])
+    k = np.ma.masked_array([0.05, -1.0], mask=[False, True])
+    g = velocity_transfer(omega, k, 100.0, 1.0)
+    assert np.ma.isMaskedArray(g) and g.mask.tolist() == [False, True]
+    assert g[0] == pytest.approx(velocity_transfer(omega[:1], np.array([0.05]), 100.0, 1.0)[0])
+
+
+def test_calm_sea_jonswap_is_zero():
+    # PRO-87: jonswap_gamma already takes phi = 5.0 for Hs = 0 (gamma = 1.0 per
+    # DNV-RP-F105); the sweep check refused that case.
+    from digitalmodel.subsea.pipeline.free_span.wave_velocity import jonswap_gamma, jonswap_spectrum
+
+    assert jonswap_gamma(0.0, 10.0) == 1.0
+    assert not jonswap_spectrum(np.array([0.4, 0.6, 0.8]), 0.0, 10.0).any()

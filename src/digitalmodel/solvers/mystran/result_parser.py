@@ -69,6 +69,8 @@ class MystranResultParser:
 
     def parse_f06_text(self, text: str) -> dict:
         """Parse F06 content given as a string (used by tests)."""
+        # A parse that raises leaves no results that a getter would accept.
+        self._parsed = False
         self._displacements.clear()
         self._spc_forces.clear()
         self._stresses.clear()

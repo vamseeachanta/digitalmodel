@@ -443,7 +443,11 @@ def can_layout(water_depth_m: float, embedment_m: float, interface_m: float, can
     """Cans of ``can_length_m`` measured up and down from the mudline, toe first."""
     _v.positive("water_depth_m", water_depth_m)
     _v.non_negative("embedment_m", embedment_m)
-    _v.non_negative("interface_m", interface_m)
+    # interface_m is a signed elevation above still water level; it must be above the mudline.
+    _v.finite("interface_m", interface_m)
+    if not interface_m > -water_depth_m:
+        raise ValueError(
+            f"interface_m must be above the mudline (-{water_depth_m} m), got {interface_m}")
     _v.positive("can_length_m", can_length_m)
     up = np.append(np.arange(-water_depth_m, interface_m - 1e-9, can_length_m), interface_m)
     down = np.append(np.arange(-water_depth_m, -water_depth_m - embedment_m + 1e-9, -can_length_m),

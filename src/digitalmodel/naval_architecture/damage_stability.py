@@ -37,7 +37,7 @@ def _check_gz_curve(angles_deg: Sequence[float], gz_values: Sequence[float]) -> 
     Heel angles and GZ levers are signed, so negative values are accepted; the
     angles must be finite and strictly increasing (#5364).
     """
-    if len(angles_deg) != len(gz_values) or not angles_deg:
+    if len(angles_deg) != len(gz_values) or len(angles_deg) == 0:
         raise ValueError("angles_deg and gz_values need equal, nonzero lengths")
     for i, (angle, gz) in enumerate(zip(angles_deg, gz_values)):
         if not math.isfinite(angle):
