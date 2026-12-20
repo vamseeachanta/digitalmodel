@@ -139,3 +139,59 @@ Table 6. Rebuilt atlases. Only the atlas id, code version and content fingerprin
 The two fatigue grids are unchanged because their curves are not affected: the riser-fatigue atlas uses class F1 with cathodic protection, whose tabulated log a2 is above the rebuilt value, and the mooring-fatigue atlas uses DNVGL-OS-E301 chain and rope curves.
 
 The MCP tool `sn_fatigue_life` on aceengineer.com ports `weld_fatigue_quickcheck`, which uses this curve. Its reference case (class F in air, 90 MPa, above the knee) moves from damage 0.2544881338 to 0.2548790875 (×1/0.998466). `tests/contracts/mcp_ported_functions.yaml` is updated; the website port still anchors the knee at 1e7 cycles and needs the same change.
+
+### Six more groups
+
+The script `scripts/audits/duplicate_engines/strength_geotech_motion_heat.py` adds six groups: weld and bolt strength, padeye, tubular joint, soil resistance, vessel motion and heat transfer. It writes one CSV per group, `strength_geotech_motion_heat_<group>.csv`, from 50 seeded cases with the columns used above. `tests/structural/test_duplicate_engines_strength_geotech_motion_heat.py` holds one test per group, 6 in all. Where a quantity has one implementation, the comparator is an independent closed-form hand value; that check confirms the transcription only and is not a second implementation.
+
+No member is corrected in these groups: no two members that claim the same formula and edition differ beyond floating-point precision or their stated rounding or tolerance.
+
+Statements of basis are added to 8 members: seakeeping `natural_roll/heave/pitch_period` and `VesselClient.calculate_natural_periods` (g = 9.81), `flange_analysis.calculations.analyze` (0.785 and 3.14), `parachute.deployment_checks.Hardware` (0.707 throat), `parachute.member_check.bolt_shear_check` and `weld_throat_check`, and the three pipeline `get_friction_force` methods. Three of the six tests fail on main, on these statements only. The parachute module report is rebuilt for its source hashes; its numbers are unchanged.
+
+Groups that agree:
+- **Weld throat shear** P/(L·a): 3 members, 2.2e-16.
+- **Bolt and pin shear** V/(n·πd²/4): 3 members, 2.2e-16.
+- **PCC-1-2019 sec. 12 bolt load and torque:** 1 member, against a hand value.
+- **Padeye nominal stresses:**
+  - pin bearing P/(d·t): 5 members;
+  - net tension: 3 members;
+  - tear-out on 2(R − Dh/2)·t: 5 members, including both code-check modules divided by their coefficient;
+  - loose-fit contact bearing 0.18√(P(1/d − 1/D)Eβ/t): DNV 2.7-3 A.3 and DNVGL-ST-N001 P.2.7 with β = 1.
+- **Tubular joint strength:**
+  - API RP 2A-WSD (2007) Eq. 4.3-1 T/Y axial, IPB and OPB: 1 member, against a hand value;
+  - Efthymiou T/Y axial chord saddle × F1 (DNV-RP-C203 App. B): 2 members, the library within its 3-decimal rounding.
+- **Soil resistance:**
+  - API RP 2GEO alpha method: 3 members per unit friction, 2 integrated;
+  - Nc·Su·A full-base end bearing: 4 members;
+  - sand min(βσ', f_lim): 2 members;
+  - Brinch Hansen Nq and Nγ: 2 members;
+  - pipe-soil Coulomb friction μ·W: 5 members.
+- **Vessel motion:**
+  - SDOF period 2π√((m + a)/k): 6 members, the capytaine member within its 1e-6 iteration tolerance;
+  - roll and pitch from the gyradius: 2 members at matched g;
+  - deep-water encounter frequency: 2 members;
+  - undamped amplification: 2 members.
+- **Heat transfer:** `thermal.lumped_network` matches hand values for cylinder conduction, insulated-pipe U-value, Dittus–Boelter, Gnielinski and flat plate (laminar and turbulent). `lh2_fuel_chain` U·A·ΔT agrees with `node_temperature`.
+
+| Group | Pair | Size | Basis stated |
+|---|---|---|---|
+| Gasket loads | ASME VIII-1 (2019) App. 2 with 0.785 and 3.14 (`flange_analysis`) / 2023 with π (`process_piping.bolting`) | Wm1 and Wm2 −0.0507 % | now stated in `analyze` |
+| Fillet throat | 0.707·leg (`Hardware` default) / leg/√2 | throat −0.0151 % | now stated |
+| Padeye tear-out | DNVGL-ST-N001 (2016) P.2.8, coefficient 1.7 / DNV 2.7-3 (2011) A.4, coefficient 2.0 | −15.0 % | yes, clauses in output |
+| Padeye contact bearing | N001 P.2.7.4 β = 0.5 / 0.7 / 1.0 / DNV 2.7-3 A.3 | ×√β: −29.29 % / −16.33 % / 0 | yes |
+| Natural periods | g = 9.81 (seakeeping, vessel client) / g = 9.80665 | T −0.0171 % | now stated |
+| Client heave | box with A33 = M, 2π√(T_d/(0.5g)) / waterplane form without added mass | form-dependent | yes |
+| Duct convection | Dittus–Boelter (heating) / Gnielinski | −30.75 % to +7.94 % | yes |
+
+Table 7. Differences in the six new groups that come from a different standard, edition or stated variant. Sizes are the extreme over the 50 cases.
+
+| Group | Member | Difference | Reason |
+|---|---|---|---|
+| Gasket loads | `flange_analysis.calculations.analyze` | Wm1 and Wm2 −0.0507 % against π | If App. 2-5(c) uses π, the lower required bolt load lies on the unsafe side. The App. 2-5(c) text is not held; the PVEng (2008) example pinned in the tests uses the rounded factors. An owner decision is needed. |
+| Fillet throat | `parachute.deployment_checks.Hardware.weld_throat_in` | throat −0.0151 % | Rounding on the higher-demand side. A change alters the generated parachute report values. |
+| Pipe-soil friction | `buckling_common`, `lateral_buckling`, `upheaval_buckling` `get_friction_force` | not established | The normal force is μ × "mass in water". Whether that input is a mass or a weight per length is not established; the unit convention of the `pipe_properties` mass entries is the missing evidence. |
+| Tubular joint | `jacket_topside.joint_checks.joint_strength_uc` | single implementation | No ISO 19902, NORSOK N-004 or DNV joint-strength member exists in src/, so no cross-standard comparison is possible. The API RP 2A-WSD text is not held; the hand check reproduces the equations in the code. |
+| Vessel motion | diffraction RAOs | not compared | Only SDOF amplification is compared. Comparing RAOs needs solver output. |
+| Heat transfer | pipe cooldown | not established | No cooldown implementation exists in src/. |
+
+Table 8. Findings left open in the six new groups, with the reason and the evidence still missing.

@@ -432,6 +432,7 @@ class VesselClient:
               a = 1.133 for a VLCC with Cb/Cwp = 0.9375. It therefore includes added
               mass while roll and pitch do not; the added-mass basis is an open
               decision (#4349).
+            All three use g = 9.81 m/s2 (literal), not 9.80665.
 
         Args:
             vessel: Vessel data dict

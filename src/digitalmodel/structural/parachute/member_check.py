@@ -91,6 +91,9 @@ def bolt_shear_check(
     """
     Single-shear bolt check.
 
+    Basis: average shear on the nominal shank area pi d^2/4 per bolt; no design
+    standard, thread reduction or strength factor is applied.
+
     Args:
         shear_force: Total shear on connection (lbs)
         bolt_diameter: Bolt diameter (in)
@@ -127,6 +130,9 @@ def weld_throat_check(
 ) -> Dict[str, float]:
     """
     Fillet weld throat stress check.
+
+    Basis: average stress P/(L a) on the effective throat area; no design
+    standard or directional strength factor is applied.
 
     Args:
         force: Force on weld (lbs)
