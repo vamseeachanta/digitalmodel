@@ -147,3 +147,23 @@ def test_oc4_against_the_orcawave_diffraction_result():
     # More than 20 % between 13 and 17 s: the RAO is refused, the periods stand.
     assert r.rao_m_m is None and "refused" in r.refused
     assert r.natural_period_s == r0.natural_period_s
+
+
+def test_review_notes_duplicate_names_sparse_reference_and_deep_water():
+    """Codex review of #5475."""
+    with pytest.raises(ValueError, match="member names must be unique"):
+        HeaveInput(members=(Member("p", 0, 0, -20, 5, diameter_m=10),
+                            Member("p", 10, 0, -20, -10, diameter_m=10)),
+                   mass_t=100.0, added_mass_t=10.0)
+    inp = _four_column(damping_kn_s_m=500.0)
+    # A reference with no sample inside 13-17 s is compared on a 1 s grid, not skipped.
+    r = heave_screen(inp, reference={"periods_s": [12.0, 18.0], "rao_m_m": [100.0, 100.0]})
+    assert r.comparison.band_periods_s == (13.0, 14.0, 15.0, 16.0, 17.0)
+    assert r.rao_m_m is None and "differs" in r.refused
+    # A reference that does not reach the band refuses the RAO.
+    r = heave_screen(inp, reference={"periods_s": [5.0, 10.0], "rao_m_m": [0.1, 0.2]})
+    assert r.rao_m_m is None and "does not cover" in r.refused
+    # 5,000 m depth at 5 s: no overflow, and equal to deep water.
+    deep = heave_screen(_four_column(damping_kn_s_m=500.0, water_depth_m=math.inf))
+    finite = heave_screen(_four_column(damping_kn_s_m=500.0, water_depth_m=5000.0))
+    assert finite.rao_m_m[0] == pytest.approx(deep.rao_m_m[0], rel=1e-9)
