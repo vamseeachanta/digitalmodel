@@ -31,6 +31,7 @@ from digitalmodel.drilling_riser.adapter import (
     compute_riser_string_weight_kn,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "RigCapabilityCheck",
@@ -230,6 +231,7 @@ def minimum_top_tension_16q(
     Example (synthetic): ``minimum_top_tension_16q(1000.0, n_units=8,
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
     """
+    _v.non_negative("t_srmin_kn", t_srmin_kn)
     if fleet_angle_factor < 1.0:
         raise ValueError(
             f"fleet_angle_factor must be >= 1.0, got {fleet_angle_factor}"
