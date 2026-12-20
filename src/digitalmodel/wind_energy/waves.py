@@ -21,6 +21,7 @@ References
 from __future__ import annotations
 
 import numpy as np
+from digitalmodel.common import validate as _v
 
 # numpy 1.x has only trapz; 2.x renamed it trapezoid.
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -60,6 +61,8 @@ def design_wave(hs_m: float, depth_m: float) -> tuple[float, bool]:
 
     Returns the height and whether the cap governed.
     """
+    _v.positive("hs_m", hs_m)
+    _v.positive("depth_m", depth_m)
     h = HMAX_OVER_HS * hs_m
     cap = BREAKING_RATIO * depth_m
     return (min(h, cap), h > cap)

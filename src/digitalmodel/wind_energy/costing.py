@@ -25,6 +25,7 @@ from digitalmodel.floating_wind.economics import (
 )
 
 from .wake import Layout
+from digitalmodel.common import validate as _v
 
 
 def string_cable_length_km(layout: Layout, substation_xy: tuple[float, float],
@@ -78,6 +79,18 @@ def capital_cost(q: dict, r: dict) -> dict:
     development, lease, onshore; and fractions of hard cost: contingency,
     financing, insurance, commissioning, decommissioning.
     """
+    for _key, _rate in dict(r).items():
+        if isinstance(_rate, dict):
+            for _sub, _value in _rate.items():
+                if isinstance(_value, (int, float)) and not isinstance(_value, bool):
+                    _v.non_negative(f"r.{_key}.{_sub}", _value)
+        elif isinstance(_rate, (int, float)) and not isinstance(_rate, bool):
+            _v.non_negative(f"r.{_key}", _rate)
+    for _key in ("capacity_kw", "monopile_mass_t", "n_turbines", "tp_mass_t", "array_km", "export_circuits", "export_km"):
+        if _key in q:
+            _v.non_negative(f"q.{_key}", q[_key])
+    for _key, _days in dict(q.get("vessel_days", {})).items():
+        _v.non_negative(f"q.vessel_days.{_key}", _days)
     kw = q["capacity_kw"]
     f = r.get("rate_year_factor", 1.0)
     lines = []
@@ -182,6 +195,8 @@ def port_months(campaign: list[dict], operations: list[str]) -> float:
     As ORBIT ``InstallPhase.port_costs``, where each monopile and turbine
     installation phase rents the port for its whole duration.
     """
+    for _i, _row in enumerate(campaign):
+        _v.non_negative(f"campaign[{_i}].elapsed_days", _row["elapsed_days"])
     days = sum(c["elapsed_days"] for c in campaign if c["operation"] in operations)
     return days * 24.0 / (8760.0 / 12.0)
 
@@ -257,6 +272,10 @@ def installation_comparison(campaign: list[dict], cost: dict, r: dict, ref: dict
 def lcoe_fcr(capex_usd_per_kw: float, opex_usd_per_kw_yr: float, net_mwh_per_mw_yr: float,
              fcr: float) -> float:
     """Levelised cost, USD/MWh, by the fixed charge rate method."""
+    _v.non_negative("capex_usd_per_kw", capex_usd_per_kw)
+    _v.non_negative("opex_usd_per_kw_yr", opex_usd_per_kw_yr)
+    _v.positive("net_mwh_per_mw_yr", net_mwh_per_mw_yr)
+    _v.non_negative("fcr", fcr)
     return (fcr * capex_usd_per_kw + opex_usd_per_kw_yr) / (net_mwh_per_mw_yr / 1000.0)
 
 

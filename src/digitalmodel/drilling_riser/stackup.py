@@ -8,6 +8,7 @@ before report use. The 1.25 screen is a project assumption, not this criterion.
 """
 
 from __future__ import annotations
+from digitalmodel.common import validate as _v
 
 SAFETY_FACTOR_TENSION: float = 1.25  # [-] min top-tension factor (project default, uncited)
 F_WT_DEFAULT: float = 1.05  # [-] submerged weight tolerance factor (ABS 2017, Section 3/3 iii))
@@ -41,6 +42,8 @@ def top_tension_required(
     float
         Required top tension [kN].
     """
+    _v.non_negative("submerged_weight_kn", submerged_weight_kn)
+    _v.positive("dynamic_factor", dynamic_factor)
     return submerged_weight_kn * dynamic_factor
 
 
@@ -73,6 +76,10 @@ def wall_thickness_required(
     float
         Required wall thickness [mm].
     """
+    _v.positive("od_mm", od_mm)
+    _v.non_negative("design_pressure_mpa", design_pressure_mpa)
+    _v.positive("smys_mpa", smys_mpa)
+    _v.positive("safety_factor", safety_factor)
     return (design_pressure_mpa * od_mm * safety_factor) / (2.0 * smys_mpa)
 
 
@@ -99,6 +106,9 @@ def effective_tension(
     float
         Effective tension at depth [kN].
     """
+    _v.non_negative("top_tension_kn", top_tension_kn)
+    _v.finite("submerged_weight_kn", submerged_weight_kn)
+    _v.non_negative("depth_factor", depth_factor)
     return top_tension_kn - submerged_weight_kn * depth_factor
 
 
@@ -146,6 +156,15 @@ def minimum_slip_ring_tension(
     float
         Minimum required slip ring tension [kN].
     """
+    for _name, _value in (
+        ("submerged_weight_kn", submerged_weight_kn), ("buoyancy_uplift_kn", buoyancy_uplift_kn),
+        ("internal_area_m2", internal_area_m2), ("mud_column_m", mud_column_m),
+        ("seawater_column_m", seawater_column_m), ("mud_density_kn_m3", mud_density_kn_m3),
+        ("seawater_density_kn_m3", seawater_density_kn_m3),
+    ):
+        _v.non_negative(_name, _value)
+    _v.positive("f_wt", f_wt)
+    _v.positive("f_bt", f_bt)
     weight_term = submerged_weight_kn * f_wt
     buoyancy_term = buoyancy_uplift_kn * f_bt
     pressure_term = internal_area_m2 * (
