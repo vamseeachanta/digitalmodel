@@ -199,14 +199,10 @@ class VerticalRiser:
                 * 0.4536
                 / 0.0254
             )
-            wet_weight_per_unit_length = (
-                dry_weight_per_unit_length
-                - math.pi
-                / 4
-                * self.cfg["Material"]["SeaWater"]["Rho"]
-                * buoyancy_diameter**2
-                / 1000
-                * 9.81
+            wet_weight_per_unit_length = self.calculated_wet_mass_per_length(
+                dry_weight_per_unit_length,
+                buoyancy_diameter,
+                self.cfg["Material"]["SeaWater"]["Rho"],
             )
             property_dictionary["section_properties"]["pipe"].update(
                 {
@@ -260,6 +256,18 @@ class VerticalRiser:
 
         # TODO Convert this into DF so things can be simple look_up
         self.pipe_properties.append(property_dictionary)
+
+    @staticmethod
+    def calculated_wet_mass_per_length(dry_kg_per_m, buoyancy_od_m, rho_kg_m3):
+        """Submerged mass per length (kg/m): dry mass less displaced water mass.
+
+        The displaced term was divided by 1000 and multiplied by 9.81, a weight
+        in kN/m subtracted from a mass in kg/m (#5434). For a 21 in x 0.875 in
+        steel joint, 280.2 kg/m dry, it gave 277.9 kg/m instead of 51.1 kg/m. The
+        measured branch and the consumers (stack-up /1000*9.81 to kN/m, Shear7)
+        use kg/m.
+        """
+        return dry_kg_per_m - math.pi / 4 * rho_kg_m3 * buoyancy_od_m**2
 
     def update_property_dictionary_to_si_units(self, quantities_imperial):
         """Convert section properties in place for the SI model builder.

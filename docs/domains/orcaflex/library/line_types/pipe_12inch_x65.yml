@@ -2,14 +2,15 @@
 # Category: line_types
 # Generated: 2026-01-19 08:13:33
 # Description: 12-inch flowline
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.3239
 ID: 0.2909
-MassPerUnitLength: 115.8
-EA: 1210000000.0
+MassPerUnitLength: 0.1158
+EA: 1210000.0
 CompressionIsLimited: Yes
 EI:
-- 3520000.0
+- 3520.0
 - ~
 GJ: 0
 PoissonRatio: 0.3

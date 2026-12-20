@@ -497,13 +497,17 @@ class PipeSpecificationClient:
             'OD': round(od_m, 5),  # m
             'ID': round(id_m, 5),  # m
 
-            # Mass properties (use submerged mass for OrcaFlex)
-            'Mass per unit length': round(pipe_props['mass_per_meter_submerged_kg'], 2),
+            # OrcaFlex SI (m, te, kN), as the chain, wire and rope exports.
+            # Mass per unit length is the structural mass (pipe and coatings);
+            # OrcaFlex subtracts buoyancy from the OD itself. The submerged
+            # mass in kg/m and EA/EI/GJ in N were written before (#5434): a
+            # 10 in SCH 80 pipe read 36 te/m and stiffnesses 1000 times high.
+            'Mass per unit length': round(pipe_props['mass_per_meter_dry_kg'] / 1000, 6),  # te/m
 
             # Stiffness properties
-            'EA': round(pipe_props['axial_stiffness_ea_n'], 0),  # N
-            'EI': round(pipe_props['bending_stiffness_ei_nm2'], 0),  # N·m²
-            'GJ': round(pipe_props['torsional_stiffness_gj_nm2'], 0),  # N·m²/rad
+            'EA': round(pipe_props['axial_stiffness_ea_n'] / 1000, 3),  # kN
+            'EI': round(pipe_props['bending_stiffness_ei_nm2'] / 1000, 3),  # kN·m²
+            'GJ': round(pipe_props['torsional_stiffness_gj_nm2'] / 1000, 3),  # kN·m²/rad
 
             # Hydrodynamic properties
             'Cd (Normal)': pipe_props.get('cd_normal', 1.2),

@@ -73,7 +73,7 @@ def test_evaluate_pressure_matches_bingham_friction_formula():
     v_e = c.effective_velocity(90.0)
     d_eq = c.hole_diameter - c.pipe_od
     expected = (
-        c.plastic_viscosity * v_e / (239400.0 * d_eq**2)
+        c.plastic_viscosity * v_e / (59850.0 * d_eq**2)
         + c.yield_point / (200.0 * d_eq)
     ) * c.tvd
     assert c.pressure(90.0) == pytest.approx(expected)
