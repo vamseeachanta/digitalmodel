@@ -153,6 +153,8 @@ def radiated_energy_table(
                 None,
                 "Public source equation and heading validity unavailable; sectional work alone is not added resistance.",
                 "radiated-energy source gap",
+                point.speed_m_s,
+                point.heading_deg,
             )
         )
     return rows

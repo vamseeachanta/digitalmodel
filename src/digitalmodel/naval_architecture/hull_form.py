@@ -369,10 +369,12 @@ def series_60_cr(cb: float, fn: float) -> float:
 
     Returns Cr × 1000 (dimensionless × 10³).
     """
-    if not 0.55 <= cb <= 0.85:
-        raise ValueError(f"Cb={cb} outside Series 60 range (0.55-0.85)")
-    if not 0.10 <= fn <= 0.35:
-        raise ValueError(f"Fn={fn} outside valid range (0.10-0.35)")
+    # The checks are the stated validity range; wider inputs returned an
+    # extrapolated Cr without a flag (#4979 NA-20).
+    if not 0.60 <= cb <= 0.80:
+        raise ValueError(f"Cb={cb} outside the stated validity range 0.60-0.80")
+    if not 0.15 <= fn <= 0.32:
+        raise ValueError(f"Fn={fn} outside the stated validity range 0.15-0.32")
 
     # Simplified quadratic regression from Series 60 data
     # Cr increases with both Cb and Fn
