@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from digitalmodel.common.workflow_inputs import refuse_unknown_keys
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 
 from .assessment import FFSComponent, FFSReport, GridParser, assess_component
 from .assessment.screening_report import finite_number
@@ -15,6 +15,13 @@ from .rbi_screening import RBIParameters, screen_ffs_result
 
 
 _CAMPAIGN_KEYS = ("campaign_id", "synthetic_data", "code_max_interval_yr", "components")
+#: Repair-context fields read only on the repair route. ``active_leak`` and
+#: ``through_wall_now`` are absent: every verdict reads them, because either one
+#: turns an in-service verdict into REPAIR (#5470, PRO-143).
+_REPAIR_ONLY_KEYS = (
+    "pressure_psi", "defect_type", "service", "temperature_f", "repair_life_yr",
+    "through_wall_within_repair_life", "axial_load",
+)
 _ROW_KEYS = (
     "component", "consequence_class", "row_spacing_in", "grid", "input_units",
     "repair_context",
@@ -123,11 +130,12 @@ def run_campaign(campaign: dict) -> dict:
         if result.repair_recommendation is not None:
             repairs[key] = result.repair_recommendation
         elif row.get("repair_context"):
-            not_used.append({
-                "input": f"ffs_campaign.components[{key}].repair_context",
-                "reason": f"not used: the verdict is {result.verdict}; a repair "
-                          "context is read only for a REPAIR verdict",
-            })
+            reason = (f"not used: the verdict is {result.verdict}; the composite "
+                      "repair screen that reads it runs only for a REPAIR verdict")
+            not_used += inputs_not_used(
+                f"ffs_campaign.components[{key}].repair_context", row["repair_context"],
+                dict.fromkeys(_REPAIR_ONLY_KEYS, reason),
+            )
         # A positive planning estimate cannot defer field work or a failed screen.
         interval, basis = risk.recommended_interval_yr, risk.governing
         # passes also withholds clearance on field status (#3279 A11), so the

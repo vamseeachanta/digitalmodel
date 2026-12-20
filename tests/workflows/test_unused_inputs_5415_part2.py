@@ -141,8 +141,12 @@ def test_ffs_repair_context_without_repair_verdict_is_named(tmp_path):
     )
     named = {e["input"] for e in _run(cfg, tmp_path)["ffs_campaign"]["inputs_not_used"]}
     # PIPE-03 re-rates since #5415 (PRO-121), so its repair context is not read either.
-    assert named == {"ffs_campaign.components[PIPE-01].repair_context",
-                     "ffs_campaign.components[PIPE-03].repair_context"}
+    # Each field is named except the leak and through-wall states, which every
+    # verdict reads (#5470, PRO-143).
+    fields = ("pressure_psi", "defect_type", "service", "temperature_f", "repair_life_yr",
+              "through_wall_within_repair_life", "axial_load")
+    assert named == {f"ffs_campaign.components[{c}].repair_context.{f}"
+                     for c in ("PIPE-01", "PIPE-03") for f in fields}
 
 
 def test_propeller_rudder_flat_plate_method_uses_rudder_geometry(tmp_path):

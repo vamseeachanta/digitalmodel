@@ -5,6 +5,7 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -239,3 +240,51 @@ def test_repair_needs_explicit_operating_evidence(campaign):
     del context["through_wall_within_repair_life"]
     with pytest.raises(ValueError, match="PIPE-04.*repair_context"):
         run_campaign(campaign)
+
+
+@pytest.mark.parametrize("breach", ["active_leak", "through_wall_now"])
+def test_breached_wall_is_never_re_rated(campaign, breach):
+    # #5470 (PRO-143): PIPE-03 re-rates on wall loss alone (RSF 0.812 < 0.9).
+    # A stated leak or through-wall defect makes it REPAIR, without a re-rated
+    # pressure, and its repair context then reaches the composite repair screen.
+    campaign["components"][2]["repair_context"][breach] = True
+    result = run_campaign(campaign)
+    verdicts = {r["component_id"]: r["verdict"] for r in result["sufficiency"]}
+    assert verdicts["PIPE-03"] == "REPAIR"
+    entry = next(r for r in result["rbi_rank_register"] if r["component_id"] == "PIPE-03")
+    assert entry["next_inspection_interval_yr"] == 0.0
+    assert entry["next_inspection_basis"] == "REPAIR"
+    repair = result["repair_recommendations"]["PIPE-03"]
+    # A through-wall defect is ISO/TS 24817 Type B; only class A seals it.
+    assert (repair["iso_defect_type"], repair["candidate_classes"]) == ("Type B", ["A"])
+    assert not any("PIPE-03" in e["input"] for e in result["inputs_not_used"])
+
+
+@pytest.mark.parametrize("breach", ["active_leak", "through_wall_now"])
+def test_breach_overrides_accept_and_keeps_screen_verdict(campaign, breach):
+    from digitalmodel.asset_integrity.assessment import FFSComponent, assess_component
+
+    row = campaign["components"][0]  # PIPE-01, ACCEPT on wall loss
+    context = {**campaign["components"][2]["repair_context"], breach: True}
+    result = assess_component(
+        FFSComponent(**row["component"]), np.array(row["grid"]),
+        row_spacing_in=row["row_spacing_in"], repair_context=context,
+    )
+    assert result.verdict == "REPAIR"
+    assert result.decision["screen_verdict"] == "ACCEPT"
+    assert result.decision["breached_by"] == [breach]
+    assert result.decision["rerated_mawp_psi"] is None
+    assert result.repair_recommendation is not None
+    assert not result.passes
+
+
+def test_unused_repair_inputs_are_named_one_by_one(campaign):
+    result = run_campaign(campaign)
+    named = {e["input"].rsplit(".", 1)[1] for e in result["inputs_not_used"]
+             if e["input"].startswith("ffs_campaign.components[PIPE-03]")}
+    assert named == {"pressure_psi", "defect_type", "service", "temperature_f",
+                     "repair_life_yr", "through_wall_within_repair_life", "axial_load"}
+    assert all("RE_RATE" in e["reason"] for e in result["inputs_not_used"])
+    # The repair route stays exercised by the example: PIPE-04 reaches it.
+    assert result["repair_recommendations"]["PIPE-04"]["candidate_classes"] == ["A"]
+    assert not any("PIPE-04" in e["input"] for e in result["inputs_not_used"])
