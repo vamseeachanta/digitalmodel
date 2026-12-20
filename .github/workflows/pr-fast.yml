@@ -24,11 +24,12 @@ name: PR fast gate
 # quality-gates-by-domain.yml no longer runs on pull requests.
 
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
-  group: pr-fast-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-pr-fast-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
