@@ -49,7 +49,7 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis.spread_mooring_
 from digitalmodel.wind_energy.waves import design_wave
 
 from .semisub_heave import G, HeaveInput, heave_screen, members_from_semi
-from .semisub_stability import SemiInput, semisub_stability
+from .semisub_stability import SemiInput, ballast_balance, box_volume_below, semisub_stability
 
 PASS, FAIL, NOT_EVALUATED = "PASS", "FAIL", "NOT EVALUATED"
 
@@ -57,7 +57,8 @@ METHOD = {
     "order": "mooring, stability, heave, riser travel; each engine's result feeds the next",
     "vertical_loads": (
         "the mooring vertical pull sqrt(T_fairlead^2 - H^2) of every line in the intact case and "
-        "the riser top tension act as added weights at the fairlead and tensioner heights; "
+        "the riser top tension act as added weights at the fairlead and tensioner positions "
+        "(height for KG, longitudinal position for LCG); "
         "N are converted to t with g = 9.80665 m/s2"
     ),
     "heave_mass": "weight plus the ballast needed for the draft (the vertical loads are not mass)",
@@ -84,7 +85,7 @@ SENSITIVITY_INPUTS = ("water_depth_m", "draft_m", "riser_stroke")
 
 REQUIRED = ("water_depth_m", "hull", "heave", "mooring", "riser", "sea_state", "criteria")
 RISER_REQUIRED = (
-    "wellhead_height_m", "tensioner_elevation_m", "top_tension_n", "weight_in_water_n_m",
+    "wellhead_height_m", "tensioner_elevation_m", "tensioner_x_m", "top_tension_n", "weight_in_water_n_m",
     "axial_stiffness_n", "draft_change_m", "up_travel_available_m", "down_travel_available_m",
     "neutral_position_basis",
 )
@@ -178,21 +179,27 @@ def _stability_inputs(inputs: Mapping, mooring: dict) -> tuple[dict, dict]:
     riser = inputs["riser"]
     draft = float(hull["draft_m"])
     fairleads = {line["name"]: line["fairlead"] for line in inputs["mooring"]["lines"]}
-    moments = float(hull["weight_t"]) * float(hull["kg_m"])
     weight = float(hull["weight_t"])
+    moments = weight * float(hull["kg_m"])  # vertical moment about the keel
+    long_moments = weight * float(hull.get("lcg_m") or 0.0)  # longitudinal, about the centre
     pull_t = 0.0
     for row in mooring["intact"]["lines"]:
         vertical = math.sqrt(max(row["fairlead_tension_N"] ** 2 - row["horizontal_tension_N"] ** 2, 0.0))
         t = _tonnes(vertical)
         pull_t += t
-        moments += t * (draft + float(fairleads[row["line"]][2]))
+        x, _, z = (float(v) for v in fairleads[row["line"]])
+        moments += t * (draft + z)
+        long_moments += t * x
     riser_t = _tonnes(float(riser["top_tension_n"]))
     moments += riser_t * (draft + float(riser["tensioner_elevation_m"]))
+    long_moments += riser_t * float(riser["tensioner_x_m"])
     total = weight + pull_t + riser_t
     hull["weight_t"] = total
     hull["kg_m"] = moments / total
+    hull["lcg_m"] = long_moments / total
     return hull, {"weight_t": weight, "mooring_vertical_t": pull_t, "riser_tension_t": riser_t,
-                  "total_t": total, "kg_with_loads_m": moments / total}
+                  "total_t": total, "kg_with_loads_m": moments / total,
+                  "lcg_with_loads_m": long_moments / total}
 
 
 def _heave_inputs(inputs: Mapping, semi: SemiInput, mass_t: float) -> HeaveInput:
@@ -201,7 +208,7 @@ def _heave_inputs(inputs: Mapping, semi: SemiInput, mass_t: float) -> HeaveInput
                                    "coefficient_source", "damping_kn_s_m", "heading_deg")
              if heave.get(k) is not None}
     return HeaveInput(members=members_from_semi(semi), mass_t=mass_t,
-                      water_depth_m=float(inputs["water_depth_m"]), **extra)
+                      water_depth_m=float(inputs["water_depth_m"]), rho_t_m3=semi.rho_t_m3, **extra)
 
 
 def _riser_inputs(inputs: Mapping, steady_offset_m: float, heave_amplitude_m: float) -> dict:
@@ -278,61 +285,76 @@ def _run(inputs: Mapping, mooring_cache: Optional[dict] = None) -> dict:
     if inputs["hull"].get("compartments"):
         stab_checks.append(("flooded equilibrium heel, worst compartment", "max", "deg",
                             crit["flooded_heel_max_deg"]))
-    semi = stab = loads = None
+    semi = stab = loads = bal = None
     reason = "needs the mooring vertical pull; " + engines["mooring"]["refused"] if mooring is None else None
     if mooring is not None:
         try:
             hull, loads = _stability_inputs(inputs, mooring)
             semi = SemiInput.from_dict(hull)
-            stab = semisub_stability(semi)
         except ValueError as exc:
             reason = f"stability refused: {exc}"
-    if stab is None:
+    if semi is None:
         engines["stability"] = {"refused": reason}
         rows += [_not_evaluated(c, "stability", k, u, reason, None if lim is None else float(lim))
                  for c, k, u, lim in stab_checks]
     else:
-        b = stab.ballast
+        # Weight and draft agreement from the hull geometry alone (the same displacement and
+        # ballast balance the stability engine uses), so it stands if the float is refused.
+        disp = semi.rho_t_m3 * box_volume_below(semi, semi.draft_m)
+        bal = ballast_balance(semi, disp)
         engines["stability"] = {
-            "loads": loads, "displacement_t": stab.displacement_t, "gm_trans_m": stab.gm_trans_m,
-            "kg_m": stab.kg_m, "free_surface_correction_m": stab.free_surface_correction_m,
-            "ballast_required_t": b.required_t,
-            "ballast_usable_with_one_unavailable_t": b.usable_with_one_unavailable_t,
-            "worst_unavailable_tank": b.worst_unavailable_tank, "notes": list(stab.notes),
+            "loads": loads, "displacement_t": disp, "ballast_required_t": bal.required_t,
+            "ballast_usable_with_one_unavailable_t": bal.usable_with_one_unavailable_t,
+            "worst_unavailable_tank": bal.worst_unavailable_tank,
         }
-        rows.append(_row("GM, intact", "stability", stab.gm_trans_m, float(crit["gm_min_m"]), "min", "m"))
+        try:
+            stab = semisub_stability(semi)
+        except ValueError as exc:
+            reason = f"stability refused: {exc}"
+            engines["stability"]["refused"] = reason
+        if stab is None:
+            rows.append(_not_evaluated("GM, intact", "stability", "min", "m", reason, float(crit["gm_min_m"])))
+        else:
+            engines["stability"].update(gm_trans_m=stab.gm_trans_m, kg_m=stab.kg_m,
+                                        free_surface_correction_m=stab.free_surface_correction_m,
+                                        notes=list(stab.notes))
+            rows.append(_row("GM, intact", "stability", stab.gm_trans_m, float(crit["gm_min_m"]), "min", "m"))
         rows.append(_row("weight plus vertical loads within the displacement at the draft",
-                         "stability", loads["total_t"], stab.displacement_t, "max", "t"))
-        if b.required_t < 0:
+                         "stability", loads["total_t"], disp, "max", "t"))
+        if bal.required_t < 0:
             rows.append(_not_evaluated(
                 "ballast needed within the tanks, largest tank unavailable", "stability", "max", "t",
                 "the weight plus vertical loads exceed the displacement at the draft; no ballast "
-                "can reach it", b.usable_with_one_unavailable_t))
+                "can reach it", bal.usable_with_one_unavailable_t))
         else:
             rows.append(_row("ballast needed within the tanks, largest tank unavailable", "stability",
-                             b.required_t, b.usable_with_one_unavailable_t, "max", "t"))
+                             bal.required_t, bal.usable_with_one_unavailable_t, "max", "t"))
         if inputs["hull"].get("compartments"):
-            heels = [f.equilibrium_heel_deg for f in stab.flooded]
             check = "flooded equilibrium heel, worst compartment"
             limit = float(crit["flooded_heel_max_deg"])
-            if any(h is None for h in heels):
-                missing = [f.compartment for f in stab.flooded if f.equilibrium_heel_deg is None]
-                rows.append(_not_evaluated(check, "stability", "max", "deg",
-                                           f"no flooded equilibrium found for {', '.join(missing)}", limit))
+            if stab is None:
+                rows.append(_not_evaluated(check, "stability", "max", "deg", reason, limit))
             else:
-                rows.append(_row(check, "stability", max(abs(h) for h in heels), limit, "max", "deg"))
-            engines["stability"]["flooded_heel_deg"] = {f.compartment: f.equilibrium_heel_deg
-                                                        for f in stab.flooded}
+                heels = [f.equilibrium_heel_deg for f in stab.flooded]
+                if any(h is None for h in heels):
+                    missing = [f.compartment for f in stab.flooded if f.equilibrium_heel_deg is None]
+                    rows.append(_not_evaluated(check, "stability", "max", "deg",
+                                               f"no flooded equilibrium found for {', '.join(missing)}",
+                                               limit))
+                else:
+                    rows.append(_row(check, "stability", max(abs(h) for h in heels), limit, "max", "deg"))
+                engines["stability"]["flooded_heel_deg"] = {f.compartment: f.equilibrium_heel_deg
+                                                            for f in stab.flooded}
 
     # 3. heave
     heave_amplitude = None
-    if stab is None:
-        reason = "needs the stability result; " + engines["stability"]["refused"]
-    elif stab.ballast.required_t < 0:
+    if bal is None:
+        reason = "needs the hull; " + engines["stability"]["refused"]
+    elif bal.required_t < 0:
         reason = "the weight and draft do not agree (ballast would be negative)"
     else:
         try:
-            mass = loads["weight_t"] + stab.ballast.required_t
+            mass = loads["weight_t"] + bal.required_t
             sea = inputs["sea_state"]
             heave = heave_screen(_heave_inputs(inputs, semi, mass), (float(sea["period_s"]),))
             height, capped = design_wave(float(sea["hs_m"]), float(inputs["water_depth_m"]))
@@ -410,10 +432,11 @@ def _varied(inputs: Mapping, name: str, factor: float) -> dict:
         old = float(data["hull"]["draft_m"])
         new = old * factor
         data["hull"]["draft_m"] = new
-        # The fairleads are fixed on the hull: they sink with the draft.
+        # The fairleads and the tensioner are fixed on the hull: they sink with the draft.
         for line in data["mooring"]["lines"]:
             line["fairlead"] = [line["fairlead"][0], line["fairlead"][1],
                                 float(line["fairlead"][2]) - (new - old)]
+        data["riser"]["tensioner_elevation_m"] = float(data["riser"]["tensioner_elevation_m"]) - (new - old)
     elif name == "riser_stroke":
         for key in ("up_travel_available_m", "down_travel_available_m"):
             data["riser"][key] = float(data["riser"][key]) * factor

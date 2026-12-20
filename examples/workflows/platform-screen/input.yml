@@ -59,6 +59,7 @@ platform_screen:
   riser:                      # heave_response.riser_travel inputs (SI)
     wellhead_height_m: 5.0          # above the seabed
     tensioner_elevation_m: 20.0     # above the still waterline
+    tensioner_x_m: 0.0              # longitudinal position, from the centre of the column pattern
     top_tension_n: 4.0e+6
     weight_in_water_n_m: 1500.0
     axial_stiffness_n: 2.0e+10

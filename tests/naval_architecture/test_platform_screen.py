@@ -42,7 +42,11 @@ def four_lines() -> dict:
 
 @pytest.fixture(scope="module")
 def inputs():
-    return example_inputs()
+    """The example, off the centre and in denser water, so LCG and density are carried."""
+    data = example_inputs()
+    data["hull"].update(lcg_m=1.5, rho_t_m3=1.026)
+    data["riser"]["tensioner_x_m"] = 3.0
+    return data
 
 
 @pytest.fixture(scope="module")
@@ -66,16 +70,21 @@ def test_every_number_matches_the_engine_called_alone(inputs, result):
     hull = copy.deepcopy(inputs["hull"])
     draft = hull["draft_m"]
     weight, moment = hull["weight_t"], hull["weight_t"] * hull["kg_m"]
-    fairlead_z = {line["name"]: line["fairlead"][2] for line in inputs["mooring"]["lines"]}
+    long_moment = hull["weight_t"] * hull["lcg_m"]
+    fairlead = {line["name"]: line["fairlead"] for line in inputs["mooring"]["lines"]}
     pull = 0.0
     for line in mooring["intact"]["lines"]:
         t = math.sqrt(line["fairlead_tension_N"] ** 2 - line["horizontal_tension_N"] ** 2) / (G * 1000)
         pull += t
-        moment += t * (draft + fairlead_z[line["line"]])
+        moment += t * (draft + fairlead[line["line"]][2])
+        long_moment += t * fairlead[line["line"]][0]
     riser_t = inputs["riser"]["top_tension_n"] / (G * 1000)
     moment += riser_t * (draft + inputs["riser"]["tensioner_elevation_m"])
+    long_moment += riser_t * inputs["riser"]["tensioner_x_m"]
     total = weight + pull + riser_t
-    hull.update(weight_t=total, kg_m=moment / total)
+    hull.update(weight_t=total, kg_m=moment / total, lcg_m=long_moment / total)
+    assert result["engines"]["stability"]["loads"]["lcg_with_loads_m"] == pytest.approx(
+        long_moment / total, rel=1e-12)
     semi = SemiInput.from_dict(hull)
     stab = semisub_stability(semi)
     assert row(result, "GM, intact")["value"] == pytest.approx(stab.gm_trans_m, rel=1e-12)
@@ -92,6 +101,7 @@ def test_every_number_matches_the_engine_called_alone(inputs, result):
     mass = weight + stab.ballast.required_t
     heave = heave_screen(HeaveInput(members=members_from_semi(semi), mass_t=mass,
                                     water_depth_m=inputs["water_depth_m"],
+                                    rho_t_m3=inputs["hull"]["rho_t_m3"],
                                     added_mass_t=inputs["heave"]["added_mass_t"],
                                     damping_kn_s_m=inputs["heave"]["damping_kn_s_m"]),
                          (inputs["sea_state"]["period_s"],))
@@ -229,3 +239,15 @@ def test_the_mooring_takes_the_water_depth_from_the_top_level():
     data["mooring"]["water_depth"] = 500.0
     with pytest.raises(ValueError, match="mooring: unknown input water_depth"):
         platform_screen(data)
+
+
+def test_the_draft_sensitivity_moves_the_fairleads_and_the_tensioner_with_the_hull():
+    from digitalmodel.naval_architecture.platform_screen import _varied
+
+    data = example_inputs()
+    deeper = _varied(data, "draft_m", 1.05)  # 20 m -> 21 m
+    assert deeper["hull"]["draft_m"] == pytest.approx(21.0)
+    assert deeper["riser"]["tensioner_elevation_m"] == pytest.approx(19.0)
+    assert all(line["fairlead"][2] == pytest.approx(-16.0) for line in deeper["mooring"]["lines"])
+    # The keel-relative heights stay fixed on the platform.
+    assert deeper["hull"]["draft_m"] + deeper["riser"]["tensioner_elevation_m"] == pytest.approx(40.0)
