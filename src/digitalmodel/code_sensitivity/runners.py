@@ -122,7 +122,7 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
         stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
                                             curve.thickness_ref, curve.thickness_exponent)[0])
         cycles = float(curve.cycles(stress))
-        verdict = None if inputs["design_cycles"] is None else cycles >= inputs["design_cycles"]
+        verdict = None if inputs["design_cycles"] is None else within_limit(inputs["design_cycles"], cycles)
         steps = {
             "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
             "corrected stress range": Step(stress, RESULT, "MPa"),
