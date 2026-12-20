@@ -404,7 +404,9 @@ class NaturalPeriodAnalyzer:
             num_points: Number of frequency points
             
         Returns:
-            Tuple of (frequencies, response_amplitudes)
+            Tuple of (frequencies in Hz, response_amplitudes). Each amplitude
+            is |[K - omega^2 M]^-1_jj| for a unit force in DOF j, in m/N
+            (rad/(N m) for rotations); ``inf`` where K - omega^2 M is singular.
         """
         if self.stiffness_matrix is None or self.mass_matrix is None:
             raise ValueError("Stiffness and mass matrices must be set")
@@ -435,9 +437,11 @@ class NaturalPeriodAnalyzer:
                     response[dof][i] = abs(inv_dynamic[j, j])
                     
             except np.linalg.LinAlgError:
-                # Singular matrix at resonance
+                # Singular K - omega^2 M: undamped resonance, the receptance
+                # is unbounded. The previous 1e6 was an invented finite
+                # amplitude (#4966).
                 for dof in dof_names:
-                    response[dof][i] = 1e6  # Large value to indicate resonance
+                    response[dof][i] = np.inf
                     
         return frequencies, response
 

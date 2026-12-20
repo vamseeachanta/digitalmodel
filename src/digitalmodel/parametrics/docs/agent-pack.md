@@ -44,7 +44,7 @@ The diffraction pilot copies the source mesh and replaces only the environment w
 | Padeye input | APDL `.inp`; mm/N/MPa | Per-case file; `prepared`, path in notes | [src/digitalmodel/parametrics/pilots.py:L54-L68] [src/digitalmodel/ansys/padeye.py:L86-L94] |
 | Diffraction input | YAML plus mesh; depth m | Per-case `spec.yml`; `prepared` only when converter issues are empty | [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `min_clearance_m` in watch-circle results | m | Cable bend-radius margin rounded to 3 places; this field is not seabed clearance in this pilot | [src/digitalmodel/parametrics/pilots.py:L164-L177] |
-| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; `None` for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
+| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; infinite for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
 | Atlas | In-memory object | Completed response grid, axes, identity and study provenance; validation error is set to zero without a holdout calculation | [src/digitalmodel/parametrics/atlas_bridge.py:L39-L80] |
 
 ## 3. Method and governing standards
@@ -57,7 +57,7 @@ The diffraction pilot copies the source mesh and replaces only the environment w
 | Watch-circle response | `orcaflex_fowt_watch_circle_sweep.runner` delegates to `FOWTMooringWorkflow.router`; only the utilisation quotient and rounding are local | Not an independent hand-check reference. [src/digitalmodel/parametrics/pilots.py:L157-L180] [src/digitalmodel/orcaflex/fowt_mooring_workflow.py:L28-L42] |
 | Atlas adaptation | Filter completed cases, sort each parameter grid, require finite numeric axis and response columns and that completed rows cover every declared Cartesian node exactly once, then construct `Atlas` [src/digitalmodel/parametrics/atlas_bridge.py:L88-L99] (main 205ab782a) | At the pin, count equality was not unique Cartesian membership (see #2118); on main the check compares the row set with the Cartesian product and rejects duplicates and missing nodes. [src/digitalmodel/parametrics/atlas_bridge.py:L39-L80] |
 
-The delegated cable calculation emits a reference to DNV-RP-0360, *Subsea power cables in shallow water*, revision 2016, clause title “Dynamic cable minimum bend radius (MBR)”; clause text not checked against the licensed copy. [src/digitalmodel/orcaflex/mooring_design_fowt.py:L61-L69] [src/digitalmodel/orcaflex/mooring_design_fowt.py:L277-L285]
+The delegated cable calculation emits a reference to DNV-ST-0359, *Subsea power cables for wind power plants*, edition 2025-12, section “Scope (public product page)”; dynamic applicability, MBR clauses and design factors are not established by that page. [src/digitalmodel/orcaflex/mooring_design_fowt.py:L61-L69] [src/digitalmodel/orcaflex/mooring_design_fowt.py:L277-L285]
 Its `Citation` carries `source_sibling="generic"` and is validated before return when a wiki is configured; a missing page raises `CitationResolutionError`. [src/digitalmodel/orcaflex/mooring_design_fowt.py:L277-L304]
 No standards-derived coefficient is introduced by the harness: its local arithmetic comprises factorial counts, a response quotient and rounding, while numerical physics is delegated. [src/digitalmodel/parametrics/sweep.py:L24-L43] [src/digitalmodel/parametrics/atlas_bridge.py:L50-L80] [src/digitalmodel/parametrics/pilots.py:L164-L177]
 
@@ -67,7 +67,7 @@ Validated physical examples: 0; all 12 executable examples below are regression 
 
 Offline command: `PYTHONPATH=src uv run --no-sources python -m pytest tests/parametrics/ -q -rA -p no:cacheprovider --basetemp=<scratch>`, at the code pin on the uncommitted tree; BASE: 12 run, 4 PASS, 8 FAIL, 0 SKIP, 0 NOT_RUN. Results after documentation changes are recorded in section 10.
 
-The FOWT runner records `CitationResolutionError` for `DNV-RP-0360`, reason `page_missing`; the bridge then reports `ValueError: response 'max_utilisation' not in result columns` because no completed response survives filtering. This is the configured missing-page path, not a solver requirement. [src/digitalmodel/orcaflex/mooring_design_fowt.py:L277-L304] [src/digitalmodel/parametrics/sweep.py:L33-L43] [src/digitalmodel/parametrics/atlas_bridge.py:L39-L48]
+The FOWT runner records `CitationResolutionError` for `DNV-ST-0359`, reason `page_missing`; the bridge then reports `ValueError: response 'max_utilisation' not in result columns` because no completed response survives filtering. This is the configured missing-page path, not a solver requirement. [src/digitalmodel/orcaflex/mooring_design_fowt.py:L277-L304] [src/digitalmodel/parametrics/sweep.py:L33-L43] [src/digitalmodel/parametrics/atlas_bridge.py:L39-L48]
 
 | Case / test node ID | Input and oracle; tolerance basis | Kind | Offline result BASE / AFTER |
 |---|---|---|---|
@@ -431,12 +431,8 @@ The inventory below retains all 440 row identities in map order, including helpe
 | 194 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._real_convert` | [docs/registry/implementation-map.yaml:L6915-L6927] |
 | 195 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._mock_convert` | [docs/registry/implementation-map.yaml:L6928-L6937] |
 | 196 | `src/digitalmodel/solvers/orcaflex/examples_integration/converter.py` | `YamlConverter.convert_batch` | [docs/registry/implementation-map.yaml:L6938-L6947] |
-| 197 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._infer_components` | [docs/registry/implementation-map.yaml:L6948-L6957] |
-| 198 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._extract_common_configs` | [docs/registry/implementation-map.yaml:L6958-L6967] |
 | 199 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator._extract_patterns` | [docs/registry/implementation-map.yaml:L6968-L6977] |
 | 200 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator.build_searchable_index` | [docs/registry/implementation-map.yaml:L6978-L6987] |
-| 201 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter._initialize_api` | [docs/registry/implementation-map.yaml:L6988-L6997] |
-| 202 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter.convert_file` | [docs/registry/implementation-map.yaml:L6998-L7007] |
 | 203 | `src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py` | `detect_format` | [docs/registry/implementation-map.yaml:L7008-L7017] |
 | 204 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter.convert` | [docs/registry/implementation-map.yaml:L7018-L7031] |
 | 205 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter._merge_master` | [docs/registry/implementation-map.yaml:L7032-L7041] |

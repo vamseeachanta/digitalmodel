@@ -46,17 +46,14 @@ def test_item16_added_mass_and_mass_conservation(coat):
     assert masses["m_eff"] == pytest.approx(sum(masses[k] for k in ("m_steel", "m_coating", "m_content", "m_added")))
 
 
-def test_item16_exposed_diameter_in_case_and_onset():
+def test_item16_exposed_diameter_in_case():
     mass, inertia = _mass_and_inertia()
     frequency = math.pi / 2 * math.sqrt(207e9 * inertia / mass) / 20**2
-    # V_R = U/(f*D_exposed); onset solves V_R=3 at e/D=1.
-    onset = math.sqrt(3 * (math.pi / 2) * math.sqrt(207e9 * inertia / mass) * 0.22 / 0.3)
     case = _case()
     assert case["od_m"] == 0.2
     assert case["od_exposed_m"] == pytest.approx(0.22)
     assert case["f_n_hz"] == round(frequency, 4)
     assert case["v_r"] == round(0.3 / (frequency * 0.22), 3)
-    assert demo.calc_max_allowable_span(0.2, 0.01, 0.3, coating_thickness_m=0.01) == pytest.approx(onset)
 
 
 @pytest.mark.parametrize("supports", [("fixed",), ("pinned",), ("pinned", "fixed")])
@@ -133,7 +130,7 @@ def test_frequency_rejects_invalid_inputs(argument, value):
 
 
 @pytest.mark.parametrize("argument,value", [
-    (argument, value) for argument in ("v_current", "e_over_d", "l_hi") for value in BAD
+    (argument, value) for argument in ("v_current", "e_over_d") for value in BAD
     if not (value == 0 and argument in ("v_current", "e_over_d"))
     and not (value == float("inf") and argument == "e_over_d")
 ])
@@ -148,81 +145,22 @@ def test_onset_boundaries_and_no_current_still_validate_geometry():
     assert demo.calc_max_allowable_span_status(0.2, 0.01, 0)["status"] == demo.MAX_SPAN_STATUS_NO_CURRENT
     for gap in (0, float("inf")):
         assert demo.calc_max_allowable_span_status(0.2, 0.01, 0.3, e_over_d=gap)["status"] == "ok"
-    assert demo.calc_max_allowable_span_status(0.2, 0.01, 0.3, l_hi=1)["status"] == demo.MAX_SPAN_STATUS_NO_ONSET
-    assert demo.calc_max_allowable_span_status(0.2, 0.01, 1e6)["status"] == "cf_onset_below_range"
+    with pytest.raises(ValueError, match="no allowable span"):
+        demo.calc_max_allowable_span_status(0.2, 0.01, 1e6)
     with pytest.raises(ValueError, match="od_m"):
         demo.calc_max_allowable_span_status(0, 0.01, 0)
 
 
-def _below_range_inputs():
-    return dict(od_m=0.0213, wt_m=0.0028, coating_thickness_m=0,
-                v_current=3.0, e_over_d=1.0)
-
-
-def test_below_range_numeric_wrapper_and_case_disposition():
-    args = _below_range_inputs()
-    mass, inertia = _mass_and_inertia(0.0213, 0.0028, 0)
-    # Sine mode at L=1 m: f=(pi/2)*sqrt(EI/m)/L^2; V_R=U/(f*D).
-    frequency = math.pi / 2 * math.sqrt(207e9 * inertia / mass)
-    reduced_velocity = 3 / (frequency * 0.0213)
-    assert reduced_velocity == pytest.approx(3.13, abs=0.005)
-    assert reduced_velocity > 3
-    assert math.sqrt(3 / reduced_velocity) < 1  # Physical onset lies below the search.
-    assert demo.calc_natural_frequency(0.0213, 0.0028, 1,
-                                      coating_thickness_m=0) == pytest.approx(frequency)
-    disposition = demo.calc_max_allowable_span_status(**args)
-    assert disposition["status"] == "cf_onset_below_range"
-    assert disposition["span_m"] == 0.0
-    assert demo.calc_max_allowable_span(**args) == 0.0
-    row = _case(span_m=1, **args)
-    assert row["max_allowable_span_m"] == 0.0
-    assert row["max_allowable_span_status"] == "cf_onset_below_range"
-    assert row["v_r"] == round(reduced_velocity, 3)
-    zero = _case(span_m=1, **(args | {"v_current": 0}))
-    assert zero["max_allowable_span_m"] is None
-    assert zero["max_allowable_span_status"] == "no_current"
-
-
 @pytest.mark.parametrize("row_index", [0, 1], ids=["pipeline", "jumper"])
-def test_chart3_marks_below_range_separately_from_no_current(monkeypatch, row_index):
+def test_chart3_marks_no_current_apart_from_a_limit(monkeypatch, row_index):
     _, pipes = demo.load_pipe_catalog()
     _, jumper = demo.load_jumper_catalog()
-    pipe = demo.get_pipe_by_size(pipes, "8in")
-    pipe["od_m"] = jumper["od_m"] = 0.0213
-    pipe["wall_thicknesses"] = [{"wt_m": 0.0028}]
-    jumper["wt_m"] = 0.0028
-    pipe["anti_corrosion_coating"]["thickness_m"] = 0
-    jumper["anti_corrosion_coating"]["thickness_m"] = 0
     monkeypatch.setattr(demo, "PIPELINE_SIZES", ["8in"])
-    monkeypatch.setattr(demo, "CURRENT_VELOCITIES_MS", [0, 3])
+    monkeypatch.setattr(demo, "CURRENT_VELOCITIES_MS", [0, 1])
     trace = demo.build_chart_3_max_span_heatmap(pipes, jumper).data[0]
     assert math.isnan(trace.z[row_index][0])
     assert trace.text[row_index][0] == "n/a"
-    assert trace.z[row_index][1] == 0.0
-    assert trace.text[row_index][1] == "<1 m (CF onset below range)"
-
-
-def test_lookup_marks_below_range_after_store_round_trip(tmp_path, capsys):
-    import results_store as rs
-    config = load_sweep_config(Path(demo.__file__).parent / "inputs/demo_01_freespan.yml")
-    rows = [_case(span_m=1, **(_below_range_inputs() | {"v_current": current}))
-            | {"case_id": f"EDGE-{index}", "schedule": "test"}
-            for index, current in enumerate((0, 3))]
-    frame = pd.DataFrame(rows)
-    frame["content_density_kg_m3"] = 800.0
-    frame["wt_selection"] = "thinnest"
-    run_dir = rs.write_run("edge", config, frame, demo.build_summary_stats(frame), tmp_path)
-    # The numeric marker survives CSV and the existing SQLite schema.
-    stored = pd.read_csv(run_dir / "cases.csv")
-    assert stored.loc[1, "max_allowable_span_m"] == 0.0
-    assert demo.lookup_main(["--base-dir", str(tmp_path), "--run-id", "edge",
-                             "--current", "3"]) == 0
-    output = capsys.readouterr().out
-    assert "EDGE-1" in output
-    assert "<1 m (CF onset below range)" in output
-    assert demo.lookup_main(["--base-dir", str(tmp_path), "--run-id", "edge",
-                             "--current", "0"]) == 0
-    assert "CF onset below range" not in capsys.readouterr().out
+    assert trace.text[row_index][1] == ["7.96 m", "8.73 m"][row_index]
 
 
 @pytest.mark.parametrize("argument", ["pipe_type", "nominal_size"])
@@ -246,7 +184,7 @@ def test_case_rejects_infinite_current():
 
 def test_case_zero_current_midwater_and_custom_coefficient(tmp_path, monkeypatch):
     row = _case(v_current=0, e_over_d=float("inf"), c_n=1)
-    assert row["v_r"] == row["a_over_d"] == 0
+    assert row["v_r"] == 0
     assert row["status"] == "PASS"
     assert row["max_allowable_span_m"] is None
     assert row["boundary_condition"] == "custom" and row["c_n"] == 1
@@ -276,11 +214,15 @@ def test_legacy_and_empty_caches_require_recompute(tmp_path):
             demo.load_cached_results(path)
 
 
-def test_cache_without_max_span_disposition_requires_recompute(tmp_path):
-    # Earlier caches have resolved support but lose the below-range disposition.
-    row = _case(**_below_range_inputs())
-    row.pop("max_allowable_span_status", None)
-    path = tmp_path / "missing_disposition.json"
+@pytest.mark.parametrize("change", [{"max_allowable_span_criterion": None}, {"status": "INLINE_ONLY"}])
+def test_cache_from_before_the_f105_screens_requires_recompute(tmp_path, change):
+    row = _case()
+    for key, value in change.items():
+        if value is None:
+            row.pop(key)
+        else:
+            row[key] = value
+    path = tmp_path / "before.json"
     path.write_text(json.dumps({"cases": [row]}))
     with pytest.raises(ValueError, match="results_path.*recompute"):
         demo.load_cached_results(path)
@@ -302,36 +244,38 @@ def test_chart5_rejects_invalid_jumper(value):
         demo.build_chart_5_jumper_vs_pipeline(pipes, value)
 
 
-def test_chart2_and_chart5_use_exposed_diameter():
+def test_chart2_and_chart5_show_the_screens():
     _, pipes = demo.load_pipe_catalog()
     _, jumper = demo.load_jumper_catalog()
     chart2 = demo.build_chart_2_viv_onset_map(pipes)
-    # An independent reconstruction checks every categorical cell and tooltip V_R.
+
+    def margins(od, wt, coat, span, current):
+        """Sec. 2.3.3 and 2.3.4 margins; positive fulfils the screen (e/D = 1)."""
+        mass, inertia = _mass_and_inertia(od, wt, coat)
+        diameter = od + 2 * coat
+        freq = math.pi / 2 * math.sqrt(207e9 * inertia / mass) / span**2
+        in_line = freq / 1.4 - current * 1.1 / diameter * (1 - span / diameter / 250)
+        return freq, in_line, freq / 1.4 - current * 1.2 / (3 * diameter)
+
     for trace, size in zip(chart2.data, demo.PIPELINE_SIZES):
         pipe = next(p for p in pipes if p["nominal_size"] == size)
-        od = pipe["od_m"]
         wt = min(p["wt_m"] for p in pipe["wall_thicknesses"])
         coat = pipe["anti_corrosion_coating"]["thickness_m"]
-        mass, inertia = _mass_and_inertia(od, wt, coat)
         for j, span in enumerate(trace.x):
-            freq = math.pi / 2 * math.sqrt(207e9 * inertia / mass) / span**2
             for i, current in enumerate(trace.y):
-                vr = current / (freq * (od + 2 * coat))
-                code = 0 if vr < 1 else 1 if vr < 3 else 3 if 4 <= vr <= 8 else 2
-                assert trace.z[i][j] == code
-                assert f"V_R={vr:.1f}" in trace.text[i][j]
+                freq, in_line, cross_flow = margins(pipe["od_m"], wt, coat, span, current)
+                status = "FAIL_CF" if cross_flow < 0 else "FAIL_IL" if in_line < 0 else "PASS"
+                assert trace.z[i][j] == demo.STATUS_NUMERIC[status]
+                assert f"V_R={current / (freq * (pipe['od_m'] + 2 * coat)):.1f}" in trace.text[i][j]
     chart5 = demo.build_chart_5_jumper_vs_pipeline(pipes, jumper)
     pipe = next(p for p in pipes if p["nominal_size"] == "8in")
     bodies = [(pipe["od_m"], min(p["wt_m"] for p in pipe["wall_thicknesses"]),
                pipe["anti_corrosion_coating"]["thickness_m"]),
               (jumper["od_m"], jumper["wt_m"], jumper["anti_corrosion_coating"]["thickness_m"])]
-    for trace, (od, wt, coat) in zip(chart5.data, bodies):
-        mass, inertia = _mass_and_inertia(od, wt, coat)
-        for span, actual in zip(trace.x, trace.y):
-            # Solve U=V_R,onset*f*D_exposed; the chart is capped at 3 m/s.
-            expected = min(3, 3 * math.pi / 2 * math.sqrt(207e9 * inertia / mass)
-                           * (od + 2 * coat) / span**2)
-            assert actual == pytest.approx(expected, abs=1e-12)
+    for trace, body in zip(chart5.data, bodies):
+        for span, current in zip(trace.x, trace.y):
+            _, in_line, cross_flow = margins(*body, span, current)
+            assert min(in_line, cross_flow) == pytest.approx(0, abs=1e-9)
 
 
 @pytest.mark.parametrize("argument,value", [("span_m", 1e-300), ("span_m", 1e300), ("c_n", 1e308)])
@@ -363,8 +307,8 @@ def test_pass_fail_matrix_names_the_support_it_shows():
                 "v_current_ms": 0.4, "v_r": 1.0, "boundary_condition": support, "status": status}
 
     figure = demo.build_chart_4_pass_fail_matrix(
-        pd.DataFrame([case("pinned", "INLINE_ONLY"), case("fixed", "PASS")]))
-    assert figure.data[0].z[0][0] == demo.STATUS_NUMERIC["INLINE_ONLY"]
+        pd.DataFrame([case("pinned", "FAIL_IL"), case("fixed", "PASS")]))
+    assert figure.data[0].z[0][0] == demo.STATUS_NUMERIC["FAIL_IL"]
     assert "pinned support only" in figure.layout.title.text
     single = demo.build_chart_4_pass_fail_matrix(pd.DataFrame([case("pinned", "PASS")]))
     assert "support only" not in single.layout.title.text

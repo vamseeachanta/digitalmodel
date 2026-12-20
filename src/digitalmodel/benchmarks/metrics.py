@@ -382,7 +382,19 @@ def build_benchmark_summary(
 
     non_skip = [s for s in (td_status, fd_status, seed_status)
                 if s != BenchmarkPassFail.SKIP]
+    # A check the category requires but which has no result is not evaluated:
+    # the headline is then SKIP (unless another check fails or warns), never
+    # PASS (#5438). A statics-only model still passes on its statics check.
+    required_missing = (
+        category in (ModelCategory.TIME_DOMAIN, ModelCategory.BOTH)
+        and seed_equiv_result is None
+    ) or (
+        category in (ModelCategory.FREQUENCY_DOMAIN, ModelCategory.BOTH)
+        and freq_metrics is None
+    )
     overall = _worst_status(*non_skip) if non_skip else BenchmarkPassFail.PASS
+    if required_missing and overall == BenchmarkPassFail.PASS:
+        overall = BenchmarkPassFail.SKIP
 
     return BenchmarkSummary(
         model_name=model_name,

@@ -247,7 +247,8 @@ the maximum-angle check. Utilisation is that displacement over
 added). The drop is rig geometry with no default and no column in the public
 rig table: without it the moonpool limit is inactive (NaN) even when the
 moonpool size is known. Before this change the check used the vessel offset
-itself and governed 13,123 of the 15,240 fleet cases with moonpool data
+itself and governed 13,123 of the 15,240 fleet cases with moonpool data in
+revision 1 of the fleet study. Revision 2 reports those cases as not evaluated
 (`docs/domains/riser/fleet-brute-force-2026-12.md`).
 
 **C2 (#1345, #1281b) — wellhead/conductor moment + flex-joint hardware rating.**

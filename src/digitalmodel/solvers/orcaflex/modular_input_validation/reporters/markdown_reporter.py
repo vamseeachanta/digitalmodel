@@ -62,6 +62,8 @@ class MarkdownReporter:
         passed = sum(1 for r in results if r.overall_status == ValidationStatus.PASS)
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
+        # #5438: unknown, skipped and incomplete results are counted, never dropped.
+        unevaluated = total - passed - warned - failed
 
         total_issues = sum(len(r.issues) for r in results)
         total_critical = sum(
@@ -79,6 +81,7 @@ class MarkdownReporter:
 | ✅ Passed | {passed} |
 | ⚠️ Warnings | {warned} |
 | ❌ Failed | {failed} |
+| Not evaluated | {unevaluated} |
 | Total Issues | {total_issues} |
 | Critical Issues | {total_critical} |
 | Warnings | {total_warnings} |

@@ -39,6 +39,8 @@ from digitalmodel.structural.fatigue.worked_examples import (
     mooring_chain,
 )
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 
 # -----------------------------------------------------------------------
 # 1. S-N Curve Reference Values (DNV-RP-C203 Table 2-1, in air)
@@ -345,8 +347,7 @@ class TestSpectralFatigue:
             fatigue_limit=0.0, cutoff_cycles=np.inf,
         )
         omega = 2 * np.pi * freq
-        trapezoid = getattr(np, "trapezoid", None) or np.trapz
-        m0, m1, m2, m4 = (float(trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
+        m0, m1, m2, m4 = (float(_trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
         alpha1, alpha2 = m1 / np.sqrt(m0 * m2), m2 / np.sqrt(m0 * m4)
         w = ((alpha1 - alpha2) / (1 - alpha2)) * (
             1.112 * (1 - alpha1) * np.exp(2.11 * alpha2)

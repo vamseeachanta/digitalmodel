@@ -10,22 +10,22 @@
  },
  "code": {
   "repo": "https://github.com/vamseeachanta/digitalmodel",
-  "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+  "commit": "b2704cad826de0548830d83239d5c409014f8172",
   "paths": [
    "src/digitalmodel/cathodic_protection",
    "tests/fixtures/cathodic_protection/workflow_inputs"
   ],
   "python": "3.11; Python 3.13 and later cannot build some pinned packages (numpy<2, lxml 4.9.3, h5py 3.10.0)",
-  "install": "Needs git and uv. git clone --filter=blob:none https://github.com/vamseeachanta/digitalmodel && cd digitalmodel && git checkout 09089a121a16069c4b657d1a320a630a23ab1dd5 && uv venv --python 3.11 && uv pip install --no-sources -e .; then run every Python step with the environment's interpreter (.venv/bin/python, or .venv\\Scripts\\python on Windows)"
+  "install": "Needs git and uv. git clone --filter=blob:none https://github.com/vamseeachanta/digitalmodel && cd digitalmodel && git checkout b2704cad826de0548830d83239d5c409014f8172 && uv venv --python 3.11 && uv pip install --no-sources -e .; then run every Python step with the environment's interpreter (.venv/bin/python, or .venv\\Scripts\\python on Windows)"
  },
  "inputs": [
   {
    "id": "structure_files",
    "description": "The six structure input files: pipeline, multi_component_riser, published_jacket_84m, reference_jacket_60m_members, monopile, manifold",
    "source": "digitalmodel repository",
-   "url": "https://github.com/vamseeachanta/digitalmodel/tree/09089a121a16069c4b657d1a320a630a23ab1dd5/tests/fixtures/cathodic_protection/workflow_inputs",
+   "url": "https://github.com/vamseeachanta/digitalmodel/tree/b2704cad826de0548830d83239d5c409014f8172/tests/fixtures/cathodic_protection/workflow_inputs",
    "licence": "MIT",
-   "version_or_date": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "version_or_date": "b2704cad826de0548830d83239d5c409014f8172",
    "updates": "never",
    "supplied_by": "repository",
    "required": true
@@ -34,9 +34,9 @@
    "id": "edition_tables",
    "description": "Design values of each DNV edition (coating breakdown factors, current densities, anode capacities), as coded in the library",
    "source": "digitalmodel cathodic protection module",
-   "url": "https://github.com/vamseeachanta/digitalmodel/tree/09089a121a16069c4b657d1a320a630a23ab1dd5/src/digitalmodel/cathodic_protection",
+   "url": "https://github.com/vamseeachanta/digitalmodel/tree/b2704cad826de0548830d83239d5c409014f8172/src/digitalmodel/cathodic_protection",
    "licence": "MIT",
-   "version_or_date": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "version_or_date": "b2704cad826de0548830d83239d5c409014f8172",
    "updates": "never",
    "supplied_by": "repository",
    "required": true
@@ -112,7 +112,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -132,7 +132,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -152,7 +152,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -171,7 +171,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -191,7 +191,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -205,13 +205,13 @@
    "id": "jacket_84m_b401_all_editions_anodes",
    "label": "Jacket, 84.1 m water depth, anodes required, same on all four DNV-RP-B401 editions",
    "page_ref": "Table 1",
-   "value": 575,
+   "value": 595,
    "unit": "anodes",
    "period": "library design life of the case file",
-   "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
+   "source": "digitalmodel cathodic protection module, runs of 19 December 2026 (end-of-life anode geometry per DNV-RP-B401 (2010) 7.9.3-7.9.6, #5019)",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -231,7 +231,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -245,13 +245,13 @@
    "id": "monopile_b401_all_editions_anodes",
    "label": "Monopile, anodes required, same on all four DNV-RP-B401 editions",
    "page_ref": "Table 1",
-   "value": 48,
+   "value": 40,
    "unit": "anodes",
    "period": "library design life of the case file",
-   "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
+   "source": "digitalmodel cathodic protection module, runs of 19 December 2026 (end-of-life anode geometry per DNV-RP-B401 (2010) 7.9.3-7.9.6, #5019)",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -265,13 +265,13 @@
    "id": "manifold_b401_all_editions_anodes",
    "label": "Subsea manifold, anodes required, same on all four DNV-RP-B401 editions",
    "page_ref": "Table 1",
-   "value": 64,
+   "value": 50,
    "unit": "anodes",
    "period": "library design life of the case file",
-   "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
+   "source": "digitalmodel cathodic protection module, runs of 19 December 2026 (end-of-life anode geometry per DNV-RP-B401 (2010) 7.9.3-7.9.6, #5019)",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); B401 recommended_anode_count, summed over anode families",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -291,7 +291,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -310,7 +310,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -329,7 +329,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -348,7 +348,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -367,7 +367,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -386,7 +386,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -405,7 +405,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -424,7 +424,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -443,7 +443,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -462,7 +462,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -481,7 +481,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -500,7 +500,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -519,7 +519,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -538,7 +538,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -557,7 +557,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -576,7 +576,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -595,7 +595,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -614,7 +614,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -633,7 +633,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -652,7 +652,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -671,7 +671,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -690,7 +690,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -709,7 +709,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -728,7 +728,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -747,7 +747,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -766,7 +766,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -785,7 +785,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -804,7 +804,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); total_anode_mass_kg",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -823,7 +823,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -842,7 +842,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -862,7 +862,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -881,7 +881,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -901,7 +901,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -920,7 +920,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -940,7 +940,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -959,7 +959,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -979,7 +979,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -998,7 +998,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1018,7 +1018,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1037,7 +1037,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1057,7 +1057,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1076,7 +1076,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1096,7 +1096,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1115,7 +1115,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1135,7 +1135,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1154,7 +1154,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1174,7 +1174,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1193,7 +1193,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1213,7 +1213,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1232,7 +1232,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1252,7 +1252,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1271,7 +1271,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1291,7 +1291,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1310,7 +1310,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1330,7 +1330,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1349,7 +1349,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1369,7 +1369,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1388,7 +1388,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1408,7 +1408,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); F103 results.anode_requirements.anode_count",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0
    },
@@ -1427,7 +1427,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mean_current_density_A_m2",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.0005
    },
@@ -1447,7 +1447,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); coating_breakdown_factors.mean_factor",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 5e-05
    },
@@ -1466,7 +1466,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); coating_breakdown_factors.mean_factor",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 5e-05
    },
@@ -1485,7 +1485,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mass proportional to mean breakdown factor x mean current density (Figure 2 caption)",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -1505,7 +1505,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mass proportional to mean breakdown factor x mean current density (Figure 2 caption)",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },
@@ -1525,7 +1525,7 @@
    "source": "digitalmodel cathodic protection module, runs of 29 October 2026",
    "method": "examples/report-evals/issue-002-cp-anode-editions/eval.py anode_results() (on main); mass proportional to mean breakdown factor x mean current density (Figure 2 caption)",
    "repo": "https://github.com/vamseeachanta/digitalmodel",
-   "commit": "09089a121a16069c4b657d1a320a630a23ab1dd5",
+   "commit": "b2704cad826de0548830d83239d5c409014f8172",
    "tolerance": {
     "abs": 0.05
    },

@@ -14,6 +14,15 @@ import pandas as pd
 import numpy as np
 
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
+from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
+    CHAIN_EA_COEFFICIENT,
+    chain_mbl_kn,
+)
+
+# Wire rope rows held in this repository (#5434, PRO-118): the 6x36ws IWRC
+# series of data/marine_engineering/aqwa/wire.csv (MBL, EA and mass per row).
+_AQWA_WIRE_CSV = Path(__file__).resolve().parents[3] / "data" / "marine_engineering" / "aqwa" / "wire.csv"
+_WIRE_TABLE_SERIES = {"6x36 IWRC": "6x36ws_iwrc"}
 
 
 class ChainGrade(Enum):
@@ -91,11 +100,18 @@ class ChainProperties:
         """
         Calculate properties using Excel formulas.
 
-        Implements Excel formulas from "Chain Data" sheet:
-        - MBL = 21.9*(D^2)/1000 for stud link [kN]
-        - MBL = 19.9*(D^2)/1000 for studless [kN]
-        - Grade factors: R3=1.0, R4=1.12, R5=1.25
-        - EA = 64,000,000 kN for stud link, 54,400,000 kN for studless
+        - MBL [kN] = c d^2 (44 - 0.08 d), d in mm, with the grade
+          coefficient c of ``chain_db_client.CHAIN_MBL_COEFFICIENTS`` (R3
+          0.0223, R3S 0.0249, R4 0.0274, R4S 0.0304, R5 0.0320), for stud
+          link and studless alike (#5432). The former "Chain Data" sheet
+          values 21.9 d^2/1000 (stud link) and 19.9 d^2/1000 (studless) with
+          grade factors 1.0/1.12/1.25 are mass coefficients (kg/m) used as a
+          strength: 141.7 kN for 76 mm R4 against 6001.3 kN.
+        - EA [kN] = 85.4 d^2, d in mm (``chain_db_client.CHAIN_EA_COEFFICIENT``,
+          the mooring router coefficient), for stud link and studless alike
+          (#5434). The former 64,000,000 / 54,400,000 "kN" of the "Chain
+          Data" sheet are moduli (kN/m^2 for 64 / 54.4 GPa), not stiffnesses:
+          44x the 1,229,760 kN of R4 120 mm.
 
         Parameters
         ----------
@@ -115,7 +131,7 @@ class ChainProperties:
         --------
         >>> chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUD_LINK)
         >>> print(f"MBL: {chain.mbl:.1f} kN")
-        MBL: 141.8 kN
+        MBL: 6001.3 kN
         """
         # The fits depend on diameter squared, so -D would return the +D chain.
         if not np.isfinite(diameter) or diameter <= 0:
@@ -123,23 +139,14 @@ class ChainProperties:
 
         # Base MBL calculation (diameter in mm)
         if link_type == LinkType.STUD_LINK:
-            mbl_base = 21.9 * (diameter ** 2) / 1000  # kN
-            ea = 64_000_000  # kN (64 GPa)
             link_factor = 5.0  # Volume factor for weight calc
         else:
-            mbl_base = 19.9 * (diameter ** 2) / 1000  # kN
-            ea = 54_400_000  # kN (54.4 GPa)
             link_factor = 4.5
+        # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).
+        ea = CHAIN_EA_COEFFICIENT * diameter**2
 
-        # Apply grade factor
-        grade_factors = {
-            ChainGrade.R3: 1.00,
-            ChainGrade.R3S: 1.00,
-            ChainGrade.R4: 1.12,
-            ChainGrade.R4S: 1.12,
-            ChainGrade.R5: 1.25
-        }
-        mbl = mbl_base * grade_factors[grade]
+        # Grade formula of #5426 (#5432): 21.9 d^2 is a mass coefficient.
+        mbl = chain_mbl_kn(ChainGrade(grade).value, diameter)
 
         # Weight calculations (steel density = 7850 kg/m³)
         # Approximate volume per meter based on link geometry
@@ -165,7 +172,7 @@ class ChainProperties:
             certification="not specified",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
-            notes="Calculated from Excel formulas"
+            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 85.4 d^2 kN; weight from the historical sheet"
         )
 
     @property
@@ -197,11 +204,13 @@ class WireRopeProperties:
     mbl : float
         Minimum Breaking Load [kN]
     stiffness : float
-        EA effective modulus [kN]
+        EA axial stiffness [kN]
     weight_air : float
         Weight in air [kg/m]
     weight_water : float
         Submerged weight [kg/m]
+    source : str
+        Table row the values come from
     """
     diameter: float
     construction: str
@@ -210,6 +219,7 @@ class WireRopeProperties:
     stiffness: float
     weight_air: float
     weight_water: float
+    source: str = ""
 
     @classmethod
     def from_excel_formula(
@@ -219,63 +229,67 @@ class WireRopeProperties:
         grade: str = "1960 MPa"
     ) -> 'WireRopeProperties':
         """
-        Calculate properties from Excel formulas.
+        Wire rope properties from the repository's wire table.
+
+        MBL, EA and mass come from the row of
+        ``data/marine_engineering/aqwa/wire.csv`` (6x36ws IWRC series,
+        status "estimate") with this nominal diameter. Any other construction
+        or diameter is refused: no breaking-force factor K is held in this
+        repository (#5434, PRO-118).
+
+        The former formula MBL = grade (N/mm^2) x d^2 / 1000 omitted K and
+        returned 10,224 kN for 76 mm 6x36 IWRC (about 2.8x the 3,640 kN with
+        K = 0.356); its EA of 80,000,000 "kN" was a modulus for every
+        diameter. 64 mm now reads MBL 2,860 kN and EA 122,248 kN (was
+        7,250 kN and 80,000,000 kN).
 
         Parameters
         ----------
         diameter : float
-            Nominal diameter [mm]
+            Nominal diameter [mm]; must equal a table row
         construction : str
-            Wire rope construction type
+            Wire rope construction type; only "6x36 IWRC" has table rows
         grade : str
-            Wire material grade
+            Wire material grade, recorded only; the table row sets the MBL
 
         Returns
         -------
         wire : WireRopeProperties
-            Calculated wire rope properties
+            Wire rope properties of the table row
         """
-        # MBL formulas by construction (from Excel)
-        construction_mbl_factors = {
-            "6x36 IWRC": 1770,  # kN/mm²
-            "6x19 Seale": 1570,
-            "8x19 Warrington": 1420,
-            "Spiral Strand": 1650
-        }
-
-        if construction not in construction_mbl_factors:
+        if not np.isfinite(diameter) or diameter <= 0:
+            raise ValueError(f"Wire rope diameter must be finite and positive, got {diameter} mm")
+        series = _WIRE_TABLE_SERIES.get(construction)
+        if series is None:
             raise ValueError(
                 f"Unknown wire rope construction {construction!r}; "
                 f"no MBL or EA rule is defined. Available: "
-                f"{sorted(construction_mbl_factors)}"
+                f"{sorted(_WIRE_TABLE_SERIES)} (rows of {_AQWA_WIRE_CSV.name}); "
+                "no breaking-force factor K is held in this repository"
             )
-        factor = construction_mbl_factors[construction]
-        mbl = factor * (diameter ** 2) / 1000  # kN
-
-        # Effective modulus (lower than steel due to rope construction)
-        construction_ea_factors = {
-            "6x36 IWRC": 80_000_000,  # kN (80 GPa effective)
-            "6x19 Seale": 72_000_000,
-            "8x19 Warrington": 70_000_000,
-            "Spiral Strand": 85_000_000
-        }
-        ea = construction_ea_factors[construction]
-
-        # Weight (slightly less than solid steel due to voids)
-        # Metallic area ≈ 0.55 * nominal area for 6x36
-        metal_fill_factor = 0.55
-        volume_per_meter = np.pi * (diameter/1000)**2 / 4 * metal_fill_factor
-        weight_air = volume_per_meter * 7850  # kg/m
-        weight_water = weight_air * (1 - 1025/7850)
+        table = pd.read_csv(_AQWA_WIRE_CSV)
+        rows = table[table["series"] == series]
+        row = rows[np.isclose(rows["diameter_mm"].astype(float), float(diameter))]
+        if row.empty:
+            raise ValueError(
+                f"No {construction} row for {diameter} mm in {_AQWA_WIRE_CSV.name}; "
+                f"available diameters: {sorted(rows['diameter_mm'].astype(float).tolist())}. "
+                "No breaking-force factor K is held in this repository to compute "
+                "another diameter"
+            )
+        r = row.iloc[0]
+        weight_air = float(r["mass_kg_km"]) / 1000.0  # kg/m
+        weight_water = weight_air * (1 - 1025 / float(r["density_kg_m3"]))
 
         return cls(
             diameter=diameter,
             construction=construction,
             grade=grade,
-            mbl=mbl,
-            stiffness=ea,
+            mbl=float(r["mbl_kN"]),
+            stiffness=float(r["ea_kN"]),
             weight_air=weight_air,
-            weight_water=weight_water
+            weight_water=weight_water,
+            source=f"{_AQWA_WIRE_CSV.name} {series} {diameter:g} mm ({r['source']}, {r['status']})",
         )
 
 

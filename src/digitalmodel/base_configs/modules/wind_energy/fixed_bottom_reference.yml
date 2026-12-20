@@ -140,3 +140,168 @@ finance:
   wacc_real: 0.0401
   life_years: 25
   opex_usd_per_kw_yr: 135           # NREL 2024 review
+
+# Named cost bases. "reference" is the case above, unchanged (the published
+# results). Select another with --cost-basis NAME or run(cfg, cost_basis=NAME).
+resource_bases:                     # select with --resource-basis NAME; the default keeps the 2023 year above
+  isd_44008_1984_2008:
+    description: >-
+      Buoy 44008 hourly wind 1984 to 2008 from the NOAA Integrated Surface
+      Database (station 992790), the 18 calendar years with at least 70% of
+      hours recorded. Replaces the wind of the energy calculation only; the
+      foundation and installation keep the 2023 wind and waves.
+    sources:
+      wind: "NOAA Integrated Surface Database, station 992790-99999 (NANTUCKET 54NM SOUTHEAST OF NANTUCKET, NDBC 44008), https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz, US Government work, public domain, read 19 Dec 2026; processing scripts/data/wind_isd_44008_hourly.py, gaps in wind_energy/data/SOURCES.md"
+    metocean_file: isd_992790_44008_hourly.csv.gz
+    anemometer_height_m: 3.8          # same as the 2023 case; the 1984-2008 hull and anemometer height are not established (SOURCES.md)
+    long_term_factor: 1.0             # the record is itself the long-term sample
+
+cost_bases:
+  foundation:
+    description: >-
+      Reference case with the monopile sized with a tapered wall, lateral and
+      axial soil capacity in place of the fixed embedment ratio, and a wave
+      fatigue check that is reported but does not set the wall. The soil is the
+      published OC3 sand profile, not a survey of the site.
+    sources:
+      method: "DNV-OS-J101, October 2007, amended December 2008 (Sec. 7, Sec. 10, App. C, App. F); DNV-ST-0126 is not held"
+      axial: "API RP 2GEO, April 2011, Sec. 8.1, through digitalmodel.geotechnical.piles"
+      soil: "OC3 Phase II profile, NREL/TP-5000-48191 (Jonkman and Musial, Dec 2010), Fig. 17, https://www.osti.gov/servlets/purl/1004009, read 19 Dec 2026"
+      sand_modulus: "k = 197.8 phi^2 - 10232 phi + 136820 kN/m3, OpenPile api_sand, https://openpile.readthedocs.io/en/latest/_modules/openpile/utils/py_curves.html, read 19 Dec 2026"
+      damping: "Stamou et al., arXiv 2611.29334v1 (22 Nov 2026), IEA 15 MW on a 10 m monopile in 30 m water: fore-aft 9.4% operating, tower modal damping 1.0%, https://arxiv.org/abs/2611.29334"
+    foundation:
+      checks:
+        can_length_m: 5.0             # NREL/TP-5000-75698 Table 4-2: wall steps every 5 m
+        api_minimum_wall: true        # as the reference pile: 6.35 mm + D / 100
+        rotation_limit_deg: null      # design basis value; none given, so the rotation is reported only
+        fatigue_sets_wall: false      # true thickens the wall until DFF x damage <= 1
+        soil_layers:                  # OC3 Phase II; relative density class: assumption
+          - {top_m: 0.0, bottom_m: 5.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 33.0, subgrade_modulus_kn_m3: 14568.2, relative_density: medium dense}
+          - {top_m: 5.0, bottom_m: 14.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 35.0, subgrade_modulus_kn_m3: 21005.0, relative_density: medium dense}
+          - {top_m: 14.0, bottom_m: 36.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 38.5, subgrade_modulus_kn_m3: 36077.05, relative_density: medium dense}
+        fatigue:
+          sn_curve: "DNV-RP-C203:D:seawater_cp"   # J101 Table J1, girth weld toe
+          dff: 3.0                    # J101 Table J2, no access for inspection
+          damping_operating: 0.094    # fraction of critical, first fore-aft mode
+          damping_parked: 0.01
+  quantities:
+    description: >-
+      Reference case with the offshore substation built up from transformer
+      rating, topside and substructure mass (NREL ORBIT OffshoreSubstationDesign)
+      in place of the NREL 2024 allowance, and port rental priced from the months
+      of every installation campaign (ORBIT InstallPhase.port_costs). Offshore
+      substation and scour protection campaigns are simulated; port, landfall and
+      onshore cable crews are priced from hours; onshore substation construction
+      is priced per substation.
+      Turbine, scour protection, development, lease and the soft cost fractions
+      stay as in the reference.
+    sources:
+      orbit: "NREL ORBIT, PyPI orbit-nrel 1.3.1 (wheel sha256 721d4654e6d728ba99f472f1835e4339ccaf708755b173250c8ac7bbc4b08ce4, uploaded 21 Oct 2026, Apache-2.0), https://pypi.org/project/orbit-nrel/1.3.1/, read 19 Dec 2026"
+      orbit_sizing: "ORBIT/phases/design/oss_design.py (substation sizing and cost items); ORBIT/phases/install/install_phase.py (port_costs)"
+      orbit_installation: "ORBIT/phases/install/oss_install/ and scour_protection_install/ (steps); ORBIT/phases/design/scour_protection_design.py (rock mass); ORBIT/core/defaults/process_times.yaml; library/vessels/*.yaml (day rates, 2024 USD per costs_by_procurement_year.csv)"
+      labour_rate: "US Bureau of Labor Statistics, Employer Costs for Employee Compensation, December 2023 (USDL-24-0485, released 13 Mar 2024), Table 4, construction industry, total compensation 46.50 USD per hour worked, https://www.bls.gov/news.release/archives/ecec_03132024.htm, read 19 Dec 2026"
+      full_time_hours: "US Bureau of Labor Statistics, Occupational Employment and Wage Statistics, full-time year of 2,080 hours, https://www.bls.gov/oes/2023/may/oes499081.htm, read 19 Dec 2026"
+      crews: "Vineyard Northeast Construction and Operations Plan, Appendix II-A (Epsilon Associates for BOEM lease OCS-A 0522, March 2024), Tables 2.2-10 and 2.2-11, https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf, read 19 Dec 2026"
+      orbit_rates: "ORBIT/core/defaults/common_costs.yaml, 2024 USD (CHANGELOG 1.2: procurement year 2024)"
+    rates:                          # 2024 USD; rate_year_factor 0.97135 applies
+      port_usd_per_month: 2498449   # common_costs.yaml port_cost_per_month
+      onshore_substation_usd_each: 5214158  # common_costs.yaml onshore_construction_rate, HVAC
+      day_rate_usd:
+        heavy_feeder: 147239        # library/vessels/example_heavy_feeder.yaml
+        scour_protection_vessel: 149907   # library/vessels/example_scour_protection_vessel.yaml
+      mobilisation_days_by_vessel:  # no value in the vessel files: ORBIT default 3 days at half rate (core/vessel.py)
+        heavy_feeder: 1.5
+        scour_protection_vessel: 1.5
+      substation_design:
+        mw_per_substation: 1200     # oss_design.py: ceil(capacity / 1200)
+        mpt_max_mw: 250             # oss_design.py: ceil(capacity / (250 x substations))
+        mpt_oversize: 1.15          # oss_design.py: rating = 1.15 x capacity / transformers
+        topside_t_per_mw: 3.85      # oss_design.py: topside mass = 3.85 x MW + 285
+        topside_fixed_t: 285
+        substructure_mass_ratio: 0.4    # oss_design.py: substructure = 0.4 x topside
+        pile_mass_coefficient: 8        # oss_design.py: pile = 8 x substructure^0.5574
+        pile_mass_exponent: 0.5574
+        shunt_fraction_of_mpt_mw: 0.5   # oss_design.py: shunt cost x 0.5
+        mpt_usd_per_mw: 15772           # common_costs.yaml mpt_cost_rate
+        shunt_usd_per_mw: 44163         # shunt_cost_rate
+        switchgear_usd_each: 4171326    # switchgear_cost (one per transformer in oss_design.py)
+        topside_usd_per_t: 14500        # topside_fab_cost_rate (costs_by_procurement_year.csv lists 18,296)
+        substructure_usd_per_t: 3785    # oss_substructure_cost_rate
+        pile_usd_per_t: 0               # oss_pile_cost_rate is 0 in ORBIT: pile steel unpriced
+        topside_design_usd: 193140000   # topside_design_cost, HVAC, per substation
+        backup_generator_usd: 1261792   # backup_gen_cost
+        workspace_usd: 2523584          # workspace_cost
+        other_ancillary_usd: 3785375    # other_ancillary_cost
+        land_assembly_factor: 0.075     # topside_assembly_factor
+    installation:
+      # ORBIT charges the port to every installation phase for its whole duration
+      port_operations: [Monopile and transition piece, Turbine, Array cable sections, Export cable circuits,
+                        Offshore substation, Scour protection]
+      additional_operations:
+        - name: Offshore substation
+          after: Monopile and transition piece   # same heavy lift vessel
+          per: offshore_substations
+          vessel: heavy_lift_vessel
+          hs_limit_m: 2.5           # ORBIT HLV transport Hs
+          wind_limit_ms: 15.0       # ORBIT HLV crane wind limit
+          # position 2 + jack 1.33 + ROV 1; upend 0.44 + re-equip 1 + drive 30 m at 20 m/h;
+          # topside release 2 + re-equip 1 + lift 0.05; attach 6; bolt 4; jack down 1.33
+          steps_hours: [4.33, 2.94, 3.05, 6, 4, 1.33]
+          port_transit_hours_per_unit: 28.57   # HLV round trip 2 x 100 km at 7 km/h
+          support_vessels:
+            heavy_feeder: 28.76     # fasten 12 + 12 h, round trip 2 x 100 km at 6 km/h, less the 28.57 h above
+        - name: Scour protection
+          after: Monopile and transition piece
+          per: turbines
+          vessel: scour_protection_vessel
+          hs_limit_m: 2.0           # ORBIT scour protection vessel
+          wind_limit_ms: 20.0
+          steps_hours: [10]         # process_times.yaml drop_rocks_time
+          rock:                     # scour_protection_design.py and scour_protection_install/standard.py
+            scour_depth_over_d: 1.3
+            friction_angle_deg: 33.5
+            thickness_m: 1.0
+            rock_density_kg_m3: 2600
+            vessel_capacity_t: 10000
+            load_hours: 4
+            port_distance_km: 100   # as the other operations (assumption)
+            transit_km_per_h: 6
+      crews:                        # not in the vessel day rates; 2023 USD, no price-year factor
+        labour_usd_per_hour: 46.50  # BLS ECEC December 2023, construction, total compensation
+        port:
+          persons: 25               # Vineyard Northeast App. II-A Table 2.2-11
+          hours_per_year: 2080      # BLS full-time year
+        onshore_cable:              # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11
+          persons: 20
+          hours_per_day: 11
+          route_km: 3.0             # ORBIT export.py default interconnection_distance
+          trench_m_per_day: 35
+          pulling_days_per_km: 7.581    # 470 days / (39 + 23) km
+          splicing_days_per_km: 14.032  # 870 days / (39 + 23) km
+        landfall:                   # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11; one conduit per circuit
+          persons: 20
+          hours_per_week: 72        # six 12-hour days
+          rig_up_weeks: 2
+          drilling_weeks_per_circuit: 6
+          rig_down_weeks: 1
+        offshore_technicians: {}    # input, no default: {operation: {persons, hours_per_day}} above the vessel crew
+    installation_reference:
+      source: "NREL Cost of Wind Energy Review: 2024 Edition, NREL/PR-5000-91775, https://www.osti.gov/servlets/purl/2479271, read 19 Dec 2026, slides 37 and 65, 2023 USD. Cable and grid rows are differences between the two slides (477-251, 532-227, 258-243); the five rows add up to the 830 on slide 37."
+      components:
+        Turbine installation: {usd_per_kw: 112, operations: [Turbine]}
+        Substructure and foundation installation:
+          {usd_per_kw: 172, operations: [Monopile and transition piece, Scour protection]}
+        Array cable installation: {usd_per_kw: 226, operations: [Array cable sections]}
+        Export cable installation: {usd_per_kw: 305, operations: [Export cable circuits]}
+        Offshore substation installation: {usd_per_kw: 15, operations: [Offshore substation]}
+      # ORBIT keeps onshore substation cost apart from installation (CHANGELOG 1.2.5)
+      lines_outside_published_scope: [Onshore substation construction]
+      not_priced:
+        - "Offshore technicians above the vessel crew: no public head count per operation found"
+        - "Commissioning vessels and crew: carried by the commissioning fraction of hard cost"
+        - "Crew transfer, guard, survey, grapnel run and noise mitigation vessels; tugs and barges"
+        - "Landfall drilling rig, onshore cable plant and onshore cable supply: no public rate with a money year"
+        - "Onshore transmission line: the ORBIT formula has no stated money year"
+        - "Onshore substation equipment: procurement, not installation"
+        - "Cable crossings, cable protection, route clearance and repeat cable loads"
+        - "Scour rock supply: stays in the 25 USD/kW allowance"

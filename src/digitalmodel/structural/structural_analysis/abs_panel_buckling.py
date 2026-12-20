@@ -9,6 +9,8 @@ from 3-2-A4/7.1. The limits below are for individual buckling modes.
 from dataclasses import dataclass
 from math import isfinite, pi, sqrt
 
+from digitalmodel.common.limits import within_limit
+
 from .models import MaterialProperties, PlateGeometry
 from .panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
@@ -228,4 +230,4 @@ def flange_complies(stiffener: StiffenerGeometry, *, as_built_thickness: float) 
         flange_width=stiffener.flange_width, as_built_thickness=as_built_thickness
     )
     width = stiffener.flange_width / (2 if stiffener.section_type == "tee" else 1)
-    return width / as_built_thickness <= 15
+    return within_limit(width / as_built_thickness, 15)

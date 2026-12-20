@@ -1,6 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 """Pytest configuration for marine engineering tests."""
+import gc
 import os
 import re
 import sys
@@ -9,6 +10,41 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+
+# Each pytest-xdist worker otherwise starts one BLAS thread per core, so four
+# workers run sixteen threads on four cores. Set before numpy is imported; an
+# explicit setting in the environment wins.
+if "PYTEST_XDIST_WORKER" in os.environ:
+    for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(_name, "1")
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection(session):
+    """Pause garbage collection while the items are created, then freeze them.
+
+    The items live until the session ends. Otherwise every full collection in a
+    test walks all of them (0.6 s each time in a full run).
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return (yield)
+    finally:
+        if was_enabled:
+            gc.enable()
+        gc.collect()
+        gc.freeze()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionfinish(session):
+    """Unfreeze before reporting: hypothesis inspects referrers when it is first imported."""
+    gc.unfreeze()
+
+
+def pytest_unconfigure(config):
+    """Freeze again: pytest and the interpreter collect garbage several times on the way out."""
+    gc.freeze()
 
 
 @pytest.fixture
@@ -44,6 +80,20 @@ def store_data_marker(request):
             "store_data: <id> not available (store not reachable); "
             "run scripts/data/fetch.py <id>"
         )
+
+
+@pytest.fixture(scope="module", autouse=True)
+def default_matplotlib_settings():
+    """Start every test module from the matplotlib defaults.
+
+    Several modules set a global style when they are imported or called (for
+    example ``hydrodynamics/passing_ship/visualization.py``), which changed the
+    charts of every later test module in the same process. The backend is kept.
+    """
+    matplotlib = sys.modules.get("matplotlib")
+    if matplotlib is not None and hasattr(matplotlib, "rc_file_defaults"):
+        matplotlib.rc_file_defaults()
+
 
 # pytest's ``-m`` lexer (``_pytest.mark.expression``) reads a marker identifier
 # as one run of word characters and ``: + - . [ ] \ /``, so ``slow-solver`` and
@@ -103,9 +153,49 @@ def network_tests_opted_in(config):
     return (getattr(config.option, "markexpr", "") or "").strip() == "network"
 
 
+# Tests that took over 5 s in a measured run (scripts/ci/slow_tests.txt) carry the
+# ``slow`` marker. The pull request gate deselects them (scripts/ci/fast_gate.py
+# run, -m "not slow"); the nightly full run keeps them.
+_SLOW_LIST = Path(__file__).resolve().parents[1] / "scripts" / "ci" / "slow_tests.txt"
+SLOW_TESTS = frozenset(
+    line.strip()
+    for line in (_SLOW_LIST.read_text(encoding="utf-8").splitlines() if _SLOW_LIST.is_file() else [])
+    if line.strip() and not line.lstrip().startswith("#")
+)
+
+
+def pytest_itemcollected(item):
+    if item.nodeid in SLOW_TESTS:
+        item.add_marker(pytest.mark.slow)
+
+
 def pytest_runtest_setup(item):
     if item.get_closest_marker("network") is not None and not network_tests_opted_in(item.config):
         pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
+
+
+def plain_property_value(value):
+    """Return ``value`` with numpy scalars replaced by the Python number they hold.
+
+    pytest-xdist sends each report to the controller through execnet, which
+    serialises only built-in types. A numpy scalar passed to ``record_property``
+    raised ``DumpError: can't serialize <class 'numpy.float64'>`` and stopped the
+    whole ``-n`` run (#5108). The value and its JUnit text are unchanged.
+    """
+    item = getattr(value, "item", None)
+    if callable(item) and type(value).__module__ == "numpy" and getattr(value, "ndim", 1) == 0:
+        return item()
+    return value
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Keep recorded properties serialisable for pytest-xdist."""
+    outcome = yield
+    report = outcome.get_result()
+    report.user_properties = [
+        (name, plain_property_value(value)) for name, value in report.user_properties
+    ]
 
 
 def pytest_collection_modifyitems(config, items):
@@ -134,32 +224,11 @@ def pytest_collection_modifyitems(config, items):
 # skips itself, or collects without a recorded reason, fails that guard (#1923).
 _tests_dir = Path(__file__).parent
 collect_ignore = [
-    # Standalone scripts, not tests: zero asserts, and the modules they import
-    # moved under digitalmodel.* or no longer exist (#4982).
-    str(_tests_dir / "solvers/orcaflex/examples_integration/test_converter.py"),
-    # Same, and once repointed it downloads live from www.orcina.com (#4982).
-    str(_tests_dir / "solvers/orcaflex/examples_integration/test_single_download.py"),
-    # Imports production_data_handler, which exists nowhere in the repo (#4982).
-    str(_tests_dir / "structural/fatigue_analysis/test_reference_seastate_scaling.py"),
-    # Zero-assert script importing integrated_workflow via sys.path '..' (#4982).
-    str(_tests_dir / "visualization/design_tools/pilot_program/test_case_1_separator.py"),
     # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
     # migration, not an import repoint. tests/contracts/
     # test_collect_ignore_honesty.py fails if an entry here starts collecting.
+    # The #4982 entries were migrated or deleted (pull request for PRO-49).
     #
-    # Imports `LoadScaler` from load_scaling.py, which defines
-    # LoadScalingProcessor. Repointing to strut_foundation_processor.LoadScaler
-    # does not fix it: that class takes a data handler, not CSV paths, and has
-    # no scale_time_series / select_reference_seastate / scaling_factors;
-    # 9 of 16 fail with that repoint (#4982).
-    str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),
-    # digitalmodel.subsea.pipeline.on_bottom_stability moved to
-    # digitalmodel.subsea.on_bottom_stability and its API was redesigned
-    # (generalized_stability_number, stability_check, full_stability_assessment
-    # are gone). Its expected safety factors were computed with the old method;
-    # porting them needs an engineering-basis review. The current API is covered
-    # by tests/subsea/on_bottom_stability/ (#4982).
-    str(_tests_dir / "subsea/pipeline/test_on_bottom_stability.py"),
     # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
     # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
     # collection time. test_com_connection.py is collected again; its two
@@ -171,10 +240,6 @@ collect_ignore = [
     # Fails at import: `from src.mcp.orcawave.core.integrated_server import ...`
     # -- same removed tree, but at module level so it kills collection.
     str(_tests_dir / "workflows/orcawave/test_integration.py"),
-    # Without the markitdown extra, the converter fails to import. With the
-    # extra installed, three tests patch markitdown.MarkItDown after converter.py
-    # has already bound the class in its own namespace (#4982).
-    str(_tests_dir / "workflows/standalone/markitdown/test_converter.py"),
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
     # data/hull_library/. This is undelivered data, not a collection failure (#4981).

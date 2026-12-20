@@ -32,7 +32,7 @@ def test_computed_atlas_shows_error_and_standard():
     mooring = by_name["mooring_fatigue"]
     assert mooring["kind"] == "computed"
     float(mooring["max_err"])  # parses as a number
-    assert "DNV-RP-C203" in mooring["provenance"]
+    assert "DNVGL-OS-E301" in mooring["provenance"]
 
 
 def test_render_markdown_table():

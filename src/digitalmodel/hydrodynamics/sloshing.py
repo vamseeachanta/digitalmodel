@@ -49,8 +49,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from decimal import Decimal
-from numbers import Real
+from numbers import Integral, Real
 from typing import List
+
+from digitalmodel.common.limits import within_limit
 
 # Standard gravity (m/s^2)
 G_STD = 9.80665
@@ -80,8 +82,9 @@ class SloshingResult:
         First (longest) sloshing natural period (s).
     convective_period : float or None
         API 650 Annex E convective period (s); None when not applicable.
-    resonance : bool
-        True when a natural period falls within tolerance of an excitation period.
+    resonance : bool or None
+        True when a natural period falls within tolerance of an excitation period;
+        None when no excitation period was supplied (resonance not evaluated).
     resonant_periods : list of float
         The natural periods (s) that triggered the resonance flag.
     """
@@ -90,13 +93,23 @@ class SloshingResult:
     natural_periods: List[float]
     fundamental_period: float
     convective_period: float | None = None
-    resonance: bool = False
+    resonance: bool | None = False
     resonant_periods: List[float] = field(default_factory=list)
+    resonance_status: str = "EVALUATED"
 
 
 # ---------------------------------------------------------------------------
 # Natural periods
 # ---------------------------------------------------------------------------
+
+
+def _require_finite_positive(**values: float) -> None:
+    """Raise ValueError unless every named value is a finite number > 0 (HY-01)."""
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be a finite positive number, got {value!r}")
 
 
 def rectangular_tank_periods(
@@ -110,6 +123,7 @@ def rectangular_tank_periods(
     """
     if length <= 0 or fill_depth <= 0:
         raise ValueError("length and fill_depth must be positive")
+    _require_finite_positive(length=length, fill_depth=fill_depth, g=g)
     periods: List[float] = []
     n = 1
     while len(periods) < n_modes:
@@ -131,6 +145,11 @@ def cylindrical_tank_periods(
     """
     if diameter <= 0 or fill_depth <= 0:
         raise ValueError("diameter and fill_depth must be positive")
+    _require_finite_positive(diameter=diameter, fill_depth=fill_depth, g=g)
+    if isinstance(n_modes, bool) or not isinstance(n_modes, Integral) or n_modes < 1:
+        raise ValueError(
+            f"n_modes must be an integer in 1..{len(_BESSEL_J1_PRIME_ROOTS)}, got {n_modes!r}"
+        )
     if n_modes > len(_BESSEL_J1_PRIME_ROOTS):
         raise ValueError(f"n_modes must be <= {len(_BESSEL_J1_PRIME_ROOTS)}")
     radius = diameter / 2.0
@@ -153,6 +172,10 @@ def api650_convective_period(diameter: float, fill_height: float) -> float:
     return 1.8 * ks * math.sqrt(diameter)
 
 
+#: Fill fractions accepted by the equivalent-rectangle method.
+OVAL_FILL_LIMITS = (0.02, 0.98)
+
+
 def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: float):
     """
     Equivalent-rectangle reduction of an elliptical / obround / horizontal-cylinder
@@ -165,8 +188,7 @@ def _ellipse_equivalent_rectangle(width: float, height: float, fill_fraction: fl
     """
     a = width / 2.0
     b = height / 2.0
-    f = min(max(fill_fraction, 0.02), 0.98)  # clamp: b_s -> 0 at the extremes
-    s = 2.0 * f - 1.0
+    s = 2.0 * fill_fraction - 1.0
     disc = math.sqrt(max(1.0 - s * s, 1e-9))
     b_s = 2.0 * a * disc  # free-surface width
     area_frac = 0.5 + (math.asin(s) + s * disc) / math.pi  # A_L / (pi a b)
@@ -190,11 +212,16 @@ def oval_tank_periods(
     value for a circle at half fill).  Near a full tank the free-surface width
     ``b_s`` collapses and the approximation over-predicts the frequency — those
     high-fill / violent cases are the ones a VOF free-surface CFD run resolves.
+    A fill outside ``OVAL_FILL_LIMITS`` raises ValueError; it used to return the
+    periods of the nearest limit (HY-19).
     """
     if width <= 0 or height <= 0:
         raise ValueError("width and height must be positive")
-    if not 0.0 < fill_fraction < 1.0:
-        raise ValueError("fill_fraction must be in (0, 1)")
+    if not OVAL_FILL_LIMITS[0] <= fill_fraction <= OVAL_FILL_LIMITS[1]:
+        raise ValueError(
+            f"fill_fraction must be in [{OVAL_FILL_LIMITS[0]}, {OVAL_FILL_LIMITS[1]}], "
+            f"got {fill_fraction!r}: the free-surface width vanishes towards empty and full"
+        )
     _, b_s, h_eq = _ellipse_equivalent_rectangle(width, height, fill_fraction)
     periods: List[float] = []
     n = 1
@@ -225,11 +252,23 @@ def resonance_check(
     """
     Return the natural periods within ``tolerance`` (fractional) of any excitation
     period — e.g. vessel roll / sway / mooring periods.  Empty list => no resonance.
+
+    Every period must be finite and positive and the tolerance finite and
+    non-negative; otherwise ValueError is raised, because a NaN comparison would
+    otherwise read as "no resonance" (HY-01).
     """
+    if isinstance(tolerance, bool) or not isinstance(tolerance, Real):
+        raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    if not (math.isfinite(tolerance) and tolerance >= 0):
+        raise ValueError(f"tolerance must be a finite number >= 0, got {tolerance!r}")
+    for tn in natural_periods:
+        _require_finite_positive(natural_period=tn)
+    for te in excitation_periods:
+        _require_finite_positive(excitation_period=te)
     hits: List[float] = []
     for tn in natural_periods:
         for te in excitation_periods:
-            if te > 0 and abs(tn - te) / te <= tolerance:
+            if abs(tn - te) / te <= tolerance:
                 hits.append(tn)
                 break
     return hits
@@ -265,7 +304,19 @@ def screen_tank(
     else:
         raise ValueError("geometry must be 'rectangular' or 'cylindrical'")
 
-    resonant = resonance_check(periods, excitation_periods or [], resonance_tolerance)
+    if not excitation_periods:
+        # No excitation periods: resonance is not evaluated, not "absent" (HY-01).
+        resonance_check([], [], resonance_tolerance)
+        return SloshingResult(
+            geometry=geometry,
+            natural_periods=periods,
+            fundamental_period=periods[0],
+            convective_period=convective,
+            resonance=None,
+            resonant_periods=[],
+            resonance_status="NOT_EVALUATED: no excitation periods supplied",
+        )
+    resonant = resonance_check(periods, excitation_periods, resonance_tolerance)
     return SloshingResult(
         geometry=geometry,
         natural_periods=periods,
@@ -303,6 +354,7 @@ def router(cfg: dict) -> dict:
         "convective_period": result.convective_period,
         "resonance": result.resonance,
         "resonant_periods": result.resonant_periods,
+        "resonance_status": result.resonance_status,
     }
 
 # ---------------------------------------------------------------------------
@@ -576,20 +628,40 @@ def api650_annex_e(
                ni, nc, hydro, dynamic, combined)
     if not all(math.isfinite(value) for value in results):
         raise ValueError("Annex E results exceed the finite numerical range")
-    status = ("no_calculated_uplift" if j <= .785 else
-              "uplift_requires_further_checks" if j <= 1.54 else
+    status = ("no_calculated_uplift" if within_limit(j, .785) else
+              "uplift_requires_further_checks" if within_limit(j, 1.54) else
               "redesign_or_mechanical_anchorage_required")
     return AnnexEResult(
-        product_weight_n=wp, impulsive_weight_n=wi, convective_weight_n=wc,
-        xi_m=xi, xc_m=xc, xis_m=xis, xcs_m=xcs, convective_period_s=tc,
-        ai_g=ai, ac_g=ac, af_g=af, impulsive_shear_n=vi, convective_shear_n=vc,
-        base_shear_n=math.hypot(vi, vc), ringwall_moment_nm=mrw, slab_moment_nm=ms,
-        wave_height_m=wave, required_freeboard_m=required, advisory_freeboard_m=advisory,
+        product_weight_n=wp,
+        impulsive_weight_n=wi,
+        convective_weight_n=wc,
+        xi_m=xi,
+        xc_m=xc,
+        xis_m=xis,
+        xcs_m=xcs,
+        convective_period_s=tc,
+        ai_g=ai,
+        ac_g=ac,
+        af_g=af,
+        impulsive_shear_n=vi,
+        convective_shear_n=vc,
+        base_shear_n=math.hypot(vi, vc),
+        ringwall_moment_nm=mrw,
+        slab_moment_nm=ms,
+        wave_height_m=wave,
+        required_freeboard_m=required,
+        advisory_freeboard_m=advisory,
         freeboard_required=freeboard_required,
-        freeboard_ok=(v["available_freeboard_m"] >= required) if freeboard_required else None,
-        anchorage_ratio_j=j, anchorage_status=status, evaluation_depth_m=y,
-        impulsive_hoop_force_n_per_m=ni, convective_hoop_force_n_per_m=nc,
-        hydrostatic_hoop_stress_pa=hydro, hydrodynamic_hoop_stress_pa=dynamic,
+        freeboard_ok=(within_limit(required, v["available_freeboard_m"]))
+        if freeboard_required
+        else None,
+        anchorage_ratio_j=j,
+        anchorage_status=status,
+        evaluation_depth_m=y,
+        impulsive_hoop_force_n_per_m=ni,
+        convective_hoop_force_n_per_m=nc,
+        hydrostatic_hoop_stress_pa=hydro,
+        hydrodynamic_hoop_stress_pa=dynamic,
         combined_hoop_stress_pa=combined,
         citations=tuple(dict(citation) for citation in _ANNEX_E_CITATIONS),
         limitations=(

@@ -38,14 +38,18 @@ _LAZY_SUBMODULE_NAMES = {
 
 
 def __getattr__(name: str) -> Any:
+    # #5219: availability is asked of the orcaflex_api gate, which locates the
+    # binding without importing it; the submodules reach it lazily through the
+    # same gate, so resolving a name here never loads the binding.
+    from digitalmodel.solvers.orcaflex import orcaflex_api
+
     if name == "OrcFxAPI":
-        try:  # pragma: no cover - exercised only when OrcFxAPI is installed
-            value = importlib.import_module("OrcFxAPI")
-        except ImportError:
-            value = None
+        value = orcaflex_api.lazy_api() if orcaflex_api.available() else None
     elif name in _LAZY_SUBMODULE_NAMES:
-        # Submodules call ``import OrcFxAPI`` at module level, so a missing
-        # DLL raises here and the public name is bound to ``None``.
+        # Without the binding the public name is bound to ``None``, as before.
+        if not orcaflex_api.available():
+            globals()[name] = None
+            return None
         try:
             module = importlib.import_module(
                 f"{__name__}.{_LAZY_SUBMODULE_NAMES[name]}"

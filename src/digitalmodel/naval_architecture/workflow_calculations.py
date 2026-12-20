@@ -23,13 +23,17 @@ def run_damage_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     gz_values = intact["gz_m"]
     return {
         "area_to_30_m_rad": gz_area_under_curve(angles, gz_values, 30.0),
-        "area_to_40_m_rad": gz_area_under_curve(angles, gz_values, 40.0),
+        "area_to_40_m_rad": (
+            gz_area_under_curve(angles, gz_values, 40.0) if angles[-1] >= 40 else None
+        ),
         "gz_at_30_m": interpolate_gz(angles, gz_values, 30.0),
         "angle_of_max_gz_deg": angle_of_max_gz(angles, gz_values),
         "imo_intact_stability": check_imo_intact_stability(
             angles,
             gz_values,
             intact["gm_m"],
+            downflooding_angle_deg=intact.get("downflooding_angle_deg"),
+            downflooding_not_limiting=intact.get("downflooding_not_limiting"),
         ),
         "sinkage_m": lost_buoyancy_sinkage(
             flooding["compartment_volume_m3"],
@@ -60,6 +64,7 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         vessel["kg_m"],
         vessel["kb_m"],
         vessel["waterplane_area_m2"],
+        waterplane_inertia_m4=vessel.get("waterplane_inertia_m4"),
     )
     gz_curve = compute_gz_curve(gm_m, input_payload["gz_curve"]["heel_angles_deg"])
     wind = compute_wind_heel(
@@ -77,16 +82,87 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
         "wind_pressure_kpa": wind.wind_pressure_kpa,
         "heeling_arm_m": wind.heeling_arm_m,
         "gz_curve": [{"heel_deg": heel, "gz_m": gz} for heel, gz in gz_curve],
+        "inputs_not_used": _not_used("vessel", vessel, _PLATFORM_VESSEL_NOT_USED),
     }
+
+
+# NB-13: hull keys the hull_resistance adapter evaluates. Unknown keys (for
+# example a trim) are rejected rather than ignored.
+_HULL_RESISTANCE_REQUIRED = (
+    "lwl_m",
+    "beam_m",
+    "draft_m",
+    "displacement_m3",
+    "midship_area_m2",
+    "waterplane_area_m2",
+    "lcb_pct",
+    "cstern",
+    "bulbous_bow_area_m2",
+    "transom_area_m2",
+)
+_HULL_RESISTANCE_OPTIONAL = (
+    "cm",
+    "cp",
+    "bulb_centre_height_m",
+    "draft_forward_m",
+    "appendage_areas_m2",
+    "appendage_factors",
+)
+
+
+def _validate_hull_resistance_hull(hull: dict[str, Any]) -> None:
+    """Fail closed on missing, unknown or inconsistent hull resistance inputs."""
+    if not isinstance(hull, dict):
+        raise ValueError("hull_resistance.hull must be a mapping")
+    missing = [k for k in _HULL_RESISTANCE_REQUIRED if hull.get(k) is None]
+    if missing:
+        raise ValueError(
+            f"hull_resistance.hull missing required keys {missing}; transom and "
+            "bulbous-bow areas must be declared explicitly (0 when absent)"
+        )
+    known = set(_HULL_RESISTANCE_REQUIRED) | set(_HULL_RESISTANCE_OPTIONAL)
+    unknown = sorted(set(hull) - known)
+    if unknown:
+        raise ValueError(
+            f"hull_resistance.hull has unsupported keys {unknown}; they are not "
+            "evaluated by the Holtrop-Mennen adapter"
+        )
+    for key in ("bulbous_bow_area_m2", "transom_area_m2"):
+        value = float(hull[key])
+        if not (math.isfinite(value) and value >= 0.0):
+            raise ValueError(f"hull_resistance.hull.{key} must be finite and >= 0")
+    if float(hull["bulbous_bow_area_m2"]) > 0.0:
+        absent = [
+            k
+            for k in ("bulb_centre_height_m", "draft_forward_m")
+            if hull.get(k) is None
+        ]
+        if absent:
+            raise ValueError(
+                f"hull_resistance.hull requires {absent} when bulbous_bow_area_m2 > 0"
+            )
+    areas = hull.get("appendage_areas_m2")
+    factors = hull.get("appendage_factors")
+    if (areas is None) != (factors is None) or (
+        areas is not None and len(areas) != len(factors)
+    ):
+        raise ValueError(
+            "hull_resistance.hull appendage_areas_m2 and appendage_factors must "
+            "be supplied together with equal lengths"
+        )
 
 
 def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
     hull = input_payload["hull"]
+    _validate_hull_resistance_hull(hull)
     speed_ms = input_payload["operating"]["speed_ms"]
     coefficients = _hull_form_coefficients(hull)
     wetted_surface, resistance_n = _holtrop_resistance(hull, speed_ms, coefficients)
 
-    from digitalmodel.naval_architecture.holtrop_mennen import effective_power
+    from digitalmodel.naval_architecture.holtrop_mennen import (
+        effective_power,
+        range_flags,
+    )
     from digitalmodel.naval_architecture.hull_form import (
         displacement_from_cb,
         froude_number,
@@ -101,6 +177,11 @@ def run_hull_resistance(input_payload: dict[str, Any]) -> dict[str, Any]:
         "wetted_surface_m2": wetted_surface,
         "total_resistance_N": resistance_n,
         "effective_power_W": effective_power(resistance_n, speed_ms),
+        "method_range_flags": range_flags(
+            hull["lwl_m"], hull["beam_m"], hull["draft_m"],
+            coefficients["cp"], hull["cstern"],
+        ),
+        "inputs_not_used": _not_used("hull", hull, _HULL_RESISTANCE_NOT_USED),
     }
 
 
@@ -109,6 +190,8 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         block_coefficient,
         midship_coefficient,
         prismatic_coefficient,
+        vertical_prismatic_coefficient,
+        volumetric_coefficient,
         waterplane_coefficient,
     )
 
@@ -124,6 +207,8 @@ def _hull_form_coefficients(hull: dict[str, Any]) -> dict[str, float]:
         "cb": cb,
         "cm": cm,
         "cwp": cwp,
+        "cvp": vertical_prismatic_coefficient(cb, cwp),
+        "cv": volumetric_coefficient(hull["displacement_m3"], hull["lwl_m"]),
         "cp": hull.get("cp", cp_from_cb_cm),
         "cp_from_cb_cm": cp_from_cb_cm,
     }
@@ -139,8 +224,11 @@ def _holtrop_resistance(
         wetted_surface_holtrop,
     )
 
-    abt = hull.get("bulbous_bow_area_m2", 0.0)
-    at = hull.get("transom_area_m2", 0.0)
+    abt = float(hull["bulbous_bow_area_m2"])
+    at = float(hull["transom_area_m2"])
+    # hb enters only the bulb terms; tf also enters the correlation allowance.
+    tf = float(hull.get("draft_forward_m", hull["draft_m"]))
+    hb = float(hull.get("bulb_centre_height_m", 0.0))
     wetted_surface = wetted_surface_holtrop(
         hull["lwl_m"],
         hull["beam_m"],
@@ -162,9 +250,11 @@ def _holtrop_resistance(
         hull["cstern"],
         speed_ms,
         abt,
-        hull["draft_m"],
-        0.0,
+        tf,
+        hb,
         at,
+        appendage_areas=hull.get("appendage_areas_m2"),
+        appendage_factors=hull.get("appendage_factors"),
     )
     return wetted_surface, resistance_n
 
@@ -230,3 +320,20 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
             "yaw": rigid.yaw,
         }
     return result
+
+
+# #5415: supplied inputs the methods above do not read, named beside the result.
+_PLATFORM_VESSEL_NOT_USED = {
+    "waterplane_area_m2": "not used: GM = KB + I_wp / V - KG takes BM from "
+    "waterplane_inertia_m4; the area is only checked to be positive",
+}
+_HULL_RESISTANCE_NOT_USED = {
+    "cm": "not used: Cm is computed from midship_area_m2 / (beam_m x draft_m) "
+    "and that value enters the Holtrop-Mennen resistance",
+}
+
+
+def _not_used(where: str, block: Any, reasons: dict[str, str]) -> list[dict[str, str]]:
+    from digitalmodel.common.workflow_inputs import inputs_not_used
+
+    return inputs_not_used(where, block, reasons)

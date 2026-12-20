@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from digitalmodel.common.limits import display_round, within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enums
@@ -136,7 +138,7 @@ class SLayConfig(BaseModel):
         return {
             "overbend_bending_strain": round(bending_strain, 6),
             "overbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "overbend_strain_utilisation": round(utilisation, 3),
+            "overbend_strain_utilisation": display_round(utilisation, 3, 1.0),
             "stinger_radius_m": self.stinger_radius,
             "min_stinger_radius_m": round(D / (2.0 * self.strain_limit_overbend), 1),
         }
@@ -187,7 +189,7 @@ class SLayConfig(BaseModel):
             "sagbend_radius_m": round(R_sag, 1),
             "sagbend_bending_strain": round(bending_strain, 6),
             "sagbend_bending_stress_MPa": round(bending_stress / 1e6, 1),
-            "sagbend_strain_utilisation": round(utilisation, 3),
+            "sagbend_strain_utilisation": display_round(utilisation, 3, 1.0),
             "horizontal_tension_kN": round(H / 1000.0, 1),
         }
 
@@ -224,7 +226,7 @@ class SLayConfig(BaseModel):
             H_req = w * R_min
             # H = T*cos(theta) <= T, so no departure angle reaches R_min when
             # the required horizontal tension exceeds the lay tension.
-            feasible = H_req <= T
+            feasible = within_limit(H_req, T)
             if feasible:
                 cos_theta = H_req / T
                 cos_theta = min(1.0, max(-1.0, cos_theta))

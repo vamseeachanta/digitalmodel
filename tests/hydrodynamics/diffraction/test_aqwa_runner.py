@@ -37,6 +37,20 @@ def _load_spec(path: Path) -> DiffractionSpec:
     return DiffractionSpec.from_yaml(path)
 
 
+def _writes_lis(proc):
+    """subprocess.run side effect: write ``<deck stem>.LIS`` and return *proc*.
+
+    A zero exit code without a current listing is a FAILED run (D1-03), so
+    mocked successful solver calls produce the listing AQWA would write.
+    """
+
+    def _run(cmd, *args, cwd=None, **kwargs):
+        Path(cwd, f"{Path(cmd[-1]).stem}.LIS").write_text("", encoding="utf-8")
+        return proc
+
+    return _run
+
+
 # ---------------------------------------------------------------------------
 # TestAQWARunStatus
 # ---------------------------------------------------------------------------
@@ -287,7 +301,9 @@ class TestAQWARunnerExecute:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result) as mock_run:
+            with patch(
+                "subprocess.run", side_effect=_writes_lis(mock_result)
+            ) as mock_run:
                 result = runner.execute()
                 mock_run.assert_called_once()
                 # Verify /nowind flag is in the command args
@@ -449,7 +465,7 @@ class TestAQWARunnerRun:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result):
+            with patch("subprocess.run", side_effect=_writes_lis(mock_result)):
                 result = runner.run(spec)
                 assert result.status == AQWARunStatus.COMPLETED
                 assert result.input_file.exists()
@@ -568,6 +584,24 @@ class TestRunAqwaConvenience:
         result = run_aqwa(spec, output_dir=tmp_path, dry_run=True)
         assert isinstance(result, AQWARunResult)
 
+    def test_convenience_passes_executable_path(
+        self, ship_raos_spec_path, tmp_path
+    ):
+        """#1521: an explicit executable reaches AQWARunConfig unchanged."""
+        spec = _load_spec(ship_raos_spec_path)
+        exe = tmp_path / "v261" / "aqwa.exe"
+        with patch(
+            "digitalmodel.hydrodynamics.diffraction.aqwa_runner.AQWARunner"
+        ) as runner_cls:
+            run_aqwa(spec, output_dir=tmp_path, executable_path=str(exe))
+        config = runner_cls.call_args.args[0]
+        assert config.executable_path == exe
+        with patch(
+            "digitalmodel.hydrodynamics.diffraction.aqwa_runner.AQWARunner"
+        ) as runner_cls:
+            run_aqwa(spec, output_dir=tmp_path)
+        assert runner_cls.call_args.args[0].executable_path is None
+
     def test_convenience_accepts_timeout(self, ship_raos_spec_path, tmp_path):
         spec = _load_spec(ship_raos_spec_path)
         result = run_aqwa(
@@ -665,7 +699,7 @@ def _run_solver_success(runner):
     mock_proc.stdout = "AQWA completed"
     mock_proc.stderr = ""
     with patch.object(runner, "_detect_executable", return_value=Path("aqwa.exe")), \
-            patch("subprocess.run", return_value=mock_proc):
+            patch("subprocess.run", side_effect=_writes_lis(mock_proc)):
         return runner.execute()
 
 

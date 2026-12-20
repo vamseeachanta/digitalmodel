@@ -15,6 +15,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
@@ -229,9 +231,9 @@ def _line_summary(
     }
     governing_mechanism = min(margins, key=margins.get)
     line_pass = (
-        fatigue_margin >= 1.0
-        and creep_margin >= 1.0
-        and compression_margin >= 1.0
+        within_limit(1.0, fatigue_margin)
+        and within_limit(1.0, creep_margin)
+        and within_limit(1.0, compression_margin)
     )
     summary = {
         "line_id": line_id,

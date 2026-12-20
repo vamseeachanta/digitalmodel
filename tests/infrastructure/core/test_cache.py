@@ -32,9 +32,16 @@ def memory_client():
 def redis_client():
     """Create a CacheClient backed by fakeredis."""
     fakeredis = pytest.importorskip("fakeredis")
+    redis = pytest.importorskip("redis")
 
     client = CacheClient(CacheConfig(enable_redis=False, default_ttl=60))
-    client.redis = fakeredis.FakeRedis(decode_responses=False)
+    # FakeRedis() itself fails with redis 8.2 (fakeredis 2.34.1), so build a
+    # normal client on the fake connection.
+    client.redis = redis.Redis(
+        connection_pool=redis.ConnectionPool(
+            connection_class=fakeredis.FakeConnection, server=fakeredis.FakeServer()
+        )
+    )
     client.backend = "redis"
     return client
 

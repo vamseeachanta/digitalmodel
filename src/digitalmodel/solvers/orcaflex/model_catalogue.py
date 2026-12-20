@@ -217,13 +217,10 @@ def find_usage(root: Path, groups: list) -> dict[str, list[str]]:
             for p in paths
         }
     )
+    names = {owner: "/".join(owner.split("/")[-2:]) for owner in owners}
     patterns = {
-        owner: re.compile(
-            r"(?<![\w.-])"
-            + re.escape("/".join(owner.split("/")[-2:]))
-            + r"(?![\w.-])"
-        )
-        for owner in owners
+        owner: re.compile(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])")
+        for owner, name in names.items()
     }
     usage: dict[str, list[str]] = {owner: [] for owner in owners}
     candidates = [root / "docs/registry/workflows.yaml"]
@@ -233,7 +230,8 @@ def find_usage(root: Path, groups: list) -> dict[str, list[str]]:
         if path.is_file() and path.suffix in (".py", ".yaml", ".yml", ".md", ".json"):
             text = read_text(path).replace("\\", "/")
             for owner, pattern in patterns.items():
-                if pattern.search(text):
+                # The plain substring test rules out almost every file cheaply.
+                if names[owner] in text and pattern.search(text):
                     usage[owner].append(path.relative_to(root).as_posix())
     return usage
 

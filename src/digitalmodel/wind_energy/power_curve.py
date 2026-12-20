@@ -21,7 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
-_trapz = getattr(np, "trapezoid", None) or np.trapz  # numpy 1.x and 2.x
+# numpy 1.x has only trapz; 2.x renamed it trapezoid.
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 from .atmosphere import RHO_STANDARD
 
@@ -114,7 +115,7 @@ class PowerCurve:
     def aep_mwh_from_weibull(self, weibull, du: float = 0.05) -> float:
         """Annual energy, MWh, integrating the curve over a Weibull pdf."""
         u = np.arange(0.0, self.cut_out + 5.0, du)
-        return float(_trapz(self.power(u) * weibull.pdf(u), u) * HOURS_PER_YEAR / 1000.0)
+        return float(_trapezoid(self.power(u) * weibull.pdf(u), u) * HOURS_PER_YEAR / 1000.0)
 
     # --- construction -----------------------------------------------------
     @classmethod

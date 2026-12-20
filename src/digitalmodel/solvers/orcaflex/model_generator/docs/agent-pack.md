@@ -396,12 +396,8 @@ The table retains the map order; W001–W440 are one-based row identities in tha
 | W194 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` — `OrcaFlexBatchConverter._real_convert` | [docs/registry/implementation-map.yaml:L6903-L6915] |
 | W195 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` — `OrcaFlexBatchConverter._mock_convert` | [docs/registry/implementation-map.yaml:L6916-L6925] |
 | W196 | `src/digitalmodel/solvers/orcaflex/examples_integration/converter.py` — `YamlConverter.convert_batch` | [docs/registry/implementation-map.yaml:L6926-L6935] |
-| W197 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` — `DownloadedExamplesIntegrator._infer_components` | [docs/registry/implementation-map.yaml:L6936-L6945] |
-| W198 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` — `DownloadedExamplesIntegrator._extract_common_configs` | [docs/registry/implementation-map.yaml:L6946-L6955] |
 | W199 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` — `KnowledgeIntegrator._extract_patterns` | [docs/registry/implementation-map.yaml:L6956-L6965] |
 | W200 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` — `KnowledgeIntegrator.build_searchable_index` | [docs/registry/implementation-map.yaml:L6966-L6975] |
-| W201 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` — `OrcFxAPIConverter._initialize_api` | [docs/registry/implementation-map.yaml:L6976-L6985] |
-| W202 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` — `OrcFxAPIConverter.convert_file` | [docs/registry/implementation-map.yaml:L6986-L6995] |
 | W203 | `src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py` — `detect_format` | [docs/registry/implementation-map.yaml:L6996-L7005] |
 | W204 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` — `ModularToSingleConverter.convert` | [docs/registry/implementation-map.yaml:L7006-L7019] |
 | W205 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` — `ModularToSingleConverter._merge_master` | [docs/registry/implementation-map.yaml:L7020-L7029] |

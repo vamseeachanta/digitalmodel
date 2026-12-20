@@ -11,7 +11,6 @@ this module provides:
 
 from __future__ import annotations
 
-import logging
 from typing import Optional
 
 import numpy as np
@@ -23,12 +22,12 @@ from .models import (
     classify_depth,
 )
 
-logger = logging.getLogger(__name__)
-
-
 # ---------------------------------------------------------------------------
 # DNV-RP-C205 shallow water validation factors
 # ---------------------------------------------------------------------------
+
+
+_MIN_FITTED_H_OVER_T = 1.05
 
 
 def dnv_shallow_water_factor(
@@ -55,16 +54,16 @@ def dnv_shallow_water_factor(
     float
         Correction factor >= 1.0.  Returns 1.0 for deep water (h/T > 5).
 
+    Raises
+    ------
+    ValueError
+        If h/T is NaN or below 1.05 (the lower end of the fit; h/T <= 1 is a
+        grounded hull), or if *dof* has no fitted coefficients (HL-09).
+
     References
     ----------
     DNV-RP-C205 (2021), Table 7-1, Shallow water added mass correction.
     """
-    if h_over_T > 5.0:
-        return 1.0
-
-    # Clamp to reasonable minimum
-    h_over_T = max(h_over_T, 1.05)
-
     # Empirical curve fits to DNV-RP-C205 Table 7-1
     # Form: factor = 1 + a / (h/T - 1)^b   (asymptotic amplification)
     _coefficients = {
@@ -77,8 +76,16 @@ def dnv_shallow_water_factor(
 
     dof_lower = dof.lower()
     if dof_lower not in _coefficients:
-        logger.warning("Unknown DOF '%s', using heave coefficients", dof)
-        dof_lower = "heave"
+        raise ValueError(
+            f"dof must be one of {sorted(_coefficients)}, got {dof!r}"
+        )
+    if not h_over_T >= _MIN_FITTED_H_OVER_T:
+        raise ValueError(
+            f"h_over_T must be >= {_MIN_FITTED_H_OVER_T} (the fitted range; "
+            f"h/T <= 1 is a grounded hull), got {h_over_T!r}"
+        )
+    if h_over_T > 5.0:
+        return 1.0
 
     a, b = _coefficients[dof_lower]
     factor = 1.0 + a / (h_over_T - 1.0) ** b
@@ -121,6 +128,7 @@ def validate_shallow_water_results(
         depth_class : str
             Depth classification string.
     """
+    depth_class = classify_depth(water_depth, draft).value  # checks both inputs
     h_over_T = water_depth / draft
 
     # Extract heave added mass (index 2 for heave in standard 6-DOF)
@@ -132,7 +140,7 @@ def validate_shallow_water_results(
             "capytaine_ratio": float("nan"),
             "dnv_factor": dnv_shallow_water_factor(h_over_T, "heave"),
             "relative_error": float("nan"),
-            "depth_class": classify_depth(water_depth, draft).value,
+            "depth_class": depth_class,
         }
 
     # Heave-heave diagonal: index (2, 2) in the DOF matrix
@@ -147,7 +155,7 @@ def validate_shallow_water_results(
             "capytaine_ratio": float("nan"),
             "dnv_factor": dnv_shallow_water_factor(h_over_T, "heave"),
             "relative_error": float("nan"),
-            "depth_class": classify_depth(water_depth, draft).value,
+            "depth_class": depth_class,
         }
 
     ratios = A33_shallow[mask] / A33_deep[mask]
@@ -159,7 +167,7 @@ def validate_shallow_water_results(
         "capytaine_ratio": capytaine_ratio,
         "dnv_factor": dnv_factor,
         "relative_error": relative_error,
-        "depth_class": classify_depth(water_depth, draft).value,
+        "depth_class": depth_class,
     }
 
 
@@ -199,8 +207,8 @@ def pianc_bank_suction_force(
     midship_area: float,
     bank_clearance: float,
     slope: BankSlopeType,
-    beam: float = 1.0,
-    vessel_length: float = 1.0,
+    beam: float,
+    vessel_length: float,
     rho: float = 1025.0,
 ) -> BankEffectResult:
     """PIANC 121 bank suction force model.
@@ -228,9 +236,9 @@ def pianc_bank_suction_force(
     slope : BankSlopeType
         Bank slope category.
     beam : float
-        Vessel beam [m], for non-dimensionalisation.
+        Vessel beam [m], for non-dimensionalisation.  Required.
     vessel_length : float
-        Vessel length [m], for yaw moment lever arm.
+        Vessel length [m], for yaw moment lever arm.  Required.
     rho : float
         Water density [kg/m³].
 
@@ -238,14 +246,53 @@ def pianc_bank_suction_force(
     -------
     BankEffectResult
 
+    Raises
+    ------
+    ValueError
+        If any numeric input is non-finite; if water depth, midship
+        area, beam, vessel length or density is not > 0; if speed is
+        negative; or if the bank clearance is less than beam / 2 (the
+        vessel side would lie inside the bank).
+
     References
     ----------
     PIANC Report 121 (2014), §5.2, Harbour Approach Channels.
     """
+    # HL-01: invalid geometry raises instead of returning a vanishing
+    # ("no bank effect") or amplified force.
+    inputs = {
+        "speed_ms": speed_ms,
+        "water_depth": water_depth,
+        "midship_area": midship_area,
+        "bank_clearance": bank_clearance,
+        "beam": beam,
+        "vessel_length": vessel_length,
+        "rho": rho,
+    }
+    for name, value in inputs.items():
+        if value is None or not np.isfinite(value):
+            raise ValueError(
+                f"pianc_bank_suction_force: {name} must be finite, got {value!r}"
+            )
+    for name in ("water_depth", "midship_area", "beam", "vessel_length", "rho"):
+        if inputs[name] <= 0:
+            raise ValueError(
+                f"pianc_bank_suction_force: {name} must be > 0, got {inputs[name]!r}"
+            )
+    if speed_ms < 0:
+        raise ValueError(
+            f"pianc_bank_suction_force: speed_ms must be >= 0, got {speed_ms!r}"
+        )
+    if bank_clearance < beam / 2.0:
+        raise ValueError(
+            "pianc_bank_suction_force: bank_clearance "
+            f"({bank_clearance!r} m) is less than beam / 2 ({beam / 2.0!r} m)"
+        )
+
     a, b = _BANK_FORCE_COEFFICIENTS[slope]
 
     # Non-dimensional bank proximity function
-    f_bank = a * np.exp(-b * bank_clearance / beam) if beam > 0 else 0.0
+    f_bank = a * np.exp(-b * bank_clearance / beam)
 
     # Lateral force
     F_y = rho * speed_ms**2 * (midship_area / water_depth) * f_bank
@@ -303,7 +350,17 @@ def pianc_bank_clearance_width(
     References
     ----------
     PIANC Report 121 (2014), Table 5.4.
+
+    Raises
+    ------
+    ValueError
+        If the beam is not finite and > 0, the speed is not finite and >= 0,
+        or the depth or draft is invalid (HL-10).
     """
+    if not (np.isfinite(beam) and beam > 0):
+        raise ValueError(f"beam must be finite and > 0, got {beam!r}")
+    if not (np.isfinite(speed_knots) and speed_knots >= 0):
+        raise ValueError(f"speed_knots must be finite and >= 0, got {speed_knots!r}")
     # Determine speed category
     if speed_knots < 8.0:
         speed_cat = "slow"

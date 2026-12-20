@@ -17,6 +17,8 @@ naval_arch:
       angles_deg: [0, 10, 20, 30, 40, 50, 60, 70]
       gz_m: [0.0, 0.286, 0.594, 0.945, 1.326, 1.402, 1.219, 0.823]
       gm_m: 1.10
+      # Assumed for this example. For a ship, give downflooding_angle_deg.
+      downflooding_not_limiting: example curve, no opening data
     flooding:
       compartment_volume_m3: 500.0
       permeability: 0.85

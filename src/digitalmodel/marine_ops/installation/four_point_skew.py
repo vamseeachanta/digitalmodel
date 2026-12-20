@@ -18,6 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 
 def _screen_basis():
     # Read only literal assignments: importing the OrcaFlex package initializer
@@ -159,7 +161,7 @@ def _reference_misfit(points, height, lengths):
 def _tilt(cog, hook):
     # Concurrent-force moment equilibrium: (H-C) x Wg=0, g=(H-C)/|H-C|.
     tilt = float(np.degrees(np.arctan2(np.linalg.norm(cog[:2] - hook[:2]), hook[2] - cog[2])))
-    return {"tilt_deg": tilt, "tilt_exceeds_3_deg": tilt > 3.0}
+    return {"tilt_deg": tilt, "tilt_exceeds_3_deg": not within_limit(tilt, 3.0)}
 
 
 def _system(points, height, weight, ea, lengths, cog, kw, misfit, hook):

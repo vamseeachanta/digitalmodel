@@ -24,6 +24,18 @@ _BS_C_PARAMS = {
 }
 
 
+def _bs_catalogue_params(curve_id: str) -> Dict:
+    """Bilinear parameters of a BS 7608 catalogue record (tabulated A2)."""
+    rec = get_library_curve(curve_id)
+    return {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "A": 10**rec.log_a1, "m": rec.m1, "A1": 10**rec.log_a1, "m1": rec.m1,
+        "A2": 10**rec.log_a2, "m2": rec.m2,
+        "N_transition": rec.n_transition, "fatigue_limit": rec.endurance_limit,
+        "a2_mode": "tabulated", "cutoff": False,
+    }
+
+
 def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
     """Bind a Class C catalogue reference to its published parameters."""
     if params.get("curve_id") != _bs_c.curve_id:
@@ -83,16 +95,18 @@ class SNCurve:
         'WJ': {'A': 4.24e11, 'm': 3.17, 'fatigue_limit': 0},  # Welded joints
     }
 
-    # BS 7608 curves
+    # BS 7608:2014 (+A1:2015) clause 16.2, Table 18 design curves in air, both
+    # segments (clause 16.4 slope m + 2 below the knee, no cut-off), from the
+    # shared catalogue with the edition in each entry (#5434, PRO-118). The
+    # former rows matched the wrong StandardSNCurves rows: class B used m = 3
+    # for the m = 4 of Table 18 (life 1.56x long at 400 MPa). W is class W1.
     BS_CURVES = {
-        'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': _BS_C_PARAMS.copy(),
-        'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
-        'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
-        'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
-        'F2': {'A': 2.5e10, 'm': 3.0, 'fatigue_limit': 25.0},
-        'G': {'A': 1.0e10, 'm': 3.0, 'fatigue_limit': 20.0},
-        'W': {'A': 3.9e9, 'm': 3.0, 'fatigue_limit': 16.0},
+        "C": _BS_C_PARAMS.copy(),
+        **{
+            name: _bs_catalogue_params(f"BS7608:{cls}:air")
+            for name, cls in (("B", "B"), ("D", "D"), ("E", "E"), ("F", "F"),
+                              ("F2", "F2"), ("G", "G"), ("W", "W1"))
+        },
     }
 
     def __init__(self, curve_type: str = 'power_law', **params):
@@ -162,7 +176,7 @@ class SNCurve:
         elif standard.upper() == 'BS':
             if curve_class in self.BS_CURVES:
                 self.params.update(self.BS_CURVES[curve_class])
-                self.curve_type = 'bilinear' if curve_class == 'C' else 'power_law'
+                self.curve_type = 'bilinear'
             else:
                 raise ValueError(f"Unknown BS curve class: {curve_class}")
         else:

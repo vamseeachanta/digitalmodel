@@ -107,7 +107,7 @@ class WellboreHydraulics:
         Uses the Bingham Plastic laminar slot-flow approximation derived from
         SI first principles and converted to field units:
 
-            dp/dL [psi/ft] = PV * AV / (239400 * D_eq^2)
+            dp/dL [psi/ft] = PV * AV / (59850 * D_eq^2)
                            + YP / (200 * D_eq)
 
         where:
@@ -117,10 +117,17 @@ class WellboreHydraulics:
             YP    = yield point, lbf/100 ft^2
 
         Constant derivation:
-            Slot-flow Bingham: dp/dz [Pa/m] = 12*mu*v/w^2 + 6*tau_y/w
-            Converting v[ft/min -> m/s], w[in -> m], mu[cp -> Pa.s], tau_y[lbf/100ft^2 -> Pa]:
-            K1 = 12 * 0.3048 / (1000 * 196.85 * 0.0254^2 * 6894.757) ≈ 1/239400
+            Slot-flow Bingham with gap h = D_eq/2 (the annulus clearance):
+            dp/dz [Pa/m] = 12*mu*v/h^2 + 3*tau_y/h = 48*mu*v/D_eq^2 + 6*tau_y/D_eq
+            Converting v[ft/min -> m/s], D_eq[in -> m], mu[cp -> Pa.s], tau_y[lbf/100ft^2 -> Pa]:
+            K1 = 48 * 0.3048 / (1000 * 196.85 * 0.0254^2 * 6894.757) ≈ 1/59850
             K2 = 6 * 0.4788 * 0.3048 / (0.0254 * 6894.757)           ≈ 1/200
+            K1 equals the laminar Bingham annulus term mu*v/(1000*D_eq^2) with v
+            in ft/s (Bourgoyne et al., Applied Drilling Engineering, 1986,
+            section 4.6) after v = AV/60. The former 239400 put D_eq where the
+            gap D_eq/2 belongs and made the viscous term 4 times too small
+            (#5434): for 400 gpm in 8.5 x 5 in it understated the annular loss
+            by 16 % and overstated the swab-limited trip speed about 4 times.
 
         Returns frictional pressure loss = (dp/dL) * tvd.
         """
@@ -129,7 +136,7 @@ class WellboreHydraulics:
             return 0.0
         d_eq = self.hole_diameter - self.pipe_od  # inches
         dp_per_ft = (
-            (self.plastic_viscosity * av) / (239400.0 * d_eq ** 2)
+            (self.plastic_viscosity * av) / (59850.0 * d_eq ** 2)
             + self.yield_point / (200.0 * d_eq)
         )
         return dp_per_ft * self.tvd

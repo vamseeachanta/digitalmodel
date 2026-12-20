@@ -1,0 +1,35 @@
+# Re-runs the quality gates when a pull request's base branch changes.
+#
+# GitHub sends one event, pull_request "edited", for a base change and for every title or
+# description edit. That event no longer starts quality-gates.yml itself: the newest run of a
+# workflow on the head commit stands for that workflow in the pull request's checks, so a
+# skipped edit run hid the earlier "Run Quality Gates" result and the pull request read as
+# blocked although both required checks had passed (#5085, #5147, #5148, #5155, #4975).
+#
+# This workflow has a different name, so its runs, skipped or not, never stand in for a
+# Quality Gates or PR fast gate run, and it reports no required check name. A base change
+# runs the same gates (called workflow, check "Gates on the new base / Run Quality Gates").
+name: PR base change
+
+on:
+  pull_request:
+    types: [edited]
+
+concurrency:
+  # A title or description edit gets a group of its own, so it cancels no base-change run.
+  # "-base" keeps this group apart from the called workflow's own group ("PR base change-pr-N"):
+  # a caller and callee in one group would cancel each other.
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}${{ github.event.changes.base && '-base' || format('-edit-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  quality-gates:
+    name: Gates on the new base
+    # Only a base change: a title or description edit runs nothing. Drafts wait for ready.
+    if: ${{ github.event.changes.base && !github.event.pull_request.draft }}
+    uses: ./.github/workflows/quality-gates.yml

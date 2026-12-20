@@ -29,6 +29,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 SQRT3 = math.sqrt(3.0)
 
 
@@ -39,11 +41,13 @@ SQRT3 = math.sqrt(3.0)
 
 def plastic_axial_capacity(diameter: float, t: float, f_y: float) -> float:
     """Plastic axial-force capacity ``Sp = fy * pi * (D - t) * t`` [force]."""
+    _require_pipe_inputs(diameter, t, f_y=f_y)
     return f_y * math.pi * (diameter - t) * t
 
 
 def plastic_moment_capacity(diameter: float, t: float, f_y: float) -> float:
     """Plastic moment capacity ``Mp = fy * (D - t)^2 * t`` [moment]."""
+    _require_pipe_inputs(diameter, t, f_y=f_y)
     return f_y * (diameter - t) ** 2 * t
 
 
@@ -54,6 +58,7 @@ def pressure_containment_resistance(
 
     Uses ``fcb = min(fy, fu / 1.15)`` as the characteristic strength.
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, f_u=f_u)
     fcb = min(f_y, f_u / 1.15)
     return (2.0 * t / (diameter - t)) * fcb * (2.0 / SQRT3)
 
@@ -179,7 +184,7 @@ def local_buckling_lcc(
         raise ValueError("derived utilisation must be finite") from exc
     if not math.isfinite(uf):
         raise ValueError("derived utilisation must be finite")
-    return LocalBucklingResult(utilisation=uf, passes=uf <= 1.0)
+    return LocalBucklingResult(utilisation=uf, passes=within_limit(uf, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -203,6 +208,9 @@ def elastic_collapse_pressure(
     diameter: float, t: float, youngs_modulus: float, poisson_ratio: float = 0.3
 ) -> float:
     """Elastic (thin-shell) collapse pressure ``Pel = 2 E (t/D)^3 / (1 - nu^2)``."""
+    _require_pipe_inputs(diameter, t, youngs_modulus=youngs_modulus)
+    if not -1.0 < poisson_ratio <= 0.5:
+        raise ValueError("poisson_ratio must be above -1 and at most 0.5")
     return 2.0 * youngs_modulus * (t / diameter) ** 3 / (1.0 - poisson_ratio**2)
 
 
@@ -214,6 +222,7 @@ def plastic_collapse_pressure(
     ``alpha_fab`` is the fabrication (manufacturing-process) factor (1.0 for
     seamless, < 1 for welded; supplied by the caller).
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
     return f_y * alpha_fab * 2.0 * (t / diameter)
 
 
@@ -263,13 +272,8 @@ def collapse_pressure(
         positive, the wall fills the section, or ovality or Poisson's ratio is
         not usable.
     """
-    _require_pipe_inputs(
-        diameter, t, f_y=f_y, youngs_modulus=youngs_modulus, alpha_fab=alpha_fab
-    )
-    if not math.isfinite(ovality):
-        raise ValueError("ovality must be finite")
-    if not -1.0 < poisson_ratio <= 0.5:
-        raise ValueError("poisson_ratio must be above -1 and at most 0.5")
+    if not math.isfinite(ovality) or ovality < 0:
+        raise ValueError("ovality must be finite and >= 0")
     if ovality < MINIMUM_OVALITY:
         ovality = MINIMUM_OVALITY  # DNV code minimum imperfection
 
@@ -357,7 +361,24 @@ def propagation_pressure(
     -------
     float
         Propagation-buckling pressure [pressure].
+
+    Raises
+    ------
+    ValueError
+        If ``diameter``, ``t``, ``f_y`` or ``alpha_fab`` is not finite and
+        positive, or the wall fills the section (``diameter <= 2 t``). The
+        message starts with the name of the input. These are domain checks on
+        the formula, not limits taken from DNV-OS-F101 or DNV-ST-F101.
+
+    Examples
+    --------
+    Worked case of issue #5057 in metres and MPa (D 0.3239 m, t 15.900 mm,
+    fy 450 MPa, seamless):
+
+    >>> round(propagation_pressure(0.3239, 0.0159, 450.0, 1.0), 3)
+    8.409
     """
+    _require_pipe_inputs(diameter, t, f_y=f_y, alpha_fab=alpha_fab)
     return 35.0 * f_y * alpha_fab * (t / diameter) ** 2.5
 
 
@@ -421,5 +442,5 @@ def propagation_check(
         net_external_pressure=net_external_pressure,
         propagation_resistance=resistance,
         utilisation=util,
-        propagates=util > 1.0,
+        propagates=not within_limit(util, 1.0),
     )

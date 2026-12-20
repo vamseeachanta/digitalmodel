@@ -33,6 +33,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 G_M_S2 = 9.80665
 """Standard gravity [m/s2]."""
 
@@ -248,6 +250,12 @@ class Proportioner:
             raise ValueError(
                 "proportioner needs 0 <= min_solution_flow_lpm < max_solution_flow_lpm"
             )
+        for name in ("max_concentrate_flow_lpm", "rated_concentration_percent"):
+            value = getattr(self, name)
+            if value is not None and not (math.isfinite(value) and value > 0.0):
+                raise ValueError(
+                    f"proportioner.{name} must be finite and > 0, got {value}"
+                )
 
 
 @dataclass(frozen=True)
@@ -269,12 +277,22 @@ def proportioner_check(
     concentration_percent: float | None = None,
 ) -> ProportionerCheck:
     """Screen the design point against the proportioner rated envelope."""
+    for name, value in (
+        ("design_solution_flow_lpm", design_solution_flow_lpm),
+        ("injection_rate_lpm", injection_rate_lpm),
+    ):
+        if not (math.isfinite(value) and value >= 0.0):
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+    if concentration_percent is not None and not (
+        math.isfinite(concentration_percent) and concentration_percent > 0.0
+    ):
+        raise ValueError(
+            f"concentration_percent must be finite and > 0, got {concentration_percent}"
+        )
     messages: list[str] = []
-    flow_ok = (
-        proportioner.min_solution_flow_lpm
-        <= design_solution_flow_lpm
-        <= proportioner.max_solution_flow_lpm
-    )
+    flow_ok = within_limit(
+        proportioner.min_solution_flow_lpm, design_solution_flow_lpm
+    ) and within_limit(design_solution_flow_lpm, proportioner.max_solution_flow_lpm)
     if not flow_ok:
         messages.append(
             f"design solution flow {design_solution_flow_lpm:.0f} L/min outside "
@@ -283,7 +301,7 @@ def proportioner_check(
         )
     conc_ok = True
     if proportioner.max_concentrate_flow_lpm is not None:
-        conc_ok = injection_rate_lpm <= proportioner.max_concentrate_flow_lpm
+        conc_ok = within_limit(injection_rate_lpm, proportioner.max_concentrate_flow_lpm)
         if not conc_ok:
             messages.append(
                 f"concentrate injection {injection_rate_lpm:.1f} L/min exceeds "
@@ -323,7 +341,9 @@ def proportioner_check(
 
 
 def pipe_velocity_m_s(flow_lpm: float, diameter_mm: float) -> float:
-    if diameter_mm <= 0.0:
+    if not (math.isfinite(flow_lpm) and flow_lpm >= 0.0):
+        raise ValueError(f"flow_lpm must be finite and >= 0, got {flow_lpm}")
+    if not (math.isfinite(diameter_mm) and diameter_mm > 0.0):
         raise ValueError("diameter_mm must be > 0")
     q_m3s = flow_lpm / 60000.0
     area = math.pi * (diameter_mm / 1000.0) ** 2 / 4.0
@@ -362,6 +382,15 @@ def darcy_weisbach_headloss_m(
 ) -> float:
     """Darcy-Weisbach friction loss [m]; Swamee-Jain explicit friction
     factor for turbulent flow, ``f = 64/Re`` for laminar (Re < 2300)."""
+    for name, value in (
+        ("flow_lpm", flow_lpm),
+        ("length_m", length_m),
+        ("diameter_mm", diameter_mm),
+        ("roughness_mm", roughness_mm),
+        ("kinematic_viscosity_m2_s", kinematic_viscosity_m2_s),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     if flow_lpm < 0.0 or length_m < 0.0:
         raise ValueError("flow_lpm and length_m must be >= 0")
     if diameter_mm <= 0.0 or roughness_mm < 0.0 or kinematic_viscosity_m2_s <= 0.0:
@@ -592,7 +621,7 @@ def solve_tree_network(
         pump_head_margin_m=margin,
         pump_head_margin_percent=100.0 * margin / pump.rated_head_m,
         pump_flow_margin_lpm=pump.rated_flow_lpm - total_flow,
-        pump_head_ok=margin >= 0.0,
-        pump_flow_ok=pump.rated_flow_lpm >= total_flow,
+        pump_head_ok=within_limit(governing.required_pump_head_m, pump.rated_head_m),
+        pump_flow_ok=within_limit(total_flow, pump.rated_flow_lpm),
         max_velocity_m_s=max(r.velocity_m_s for r in run_results.values()),
     )

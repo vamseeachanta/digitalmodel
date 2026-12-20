@@ -76,7 +76,17 @@ def test_no_article_401_laminate_thickness_equation_is_used():
     param_fields = set(cr.CompositeRepairParameters.__dataclass_fields__)
     assert not any(SIZING_NAME_RE.search(f) for f in context_fields | param_fields)
 
-    payload = cr.recommend_composite_repair({"pressure_psi": 500.0}).to_dict()
+    payload = cr.recommend_composite_repair(
+        {
+            "active_leak": False,
+            "through_wall_now": False,
+            "through_wall_within_repair_life": False,
+            "service": "oil",
+            "pressure_psi": 500.0,
+            "repair_life_yr": 20.0,
+            "axial_load": False,
+        }
+    ).to_dict()
     assert sorted(payload) == PAYLOAD_KEYS
 
 

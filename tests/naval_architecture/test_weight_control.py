@@ -354,17 +354,18 @@ def test_xlsx_round_trip(tmp_path):
 def test_csv_import_defaults_and_errors(tmp_path):
     path = tmp_path / "in.csv"
     path.write_text(
-        "item_id,group_code,mass_t,vcg_m,lcg_m\na,2.11,10,1,2\n,,,,\nb,6,5,3,4\n"
+        "item_id,group_code,mass_t,vcg_m,lcg_m,tcg_m\n"
+        "a,2.11,10,1,2,0\n,,,,,\nb,6,5,3,4,0\n"
     )
     reg = read_register_csv(path, "sfi")
     assert reg.scheme == "SFI" and reg.revisions == ("A",)
     assert [i.status for i in reg.items()] == [WeightStatus.ESTIMATED] * 2
     assert [g.group for g in rollup(reg, POLICY).groups] == ["2", "6"]
 
-    path.write_text("item_id,group_code,mass_t,vcg_m,lcg_m\na,2,,1,2\n")
+    path.write_text("item_id,group_code,mass_t,vcg_m,lcg_m,tcg_m\na,2,,1,2,0\n")
     with pytest.raises(ValueError, match=r"row 2: missing \['mass_t'\]"):
         read_register_csv(path, "SFI")
-    path.write_text("item_id,group_code,mass_t,vcg_m,lcg_m\na,2,x,1,2\n")
+    path.write_text("item_id,group_code,mass_t,vcg_m,lcg_m,tcg_m\na,2,x,1,2,0\n")
     with pytest.raises(ValueError, match="not a number"):
         read_register_csv(path, "SFI")
 

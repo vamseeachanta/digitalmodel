@@ -10,7 +10,30 @@ IEEE 1547.4-2011 §5 — Frequency and voltage regulation for island systems.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+
+
+def _require_positive(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value > 0):
+        raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
+def _require_droop(name: str, value: float) -> None:
+    if not (math.isfinite(value) and 0 <= value <= 10):
+        raise ValueError(f"{name} must be in [0, 10], got {value}")
+
+
+def _check_governor(governor: "GovernorDroop") -> None:
+    _require_positive("governor.rated_power_kw", governor.rated_power_kw)
+    _require_droop("droop_percent", governor.droop_percent)
+    _require_positive("governor.nominal_freq_hz", governor.nominal_freq_hz)
+
+
+def _check_avr(avr: "AVRDroop") -> None:
+    _require_positive("avr.rated_reactive_kvar", avr.rated_reactive_kvar)
+    _require_droop("droop_percent", avr.droop_percent)
+    _require_positive("avr.nominal_voltage_v", avr.nominal_voltage_v)
 
 
 @dataclass
@@ -32,10 +55,7 @@ class GovernorDroop:
     nominal_freq_hz: float = 60.0
 
     def __post_init__(self) -> None:
-        if self.droop_percent < 0 or self.droop_percent > 10:
-            raise ValueError(
-                f"droop_percent must be in [0, 10], got {self.droop_percent}"
-            )
+        _check_governor(self)
 
 
 @dataclass
@@ -57,10 +77,7 @@ class AVRDroop:
     nominal_voltage_v: float = 480.0
 
     def __post_init__(self) -> None:
-        if self.droop_percent < 0 or self.droop_percent > 10:
-            raise ValueError(
-                f"droop_percent must be in [0, 10], got {self.droop_percent}"
-            )
+        _check_avr(self)
 
 
 @dataclass
@@ -105,6 +122,9 @@ def power_at_frequency(governor: GovernorDroop, frequency_hz: float) -> float:
     float
         Active power output [kW].
     """
+    _check_governor(governor)
+    if not (math.isfinite(frequency_hz) and frequency_hz >= 0):
+        raise ValueError(f"frequency_hz must be finite and >= 0, got {frequency_hz}")
     if governor.droop_percent == 0:
         return 0.0
     f_nom = governor.nominal_freq_hz
@@ -134,6 +154,9 @@ def reactive_at_voltage(avr: AVRDroop, voltage_v: float) -> float:
     float
         Reactive power output [kVAR].
     """
+    _check_avr(avr)
+    if not (math.isfinite(voltage_v) and voltage_v >= 0):
+        raise ValueError(f"voltage_v must be finite and >= 0, got {voltage_v}")
     if avr.droop_percent == 0:
         return 0.0
     v_nom = avr.nominal_voltage_v

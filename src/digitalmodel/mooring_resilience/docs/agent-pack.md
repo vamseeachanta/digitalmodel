@@ -239,7 +239,7 @@ rg -n '_fatigue_life_years|dyn_tension_per_Hs_kN|def _traffic_light|fos_damaged.
 | `mooring_resilience.screening._traffic_light` / `assess` | Own criteria and factored-utilization formulas, already described in section 3; map gaps. [src/digitalmodel/mooring_resilience/screening.py:L135-L184] |
 | `mooring_fatigue.workflow._evaluate_line`, `_fatigue_life_years` | Related implementation outside this package: Miner-damage route and life/design conversion; not the same wave-height proxy and not a counted miss. [src/digitalmodel/mooring_fatigue/workflow.py:L58-L86] [src/digitalmodel/mooring_fatigue/workflow.py:L230-L239] |
 | `fatigue.damage.miner_damage`, `design_life_check` | Related cumulative-damage implementation outside this package; not delegated to by the screen. [src/digitalmodel/fatigue/damage.py:L13-L39] [src/digitalmodel/fatigue/damage.py:L71-L87] [src/digitalmodel/mooring_resilience/screening.py:L119-L132] |
-| `structural.fatigue.analysis.MultislopeSNCurve.get_allowable_cycles` | Separate multi-slope allowable-cycle algorithm outside this package; no equivalence or benchmark accuracy inferred. [src/digitalmodel/structural/fatigue/analysis.py:L171-L208] |
+| `structural.fatigue.analysis.MultislopeSNCurve.get_allowable_cycles` | Separate multi-slope allowable-cycle algorithm outside this package; no equivalence or benchmark accuracy inferred. [src/digitalmodel/structural/fatigue/analysis.py:L172-L209] |
 | `run_resilience_curves` functions | Downstream plotting/report wrappers around `assess`, not further numerical implementations. [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L47-L133] [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L136-L186] |
 
 ## 10. Coverage and open items

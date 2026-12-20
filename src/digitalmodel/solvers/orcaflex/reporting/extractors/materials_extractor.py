@@ -1,13 +1,18 @@
 """
 Extractor for material and line-type properties from OrcaFlex models.
 """
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+from typing import Optional
+
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 from ..models.materials import MaterialData, LineTypeData
-from .model_units import compound, model_units
+from .model_units import UNKNOWN, compound, kilonewtons_per, metres_per, model_units
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
 def extract_materials(line: 'ofx.OrcaFlexLineObject') -> MaterialData:
@@ -17,7 +22,9 @@ def extract_materials(line: 'ofx.OrcaFlexLineObject') -> MaterialData:
     defined in the model (e.g. no inner diameter) are ``None`` (missing), not
     zero.  OrcaFlex gives mass per unit length, not a material density, in
     the model's units: it is stored as ``mass_per_length`` with
-    ``mass_per_length_units`` read from the model.
+    ``mass_per_length_units`` read from the model.  Diameters, EA and EI are
+    converted from the model's units to m, kN and kN·m²; they are ``None`` when
+    the model's units are unknown.
 
     Args:
         line: An OrcaFlex line object.
@@ -76,10 +83,9 @@ def _collect_line_types(line: object) -> list:
 
     model = _safe_attr(line, "model")
     units = model_units(model)
-    mass_units = compound(units["mass"], denominator=units["length"])
     for lt_name in sorted(set(lt_names)):  # deduplicate within this line
         lt_obj = _find_line_type(model, lt_name)
-        results.append(_build_line_type_data(lt_name, lt_obj, mass_units))
+        results.append(_build_line_type_data(lt_name, lt_obj, units))
     return results
 
 
@@ -94,13 +100,23 @@ def _find_line_type(model: object, name: str):
 
 
 def _build_line_type_data(
-    name: str, lt_obj: object, mass_per_length_units: str = "unknown"
+    name: str, lt_obj: object, units: Optional[dict] = None
 ) -> LineTypeData:
-    """Build a LineTypeData from a line type OrcaFlex object (may be None)."""
-    od = _safe_float(lt_obj, "OD")
-    id_ = _safe_float(lt_obj, "ID")
+    """Build a LineTypeData from a line type OrcaFlex object (may be None).
+
+    ``units`` is the result of :func:`model_units`; without it the units are
+    unknown and the dimensional values are left out.
+    """
+    units = units or {"force": UNKNOWN, "length": UNKNOWN, "mass": UNKNOWN}
+    metres = metres_per(units["length"])
+    kilonewtons = kilonewtons_per(units["force"])
+    ei_factor = None if metres is None or kilonewtons is None else kilonewtons * metres**2
+
+    od = _scaled(_safe_float(lt_obj, "OD"), metres)
+    id_ = _scaled(_safe_float(lt_obj, "ID"), metres)
     wt = (od - id_) / 2.0 if od is not None and id_ is not None else None
     mass_per_length = _safe_float(lt_obj, "MassPerUnitLength")
+    mass_units = compound(units["mass"], denominator=units["length"])
 
     return LineTypeData(
         name=name,
@@ -108,12 +124,17 @@ def _build_line_type_data(
         id=id_,
         wt=wt,
         density_kg_m3=None,  # OrcaFlex line types give mass per length, not density
-        ea_kn=_safe_float(lt_obj, "EA"),
-        ei_knm2=_safe_float(lt_obj, "EIx"),
-        mass_per_m_kg_m=mass_per_length if mass_per_length_units == "kg/m" else None,
+        ea_kn=_scaled(_safe_float(lt_obj, "EA"), kilonewtons),
+        ei_knm2=_scaled(_safe_float(lt_obj, "EIx"), ei_factor),
+        mass_per_m_kg_m=mass_per_length if mass_units == "kg/m" else None,
         mass_per_length=mass_per_length,
-        mass_per_length_units=mass_per_length_units if mass_per_length is not None else None,
+        mass_per_length_units=mass_units if mass_per_length is not None else None,
     )
+
+
+def _scaled(value: Optional[float], factor: Optional[float]) -> Optional[float]:
+    """``value * factor``, or None when either is missing."""
+    return None if value is None or factor is None else value * factor
 
 
 def _safe_attr(obj: object, name: str):

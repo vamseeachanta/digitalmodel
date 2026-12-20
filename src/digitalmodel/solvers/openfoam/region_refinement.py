@@ -190,6 +190,10 @@ def refinement_for_extent(
     thick and eight metres tall, and it is the metre that decides whether there
     is a boundary layer on it.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(extent_m, dtype=float).ravel():
+        if not (math.isfinite(v) and v >= 0):
+            raise ValueError(f"extent_m must be finite and >= 0, got an element {v}")
     if len(extent_m) != 3:
         raise ValueError(f"extent_m must have three components, got {extent_m}")
     if target_cells_across < 1:

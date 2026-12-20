@@ -18,19 +18,33 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
+    # Compares the published capabilities page with the census file; runs no test.
+    "capabilities-surface-monitor": "018517ba252fe4da5c2f",
     "capability-card-links": "aba52666a5a1423219cd",
-    "docs": "22ca61497dc0caf90ef7",
-    "full-matrix-sweep": "2e5509dae547293fe827",
-    "gmsh-meshing-tests": "da204575908f50e169f7",
+    # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
+    # capabilities domain command also selects, with the Hub comparison opted in.
+    "capability-datasets-published": "3a19bbbed4760d58e128",
+    "docs": "353d11fe0834ad4c8bc1",
+    "full-matrix-sweep": "fc20d5d251f8c5bae584",  # PRO-154: infrastructure-core keeps the full checkout
+    "gmsh-meshing-tests": "065d5ece4617d25c88ad",
     "pages": "50d2a08a6b213216900a",
-    "parametric-atlas-drift": "dedd79cbd17f2dd5519a",
+    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
+    "parametric-atlas-drift": "30f73bcf5fb466252e07",
+    # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
+    # The browser step before tests/report_pack renders one page; it runs no test.
+    "pr-fast": "371aceee48af49e5c4fc",
+    # A base change only: calls quality-gates.yml; runs no test command of its own.
+    "pr-base-change": "226e2a44e9b3c0cc369d",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "3d92e2edc5bf0f784536",
-    "quality-gates": "6c54e8199a63b844a968",
-    "repo-structure": "3b681ebd99f2e79b5ac7",
+    "quality-gates-by-domain": "685cee40662e9ace2362",  # PRO-154: push base from the last finished run
+    # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
+    "quality-gates": "12373d066ddc703d8dd0",
+    # Builds and caches the PR test environment on main; runs no test.
+    "uv-cache-warm": "3472d974851a79990577",
+    "repo-structure": "8ba88f4f16552c04f33f",
     "store-data-tests": "8c18f9916cd01e22f8ef",
     "text-encoding": "2a4e3a6534e6a70424d5",
-    "workflow-automation-tests": "aaab07a811401ff74ee9",
+    "workflow-automation-tests": "7dfbb48efe7e6b454a4c",
 }
 
 
@@ -256,7 +270,8 @@ def manual_only(text):
         events = re.findall(r"\w+", value)
     else:
         events = re.findall(r"^  ([\w-]+):", block, re.M)
-    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request"}:
+    # workflow_call: the caller is audited as a workflow of its own (pr-base-change.yml).
+    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request", "workflow_call"}:
         raise ValueError(f"unresolved workflow triggers {events}")
     return events == ["workflow_dispatch"]
 

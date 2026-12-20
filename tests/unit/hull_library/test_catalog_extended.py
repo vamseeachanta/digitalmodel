@@ -510,14 +510,14 @@ class TestHullCatalogComputeAccelerations:
     def test_compute_accelerations_returns_dict(self):
         catalog, rao_data, sea_state = self._setup()
         result = catalog.compute_accelerations(
-            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0)
+            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0), cog=(0.0, 0.0, 0.0)
         )
         assert isinstance(result, dict)
 
     def test_compute_accelerations_has_three_components(self):
         catalog, rao_data, sea_state = self._setup()
         result = catalog.compute_accelerations(
-            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0)
+            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0), cog=(0.0, 0.0, 0.0)
         )
         assert "vertical" in result
         assert "lateral" in result
@@ -526,7 +526,7 @@ class TestHullCatalogComputeAccelerations:
     def test_compute_accelerations_non_negative(self):
         catalog, rao_data, sea_state = self._setup()
         result = catalog.compute_accelerations(
-            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0)
+            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0), cog=(0.0, 0.0, 0.0)
         )
         for val in result.values():
             assert val >= 0.0
@@ -534,7 +534,7 @@ class TestHullCatalogComputeAccelerations:
     def test_compute_accelerations_finite(self):
         catalog, rao_data, sea_state = self._setup()
         result = catalog.compute_accelerations(
-            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0)
+            "barge_acc", sea_state, rao_data, point=(50.0, 0.0, 10.0), cog=(0.0, 0.0, 0.0)
         )
         for val in result.values():
             assert math.isfinite(val)
@@ -545,7 +545,7 @@ class TestHullCatalogComputeAccelerations:
         sea_state = _simple_sea_state()
         with pytest.raises(KeyError):
             catalog.compute_accelerations(
-                "ghost_hull", sea_state, rao_data, point=(0.0, 0.0, 0.0)
+                "ghost_hull", sea_state, rao_data, point=(0.0, 0.0, 0.0), cog=(0.0, 0.0, 0.0)
             )
 
     def test_compute_accelerations_cog_at_point_no_lever(self):
@@ -592,13 +592,13 @@ class TestHullCatalogComputeAccelerations:
             "barge_hs_acc",
             _simple_sea_state(significant_height=1.0),
             rao_data,
-            point=(50.0, 0.0, 5.0),
+            point=(50.0, 0.0, 5.0), cog=(0.0, 0.0, 0.0),
         )
         result_high = catalog.compute_accelerations(
             "barge_hs_acc",
             _simple_sea_state(significant_height=4.0),
             rao_data,
-            point=(50.0, 0.0, 5.0),
+            point=(50.0, 0.0, 5.0), cog=(0.0, 0.0, 0.0),
         )
         assert result_high["vertical"] > result_low["vertical"]
 

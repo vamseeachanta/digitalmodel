@@ -6,6 +6,13 @@ import numpy as np
 from pathlib import Path
 from datetime import datetime
 
+from digitalmodel.solvers.orcaflex.mooring_analysis.comprehensive_analysis import (
+    PretensionAnalyzer,
+    StiffnessAnalyzer,
+)
+from digitalmodel.solvers.orcaflex.mooring_analysis.comprehensive_analysis.exceptions import (
+    DataParsingError,
+)
 from digitalmodel.solvers.orcaflex.mooring_analysis.comprehensive_analysis.models import (
     PretensionLineData,
     PretensionData,
@@ -347,20 +354,18 @@ class TestComprehensiveModels:
         assert stats.metrics['convergence']['mean'] == 0.95
 
 
-class TestModelValidation:
-    """Test validation methods for data models."""
-    
-    def test_pretension_data_validation(self):
-        """Test validation of pretension data."""
-        # This will be implemented when we add validation methods
-        pass
-    
-    def test_stiffness_data_validation(self):
-        """Test validation of stiffness data."""
-        # This will be implemented when we add validation methods
-        pass
-    
-    def test_fender_data_validation(self):
-        """Test validation of fender data."""
-        # This will be implemented when we add validation methods
-        pass
+@pytest.mark.parametrize("analyzer, parse, fixture, column", [
+    (PretensionAnalyzer, "parse_pretension_csv", "sample_pretension_dataframe", "current_tension"),
+    (StiffnessAnalyzer, "parse_stiffness_csv", "sample_stiffness_dataframe", "k_y"),
+])
+def test_csv_without_a_required_column_is_refused(
+    request, tmp_path, analyzer, parse, fixture, column
+):
+    """Input data are validated when the CSV is parsed."""
+    frame = request.getfixturevalue(fixture)
+    path = tmp_path / "data.csv"
+    frame.to_csv(path, index=False)
+    assert getattr(analyzer(), parse)(path).num_lines == len(frame)
+    frame.drop(columns=column).to_csv(path, index=False)
+    with pytest.raises(DataParsingError, match=column):
+        getattr(analyzer(), parse)(path)

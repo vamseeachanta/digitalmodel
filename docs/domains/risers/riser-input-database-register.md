@@ -47,7 +47,7 @@ Table 1. Register revision history.
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
-| S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 23 | curves | populated | file-level metadata.source only | none |
+| S-N, SCF, DFF | `data/fatigue/sn_curves.yaml` | yaml | 22 | curves | populated | file-level metadata.source only | none |
 | S-N, SCF, DFF | `data/riser_database/material_sn_scf_dff.csv` | csv | 3 | rows | populated | wiki_path, code_id | none |
 | Vessel RAOs | `data/rao_database.parquet` | parquet | 4 | rows | populated | sources in rao_database.manifest.json entries | none |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | csv | 7 | rows | populated | n_citations | none |
@@ -134,8 +134,8 @@ Table 2. Computed counts and detected provenance mechanisms for the covered inpu
 
 `data/drilling_rigs/README.md` is excluded as metadata.
 Documentation under `data/vessels/` is excluded: `data/vessels/COVERAGE.md`, `data/vessels/README.md`, `data/vessels/SCHEMA.yaml`, `data/vessels/SOURCES_INVENTORY.md`, `data/vessels/processed/PROVENANCE_REPORT.md`.
-Launch scripts in `config/pipe/` (`.bat`) and the `docs/` folder of `src/digitalmodel/fatigue/` are excluded.
-Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
+Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.
+Code tables that are not S-N, SCF or DFF records are excluded: `src/digitalmodel/fatigue/c203_editions.py` `DNV_RP_C203_SN_TABLES`; `src/digitalmodel/fatigue/counting_contract.py` `CONTRACT_EXACT`, `CONTRACT_SIGNALS`, `COUNTING_SCAN_PACKAGES`; `src/digitalmodel/fatigue/crack_growth.py` `BS7910_LAWS`; `src/digitalmodel/fatigue/fatlas_benchmark.py` `DATASET_CITATIONS`, `EXCLUDED_DATASETS`, `GUSSET_CHECK_LENGTH_MM`, `WELD_GROUPS`; `src/digitalmodel/fatigue/fatlas_growth_multiaxial.py` `DATASETS`, `GROWTH_CASES`, `STEEL_FAMILIES`; `src/digitalmodel/fatigue/fatg.py` `FATG_BLOCK_FACTORS`, `FATG_DIRECTION_FACTOR_PRESETS`, `FATG_SPREADING_MATRIX`.
 Any other file or literal table under a covered root stops generation.
 
 ## Not yet counted (remaining scope of #3954)

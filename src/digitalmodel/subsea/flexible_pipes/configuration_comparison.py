@@ -27,6 +27,7 @@ from types import MappingProxyType
 from typing import Mapping, Sequence
 
 
+
 CONFIGURATIONS = ("catenary", "lazy_wave", "steep_wave", "pliant_wave")
 OFFSETS = ("near", "far", "cross")
 SEA_STATES = ("sea_1", "sea_2")
@@ -216,6 +217,8 @@ def compare(evidence: Evidence, criteria: Mapping[str, Criterion]) -> list[dict]
     Method: direct scalar inequality, not an implementation of API RP 2RD or
     DNV-OS-F201. Constant MBR-derived curvature limits must be supplied by the
     caller; tension-dependent/anisotropic MBR is outside this scalar screen.
+    The comparison stays plain: both values are supplied, not calculated here, and
+    the report names any difference, even one below the display resolution.
     """
     _criteria_revision(criteria, [evidence])
     rows = []

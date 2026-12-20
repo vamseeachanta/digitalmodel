@@ -10,6 +10,7 @@ import copy
 import importlib.util
 import json
 import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -154,13 +155,29 @@ def test_extraction_reproduces_committed_files(tmp_path):
         assert (tmp_path / name).read_bytes() == (FOLDER / name).read_bytes(), name
 
 
-def test_run_packages_written(tmp_path):
-    """Licensed-run packages: statics plus four decays, each loadable spec and run.md."""
+def _package_writer(name):
     script = ROOT / "scripts" / "fowt" / "write_oc4_run_packages.py"
-    module_spec = importlib.util.spec_from_file_location("oc4_packages", script)
+    module_spec = importlib.util.spec_from_file_location(name, script)
     module = importlib.util.module_from_spec(module_spec)
     module_spec.loader.exec_module(module)
-    assert module.main(["x", str(tmp_path)]) == 0
+    return module
+
+
+@pytest.fixture(scope="module")
+def written_packages(tmp_path_factory):
+    """One first write of the run packages, shared by the two tests below (PRO-133).
+
+    The rerun test regenerates over a copy of it, so it still starts from the
+    files a first write leaves.
+    """
+    out = tmp_path_factory.mktemp("oc4-packages") / "first"
+    assert _package_writer("oc4_packages").main(["x", str(out)]) == 0
+    return out
+
+
+def test_run_packages_written(written_packages):
+    """Licensed-run packages: statics plus four decays, each loadable spec and run.md."""
+    tmp_path = written_packages
     index = json.loads((tmp_path / "index.json").read_text(encoding="utf-8"))
     names = [case["case"] for case in index["cases"]]
     assert names == ["LC0_statics", "LC1_surge_decay", "LC2_heave_decay", "LC3_pitch_decay",
@@ -196,13 +213,11 @@ def test_mooring_comparators_cite_printed_page_28():
     assert all(source.endswith("printed page 28") for source in cited)
 
 
-def test_run_package_rerun_keeps_saved_results(tmp_path):
+def test_run_package_rerun_keeps_saved_results(tmp_path, written_packages):
     """A rerun must never delete files the writer did not produce (e.g. .sim results)."""
-    script = ROOT / "scripts" / "fowt" / "write_oc4_run_packages.py"
-    module_spec = importlib.util.spec_from_file_location("oc4_packages_rerun", script)
-    module = importlib.util.module_from_spec(module_spec)
-    module_spec.loader.exec_module(module)
-    assert module.main(["x", str(tmp_path)]) == 0
+    module = _package_writer("oc4_packages_rerun")
+    tmp_path = tmp_path / "packages"
+    shutil.copytree(written_packages, tmp_path)  # the folders a first write leaves
     master = tmp_path / "LC1_surge_decay" / "model" / "master.yml"
     first = master.read_bytes()
     assert module.main(["x", str(tmp_path)]) == 0  # untouched packages regenerate

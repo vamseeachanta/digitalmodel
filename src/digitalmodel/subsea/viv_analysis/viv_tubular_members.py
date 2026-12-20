@@ -11,6 +11,8 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 )
 from assetutilities.engine import engine as au_engine
 
+from digitalmodel.common.validate import positive
+
 viz_templates = VisualizationTemplates()
 g_inch_per_second_squared = 386.4
 
@@ -129,12 +131,18 @@ class VIVTubularMembers:
         rho, diameter = fluid["density"], section["Nominal_OD"]
         if not math.isfinite(rho) or rho <= 0 or not math.isfinite(diameter) or diameter <= 0:
             raise ValueError("External density and diameter must be finite and positive")
+        # Zero E or I would return 0 Hz, and a missing pipe weight would leave the
+        # frequency of the added mass alone (assetutilities #325).
+        positive("Young's modulus E", E)
+        positive("second moment of area I", I)
+        positive("pipe weight without internal fluid", mass_without_internal_fluid)
+        positive("pipe weight with internal fluid", mass_with_internal_fluid)
         added_weight = ca * rho * math.pi * diameter**2 / 4
         mass_without_internal_fluid += added_weight
         mass_with_internal_fluid += added_weight
 
         span_length_array = cfg["pipeline"]["span_length"]
-        span_length_array = [item * 12 for item in span_length_array]
+        span_length_array = [positive("span_length", item) * 12 for item in span_length_array]
 
         natural_frequencies_df = pd.DataFrame(
             columns=[

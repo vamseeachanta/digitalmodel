@@ -34,10 +34,13 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional
 import numpy as np
 
 from digitalmodel.materials import legacy_pipe_db_grades_mpa
+from digitalmodel.materials.line_pipe import od_for_nps, wt_for_schedule
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -126,9 +129,18 @@ class PipeSpecificationClient:
             36: {'SCH 20': 0.312, 'SCH 40': 0.375, 'SCH 60': 1.000, 'SCH 80': 1.250, 'STD': 0.375, 'XS': 0.500},
         }
 
-        # Populate schedule mapping
+        # The wall of each NPS/schedule comes from the ASME B36.10M table in
+        # digitalmodel.materials.line_pipe where it is tabulated there (#5426). The
+        # values above for SCH 20 and SCH 40 at NPS 12 and larger did not match it
+        # (SCH 20 held the SCH 10 wall, SCH 40 the STD wall). A combination that
+        # table does not hold keeps its value above and is marked not confirmed.
+        self.UNCONFIRMED_WALLS = set()
         for diameter, schedules in wall_data.items():
             for schedule, wall_thickness in schedules.items():
+                try:
+                    wall_thickness = wt_for_schedule(float(diameter), schedule)
+                except KeyError:
+                    self.UNCONFIRMED_WALLS.add((diameter, schedule))
                 self.SCHEDULE_WALL_THICKNESS[schedule][diameter] = wall_thickness
 
     def _initialize_pipe_database(self) -> List[Dict[str, Any]]:
@@ -170,8 +182,11 @@ class PipeSpecificationClient:
         Returns:
             Complete pipe specification dict
         """
-        # Convert to metric
-        od_mm = diameter * 25.4
+        # Outside diameter from ASME B36.10M (materials.line_pipe); before #5426 the
+        # nominal size was used as the OD, which overstated burst pressure by 6 to
+        # 19 % and collapse pressure by 20 to 67 % for NPS 2 to 12.
+        od_in = od_for_nps(float(diameter))
+        od_mm = od_in * 25.4
         wall_mm = wall_thickness * 25.4
         id_mm = od_mm - 2 * wall_mm
 
@@ -222,6 +237,8 @@ class PipeSpecificationClient:
             'schedule': schedule,
             'grade': grade,
             'standard': 'API 5L',
+            'dimension_basis': 'ASME B36.10M via digitalmodel.materials.line_pipe',
+            'confirmed': (diameter, schedule) not in self.UNCONFIRMED_WALLS,
 
             # Dimensions (metric)
             'outer_diameter_mm': round(od_mm, 2),
@@ -229,8 +246,8 @@ class PipeSpecificationClient:
             'wall_thickness_mm': round(wall_mm, 2),
 
             # Dimensions (imperial)
-            'outer_diameter_in': diameter,
-            'inner_diameter_in': round(diameter - 2 * wall_thickness, 3),
+            'outer_diameter_in': od_in,
+            'inner_diameter_in': round(od_in - 2 * wall_thickness, 3),
             'wall_thickness_in': wall_thickness,
 
             # Mechanical properties
@@ -253,8 +270,8 @@ class PipeSpecificationClient:
             'section_modulus_m3': z,
 
             # Pressure ratings
-            'burst_pressure_mpa': round(burst_pressure, 1),
-            'collapse_pressure_mpa': round(collapse_pressure, 1),
+            'burst_pressure_mpa': float(burst_pressure),  # full value: compared with the required pressure (#5414)
+            'collapse_pressure_mpa': float(collapse_pressure),
         }
 
     def _build_indexes(self):
@@ -339,8 +356,15 @@ class PipeSpecificationClient:
         # Filter by burst pressure
         suitable_pipes = [
             p for p in all_pipes
-            if p['burst_pressure_mpa'] >= required_pressure
+            if within_limit(required_pressure, p['burst_pressure_mpa'])
         ]
+
+        unconfirmed = sorted({(p['nominal_diameter'], p['schedule']) for p in suitable_pipes
+                              if not p.get('confirmed', True)})
+        if unconfirmed:
+            warnings.warn(
+                f"pipes not confirmed by the ASME B36.10M table in materials.line_pipe: {unconfirmed}; "
+                "check their wall thickness before use (#5426)", UserWarning, stacklevel=2)
 
         # Sort by wall thickness (thinnest first for optimization)
         suitable_pipes.sort(key=lambda p: p['wall_thickness_mm'])
@@ -473,13 +497,17 @@ class PipeSpecificationClient:
             'OD': round(od_m, 5),  # m
             'ID': round(id_m, 5),  # m
 
-            # Mass properties (use submerged mass for OrcaFlex)
-            'Mass per unit length': round(pipe_props['mass_per_meter_submerged_kg'], 2),
+            # OrcaFlex SI (m, te, kN), as the chain, wire and rope exports.
+            # Mass per unit length is the structural mass (pipe and coatings);
+            # OrcaFlex subtracts buoyancy from the OD itself. The submerged
+            # mass in kg/m and EA/EI/GJ in N were written before (#5434): a
+            # 10 in SCH 80 pipe read 36 te/m and stiffnesses 1000 times high.
+            'Mass per unit length': round(pipe_props['mass_per_meter_dry_kg'] / 1000, 6),  # te/m
 
             # Stiffness properties
-            'EA': round(pipe_props['axial_stiffness_ea_n'], 0),  # N
-            'EI': round(pipe_props['bending_stiffness_ei_nm2'], 0),  # N·m²
-            'GJ': round(pipe_props['torsional_stiffness_gj_nm2'], 0),  # N·m²/rad
+            'EA': round(pipe_props['axial_stiffness_ea_n'] / 1000, 3),  # kN
+            'EI': round(pipe_props['bending_stiffness_ei_nm2'] / 1000, 3),  # kN·m²
+            'GJ': round(pipe_props['torsional_stiffness_gj_nm2'] / 1000, 3),  # kN·m²/rad
 
             # Hydrodynamic properties
             'Cd (Normal)': pipe_props.get('cd_normal', 1.2),

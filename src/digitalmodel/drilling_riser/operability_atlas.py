@@ -77,10 +77,11 @@ BAND_GRID = {
     "water_depth_m": 500.0,      # 500 m depth bands
     "length_m": 500.0,
     "tension_n": 0.5e6,          # 0.5 MN tension bands
+    "apparent_weight_n_per_m": 100.0,  # 100 N/m apparent-weight bands (#4860)
     "tj_stroke_m": 1.0,
     "moonpool_half_min_m": 1.0,
     "offset_pct": 1.0,           # continuous-axis knot bands
-    "current_speed_mps": 0.5,
+    "current_speed_mps": 0.25,   # 0.25 m/s knots: the varying-tension surface needs them for the 10 % gate (#4860)
 }
 #: Nominal OD/wt allowed (nominal riser sizes, not project-specific).
 ALLOWED_OD_M = (0.5334,)
@@ -106,6 +107,23 @@ def _tokens(cfg: dict[str, Any]) -> list[str]:
     return [f"{s}__{m}" for s in cfg["stackups"] for m in cfg["modes"]]
 
 
+def stackup_bottom_tension_n(stackup: dict[str, Any]) -> float:
+    """Lower flex-joint effective tension of one generic stack-up [N] (#4860).
+
+    Top tension less the submerged weight of riser and contents over the
+    riser length: ``tension_n - apparent_weight_n_per_m * length_m``.
+    Refuses a stack-up without an apparent weight or one whose weight the
+    tension cannot hold.
+    """
+    if "apparent_weight_n_per_m" not in stackup:
+        raise ValueError("stack-up has no apparent_weight_n_per_m; bottom tension unknown (#4860)")
+    top = float(stackup["tension_n"])
+    bottom = top - float(stackup["apparent_weight_n_per_m"]) * float(stackup["length_m"])
+    if not bottom > 0.0:
+        raise ValueError(f"stack-up weight exceeds its tension: bottom tension {bottom:.0f} N")
+    return bottom
+
+
 def governing_utilisation(point: dict[str, Any], *, cfg: dict[str, Any]) -> float:
     """Exact governing utilisation (max over the mode's active limits) at one
     ``(config, offset_pct, current_speed_mps)`` node. Raises on an all-NaN node."""
@@ -121,6 +139,7 @@ def governing_utilisation(point: dict[str, Any], *, cfg: dict[str, Any]) -> floa
         water_depth_m=float(st["water_depth_m"]),
         length_m=float(st["length_m"]),
         tension_n=float(st["tension_n"]),
+        bottom_tension_n=stackup_bottom_tension_n(st),
         criteria=EnvelopeCriteria(
             float(crit["flexjoint_angle_mean_deg"]),
             float(crit["flexjoint_angle_max_deg"]),
@@ -148,6 +167,41 @@ def governing_utilisation(point: dict[str, Any], *, cfg: dict[str, Any]) -> floa
         if np.all(np.isnan(cell)):
             raise ValueError(f"all-NaN governing node for {point!r} — no active limit computed")
         return float(min(np.nanmax(cell), UTILISATION_CEILING))
+
+
+#: Decision band for the boundary error map: midpoints whose exact utilisation
+#: lies in [lower, ceiling) measure the interpolation error near the 1.0 verdict.
+BOUNDARY_BAND_LOWER = 0.5
+
+
+def _boundary_error_map(atlas: Atlas, axes: list[Axis], cfg: dict[str, Any]) -> dict:
+    """Per-interval interpolation error near the verdict, along every knot line (#4860).
+
+    The generic held-out points sit on the median line of the other axis. In
+    drilling mode with tension varying along the riser that line lies in the
+    clipped region (utilisation 2.0), so it measures no error where the verdict
+    changes. Here each interval is tested at its midpoint on every knot of the
+    other continuous axis; only midpoints with an exact utilisation in
+    ``[BOUNDARY_BAND_LOWER, UTILISATION_CEILING)`` count.
+    """
+    cont = [ax for ax in axes if not ax.is_categorical]
+    out: dict[str, dict[str, list[float]]] = {}
+    for token in _tokens(cfg):
+        per_axis: dict[str, list[float]] = {}
+        for ax in cont:
+            (other,) = [o for o in cont if o is not ax]
+            errors = []
+            for a, b in zip(ax.grid, ax.grid[1:]):
+                worst = 0.0
+                for knot in other.grid:
+                    point = {"config": token, ax.name: (a + b) / 2.0, other.name: float(knot)}
+                    actual = governing_utilisation(point, cfg=cfg)
+                    if BOUNDARY_BAND_LOWER <= actual < UTILISATION_CEILING:
+                        worst = max(worst, abs(atlas.predict(point).value - actual) / actual)
+                errors.append(worst)
+            per_axis[ax.name] = errors
+        out[token] = per_axis
+    return out
 
 
 def content_fingerprint(cfg_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> str:
@@ -226,6 +280,11 @@ def build_atlas(cfg_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> At
         samples.append({"point": point, "predicted": predicted.value, "actual": actual,
                         "rel_error": rel, "in_range": predicted.in_range})
         local_error_map.setdefault(entry["cat_key"], {}).setdefault(entry["axis"], []).append(rel)
+    # Widen each interval to the error near the verdict on every knot line (#4860).
+    for token, per_axis in _boundary_error_map(atlas, axes, cfg).items():
+        for name, errors in per_axis.items():
+            held = local_error_map.setdefault(token, {}).setdefault(name, [0.0] * len(errors))
+            local_error_map[token][name] = [max(x, y) for x, y in zip(held, errors)]
     atlas.validation = {
         "metric": "max_rel_error",
         "max_rel_error": worst,
@@ -234,5 +293,10 @@ def build_atlas(cfg_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> At
         "n_holdout": len(samples),
         "worst_samples": sorted(samples, key=lambda s: -s["rel_error"])[:15],
         "local_error_map": local_error_map,
+        "local_error_basis": (
+            "per interval: max of the median-line held-out error and the error at the "
+            f"interval midpoint on every knot line of the other axis where the exact "
+            f"utilisation is in [{BOUNDARY_BAND_LOWER}, {UTILISATION_CEILING})"
+        ),
     }
     return atlas

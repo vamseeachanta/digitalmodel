@@ -63,13 +63,13 @@ tests/
 - Use Hypothesis to generate test cases
 - Verify mathematical properties and invariants
 - Find edge cases automatically
-- Example: `tests/infrastructure/property/test_property_based_tests.py`
+- Example: `tests/infrastructure/property/test_state_machine_properties.py`
 
 ### 4. Performance Tests (`@pytest.mark.benchmark`)
 - Establish performance baselines
 - Detect performance regressions
 - Memory usage validation
-- Example: `tests/benchmarks/test_performance_benchmarks.py`
+- Example: `tests/benchmarks/test_cp_benchmarks.py`
 
 ### 5. Security Tests (`@pytest.mark.security`)
 - Input validation and injection prevention

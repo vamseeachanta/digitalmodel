@@ -4,6 +4,13 @@
 **Status**: ✅ Production Ready
 **Standards**: DNV-OS-E301, API RP 2SK, ABS Position Mooring
 
+## Module report
+
+The [module report](../../../../docs/reports/modules/mooring_analysis/index.html)
+derives the grounded catenary by hand, checks the solver, stiffness and scalar
+line-strength screen against a synthetic worked example, and lists open findings.
+DNV-OS-E301 conformance is not implemented and remains `NOT_EVALUATED` there.
+
 ## Overview
 
 Comprehensive mooring system design and analysis for offshore floating structures including CALM/SALM buoys, spread mooring configurations, catenary analysis, and safety factor verification per international standards.
@@ -346,6 +353,14 @@ For detailed dynamic analysis, export to OrcaFlex and run time-domain simulation
 
 ### 2. Safety Factors
 - Take the safety factors from the standard that governs the project
+- `MooringDesigner` uses the ABS Guide for Position Mooring Systems (April 2022),
+  Section 3/7.7, Table 3 (DEC): 2.00 / 1.43 for a quasi-static analysis and
+  1.67 / 1.25 for a dynamic analysis (intact / one broken line). API RP 2SK
+  (2005) Sec. 7.2, Table 5 gives the same rows as 50 % / 70 % and 60 % / 80 % of MBS.
+  The designer solves a static catenary, so `dynamic_factor=1.0` selects the
+  quasi-static row; pass `analysis_method="quasi_static"` or `"dynamic"` to state
+  the method. `analysis_method="dynamic"` with `dynamic_factor=1.0` is refused.
+  Each result reports `analysis_method` and `strength_factor` in `details` (#5153).
 - Consider project-specific requirements
 - Document any deviations from standards
 - Account for manufacturing tolerances

@@ -32,17 +32,15 @@ BASE_RUDDER_KWARGS = {
 }
 
 
-def test_rudder_stock_torque_zero_arm_is_zero_torque():
+def test_rudder_stock_torque_zero_arm_is_refused():
+    """A zero arm would report no steering-gear demand at any angle (NB-21)."""
     from digitalmodel.naval_architecture.rudder_stock_torque import rudder_stock_torque
 
-    result = rudder_stock_torque(
-        **BASE_RUDDER_KWARGS,
-        stock_to_center_of_pressure_arm_m=0.0,
-    )
-
-    assert result.scalar_normal_force_N > 0
-    assert result.hydrodynamic_rudder_stock_torque_Nm == pytest.approx(0.0)
-    assert result.required_steering_gear_holding_torque_Nm == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="stock_to_center_of_pressure_arm_m"):
+        rudder_stock_torque(
+            **BASE_RUDDER_KWARGS,
+            stock_to_center_of_pressure_arm_m=0.0,
+        )
 
 
 def test_rudder_stock_torque_scales_linearly_with_arm():

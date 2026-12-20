@@ -7,11 +7,16 @@ Quick reference for validating `calm_buoy_base.yml` and `discretised_calm_buoy_b
 ## 🚀 Quickest Start (Python Script)
 
 ```bash
-# Run the ready-made validation script
-python scripts/validate_calm_buoy_files.py
+# Run the ready-made validation script on the files to validate
+python scripts/validate_calm_buoy_files.py path/to/calm_buoy_base.yml path/to/discretised_calm_buoy_base.yml
 ```
 
-This validates both files and generates all 4 report types.
+This validates the given files and generates all 4 report types. The script
+exits 0 only when every level (1, 2 and 3) gave a verdict for every file; it
+exits 1 when a file failed or no file was given, and 2 when a level was not
+checked (for example, OrcaFlex is not installed or `--skip-orcaflex` is set).
+The unchecked levels are named in the output. `scripts/run_validation.py`
+always skips level 2 and therefore exits 2 at best.
 
 ---
 
@@ -235,7 +240,7 @@ ls -la reports/validation/calm_buoy/
 
 2. **Use the Python script** for quick testing:
    ```bash
-   python scripts/validate_calm_buoy_files.py
+   python scripts/validate_calm_buoy_files.py path/to/model.yml
    ```
 
 3. **Check the HTML report** for interactive visualizations and detailed analysis

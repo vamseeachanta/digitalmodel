@@ -174,23 +174,23 @@ def test_lookup_hs_real_match(baseline_store, capsys):
 
 
 def test_lookup_status_go(baseline_store, capsys):
-    """--status GO returns the 240 feasible baseline cases (300 - 60 NO_GO @ JMP-100)."""
+    """--status GO returns the 180 feasible baseline cases (300 - 120 NO_GO @ JMP-80 and JMP-100)."""
     rc = demo.lookup_main([
         "--base-dir", str(baseline_store), "--run-id", "baseline", "--status", "GO",
     ])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "240 case(s) matched." in out
+    assert "180 case(s) matched." in out
 
 
 def test_lookup_status_nogo(baseline_store, capsys):
-    """--status NO_GO returns the 60 no-go baseline cases (all JMP-100, lift-bending governs)."""
+    """--status NO_GO returns the 120 no-go baseline cases (JMP-80 and JMP-100, lift-bending governs)."""
     rc = demo.lookup_main([
         "--base-dir", str(baseline_store), "--run-id", "baseline", "--status", "NO_GO",
     ])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "60 case(s) matched." in out
+    assert "120 case(s) matched." in out
 
 
 def test_lookup_combined_filter(baseline_store, capsys):

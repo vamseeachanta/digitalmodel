@@ -197,8 +197,8 @@ class CraneSpec(BaseModel):
 
     radius_m: float = Field(..., gt=0, description="Crane radius (m)")
     swl_te: float = Field(..., gt=0, description="Safe working load (te)")
-    ddf: float = Field(
-        1.0, gt=0, description="Dynamic design factor (-)"
+    ddf: Optional[float] = Field(
+        None, gt=0, description="Dynamic design factor (-); no default"
     )
     ahc_offset: Optional[bool] = Field(
         None, description="Active heave compensation enabled"

@@ -531,6 +531,11 @@ _PAGE = """<!DOCTYPE html>
   __N_CARDS__ identified cards across __N_PHEN__ phenomena (synthetic-verified, measured field wells and a
   digitized field archive), and the controller settings &amp; alarms the module recommends from a
   well's own card.</p>
+  <p class="sub"><strong>Evidence limit:</strong> the classifier is trained on synthetic cards.
+  &ldquo;Synthetic-verified&rdquo; means a generated card classifies back to its own generator
+  label; the confidence shown is model class separation on that synthetic population, not a
+  field probability. Classifier accuracy on field wells is NOT_EVALUATED, and every ML
+  diagnosis here is a hypothesis.</p>
 
   <section class="panel" style="margin-top:22px">
   <h2>Troubleshooting use cases</h2>

@@ -163,13 +163,22 @@ def compute_rao_manual(
         # the response magnitudes, not only the phase (#2147).
         Z = (-omega**2 * (M + A[i]) - 1j * omega * (B[i] + B_ext) + K)
 
+        # AQ-15: a singular or numerically singular impedance (e.g. an
+        # undamped resonance) has no bounded RAO. The minimum-norm
+        # least-squares solution (an RAO of 0 at resonance) is not returned.
+        if np.linalg.cond(Z) > 1.0 / np.finfo(float).eps:
+            raise ValueError(
+                f"Impedance matrix is singular or ill-conditioned at omega={omega:.6g} rad/s; "
+                "the RAO is unbounded (check damping, mass and stiffness)"
+            )
         for h in range(n_heading):
             # Solve Z * xi = F_exc for each heading
             try:
                 rao_complex[i, h, :] = np.linalg.solve(Z, F_exc[i, h, :])
-            except np.linalg.LinAlgError:
-                logger.warning("Singular impedance at omega=%.3f, heading=%d — using pseudoinverse", omega, h)
-                rao_complex[i, h, :] = np.linalg.lstsq(Z, F_exc[i, h, :], rcond=None)[0]
+            except np.linalg.LinAlgError as exc:
+                raise ValueError(
+                    f"Impedance matrix is singular at omega={omega:.6g} rad/s, heading index {h}"
+                ) from exc
 
     return RAOResult(
         rao=rao_complex,

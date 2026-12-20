@@ -270,3 +270,62 @@ def test_worked_example_chain():
     ult = ultimate_strength_check(0.6e6, abs(w.sagging_kn_m), m_u)
     assert ult.ultimate_capacity_kn_m == pytest.approx(0.85 * 355.0 * 18.0 * 1e3)
     assert isinstance(ult.passes, bool)
+
+
+# --- MCP worked case and refused inputs (issue 5060) --------------------------
+# IACS UR S11 (Rev. 7, 2010) 2.2.1, amidships. Hand check for L 200 m, B 32 m,
+# Cb 0.80: C = 10.75 - ((300 - 200)/100)^1.5 = 9.75;
+# M_hog = 190 * 9.75 * 200^2 * 32 * 0.80 * 1e-3 = 1,896,960 kN*m;
+# M_sag = -110 * 9.75 * 200^2 * 32 * (0.80 + 0.7) * 1e-3 = -2,059,200 kN*m.
+def test_mcp_worked_case_5060_strict_rule_length():
+    w = wave_bending_moment(200.0, 32.0, 0.80, require_rule_length=True)
+    assert w.wave_coefficient == pytest.approx(9.75, rel=1e-12)
+    assert w.hogging_kn_m == pytest.approx(1_896_960.0, rel=1e-12)
+    assert w.sagging_kn_m == pytest.approx(-2_059_200.0, rel=1e-12)
+    assert w.length_applicable is True
+    # Keyword-only option: the three-argument signature is unchanged.
+    assert wave_bending_moment(200.0, 32.0, 0.80) == w
+
+
+@pytest.mark.parametrize("length_m", [89.9, 500.1, 30.0])
+def test_wave_bending_moment_strict_refuses_rule_length_outside_s11(length_m):
+    with pytest.raises(ValueError, match="length_m"):
+        wave_bending_moment(length_m, 32.0, 0.80, require_rule_length=True)
+    # Default behaviour is unchanged: flagged, not raised.
+    assert wave_bending_moment(length_m, 32.0, 0.80).length_applicable is False
+
+
+@pytest.mark.parametrize("length_m", [90.0, 500.0])
+def test_wave_bending_moment_strict_accepts_range_ends(length_m):
+    w = wave_bending_moment(length_m, 32.0, 0.80, require_rule_length=True)
+    assert w.length_applicable is True
+
+
+@pytest.mark.parametrize("name", ["length_m", "beam_m", "block_coefficient"])
+@pytest.mark.parametrize("value", [True, False, math.nan, math.inf, -1.0, 0.0])
+def test_wave_bending_moment_refusals_name_the_input(name, value):
+    valid = {"length_m": 200.0, "beam_m": 32.0, "block_coefficient": 0.80}
+    with pytest.raises(ValueError, match=name):
+        wave_bending_moment(**{**valid, name: value})
+
+
+@pytest.mark.parametrize("cb", [1.0001, 1.5])
+def test_block_coefficient_above_one_is_refused(cb):
+    with pytest.raises(ValueError, match="block_coefficient"):
+        rule_block_coefficient(cb)
+    with pytest.raises(ValueError, match="block_coefficient"):
+        wave_bending_moment(200.0, 32.0, cb)
+    with pytest.raises(ValueError, match="block_coefficient"):
+        wave_shear_force(200.0, 32.0, cb, x_over_l=0.5)
+
+
+def test_block_coefficient_of_one_is_accepted():
+    assert rule_block_coefficient(1.0) == 1.0
+
+
+@pytest.mark.parametrize("name", ["length_m", "beam_m", "block_coefficient", "x_over_l"])
+def test_wave_shear_force_refuses_boolean_naming_the_input(name):
+    valid = {"length_m": 200.0, "beam_m": 32.0, "block_coefficient": 0.80,
+             "x_over_l": 0.5}
+    with pytest.raises(ValueError, match=name):
+        wave_shear_force(**{**valid, name: True})

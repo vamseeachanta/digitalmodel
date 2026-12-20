@@ -89,13 +89,20 @@ class TestExtractEnvironment:
         assert env["water"]["depth"] == 150
         assert env["water"]["density"] == 1.030
 
-    def test_defaults_when_keys_missing(self, tmp_path):
+    def test_missing_water_depth_is_refused(self, tmp_path):
+        """No 100 m default: a model without a depth is refused (#4954)."""
         yml = tmp_path / "test.yml"
         yml.write_text("General:\n  StageDuration: [0, 10]\n")
+        with pytest.raises(ValueError, match="WaterDepth nor SeabedOriginDepth"):
+            MonolithicExtractor(yml)._extract_environment()
+
+    def test_defaults_when_keys_missing(self, tmp_path):
+        yml = tmp_path / "test.yml"
+        yml.write_text("General:\n  StageDuration: [0, 10]\nEnvironment:\n  WaterDepth: 100\n")
         ext = MonolithicExtractor(yml)
         env = ext._extract_environment()
 
-        assert env["water"]["depth"] == 100.0
+        assert env["water"]["depth"] == 100
         assert env["water"]["density"] == 1.025
         assert env["seabed"]["stiffness"]["normal"] == 100.0
         assert env["seabed"]["stiffness"]["shear"] == 100.0
@@ -104,6 +111,7 @@ class TestExtractEnvironment:
         yml = tmp_path / "test.yml"
         yml.write_text(
             "Environment:\n"
+            "  WaterDepth: 100\n"
             "  SeabedNormalStiffness: 50\n"
             "  SeabedShearStiffness: 25\n"
             "  SeabedSlope: 5\n"
@@ -134,7 +142,8 @@ class TestExtractEnvironment:
         train = env["waves"]["trains"][0]
         assert train["type"] == "JONSWAP"
         assert train["height"] == 3.5
-        assert train["period"] == 8.0
+        assert train["tz"] == 8.0
+        assert "period" not in train
         assert train["direction"] == 180
 
     def test_extracts_all_wave_trains(self, tmp_path):

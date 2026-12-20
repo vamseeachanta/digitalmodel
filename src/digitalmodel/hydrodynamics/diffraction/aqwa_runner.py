@@ -52,7 +52,10 @@ from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     _DestinationNames,
     resolve_mesh_path,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    DiffractionResults,
+    require_water_depth,
+)
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
 
 logger = logging.getLogger(__name__)
@@ -184,6 +187,7 @@ class AQWARunResult:
     duration_seconds: float | None = None
     error_message: str | None = None
     spec_name: str | None = None
+    water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract (no owr_path: AQWA produces no .owr) ---
     data_file: Path | None = None
     xlsx_path: Path | None = None
@@ -220,6 +224,10 @@ _STANDARD_PATHS: list[str] = (
     list(WINDOWS_AQWA_CANDIDATES) if platform.system() == "Windows" else []
 )
 
+# Filesystem timestamp resolution allowance when comparing a captured .LIS
+# modification time with the solver start time (D1-04).
+_MTIME_TOLERANCE_S = 2.0
+
 
 # ---------------------------------------------------------------------------
 # Runner
@@ -250,7 +258,7 @@ class AQWARunner:
         self._result: AQWARunResult | None = None
         # Retained from the spec during prepare() so the .LIS/.AH1 extractor can
         # stamp DiffractionResults sub-schemas with water_depth.
-        self._water_depth: float = 0.0
+        self._water_depth: float | None = None
 
     @property
     def result(self) -> AQWARunResult | None:
@@ -324,6 +332,7 @@ class AQWARunner:
             status=AQWARunStatus.PREPARING,
             output_dir=output_dir,
             spec_name=spec_name,
+            water_depth=self._water_depth,
         )
 
         # Generate single .dat input file via AQWABackend
@@ -379,6 +388,7 @@ class AQWARunner:
             return self._result
 
         self._result.status = AQWARunStatus.RUNNING
+        solver_started_at = time.time()
         return_code, stdout, stderr = self._invoke_solver(
             executable=exe,
             input_file=self._result.input_file,
@@ -394,8 +404,15 @@ class AQWARunner:
         self._result.return_code = return_code
         self._result.duration_seconds = elapsed
 
-        # Capture output files first (needed for error detection)
-        self._result.lis_file = self._capture_lis_file(self._result.output_dir)
+        # Capture output files first (needed for error detection). D1-04:
+        # only ``<input stem>.LIS`` written after solver start is accepted, so
+        # a stale listing in a reused output directory is never captured.
+        input_file = self._result.input_file
+        self._result.lis_file = self._capture_lis_file(
+            self._result.output_dir,
+            expected_stem=input_file.stem if input_file is not None else None,
+            not_before=solver_started_at,
+        )
         self._result.ah1_file = self._capture_ah1_file(self._result.output_dir)
         self._result.log_file = self._capture_log(self._result.output_dir)
 
@@ -408,6 +425,16 @@ class AQWARunner:
         aqwa_error = self._detect_aqwa_error(
             stdout, stderr, return_code, lis_content
         )
+        if aqwa_error is None and self._result.lis_file is None:
+            # D1-03: a zero exit code without a current .LIS listing is not a
+            # completed analysis; there are no results to extract or validate.
+            expected = (
+                f"{input_file.stem}.LIS" if input_file is not None else "*.LIS"
+            )
+            aqwa_error = (
+                f"AQWA produced no current {expected} in "
+                f"{self._result.output_dir} (exit code {return_code})"
+            )
 
         if aqwa_error is None:
             self._result.status = AQWARunStatus.COMPLETED
@@ -448,10 +475,20 @@ class AQWARunner:
         extraction = extractor.extract(self._result)
 
         if not extraction.success or extraction.results is None:
-            self._mark_validation_skipped(
+            reason = (
                 "AQWA result extraction failed; no diffraction results to "
                 f"validate ({extraction.error_message or 'unknown error'})"
             )
+            self._mark_validation_skipped(reason)
+            # D1-03: strict mode treats a run without extractable results as a
+            # failure; a SKIPPED verdict is not a validated outcome.
+            if (
+                self._config.validation_strict
+                and self._result.status == AQWARunStatus.COMPLETED
+            ):
+                self._result.status = AQWARunStatus.FAILED
+                self._result.return_code = -2
+                self._result.error_message = f"Strict validation failed: {reason}"
             return
 
         self._result.diffraction_results = extraction.results
@@ -508,14 +545,12 @@ class AQWARunner:
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:
-        """Resolve a numeric water depth from the spec (0.0 for 'infinite')."""
-        try:
-            wd = spec.environment.water_depth
-        except AttributeError:
-            return 0.0
-        if isinstance(wd, (int, float)):
-            return float(wd)
-        return 0.0  # "infinite" -> sentinel 0.0
+        """Return the spec's water depth in m; ``math.inf`` for 'infinite'.
+
+        Raises ValueError when the spec states no usable depth.
+        """
+        environment = getattr(spec, "environment", None)
+        return require_water_depth(getattr(environment, "water_depth", None))
 
     def _mark_validation_skipped(self, reason: str) -> None:
         """Record a SKIPPED validation verdict with an explanatory reason.
@@ -792,18 +827,42 @@ class AQWARunner:
 
         return None
 
-    def _capture_lis_file(self, output_dir: Path) -> Path | None:
+    def _capture_lis_file(
+        self,
+        output_dir: Path,
+        *,
+        expected_stem: str | None = None,
+        not_before: float | None = None,
+    ) -> Path | None:
         """Find and return the path to the AQWA .LIS output file, if present.
 
         AQWA writes solver results to a ``.LIS`` file in the working directory.
         Searches for both upper- and lower-case extensions.
+
+        With *expected_stem*, only ``<expected_stem>.LIS`` (either case) is
+        accepted. With *not_before* (``time.time()`` value), a file whose
+        modification time precedes it is treated as stale and ignored.
         """
-        lis_patterns = ["*.LIS", "*.lis"]
-        for pattern in lis_patterns:
-            files = sorted(output_dir.glob(pattern))
-            if files:
-                return files[-1]
-        return None
+        # Listing names are compared case-insensitively: AQWA may write
+        # VESSEL.LIS for a deck named vessel.dat, and Linux file systems are
+        # case-sensitive.
+        listings = sorted(
+            p
+            for p in (output_dir.iterdir() if output_dir.is_dir() else ())
+            if p.is_file() and p.suffix.casefold() == ".lis"
+        )
+        if expected_stem is not None:
+            for candidate in listings:
+                if candidate.stem.casefold() != expected_stem.casefold():
+                    continue
+                if (
+                    not_before is not None
+                    and candidate.stat().st_mtime < not_before - _MTIME_TOLERANCE_S
+                ):
+                    continue
+                return candidate
+            return None
+        return listings[-1] if listings else None
 
     def _capture_ah1_file(self, output_dir: Path) -> Path | None:
         """Search for .AH1 output file in the output directory."""
@@ -845,6 +904,7 @@ def run_aqwa(
     timeout_seconds: int = 7200,
     spec_path: Path | str | None = None,
     assumption_ledger: "AssumptionLedger | None" = None,
+    executable_path: Path | str | None = None,
 ) -> AQWARunResult:
     """Run an AQWA diffraction analysis from a DiffractionSpec.
 
@@ -859,11 +919,14 @@ def run_aqwa(
                    mesh paths). Optional.
         assumption_ledger: Optional provenance ledger (e.g. from
             ``resolver.resolve``) carried onto the result for reporting.
+        executable_path: Explicit AQWA executable; ``None`` keeps
+            auto-detection (#1521).
 
     Returns:
         AQWARunResult with status, paths, and logs.
     """
     config = AQWARunConfig(
+        executable_path=executable_path,
         output_dir=Path(output_dir),
         dry_run=dry_run,
         timeout_seconds=timeout_seconds,

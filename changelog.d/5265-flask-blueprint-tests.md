@@ -1,0 +1,1 @@
+- Flask test clients now exercise DTF pages, SPA responses, example page routing, and authenticated task operations in both TODO APIs offline (#5265).

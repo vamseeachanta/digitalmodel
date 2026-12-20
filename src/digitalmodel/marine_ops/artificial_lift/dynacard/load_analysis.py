@@ -2,6 +2,8 @@
 # ABOUTME: Calculates peak and minimum load ratios for equipment monitoring.
 
 from typing import Optional
+from digitalmodel.marine_ops._checks import finite, non_negative
+
 from .models import (
     DynacardAnalysisContext,
     LoadRatioAnalysis,
@@ -149,6 +151,8 @@ def calculate_peak_load_ratio(
     Returns:
         Peak load ratio (actual/normal)
     """
+    finite(actual_peak=actual_peak)
+    non_negative(normal_peak=normal_peak)
     if normal_peak <= 0:
         return 0.0
     return actual_peak / normal_peak
@@ -168,6 +172,7 @@ def calculate_low_load_ratio(
     Returns:
         Low load ratio (actual/normal)
     """
+    finite(actual_min=actual_min, normal_min=normal_min)
     if normal_min == 0:
         return 0.0
     return actual_min / normal_min

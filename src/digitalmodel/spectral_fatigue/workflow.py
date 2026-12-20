@@ -20,6 +20,7 @@ from digitalmodel.fatigue.spectral_fatigue import (
     narrow_band_damage,
     wirsching_light_damage,
 )
+from digitalmodel.common.limits import within_limit
 
 from ._occurrence import occurrence_weight
 
@@ -124,7 +125,7 @@ def _evaluate_location(
         "fatigue_life_years": fatigue_life_years,
         "required_life_years": required_years,
         "margin": margin,
-        "passes": margin >= 1.0,
+        "passes": within_limit(1.0, margin),
     }
     return rows, summary
 

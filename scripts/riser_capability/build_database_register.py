@@ -70,6 +70,10 @@ CODE_ROOTS = ("src/digitalmodel/fatigue/", "src/digitalmodel/materials/line_pipe
 NON_CATALOGUE = {
     "src/digitalmodel/fatigue/c203_editions.py": ("DNV_RP_C203_SN_TABLES",),
     "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
+    "src/digitalmodel/fatigue/crack_growth.py": ("BS7910_LAWS",),
+    "src/digitalmodel/fatigue/fatlas_benchmark.py": (
+        "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),
+    "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
 DEFERRED = ("src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)",)
@@ -229,7 +233,7 @@ def check_roots(root: Path) -> None:
             raise ValueError(f"{code_root}: required source directory is missing")
         for member in members:
             name = member.relative_to(root).as_posix()
-            if member.is_dir() and member.name in ("docs", "__pycache__"):
+            if member.is_dir() and member.name in ("docs", "basis", "__pycache__"):
                 continue
             if member.suffix != ".py" or not member.is_file():
                 raise ValueError(f"{name}: unclassified member of {code_root}")
@@ -329,7 +333,7 @@ def render(register: dict) -> dict[str, bytes]:
     lines += ["", "Table 2. Computed counts and detected provenance mechanisms for the covered inputs.", "",
               "`data/drilling_rigs/README.md` is excluded as metadata.",
               "Documentation under `data/vessels/` is excluded: " + ", ".join(f"`{p}`" for p in VESSEL_METADATA) + ".",
-              "Launch scripts in `config/pipe/` (`.bat`) and the `docs/` folder of `src/digitalmodel/fatigue/` are excluded.",
+              "Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.",
               "Code tables that are not S-N, SCF or DFF records are excluded: "
               + "; ".join(f"`{p}` " + ", ".join(f"`{n}`" for n in names) for p, names in NON_CATALOGUE.items()) + ".",
               "Any other file or literal table under a covered root stops generation.", "",

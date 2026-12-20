@@ -118,7 +118,9 @@ campaign:
       waves:
         type: jonswap
         height: 2.5
-        period: 8
+        # The meaning of this 8 s period is not documented. It is kept as Tz,
+        # the field the generator wrote before #4954, so the model is unchanged.
+        tz: 8
         direction: 180
       current:
         speed: 1.2

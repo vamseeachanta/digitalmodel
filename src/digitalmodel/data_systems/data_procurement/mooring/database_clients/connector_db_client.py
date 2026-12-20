@@ -28,10 +28,13 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
+from .chain_db_client import chain_mbl_kn
 
 logger = logging.getLogger(__name__)
 
@@ -224,9 +227,11 @@ class ConnectorDatabaseClient(BaseAPIClient):
             'size': f"{pin_diameter}mm",
 
             # Capacity
-            'working_load_limit': round(wll, 1),  # kN
-            'proof_load': round(proof_load, 1),   # kN
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'working_load_limit': float(wll),  # kN, full value: compared with the required WLL (#5414)
+            'confirmed': False,  # #5426: strength not confirmed by a source
+            'strength_basis': 'wll_factor x pin diameter^2; the factor has no source in this repository',
+            'proof_load': float(proof_load),   # kN
+            'minimum_breaking_load': float(mbl),  # kN
 
             # Dimensions
             **dimensions,
@@ -332,10 +337,14 @@ class ConnectorDatabaseClient(BaseAPIClient):
         suitable_connectors = []
         for connector in candidates:
             # Check if connector meets WLL requirement
-            if connector['working_load_limit'] >= required_wll_with_margin:
+            if within_limit(required_wll_with_margin, connector['working_load_limit']):
                 suitable_connectors.append(connector.copy())
 
         # Sort by pin diameter (smallest first for optimization)
+        if suitable_connectors:
+            warnings.warn("the strengths of these connectors are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
+
         suitable_connectors.sort(key=lambda c: c['pin_diameter'])
 
         return suitable_connectors
@@ -355,10 +364,11 @@ class ConnectorDatabaseClient(BaseAPIClient):
             # Find connectors for R4S 127mm chain
             connectors = client.find_for_chain(chain_grade='R4S', chain_diameter=127)
         """
-        # Estimate chain MBL (simplified)
-        grade_factors = {'R3': 44, 'R3S': 44, 'R4': 50, 'R4S': 50, 'R5': 58, 'R6': 66}
-        grade_factor = grade_factors.get(chain_grade, 50)
-        chain_mbl = 3 * (chain_diameter ** 2) * grade_factor / 1000  # kN
+        # Chain MBL from the chain catalogue's formula (#5426). Before, 3 d^2 x a
+        # "grade factor" gave about 15 % of the chain's breaking load, so the
+        # required WLL was too low and undersized connectors were offered. A grade
+        # with no coefficient in this repository (R6) raises ValueError.
+        chain_mbl = chain_mbl_kn(chain_grade, chain_diameter)  # kN
 
         # Connector should have WLL ≥ chain MBL / safety_factor
         # Typical: WLL ≥ chain MBL / 2
@@ -368,10 +378,13 @@ class ConnectorDatabaseClient(BaseAPIClient):
         suitable = []
 
         for connector in self.connector_database:
-            if connector['working_load_limit'] >= required_wll:
+            if within_limit(required_wll, connector['working_load_limit']):
                 suitable.append(connector.copy())
 
         # Sort by size (smallest first)
+        if suitable:
+            warnings.warn("the strengths of these connectors are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
         suitable.sort(key=lambda c: c['pin_diameter'])
 
         return suitable

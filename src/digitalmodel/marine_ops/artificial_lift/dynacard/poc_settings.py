@@ -35,9 +35,11 @@ Bommer & Podio, *The Beam Lift Handbook* (UT Austin):
 
 from __future__ import annotations
 
+import math
 from typing import List, Optional
 
 import numpy as np
+from digitalmodel.marine_ops._checks import fraction, non_negative, positive
 from pydantic import BaseModel
 
 from .models import CardData
@@ -286,6 +288,8 @@ def automatic_idle_time(
 
     Returns dict(next_idle_min, target_cycle_min, over_pumped).
     """
+    positive(target_cycle_min=target_cycle_min)
+    non_negative(average_run_min=average_run_min, minimum_idle_min=minimum_idle_min)
     over_pumped = average_run_min < 0.5 * target_cycle_min
     cycle = target_cycle_min / 2.0 if over_pumped else target_cycle_min
     next_idle = max(minimum_idle_min, cycle - average_run_min)
@@ -308,6 +312,9 @@ def estimate_production_bpd(
     Standard beam-lift displacement formula; pump efficiency ~0.85 for a
     pump with moderate wear.
     """
+    positive(plunger_diameter_in=plunger_diameter_in)
+    non_negative(spm=spm, downhole_stroke_in=downhole_stroke_in)
+    fraction(pump_efficiency=pump_efficiency, runtime_fraction=runtime_fraction)
     return round(
         0.1166 * plunger_diameter_in ** 2 * spm * downhole_stroke_in
         * pump_efficiency * runtime_fraction, 1,
@@ -323,6 +330,7 @@ def separator_capacity_bpd(quiet_zone_area_sqin: float) -> float:
     area. Separator length adds no capacity - it only needs to hold 1.5-2x
     the pump volume so gas cannot short-circuit to the dip tube.
     """
+    non_negative(quiet_zone_area_sqin=quiet_zone_area_sqin)
     return round(quiet_zone_area_sqin * SEPARATOR_CAPACITY_BPD_PER_SQIN, 0)
 
 
@@ -336,5 +344,16 @@ def rods_parted(
     Rods are parted when the static peak polished-rod load is below the
     calculated buoyant rod-string weight (steel ~0.87 x air weight in
     fresh water); above it, they are not.
+
+    The peak load must be finite and >= 0 lbf, the air weight finite and > 0 lbf,
+    and the buoyancy factor in (0, 1]; a NaN load would otherwise read as intact.
     """
+    if not math.isfinite(static_peak_load_lbs) or static_peak_load_lbs < 0:
+        raise ValueError(
+            f"static_peak_load_lbs must be finite and >= 0, got {static_peak_load_lbs}"
+        )
+    if not math.isfinite(rod_weight_air_lbs) or rod_weight_air_lbs <= 0:
+        raise ValueError(f"rod_weight_air_lbs must be finite and > 0, got {rod_weight_air_lbs}")
+    if not 0 < buoyancy_factor <= 1:
+        raise ValueError(f"buoyancy_factor must be in (0, 1], got {buoyancy_factor}")
     return static_peak_load_lbs < rod_weight_air_lbs * buoyancy_factor

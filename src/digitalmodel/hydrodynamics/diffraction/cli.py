@@ -101,6 +101,16 @@ def _echo_validation_block(result) -> None:
             click.echo(f"      ... and {extra} more")
 
 
+def _echo_deck_check(deck_check) -> None:
+    """Print whether the AQWA listing was compared with its deck."""
+    from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import CHECKED, describe
+
+    if not deck_check:
+        return
+    colour = 'green' if deck_check['status'] == CHECKED else 'yellow'
+    click.echo(click.style(f"[{deck_check['status'].upper()}] {describe(deck_check)}", fg=colour))
+
+
 @click.group()
 @click.version_option(version="3.0.0", prog_name="diffraction")
 def cli():
@@ -127,7 +137,11 @@ def cli():
                                 'damping_csv', 'excel', 'summary']),
               default=['all'],
               help='Export formats (default: all)')
-def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, formats):
+@click.option('--deck', type=click.Path(exists=True, dir_okay=False), default=None,
+              help='AQWA .dat deck of the run. Default: the .dat beside the .LIS '
+                   'with the same stem; without one the result is reported as '
+                   'not checked against the deck.')
+def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, formats, deck):
     """
     Convert AQWA diffraction results to OrcaFlex format.
 
@@ -152,11 +166,14 @@ def convert_aqwa(analysis_folder, vessel_name, water_depth, output, validate, fo
         click.echo("Converting AQWA results...")
         converter = AQWAConverter(
             analysis_folder=Path(analysis_folder),
-            vessel_name=vessel_name
+            vessel_name=vessel_name,
+            dat_file=Path(deck) if deck else None,
+            find_deck=True,
         )
 
         results = converter.convert_to_unified_schema(water_depth=water_depth)
         click.echo(click.style("[OK] Conversion successful", fg='green'))
+        _echo_deck_check(converter.deck_check)
 
         # Validate
         if validate:
@@ -340,7 +357,11 @@ def convert_orcawave(model_file, vessel_name, water_depth, output, validate, for
               help='Output directory (default: comparison)')
 @click.option('--tolerance', '-t', type=float, default=None,
               help='Retired scalar option; use the Python comparison policy API.')
-def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolerance):
+@click.option('--deck', type=click.Path(exists=True, dir_okay=False), default=None,
+              help='AQWA .dat deck of the run. Default: the .dat beside the .LIS '
+                   'with the same stem; without one the result is reported as '
+                   'not checked against the deck.')
+def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolerance, deck):
     """
     Compare AQWA and OrcaWave diffraction results.
 
@@ -374,9 +395,12 @@ def compare(aqwa_folder, orcawave_file, vessel_name, water_depth, output, tolera
     try:
         # Convert AQWA
         click.echo("Converting AQWA results...")
-        aqwa_converter = AQWAConverter(Path(aqwa_folder), vessel_name)
+        aqwa_converter = AQWAConverter(
+            Path(aqwa_folder), vessel_name,
+            dat_file=Path(deck) if deck else None, find_deck=True)
         aqwa_results = aqwa_converter.convert_to_unified_schema(water_depth)
         click.echo(click.style("[OK] AQWA conversion complete", fg='green'))
+        _echo_deck_check(aqwa_converter.deck_check)
 
         # Convert OrcaWave
         click.echo("Converting OrcaWave results...")
@@ -434,12 +458,17 @@ def batch(config_file):
           "source_type": "aqwa",
           "source_path": "./aqwa_analysis",
           "water_depth": 1200.0,
-          "output_dir": "./output/FPSO_A"
+          "output_dir": "./output/FPSO_A",
+          "dat_file": "./aqwa_analysis/FPSO_A.dat"
         }
       ],
       "parallel": true,
       "max_workers": 4
     }
+
+    "dat_file" is optional: without it the .dat beside the .LIS with the
+    same stem is used, and a configuration whose listing is not checked
+    against a deck ends with status 'warning'.
     """
     click.echo("=" * 80)
     click.echo("Batch Diffraction Processing")

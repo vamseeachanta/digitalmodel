@@ -178,7 +178,7 @@ def _table(head, rows, caption):
 
 
 def render_html(result, input_name):
-    n = lambda v: format(v, ".6g")  # noqa: E731
+    n = lambda v: "not evaluated" if v is None or v != v else format(v, ".6g")  # noqa: E731  (#5438)
     case = result["case_id"]
     input_argument = html.escape(shlex.quote(str(input_name)))
     parts = [f"<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>C/WO riser {case}: "

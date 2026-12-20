@@ -21,8 +21,13 @@ from typing import Any, Iterable
 
 import yaml
 
+from digitalmodel.common.workflow_inputs import inputs_not_used
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
-from digitalmodel.naval_architecture.yaw_moment import KNOT_TO_M_PER_S, M_PER_S_TO_KNOT
+from digitalmodel.naval_architecture.yaw_moment import (
+    KNOT_TO_M_PER_S,
+    M_PER_S_TO_KNOT,
+    behind_hull_flag,
+)
 
 CSV_HEADERS = [
     "case_id",
@@ -110,6 +115,14 @@ def _validate_nonnegative(name: str, value: float) -> float:
     return value
 
 
+def _validate_angle(name: str, value: float) -> float:
+    """Refuse an angle beyond 90 deg: sin(delta) falls again there (NB-21)."""
+    value = _validate_finite(name, value)
+    if abs(value) > 90.0:
+        raise ValueError(f"{name} must be within -90 to 90, got {value}")
+    return value
+
+
 def rudder_stock_torque(
     *,
     velocity_m_s: float,
@@ -124,7 +137,9 @@ def rudder_stock_torque(
 
     ``stock_to_center_of_pressure_arm_m`` is the user-supplied perpendicular
     force-line moment arm from the rudder stock axis to the resultant normal
-    force line of action. Positive hydrodynamic torque follows the existing
+    force line of action. It must be > 0: a zero arm would report no steering-gear
+    demand at any angle. The normal-force model has no stall, so a result beyond
+    the stall angle of the rudder is not qualified. Positive hydrodynamic torque follows the existing
     signed ``rudder_normal_force`` scalar and a positive arm. The holding torque
     is the equal/opposite counteracting torque.
     """
@@ -133,8 +148,8 @@ def rudder_stock_torque(
     rho_kg_m3 = _validate_positive("rho_kg_m3", rho_kg_m3)
     rudder_area_m2 = _validate_positive("rudder_area_m2", rudder_area_m2)
     rudder_span_m = _validate_positive("rudder_span_m", rudder_span_m)
-    rudder_angle_deg = _validate_finite("rudder_angle_deg", rudder_angle_deg)
-    stock_to_center_of_pressure_arm_m = _validate_nonnegative(
+    rudder_angle_deg = _validate_angle("rudder_angle_deg", rudder_angle_deg)
+    stock_to_center_of_pressure_arm_m = _validate_positive(
         "stock_to_center_of_pressure_arm_m", stock_to_center_of_pressure_arm_m
     )
 
@@ -262,7 +277,7 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
     outputs = payload["outputs"]
 
     rudder_angles_deg = [
-        _validate_finite("rudder_angle_deg", value)
+        _validate_angle("rudder_angle_deg", value)
         for value in sweep["rudder_angles_deg"]
     ]
     if not rudder_angles_deg:
@@ -307,11 +322,11 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
         vessel=dict(payload.get("vessel", {})),
         rudder_area_m2=_validate_positive("rudder.area_m2", rudder["area_m2"]),
         rudder_span_m=_validate_positive("rudder.span_m", rudder["span_m"]),
-        stock_to_center_of_pressure_arm_m=_validate_nonnegative(
+        stock_to_center_of_pressure_arm_m=_validate_positive(
             "stock.stock_to_center_of_pressure_arm_m",
             stock["stock_to_center_of_pressure_arm_m"],
         ),
-        behind_hull=bool(rudder.get("behind_hull", True)),
+        behind_hull=behind_hull_flag(rudder),
         rho_kg_m3=_validate_positive(
             "environment.rho_kg_m3", environment["rho_kg_m3"]
         ),
@@ -331,6 +346,18 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
         required_charts=required_charts,
         raw=payload,
     )
+
+
+# The torque is the rudder normal force times the stock arm; the force depends
+# on the rudder, the inflow speed and the water density only (#5415).
+_VESSEL_NOT_USED = {
+    key: "not used: the rudder-stock torque is the rudder normal force at the "
+    "swept inflow speed times the stock arm; no hull particular enters it"
+    for key in ("length_between_perpendiculars_m", "beam_m", "draft_m")
+}
+_VESSEL_NOT_USED["design_speed_kn"] = (
+    "not used: the torque is evaluated at the speeds of sweep.speeds only"
+)
 
 
 def run_rudder_stock_torque_sweep(config: RudderStockTorqueInput) -> dict[str, Any]:
@@ -386,6 +413,9 @@ def run_rudder_stock_torque_sweep(config: RudderStockTorqueInput) -> dict[str, A
                 "provenance": config.provenance_filename,
                 "artifact_manifest": config.artifact_manifest_filename,
             },
+            "inputs_not_used": inputs_not_used(
+                "vessel", config.raw.get("vessel"), _VESSEL_NOT_USED
+            ),
         },
         "provenance": _provenance_metadata(),
         "rows": rows,

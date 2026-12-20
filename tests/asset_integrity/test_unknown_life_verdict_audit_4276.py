@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from digitalmodel.asset_integrity.applicability import Applicability
 from digitalmodel.asset_integrity.assessment.ffs_decision import FFSDecision, Verdict, decide
 from digitalmodel.asset_integrity.inspection_planning import plan_inspection
 from digitalmodel.asset_integrity.rbi_screening import RBIParameters, screen_ffs_result
@@ -15,8 +16,11 @@ def pressure_decision(rate):
 
 
 def component(life, measured=0.500):
+    # #3279 A36: the RBI adapter requires an eligible source disposition.
     return SimpleNamespace(component_id="audit-49", t_measured_min_in=measured,
-                           t_min_in=0.400, rsf=1.0, rsf_a=0.90, remaining_life_yr=life)
+                           t_min_in=0.400, rsf=1.0, rsf_a=0.90, remaining_life_yr=life,
+                           verdict="ACCEPT", sufficiency_status="SUFFICIENT",
+                           applicability=Applicability())
 
 
 def test_rbi_unknown_pressure_projection():
@@ -187,7 +191,7 @@ def test_register_row_with_missing_rate_cannot_be_ranked():
     register = pd.DataFrame([dict(joint_id="audit-49", measured_avg_wt_mm=10.0,
                                   min_required_wt_mm=7.0, corrosion_rate_mm_per_year=math.nan)])
     with pytest.raises(ValueError, match="corrosion_rate.*finite"):
-        rbi_rank_register(register)
+        rbi_rank_register(register, default_cof="C")
 
 
 @pytest.mark.parametrize("record", [None, {"corrosion_rate_in_per_yr": 0.010}])

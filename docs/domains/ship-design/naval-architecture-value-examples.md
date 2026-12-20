@@ -4,11 +4,8 @@
 
 The value tests add independent arithmetic examples for resistance coefficients,
 box-hull loading and lumped hull-girder geometry. Inputs are synthetic; the tests
-do not qualify resistance fixtures or an operational loading condition. The
-remaining strict
-expected failure records the c15 interpolation disagreement. The c12 and
-entrance-angle corrections now pass their scalar arithmetic examples; no
-resistance accuracy qualification follows from those corrections.
+do not qualify an operational loading condition. All resistance coefficient
+examples pass; the published resistance example is checked separately.
 
 ## Revision history
 
@@ -16,32 +13,25 @@ resistance accuracy qualification follows from those corrections.
 | --- | --- | --- |
 | 1 | 2026-10-22 | Add scalar and box-hull examples to distinguish arithmetic coverage from source and model limits. |
 | 2 | 2026-12-02 | Identify the implemented coefficient editions and remaining primary-source gap; retire the corrected upper-branch expected-failure note. |
+| 3 | 2026-12-19 | Replace the public transcription of the 1982 paper by the paper itself; correct c3, c5 and c15 (issue #2020). |
 
 ## Sources and qualification
 
 | Key | Opened source and edition | Location used | Evidence class |
 | --- | --- | --- | --- |
-| H82 | [Public reproduction of *An approximate power prediction method*, International Shipbuilding Progress 29, 1982](https://api.github.com/repositories/1358994851/contents/src/openhull/holtrop.py?ref=6e4115f1dac86008d3bc58dcf42b4bb7dbec805c) | OpenHull revision `6e4115f1dac86008d3bc58dcf42b4bb7dbec805c`, `src/openhull/holtrop.py`, lines 146–226; identifies paper pp. 166–168 | Public code reproduction; original paper was not obtained |
+| H82 | [*An approximate power prediction method*, International Shipbuilding Progress 29 (335), 1982](https://moodle2.units.it/pluginfile.php/493107/mod_resource/content/0/Holtrop%20calcolo%20statistico%20resistenza.pdf) | Pages 166–168 | Primary paper, open university copy |
 | S20 | [*Principles of Ship Performance*, Summer 2020 edition](https://www.usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes%2C_Summer_2020.pdf) | Section 1.7.7 and Appendix C, sections 3.3, 4.7.1, 5.3 and 6.2 | Public course text; hand examples below use its relations, not its worked input sets |
 | IS08 | [IMO Resolution MSC.267(85), International Code on Intact Stability, 2008](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf) | Part A, section 2.2.4 | Public rule: initial GM criterion only |
 | E | [Element model](../../../src/digitalmodel/naval_architecture/hull_girder_smith.py) | `HullGirderElement.stress` docstring | Documented software model, not an independent physical validation |
 
-The three public source responses were retrieved on 2026-10-22 with HTTP 200.
-The reproduction record decodes to the same bytes as its raw source response.
+S20 and IS08 were retrieved on 2026-10-22 and H82 on 2026-12-19, all with HTTP 200.
 Source-byte SHA-256 digests are:
 
 | Key | Digest |
 | --- | --- |
-| H82 | `b37062468b02d388141fdc08a6cc122c2e902f461bd94a11e0e3ed53cacc7574` |
+| H82 | `3bcdf4138a95bfa7813b360279bcbb746975b757af4cc4b669bc2261521210da` |
 | S20 | `f8f4807492bffcc61cfe1b03bc7a0f457d7ab5209bb0404bba44a4e363be7cec` |
 | IS08 | `d04db58f4af735d3d98221eb3c040fca23739b5d87197dd857279ea22f7f2a13` |
-
-The [1982 institutional landing page](https://www.marin.nl/en/publications/an-approximate-power-prediction-method)
-opened with HTTP 200, but its download requires authentication. The attempted
-1984 institutional publication locator returned HTTP 404. The 1984 coefficient
-range qualification is therefore NOT_EVALUATED. H82 provides arithmetic evidence
-for the interior regime points used here, without establishing equivalence to
-all revisions.
 
 The [publisher's textbook page](https://www.sname.org/principles-naval-architecture-series)
 redirected to authentication. An accessible edition of the wall-sided stability
@@ -49,34 +39,15 @@ text cited by the module was not obtained. Nonzero wall-sided GZ values and GZ
 areas are NOT_EVALUATED; tests cover the zero limit, sign reflection and a
 positive-heel monotonicity invariant. No source edition is inferred.
 
-## Term-specific formulation map
+## Resistance formulation
 
-The institutional 1982 page was re-opened on 2026-12-02 (HTTP 200); the
-publication download still requires sign-in. The candidate 1984 institutional
-locator again returned HTTP 404. H82 was re-opened on that date (HTTP 200),
-and its decoded source digest matches the H82 digest above. No primary-paper
-equation was obtained during this check. The
-[1982 DOI](https://doi.org/10.3233/ISP-1982-2933501) resolved to the publisher
-but returned HTTP 403 on the same date; no authenticated access was attempted.
-
-| Implemented term | Primary publication and reported equation locator | Inspected evidence | Edition disposition |
-| --- | --- | --- | --- |
-| `c12`, including its upper-branch exponent | Holtrop and Mennen, *An approximate power prediction method*, International Shipbuilding Progress 29 (1982), pp. 166–170; p. 166, form-factor definitions, piecewise `c12` | H82 lines 146–159; exponent defined at lines 149–150 | Implements the 1982-attributed transcription; primary locator not independently inspected; 1984 equivalence NOT_EVALUATED |
-| Entrance half-angle `iE`, including displacement volume | Same 1982 publication; p. 167, replacement entrance-angle regression | H82 lines 176–183 | Implements the 1982-attributed transcription with volume `L*B*T*Cb`; primary locator not independently inspected; 1984 equivalence NOT_EVALUATED |
-| `c1` using `iE` | Same 1982 publication; p. 167, wave-resistance definitions | H82 lines 225–226 | 1982-attributed arithmetic; the former 1984 equation-number attribution was unsupported |
-| Total-resistance diagnostic | Existing engine, including its wave `m4` expression; method reference: Holtrop, *A statistical re-analysis of resistance and propulsion data* (1984) | Repository implementation only for the revision-dependent wave expression | Mixed implementation arithmetic, not a verified complete 1982 or 1984 formulation |
-
-Table 1. Source attribution is limited to the evidence actually inspected.
-
-The page locators are reported by the transcription, not primary-source
-verification. Obtaining the primary equations and checking revision continuity
-for both corrected terms remains open under issue #2020. A 1984 label on the
-calling engine does not establish the edition of every term it calls.
+The coefficients follow the 1982 paper. The source copy, the comparison with the
+published example and the corrected terms are in the
+[Holtrop-Mennen check](../naval_architecture/holtrop-reference-qualification.md).
 
 ## Resistance coefficient examples
 
-The scalar inputs are independent of the fixture questioned in issue #2020.
-The tests do not load the total-resistance fixture or its expected coefficients.
+The scalar inputs are independent of the published example and its fixture.
 
 | Functions | Examples and independent expectation |
 | --- | --- |
@@ -84,19 +55,16 @@ The tests do not load the total-resistance fixture or its expected coefficients.
 | `coeff_c7` | One hand point in each of the narrow, intermediate and broad beam/length regimes |
 | `coeff_c12` | One point below, inside and above the transition interval; upper regime now passes the independently calculated power-law value |
 | `coeff_c13` | Three supplied stern coefficients, using the linear expression in H82 |
-| `coeff_c2`, `coeff_c3` | Zero-bulb limit plus one finite exponential and one finite bulb-area calculation; bulb height is explicitly zero |
+| `coeff_c2`, `coeff_c3` | Zero-bulb limit plus one finite exponential and two finite bulb-area calculations, with bulb height zero and 1 m |
 | `coeff_c4`, `coeff_c5` | Draft-ratio cap, no-transom limit and one finite transom-area point |
-| `coeff_c15`, `coeff_c16` | Interior points in every source regime; c15 interpolation retained as an expected failure |
-| `lambda_wave`, `exponent_m1` | Both length/beam regimes, the transition itself and one exponent calculation |
+| `coeff_c15`, `coeff_c16` | Interior points in every source regime, and the c15 transition at 512 |
+| `lambda_wave`, `exponent_m1`, `exponent_m2` | Both length/beam regimes, the transition itself and one calculation of each exponent |
 | `half_angle_of_entrance`, `coeff_c1` | Two drafts of one synthetic geometry check displacement-volume dependence against H82 |
 
 Each test docstring gives the source expression, substituted terms and expected
 literal. Decimal expectations are stored independently of the application.
 Relative tolerance `1e-9` permits rounding of powers and exponentials; it does not
-represent resistance prediction accuracy. In `coeff_c5`, the public source uses
-midship coefficient in the denominator while the interface names the argument
-`cwp`. The scalar substitution is checked, but physical parameter mapping remains
-NOT_EVALUATED.
+represent resistance prediction accuracy.
 
 ## Worked box-hull example
 
@@ -216,8 +184,7 @@ the pull request includes its table because no `tests/_tools/` directory exists.
 The static inventory identifies name references and numeric-assertion candidates,
 not demonstrated dynamic coverage.
 
-Later work requires an accessible 1984 paper, an accessible edition for the
-nonzero wall-sided GZ formula, independent qualification of the delegated
+Later work requires an accessible edition for the nonzero wall-sided GZ formula, independent qualification of the delegated
 buckling and wave-rule calculations, and an API with support reactions for a
-simply supported span. The coefficient regressions and finite-flooding draft
+simply supported span. The finite-flooding draft
 expected failures require maintainer review before any production correction.

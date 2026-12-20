@@ -102,7 +102,7 @@ class TestApiRp1111Editions:
         strategy = ApiRp1111Strategy(edition=2015)
         factors = strategy.get_edition_factors()
         assert "f_d" in factors
-        assert "f_c" in factors
+        assert "f_c" not in factors  # set by the manufacturing route (#5141)
         assert "f_p" in factors
 
     def test_1999_and_2015_have_different_propagation_factor(self):
@@ -248,7 +248,11 @@ class TestReportEditionDisplay:
             edition=2015,
         )
 
-        assert "4th Edition" in html
+        # The repository's issuer-catalogue record identifies the September
+        # 2015 issue as the 5th edition (docs/standards/
+        # subsea-pipelines-inventory.yaml, API RP 1111; #4277 item 9).
+        assert "5th Edition" in html
+        assert "4th Edition" not in html
         assert "2015" in html
 
     def test_mt_report_without_edition_still_works(self):

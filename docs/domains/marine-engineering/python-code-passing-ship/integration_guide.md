@@ -16,7 +16,7 @@ basename: passing_ship
 passing_ship:
   moored_vessel: {length: 180.0, beam: 32.0, draft: 12.0, block_coefficient: 0.85}
   passing_vessel: {length: 200.0, beam: 35.0, draft: 14.0, block_coefficient: 0.80}
-  environment: {water_depth: 50.0}
+  environment: {water_density: 1025.0}   # infinite depth
   calculation: {stagger_distance: 0.0, lateral_separation: 50.0, passing_velocity: 5.0}
   output_dir: results
 ```
@@ -37,7 +37,7 @@ from digitalmodel.hydrodynamics.passing_ship import (
 
 moored = VesselConfig(length=180.0, beam=32.0, draft=12.0, block_coefficient=0.85)
 passing = VesselConfig(length=200.0, beam=35.0, draft=14.0, block_coefficient=0.80)
-calc = PassingShipCalculator(moored, passing, EnvironmentalConfig(water_depth=50.0))
+calc = PassingShipCalculator(moored, passing, EnvironmentalConfig())
 
 fth = generate_time_history(calc, speed_ms=5.0, separation_m=50.0, dt=10.0)
 print(fth.peak_sway)                 # N
@@ -62,14 +62,14 @@ is the input to the mooring-response solver.
 `export_batch_results(results, output_dir, formats=['json', 'csv', 'summary'])` writes time-stamped files
 for a `{config_file: result}` dict; formats are `json`, `csv`, `excel`, `summary`, `orcaflex`, `aqwa`.
 
-Key names matter. `PassingShipCalculator.calculate_forces` returns `surge`, `sway`, `yaw`, but
-`to_orcaflex_format`, `to_aqwa_format` and `to_summary_report` read `surge_force`, `sway_force`,
-`yaw_moment` (and the AQWA writer also `heave_force`, `roll_moment`, `pitch_moment`, default 0).
-With calculator output as it is, these three writers write zeros. Rename the keys first:
+`to_orcaflex_format`, `to_aqwa_format` and `to_summary_report` accept the calculator's keys (`surge`,
+`sway`, `yaw`) or the long names (`surge_force`, `sway_force`, `yaw_moment`). A missing or non-finite
+component raises an error and no file is written. The AQWA writer also reads `heave_force`, `roll_moment`
+and `pitch_moment`; the calculator does not compute these, so they are 0 when absent.
 
 ```python
 rows = [
-    {"time": float(t), "surge_force": float(a), "sway_force": float(b), "yaw_moment": float(c)}
+    {"time": float(t), "surge": float(a), "sway": float(b), "yaw": float(c)}
     for t, a, b, c in zip(fth.time, fth.surge, fth.sway, fth.yaw)
 ]
 from digitalmodel.hydrodynamics.passing_ship.exporters import ResultExporter

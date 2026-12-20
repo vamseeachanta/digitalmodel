@@ -120,6 +120,47 @@ class XlsxFormatDetector:
 # ---------------------------------------------------------------------------
 
 
+def _pipeline_cell(value: object, where: str) -> float:
+    """Return a finite float for a pipeline-sheet cell or raise (HL-04).
+
+    Blank or non-numeric solver output is not substituted with zero.
+    """
+    if value is None or isinstance(value, bool):
+        raise ValueError(f"Pipeline xlsx: blank cell at {where}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"Pipeline xlsx: non-numeric cell {value!r} at {where}"
+        ) from exc
+    if not np.isfinite(number):
+        raise ValueError(f"Pipeline xlsx: non-finite cell {value!r} at {where}")
+    return number
+
+
+def _pipeline_frequencies(data_rows: list[tuple], sheet: str) -> np.ndarray:
+    """Read and check the pipeline frequency column (HL-04)."""
+    if not data_rows:
+        raise ValueError(f"Pipeline xlsx: sheet {sheet!r} has no data rows")
+    frequencies = np.array(
+        [
+            _pipeline_cell(row[0], f"{sheet}!A{idx + 2}")
+            for idx, row in enumerate(data_rows)
+        ],
+        dtype=np.float64,
+    )
+    if np.any(frequencies <= 0):
+        raise ValueError(f"Pipeline xlsx: sheet {sheet!r} has frequencies <= 0")
+    if len(frequencies) > 1:
+        steps = np.diff(frequencies)
+        if not (np.all(steps > 0) or np.all(steps < 0)):
+            raise ValueError(
+                f"Pipeline xlsx: sheet {sheet!r} frequencies are not "
+                "strictly monotonic"
+            )
+    return frequencies
+
+
 class PipelineXlsxReader:
     """Read RAO data from pipeline-format xlsx files.
 
@@ -151,7 +192,7 @@ class PipelineXlsxReader:
         data_rows = list(ws.iter_rows(min_row=2, values_only=True))
 
         # Extract frequencies (already in rad/s, ascending from row order)
-        frequencies = np.array([row[0] for row in data_rows], dtype=np.float64)
+        frequencies = _pipeline_frequencies(data_rows, "RAOs")
 
         # Parse headings from column names: {DOF}_Mag_H{heading}
         heading_set: list[float] = []
@@ -168,6 +209,10 @@ class PipelineXlsxReader:
                     heading_set.append(hdg)
 
         directions = np.array(heading_set, dtype=np.float64)
+        if directions.size == 0:
+            raise ValueError(
+                "Pipeline xlsx: RAOs sheet has no {DOF}_Mag_H{heading} columns"
+            )
         n_freq = len(frequencies)
         n_dir = len(directions)
 
@@ -187,8 +232,17 @@ class PipelineXlsxReader:
 
         for freq_idx, row in enumerate(data_rows):
             for (dof_idx, dir_idx), (mag_col, phase_col) in col_map.items():
-                amplitudes[freq_idx, dir_idx, dof_idx] = abs(float(row[mag_col] or 0.0))
-                phases[freq_idx, dir_idx, dof_idx] = float(row[phase_col] or 0.0)
+                where = f"RAOs row {freq_idx + 2}, {headers[mag_col]}"
+                magnitude = _pipeline_cell(row[mag_col], where)
+                if magnitude < 0:
+                    raise ValueError(
+                        f"Pipeline xlsx: negative RAO magnitude {magnitude} at "
+                        f"{where}"
+                    )
+                amplitudes[freq_idx, dir_idx, dof_idx] = magnitude
+                phases[freq_idx, dir_idx, dof_idx] = _pipeline_cell(
+                    row[phase_col], f"RAOs row {freq_idx + 2}, {headers[phase_col]}"
+                )
 
         # Ensure frequencies are ascending
         if len(frequencies) > 1 and frequencies[0] > frequencies[-1]:
@@ -233,7 +287,7 @@ class PipelineXlsxReader:
         headers = [cell.value for cell in ws[1]]
         data_rows = list(ws.iter_rows(min_row=2, values_only=True))
 
-        frequencies = np.array([row[0] for row in data_rows], dtype=np.float64)
+        frequencies = _pipeline_frequencies(data_rows, sheet_name)
         n_freq = len(frequencies)
 
         # Build column index map: (i, j) → col_idx
@@ -246,7 +300,10 @@ class PipelineXlsxReader:
         matrices = np.zeros((n_freq, 6, 6), dtype=np.float64)
         for freq_idx, row in enumerate(data_rows):
             for (i, j), col_idx in col_map.items():
-                matrices[freq_idx, i, j] = float(row[col_idx] or 0.0)
+                matrices[freq_idx, i, j] = _pipeline_cell(
+                    row[col_idx],
+                    f"{sheet_name} row {freq_idx + 2}, {headers[col_idx]}",
+                )
 
         # Ensure ascending
         if n_freq > 1 and frequencies[0] > frequencies[-1]:

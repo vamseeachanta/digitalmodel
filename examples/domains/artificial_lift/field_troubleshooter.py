@@ -51,7 +51,7 @@ def load_and_map_well(file_path):
     )
 
 def run_field_troubleshooter():
-    files = glob.glob(os.path.join(LEGACY_DATA_DIR, "*.json"))
+    files = sorted(glob.glob(os.path.join(LEGACY_DATA_DIR, "*.json")))
     all_results = []
     
     print(f"Starting field analysis for {len(files)} wells...")
@@ -74,7 +74,7 @@ def create_health_dashboard(results):
     # 1. Summary Table Data
     api_list = [r.ctx.api14 for r in results]
     classifications = [r.diagnostic_message.split('.')[0].replace("Classification: ", "") for r in results]
-    fillages = [f"{r.pump_fillage*100:.1f}%" for r in results]
+    fillages = [f"{r.pump_fillage:.1f}%" for r in results]  # pump_fillage is a percentage (0-100)
     buckling = ["YES" if r.buckling_detected else "NO" for r in results]
     
     # Define colors based on status

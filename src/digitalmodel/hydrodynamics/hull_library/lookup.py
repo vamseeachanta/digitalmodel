@@ -83,6 +83,13 @@ _NORM_LOA_M = 200.0
 _NORM_BEAM_M = 40.0
 _NORM_DRAFT_M = 12.0
 
+_SEAWATER_T_M3 = 1.025
+
+#: Best score below which no hull is returned. Local screening convention, not a
+#: physical limit: the normalised distance is then above 3, i.e. the dimensions
+#: differ by several reference lengths.
+MIN_SIMILARITY_SCORE = 0.05
+
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -108,6 +115,9 @@ class HullMatch:
     scaling_factors: dict
     matched_entry: Any
     source: str
+    #: Target over candidate displacement. None when either is not known.
+    #: It does not enter the similarity score (HL-17).
+    displacement_ratio: Optional[float] = None
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +166,19 @@ def _scaling_factors(
     }
 
 
+def _displacement_ratio(target: HullLookupTarget, entry: Any) -> Optional[float]:
+    """Target displacement over that of a candidate record, when both are known."""
+    if isinstance(entry, dict):
+        known = entry.get("displacement_t")
+    elif isinstance(entry, HullCatalogEntry):
+        known = entry.profile.displacement
+    else:
+        known = entry.displacement_t
+    if target.displacement_t is None or not known:
+        return None
+    return target.displacement_t / known
+
+
 def _validate_target(target: HullLookupTarget) -> None:
     """Require finite positive dimensions and any supplied displacement."""
     for name in ("loa_m", "beam_m", "draft_m"):
@@ -175,6 +198,14 @@ def _validate_target(target: HullLookupTarget) -> None:
             valid = False
         if not valid:
             raise ValueError("displacement_t must be a finite positive number")
+        # Archimedes: a hull inside the box L x B x T cannot displace more than
+        # the box does in seawater.
+        limit = target.loa_m * target.beam_m * target.draft_m * _SEAWATER_T_M3
+        if displacement > limit:
+            raise ValueError(
+                f"displacement_t {displacement} exceeds the {limit:.0f} t of the box "
+                "loa_m x beam_m x draft_m in seawater"
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -217,18 +248,27 @@ class HullLookup:
                If fewer candidates are available, return all of them.
 
         Returns:
-            List of ``HullMatch`` objects, best match first.
+            List of ``HullMatch`` objects, best match first. The score uses
+            length, beam and draft only; a supplied displacement is compared
+            in ``displacement_ratio``.
 
         Raises:
             ValueError: If n is not a positive integer, required dimensions
                         are missing or not finite positive numbers, or supplied
-                        displacement is not a finite positive number.
+                        displacement is not a finite positive number, or the
+                        best score is below ``MIN_SIMILARITY_SCORE``.
         """
         if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
             raise ValueError("n must be a positive integer")
         _validate_target(target)
         scored = self._score_all(target)
         scored.sort(key=lambda x: x.similarity_score, reverse=True)
+        best = scored[0]
+        if best.similarity_score < MIN_SIMILARITY_SCORE:
+            raise ValueError(
+                f"no similar hull: the nearest is {best.hull_id!r} with score "
+                f"{best.similarity_score:.2g} (minimum {MIN_SIMILARITY_SCORE})"
+            )
         return scored[:n]
 
     def get_hull_form(self, target: HullLookupTarget) -> HullMatch:
@@ -340,6 +380,7 @@ class HullLookup:
                     scaling_factors=factors,
                     matched_entry=cand["entry"],
                     source=cand["source"],
+                    displacement_ratio=_displacement_ratio(target, cand["entry"]),
                 )
             )
         return results

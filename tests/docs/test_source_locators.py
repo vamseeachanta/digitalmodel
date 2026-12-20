@@ -54,6 +54,10 @@ def document(tmp_path, request):
 
 @pytest.fixture
 def check():
+    """The checker. It needs the pinned Node formatter, which CI always installs."""
+    executable = shutil.which(os.environ.get("SOURCE_LOCATORS_PRETTIER", "prettier"))
+    if executable is None and not os.environ.get("CI"):
+        pytest.skip("prettier not installed; set SOURCE_LOCATORS_PRETTIER to run")
     return runpy.run_path(str(SCRIPT))["check_markdown"]
 
 
@@ -549,7 +553,8 @@ def test_unicode_before_code_preserves_locator_offsets(document, check):
     ]
 
 
-def test_missing_markdown_parser_fails_closed(document, check, monkeypatch):
+def test_missing_markdown_parser_fails_closed(document, monkeypatch):
+    check = runpy.run_path(str(SCRIPT))["check_markdown"]
     root, _, markdown = document
     monkeypatch.setenv("SOURCE_LOCATORS_PRETTIER", "missing-markdown-formatter")
     expected = "pack.md: cannot parse Markdown; pinned formatter and Node.js required"
@@ -659,6 +664,7 @@ def test_invalid_definition_cannot_define_shortcut(document, check, destination)
     ]
 
 
+@pytest.mark.usefixtures("check")  # skips without the formatter
 def test_cli_accepts_defined_shortcut_and_rejects_inline_locator(document):
     root, _, markdown = document
     command = [sys.executable, str(SCRIPT), "--root", str(root), str(markdown)]
@@ -767,6 +773,7 @@ def test_source_must_resolve_inside_root(document, check, tmp_path):
     ]
 
 
+@pytest.mark.usefixtures("check")  # skips without the formatter
 def test_cli_checks_only_supplied_markdown_and_reports_failure(document):
     root, _, markdown = document
     other = root / "other.md"

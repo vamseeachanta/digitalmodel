@@ -17,6 +17,29 @@ FIXED_UNITS = {
     "US": {"force": "kips", "length": "ft", "mass": "kips"},
 }
 
+# Exact conversion factors (international foot and pound, standard gravity
+# 9.80665 m/s²). Unit names are compared in lower case.
+_TO_METRES = {"m": 1.0, "mm": 1.0e-3, "cm": 1.0e-2, "ft": 0.3048, "in": 0.0254}
+_TO_KN = {
+    "n": 1.0e-3,
+    "kn": 1.0,
+    "mn": 1.0e3,
+    "te": 9.80665,
+    "lbf": 4.4482216152605e-3,
+    "kips": 4.4482216152605,
+    "kip": 4.4482216152605,
+}
+
+
+def metres_per(length_unit: str) -> Optional[float]:
+    """Metres in one ``length_unit``; None for a unit that is not recognised."""
+    return _TO_METRES.get(length_unit.lower())
+
+
+def kilonewtons_per(force_unit: str) -> Optional[float]:
+    """Kilonewtons in one ``force_unit``; None for a unit that is not recognised."""
+    return _TO_KN.get(force_unit.lower())
+
 
 def _read_unit(general: object, name: str) -> Optional[str]:
     try:

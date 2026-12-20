@@ -1,0 +1,5 @@
+# Named function objects for the JBC runs (rerun_case.sh --functions). One per line: <name>|<dictionary body>.
+# Half model, y <= 0; AP at x = 0, FP at x = 7.0, calm waterline z = 0. Probes along y = -0.0964 Lpp and -0.2 Lpp.
+# waveProbes (interfaceHeight) removed: it deadlocked in parallel after iteration 1 on the
+# meshes with a symmetry-type centre plane (v2606). Wave elevations come from the iso-surface.
+snapshots|{ type surfaces; libs (sampling); surfaceFormat vtk; fields (alpha.water p p_rgh); interpolationScheme cellPoint; writeControl writeTime; surfaces { freeSurface { type isoSurface; isoField alpha.water; isoValue 0.5; interpolate true; } hull { type patch; patches (hull); interpolate true; } }; }

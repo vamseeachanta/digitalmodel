@@ -16,25 +16,31 @@ Edition   In air     Seawater with CP  Tubular joints Free corrosion
 Weld detail classification sits in Appendix A (Tables A-1 to A-10) in both
 layouts.
 
-:data:`DNV_RP_C203_IMPLEMENTED_EDITION` is the edition whose tables the
-S-N library in :mod:`digitalmodel.fatigue.sn_library` and
-:mod:`digitalmodel.fatigue.sn_curves` follows for table numbering.
+:data:`DNV_RP_C203_IMPLEMENTED_EDITION` names the table-numbering layout
+recorded under #2161 (2019/2021). The values were not checked against that
+edition; the name is kept for existing callers.
 
 :data:`DNV_RP_C203_VERIFIED_EDITION` is the edition the stored values in
 :mod:`digitalmodel.fatigue.c203_sn_tables` are verified against (Tables 2-1
-to 2-3, #2165). Whether the implemented edition tabulates the same values is
-not established here.
+to 2-3, #2165).
+
+:data:`DNV_RP_C203_RESULT_EDITION` is the edition that results name (#1588):
+the verified edition. Whether the 2019, 2021 or 2024 editions tabulate the
+same values is not established; they were not checked.
 """
 
 from __future__ import annotations
 
 from typing import Final, Mapping
 
-#: Edition whose S-N tables the fatigue package implements.
+#: Table-numbering layout recorded under #2161; values not checked against it.
 DNV_RP_C203_IMPLEMENTED_EDITION: Final[str] = "2021"
 
 #: Edition the stored S-N values are verified against (#2165).
 DNV_RP_C203_VERIFIED_EDITION: Final[str] = "2011"
+
+#: Edition that results name: only the verified edition (#1588).
+DNV_RP_C203_RESULT_EDITION: Final[str] = DNV_RP_C203_VERIFIED_EDITION
 
 _LAYOUT_2019: Final[Mapping[str, str]] = {
     "air": "Table 2-1",
@@ -76,7 +82,7 @@ def c203_sn_table(
 
 
 def c203_label(edition: str = DNV_RP_C203_IMPLEMENTED_EDITION) -> str:
-    """``"DNV-RP-C203 (2021)"``-style label for ``edition``.
+    """``"DNV-RP-C203 (<edition>)"`` label for ``edition``.
 
     Raises ``KeyError`` for an edition that is not mapped.
     """

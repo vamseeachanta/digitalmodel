@@ -40,6 +40,8 @@ from digitalmodel.structural.fatigue.sn_curves import (
     get_dnv_curve,
 )
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 
 # ---------------------------------------------------------------------------
 # Helpers / Fixtures
@@ -71,8 +73,7 @@ def _make_broadband_psd(n_points=2048):
 def _angular_moments(freq, psd):
     """m_j = integral (2*pi*f)**j S(f) df by the trapezoidal rule."""
     omega = 2 * np.pi * np.asarray(freq, dtype=float)
-    trapezoid = getattr(np, "trapezoid", None) or np.trapz
-    return tuple(float(trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
+    return tuple(float(_trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
 
 
 def _independent_dirlik_damage(freq, psd, b, A):

@@ -333,6 +333,10 @@ class HullRollResult:
         return row
 
 
+#: Limit of the fixed-point iteration on the roll natural frequency.
+NATURAL_FREQUENCY_ITERATIONS = 40
+
+
 @functools.lru_cache(maxsize=512)
 def _radiation(hull: HullForm, omega: float, rho: float, gravity: float, panels: int) -> SectionRadiation:
     """Cached per hull and frequency: the section solve dominates sweep time."""
@@ -367,7 +371,7 @@ def evaluate(
     i44 = mass * (hull.kxx_ratio * hull.beam) ** 2
 
     w_n = math.sqrt(c44 / (1.25 * i44))
-    for _ in range(40):
+    for _ in range(NATURAL_FREQUENCY_ITERATIONS):
         rad_n = _radiation(hull, w_n, rho, gravity, panels)
         a44_n = rad_n.a44() * hull.length
         new = math.sqrt(c44 / (i44 + a44_n))
@@ -375,6 +379,10 @@ def evaluate(
             w_n = new
             break
         w_n = new
+    else:
+        raise rdc.RollDampingComponentError(
+            f"{hull.name}: roll natural frequency did not converge in "
+            f"{NATURAL_FREQUENCY_ITERATIONS} iterations (HY-21)")
     rad_n = _radiation(hull, w_n, rho, gravity, panels)
     a44_n = rad_n.a44() * hull.length
     b_crit = 2.0 * math.sqrt(c44 * (i44 + a44_n))

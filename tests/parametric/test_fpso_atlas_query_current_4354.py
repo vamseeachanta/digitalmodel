@@ -59,7 +59,11 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     )
     assert result["value"] == pytest.approx(midpoint, rel=1e-9)
 
-    # archived-run pin: value from atlas 1e5aa37d689b (exact elastic catenary solver).
-    assert result["value"] == pytest.approx(8654157.953267828, rel=1e-6)
+    # archived-run pin: value from atlas ff145d68304b (elastic catenary with the
+    # flat-bed grounded branch, #4278 item 3). Atlas 1e5aa37d689b gave
+    # 8654157.953267828 N from free-hanging lines that passed below the bed.
+    # Atlas c8dca5bc406c: chain EA is 85.4 d^2 kN (#5446), 44 times lower than the
+    # modulus used before, and the tension changes from 8498264.05 N.
+    assert result["value"] == pytest.approx(8430303.276736258, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

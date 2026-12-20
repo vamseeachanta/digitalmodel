@@ -1,0 +1,6 @@
+- OrcaFlex post-processing and solve runs no longer hide a file or a value they could not produce (#4951).
+  - Post-processing: parallel runs keep the record of time-series files, and the summary files are recorded in the configuration. A summary or time-series column that cannot be read stays blank in the CSV and fails its file with the reason. An unknown `Command`, or a statistic other than Max, Min or Mean, is such a failure.
+  - `cummulative_histograms.flag: True` is refused: nothing computes these histograms.
+  - Solve runs: sequential runs work again (they called a function that `assetutilities` does not have), run every configured file type, and stop when a `.sim` or `.dat` file cannot be saved or stale data cannot be cleaned. Two inputs that would write the same output file, or no input files, are refused.
+  - The iterate settings from the three places in the configuration are merged; different values for one key are refused. Iterating files run one after the other, also when parallel runs are enabled.
+  - `preprocess/load_vessel.py` no longer reads the process arguments, names the missing file, and refuses an import program other than `aqwa`.

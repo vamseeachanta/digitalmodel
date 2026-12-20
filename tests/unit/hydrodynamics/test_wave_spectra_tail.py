@@ -223,7 +223,7 @@ def test_parametric_fatigue_legacy_grid_golden():
     assert damage == pytest.approx(0.2985703525198934, rel=1e-9)
 
 
-def test_rao_spectral_fatigue_legacy_grid_golden():
+def test_rao_spectral_fatigue_response_grid_golden():
     from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
     from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments, dirlik_damage
 
@@ -232,17 +232,16 @@ def test_rao_spectral_fatigue_legacy_grid_golden():
         {"type": "jonswap", "Hs": 3.5, "Tp": 6.0, "gamma": 3.3}, "synthetic")
     damage = dirlik_damage(compute_spectral_moments(np.array(freq), np.array(psd)),
                            sn_slope=3.0, sn_intercept=12.164, duration=1.0)
-    # SF4275: preserve the RAO interpolation and grid, correct the moment/Dirlik basis.
-    # Integrating H(omega/(2*pi))**2 * omega**j * S_omega d(omega) gives
-    # (m0,m1,m2,m4)=(13.964139085537449,13.873019555794667,
-    #               14.009644724731682,15.019159133779167).
-    # test_benasciutti_tovo.py:42-53, Eqs. (8),(9), give alpha2=0.9673802791264104
-    # and E[range**3]=1496.5597454359308; multiply by sqrt(m4/m2)/(2*pi),
-    # divide by 10**12.164 and multiply by 365.25*24*3600 for annual damage.
-    assert damage.damage_per_year == pytest.approx(0.0053349137986636284, rel=1e-9)
+    # Response grid 8 rad/s, 400 points (#4094, PRO-93). Integrating
+    # H(omega/(2*pi))**2 * omega**j * S_omega d(omega) on that grid gives
+    # (m0,m1,m2,m4)=(13.146042223009955,13.06026098164578,
+    #               13.188881888997818,14.13925333436819).
+    # Dirlik as in test_benasciutti_tovo.py:42-53, Eqs. (8),(9); on the legacy
+    # 2.0 rad/s grid the damage was 0.0053349137986636284 (renormalised band).
+    assert damage.damage_per_year == pytest.approx(0.0048730255899607725, rel=1e-9)
 
 
-def test_catalog_legacy_grid_golden(monkeypatch):
+def test_catalog_response_grid_golden(monkeypatch):
     from digitalmodel.hydrodynamics.hull_library.catalog import HullCatalog, SeaStateDefinition
 
     amplitudes = np.full((20, 3, 6), 0.5)
@@ -252,10 +251,19 @@ def test_catalog_legacy_grid_golden(monkeypatch):
     catalog = HullCatalog()
     monkeypatch.setattr(catalog, "get_hull", lambda _: None)
     sea = SeaStateDefinition(significant_height=3.0, peak_period=6.0)
-    motion = catalog.compute_motions("synthetic", sea, rao)
-    acceleration = catalog.compute_accelerations("synthetic", sea, rao, (100, 0, 10), (50, 0, 5))
-    assert motion.significant_values["heave_sig"] == pytest.approx(1.5, rel=1e-9)
-    assert acceleration["vertical"] == pytest.approx(56.2937938597, rel=1e-9)
+    # On the 8 rad/s response grid (#4094, PRO-93), 5.7 % of the wave m0 lies above
+    # the RAO's 2 rad/s, so the default 5 % coverage limit refuses this case. The
+    # legacy 2.0 rad/s grid renormalised that energy into the band (heave Hs/2 = 1.5).
+    with pytest.raises(ValueError, match="5.7% of the wave-spectrum m0 uncovered"):
+        catalog.compute_motions("synthetic", sea, rao)
+    motion = catalog.compute_motions("synthetic", sea, rao, max_uncovered_m0_fraction=0.06)
+    acceleration = catalog.compute_accelerations(
+        "synthetic", sea, rao, (100, 0, 10), (50, 0, 5), max_uncovered_m0_fraction=0.06)
+    # 2*sqrt(m0 over 0.1-2.0 rad/s) by a plain trapezoid of S on the grid is 1.45540;
+    # the RAO's linear ramp at 0.1 rad/s gives the small difference.
+    assert motion.significant_values["heave_sig"] == pytest.approx(1.4562647081370645, rel=1e-9)
+    assert motion.significant_values["heave_sig"] == pytest.approx(1.45540, rel=1e-3)
+    assert acceleration["vertical"] == pytest.approx(54.83246308541055, rel=1e-9)
 
 
 def test_inverse_moment_accepts_integer_frequency_grids():
@@ -295,3 +303,18 @@ def test_masked_bins_stay_out_of_moments_and_power():
         assert other == pytest.approx(results[0])
     m0, m1, m_minus1, _ = results[0]
     assert (m0, m1, m_minus1) == pytest.approx((1.0, 3.5, 0.5 / 3 + 0.5 / 4))
+
+
+def test_rao_grid_check_uses_the_configured_estimator():
+    """A constant 18 MPa/m RAO keeps the omega**-5 tail (#4094, PRO-93).
+
+    Doubling the 8 rad/s grid moves Dirlik damage by more than 1 % (m4 grows
+    with the cutoff), but narrow-band damage, which uses m0 and m2 only, by
+    less than 1 %. The check must follow the method the report uses.
+    """
+    from digitalmodel.rao_spectral_fatigue.workflow import _grid_doubling_change
+
+    args = ([0.0, 0.1, 0.2, 0.4], [18.0] * 4,
+            {"type": "jonswap", "Hs": 3.5, "Tp": 10.0, "gamma": 3.3}, "constant", 3.0)
+    assert _grid_doubling_change(*args, method="dirlik") > 0.01
+    assert _grid_doubling_change(*args, method="narrow_band") < 0.01

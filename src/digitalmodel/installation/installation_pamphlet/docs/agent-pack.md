@@ -13,6 +13,11 @@
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+### Lift dynamic factor, 2026-12-19 (#5200)
+
+- The configuration gives `daf` or `lift_location`, with no default. With `lift_location` each item gets the DNVGL-ST-N001 (2016) Table 16-1 factor at its own mass.
+- The pamphlet table shows the factor of each item and the basis. The note below it is written from the results, and an item above the crane SWL reads FAIL.
+
 ## 1. Purpose and scope
 
 `workflow.router(cfg)` resolves a vessel and lift items, assembles calculation results, renders HTML, writes UTF-8 HTML and JSON, and adds output locations to the configuration. [src/digitalmodel/installation/installation_pamphlet/workflow.py:L29-L113]

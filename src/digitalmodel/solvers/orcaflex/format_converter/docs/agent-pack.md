@@ -792,7 +792,7 @@ The repository-wide search included scripts and source, using `rg -l 'class .*Co
 | --- | --- | --- |
 | Legacy conversion script | Wrapper around the listed SingleToModularConverter; not another algorithm | [scripts/conversion/yaml_to_include.py:L27-L43] |
 | Physical validator merge | Own include loading and deep merge, including list concatenation; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/level_3_physical.py:L192-L265] |
-| Validation utility merge | Own dictionary recursion and override behavior; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L201-L220] |
+| Validation utility merge | Own dictionary recursion and override behavior; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L210-L229] |
 | MonolithicExtractor | Own native-YAML-to-spec algorithm, with generic model output and multidocument loading; outside this package | [src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py:L109-L165] |
 
 Map follow-up: reconcile writer/detector/helper classifications and cross-package merge/extraction variants, issue pending (3). No additional unmapped method family is asserted from keyword similarity alone; the package's own section-3 methods are explicitly named above. A further repository search finding is a map follow-up, not an extra in-package miss.

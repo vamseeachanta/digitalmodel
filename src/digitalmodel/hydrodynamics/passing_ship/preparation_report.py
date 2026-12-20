@@ -92,7 +92,7 @@ def build(data: Path, output: Path) -> dict:
         factors = [float(finite_depth_correction(
             h=ratio * model.moored_vessel.effective_draft(),
             T=(model.moored_vessel.effective_draft() + model.passing_ship.dimensions.draft) / 2,
-            L=model.moored_vessel.hull.loa, y=separation, mode="sway"))
+            L=model.moored_vessel.hull.loa, y=separation, mode="sway", accept_placeholder=True))
             for separation in matrix_record["separation_m"]]
         low, high = f"{min(factors):.3f}", f"{max(factors):.3f}"
         factor_ranges.append(f"{low if low == high else low + ' to ' + high} at h/D {ratio:.3f}")

@@ -164,16 +164,17 @@ def test_manual_rao_diagonal_hand_solution():
     np.testing.assert_allclose(result.rao_phase, phases, rtol=0, atol=1e-12)
 
 
-def test_manual_rao_preserves_singular_least_squares():
-    # Zero impedance and unit force give the minimum-norm solution x=0.
+def test_manual_rao_rejects_singular_impedance():
+    # AQ-15: zero impedance and unit force have no bounded RAO; the former
+    # minimum-norm least-squares solution x=0 is rejected.
     bem = BEMResult(
         omegas=np.array([1.0]),
         added_mass=np.zeros((1, 1, 1)),
         radiation_damping=np.zeros((1, 1, 1)),
         excitation_force=np.ones((1, 1, 1), dtype=complex),
     )
-    result = compute_rao_manual(bem, np.zeros((1, 1)), np.zeros((1, 1)))
-    np.testing.assert_array_equal(result.rao, np.zeros((1, 1, 1)))
+    with pytest.raises(ValueError, match="singular"):
+        compute_rao_manual(bem, np.zeros((1, 1)), np.zeros((1, 1)))
 
 
 def test_manual_rao_preserves_zero_and_negative_frequencies():

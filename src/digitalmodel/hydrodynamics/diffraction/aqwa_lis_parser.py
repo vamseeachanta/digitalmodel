@@ -382,9 +382,16 @@ class AQWALISParser:
                 freq = float(match.group(2))
                 heading = float(match.group(3))
 
-                # Sanity checks
+                # Sanity checks. A rejected direction row is not skipped
+                # (D1-01): its continuation rows carry no direction and would
+                # otherwise be attributed to the previous heading.
                 if not (0.01 < freq < 100 and -180 <= heading <= 180):
-                    continue
+                    raise ValueError(
+                        "RAO direction row outside the accepted range "
+                        f"(0.01 < frequency < 100, -180 <= heading <= 180): "
+                        f"frequency={freq}, heading={heading}; "
+                        f"line: {line.strip()[:100]!r}"
+                    )
 
                 current_heading = heading  # Update current heading
 

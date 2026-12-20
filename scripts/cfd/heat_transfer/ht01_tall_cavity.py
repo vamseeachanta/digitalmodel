@@ -66,6 +66,8 @@ def build(case: Path, cfg: dict, grid: str, model: str) -> None:
                        "div(phi,k)": "bounded Gauss limitedLinear 1", "div(phi,omega)": "bounded Gauss limitedLinear 1",
                        "div(phi,epsilon)": "bounded Gauss limitedLinear 1",
                        "div(phi,phit)": "bounded Gauss limitedLinear 1",
+                       "div(phi,gammaInt)": "bounded Gauss limitedLinear 1",
+                       "div(phi,ReThetat)": "bounded Gauss limitedLinear 1",
                        "div(((rho*nuEff)*dev2(T(grad(U)))))": "Gauss linear"},
         "laplacianSchemes": {"default": "Gauss linear orthogonal"}, "interpolationSchemes": {"default": "linear"},
         "snGradSchemes": {"default": "orthogonal"}, "wallDist": {"method": "meshWave"}})
@@ -73,11 +75,11 @@ def build(case: Path, cfg: dict, grid: str, model: str) -> None:
     ht.write_dict(sysd / "fvSolution", {
         "solvers": {"p_rgh": {"solver": "GAMG", "tolerance": 1e-9, "relTol": 0.01, "smoother": "DICGaussSeidel"},
                     "f": {"solver": "PCG", "preconditioner": "DIC", "tolerance": 1e-10, "relTol": 0.1},
-                    '"(U|h|k|omega|epsilon|phit)"': {"solver": "PBiCGStab", "preconditioner": "DILU", "tolerance": 1e-10,
+                    '"(U|h|k|omega|epsilon|phit|gammaInt|ReThetat)"': {"solver": "PBiCGStab", "preconditioner": "DILU", "tolerance": 1e-10,
                                         "relTol": 0.1}},
         "SIMPLE": {"momentumPredictor": "no", "nNonOrthogonalCorrectors": 0, "pRefCell": 0, "pRefValue": 0},
         "relaxationFactors": {"fields": {"rho": 1.0, "p_rgh": relax["p_rgh"]},
-                              "equations": {"U": relax["U"], "h": relax["h"], '"(k|omega|epsilon|phit|f)"': relax["turbulence"]}}})
+                              "equations": {"U": relax["U"], "h": relax["h"], '"(k|omega|epsilon|phit|f|gammaInt|ReThetat)"': relax["turbulence"]}}})
     probes = " ".join(f"({x * w:.6g} {h / 2} 0)" for x in (0.05, 0.1, 0.5, 0.9, 0.95))
     lines = {f"y{f}": {"type": "uniform", "axis": "x", "start": [1e-6, f * h + 1e-6, 1e-6],
                        "end": [w - 1e-6, f * h + 1e-6, 1e-6], "nPoints": 400} for f in cfg["heights"]}
@@ -123,9 +125,12 @@ def build(case: Path, cfg: dict, grid: str, model: str) -> None:
     ht.write_field(zero / "k", "scalar", "[0 2 -2 0 0 0 0]", f"uniform {turb['k0']}",
                    same({"type": "fixedValue", "value": "uniform 1e-12"}))
     eps = f"uniform {turb['epsilon0']}"
-    if model in ("kOmegaSST", "GEKO"):
+    if model in ("kOmegaSST", "kOmegaSSTLM", "GEKO"):
         ht.write_field(zero / "omega", "scalar", "[0 0 -1 0 0 0 0]", f"uniform {turb['omega0']}",
                        same({"type": "omegaWallFunction", "value": f"uniform {turb['omega0']}"}))
+        if model == "kOmegaSSTLM":  # transition model: intermittency and transition Reynolds number, no wall flux
+            for name, start in (("gammaInt", turb["gamma_int0"]), ("ReThetat", turb["re_thetat0"])):
+                ht.write_field(zero / name, "scalar", "[0 0 0 0 0 0 0]", f"uniform {start}", same({"type": "zeroGradient"}))
     elif model == "LaunderSharmaKE":  # solves for the part of epsilon that vanishes at the wall
         ht.write_field(zero / "epsilon", "scalar", "[0 2 -3 0 0 0 0]", eps,
                        same({"type": "fixedValue", "value": "uniform 1e-12"}))
@@ -230,6 +235,16 @@ def measured_nusselt(env: dict, cfg: dict) -> dict[str, float]:
             for n, s in (("cold", cold), ("hot", hot))}
 
 
+def judge(result: dict, limits: dict) -> dict[str, bool]:
+    """The pass criteria for one run, at mid-height."""
+    mid = result["heights"]["0.5"]
+    return {
+        "temperature_mean": mid["temperature_mean_abs_pct"] <= limits["temperature_pct_of_plate_difference"],
+        "temperature_every_point": mid["temperature_max_abs_pct"] <= limits["temperature_pct_of_plate_difference"],
+        "peak_velocity": max(abs(mid["down_peak_error_pct"]), abs(mid["up_peak_error_pct"])) <= limits["peak_velocity_pct"],
+        "heat_balance": result["heat_balance_pct"] <= limits["heat_balance_pct"]}
+
+
 def reduce(root: Path) -> None:
     cfg, env = load(), ht.foam_env()
     grids, profs = {}, {}
@@ -244,14 +259,7 @@ def reduce(root: Path) -> None:
              "down_peak_mid_height": family(lambda r: r["heights"]["0.5"]["down_peak_cfd"]),
              "up_peak_mid_height": family(lambda r: r["heights"]["0.5"]["up_peak_cfd"]),
              "mean_k": family(lambda r: r["settling"]["volume_mean_k"]["mean"])}
-    fine, lim = grids["fine"], cfg["pass"]
-    mid = fine["heights"]["0.5"]
-    checks = {
-        "temperature_mean": mid["temperature_mean_abs_pct"] <= lim["temperature_pct_of_plate_difference"],
-        "temperature_every_point": mid["temperature_max_abs_pct"] <= lim["temperature_pct_of_plate_difference"],
-        "peak_velocity": max(abs(mid["down_peak_error_pct"]), abs(mid["up_peak_error_pct"])) <= lim["peak_velocity_pct"],
-        "heat_balance": fine["heat_balance_pct"] <= lim["heat_balance_pct"],
-        "grid_uncertainty_stated": study["nusselt"]["uncertainty_pct"] is not None}
+    checks = judge(grids["fine"], cfg["pass"]) | {"grid_uncertainty_stated": study["nusselt"]["uncertainty_pct"] is not None}
     models = {cfg["turbulence"]["model"]: "coarse"} | {m: f"{m}_coarse" for m in cfg["model_checks"]}
     by_model = {}
     for model, folder in models.items():
@@ -260,7 +268,13 @@ def reduce(root: Path) -> None:
             if model != cfg["turbulence"]["model"]:
                 by_model[model] = full
                 profs[model] = lines
+    second, second_runs = cfg["second_model"], {}
+    for grid in second["grids"]:
+        label = case_name(cfg, second["name"], grid)
+        second_runs[grid], profs[label] = reduce_case(root / "ht-01" / label, cfg, env)
     ht.write_json(DOC / "results.json", {
+        "second_model": {"name": second["name"], "grids": second_runs,
+                         "checks": {g: judge(r, cfg["pass"]) for g, r in second_runs.items()}},
         "model_checks_coarse_grid": by_model,
         "case": cfg["id"], "rayleigh_cfd": rayleigh(cfg), "nusselt_reference": cfg["reference"]["nusselt_mean"],
         "nusselt_mid_height_from_measured_profile": measured_nusselt(env, cfg),
@@ -271,8 +285,10 @@ def reduce(root: Path) -> None:
     seen = {f: measured(env, f) for f in cfg["heights"]}
     plot({f"{g} grid": profs[g] for g in grids}, seen, "profiles.png")
     first = {cfg["turbulence"]["model"]: profs["coarse"]}
-    plot(first | {m: profs[m] for m in by_model}, seen, "models.png")
-    for name, res in (grids | by_model).items():
+    shown = {second["name"]: profs[case_name(cfg, second["name"], "coarse")]}
+    plot(first | shown | {m: profs[m] for m in by_model}, seen, "models.png")
+    named = {case_name(cfg, second["name"], g): r for g, r in second_runs.items()}
+    for name, res in (grids | by_model | named).items():
         c = res["heights"]["0.5"]
         print(f"{name:16s} Nu {res['nusselt']:.3f}  T {c['temperature_mean_abs_pct']:.2f}/{c['temperature_max_abs_pct']:.2f} %"
               f"  peaks {c['down_peak_error_pct']:+.1f} {c['up_peak_error_pct']:+.1f} %  balance {res['heat_balance_pct']:.3f} %"

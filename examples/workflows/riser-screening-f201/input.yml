@@ -7,8 +7,18 @@
 # Strengths are illustrative rounded ksi inputs, not certified API 5L grade minima.
 #
 # Load cases span the four standard categories. Pressures, moments and tensions
-# are realistic screening-level values for a deepwater production riser; they
-# are inputs, not solved responses.
+# are made-up screening-level values for a deepwater production riser, with no
+# source document; they are inputs, not solved responses.
+#
+# Pressure basis (#4637 item 2):
+#   design pressure = full shut-in pressure; gamma_inc 1.0
+# internal_pressure is taken directly as the local incidental
+# pressure p_li (the DNV-ST-F201 strategy applies no incidental factor), which is
+# acceptable only because the design pressure is the full shut-in pressure
+# (DNV-ST-F101 Section 3 pressure definitions, per the #4637 ruling). With
+# gamma_inc 1.10 instead, survival_1000yr reaches a utilisation of 1.024 (#4637).
+# The survival (38.0 MPa) and accidental (31.0 MPa) internal pressures are
+# made-up values with no stated relation to the 34.5 MPa shut-in pressure.
 #
 # Run:  uv run python -m digitalmodel examples/workflows/riser-screening-f201/input.yml
 
@@ -36,7 +46,7 @@ riser_screening:
   load_cases:
     - name: operating
       category: operating
-      internal_pressure: 34500000.0    # Pa (~5000 psi shut-in)
+      internal_pressure: 34500000.0    # Pa (~5000 psi shut-in = design pressure; gamma_inc 1.0)
       external_pressure: 12000000.0    # Pa (~1200 m hydrostatic)
       bending_moment: 350000.0         # N*m
       effective_tension: 2500000.0     # N

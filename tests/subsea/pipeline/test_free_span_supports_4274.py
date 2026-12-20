@@ -39,7 +39,7 @@ def euler_root(bc):
 @pytest.mark.parametrize("bc", list(BC))
 def test_item4_static_deflection_closed_form(bc):
     inp = pipe(bc=bc, current_velocity_ms=0)
-    limit = SpanAllowableLength(inp, 850).max_span_m()
+    length = SpanAllowableLength(inp, 850).expected_scour_span_m()
     if bc == BC.PINNED_PINNED:
         coefficient = 5 / 384
     elif bc == BC.FIXED_FIXED:
@@ -47,25 +47,30 @@ def test_item4_static_deflection_closed_form(bc):
     else:
         t = (15 - math.sqrt(33)) / 16
         coefficient = t**4 / 24 - 5 * t**3 / 48 + t**2 / 16
-    # Reconstructed deflection must equal the existing 0.0225 D criterion.
-    assert coefficient * 850 * limit**4 / stiffness(inp) == pytest.approx(0.0225 * inp.od_m)
+    # DNV-RP-F105 (2006) Sec. 2.2.2: the deflection of the expected scour span is one diameter.
+    assert coefficient * 850 * length**4 / stiffness(inp) == pytest.approx(inp.od_m)
 
 
 def test_item4_zero_weight_has_no_static_limit():
-    assert math.isinf(SpanAllowableLength(pipe(current_velocity_ms=0), 0).max_span_m())
-    inp = pipe()
-    expected = math.sqrt(9.87 / (2 * math.pi) * math.sqrt(stiffness(inp) / 200)
-                         * inp.od_m / (inp.current_velocity_ms * inp.gamma_on_IL))
-    assert SpanAllowableLength(inp, 0, m_e=200).max_span_m() == pytest.approx(expected)
+    still = SpanAllowableLength(pipe(current_velocity_ms=0), 0)
+    assert math.isinf(still.max_span_m())
+    assert still.limits().criterion.startswith("none")
+    assert math.isinf(still.expected_scour_span_m())
 
 
 @pytest.mark.parametrize("wave", [{"wave_velocity_ms": 1.0},
                                   {"Hs_m": 4.0, "Tp_s": 10.0, "water_depth_m": 30.0}])
-def test_item4_wave_only_span_has_no_stated_limit(wave):
+def test_item4_wave_only_span_is_limited_and_flagged(wave):
     inp = pipe(current_velocity_ms=0, **wave)
-    with pytest.raises(ValueError, match="No allowable span"):
-        SpanAllowableLength(inp, 0).max_span_m()
-    assert math.isfinite(SpanAllowableLength(inp, 850).max_span_m())
+    if inp.wave_velocity_ms is None:
+        with pytest.raises(ValueError, match="No allowable span"):
+            SpanAllowableLength(inp, 850)
+        inp = FreespanVIVFatigue(inp).resolved_input()
+    calculator = SpanAllowableLength(inp, 850)
+    current_only = replace(inp, current_velocity_ms=inp.wave_velocity_ms, wave_velocity_ms=0,
+                           Hs_m=None, Tp_s=None, water_depth_m=None)
+    assert calculator.max_span_m() == SpanAllowableLength(current_only, 850).max_span_m()
+    assert calculator.wave_fatigue_check_required is True
 
 
 @pytest.mark.parametrize("bc", list(BC))
@@ -123,17 +128,19 @@ def test_item5_just_below_critical_load_remains_positive(bc):
 
 @pytest.mark.parametrize("bc", list(BC))
 @pytest.mark.parametrize("factor", [0.999999999, 1.0, 1.01, 2.0])
-def test_item5_frequency_clamp_and_explicit_stability(bc, factor):
+def test_item5_buckled_span_has_no_frequency(bc, factor):
     inp = pipe(bc=bc)
     unloaded = SpanNaturalFrequency(inp)
     pcr = unloaded.critical_compressive_load_N
     assert pcr == pytest.approx(euler_root(bc)**2 * stiffness(inp) / inp.span_length_m**2)
     calc = SpanNaturalFrequency(replace(inp, effective_axial_force_N=-factor * pcr))
     assert calc.is_axially_stable is (factor < 1.0)
-    result = calc.compute()
     if factor >= 1.0:
-        assert calc.fn_IL() == calc.fn_CF() == result.fn_IL_hz == result.fn_CF_hz == 0.0
+        for frequency in (calc.fn_IL, calc.fn_CF, calc.compute):
+            with pytest.raises(ValueError, match="axial stability limit"):
+                frequency()
     else:
+        result = calc.compute()
         assert result.fn_IL_hz > 0.0
         assert result.fn_CF_hz > 0.0
 
@@ -205,7 +212,7 @@ def test_item4_zero_stiffness_or_mass_rejected(name):
 
 @pytest.mark.parametrize("name", ["od_m", "wt_m", "span_length_m", "e_modulus_pa",
                                   "steel_density_kgm3", "water_density_kgm3",
-                                  "gamma_k", "gamma_on_IL", "gamma_on_CF"])
+                                  "gamma_k", "gamma_on_IL", "gamma_on_CF", "gamma_IL", "gamma_CF"])
 @pytest.mark.parametrize("value", [0, -1, math.nan, math.inf, ""])
 def test_changed_calculators_reject_invalid_positive_fields(name, value):
     inp = pipe(**{name: value})

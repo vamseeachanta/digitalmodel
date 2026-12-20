@@ -46,7 +46,7 @@ Environment:
     WaveTimeOrigin: 0
     WaveDirection: 180.0
     WaveHs: 2.5
-    WaveTz: 10.0
+    WaveTp: 10.0
   RefCurrentSpeed: 0
   RefCurrentDirection: 0
   CurrentDepth, CurrentFactor, CurrentRotation:

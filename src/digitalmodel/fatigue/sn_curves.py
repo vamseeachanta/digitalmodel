@@ -1,11 +1,12 @@
 """
-DNV-RP-C203 (2021) S-N Curve Library
+DNV-RP-C203 (2011) S-N Curve Library
 
-Provides all detail categories from DNV-RP-C203 Table 2-1 (in-air),
-with environment adjustments for seawater with cathodic protection
-(Table 2-2) and free corrosion (Table 2-4). Table IDs are those of the
-2021 edition; see :mod:`digitalmodel.fatigue.c203_editions` for the
-2011 layout (free corrosion in Table 2-3).
+Provides all detail categories from DNV-RP-C203 (October 2011) Table 2-1
+(in air), with environment adjustments for seawater with cathodic
+protection (Table 2-2) and free corrosion (Table 2-3). The values were
+checked against the 2011 edition only; the 2021 edition, whose layout puts
+free corrosion in Table 2-4 (see :mod:`digitalmodel.fatigue.c203_editions`),
+was not checked (#1588).
 
 Values come from :mod:`digitalmodel.fatigue.c203_sn_tables`, verified
 against the 2011 edition, Tables 2-1 to 2-3 (#2165):
@@ -16,8 +17,11 @@ against the 2011 edition, Tables 2-1 to 2-3 (#2165):
   no knee and no fatigue limit.
 
 Uses pyLife's WoehlerCurve for cycle calculations. pyLife anchors both
-segments at the knee stress SD = 10^((log_a1 - log10(ND)) / k_1); the second
-segment then matches the tabulated log a2 within table rounding.
+segments at one knee (SD, ND). SD = 10^((log_a1 - log10(ND)) / k_1) is
+where the first segment reaches the tabulated knee cycles; where the table's
+rounded log a2 lies below the value rebuilt from that knee, ND is lowered so
+that the life is never longer than either tabulated segment (see
+:func:`_knee_cycles_on_safe_side`, #5433).
 """
 
 import pandas as pd
@@ -58,6 +62,35 @@ def _compute_sd(log_a1: float, k_1: float, nd: float) -> float:
     Evaluated without libm so SD has the same bits on every CPU.
     """
     return deterministic_power(10.0, (log_a1 - deterministic_log10(nd)) / k_1)
+
+
+# Relative difference below which the tabulated log a2 and the one rebuilt
+# from the knee are taken as equal (the table gives log a2 to 3 decimals; a
+# real offset is at least 1e-4 relative).
+_KNEE_TOLERANCE = 1e-9
+
+
+def _knee_cycles_on_safe_side(log_a2: float, k_2: float, sd: float, nd: float) -> float:
+    """Knee cycles that keep a pyLife curve on or below both tabulated segments.
+
+    A ``WoehlerCurve`` holds one knee (SD, ND) and rebuilds the second
+    intercept from it: log a2' = log10(ND) + k_2 log10(SD). DNV-RP-C203 (2011)
+    Tables 2-1 and 2-2 round log a2 to three decimals, so for B1, B2, C1, D,
+    F, F3 and W1 the rebuilt value is up to 0.000667 higher than the table and
+    the life below the knee is up to 0.1536 % longer (unsafe side, #5433).
+
+    The knee stress SD stays where the first segment reaches the tabulated
+    ND. Where log a2' exceeds the table, ND is lowered to the second segment's
+    value at SD, 10^(log a2 - k_2 log10(SD)). Below the knee the curve then
+    equals the tabulated second segment; above it the life is shorter than the
+    tabulated first segment by the same factor, at most 0.1534 %. Where the
+    table's log a2 is the higher one (F1, W3), ND is kept: the curve is
+    already below the tabulated second segment.
+    """
+    nd_second = deterministic_power(10.0, log_a2 - k_2 * deterministic_log10(sd))
+    if nd_second < nd * (1.0 - _KNEE_TOLERANCE):
+        return nd_second
+    return nd
 
 
 def _build_curve_dict() -> dict:
@@ -126,6 +159,8 @@ def get_sn_curve(name: str, environment: str = "air") -> WoehlerCurve:
         )
 
     sd = _compute_sd(log_a1, k_1, nd)
+    if environment != "free_corrosion":
+        nd = _knee_cycles_on_safe_side(base["log_a2"], k_2, sd, nd)
 
     params = pd.Series({
         "k_1": k_1,

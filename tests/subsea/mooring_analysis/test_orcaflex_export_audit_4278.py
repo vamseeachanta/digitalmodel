@@ -122,9 +122,9 @@ def test_nonchain_nominal_displacement(seg):
 
 
 def test_item26_generator_rejects_name_collision_with_unequal_mbl(tmp_path):
-    # R3/84 and R4/84 share the name "chain_84mm" but MBL 8500 vs 9800 kN.
+    # R3/84 and R4/84 share the name "chain_84mm" but MBL 5865.963 vs 7207.506 kN (grade formula, #5434).
     gen = OrcaFlexModelGenerator(_system(CHAIN_R3_84MM, CHAIN_R4_84MM))
-    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500\.0.*9800\.0"):
+    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*5865\.963.*7207\.506"):
         gen.generate_model_yml(str(tmp_path / "model.yml"))
 
 

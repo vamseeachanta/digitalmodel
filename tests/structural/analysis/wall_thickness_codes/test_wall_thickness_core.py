@@ -83,11 +83,11 @@ class TestPipeMaterial:
 
     def test_alpha_fab_uoe(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UOE)
-        assert m.alpha_fab == pytest.approx(0.93, abs=1e-4)
+        assert m.alpha_fab == pytest.approx(0.85, abs=1e-4)
 
     def test_alpha_fab_uo(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UO)
-        assert m.alpha_fab == pytest.approx(0.85, abs=1e-4)
+        assert m.alpha_fab == pytest.approx(0.93, abs=1e-4)
 
     def test_smts_lt_smys_raises(self):
         with pytest.raises(ValueError, match="SMTS must be >= SMYS"):

@@ -131,6 +131,10 @@ def ittc57_friction_coefficient(reynolds: float) -> float:
 
 def froude_number(velocity: float, length: float, gravity: float = GRAVITY) -> float:
     """Fr = U / sqrt(g * L)."""
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(velocity)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"velocity must be finite and >= 0, got {velocity!r}")
     if length <= 0:
         raise ValueError(f"length must be positive, got {length}")
     return velocity / math.sqrt(gravity * length)
@@ -146,6 +150,13 @@ def kinematic_viscosity_for_reynolds(
     experimental data at exactly its stated Re using the ITTC-57 line, so Re is
     the defining condition of the case and nu is downstream of it.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(velocity)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"velocity must be finite and > 0, got {velocity!r}")
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
     if reynolds <= 0:
         raise ValueError(f"Reynolds number must be positive, got {reynolds}")
     return velocity * length / reynolds
@@ -407,6 +418,16 @@ def v3_mesh_consistency(
       arithmetic is fixed here rather than chosen after seeing the result.
     * ``eps > 3.0%`` - fail. The answer is mesh-dependent; no validation claim.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(ct_fine)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"ct_fine must be finite and > 0, got {ct_fine!r}")
+    v = float(ct_coarse)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"ct_coarse must be finite and > 0, got {ct_coarse!r}")
+    v = float(refinement_ratio)
+    if not (math.isfinite(v) and v > 1):
+        raise ValueError(f"refinement_ratio must be finite and > 1, got {refinement_ratio!r}")
     if ct_fine == 0:
         raise ValueError("ct_fine must be non-zero")
     epsilon = abs(ct_fine - ct_coarse) / abs(ct_fine)

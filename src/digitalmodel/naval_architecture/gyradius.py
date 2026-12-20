@@ -11,7 +11,7 @@ References:
 
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import NamedTuple
 
@@ -59,6 +59,7 @@ class GyradiusResult:
     yaw: float         # m (kzz)
     mass_kg: float
     displacement_t: float  # displacement in tonnes
+    assumptions: tuple[str, ...] = ()  # inputs estimated rather than supplied
 
     @property
     def kxx(self) -> float:
@@ -450,7 +451,8 @@ def gyradius_for_fleet_vessel(hull_id: str) -> GyradiusResult:
         hull_id: Vessel name as registered (e.g. "THIALF", "SLEIPNIR").
 
     Returns:
-        GyradiusResult with kx, ky, kz in meters.
+        GyradiusResult with kx, ky, kz in meters. ``assumptions`` names the
+        displacement estimate when the registry has no displacement.
 
     Raises:
         KeyError: vessel not found in registry.
@@ -463,6 +465,7 @@ def gyradius_for_fleet_vessel(hull_id: str) -> GyradiusResult:
         raise KeyError(f"Vessel '{hull_id}' not found in ship registry")
 
     # Determine displacement in tonnes
+    assumptions: tuple[str, ...] = ()
     disp_lt = ship.get("displacement_lt")
     if disp_lt is None or float(disp_lt) <= 0:
         # Fall back to block-coefficient estimate
@@ -472,6 +475,7 @@ def gyradius_for_fleet_vessel(hull_id: str) -> GyradiusResult:
         if loa and beam and draft:
             vol_ft3 = 0.65 * float(loa) * float(beam) * float(draft)
             disp_lt = (64.0 * vol_ft3) / 2240.0
+            assumptions = ("displacement estimated from Cb = 0.65 x LOA x beam x draft",)
         else:
             raise ValueError(
                 f"Vessel '{hull_id}' lacks displacement and sufficient "
@@ -493,7 +497,10 @@ def gyradius_for_fleet_vessel(hull_id: str) -> GyradiusResult:
                 break
 
     if platform_type is None:
-        # Default to barge for unknown types
-        platform_type = "barge"
+        raise ValueError(
+            f"Vessel '{hull_id}': vessel_type={vtype!r}, vessel_subtype={vsubtype!r} "
+            "has no gyradius platform type"
+        )
 
-    return gyradius_for_platform_type(platform_type, disp_tonnes)
+    result = gyradius_for_platform_type(platform_type, disp_tonnes)
+    return replace(result, assumptions=assumptions)

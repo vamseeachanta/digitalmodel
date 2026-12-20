@@ -1,5 +1,5 @@
 # ABOUTME: Dynacard analysis module for sucker rod pump diagnostics.
-# ABOUTME: Provides physics solvers, calculations, and AI-driven troubleshooting.
+# ABOUTME: Provides physics solvers, calculations, and classifier diagnostic hypotheses.
 
 from .models import (
     CardData,

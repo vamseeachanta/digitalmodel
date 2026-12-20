@@ -1,7 +1,8 @@
 # Passing Ship Forces
 
 Surge force, sway force and yaw moment on a moored vessel caused by a passing
-vessel, using Wang's slender-body formulation with a finite-depth correction.
+vessel, using Wang's slender-body formulation in water of infinite depth.
+A finite depth is refused by default: the only depth factor in this package is an uncited placeholder.
 
 Package: `digitalmodel.hydrodynamics.passing_ship`
 (source: `src/digitalmodel/hydrodynamics/passing_ship/`). The old path
@@ -28,7 +29,7 @@ from digitalmodel.hydrodynamics.passing_ship import (
 
 moored = VesselConfig(length=180.0, beam=32.0, draft=12.0, block_coefficient=0.85)
 passing = VesselConfig(length=200.0, beam=35.0, draft=14.0, block_coefficient=0.80)
-env = EnvironmentalConfig(water_depth=50.0, water_density=1025.0)
+env = EnvironmentalConfig(water_density=1025.0)  # infinite depth
 
 calc = PassingShipCalculator(moored_vessel=moored, passing_vessel=passing, environment=env)
 r = calc.calculate_forces(separation=50.0, stagger=0.0, velocity=5.0)
@@ -102,10 +103,8 @@ The legacy-validated port is `digitalmodel.hydrodynamics.wang_passing_ship`, des
 
 ## Known limitations
 
-- `--plot` in the CLI raises an error (the CLI passes arguments `plot_forces` does not accept). Use the Python plotting API.
-- `CalculationConfig.num_points`, `integration_tolerance`, `max_iterations` and `depth_modes` are validated but do not change the integration; it uses fixed tolerances and 10 harmonic terms.
-- `to_aqwa_format`, `to_orcaflex_format` and `to_summary_report` read the keys `surge_force`, `sway_force`, `yaw_moment`; see [integration_guide.md](integration_guide.md#exporters).
-- Finite-depth correction is a simplified harmonic series, not Wang's image-method sum (see [methodology.md](methodology.md#finite-depth-correction)).
+- `CalculationConfig.num_points` and `max_iterations` have no effect, because the integration is adaptive; setting one gives a `UserWarning`.
+- The finite-depth factor is a simplified harmonic series, refused unless `accept_placeholder_depth_factor` is set. It is not Wang's image-method sum (see [methodology.md](methodology.md#finite-depth-correction)).
 
 ## Troubleshooting
 

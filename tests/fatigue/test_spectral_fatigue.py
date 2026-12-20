@@ -306,3 +306,53 @@ class TestSF4275Regressions:
         with open(result["results_csv"], newline="", encoding="utf-8") as stream:
             row = next(csv.DictReader(stream))
         assert float(row["peak_rate_Hz"]) == pytest.approx(1.0)
+
+
+class TestDirlikInputs5043:
+    """Input checks of dirlik_damage (issue #5043)."""
+
+    MOMENTS = {"m0": 100.0, "m1": 60.0, "m2": 40.0, "m4": 20.0}
+
+    def test_pinned_value(self):
+        # Values stated in issue #5043 for main at cec5c1d9.
+        # Bandwidth by hand: sqrt(1 - 40**2/(100*20)) = sqrt(0.2).
+        result = dirlik_damage(
+            SpectralMoments(**self.MOMENTS), 3.0, 12.164, duration=3600.0,
+        )
+        assert result.damage_rate == pytest.approx(1.890438e-09, rel=1e-6)
+        assert result.equivalent_stress_range == pytest.approx(29.046, abs=1e-3)
+        assert result.bandwidth_parameter == pytest.approx(math.sqrt(0.2), rel=1e-12)
+
+    def test_duration_does_not_change_the_rate(self):
+        moments = SpectralMoments(**self.MOMENTS)
+        assert dirlik_damage(moments, 3.0, 12.164, 1.0) == dirlik_damage(
+            moments, 3.0, 12.164, 3600.0,
+        )
+
+    @pytest.mark.parametrize(
+        "intercept", [1e12, 30.001, math.inf, -math.inf, math.nan],
+    )
+    def test_intercept_outside_log10_range_is_rejected(self, intercept):
+        with pytest.raises(ValueError, match=r"log10\(a\)"):
+            dirlik_damage(SpectralMoments(**self.MOMENTS), 3.0, intercept)
+
+    def test_intercept_limit_is_inclusive(self):
+        assert dirlik_damage(
+            SpectralMoments(**self.MOMENTS), 3.0, 30.0,
+        ).damage_rate > 0
+
+    @pytest.mark.parametrize("name", ["m0", "m1", "m2", "m4"])
+    @pytest.mark.parametrize("value", [-1.0, 0.0, math.inf, math.nan])
+    def test_moment_must_be_finite_and_positive(self, name, value):
+        moments = SpectralMoments(**{**self.MOMENTS, name: value})
+        with pytest.raises(ValueError, match="finite and positive"):
+            dirlik_damage(moments, 3.0, 12.164)
+
+    @pytest.mark.parametrize("change, message", [
+        ({"m1": 64.0}, r"m1\*\*2 exceeds m0\*m2"),  # 4096 > 4000
+        ({"m4": 15.0}, r"m2\*\*2 exceeds m0\*m4"),  # 1600 > 1500
+    ])
+    def test_inconsistent_moments_are_rejected(self, change, message):
+        moments = SpectralMoments(**{**self.MOMENTS, **change})
+        with pytest.raises(ValueError, match=message):
+            dirlik_damage(moments, 3.0, 12.164)

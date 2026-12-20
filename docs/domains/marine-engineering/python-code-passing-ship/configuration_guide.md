@@ -23,7 +23,7 @@ passing_vessel:          # required, same fields
   block_coefficient: 0.72
 
 environment:             # required (may be empty: {})
-  water_depth: 40.0      # m, > 0; null or omitted = infinite depth
+  water_depth: null      # null or omitted = infinite depth; a depth in m is refused by default
   water_density: 1025.0  # kg/m³, > 0 (default 1025)
   current_velocity: 0.0  # m/s, >= 0 (default 0)
 
@@ -55,11 +55,13 @@ Keys not in the schema (for example `operational_limits` in `offshore.yml`) are 
 | `CalculationConfig.max_iterations` | 100 < n ≤ 10000 | 1000 |
 | `CalculationConfig.cache_size` | 100 < n ≤ 10000 | 1000 |
 | `CalculationConfig.depth_modes` | 1 < n ≤ 50 | 10 |
+| `CalculationConfig.accept_placeholder_depth_factor` | `true` or `false` | `false` |
 
 Cross-check: the file is rejected if `water_depth` is smaller than the moored vessel draft.
-Only `cache_size` changes behaviour today; `num_points`, `integration_tolerance`,
-`max_iterations` and `depth_modes` are validated and stored but the integration uses fixed
-tolerances and 10 harmonic terms ([README.md](README.md#known-limitations)).
+A finite `water_depth` is refused at calculation unless `accept_placeholder_depth_factor` is `true`.
+`integration_tolerance` is the absolute and relative tolerance of the force integrals (1/m², yaw 1/m). `depth_modes` is the
+number of harmonic terms in the placeholder depth factor. `num_points` and `max_iterations` have no effect, and
+setting one gives a warning ([README.md](README.md#known-limitations)).
 `stagger_distance`, `lateral_separation` and `passing_velocity` are read by the CLI and the workflow
 router; `calculate_forces` takes them as arguments.
 
@@ -122,7 +124,7 @@ merged = merger.merge({"environment": {"water_depth": 40.0}}, {"environment": {"
 
 `UnitConverter().convert(value, from_unit, to_unit)` handles length (`m`, `ft`), force (`N`, `kN`, `MN`, `lbf`, `kip`),
 moment (`N.m`, `kN.m`, `MN.m`), velocity (`m/s`, `knots`, `kt`, `ft/s`) and density (`kg/m3`, `sg`).
-An unrecognised source unit returns the value unchanged. For Imperial vessel data use
+An unknown unit, or two units of different kinds, raises `ValueError`. For Imperial vessel data use
 `PassingShipCalculator.from_imperial`. Unit table for the module: [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
 
 ## Python configuration

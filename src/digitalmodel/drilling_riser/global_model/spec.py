@@ -31,6 +31,7 @@ import math
 from typing import Any, Literal
 
 from pydantic import AliasChoices, BaseModel, Field, model_validator
+from digitalmodel.common import validate as _v
 
 LENGTH_TOL_M = 1.0e-3
 
@@ -39,6 +40,7 @@ def tube_section(*, od_m: float, wall_m: float, youngs_modulus_pa: float) -> dic
     """Area, EA and EI of a plain tube."""
     if od_m <= 0 or wall_m <= 0 or 2 * wall_m >= od_m:
         raise ValueError(f"invalid tube: OD {od_m} m, wall {wall_m} m")
+    _v.positive("youngs_modulus_pa", youngs_modulus_pa)
     idm = od_m - 2 * wall_m
     area = math.pi / 4 * (od_m**2 - idm**2)
     inertia = math.pi / 64 * (od_m**4 - idm**4)

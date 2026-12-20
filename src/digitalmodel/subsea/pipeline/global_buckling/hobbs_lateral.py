@@ -51,6 +51,8 @@ import math
 
 from scipy.optimize import brentq, minimize_scalar
 
+from digitalmodel.common.limits import within_limit
+
 from .models import (
     MODE_CONSTANTS,
     HobbsMode,
@@ -59,6 +61,7 @@ from .models import (
     PipeSection,
     SoilResistance,
 )
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "critical_state",
@@ -307,6 +310,10 @@ def effective_driving_force(
     ``H`` is the residual (as-laid) tension, which relieves compression.  The
     result is clipped at zero: a line in net tension cannot buckle globally.
     """
+    _v.finite("internal_pressure_pa", internal_pressure_pa)
+    _v.non_negative("internal_area_m2", internal_area_m2)
+    _v.in_range("poisson_ratio", poisson_ratio, -1.0, 0.5, low_inclusive=False)
+    _v.non_negative("residual_lay_tension_N", residual_lay_tension_N)
     if internal_pressure_pa < 0.0:
         raise ValueError("internal_pressure_pa must be non-negative")
     if internal_area_m2 < 0.0:
@@ -339,7 +346,7 @@ def screen_modes(
                 critical_state=state,
                 driving_force_N=driving_force_N,
                 utilisation=utilisation,
-                susceptible=utilisation >= 1.0,
+                susceptible=within_limit(1.0, utilisation),
             )
         )
     return tuple(sorted(results, key=lambda r: r.critical_state.far_field_force_N))

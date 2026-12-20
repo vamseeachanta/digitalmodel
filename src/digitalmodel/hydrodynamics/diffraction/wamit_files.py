@@ -291,6 +291,7 @@ def _read_1(path: Path, rho: float, g: float, length: float, dimensional: bool) 
 
     a_bar = np.zeros((len(periods), n_dof, n_dof))
     b_bar = np.zeros((len(periods), n_dof, n_dof))
+    present = np.zeros((len(periods), n_dof, n_dof), dtype=bool)
     limits = {p: None for p in special}
     for row in rows:
         per, i, j = row[0], _mode_index(path, row[1]), _mode_index(path, row[2])
@@ -303,6 +304,25 @@ def _read_1(path: Path, rho: float, g: float, length: float, dimensional: bool) 
             raise ValueError(f"{path.name}: period {per} line lacks the damping column")
         a_bar[p_index[per], i, j] = row[3]
         b_bar[p_index[per], i, j] = row[4]
+        present[p_index[per], i, j] = True
+
+    # D2-14: WAMIT omits entries that are zero by symmetry, so an (i, j)
+    # entry absent at every period stays zero. An entry written at some
+    # periods but absent at others is truncated data, not a zero
+    # coefficient, and is refused.
+    if len(periods):
+        partial = present.any(axis=0) & ~present.all(axis=0)
+        if partial.any():
+            missing = [
+                (float(periods[k]), int(i) + 1, int(j) + 1)
+                for i, j in zip(*np.nonzero(partial))
+                for k in np.nonzero(~present[:, i, j])[0]
+            ]
+            raise ValueError(
+                f"{path.name}: {len(missing)} added-mass/damping entries "
+                f"(period, i, j) are missing at some periods but present at "
+                f"others, e.g. {missing[:6]}"
+            )
 
     scale = _scale("added_mass", n_dof, rho, g, length) if dimensional else 1.0
     omega_factor = (2.0 * np.pi / periods)[:, None, None] if dimensional else 1.0
@@ -632,9 +652,9 @@ def to_diffraction_results(
 
     Frequencies are sorted ascending. RAO phases stay a lead in degrees
     (phase_convention ``iso_lead``); headings are the first heading axis.
-    DOFs or quantities absent from ``data`` are zero-filled with matrix
+    Matrix quantities absent from ``data`` are zero-filled with matrix
     source ``placeholder`` so the comparator refuses them rather than
-    claiming agreement.
+    claiming agreement. Absent RAO DOFs and missing RAO cells are NaN.
     """
     from digitalmodel.hydrodynamics.diffraction.wamit_reference_loader import (
         WamitReferenceLoader,
@@ -658,7 +678,7 @@ def to_diffraction_results(
             values = rao[:, :, k]
             if np.all(np.isnan(values)):
                 continue
-            values = np.nan_to_num(values, nan=0.0)
+            # D2-14: missing cells stay NaN (missing data), never zero.
             rao_data[name] = {
                 "magnitude": np.abs(values),
                 "phase": np.degrees(np.angle(values)),

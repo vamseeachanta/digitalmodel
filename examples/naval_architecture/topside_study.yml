@@ -1,0 +1,15 @@
+# Topside angle study on a generic parametric midship section (#4704).
+# Generic, made-up hull: not a real vessel. Plate masses are study inputs.
+hull:
+  length_bp: 120.0
+  beam: 20.0
+  draft: 6.5
+  depth: 12.0
+  cb: 0.7
+  bilge_radius_fraction: 0.2
+kg_m: 8.0
+topside_deg: [-10, -5, 0, 5, 10, 15, 20]
+angles_deg: {start: 0, stop: 90, step: 1}
+topside_weight:
+  side_mass_t_per_m2: 0.12
+  deck_mass_t_per_m2: 0.10

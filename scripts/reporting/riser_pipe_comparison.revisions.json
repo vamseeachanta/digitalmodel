@@ -1,5 +1,5 @@
 {
-  "revision": "5",
+  "revision": "9",
   "history": [
     {
       "revision": "0",
@@ -30,8 +30,28 @@
       "revision": "5",
       "date": "2026-12-04",
       "change": "API STD 2RD Method 1 reports unbounded utilisation when pressure alone exceeds the interaction limit."
+    },
+    {
+      "revision": "6",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: September 2015 issue labelled 5th edition and direct calls reject a section with no remaining wall (#4277 items 9, 18); comparison values unchanged."
+    },
+    {
+      "revision": "7",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: burst uses the wall less the corrosion allowance (Sec. 4.3.1) and takes a pipeline or riser zone, 0.72 or 0.60 of burst (#5152). RP 1111 burst utilisations rise when a corrosion allowance is given."
+    },
+    {
+      "revision": "8",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: the collapse factor is 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe, by the 2009 edition Sec. 4.3.2.1, instead of 0.80 (#5141). RP 1111 collapse utilisations rise."
+    },
+    {
+      "revision": "9",
+      "date": "2026-12-20",
+      "change": "A utilisation that rounds to the 100.0 percent limit is shown with the digits that separate the two, so 100.04 no longer reads 100.0 beside a result above the module unity criterion (PRO-122). Comparison values unchanged."
     }
   ],
-  "criteria_sha256": "10a5cb9d54f740b56126a5daee02c655486d555b6d65ca91b30d9ac4a1fb002e",
-  "criteria_recorded_at": "2026-12-05T16:47:55Z"
+  "criteria_sha256": "df14c91b0fe308661de5515332e949eae72c6fd6c2a25772c11addcc271c5f65",
+  "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

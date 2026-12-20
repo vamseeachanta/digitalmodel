@@ -20,10 +20,13 @@ def test_strain_golden_and_report(tmp_path):
     result = dent_assessment.router(cfg)["api579_dent_screen"]
     x = 0.25 * (1 / 12 + 8 * 1.2 / 100)
     y, membrane = 0.25 * 8 * 1.2 / 144, 0.5 * (1.2 / 12) ** 2
-    expected = max(math.sqrt(x*x-x*(y+membrane)+(y+membrane)**2),
-                   math.sqrt(x*x+x*(membrane-y)+(membrane-y)**2))
+    expected = 2 / math.sqrt(3) * max(
+        math.sqrt(x*x+x*(y+membrane)+(y+membrane)**2),
+        math.sqrt(x*x-x*(membrane-y)+(membrane-y)**2))
     assert result["assessment"]["strain"]["eps_max"] == pytest.approx(expected)
-    assert result["decision"]["verdict"] == "ACCEPT"
+    # 0.0678 exceeds the 0.06 strain limit; it read 0.0403 before #5058.
+    assert expected == pytest.approx(0.067832, abs=1e-6)
+    assert result["decision"]["verdict"] == "ESCALATE"
     report = result["report_html"]
     assert "Appendix R" in report
     assert "manual" in report.lower()
@@ -34,7 +37,8 @@ def test_strain_golden_and_report(tmp_path):
 
 @pytest.mark.parametrize("params,verdict", [
     ({"with_gouge_or_metal_loss": True}, "ESCALATE"),
-    ({"restrained": True}, "MONITOR"),
+    ({"dent_length_axial_in": 20.0, "dent_length_circ_in": 20.0}, "ACCEPT"),
+    ({"dent_length_axial_in": 20.0, "dent_length_circ_in": 20.0, "restrained": True}, "MONITOR"),
     ({"on_weld": True}, "REPAIR"),
     ({"dent_length_axial_in": 1.0}, "ESCALATE"),
 ])

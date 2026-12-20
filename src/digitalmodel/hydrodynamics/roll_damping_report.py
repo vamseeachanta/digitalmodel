@@ -164,8 +164,13 @@ def deviation_chart(rows: Sequence[tuple], title: str, green: float, amber: floa
     out.append(f'<line class="sv-axis" x1="{X(0):.1f}" y1="{top}" x2="{X(0):.1f}" y2="{bottom}"/>')
     for i, (label, dev, colour) in enumerate(rows):
         yc = top + i * row_h + row_h / 2
-        shown = max(xr[0], min(xr[1], dev))
         out.append(f'<text class="sv-ink" x="{left - 8}" y="{yc + 4:.1f}" text-anchor="end">{esc(label)}</text>')
+        # #5438: a missing or non-finite deviation, or no verdict colour, is not evaluated:
+        # no bar and no colour word, whatever colour was passed.
+        if colour not in VCLS or not isinstance(dev, (int, float)) or not math.isfinite(dev):
+            out.append(f'<text class="sv-muted" x="{X(0) + 6:.1f}" y="{yc + 4:.1f}">not evaluated</text>')
+            continue
+        shown = max(xr[0], min(xr[1], dev))
         x1, x2 = sorted((X(0), X(shown)))
         out.append(f'<rect class="{VCLS[colour]}" x="{x1:.1f}" y="{yc - bar_h / 2:.1f}" width="{max(x2 - x1, 1.5):.1f}" height="{bar_h}" rx="3"><title>{esc(label)}: {dev:+.1f} % ({colour})</title></rect>')
         clipped = " (off scale)" if shown != dev else ""

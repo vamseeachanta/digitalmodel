@@ -367,6 +367,9 @@ def reference_hydrostatics(form: str, length: float, beam: float, draft: float) 
     Only quantities with an analytic or published value are returned. The KCS
     waterplane area is not included: no published value was available to this module.
     """
+    for name, value in (("length", length), ("beam", beam), ("draft", draft)):
+        if not (np.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     key = form.lower()
     if key == "wigley":
         return {

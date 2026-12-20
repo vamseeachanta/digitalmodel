@@ -38,8 +38,17 @@ def _build_materials_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str 
 
     # 5a. Section Properties Chart (EA, EI)
     names = [_escape(lt.name) for lt in mats.line_types]
-    ea_values = [lt.ea_kn if lt.ea_kn else 0.0 for lt in mats.line_types]
-    ei_values = [lt.ei_knm2 if lt.ei_knm2 else 0.0 for lt in mats.line_types]
+    # A missing value stays None: plotly draws no bar, and a note names it (#5071)
+    ea_values = [lt.ea_kn for lt in mats.line_types]
+    ei_values = [lt.ei_knm2 for lt in mats.line_types]
+    missing = [
+        f"{name} ({', '.join(gaps)})"
+        for name, ea, ei in zip(names, ea_values, ei_values)
+        if (gaps := [label for label, v in (("EA", ea), ("EI", ei)) if v is None])
+    ]
+    missing_html = (
+        f'<p class="no-data">Not available: {"; ".join(missing)}.</p>' if missing else ""
+    )
     
     fig_props = go.Figure()
     fig_props.add_trace(go.Bar(x=names, y=ea_values, name="EA [kN]", yaxis="y"))
@@ -78,6 +87,7 @@ def _build_materials_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str 
     
     <h3 id="materials-section-props">5a. Section Properties</h3>
     {chart_props_html}
+    {missing_html}
     
     <h3 id="materials-submerged-weight">5b. Submerged Weight Profile</h3>
     {chart_ws_html if chart_ws_html else '<p class="no-data">Submerged weight profile not provided.</p>'}

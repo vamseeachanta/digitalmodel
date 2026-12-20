@@ -7,17 +7,26 @@ Markdown and an HTML report.
 Criterion. For each quantity (added mass diagonal, damping diagonal, RAO
 magnitude) the deviation is the maximum absolute difference over the
 overlapping frequencies, normalised by the peak absolute reference value of
-that quantity. Normalising by the peak avoids a division by near-zero
-reference values at the ends of the frequency range. A DOF passes when the
+that quantity. RAO magnitudes are compared heading by heading, so each reference
+heading must be in the calculated set; RAO phase is not compared. Normalising by
+the peak avoids a division by near-zero reference values at the ends of the
+frequency range. A DOF passes when the
 deviation does not exceed the band in :class:`ToleranceBands`. The default
 bands (2 % added mass, 5 % damping, 5 % RAO magnitude) are screening bands
 taken from issue #1701. They are not derived from a measured uncertainty
 budget, and a PASS here does not establish accuracy beyond that band.
 
-Statuses: ``PASS``, ``FAIL``, ``NULL`` (reference is zero for the whole
-quantity, nothing to compare), ``NOT_ESTABLISHED`` (reference or solver data
-missing, so no comparison exists) and ``NOT_RUN`` (solver did not return
-results).
+Statuses: ``PASS``, ``FAIL``, ``NULL`` (reference and calculated values are
+both zero, within ``ToleranceBands.null_abs_floor``, for the whole quantity),
+``NOT_ESTABLISHED`` (reference or solver data missing, placeholder or
+non-finite, or the overlap does not cover the reference frequency range, so no
+comparison exists) and ``NOT_RUN`` (solver did not return results).
+
+Coverage. A comparison is made only when at least
+``ToleranceBands.min_reference_coverage`` of the reference frequencies lie in
+the overlap with the calculated range and the overlap holds at least
+``ToleranceBands.min_points`` reference frequencies. A zero reference with a
+calculated magnitude above ``null_abs_floor`` is a FAIL.
 """
 from __future__ import annotations
 
@@ -45,6 +54,8 @@ NOT_ESTABLISHED, NOT_RUN = "NOT_ESTABLISHED", "NOT_RUN"
 
 _ZERO = 1e-12
 
+PHASE_NOTE = "RAO phase NOT_EVALUATED: only magnitudes are compared"
+
 
 @dataclass(frozen=True)
 class ToleranceBands:
@@ -54,6 +65,13 @@ class ToleranceBands:
     damping_pct: float = 5.0
     rao_pct: float = 5.0
     overrides: Dict[str, float] = field(default_factory=dict)
+    # Absolute floor (native units of the quantity) below which a calculated
+    # value is treated as zero when the reference is zero (D2-04).
+    null_abs_floor: float = 1e-6
+    # Fraction of reference frequencies the overlap must cover, and minimum
+    # number of compared reference frequencies (D2-06).
+    min_reference_coverage: float = 0.9
+    min_points: int = 3
 
     def for_quantity(self, quantity: str, dof: str) -> float:
         key = f"{quantity}:{dof}"
@@ -92,10 +110,20 @@ class CaseValidation:
         return out
 
 
-def _peak_deviation_pct(freq_a, a, freq_b, b):
-    """Return (deviation %, n points, status hint) of ``a`` against reference ``b``."""
-    fa, a = np.asarray(freq_a, float), np.asarray(a, float)
-    fb, b = np.asarray(freq_b, float), np.asarray(b, float)
+def _columns(values) -> np.ndarray:
+    values = np.asarray(values, float)
+    return values[:, None] if values.ndim == 1 else values
+
+
+def _peak_deviation_pct(freq_a, a, freq_b, b, *, min_coverage=0.0, min_points=1):
+    """Return (deviation %, n points) of ``a`` against reference ``b``.
+
+    Returns ``(None, n)`` when the overlap holds fewer than ``min_points``
+    reference frequencies or less than ``min_coverage`` of them.
+    """
+    # One column per heading; a matrix diagonal has a single column.
+    fa, a = np.asarray(freq_a, float), _columns(a)
+    fb, b = np.asarray(freq_b, float), _columns(b)
     ia, ib = np.argsort(fa), np.argsort(fb)
     fa, a, fb, b = fa[ia], a[ia], fb[ib], b[ib]
     lo, hi = max(fa[0], fb[0]), min(fa[-1], fb[-1])
@@ -104,8 +132,10 @@ def _peak_deviation_pct(freq_a, a, freq_b, b):
     common = fb[(fb >= lo - 1e-9) & (fb <= hi + 1e-9)]
     if common.size == 0:
         return None, 0
-    a_i = np.interp(common, fa, a)
-    b_i = np.interp(common, fb, b)
+    if common.size < min_points or common.size < min_coverage * fb.size:
+        return None, int(common.size)
+    a_i = np.column_stack([np.interp(common, fa, col) for col in a.T])
+    b_i = np.column_stack([np.interp(common, fb, col) for col in b.T])
     peak = float(np.max(np.abs(b_i)))
     if peak < _ZERO:
         return 0.0, int(common.size)
@@ -119,13 +149,27 @@ def _compare_series(quantity, dof, f_calc, calc, f_ref, ref, bands):
         return DofComparison(quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol,
                              note="non-finite values in the data")
     if np.max(np.abs(ref)) < _ZERO:
+        # D2-04: a zero reference does not exempt the calculated values.
+        calc_peak = float(np.max(np.abs(np.asarray(calc, float)), initial=0.0))
+        if calc_peak > bands.null_abs_floor:
+            return DofComparison(
+                quantity, dof, FAIL, tolerance_pct=tol, n_points=int(ref.size),
+                note=(f"reference is zero but max |calculated| = {calc_peak:.6g} "
+                      f"exceeds the null floor {bands.null_abs_floor:g}"))
         return DofComparison(quantity, dof, NULL, tolerance_pct=tol,
-                             n_points=int(ref.size),
-                             note="reference is zero over the whole range")
-    dev, n = _peak_deviation_pct(f_calc, calc, f_ref, ref)
+                             n_points=int(ref.shape[0]),
+                             note="reference and calculated values are zero "
+                                  "over the whole range")
+    dev, n = _peak_deviation_pct(
+        f_calc, calc, f_ref, ref,
+        min_coverage=bands.min_reference_coverage, min_points=bands.min_points)
     if dev is None:
-        return DofComparison(quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol,
-                             note="no overlapping frequencies")
+        n_ref = int(np.asarray(f_ref).size)
+        return DofComparison(
+            quantity, dof, NOT_ESTABLISHED, tolerance_pct=tol, n_points=n,
+            note=(f"overlap covers {n} of {n_ref} reference frequencies; "
+                  f"coverage of {bands.min_reference_coverage:.0%} and at "
+                  f"least {bands.min_points} points is required"))
     return DofComparison(quantity, dof, PASS if dev <= tol else FAIL,
                          deviation_pct=dev, tolerance_pct=tol, n_points=n)
 
@@ -136,12 +180,28 @@ def _matrix_series(mset, i):
 
 
 def _rao_series(rao_set, dof):
+    """Return frequencies, headings and magnitude [frequency, heading]."""
     comp = rao_set.get_component(dof)
     mag = np.asarray(comp.magnitude, float)
     freqs = np.asarray(comp.frequencies.values, float)
-    if mag.ndim == 2 and mag.shape[0] == freqs.size:
-        mag = mag.max(axis=1)  # envelope over headings
-    return freqs, mag
+    headings = np.asarray(comp.headings.values, float)
+    if mag.shape != (freqs.size, headings.size):
+        raise ValueError(
+            f"RAO magnitude shape {mag.shape} does not match "
+            f"{freqs.size} frequencies and {headings.size} headings"
+        )
+    return freqs, headings, mag
+
+
+def _at_reference_headings(calculated, headings, reference_headings):
+    """Return the calculated columns at each reference heading (modulo 360)."""
+    columns = []
+    for wanted in reference_headings:
+        gap = np.abs((headings - wanted + 180.0) % 360.0 - 180.0)
+        if not gap.size or gap.min() > 1e-6:
+            raise ValueError(f"reference heading {wanted:g} deg was not calculated")
+        columns.append(int(np.argmin(gap)))
+    return calculated[:, columns]
 
 
 def compare_results(
@@ -165,6 +225,18 @@ def compare_results(
         name = dof.name.lower()
         i = dof.value - 1
         for quantity, attr in (("added_mass", "added_mass"), ("damping", "damping")):
+            # D2-05: placeholder (zero-filled) matrices are not reference data.
+            placeholder = [
+                label for label, res in (("reference", ref), ("calculated", calc))
+                if any(getattr(m, "source", None) == "placeholder"
+                       for m in getattr(getattr(res, attr, None), "matrices", []))
+            ]
+            if placeholder:
+                rows.append(DofComparison(
+                    quantity, name, NOT_ESTABLISHED,
+                    tolerance_pct=bands.for_quantity(quantity, name),
+                    note=f"placeholder {quantity} matrices in {placeholder} data"))
+                continue
             try:
                 fc, c = _matrix_series(getattr(calc, attr), i)
                 fr, r = _matrix_series(getattr(ref, attr), i)
@@ -173,8 +245,9 @@ def compare_results(
                 rows.append(DofComparison(quantity, name, NOT_ESTABLISHED,
                                           note=f"{type(exc).__name__}: {exc}"))
         try:
-            fc, c = _rao_series(calc.raos, dof)
-            fr, r = _rao_series(ref.raos, dof)
+            fc, hc, c = _rao_series(calc.raos, dof)
+            fr, hr, r = _rao_series(ref.raos, dof)
+            c = _at_reference_headings(c, hc, hr)
             rows.append(_compare_series("rao", name, fc, c, fr, r, bands))
         except Exception as exc:
             rows.append(DofComparison("rao", name, NOT_ESTABLISHED,
@@ -186,13 +259,13 @@ def compare_results(
         status = PASS
     elif PASS in statuses:
         status = NOT_ESTABLISHED
-        note = "some quantities could not be compared"
+        note = f"some quantities could not be compared; {PHASE_NOTE}"
         return CaseValidation(case_id, status, rows, note)
     elif statuses == {NULL}:
         status = NULL
     else:
         status = NOT_ESTABLISHED
-    return CaseValidation(case_id, status, rows)
+    return CaseValidation(case_id, status, rows, PHASE_NOTE)
 
 
 # ---------------------------------------------------------------------------
@@ -218,7 +291,10 @@ def batch_solve(spec_paths: Sequence[Path], output_dir: Path
 
 
 def load_reference(case_dir: Path) -> Optional[DiffractionResults]:
-    """Load a populated WAMIT reference; None when absent or only a template."""
+    """Load a populated WAMIT reference; None when absent or only a template.
+
+    Raises ValueError when the file exists but cannot be read as a reference.
+    """
     path = case_dir / "reference_data.yaml"
     if not path.exists():
         return None
@@ -231,8 +307,10 @@ def load_reference(case_dir: Path) -> Optional[DiffractionResults]:
         )
 
         return WamitReferenceLoader.from_yaml(path)
-    except Exception:
-        return None
+    except Exception as exc:
+        raise ValueError(
+            f"{path.name} could not be read: {type(exc).__name__}: {exc}"
+        ) from exc
 
 
 def run_l00_validation(
@@ -260,8 +338,14 @@ def run_l00_validation(
         elif dry_run:
             out.append(CaseValidation(c, NOT_RUN, note="dry run: solver not submitted"))
         else:
-            out.append(compare_results(
-                c, solved.get(str(specs[c])), reference_loader(base_dir / c), bands))
+            calc = solved.get(str(specs[c]))
+            try:
+                reference = reference_loader(base_dir / c)
+            except ValueError as exc:
+                status = NOT_RUN if calc is None else NOT_ESTABLISHED
+                out.append(CaseValidation(c, status, note=str(exc)))
+                continue
+            out.append(compare_results(c, calc, reference, bands))
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "validation_report.md").write_text(render_markdown(out), encoding="utf-8")
     (output_dir / "validation_report.html").write_text(render_html(out), encoding="utf-8")
@@ -272,8 +356,21 @@ def run_l00_validation(
 # Reports
 # ---------------------------------------------------------------------------
 
-def _fmt(v: Optional[float]) -> str:
-    return "-" if v is None else f"{v:.2f}"
+def _fmt(v: Optional[float], limit: Optional[float] = None) -> str:
+    """Two places; a missing value reads 'not evaluated' (#5438).
+
+    A deviation that would read as its tolerance at two places gains digits.
+    """
+    from digitalmodel.common.limits import display_round
+
+    if v is None or not np.isfinite(v):
+        return "not evaluated"
+    places = 2
+    if limit is not None and np.isfinite(limit):
+        shown = display_round(v, 2, round(limit, 2))
+        while places < 12 and round(v, places) != shown:
+            places += 1
+    return f"{v:.{places}f}"
 
 
 def render_markdown(results: Sequence[CaseValidation]) -> str:
@@ -296,7 +393,7 @@ def render_markdown(results: Sequence[CaseValidation]) -> str:
                       "|---|---|---|---|---|---|"]
             for d in r.rows:
                 lines.append(f"| {d.quantity} | {d.dof} | {d.status} | "
-                             f"{_fmt(d.deviation_pct)} | {_fmt(d.tolerance_pct)} | "
+                             f"{_fmt(d.deviation_pct, d.tolerance_pct)} | {_fmt(d.tolerance_pct)} | "
                              f"{d.n_points} |")
             lines += ["", f"Table. Case {r.case_id} per-DOF comparison.", ""]
     return "\n".join(lines) + "\n"
@@ -331,7 +428,7 @@ def render_html(results: Sequence[CaseValidation]) -> str:
                          "<th>Deviation %</th><th>Tolerance %</th></tr>")
             for d in r.rows:
                 parts.append(f"<tr><td>{d.quantity}</td><td>{d.dof}</td>"
-                             f"<td>{badge(d.status)}</td><td>{_fmt(d.deviation_pct)}</td>"
+                             f"<td>{badge(d.status)}</td><td>{_fmt(d.deviation_pct, d.tolerance_pct)}</td>"
                              f"<td>{_fmt(d.tolerance_pct)}</td></tr>")
             parts.append(f"</table><p>Table. Case {html.escape(r.case_id)} per-DOF "
                          "comparison.</p>")

@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from digitalmodel.reporting.display import NOT_EVALUATED, format_result_table
+
 if TYPE_CHECKING:
     from digitalmodel.structural.parametric_coordinator import StudyResult
 
@@ -48,8 +50,11 @@ def build_wt_html(df: pd.DataFrame, title: str) -> str:
     table_html = ""
     if not df.empty:
         cols = [c for c in _WT_DISPLAY_COLUMNS if c in df.columns]
-        table_html = df[cols].to_html(
-            index=False, float_format="{:.4f}".format, classes="result-table"
+        # Utilisation keeps the digits that separate it from the limit beside a
+        # FAIL; the verdict reads PASS/FAIL; missing reads "not evaluated" (#5438).
+        table_html = format_result_table(df[cols], digits=4).to_html(
+            index=False, float_format="{:.4f}".format, classes="result-table",
+            na_rep=NOT_EVALUATED,
         )
 
     return (
@@ -93,7 +98,10 @@ def build_combined_html(
 
 def build_simple_html(df: pd.DataFrame, title: str) -> str:
     """Return a minimal self-contained HTML page for an arbitrary DataFrame."""
-    table_html = df.to_html(index=False, classes="result-table") if not df.empty else ""
+    table_html = (
+        df.to_html(index=False, classes="result-table", na_rep=NOT_EVALUATED)
+        if not df.empty else ""
+    )
     return (
         f"<!DOCTYPE html><html><head><title>{title}</title>"
         f"<style>{_SHARED_CSS}</style></head>"

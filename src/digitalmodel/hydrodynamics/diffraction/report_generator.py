@@ -110,7 +110,7 @@ def _build_validation_sanity_html(validation_report: dict[str, Any]) -> str:
     ``overall_status`` string plus category dicts whose values are
     ``list[str]`` issues (or nested category -> ``list[str]``).
     """
-    verdict = str(validation_report.get("overall_status", "UNKNOWN"))
+    verdict = str(validation_report.get("overall_status") or "UNKNOWN").replace("UNKNOWN", "NOT EVALUATED")
     badge_colors = {
         "PASS": "#27ae60",
         "WARNING": "#f39c12",

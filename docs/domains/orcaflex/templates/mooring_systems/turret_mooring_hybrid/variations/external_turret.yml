@@ -10,8 +10,8 @@
     InitialPosition: [160, 0, -12]
     InitialAttitude: [0, 0, 0]
     DampingRelativeTo: Earth
-    Mass: 1500000
-    MomentsOfInertia: [1.0e8, 1.0e8, 1.0e8]
+    Mass: 1500  # te (#5434; was 1500000, a mass in kg)
+    MomentsOfInertia: [1.0e5, 1.0e5, 1.0e5]  # te.m^2 (#5434; was 1.0e8, kg.m^2)
     CentreOfMass: [0, 0, 0]
     StackBaseCentre: [0, 0, -5]
     BulkModulus: Infinity

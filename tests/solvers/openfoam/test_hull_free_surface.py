@@ -141,7 +141,10 @@ def test_the_in_plane_cell_is_the_background_cell_halved_once_per_stage(
     res = free_surface_resolution(domain, div, SPEEDS_M_S[14])
     coarsest = max(domain.length / div["nx"], domain.width / div["ny"])
     assert res.cell_size == pytest.approx(coarsest / 2**REFINEMENT_STAGES)
-    assert res.cell_size == pytest.approx(0.392, abs=5e-4)
+    # Domain 160.2 + 1.0 + 6.5 x 158.20 = 1189.5 m long since #2033 measures
+    # the clearances from the hull's ends; nx = round(1189.5 / 25.111) = 47,
+    # so 1189.5 / 47 / 2**6 = 0.3954 m (0.392 m when placed about the origin).
+    assert res.cell_size == pytest.approx(0.3954, abs=5e-4)
 
 
 def test_the_fourteen_knot_ladder_fails_the_criterion_below_fourteen_knots(
@@ -300,7 +303,8 @@ def test_a_stated_background_cell_that_cannot_meet_the_criterion_fails_the_BUILD
             tmp_path / "aborted",
         )
     message = str(excinfo.value)
-    assert "73" in message, "the achieved cells/wavelength is not named"
+    # 28.66 m wavelength / 0.3954 m cell = 72.47 (see the in-plane cell test).
+    assert "72.47" in message, "the achieved cells/wavelength is not named"
     assert "80" in message, "the required cells/wavelength is not named"
     assert "base_cell_size" in message, "the knob to turn is not named"
 

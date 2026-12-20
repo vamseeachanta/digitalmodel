@@ -55,9 +55,9 @@ Very large (>1GB):         10 threads (Heavy I/O)
 #### Files Created/Modified
 
 ##### New Files
-- `src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py`
+- `src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py` (removed in #4964; no caller)
 - `src/digitalmodel/modules/orcaflex/test_production_optimization.py`
-- `src/digitalmodel/solvers/orcaflex/verify_optimization_deployment.py`
+- `src/digitalmodel/solvers/orcaflex/verify_optimization_deployment.py` (removed in #4964; no caller)
 - `src/digitalmodel/solvers/orcaflex/THREAD_OPTIMIZATION_GUIDELINES.md`
 - `specs/modules/orcaflex/postprocess-optimization/PRODUCTION_DEPLOYMENT.md`
 
@@ -112,7 +112,7 @@ cp dm_fsts_lngc_backup_20250825.yml dm_fsts_lngc.yml
 #### Support
 - **Documentation**: See `THREAD_OPTIMIZATION_GUIDELINES.md`
 - **Testing**: Use `test_production_optimization.py`
-- **Verification**: Run `verify_optimization_deployment.py`
+- **Verification**: `verify_optimization_deployment.py` was removed in #4964 (no caller)
 
 ---
 *Deployment completed: 2025-08-25*

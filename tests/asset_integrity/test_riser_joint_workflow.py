@@ -86,7 +86,8 @@ def test_invalid_grid_fails_without_report(tmp_path, values):
     [
         ("b31g", 17.751),
         ("modified_b31g", 8.176),
-        ("dnv_f101", 7.664),
+        # F1 x F2 = 0.9 x 0.72 since #5154 (7.664 in with the former F = 0.72)
+        ("dnv_f101", 6.355),
     ],
 )
 def test_envelope_point_against_direct_pressure_engine(method, expected_length):

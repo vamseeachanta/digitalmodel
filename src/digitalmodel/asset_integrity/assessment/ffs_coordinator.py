@@ -37,8 +37,9 @@ import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability, flagged, merge
 from digitalmodel.asset_integrity.composite_repair import (
+    REQUIRED_CONTEXT_FIELDS,
     CompositeRepairParameters,
-    recommend_from_ffs_result,
+    recommend_composite_repair,
 )
 from digitalmodel.codes import API_579
 from .ffs_decision import FFSDecision
@@ -191,8 +192,11 @@ def assess_component(
             ("GML"/"LML"/"PITTING").
         row_spacing_in: Explicit axial pitch for grid-based characterization;
             required to establish physical pitch from a single-row grid.
-        repair_context: optional composite-repair screening context. Used only
-            for REPAIR verdicts.
+        repair_context: composite-repair screening context, used only for
+            REPAIR verdicts.  Leak and through-wall state, service, pressure,
+            temperature, axial load and repair life must all be stated; when
+            any is missing the recommendation is a ``NOT_EVALUATED`` record
+            naming the missing fields, never a candidate list (#3279 A32).
 
     The future corrosion allowance ``component.fca_in`` is deducted from every
     reading before the Level 1 wall screen and the Level 2 strength
@@ -280,7 +284,8 @@ def assess_component(
             t_min_in=t_min,
             rsf_a=component.rsf_a,
             row_spacing_in=row_spacing_in,
-        ).evaluate(df - fca)  # future wall basis (#3279 A09)
+            fca_in=fca,
+        ).evaluate(df)  # future wall basis (#3279 A09): the engine deducts FCA (#5415)
 
     # Applicability flags raised by the Level 2 engine (Folias lambda cap);
     # any flag makes the decision ESCALATE instead of a numeric verdict.
@@ -368,12 +373,79 @@ def assess_component(
             **({"pit_couples": pit_couple_data(pit_char)} if has_pits else {}),
         },
     )
-    params = CompositeRepairParameters()
-    context = _repair_context_from_component(component, atype, repair_context, params)
-    recommendation = recommend_from_ffs_result(result, context, params=params)
-    if recommendation is not None:
-        result.repair_recommendation = recommendation.to_dict()
+    _repair_when_breached(result, repair_context)
+    if str(result.verdict).upper() == "REPAIR":
+        result.repair_recommendation = _repair_recommendation(atype, repair_context)
     return result
+
+
+#: Verdicts that keep a component in service; a breached wall overrides them.
+_IN_SERVICE_VERDICTS = ("ACCEPT", "MONITOR", "RE_RATE", "DERATE")
+
+
+def _repair_when_breached(
+    result: FFSAssessmentResult, repair_context: Optional[Mapping[str, Any]],
+) -> None:
+    """An active leak or a through-wall defect is never accepted or re-rated.
+
+    The wall-loss screens assume a pressure boundary that still holds. A stated
+    leak or through-wall defect means it does not, so a verdict that keeps the
+    component in service (ACCEPT, MONITOR, RE_RATE) becomes REPAIR, and no
+    re-rated pressure is offered. REPLACE and ESCALATE stand (#5470, PRO-143).
+    """
+    if not repair_context or str(result.verdict).upper() not in _IN_SERVICE_VERDICTS:
+        return
+    breached = [key for key in ("active_leak", "through_wall_now")
+                if repair_context.get(key) is True]
+    if not breached:
+        return
+    previous = result.verdict
+    note = (f"REPAIR: repair_context states {' and '.join(breached)}; a breached "
+            f"pressure boundary cannot be accepted or re-rated (screen verdict {previous}).")
+    result.verdict = "REPAIR"
+    result.rerated_pressure_psi = float("nan")
+    decision = result.decision
+    decision["screen_verdict"] = previous
+    decision["verdict"] = "REPAIR"
+    decision["action"] = "REPAIR"
+    decision["rerated_mawp_psi"] = None
+    decision["derated"] = decision["derated_units"] = None
+    decision["breached_by"] = breached
+    decision["governing_criterion"] = f"{note} {decision.get('governing_criterion', '')}".strip()
+
+
+#: Caller-stated repair context; none is defaulted from the component or the
+#: practice parameters (#3279 A32).  Temperature is required as well because
+#: a defaulted temperature would pass the class temperature screen.
+COORDINATOR_REPAIR_CONTEXT_FIELDS = (*REQUIRED_CONTEXT_FIELDS, "temperature_f")
+
+
+def _repair_recommendation(
+    assessment_type: str, repair_context: Optional[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Screen composite repair classes, or record why they are not evaluated."""
+    params = CompositeRepairParameters()
+    context = _repair_context_from_component(assessment_type, repair_context)
+    missing = [
+        name for name in COORDINATOR_REPAIR_CONTEXT_FIELDS if context.get(name) is None
+    ]
+    if missing:
+        return {
+            "status": "NOT_EVALUATED",
+            "missing_fields": missing,
+            "candidate_classes": [],
+            "excluded": {},
+            "iso_defect_type": "Not evaluated",
+            "standards_basis": params.basis_notes(),
+            "reinspection_interval_yr": None,
+            "summary": (
+                "REPAIR - composite repair classes not evaluated: repair context "
+                f"fields {missing} are not stated; leak state, through-wall "
+                "state, service, pressure, temperature, axial load and a "
+                "qualified repair life are required."
+            ),
+        }
+    return recommend_composite_repair(context, params=params).to_dict()
 
 
 def _to_grid_df(grid: GridLike, input_units: str) -> pd.DataFrame:
@@ -390,23 +462,16 @@ def _to_grid_df(grid: GridLike, input_units: str) -> pd.DataFrame:
 
 
 def _repair_context_from_component(
-    component: FFSComponent,
     assessment_type: str,
     repair_context: Optional[Mapping[str, Any]],
-    params: CompositeRepairParameters,
 ) -> dict[str, Any]:
-    """Build default repair context from FFS fields, then overlay caller data."""
-    context: dict[str, Any] = {
-        "active_leak": False,
-        "through_wall_now": False,
-        "through_wall_within_repair_life": False,
-        "defect_type": _repair_defect_type(assessment_type),
-        "service": "oil",
-        "pressure_psi": component.design_pressure_psi,
-        "temperature_f": params.default_temperature_f,
-        "repair_life_yr": params.default_repair_life_yr,
-        "axial_load": False,
-    }
+    """Overlay caller repair context on the defect type of the assessment.
+
+    Only the defect type follows from the FFS route; leak state, service,
+    pressure, temperature, axial load and repair life are never defaulted
+    (#3279 A32).
+    """
+    context: dict[str, Any] = {"defect_type": _repair_defect_type(assessment_type)}
     if repair_context:
         context.update(repair_context)
     return context

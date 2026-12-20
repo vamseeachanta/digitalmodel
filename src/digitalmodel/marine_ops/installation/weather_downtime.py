@@ -61,6 +61,7 @@ class HourlyCampaign:
             raise ValueError("provide activities with distinct names")
         self._steps = []
         for activity in activities:
+            # Strict: work stops when the recorded Hs reaches the limit.
             workable = values < activity.hs_limit_m
             if activity.interruptible:
                 eligible = np.flatnonzero(workable)

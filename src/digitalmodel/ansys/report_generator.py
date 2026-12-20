@@ -29,7 +29,34 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
+import math
+
 import pandas as pd
+
+from digitalmodel.common.limits import display_round, within_limit
+
+NOT_EVALUATED = "not evaluated"
+
+
+def _finite(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _value_text(value: Any, unit: str = "", fmt: str = ".1f") -> str:
+    """A number for the report; a missing or non-finite one reads 'not evaluated'."""
+    if not _finite(value):
+        return NOT_EVALUATED
+    return f"{value:{fmt}} {unit}".rstrip()
+
+
+def _percent_text(ratio: float) -> str:
+    """Utilisation in % to 1 place, more where 1 place would read 100.0% (#5438)."""
+    pct = ratio * 100
+    shown = display_round(pct, 1, 100.0)
+    places = 1
+    while places < 12 and round(pct, places) != shown:
+        places += 1
+    return f"{pct:.{places}f}%"
 
 
 # ---------------------------------------------------------------------------
@@ -159,9 +186,11 @@ class ReportGenerator:
         """
         et_str = ", ".join(mesh.element_types) if mesh.element_types else "N/A"
 
-        # Determine mesh quality status
-        ar_ok = mesh.max_aspect_ratio <= mesh.aspect_ratio_limit
+        # Determine mesh quality status; a non-finite metric is not evaluated (#5438)
+        ar_ok = within_limit(mesh.max_aspect_ratio, mesh.aspect_ratio_limit)
         jac_ok = mesh.min_jacobian_ratio > 0
+        ar_status = ("PASS" if ar_ok else "FAIL") if _finite(mesh.max_aspect_ratio) else "NOT EVALUATED"
+        jac_status = ("PASS" if jac_ok else "FAIL") if _finite(mesh.min_jacobian_ratio) else "NOT EVALUATED"
 
         lines = [
             "## 2. Mesh Quality",
@@ -176,11 +205,11 @@ class ReportGenerator:
             f" | - | - |",
             f"| Average element size | {mesh.avg_element_size_mm:.1f} mm"
             f" | - | - |",
-            f"| Max aspect ratio | {mesh.max_aspect_ratio:.1f}"
-            f" | < {mesh.aspect_ratio_limit:.0f}"
-            f" | {'PASS' if ar_ok else 'FAIL'} |",
-            f"| Min Jacobian ratio | {mesh.min_jacobian_ratio:.3f}"
-            f" | > 0 | {'PASS' if jac_ok else 'FAIL'} |",
+            f"| Max aspect ratio | {_value_text(mesh.max_aspect_ratio)}"
+            f" | <= {mesh.aspect_ratio_limit:g}"
+            f" | {ar_status} |",
+            f"| Min Jacobian ratio | {_value_text(mesh.min_jacobian_ratio, fmt='.3f')}"
+            f" | > 0 | {jac_status} |",
             f"| Elements above AR limit | {mesh.elements_above_ar_limit}"
             f" | 0 | {'PASS' if mesh.elements_above_ar_limit == 0 else 'REVIEW'} |",
             "",
@@ -228,12 +257,21 @@ class ReportGenerator:
             f"-------------|--------|",
         ]
         for r in results:
-            util_pct = f"{r.utilization * 100:.1f}%" if r.utilization > 0 else "N/A"
+            # #5438: a missing utilisation reads "not evaluated" and never PASS;
+            # a PASS beside a utilisation above 100 % is shown as FAIL.
+            evaluated = _finite(r.utilization) and r.utilization > 0
+            util_pct = _percent_text(r.utilization) if evaluated else NOT_EVALUATED
+            status = r.status
+            if str(status).upper() == "PASS":
+                if not evaluated:
+                    status = "NOT EVALUATED"
+                elif not within_limit(r.utilization, 1.0):
+                    status = "FAIL"
             lines.append(
                 f"| {r.result_type} | {r.location} "
-                f"| {r.max_value:.1f} {r.unit} "
-                f"| {r.allowable:.1f} {r.unit} "
-                f"| {util_pct} | {r.status} |"
+                f"| {_value_text(r.max_value, r.unit)} "
+                f"| {_value_text(r.allowable, r.unit)} "
+                f"| {util_pct} | {status} |"
             )
         lines.append("")
         return "\n".join(lines)

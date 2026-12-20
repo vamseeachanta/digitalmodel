@@ -8,6 +8,10 @@ import logging
 from pathlib import Path
 from typing import List, Tuple, Optional
 
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import (
+    OrcFxAPIUnavailableError,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -19,7 +23,9 @@ class YamlConverter:
         Initialize the converter.
         
         Args:
-            use_mock: If True, use mock conversion for testing without OrcFxAPI
+            use_mock: If True, record 'mock' results without converting (tests
+                only). With use_mock=False a missing OrcFxAPI raises
+                OrcFxAPIUnavailableError.
         """
         self.use_mock = use_mock
         self.ofx = None
@@ -27,11 +33,16 @@ class YamlConverter:
         if not use_mock:
             try:
                 import OrcFxAPI
-                self.ofx = OrcFxAPI.Model()
-                logger.info("OrcFxAPI loaded successfully")
-            except ImportError:
-                logger.warning("OrcFxAPI not available, using mock mode")
-                self.use_mock = True
+            except ImportError as e:
+                # No silent switch to mock output for a real conversion (#4962).
+                raise OrcFxAPIUnavailableError(
+                    "OrcFxAPI is not available, so YamlConverter cannot convert "
+                    "OrcaFlex files. Install a licensed OrcaFlex with its Python "
+                    "API, or pass use_mock=True (tests only: nothing is written)."
+                    f" Import error: {e}"
+                ) from e
+            self.ofx = OrcFxAPI.Model()
+            logger.info("OrcFxAPI loaded successfully")
     
     def convert_batch(self, file_paths: List[Path]) -> List[Tuple]:
         """
@@ -52,8 +63,12 @@ class YamlConverter:
                     yaml_path = Path(path).with_suffix('.yml')
                     results.append(('mock', str(path)))
                 else:
-                    # Real conversion using OrcFxAPI
-                    self.ofx.LoadData(str(path))
+                    # Real conversion using OrcFxAPI.  A .sim file holds a
+                    # simulation and is opened with LoadSimulation.
+                    if Path(path).suffix.lower() == '.sim':
+                        self.ofx.LoadSimulation(str(path))
+                    else:
+                        self.ofx.LoadData(str(path))
                     yaml_path = Path(path).with_suffix('.yml')
                     self.ofx.SaveData(str(yaml_path))
                     results.append(('success', str(path)))

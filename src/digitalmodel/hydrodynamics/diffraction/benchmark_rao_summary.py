@@ -26,6 +26,37 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 )
 
 
+UNAVAILABLE = "unavailable"
+
+
+def _at_heading(values: Dict[float, float], heading: float) -> Optional[float]:
+    """Return the finite value stored at ``heading`` (deg), else None."""
+    for stored, value in values.items():
+        if abs(stored - heading) <= 1e-6:
+            return value if np.isfinite(value) else None
+    return None
+
+
+def _amplitude_difference(reference: Optional[float], current: Optional[float]) -> str:
+    """Percent difference on the reference peak.
+
+    ``unavailable`` when a value is missing or not finite, or when only the
+    reference is zero; ``-`` when both peaks are zero.
+    """
+    if reference is None or current is None:
+        return UNAVAILABLE
+    if reference > 1e-12:
+        return f"{abs(current - reference) / reference * 100:.1f}"
+    return "-" if current <= 1e-12 else UNAVAILABLE
+
+
+def _phase_difference(reference: Optional[float], current: Optional[float]) -> str:
+    """Smallest angle between two phases (deg, 0 to 180)."""
+    if reference is None or current is None:
+        return UNAVAILABLE
+    return f"{abs((current - reference + 180.0) % 360.0 - 180.0):.1f}"
+
+
 def compute_amplitude_summary(
     solver_results: Dict[str, Any],
     solver_names: List[str],
@@ -50,7 +81,8 @@ def compute_amplitude_summary(
                 heading_val = float(comp.headings.values[hi])
                 solver_peaks[solver][heading_val] = float(mag[peak_idx])
                 rows.append({
-                    "heading": f"{heading_val:.0f}",
+                    "heading": f"{heading_val:g}",
+                    "_heading": heading_val,
                     "solver": solver,
                     "peak_amp": f"{mag[peak_idx]:.4g}",
                     "peak_period": f"{periods[peak_idx]:.2f}",
@@ -58,14 +90,11 @@ def compute_amplitude_summary(
                 })
         ref_solver = solver_names[0]
         for row in rows:
-            h_val = float(row["heading"])
-            ref_peak = solver_peaks[ref_solver].get(h_val, 0.0)
-            cur_peak = solver_peaks[row["solver"]].get(h_val, 0.0)
-            if ref_peak > 1e-12:
-                diff = abs(cur_peak - ref_peak) / ref_peak * 100
-                row["diff_pct"] = f"{diff:.1f}"
-            else:
-                row["diff_pct"] = "-"
+            h_val = row.pop("_heading")
+            row["diff_pct"] = _amplitude_difference(
+                _at_heading(solver_peaks[ref_solver], h_val),
+                _at_heading(solver_peaks[row["solver"]], h_val),
+            )
         sections.append({
             "dof": dof.name.capitalize(),
             "unit": _AMPLITUDE_UNITS[dof],
@@ -99,17 +128,19 @@ def compute_phase_summary(
                 phase_peak = float(phase[peak_idx])
                 solver_phase_at_peak[solver][heading_val] = phase_peak
                 rows.append({
-                    "heading": f"{heading_val:.0f}",
+                    "heading": f"{heading_val:g}",
+                    "_heading": heading_val,
                     "solver": solver,
                     "phase_at_peak": f"{phase_peak:.1f}",
                     "long_period_phase": f"{float(phase[0]):.1f}",
                 })
         ref_solver = solver_names[0]
         for row in rows:
-            h_val = float(row["heading"])
-            ref_ph = solver_phase_at_peak[ref_solver].get(h_val, 0.0)
-            cur_ph = solver_phase_at_peak[row["solver"]].get(h_val, 0.0)
-            row["phase_diff"] = f"{abs(cur_ph - ref_ph):.1f}"
+            h_val = row.pop("_heading")
+            row["phase_diff"] = _phase_difference(
+                _at_heading(solver_phase_at_peak[ref_solver], h_val),
+                _at_heading(solver_phase_at_peak[row["solver"]], h_val),
+            )
         sections.append({
             "dof": dof.name.capitalize(),
             "rows": rows,

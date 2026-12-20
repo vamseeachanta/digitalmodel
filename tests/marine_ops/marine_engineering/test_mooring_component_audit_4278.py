@@ -160,9 +160,13 @@ def test_item65_unknown_wire_construction_rejected():
         WireRopeProperties.from_excel_formula(40.0, construction="7x7 Unlisted")
 
 
-def test_item65_listed_construction_unchanged():
-    wire = WireRopeProperties.from_excel_formula(40.0, construction="6x19 Seale")
-    assert wire.mbl == pytest.approx(1570 * 40.0**2 / 1000)
+def test_item65_listed_construction_from_table_row():
+    # #5434 (PRO-118): the grade x d^2 formula had no breaking-force factor;
+    # values now come from the 6x36ws IWRC rows of aqwa/wire.csv, others refuse.
+    wire = WireRopeProperties.from_excel_formula(64.0, construction="6x36 IWRC")
+    assert wire.mbl == pytest.approx(2860.0)
+    with pytest.raises(ValueError, match="breaking-force factor"):
+        WireRopeProperties.from_excel_formula(40.0, construction="6x19 Seale")
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +220,10 @@ def test_baseline_span_achieves_pretension(target):
         return result["horizontal_tension_N"]
 
     if target is None:
-        target = horizontal_tension(0.8 * 0.98 * math.sqrt(length**2 - depth**2))
+        # Scan point 0.9 of the taut span (432 m); the 0.8 point (384 m) lies
+        # below the 400 m minimum reach L - d of a line resting on the bed and
+        # has no catenary solution (#4278 item 3).
+        target = horizontal_tension(0.9 * 0.98 * math.sqrt(length**2 - depth**2))
     span = workflow._baseline_span(chain, depth, length, target)
     assert horizontal_tension(span) == pytest.approx(target, rel=0, abs=0.01)
 
@@ -277,5 +284,8 @@ def test_baseline_bounds_missing_target_and_geometry_limits():
         baseline_bounds(*args, 100, 500, "", 480)
     with pytest.raises(ValueError, match="line_length"):
         baseline_bounds(*args, 500, 500, 212_065.85, 1)
-    low, high = baseline_bounds(*args, 0, 500, 212_065.85, 480)
-    assert 0 < low < high <= 480
+    # Zero depth puts the fairlead on the seabed beside the anchor: a slack
+    # line lying on a frictionless bed carries no catenary pretension, and the
+    # former free-hanging answer sagged below the bed (#4278 item 3).
+    with pytest.raises(ValueError):
+        baseline_bounds(*args, 0, 500, 212_065.85, 480)

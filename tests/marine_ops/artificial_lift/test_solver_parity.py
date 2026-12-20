@@ -32,7 +32,11 @@ def test_null_fixture_runtime_uses_loader_default():
 
 
 def test_solver_parity_with_vendor_downhole_cards():
-    """Hold the default solver to its published real-card accuracy."""
+    """Hold the default solver to its cross-program parity on real surface cards.
+
+    The references are downhole cards computed by another program, not
+    downhole measurements; this is not field accuracy.
+    """
     comparisons = []
     for reference_file in REFERENCE_FILES:
         # These are required repository fixtures. Opening them directly makes a

@@ -12,13 +12,17 @@ on_bottom_stability:
   metocean:
     water_velocity_m_s: 1.5
     water_acceleration_m_s2: 0.5235987755982988
+    # Extreme-cycle amplitudes of one wave: a = (2 pi / 18 s) x 1.5 m/s.
+    load_basis: peak_amplitudes
   hydrodynamic:
     cd: 0.7
     cm: 3.29
     cl: 0.9
   soil:
     friction_coefficient: 0.5
-  safety_factor: 1.1
+  # DNV-RP-F109 (October 2010) Table 3-6: winter storms, Gulf of Mexico, sand and
+  # rock, normal safety class. Clay is 1.50; cyclonic conditions are in Table 3-8.
+  safety_factor: 1.41
 
 default:
   log_level: INFO

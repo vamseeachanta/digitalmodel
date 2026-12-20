@@ -31,8 +31,11 @@ out from the results.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Sequence, Tuple
+
+from digitalmodel.naval_architecture._checks import finite
 
 __all__ = [
     "Attitude",
@@ -133,7 +136,24 @@ def check_submergence(
     ``min_clearance_m`` is the smallest depth of submergence over the whole
     body -- the top of it, at the local waterline over its own station.
     Negative means the body breaks the surface, and by how much.
+
+    Raises ValueError when there is no region or attitude to check, and for a
+    nonfinite vertex or attitude.
     """
+    if not regions or not attitudes:
+        raise ValueError("check_submergence needs at least one region and one attitude")
+    for attitude in attitudes:
+        finite(
+            draft_fwd_m=attitude.draft_fwd_m,
+            draft_aft_m=attitude.draft_aft_m,
+            reference_length_m=attitude.reference_length_m,
+            x_aft_m=attitude.x_aft_m,
+        )
+    for name, tris in regions:
+        if not tris:
+            raise ValueError(f"region {name!r} has no triangles")
+        if not all(math.isfinite(c) for tri in tris for p in tri for c in p):
+            raise ValueError(f"region {name!r} has a nonfinite vertex coordinate")
     out: List[SubmergenceResult] = []
     for name, tris in regions:
         for attitude in attitudes:
@@ -163,11 +183,14 @@ def _one(
 def submergence_report(
     results: Sequence[SubmergenceResult],
 ) -> Dict[str, object]:
-    """The matrix-wide verdict, with the exposures named."""
+    """The matrix-wide verdict, with the exposures named.
+
+    ``all_fully_submerged`` is None (not evaluated) when ``results`` is empty.
+    """
     exposed = [r for r in results if not r.fully_submerged]
     return {
         "n_checks": len(results),
-        "all_fully_submerged": not exposed,
+        "all_fully_submerged": not exposed if results else None,
         "results": [r.to_dict() for r in results],
         "exposures": [
             f"{r.region} pierces the free surface at {r.attitude} by "
