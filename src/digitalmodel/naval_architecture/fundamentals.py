@@ -16,6 +16,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.naval_architecture._checks import non_negative
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -48,6 +49,7 @@ def mass_to_weight(mass_slug: float) -> float:
 
     W = m * g
     """
+    non_negative(mass_slug=mass_slug)
     return mass_slug * G
 
 
@@ -97,6 +99,7 @@ def displaced_volume_to_weight_lt(
 
     W(LT) = gamma * V / 2240
     """
+    non_negative(volume_ft3=volume_ft3)
     gamma = GAMMA_SW if water == "saltwater" else GAMMA_FW
     return gamma * volume_ft3 / LT_TO_LB
 

@@ -14,7 +14,7 @@ from typing import Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
-from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+from digitalmodel.naval_architecture._checks import non_negative, positive
 from digitalmodel.naval_architecture.reference_constants import (
     FT_LBF_PER_SECOND_PER_HP,
     KNOTS_TO_FPS,
@@ -32,7 +32,7 @@ def shaft_horsepower(ehp: float, propulsive_coefficient: float) -> float:
     """
     if not (math.isfinite(propulsive_coefficient) and propulsive_coefficient > 0):
         raise ValueError("Propulsive coefficient must be positive")
-    finite(ehp=ehp)
+    non_negative(ehp=ehp)
     return ehp / propulsive_coefficient
 
 

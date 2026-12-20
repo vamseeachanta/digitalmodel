@@ -15,6 +15,8 @@ lcb_pct is the centre of buoyancy forward of 0.5 LWL as a percentage of LWL
 
 import math
 
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+
 # --- Physical constants (SI) ---
 RHO_SW = 1025.0
 NU_SW = 1.1892e-6
@@ -23,11 +25,14 @@ G = 9.80665
 
 def length_of_run(lwl: float, cp: float, lcb_pct: float) -> float:
     """Approximate length of run LR (m)."""
+    positive(lwl=lwl, cp=cp)
+    finite(lcb_pct=lcb_pct)
     return lwl * (1.0 - cp + 0.06 * cp * lcb_pct / (4.0 * cp - 1.0))
 
 
 def coeff_c12(t_over_l: float) -> float:
     """Draft-ratio coefficient c12 (H82 p. 166)."""
+    positive(t_over_l=t_over_l)
     if t_over_l < 0.02:
         return 0.479948
     elif t_over_l > 0.05:
@@ -38,6 +43,7 @@ def coeff_c12(t_over_l: float) -> float:
 
 def coeff_c13(cstern: int) -> float:
     """c13 = 1 + 0.003 * Cstern."""
+    finite(cstern=cstern)
     return 1.0 + 0.003 * cstern
 
 
@@ -90,7 +96,9 @@ def coeff_c3(
 
     hb is the height of the centre of the bulb area above the keel line.
     """
-    if abt <= 0.0:
+    non_negative(abt=abt, hb=hb)
+    positive(beam=beam, draft=draft, tf=tf)
+    if abt == 0.0:
         return 0.0
     return 0.56 * abt ** 1.5 / (beam * draft * (0.31 * math.sqrt(abt) + tf - hb))
 
@@ -102,18 +110,22 @@ def coeff_c2(c3_val: float) -> float:
 
 def coeff_c4(t_over_l: float) -> float:
     """c4 = TF/LWL up to 0.04, else 0.04; TF is the forward draught (H82 p. 168)."""
+    positive(t_over_l=t_over_l)
     return min(t_over_l, 0.04)
 
 
 def coeff_c5(at: float, beam: float, draft: float, cm: float) -> float:
     """Transom coefficient c5, on the midship section area B*T*CM (H82 p. 167)."""
-    if at <= 0.0:
+    non_negative(at=at)
+    positive(beam=beam, draft=draft, cm=cm)
+    if at == 0.0:
         return 1.0
     return 1.0 - 0.8 * at / (beam * draft * cm)
 
 
 def coeff_c16(cp: float) -> float:
     """c16 = f(Cp) for exponent m1."""
+    positive(cp=cp)
     if cp < 0.80:
         return 8.07981 * cp - 13.8673 * cp ** 2 + 6.984388 * cp ** 3
     else:
@@ -126,6 +138,7 @@ def coeff_c15(l3_over_vol: float) -> float:
     H82 prints the upper limit as 1727; the 1984 paper prints 1726.91, where the
     middle branch reaches zero.
     """
+    positive(l3_over_vol=l3_over_vol)
     if l3_over_vol < 512.0:
         return -1.69385
     elif l3_over_vol > 1726.91:
@@ -139,6 +152,7 @@ def exponent_m1(
     vol: float, cp: float,
 ) -> float:
     """Exponent m1 for wave resistance (H82 p. 167)."""
+    positive(lwl=lwl, draft=draft, beam=beam, vol=vol, cp=cp)
     _c16 = coeff_c16(cp)
     return (
         0.0140407 * lwl / draft
@@ -150,11 +164,13 @@ def exponent_m1(
 
 def exponent_m2(cp: float, l3_over_vol: float, fn: float) -> float:
     """Exponent m2, the hump and hollow term of wave resistance (H82 p. 167)."""
+    positive(cp=cp, l3_over_vol=l3_over_vol, fn=fn)
     return coeff_c15(l3_over_vol) * cp ** 2 * math.exp(-0.1 * fn ** (-2))
 
 
 def lambda_wave(lwl: float, beam: float, cp: float) -> float:
     """Wave resistance lambda coefficient."""
+    positive(lwl=lwl, beam=beam, cp=cp)
     l_over_b = lwl / beam
     if l_over_b < 12.0:
         return 1.446 * cp - 0.03 * l_over_b

@@ -243,6 +243,7 @@ def compute_area_under_gz(
     angle_end: float,
 ) -> float:
     """Integrate GZ curve area using trapezoidal rule (m-radians)."""
+    finite(angle_start=angle_start, angle_end=angle_end)
     filtered = [(h, gz) for h, gz in gz_curve if angle_start <= h <= angle_end]
     if len(filtered) < 2:
         return 0.0
@@ -337,6 +338,14 @@ def check_intact_stability(
     """
     pt = PlatformType(platform_type.lower())
     criteria = STABILITY_CRITERIA[pt]
+    finite(
+        gm_m=gm_m,
+        heel_angle_deg=wind_result.heel_angle_deg,
+        wind_pressure_kpa=wind_result.wind_pressure_kpa,
+        heeling_arm_m=wind_result.heeling_arm_m,
+    )
+    for heel, gz in gz_curve:
+        finite(gz_curve_heel_deg=heel, gz_curve_gz_m=gz)
 
     # Extract GZ curve metrics
     max_gz = 0.0

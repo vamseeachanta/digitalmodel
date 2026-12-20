@@ -364,6 +364,11 @@ def gz_wall_sided(gm_m: float, bm_t_m: float, heel_deg: float) -> float:
     Valid until the deck edge immerses or the bilge emerges; adequate for a
     box-hull screening curve. See PNA Vol. I, statical stability at large angles.
     """
+    for name, value in (("gm_m", gm_m), ("bm_t_m", bm_t_m), ("heel_deg", heel_deg)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    if bm_t_m < 0.0:
+        raise ValueError(f"bm_t_m must be >= 0 (BM = I / V), got {bm_t_m}")
     phi = math.radians(heel_deg)
     return (gm_m + 0.5 * bm_t_m * math.tan(phi) ** 2) * math.sin(phi)
 

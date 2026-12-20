@@ -414,6 +414,23 @@ class SectionModulusScreen:
 # --------------------------------------------------------------------------- #
 # Discrete helpers
 # --------------------------------------------------------------------------- #
+def _check_stations(x, **distributions) -> None:
+    """Refuse stations that are not finite or descend, or a negative load.
+
+    Station positions are signed coordinates and may repeat at a step in the
+    load; weight and buoyancy per metre are finite and >= 0 (#5364).
+    """
+    xs = np.asarray(x, dtype=float)
+    if xs.ndim != 1 or xs.size < 2 or not np.isfinite(xs).all():
+        raise ValueError("stations x must be at least two finite positions")
+    if np.any(np.diff(xs) < 0.0):
+        raise ValueError("stations x must not descend")
+    for name, values in distributions.items():
+        arr = np.asarray(values, dtype=float)
+        if not (np.isfinite(arr).all() and (arr >= 0.0).all()):
+            raise ValueError(f"{name} must be finite and >= 0 at every station")
+
+
 def _cumtrapz(y: np.ndarray, x: np.ndarray) -> np.ndarray:
     """Cumulative trapezoidal integral, same length, starting at 0."""
     out = np.zeros_like(y, dtype=float)
@@ -509,6 +526,7 @@ def condition_totals(
 # --------------------------------------------------------------------------- #
 def buoyancy_box(x: np.ndarray, w_per_m: np.ndarray) -> tuple[np.ndarray, dict]:
     """Linear (trimmed box waterplane) buoyancy pinned to discrete closure."""
+    _check_stations(x, w_per_m=w_per_m)
     force = _cumtrapz(w_per_m, x)[-1]
     moment = _cumtrapz(_cumtrapz(w_per_m, x), x)[-1]
     b = _linear_closure(x, force, moment)
@@ -626,12 +644,15 @@ def buoyancy_direct(
 ) -> tuple[np.ndarray, dict]:
     if len(x_b) != len(b_per_m) or len(x_b) < 2:
         raise ValueError("direct buoyancy needs matching x/value lists (>= 2 points)")
+    _check_stations(x)
     x_b = np.asarray(x_b, dtype=float)
     b_per_m = np.asarray(b_per_m, dtype=float)
     if not (np.isfinite(x_b).all() and np.isfinite(b_per_m).all()):
         raise ValueError("direct buoyancy positions and values must be finite")
     if np.any(np.diff(x_b) <= 0.0):
         raise ValueError("direct buoyancy positions must ascend")
+    if np.any(b_per_m < 0.0):
+        raise ValueError("direct buoyancy values must be >= 0 at every position")
     if x_b[0] > x[0] + 1e-9 or x_b[-1] < x[-1] - 1e-9:
         raise ValueError("direct buoyancy positions must cover the whole hull")
     return np.interp(x, x_b, b_per_m), {"method": "direct"}
@@ -704,6 +725,7 @@ def still_water_sf_bm(
     """
     if not 0.0 < closure_tolerance < 1.0:
         raise ValueError("closure_tolerance must be a fraction between 0 and 1")
+    _check_stations(x, w_per_m=w_per_m, b_per_m=b_per_m)
     x = np.asarray(x, dtype=float)
     w = np.asarray(w_per_m, dtype=float)
     b = np.asarray(b_per_m, dtype=float)
@@ -762,6 +784,7 @@ def assessment_grid(
     utilisation on the hull occurs at one of them. Reporting frames alone can
     miss it.
     """
+    _check_stations(result.x_m)
     first, last = result.x_m[0], result.x_m[-1]
     positions = set(result.x_m)
     for curve in curves:
@@ -837,6 +860,7 @@ def rule_wave_loads(
     these are the unrestricted-service rule envelopes; the class-approved
     loading manual governs any compliance conclusion.
     """
+    _check_stations(x)
     x = np.asarray(x, dtype=float)
     span = float(x[-1] - x[0])
     length = span if length_m is None else float(length_m)

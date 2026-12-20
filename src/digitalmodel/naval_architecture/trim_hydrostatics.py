@@ -137,6 +137,8 @@ def end_drafts(draft_m: float, trim_m: float) -> Tuple[float, float]:
     other way round leaves every integrated quantity correct and every quoted
     end draft wrong, which is why it has a test of its own.
     """
+    positive(draft_m=draft_m)
+    finite(trim_m=trim_m)
     half = 0.5 * trim_m
     return draft_m + half, draft_m - half
 
@@ -169,6 +171,8 @@ def attitude_for(
     Provided so a condition can be handed to ``appendage_submergence`` without
     anyone re-deriving the end drafts and getting the sign wrong on the way.
     """
+    positive(reference_length_m=reference_length_m)
+    finite(x_aft_m=x_aft_m)
     fwd, aft = end_drafts(draft_m, trim_m)
     return Attitude(
         name=name,
