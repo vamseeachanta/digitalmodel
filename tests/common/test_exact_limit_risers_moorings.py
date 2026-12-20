@@ -186,11 +186,11 @@ def _mbl_sf(tension):
 
 def _watch_circle(mbr):
     cable = fowt.DynamicCableConfig(
-        suspended_length=100.0, hang_off_elevation=10.0, nominal_horizontal_span=60.0,
+        suspended_length=100.0, hang_off_elevation=10.0, nominal_horizontal_span=98.0,
         mbr_limit_m=mbr, mooring_type=fowt.MooringType.CATENARY, floater_type=fowt.FloaterType.SEMI)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return fowt.WatchCircleConstraint(watch_circle_radius=10.0, cable=cable).check().passes
+        return fowt.WatchCircleConstraint(watch_circle_radius=1.0, cable=cable).check().passes
 
 
 def _code_check_section(util):

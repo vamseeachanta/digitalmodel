@@ -9,14 +9,44 @@ primarily to protect this *dynamic power cable*: the cable must never bend
 tighter than its minimum bend radius (MBR) anywhere along its suspended length,
 across the full envelope of horizontal platform excursions (the watch circle).
 
-This module provides a closed-form, solver-free geometric check
+This module provides a solver-free geometric check
 (``WatchCircleConstraint`` / ``check_watch_circle_vs_cable``) that returns
 pass/fail plus the governing (minimum) bend radius and its margin against the
 MBR limit, for a catenary, taut, or hybrid (lazy-wave) mooring × spar/semi/TLP
 combination.
 
-Geometric model (circular-arc suspended-cable idealisation)
------------------------------------------------------------
+Governing radius (#4278 items 56, 57)
+-------------------------------------
+The pass/fail decision uses the minimum local radius of curvature of a
+uniform, bending-free catenary (shape independent of weight) that spans the
+hang-off point and the fixed seabed reference point with the given suspended
+length. For horizontal tension ``H`` and submerged weight ``w`` per unit
+length, vertical equilibrium of an element gives
+``H y'' = w sqrt(1 + y'^2)``, so ``y = a cosh(u / a)`` with ``a = H / w``.
+The local radius ``(1 + y'^2)^(3/2) / y''`` is then ``a cosh^2(u / a)``,
+smallest at the lowest point, where it equals ``a = H / w`` (*Catenary Curve*
+(2019), Eq. 34, recorded at
+``src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md``).
+
+* If the two-point catenary's vertex lies beyond the reference point
+  (inclined touchdown), the minimum radius is ``a cosh^2(u_1 / a)`` at the
+  reference point, with ``sqrt(L^2 - h^2) = 2 a sinh(x / (2 a))`` and
+  ``u_1 = a atanh(h / L) - x / 2``.
+* Otherwise the vertex would fall below the seabed: the cable rests on the bed
+  from the reference point to a horizontal touchdown, with
+  ``x = (L - s) + a acosh(1 + h / a)`` and ``s = sqrt(h^2 + 2 a h)``
+  (Irvine, *Cable Structures*, 1981), and the minimum radius is ``a``.
+* At ``x <= L - h`` the cable hangs vertically and folds onto the bed; the
+  bending-free model gives zero radius and the check fails closed. Bending
+  stiffness, which would give a finite radius there, is not modelled.
+
+Both the near (``x0 - R_wc``) and far (``x0 + R_wc``) excursions are checked;
+a chord longer than the suspended length at either is rejected. The circular
+arc radius below is reported as ``arc_bend_radius_m`` for reference only; it
+does not bound the catenary radius.
+
+Reference circular-arc radius (not used for the decision)
+---------------------------------------------------------
 The suspended portion of the dynamic cable, of fixed length ``L_s``, is modelled
 as a single circular arc spanning the straight-line **chord** between the
 hang-off point and a fixed touchdown point. For a circular arc of length ``L``
@@ -34,27 +64,24 @@ and the touchdown point is::
 
 When the floater drifts horizontally by the watch-circle radius ``R_wc`` *toward*
 the touchdown, the horizontal span shrinks to ``x = x0 - R_wc``, the chord
-shrinks, and equation (1) gives the **smallest** (governing) bend radius. The
-near (compressed) excursion is therefore the worst case for over-bending and is
-what this check evaluates. The cable is assumed inextensible over the watch-circle
-timescale (suspended length ``L_s`` constant); this is conservative because real
-axial pay-in/out would relieve some curvature.
+shrinks, and equation (1) gives the smallest arc radius. This arc radius is
+reported for reference; it is not a bound on the catenary's local radius
+(#4278 item 56), so the decision uses the catenary radius above. The cable is
+assumed inextensible over the watch-circle timescale (suspended length ``L_s``
+constant).
 
 Assumptions / limitations
 --------------------------
-* Single circular-arc idealisation of the suspended span. This is NOT a bound
-  on the minimum bend radius of a catenary or lazy-wave profile: a catenary's
-  local radius at its sag-bend can be smaller than the chord-matched arc radius
-  (#4278 item 56). The arc model only captures the span-shortening effect of
-  watch-circle excursion. An MBR decision needs a local-curvature solution;
-  this is a preliminary screen only.
+* Uniform bending-free catenary of the suspended span, resting on a flat
+  frictionless seabed beyond touchdown. Distributed buoyancy (lazy-wave),
+  bending stiffness, current and dynamics are not modelled; this is a
+  preliminary static screen only.
 * Hang-off elevation ``h`` and touchdown point are fixed; only the horizontal
   span varies with platform offset. Vertical heave is not superposed (add it to
   ``h`` envelope if required).
 * The watch circle is taken as an isotropic radius (max horizontal offset). The
   governing direction is the floater-toward-touchdown direction.
-* Fail-closed: any geometry that cannot form an arc no tighter than the MBR
-  limit fails.
+* Fail-closed: a cable that folds onto the bed (zero catenary radius) fails.
 
 Standards references
 --------------------
@@ -157,13 +184,24 @@ class DynamicCableConfig(BaseModel):
 class WatchCircleResult(BaseModel):
     """Outcome of a watch-circle vs cable-curvature check.
 
-    ``passes`` is True iff the governing (minimum) bend radius over the watch
-    circle stays at or above the MBR limit.
+    ``passes`` is True iff the governing (minimum) catenary bend radius over the
+    watch circle stays at or above the MBR limit.
     """
 
     passes: bool = Field(..., description="True iff governing radius >= MBR limit")
     governing_bend_radius_m: float = Field(
-        ..., description="Minimum suspended-cable bend radius over the watch circle (m)"
+        ...,
+        description=(
+            "Minimum local radius of the bending-free catenary over the watch "
+            "circle (m); 0 when the cable folds onto the bed"
+        ),
+    )
+    arc_bend_radius_m: float = Field(
+        ...,
+        description=(
+            "Chord-matched circular-arc radius at the governing offset (m); "
+            "reference only, not a bound on the catenary radius"
+        ),
     )
     mbr_limit_m: float = Field(..., description="MBR limit checked against (m)")
     margin_m: float = Field(
@@ -191,8 +229,8 @@ class WatchCircleConstraint(BaseModel):
     Example:
     >>> cfg = DynamicCableConfig(
     ...     suspended_length=250.0, hang_off_elevation=80.0,
-    ...     nominal_horizontal_span=200.0, mbr_limit_m=50.0)
-    >>> WatchCircleConstraint(watch_circle_radius=20.0,
+    ...     nominal_horizontal_span=225.0, mbr_limit_m=50.0)
+    >>> WatchCircleConstraint(watch_circle_radius=10.0,
     ...                       cable=cfg).check().passes
     True
     """
@@ -218,29 +256,30 @@ class WatchCircleConstraint(BaseModel):
             margin, and the governing platform offset / chord.
         """
         c = self.cable
-        # Governing (worst) case: floater drifts the full watch-circle radius
-        # toward the touchdown, shrinking the horizontal span and the chord.
-        governing_offset = self.watch_circle_radius
-        x_min = c.nominal_horizontal_span - governing_offset
-
-        if x_min <= 0.0:
-            # Floater can reach (or pass) the vertical above touchdown: the
-            # span collapses; treat the chord as the pure vertical elevation,
-            # which is the tightest physically meaningful arc. Fail-closed.
-            x_min = 0.0
-        chord = math.hypot(c.hang_off_elevation, x_min)
-        if chord > c.suspended_length and not math.isclose(
-            chord, c.suspended_length, rel_tol=1e-9
-        ):
-            # An inextensible arc satisfies chord <= arc length; a longer chord
-            # is not a straight cable but an impossible geometry. Equality
-            # within floating-point roundoff is a straight cable.
-            raise ValueError(
-                f"Governing chord {chord:.3f} m exceeds suspended length "
-                f"{c.suspended_length:.3f} m; the cable cannot span this geometry"
+        # Near excursion: floater drifts the full watch-circle radius toward
+        # the touchdown; far excursion: away from it (#4278 item 57).
+        cases = []
+        for offset in (self.watch_circle_radius, -self.watch_circle_radius):
+            # A span collapsing past the vertical above touchdown is clamped
+            # to zero, which fails closed below.
+            span = max(c.nominal_horizontal_span - offset, 0.0)
+            chord = math.hypot(c.hang_off_elevation, span)
+            if chord > c.suspended_length and not math.isclose(
+                chord, c.suspended_length, rel_tol=1e-9
+            ):
+                # An inextensible cable satisfies chord <= length; equality
+                # within roundoff is a straight cable.
+                side = "near" if offset > 0 else "far"
+                raise ValueError(
+                    f"{side} excursion chord {chord:.3f} m exceeds suspended length "
+                    f"{c.suspended_length:.3f} m; the cable cannot span this geometry"
+                )
+            radius = _catenary_min_radius(
+                c.suspended_length, c.hang_off_elevation, span
             )
-
-        governing_radius = _arc_radius_from_chord(c.suspended_length, chord)
+            cases.append((radius, abs(offset), chord))
+        governing_radius, governing_offset, chord = min(cases)
+        arc_radius = _arc_radius_from_chord(c.suspended_length, chord)
         margin = governing_radius - c.mbr_limit_m
         passes = within_limit(c.mbr_limit_m, governing_radius)
 
@@ -249,6 +288,7 @@ class WatchCircleConstraint(BaseModel):
         return WatchCircleResult(
             passes=passes,
             governing_bend_radius_m=round(governing_radius, 3),
+            arc_bend_radius_m=round(arc_radius, 3),
             mbr_limit_m=c.mbr_limit_m,
             margin_m=round(margin, 3),
             governing_offset_m=round(governing_offset, 3),
@@ -318,6 +358,59 @@ class WatchCircleConstraint(BaseModel):
                 reason=f"page_unreadable:{type(error).__name__}",
             ) from None
         return [citation]
+
+
+def _bisect(function, lower: float, upper: float) -> float:
+    """Root of a function with a sign change on [lower, upper]."""
+    f_lower = function(lower)
+    for _ in range(200):
+        middle = 0.5 * (lower + upper)
+        f_middle = function(middle)
+        if (f_middle > 0.0) == (f_lower > 0.0):
+            lower, f_lower = middle, f_middle
+        else:
+            upper = middle
+    return 0.5 * (lower + upper)
+
+
+def _catenary_min_radius(length: float, rise: float, span: float) -> float:
+    """Minimum local radius (m) of a bending-free catenary of given length
+    from the hang-off point down to a fixed seabed reference point.
+
+    See the module docstring for the equations. Returns ``math.inf`` for a
+    straight cable and ``0.0`` when ``span <= length - rise`` (the cable
+    hangs vertically and folds onto the bed).
+    """
+    if span <= length - rise:
+        return 0.0
+    if math.hypot(rise, span) >= length:
+        return math.inf
+    # Two-point catenary, solved in log a: sqrt(L^2 - h^2) = 2 a sinh(x/(2a)).
+    chord_term = math.sqrt(length * length - rise * rise)
+    log_a = _bisect(
+        lambda la: 2.0 * math.exp(la) * math.sinh(min(span / (2.0 * math.exp(la)), 700.0))
+        - chord_term,
+        math.log(span * 1e-9),
+        math.log(span * 1e9),
+    )
+    a = math.exp(log_a)
+    u_reference = a * math.atanh(rise / length) - 0.5 * span
+    if u_reference >= 0.0:
+        return a * math.cosh(u_reference / a) ** 2
+    # Grounded: horizontal touchdown, x = (L - s) + a acosh(1 + h/a); the
+    # residual increases with a, from L - h - x < 0 to a positive value at
+    # s = L, where a = (L^2 - h^2) / (2 h).
+    def span_residual(a: float) -> float:
+        suspended = math.sqrt(rise * rise + 2.0 * a * rise)
+        return length - suspended + a * math.acosh(1.0 + rise / a) - span
+
+    a_floor = length * 1e-12
+    if span_residual(a_floor) >= 0.0:
+        # The span exceeds L - h by rounding only: the root is below the floor
+        # and the cable folds. Bisecting here would return the lift-off radius.
+        return 0.0
+    a_lift_off = (length * length - rise * rise) / (2.0 * rise)
+    return _bisect(span_residual, a_floor, a_lift_off)
 
 
 def _arc_radius_from_chord(arc_length: float, chord: float) -> float:

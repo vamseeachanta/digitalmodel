@@ -393,12 +393,12 @@
   }
  ],
  "atlas": {
-  "atlas": "atlases/fowt_mooring/3d7287be376d",
-  "watch_circle_radius": 22.34294024138551,
+  "atlas": "atlases/fowt_mooring/78d2c397036f",
+  "watch_circle_radius": 22.3429402413856,
   "mbr_utilisation_by_mbr_limit_m": {
-   "4": 0.028712958413152925,
-   "5": 0.03589119801644115,
-   "6": 0.04306943761972939
+   "4": 1.8028893270801627,
+   "5": 2.253611658850203,
+   "6": 2.7043339906202437
   }
  }
 }

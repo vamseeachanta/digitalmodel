@@ -384,7 +384,9 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
 def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
     """FOWT watch-circle vs dynamic-cable MBR utilisation (mbr_limit / governing
     bend radius) for one (watch_circle_radius, mbr_limit_m) point, at a fixed
-    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit)."""
+    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit).
+    The radius of this cable falls to zero at a 30 m offset (span = L - h),
+    where the utilisation is infinite; the registered axis ends at 25 m."""
     from digitalmodel.orcaflex.mooring_design_fowt import (
         DynamicCableConfig,
         check_watch_circle_vs_cable,
@@ -397,6 +399,8 @@ def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
         mbr_limit_m=float(point["mbr_limit_m"]),
     )
     result = check_watch_circle_vs_cable(float(point["watch_circle_radius"]), cable)
+    if result.governing_bend_radius_m <= 0.0:
+        return math.inf
     return float(result.mbr_limit_m / result.governing_bend_radius_m)
 
 

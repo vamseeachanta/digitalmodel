@@ -6591,9 +6591,9 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "ff52d5106db77b4387230846c378172e73f9d88d01e3e245b168abcff0819d7e",
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
         "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
-        "src/digitalmodel/parametric/generate.py": "623e862d9c9f922f92ffe67345d120ff59477222d45f3677197a0effe417558d",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
         "examples/workflows/fpso-mooring-full/input.yml": "ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a",
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py": "cd26cd2a6737d9d7fb975e6d90e83f65191f81b0c336a8a3f259b1068a24f1d5",
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py": "e2158006c1b0f9d6617b411ec42f5d8b0bc6fb19900c08e728668fc5c8fb2bdd",
@@ -8050,6 +8050,67 @@
         "atlases/weather_window/78342b946d86/grid.parquet": "073aea57617011fcd7c770e6e083850ded58a1edf9e9fc51fe9f3452607be28e",
         "atlases/weather_window/78342b946d86/surrogate.json": "8d892610941f9f3a4026d2cfedac0c43f02ffaaed366b65d947d7acecff13543",
         "atlases/weather_window/78342b946d86/validation.json": "fe81eebd9a5a72a1a03bf0c779c62f3b9f17591102a14bf9cf956937d0e2bb4b"
+      }
+    },
+    {
+      "manifest": "atlases/fowt_mooring/78d2c397036f/manifest.yaml",
+      "workflow_id": "fowt-mooring",
+      "recorded_code_version": "c5b2346a3",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "78d2c397036fe579b47c9f934a90d2b4939fa6c67ef06cc2ac6467229b556d7e",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "mbr_utilisation",
+          "axes": [
+            {
+              "name": "watch_circle_radius",
+              "scale": "linear",
+              "grid": [
+                5,
+                10,
+                15,
+                20,
+                25
+              ]
+            },
+            {
+              "name": "mbr_limit_m",
+              "scale": "linear",
+              "grid": [
+                4.0,
+                5.0,
+                6.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-ST-0359",
+            "edition": "2025-12"
+          }
+        ],
+        "input": "examples/workflows/fowt-mooring/input.yml",
+        "response_sources": [
+          "src/digitalmodel/orcaflex/mooring_design_fowt.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "4ef9dbab32e71033867512cb209882432d7d3a056ffb050a0751a6193f558cfc",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/fowt-mooring/input.yml": "bd1d75dc94da02e7e4843252e20f74b6df088e84b6fb47360826f6a65e2872b5",
+        "src/digitalmodel/orcaflex/mooring_design_fowt.py": "74bdcbf815755a82591fc8752b7ae0e96bf75c6737a415eb78e220943aa9620c"
+      },
+      "artifacts": {
+        "atlases/fowt_mooring/78d2c397036f/manifest.yaml": "90230dc3f82dbb9c264e8acb000e04c654c2802347aed02315d2cd6895a1b415",
+        "atlases/fowt_mooring/78d2c397036f/grid.parquet": "57dbf3fa151e89f1a093a7af11d4ab50483e40e5e65fac9214ee5c469083fca1",
+        "atlases/fowt_mooring/78d2c397036f/surrogate.json": "dc44b702faac99462a38b6e2cc8acd8f98fbec7a3405005b6c4a847df09691b5",
+        "atlases/fowt_mooring/78d2c397036f/validation.json": "f49bbbad2424a7b2fab46f2c3441e1c8f9b084825386a2729b0cd6640746f557"
       }
     }
   ]

@@ -14,7 +14,7 @@ from digitalmodel.parametrics import ParameterSweep, ParametricStudy
 from digitalmodel.parametrics.atlas_bridge import atlas_from_summary
 from digitalmodel.parametrics.pilots import orcaflex_fowt_watch_circle_sweep
 
-RADII = (15.0, 25.0, 35.0)
+RADII = (15.0, 20.0, 25.0)  # this cable folds onto the bed from 30 m
 MBR = (4.0, 5.0, 6.0)
 
 
@@ -40,7 +40,7 @@ def main() -> None:
 
     for point in (
         {"watch_circle_radius": 25.0, "mbr_limit_m": 5.0},  # grid node
-        {"watch_circle_radius": 20.0, "mbr_limit_m": 4.5},  # interpolated
+        {"watch_circle_radius": 17.5, "mbr_limit_m": 4.5},  # interpolated
         {"watch_circle_radius": 80.0, "mbr_limit_m": 5.0},  # out of range
     ):
         pred = atlas.predict(point)
