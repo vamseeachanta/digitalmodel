@@ -282,3 +282,23 @@ EXPECTED = {
 @pytest.mark.parametrize("name", sorted(VALID))
 def test_valid_result_unchanged(name):
     assert VALID[name]() == pytest.approx(EXPECTED[name], rel=1e-12, abs=1e-12)
+
+
+def test_single_column_farm_with_zero_x_spacing():
+    # PRO-87 (review note on #5398): one column has no coincident turbines.
+    from digitalmodel.wind_energy.wake import grid_layout
+
+    layout = grid_layout(3, 1, 0.0, 700.0)
+    assert layout.x.tolist() == [0.0, 0.0, 0.0]
+    assert layout.y.tolist() == pytest.approx([-700.0, 0.0, 700.0])
+
+
+def test_interface_below_still_water_level():
+    # PRO-87 (review note on #5398): the interface is a signed elevation; it
+    # must be above the mudline (-30 m), not above still water level.
+    from digitalmodel.wind_energy.monopile_checks import can_layout
+
+    cans = can_layout(30.0, 12.0, -5.0, 5.0)
+    assert cans[-1].top_m == -5.0
+    with pytest.raises(ValueError, match="above the mudline"):
+        can_layout(30.0, 12.0, -30.0, 5.0)

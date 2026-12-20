@@ -31,7 +31,13 @@ def correlation(a, b) -> float:
 
 
 def skill_gain(rmse_before: float, rmse_after: float) -> float:
-    """RMSE reduction (positive = the correction improved the fit)."""
+    """RMSE reduction (positive = the correction improved the fit).
+
+    An RMSE is finite and >= 0; any other value raises ``ValueError``.
+    """
+    for name, value in (("rmse_before", rmse_before), ("rmse_after", rmse_after)):
+        if not np.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
     return float(rmse_before - rmse_after)
 
 

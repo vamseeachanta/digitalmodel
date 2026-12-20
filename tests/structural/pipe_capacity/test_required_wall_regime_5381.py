@@ -106,6 +106,16 @@ def test_barlow_jump_at_the_transition_gives_the_first_thick_wall(cls):
     assert burst - 100.0 >= 4_400.0
 
 
+def test_barlow_thin_candidate_beyond_od_half_does_not_block_a_thick_answer(cls):
+    # 50,000 x 12 / 86,400 = 6.944 in is above OD/2 = 6 in, so it is outside
+    # the thin regime; the thick form gives 600,000 / 136,400 = 4.398827 in
+    # (D/t 2.73). Codex review on #5380: both candidates were checked, so the
+    # solvable input raised ValueError.
+    wall, burst = _barlow(cls, 50_000.0, design_wt=1.0)
+    assert wall == pytest.approx(600_000 / 136_400, rel=1e-12)
+    assert burst == pytest.approx(50_100.0, rel=1e-9)
+
+
 # ---- API RP 1111: Fd (SMYS + SMUS) = 0.9 x 135,000 = 121,500 psi; thick for D/t <= 15 ----
 
 

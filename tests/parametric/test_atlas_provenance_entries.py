@@ -165,3 +165,45 @@ def test_apply_records_the_rebuilt_atlas(monkeypatch, tmp_path):
             tmp_path,
         )
     ]
+
+
+def test_new_entries_match_the_merge_result():
+    """An entry new to this change must match the checked-out tree (#5404).
+
+    The pull-request gate checks out the merge of the branch into main. If main
+    changed a recorded source before the merge, the entry matches no commit of
+    main after a squash merge; this check fails in the gate instead.
+    """
+    base = history.base_index(ROOT)
+    if base is None:
+        pytest.skip("no base commit to compare the provenance index with")
+    for record in history.unpublished_entries(_index(), base):
+        history.verify_checkout(record, ROOT)
+
+
+def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused():
+    row = next(
+        r
+        for r in _index()["atlases"]
+        if "source_publication" in r
+        and history.REGISTRY in r["sources"]
+        and _verifies(r)
+    )
+    stale = json.loads(json.dumps(row))
+    stale["sources"][history.REGISTRY] = (
+        "0" * 64
+    )  # main moved the registry before the merge
+    base = {"atlases": [r for r in _index()["atlases"] if r is not row]}
+    assert history.unpublished_entries({"atlases": [stale]}, base) == [stale]
+    with pytest.raises(history.EvidenceError, match="Source digest mismatch"):
+        history.verify_checkout(stale, ROOT)
+    # The same entry already on the base is not re-checked against the tree.
+    assert history.unpublished_entries({"atlases": [row]}, {"atlases": [row]}) == []
+
+
+def _verifies(record) -> bool:
+    try:
+        history.verify_checkout(record, ROOT)
+    except history.EvidenceError:
+        return False
+    return True

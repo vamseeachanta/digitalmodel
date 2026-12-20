@@ -8,6 +8,7 @@ stable, reproducible case IDs / manifest hashes.
 """
 
 from __future__ import annotations
+import math
 
 import hashlib
 import itertools
@@ -319,6 +320,14 @@ def generate_sweep(config: SweepConfig) -> SweepManifest:
     """
     if not config.fill_fractions:
         raise ValueError("At least one fill fraction is required.")
+    # #5364: NaN or non-positive ratios and a negative band gave a sweep.
+    for ratio in config.base_period_ratios:
+        if not math.isfinite(ratio) or ratio <= 0:
+            raise ValueError(f"base_period_ratios must be finite and > 0, got {ratio!r}")
+    if not math.isfinite(config.resonance_center) or config.resonance_center <= 0:
+        raise ValueError(f"resonance_center must be finite and > 0, got {config.resonance_center!r}")
+    if not math.isfinite(config.resonance_band) or config.resonance_band < 0:
+        raise ValueError(f"resonance_band must be finite and >= 0, got {config.resonance_band!r}")
     for cap in config.conduit_capacities:
         if cap < 0:
             raise ValueError(

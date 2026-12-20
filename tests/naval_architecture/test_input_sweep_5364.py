@@ -394,3 +394,10 @@ def test_signed_inputs_still_accepted():
         [-10.0, 0.0, 10.0], [-0.2, 0.0, 0.2], 5.0
     ) == pytest.approx(0.1)
     assert hgs.still_water_sf_bm(X4 - 15.0, W4, W4).max_shear_t == pytest.approx(0.0)
+
+
+def test_numpy_gz_table_is_accepted():
+    # PRO-87 (review note on #5382): ``not angles_deg`` raised on a NumPy array.
+    from digitalmodel.naval_architecture.damage_stability import interpolate_gz
+
+    assert interpolate_gz(np.array([0.0, 10.0, 20.0]), [0.0, 0.2, 0.4], 15.0) == pytest.approx(0.3)

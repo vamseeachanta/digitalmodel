@@ -508,7 +508,7 @@ The following location ledger includes every mapped entry for the three families
 | `orcawave_depth_sweep.runner`; mapped independent | [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `_write_diffraction_inputs`; mapped independent | [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] |
 | `LineType.get_general`; mapped independent | [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] |
-| `General.getGeneralOrcaFlexSetUp`; mapped independent | [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] |
+| `General.getGeneralOrcaFlexSetUp`; mapped independent | [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] |
 | `load_csv`; mapped independent | [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288] |
 | `get_data`; mapped independent | [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] |
 | `OrcaFlexConfig.to_yaml`; mapped independent | [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] |
@@ -531,8 +531,8 @@ The following location ledger includes every mapped entry for the three families
 | `SingleToModularConverter._write_parameters_file`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L262-L277] |
 | `_resolve_mooring`; mapped independent | [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L342-L472] |
 | `_resolve_riser`; mapped independent | [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L475-L653] |
-| `LibraryGenerator.generate_component`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L234-L283] |
-| `LibraryGenerator.write_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L379-L401] |
+| `LibraryGenerator.generate_component`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L248-L297] |
+| `LibraryGenerator.write_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/library_generator.py:L393-L415] |
 | `object_counts`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L120-L138] |
 | `geometry`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L190-L215] |
 | `OrcaFlexModelGenerator.generate_from_template`; mapped independent | [src/digitalmodel/solvers/orcaflex/model_generator/__init__.py:L206-L266] |

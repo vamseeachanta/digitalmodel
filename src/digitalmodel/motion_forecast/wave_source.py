@@ -13,6 +13,7 @@ component set carries the spectrum's variance (``sum(0.5*a_i^2) = m0``).
 """
 
 from __future__ import annotations
+import math
 
 from typing import Optional, Tuple
 
@@ -31,6 +32,20 @@ def jonswap_spectrum(
     Normalised so that ``4*sqrt(trapz(S, omega)) == hs`` to close numerical
     error in the peak-shape/gamma factors.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(omega, dtype=float).ravel():
+        if not (math.isfinite(v) and v >= 0):
+            raise ValueError(f"omega must be finite and >= 0, got an element {v}")
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
+    v = float(hs)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
+    v = float(tp)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"tp must be finite and > 0, got {tp!r}")
+    v = float(gamma)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"gamma must be finite and > 0, got {gamma!r}")
     omega = np.asarray(omega, dtype=float)
     wp = 2.0 * np.pi / tp
     sigma = np.where(omega <= wp, 0.07, 0.09)
@@ -59,6 +74,10 @@ def bin_spectrum(
     ``a_i = sqrt(2 * S_i * d_omega_i)``, so ``sum(S_i * d_omega_i) = hs^2/16``
     and ``sum(0.5*a_i^2) = hs^2/16`` exactly.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(d_omega, dtype=float).ravel():
+        if not (math.isfinite(v) and v >= 0):
+            raise ValueError(f"d_omega must be finite and >= 0, got an element {v}")
     s = jonswap_spectrum(omega, hs, tp, gamma)
     m0_bins = float(np.sum(s * np.asarray(d_omega, dtype=float)))
     if m0_bins > 0:
@@ -96,6 +115,20 @@ def synthesize_forecast(
     seed:
         Seeds the component phases (deterministic sea).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
+    v = float(hs)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
+    v = float(tp)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"tp must be finite and > 0, got {tp!r}")
+    v = float(gamma)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"gamma must be finite and > 0, got {gamma!r}")
+    v = float(horizon)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"horizon must be finite and > 0, got {horizon!r}")
     wp = 2.0 * np.pi / tp
     lo, hi = omega_range or (0.4 * wp, 3.2 * wp)
     edges = np.linspace(lo, hi, n_components + 1)

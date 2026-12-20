@@ -350,7 +350,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/parametrics/pilots.py` | `orcawave_depth_sweep.runner` [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `src/digitalmodel/solvers/benchmark/solvers.py` | `_write_diffraction_inputs` [src/digitalmodel/solvers/benchmark/solvers.py:L118-L129] |
 | `src/digitalmodel/solvers/fea_model/LineType_components.py` | `LineType.get_general` [src/digitalmodel/solvers/fea_model/LineType_components.py:L43-L56] |
-| `src/digitalmodel/solvers/fea_model/general_components.py` | `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L7-L38] |
+| `src/digitalmodel/solvers/fea_model/general_components.py` | `General.getGeneralOrcaFlexSetUp` [src/digitalmodel/solvers/fea_model/general_components.py:L18-L50] |
 | `src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py` | `load_csv` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L184-L288]; `get_data` [src/digitalmodel/solvers/orcaflex/browser/orcaflex_data_server.py:L291-L555] |
 | `src/digitalmodel/solvers/orcaflex/core/configuration.py` | `OrcaFlexConfig.to_yaml` [src/digitalmodel/solvers/orcaflex/core/configuration.py:L407-L423] |
 | `src/digitalmodel/solvers/orcaflex/core/model_interface.py` | `OrcaFlexModelWrapper.save_simulation` [src/digitalmodel/solvers/orcaflex/core/model_interface.py:L509-L549] |
@@ -364,7 +364,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_spec.py` | `ModularToSpecConverter.convert` [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_spec.py:L96-L222] |
 | `src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py` | `SingleToModularConverter._write_master_file` [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L230-L260]; `SingleToModularConverter._write_parameters_file` [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L262-L277] |
 | `src/digitalmodel/solvers/orcaflex/inverse_resolver.py` | `_resolve_mooring` [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L342-L472]; `_resolve_riser` [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L475-L653] |
-| `src/digitalmodel/solvers/orcaflex/library_generator.py` | `LibraryGenerator.generate_component` [src/digitalmodel/solvers/orcaflex/library_generator.py:L234-L283]; `LibraryGenerator.write_index` [src/digitalmodel/solvers/orcaflex/library_generator.py:L379-L401] |
+| `src/digitalmodel/solvers/orcaflex/library_generator.py` | `LibraryGenerator.generate_component` [src/digitalmodel/solvers/orcaflex/library_generator.py:L241-L290]; `LibraryGenerator.write_index` [src/digitalmodel/solvers/orcaflex/library_generator.py:L386-L408] |
 | `src/digitalmodel/solvers/orcaflex/model_catalogue_render.py` | `object_counts` [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L120-L138]; `geometry` [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L190-L215] |
 | `src/digitalmodel/solvers/orcaflex/model_generator/__init__.py` | `OrcaFlexModelGenerator.generate_from_template` [src/digitalmodel/solvers/orcaflex/model_generator/__init__.py:L206-L266]; `OrcaFlexModelGenerator._assemble_model` [src/digitalmodel/solvers/orcaflex/model_generator/__init__.py:L268-L335] |
 | `src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py` | `ModularModelGenerator.generate` [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L154-L201]; `ModularModelGenerator._write_parameters` [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L228-L246]; `ModularModelGenerator._write_master` [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L248-L262]; `ModularModelGenerator.generate_with_overrides` [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L264-L373] |
@@ -597,7 +597,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/orcawave/reporting/sections/qa_summary.py` | `_run_checks` [src/digitalmodel/orcawave/reporting/sections/qa_summary.py:L23-L71] |
 | `src/digitalmodel/parametric/generate.py` | `_rao_interpolator` [src/digitalmodel/parametric/generate.py:L101-L123] |
 | `src/digitalmodel/solvers/benchmark/solvers.py` | `run_orcawave` [src/digitalmodel/solvers/benchmark/solvers.py:L136-L176]; `run_aqwa` [src/digitalmodel/solvers/benchmark/solvers.py:L202-L249] |
-| `src/digitalmodel/solvers/orcaflex/library_generator.py` | `csv_row_to_vessel_type` [src/digitalmodel/solvers/orcaflex/library_generator.py:L183-L209] |
+| `src/digitalmodel/solvers/orcaflex/library_generator.py` | `csv_row_to_vessel_type` [src/digitalmodel/solvers/orcaflex/library_generator.py:L190-L216] |
 | `src/digitalmodel/solvers/orcaflex/modular_generator/builders/vessel_type_builder.py` | `VesselTypeBuilder.build` [src/digitalmodel/solvers/orcaflex/modular_generator/builders/vessel_type_builder.py:L33-L78] |
 | `src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py` | `VesselRouter.from_hull_catalog` [src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L57-L112] |
 | `src/digitalmodel/solvers/orcaflex/preprocess/load_vessel.py` | `LoadVessel.aqwa_group_item` [src/digitalmodel/solvers/orcaflex/preprocess/load_vessel.py:L24-L100] |
@@ -658,7 +658,7 @@ The map has no dedicated mesh-generation, refinement, decimation or scaling fami
 | `src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py` | `export_gdf` [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L41-L86]; `export_orcawave` [src/digitalmodel/hydrodynamics/hull_library/line_generator/exporter.py:L94-L125] |
 | `src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py` | `_subdivide_once` [src/digitalmodel/hydrodynamics/hull_library/mesh_refiner.py:L85-L185] |
 | `src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py` | `CathodicProtection.ABS_gn_offshore_2018` [src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py:L851-L946] |
-| `src/digitalmodel/solvers/benchmark/cases.py` | `diffraction_spec` [src/digitalmodel/solvers/benchmark/cases.py:L122-L150] |
+| `src/digitalmodel/solvers/benchmark/cases.py` | `diffraction_spec` [src/digitalmodel/solvers/benchmark/cases.py:L127-L155] |
 | `tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py` | `_spec` [tests/hydrodynamics/diffraction/test_aqwa_deck0_card_order.py:L23-L61] |
 | `tests/hydrodynamics/diffraction/test_spec_converter_packaging.py` | `_spec_with_aux` [tests/hydrodynamics/diffraction/test_spec_converter_packaging.py:L38-L63] |
 

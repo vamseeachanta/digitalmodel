@@ -134,6 +134,13 @@ def aligned_static_graphs(x_graph, z_graph, moment_graph, tension_graph):
 
 def sag_bend_indices(x, z, lift_off, touchdown):
     """Select decreasing departure slope on native position nodes only."""
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(x, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"x must be finite, got an element {v}")
+    for v in __import__('numpy').asarray(z, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"z must be finite, got an element {v}")
     slopes = [
         math.atan2(z[i] - z[i + 1], abs(x[i + 1] - x[i])) for i in range(len(x) - 1)
     ]

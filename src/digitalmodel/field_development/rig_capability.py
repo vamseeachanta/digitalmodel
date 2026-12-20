@@ -21,6 +21,7 @@ The one publicly-stated numeric "super-spec" threshold (Helmerich & Payne FY2025
 """
 
 from __future__ import annotations
+import math
 
 import json
 from dataclasses import dataclass, field
@@ -197,6 +198,11 @@ def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
 
 def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
     """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides."""
+    # #5364: a NaN or negative track record gave a rig.
+    overrides = spec.get("overrides") or {}
+    for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
+        if record is not None and not (math.isfinite(float(record)) and float(record) >= 0):
+            raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
     source_key = spec.get("source")
     base: dict[str, Any] = {}
     if source_key and source_key in RIG_CLASS_DEFAULTS:

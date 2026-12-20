@@ -134,6 +134,7 @@ def lift_dynamic_factor(
     ``lift_location`` ("onshore", "inshore" or "offshore"), which takes the factor
     from DNVGL-ST-N001 (2016) Table 16-1 at the static hook load.
     """
+    _positive(static_hook_load_t, "static_hook_load_t")
     if (dynamic_factor is None) == (lift_location is None):
         raise ValueError(
             "give either the lift dynamic factor or the lift location (onshore, inshore, "

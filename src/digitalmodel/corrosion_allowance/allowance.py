@@ -144,6 +144,9 @@ def norsok_splash_allowance(design_life_yr: float, coating: str) -> tuple[float 
 def evaluate(zone: str, service: str, basis: AllowanceBasis, design_life_yr: float,
              coating_credit_yr: float = 0.0) -> AllowanceRow:
     """One row. ``coating_credit_yr`` applies to ``rate`` rules only."""
+    for name, v in (("design_life_yr", design_life_yr), ("coating_credit_yr", coating_credit_yr)):
+        if not math.isfinite(v) or v < 0.0:
+            raise ValueError(f"{name} must be finite and >= 0, got {v}")
     reg = load_register()
     entry = reg[basis.key]
     rate = allowance = None
@@ -203,6 +206,8 @@ def reference_spread(design_life_yr: float | None = None, wall_mm: float | None 
     """
     life = REFERENCE_CASE["design_life_yr"] if design_life_yr is None else design_life_yr
     wall = REFERENCE_CASE["wall_mm"] if wall_mm is None else wall_mm
+    if not math.isfinite(wall) or wall <= 0.0:
+        raise ValueError(f"wall_mm must be finite and > 0, got {wall}")
     out = []
     for zone in ZONES:
         for service in REFERENCE_SERVICES:

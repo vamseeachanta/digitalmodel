@@ -49,6 +49,9 @@ class RemainingLife:
 
 def rate_from_readings(t_previous_mm: float, t_actual_mm: float, years_between: float) -> float:
     """Wall-loss rate (mm/yr) from two thickness readings (API 570 7.1.1)."""
+    for name, v in (("t_previous_mm", t_previous_mm), ("t_actual_mm", t_actual_mm)):
+        if not math.isfinite(v) or v < 0.0:
+            raise ValueError(f"{name} must be finite and >= 0, got {v}")
     return corrosion_rate_mm_yr(t_previous_mm, t_actual_mm, years_between)
 
 

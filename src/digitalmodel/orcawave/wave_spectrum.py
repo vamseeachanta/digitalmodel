@@ -327,8 +327,14 @@ def issc_spectrum(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tz`` or ``omega`` when it is out of range.
     """
+    _require_positive_finite("hs", hs)
+    _require_positive_finite("tz", tz)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
     omega_z = 2.0 * np.pi / tz
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -369,10 +375,21 @@ def ochi_hubble(
 
     Returns:
         Total spectral density (sum of both components).
+
+    Raises:
+        ValueError: naming the input when a height is negative, a period or
+            shape factor is not positive, or ``omega`` is out of range. A zero
+            height turns that component off.
     """
     from scipy.special import gamma as gamma_func
 
+    for name, value in (("hs1", hs1), ("hs2", hs2)):
+        if not np.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value!r}")
+    for name, value in (("tp1", tp1), ("gamma1", gamma1), ("tp2", tp2), ("gamma2", gamma2)):
+        _require_positive_finite(name, value)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
 
     def _component(hs: float, tp: float, lam: float) -> np.ndarray:
         omega_p = 2.0 * np.pi / tp

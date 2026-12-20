@@ -112,8 +112,9 @@ class DisplacementSummary:
 class ComparisonRow:
     """Single row in a multi-load-case comparison table."""
     load_case_name: str
-    max_stress_mpa: float = 0.0
-    max_displacement_mm: float = 0.0
+    # None when the listing has no maximum line: a missing result is not zero.
+    max_stress_mpa: float | None = None
+    max_displacement_mm: float | None = None
     converged: bool = False
     total_nodes: int = 0
     total_elements: int = 0
@@ -169,7 +170,6 @@ _SUBSTEP_RE = re.compile(
 
 # PRETAB element table: ELEM  label1  label2 ...
 _PRETAB_HEADER_RE = re.compile(r"^\s*ELEM\s+", re.IGNORECASE)
-_PRETAB_DATA_RE = re.compile(r"^\s*(\d+)\s+([-\d.E+]+(?:\s+[-\d.E+]+)*)\s*$")
 
 # Reaction force: TOTAL VALUES
 _REACTION_TOTAL_RE = re.compile(
@@ -224,6 +224,31 @@ def _check_prnsol_coverage(seen: set[int], expected_node_ids: Iterable[int]) -> 
         )
 
 
+def _listing_number(token: str, what: str) -> float:
+    """Read one listing value with the PRNSOL grammar; refuse anything else."""
+    if not _PRNSOL_NUMBER_RE.fullmatch(token):
+        raise ValueError(f"{what}: non-numeric or ambiguous numeric token {token!r}")
+    value = float(token.upper().replace("D", "E"))
+    if not math.isfinite(value):
+        raise ValueError(f"{what}: result must be finite")
+    return value
+
+
+def _largest_maximum(pattern: re.Pattern, text: str, what: str) -> tuple[float, int] | None:
+    """Return the largest of every MAXIMUM line, with its node.
+
+    A listing can carry one MAXIMUM line per page, load step or result set.
+    Taking only the first would pass on a lower stress than a later line
+    reports, so all lines are read and the largest value is kept.
+    """
+    best: tuple[float, int] | None = None
+    for match in pattern.finditer(text):
+        value = _listing_number(match.group(1), what)
+        if best is None or value > best[0]:
+            best = (value, int(match.group(2)))
+    return best
+
+
 class ResultsExtractor:
     """Extract and parse ANSYS output file results.
 
@@ -246,15 +271,13 @@ class ResultsExtractor:
         """
         summary = ResultSummary()
 
-        m = _MAX_SEQV_RE.search(output_text)
-        if m:
-            summary.max_von_mises_mpa = float(m.group(1))
-            summary.max_von_mises_node = int(m.group(2))
+        peak = _largest_maximum(_MAX_SEQV_RE, output_text, "MAXIMUM SEQV")
+        if peak:
+            summary.max_von_mises_mpa, summary.max_von_mises_node = peak
 
-        m = _MAX_USUM_RE.search(output_text)
-        if m:
-            summary.max_displacement_mm = float(m.group(1))
-            summary.max_displacement_node = int(m.group(2))
+        peak = _largest_maximum(_MAX_USUM_RE, output_text, "MAXIMUM USUM")
+        if peak:
+            summary.max_displacement_mm, summary.max_displacement_node = peak
 
         m = _TOTAL_NODES_RE.search(output_text)
         if m:
@@ -394,10 +417,19 @@ class ResultsExtractor:
         -------
         pd.DataFrame
             Columns: element_id, then one column per table label.
+
+        Raises
+        ------
+        ValueError
+            If a data row is overflowed (asterisks), has an ambiguous or
+            non-numeric value, a column count that differs from its header, or
+            repeats an element. Such a row was skipped before, so the element
+            and any peak it held dropped out of the table.
         """
         records: list[dict] = []
         headers: list[str] = []
         in_data = False
+        seen: set[int] = set()
 
         for line in text_block.splitlines():
             if _PRETAB_HEADER_RE.match(line):
@@ -405,17 +437,25 @@ class ResultsExtractor:
                 in_data = True
                 continue
             if in_data:
-                m = _PRETAB_DATA_RE.match(line)
-                if m:
-                    elem_id = int(m.group(1))
-                    values = [float(v) for v in m.group(2).split()]
-                    row: dict[str, Any] = {"element_id": elem_id}
-                    for i, val in enumerate(values):
-                        col = headers[i + 1] if i + 1 < len(headers) else f"col_{i}"
-                        row[col] = val
-                    records.append(row)
-                elif line.strip() == "":
+                tokens = line.split()
+                if not tokens:
                     in_data = False
+                    continue
+                if tokens[0].upper().startswith(("MINIMUM", "MAXIMUM")):
+                    in_data = False
+                    continue
+                if not tokens[0].isdigit():
+                    raise ValueError(f"PRETAB row requires an element ID: {line.strip()!r}")
+                if len(tokens) != len(headers):
+                    raise ValueError("PRETAB row column count differs from its header")
+                elem_id = int(tokens[0])
+                if elem_id in seen:
+                    raise ValueError(f"PRETAB duplicate element {elem_id}")
+                seen.add(elem_id)
+                row: dict[str, Any] = {"element_id": elem_id}
+                for col, token in zip(headers[1:], tokens[1:]):
+                    row[col] = _listing_number(token, "PRETAB")
+                records.append(row)
 
         if records:
             return pd.DataFrame(records)
@@ -481,10 +521,20 @@ class ResultsExtractor:
         Returns
         -------
         dict[str, float]
-            Dictionary with max, min, mean, std values.
+            Dictionary with max, min, mean, std values. With no values they
+            are NaN: a missing result is not a zero stress.
+
+        Raises
+        ------
+        ValueError
+            If the column holds a missing (NaN) value, which pandas would
+            otherwise skip, hiding that node's result.
         """
         if df.empty or value_col not in df.columns:
-            return {"max": 0.0, "min": 0.0, "mean": 0.0, "std": 0.0}
+            nan = float("nan")
+            return {"max": nan, "min": nan, "mean": nan, "std": nan}
+        if df[value_col].isna().any():
+            raise ValueError(f"{value_col} has a missing value; its result is unknown")
 
         return {
             "max": float(df[value_col].max()),
@@ -507,10 +557,9 @@ class ResultsExtractor:
             Populated stress summary.
         """
         summary = StressSummary()
-        m = _MAX_SEQV_RE.search(output_text)
-        if m:
-            summary.max_von_mises_mpa = float(m.group(1))
-            summary.location_node = int(m.group(2))
+        peak = _largest_maximum(_MAX_SEQV_RE, output_text, "MAXIMUM SEQV")
+        if peak:
+            summary.max_von_mises_mpa, summary.location_node = peak
         return summary
 
     def extract_displacements(self, output_text: str) -> "DisplacementSummary":
@@ -527,10 +576,9 @@ class ResultsExtractor:
             Populated displacement summary.
         """
         summary = DisplacementSummary()
-        m = _MAX_USUM_RE.search(output_text)
-        if m:
-            summary.max_total_mm = float(m.group(1))
-            summary.location_node = int(m.group(2))
+        peak = _largest_maximum(_MAX_USUM_RE, output_text, "MAXIMUM USUM")
+        if peak:
+            summary.max_total_mm, summary.location_node = peak
         return summary
 
     def compare_load_cases(
@@ -553,8 +601,8 @@ class ResultsExtractor:
             summary = self.extract_summary(text)
             rows.append(ComparisonRow(
                 load_case_name=name,
-                max_stress_mpa=summary.max_von_mises_mpa or 0.0,
-                max_displacement_mm=summary.max_displacement_mm or 0.0,
+                max_stress_mpa=summary.max_von_mises_mpa,
+                max_displacement_mm=summary.max_displacement_mm,
                 converged=summary.converged,
                 total_nodes=summary.total_nodes,
                 total_elements=summary.total_elements,

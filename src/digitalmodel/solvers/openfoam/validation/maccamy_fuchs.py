@@ -89,6 +89,19 @@ def maccamy_fuchs_force(wave_height: float, wave_period: float,
         (``gamma`` — the gated force lead over velocity), ``Cm_eff``, and the
         wave parameters ``k``, ``ka``, ``wavelength``, ``kd``, ``tanh_kd``.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(wave_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"wave_height must be finite and > 0, got {wave_height!r}")
+    v = float(diameter)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"diameter must be finite and > 0, got {diameter!r}")
+    v = float(rho)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rho must be finite and > 0, got {rho!r}")
+    v = float(g)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"g must be finite and > 0, got {g!r}")
     k = dispersion_wavenumber(wave_period, depth)
     a = diameter / 2.0
     ka = k * a
@@ -120,6 +133,22 @@ def morison_inertia_force(wave_height: float, wave_period: float,
     on a surface-piercing cylinder in a linear wave (the MacCamy-Fuchs force
     converges onto this as ka -> 0).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(wave_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"wave_height must be finite and > 0, got {wave_height!r}")
+    v = float(diameter)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"diameter must be finite and > 0, got {diameter!r}")
+    v = float(Cm)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"Cm must be finite and > 0, got {Cm!r}")
+    v = float(rho)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rho must be finite and > 0, got {rho!r}")
+    v = float(g)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"g must be finite and > 0, got {g!r}")
     k = dispersion_wavenumber(wave_period, depth)
     a = diameter / 2.0
     return Cm * rho * math.pi * a ** 2 * g * (wave_height / 2.0) * math.tanh(k * depth)

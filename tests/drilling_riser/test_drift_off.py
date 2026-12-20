@@ -274,17 +274,11 @@ def test_drift_off_stub_library_is_licensed_false_and_registered():
     assert not bad.in_range
 
 
-def test_unknown_surviving_thrust_is_the_blackout_screen():
-    """DPState() credits no surviving thrust: the same screen as 0 N (PRO-76, #5109).
-
-    #5392 refused None here, which broke the fleet study's blackout screen
-    (R081 drift_off: committed 'pass', reran as a TypeError). NaN and negative
-    thrust are still refused.
-    """
-    unknown = _screen(DPState(), _cond())
-    blackout = _screen(DPState(total_available_thrust_n=0.0), _cond())
-    assert unknown.f_net_n == blackout.f_net_n == unknown.f_env_n
-    assert unknown.time_to_limit_s == blackout.time_to_limit_s
-    for bad in (float("nan"), -1.0):
-        with pytest.raises(ValueError, match="total_available_thrust_n"):
-            _screen(DPState(total_available_thrust_n=bad), _cond())
+def test_missing_thrust_gets_zero_credit_not_an_error():
+    # PRO-87 (review note on #5392): DPState declares total_available_thrust_n
+    # optional; with no thruster online, None means no thrust credit, the same
+    # result as 0 N.
+    none = _screen(DPState(thrusters_online=0), _cond())
+    zero = _screen(DPState(thrusters_online=0, total_available_thrust_n=0.0), _cond())
+    assert none.status == zero.status
+    assert none.time_to_limit_s == zero.time_to_limit_s

@@ -77,8 +77,11 @@ class ApparentWind:
 
 def apparent_wind(ship_speed_mps: float, tws_mps: float, twa_deg: float) -> ApparentWind:
     """Apparent wind from ship speed and true wind (TWA from the bow)."""
-    if ship_speed_mps < 0.0 or tws_mps < 0.0:
-        raise ValueError("ship and wind speeds must be non-negative")
+    for name, value in (("ship_speed_mps", ship_speed_mps), ("tws_mps", tws_mps)):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative, got {value}")
+    if not math.isfinite(twa_deg):
+        raise ValueError(f"twa_deg must be finite, got {twa_deg}")
     b = math.radians(fold_angle(twa_deg))
     u = ship_speed_mps + tws_mps * math.cos(b)
     v = tws_mps * math.sin(b)
@@ -94,8 +97,12 @@ def wind_at_height(
     z_cap_m: float = Z_CAP_CIRC896,
 ) -> float:
     """Power-law wind at height ``z`` from the 10 m wind (Circ.896 2.4.3.1.3)."""
-    if z_m <= 0.0:
-        raise ValueError("z_m must be positive")
+    for name, value in (("z_m", z_m), ("z_cap_m", z_cap_m)):
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+    for name, value in (("v10_mps", v10_mps), ("alpha", alpha)):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative, got {value}")
     return v10_mps * (min(z_m, z_cap_m) / 10.0) ** alpha
 
 
@@ -270,6 +277,10 @@ def heel_angle_deg(heel_moment_nm: float, displacement_t: float, gm_m: float, g:
     """
     if displacement_t <= 0.0 or gm_m <= 0.0:
         raise ValueError("displacement_t and gm_m must be positive")
+    if not math.isfinite(g) or g <= 0.0:
+        raise ValueError(f"g must be finite and positive, got {g}")
+    if not math.isfinite(heel_moment_nm):
+        raise ValueError(f"heel_moment_nm must be finite, got {heel_moment_nm}")
     s = heel_moment_nm / (displacement_t * 1000.0 * g * gm_m)
     if abs(s) >= 1.0:
         raise ValueError("heel moment exceeds the linear righting-moment range")
