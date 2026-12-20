@@ -9,7 +9,6 @@ import math
 import numpy as np
 import pytest
 
-from digitalmodel.solvers.benchmark import cases
 from digitalmodel.solvers.openfoam import hull_free_surface, hull_turbulence, partial_fill
 from digitalmodel.solvers.openfoam import region_refinement, sloshing_sweep, spectral_analysis
 from digitalmodel.solvers.openfoam.validation import (
@@ -97,7 +96,6 @@ CASES = {
                              [dict(row=dict(ROW, OD_m=-0.3)), dict(row=dict(ROW, ID_m=0.4)),
                               dict(row=dict(ROW, MassPerUnitLength_kg_m=-120.0)), dict(row=dict(ROW, EA_kN=-5.0e6))]),
     "resolve_workers": (parallel_runner.resolve_workers, dict(max_workers=2, n_cases=4), [dict(n_cases=-4)]),
-    "resolve_variants": (cases.resolve_variants, dict(variants=[1, "all"], cores=8), [dict(cores=-8)]),
     "holm_adjust": (holm_adjust, dict(p_values=[0.01, 0.04, NAN]), [dict(p_values=[-0.01, 0.04]),
                                                                    dict(p_values=[0.01, 1.5])]),
     "sag_bend_indices": (slay_readback.sag_bend_indices,

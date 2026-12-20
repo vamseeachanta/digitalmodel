@@ -69,6 +69,7 @@ PSI_TO_BAR = 1.0 / BAR_TO_PSI
 
 def ppg_to_kg_m3(density_ppg: ArrayLike) -> ArrayLike:
     """Convert fluid density from pounds-per-gallon (ppg) to kg/m^3."""
+    non_negative_values("density_ppg", density_ppg)
     return density_ppg * PPG_TO_KG_M3
 
 

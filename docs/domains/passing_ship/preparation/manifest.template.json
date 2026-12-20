@@ -101,7 +101,7 @@
       "basis": "Preparation record or implementation; first issue created with this change.",
       "record_count": 1,
       "retrieval_date": "2026-10-14",
-      "sha256": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
+      "sha256": "a41352f51534cd3ae69405aa2f5712146d71c1f3f64eff7e8fd23c63602ac195",
       "source_url": "repository-relative:src/digitalmodel/hydrodynamics/passing_ship/formulations.py"
     },
     "src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py": {
@@ -144,7 +144,7 @@
     "docs/domains/passing_ship/preparation/sources.json": "5c39677c8949af9fa505ae914fb3b1064e1caa31a08d94c4a91dc91e4b93b764",
     "src/digitalmodel/hydrodynamics/passing_ship/calculator.py": "0d15d84da1728a8e388e3ce4b7d345625447a6206844ae9816480313031fa7c8",
     "src/digitalmodel/hydrodynamics/passing_ship/configuration.py": "e2b34cdccc32a5598d9ea3a7654992214f255673803500ab79f54ace418100bb",
-    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "dfd9bf8aa393d163957a732ca6d8d63fed981120b4abc3e6dd18c221deb0f46c",
+    "src/digitalmodel/hydrodynamics/passing_ship/formulations.py": "a41352f51534cd3ae69405aa2f5712146d71c1f3f64eff7e8fd23c63602ac195",
     "src/digitalmodel/hydrodynamics/passing_ship/input_schemas.py": "027809fddc5424c62b5e2b8110bdec75ff5e57eebf01ed87c4281db40e80d320",
     "src/digitalmodel/hydrodynamics/passing_ship/preparation.py": "9d09e9c33a5f454bcafbc07928abde5000299db6bc1d3353b65b33943595c04a",
     "src/digitalmodel/hydrodynamics/passing_ship/preparation_report.py": "15099d4203dc9d2cd29bf6b5ada861af5b601f06d6767a49db904a260a3b9a66",

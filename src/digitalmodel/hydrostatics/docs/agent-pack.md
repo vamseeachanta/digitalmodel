@@ -173,7 +173,7 @@ rg -n 'rho.*g.*(?:h|depth)|density.*gravity|density.*9\.81|0\.052|6894\.|119\.82
 
 | Definition | Classification / evidence | Follow-up |
 | --- | --- | --- |
-| `compute_hydrostatic_pressure` | Independent pressure formula with a negative-depth guard. [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L56-L73] | issue pending (3) |
+| `compute_hydrostatic_pressure` | Independent pressure formula with a negative-depth guard. [src/digitalmodel/structural/analysis/wall_thickness_phases.py:L57-L75] | issue pending (3) |
 | `fluid_column_profile` | Independent density-gradient column plus surface pressure, in ppg/ft/psi. [src/digitalmodel/well/tubulars/casing_design.py:L108-L117] | issue pending (3) |
 | `hydro_raw_numpy`, `hydro_pint_quantity`, `hydro_ureg_wraps` | Three independent pressure expressions, including demonstration/benchmark routes. [scripts/integrations/pint_benchmark.py:L40-L57] | issue pending (3) |
 | `demo_offshore_hydrostatic` | Independent unit-bearing pressure arithmetic in a demonstration. [scripts/integrations/pint_poc.py:L102-L114] | issue pending (3) |

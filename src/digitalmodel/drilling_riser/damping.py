@@ -6,6 +6,8 @@ Implements structural damping per 50043-PRS-0001-1 (DeepStar test data),
 
 from __future__ import annotations
 
+from digitalmodel.common import validate as _v
+
 import math
 
 # ---------------------------------------------------------------------------
@@ -74,6 +76,9 @@ def rayleigh_damping_coefficients(
     tuple[float, float]
         (alpha, beta) — mass-proportional and stiffness-proportional coefficients.
     """
+    _v.positive("omega_1", omega_1)
+    _v.positive("omega_2", omega_2)
+    _v.non_negative("zeta", zeta)
     omega_sum = omega_1 + omega_2
     alpha = 2.0 * zeta * omega_1 * omega_2 / omega_sum
     beta = 2.0 * zeta / omega_sum
@@ -103,5 +108,8 @@ def modal_damping_equivalent(
     float
         Equivalent modal damping ratio [-].
     """
+    _v.non_negative("mass_proportional", mass_proportional)
+    _v.non_negative("stiffness_proportional", stiffness_proportional)
+    _v.positive("freq_hz", freq_hz)
     omega_n = 2.0 * math.pi * freq_hz
     return mass_proportional / (2.0 * omega_n) + stiffness_proportional * omega_n / 2.0

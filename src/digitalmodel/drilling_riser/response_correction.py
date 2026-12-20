@@ -27,6 +27,7 @@ from typing import Any, Optional
 from digitalmodel.drilling_riser.envelope import EnvelopeCriteria
 from digitalmodel.drilling_riser.riser_response import RiserResponse
 from digitalmodel.residual.model import ACTIVE, ResidualModel
+from digitalmodel.common import validate as _v
 
 #: Physical clip on a corrected flex-joint angle magnitude [deg].
 _ANGLE_HI_DEG = 30.0
@@ -135,6 +136,11 @@ def flexjoint_utilisation(
     corrected/decision angle is the NUMERATOR; the denominators are the cited-getter
     limits on ``criteria`` (never touched by the correction).
     """
+    _v.finite("decision_static_angle_deg", decision_static_angle_deg)
+    _v.non_negative("dyn_angle_deg", dyn_angle_deg)
+    _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
+    _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
+    _v.positive("criteria.von_mises_design_factor", criteria.von_mises_design_factor)
     mean_limit = criteria.flexjoint_angle_mean_deg
     fj_max = fj_max_limit_deg if fj_max_limit_deg is not None else criteria.flexjoint_angle_max_deg
     total_angle = decision_static_angle_deg + dyn_angle_deg

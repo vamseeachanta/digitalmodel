@@ -29,6 +29,7 @@ from digitalmodel.common.validate import non_negative, positive
 
 from .method_provenance import hand_check_provenance as hand_check_provenance
 from .spec import LineSection, RiserGlobalModelSpec
+from digitalmodel.common import validate as _v
 
 # NIST, 2022 CODATA, "standard acceleration of gravity" (exact convention):
 # https://physics.nist.gov/cgi-bin/cuu/Value?gn ; not site-specific gravity.
@@ -41,6 +42,8 @@ def _bore_area(section: LineSection) -> float:
 
 def submerged_length_m(top_z_m: float, length_m: float) -> float:
     """Length of a vertical section below MSL (z = 0), given its top elevation."""
+    _v.finite("top_z_m", top_z_m)
+    _v.non_negative("length_m", length_m)
     bottom = top_z_m - length_m
     return max(0.0, min(length_m, -bottom if top_z_m > 0 else length_m))
 

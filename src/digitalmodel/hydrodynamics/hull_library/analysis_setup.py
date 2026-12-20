@@ -6,6 +6,7 @@ ABOUTME: Single invocation from target dimensions to (scaled_mesh, rao_data) rea
 from __future__ import annotations
 
 import logging
+import numbers
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -105,6 +106,32 @@ def _validate_input(inp: HullAnalysisInput) -> None:
         raise ValueError(f"beam_m must be a positive number, got {inp.beam_m!r}")
     if inp.draft_m is None or inp.draft_m <= 0:
         raise ValueError(f"draft_m must be a positive number, got {inp.draft_m!r}")
+    levels = inp.mesh_refinement_levels
+    # A NaN or negative count silently skipped refinement (#5364).
+    if (
+        isinstance(levels, bool)
+        or not isinstance(levels, numbers.Integral)
+        or levels < 0
+    ):
+        raise ValueError(
+            f"mesh_refinement_levels must be an integer >= 0, got {levels!r}"
+        )
+
+
+def _validate_max_rao_scale_deviation(value: float) -> float:
+    """Return the deviation limit; refuse NaN and negative values (#5364).
+
+    ``math.inf`` is kept: it admits any deviation.
+    """
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or not value >= 0.0
+    ):
+        raise ValueError(
+            f"max_rao_scale_deviation must be a number >= 0 (not NaN), got {value!r}"
+        )
+    return float(value)
 
 
 # ---------------------------------------------------------------------------
@@ -323,6 +350,7 @@ def setup_hull_analysis(
         ValueError: If required dimensions are missing or non-positive.
     """
     _validate_input(inp)
+    max_rao_scale_deviation = _validate_max_rao_scale_deviation(max_rao_scale_deviation)
 
     # Step 1: Nearest-neighbour hull lookup
     target = HullLookupTarget(

@@ -70,6 +70,7 @@ from typing import Optional
 from digitalmodel.common.limits import within_limit
 
 from .section_properties import PipeSection
+from digitalmodel.common import validate as _v
 
 
 class ConnectorType(str, Enum):
@@ -125,6 +126,8 @@ def end_cap_force(internal_pressure: float, seal_mean_diameter: float) -> float:
     float
         Axial separating force F_endcap [N].
     """
+    _v.finite("internal_pressure", internal_pressure)
+    _v.positive("seal_mean_diameter", seal_mean_diameter)
     return internal_pressure * math.pi / 4.0 * seal_mean_diameter**2
 
 

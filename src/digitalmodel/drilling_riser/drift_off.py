@@ -55,6 +55,7 @@ from digitalmodel.subsea.mooring_analysis.models import (
     MooringType,
     VesselParticulars,
 )
+from digitalmodel.common import validate as _v
 
 CONFIG_PATH = Path(__file__).with_name("drift_off_config.yml")
 
@@ -94,6 +95,27 @@ class DriftOffResult:
     provenance: dict
 
 
+def _check_inputs(condition: EnvironmentalConditions, config: dict) -> None:
+    """Refuse NaN and non-physical environment and vessel inputs (#5364).
+
+    Directions are signed angles and are not checked for sign.
+    """
+    for name in ("current_direction", "wave_direction", "wind_direction"):
+        _v.finite(f"condition.{name}", getattr(condition, name))
+    for name in ("current_speed", "wave_hs", "wind_speed"):
+        _v.non_negative(f"condition.{name}", getattr(condition, name))
+    for name in ("wave_tp", "return_period"):
+        _v.positive(f"condition.{name}", getattr(condition, name))
+    for name in ("length_m", "beam_m", "draft_m", "displacement_t", "windage_area_m2"):
+        if name in config.get("vessel", {}):
+            _v.positive(f"config.vessel.{name}", config["vessel"][name])
+    for name in ("m_eff_low_kg", "m_eff_high_kg", "t_eds_s", "water_depth_ref_m"):
+        if name in config:
+            _v.positive(f"config.{name}", config[name])
+    if "thrust_efficiency" in config:
+        _v.in_range("config.thrust_efficiency", config["thrust_efficiency"], 0.0, 1.0)
+
+
 def environmental_force_n(
     condition: EnvironmentalConditions, config: dict
 ) -> tuple[float, dict]:
@@ -105,6 +127,7 @@ def environmental_force_n(
 
     Returns ``(f_env_n, components_kn)``. Raises on a non-positive force (a units
     slip must never silently read as 'station held')."""
+    _check_inputs(condition, config)
     v = config["vessel"]
     vessel = VesselParticulars(
         vessel_type="generic",
@@ -215,6 +238,14 @@ def drift_off_screen(
     and so overstates the watch circle. Exactly one of the two is required.
     """
     config = config or load_config()
+    _check_inputs(condition, config)
+    _v.finite("x0_m", x0_m)
+    _v.finite("v0_mps", v0_mps)
+    _v.non_negative("t_now_s", t_now_s)
+    _v.positive("water_depth_m", water_depth_m)
+    _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
+    _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
+    _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
     m_eff_low = float(config["m_eff_low_kg"])
     m_eff_high = float(config["m_eff_high_kg"])
     t_eds = float(config["t_eds_s"])

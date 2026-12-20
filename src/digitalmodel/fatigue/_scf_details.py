@@ -3,6 +3,7 @@
 import math
 
 from pydantic import BaseModel
+from digitalmodel.common.inputs import require_inputs
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +52,7 @@ def scf_butt_weld_misalignment(
     -------
     float : SCF (≥ 1.0)
     """
+    require_inputs(t1=(t1, 'finite'), t2=(t2, 'finite'), e=(e, 'finite'))  # #5364
     t, thick = min(t1, t2), max(t1, t2)
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
@@ -77,6 +79,7 @@ def scf_cruciform_joint(
     -------
     float : SCF
     """
+    require_inputs(t=(t, 'finite'), a_weld=(a_weld, 'finite'), e=(e, 'finite'))  # #5364
     if t <= 0 or a_weld <= 0:
         raise ValueError("Thickness and weld throat must be positive")
     # Km from misalignment
@@ -105,6 +108,7 @@ def scf_fillet_weld_toe(
     -------
     float : SCF
     """
+    require_inputs(theta=(theta, 'finite'), r=(r, 'nonnegative'))  # #5364
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
     th_rad = math.radians(theta)
