@@ -90,7 +90,9 @@ _AREA_NOT_USED = (
 
 def _buckling_inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
     not_used = inputs_not_used(
-        "elastic_buckling.material", settings.get("material"), MATERIAL_NOT_USED
+        "elastic_buckling.material",
+        settings.get("material"),
+        {**MATERIAL_NOT_USED, "nu": "not used: the Euler-Bernoulli beam-column has no shear or plate term"},
     )
     if any(isinstance(item, dict) and "A" in item for item in settings.get("elements") or []):
         not_used.append({"input": "elastic_buckling.elements[*].A", "reason": _AREA_NOT_USED})

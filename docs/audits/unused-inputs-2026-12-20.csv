@@ -1,13 +1,13 @@
 workflow,version,input,change,effect,status
-catenary,1,zz_misspelled_key,added,accepted silently,open
-catenary,1,default.zz_misspelled_key,added,accepted silently,open
+catenary,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+catenary,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 catenary,1,q,changed,changed the result,used
 catenary,1,d,changed,changed the result,used
 catenary,1,default.Constants.g,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 catenary,1,default.config.overwrite.output,changed,changed the result,used
 catenary,1,default.config.cfg_sensitivities,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
-pipe-capacity,1,zz_misspelled_key,added,accepted silently,open
-pipe-capacity,1,default.zz_misspelled_key,added,accepted silently,open
+pipe-capacity,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipe-capacity,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pipe-capacity,1,General.zz_misspelled_key,added,accepted silently,open
 pipe-capacity,1,Outer_Pipe.zz_misspelled_key,added,accepted silently,open
 pipe-capacity,1,DesignFactors.zz_misspelled_key,added,accepted silently,open
@@ -51,10 +51,10 @@ pipe-capacity,1,Material.Steel.ThermalExpansionCoefficient,changed,changed the r
 pipe-capacity,1,Material.Steel.Grades.API 5L X65.SMYS,changed,changed the result,used
 pipe-capacity,1,Material.Steel.Grades.API 5L X65.SMUS,changed,changed the result,used
 pipe-capacity,1,Manufacturing.Weld_Factor.Seamless,changed,no effect,open
-fatigue-analysis,1,zz_misspelled_key,added,accepted silently,open
+fatigue-analysis,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fatigue-analysis,1,fatigue_data.zz_misspelled_key,added,accepted silently,open
 fatigue-analysis,1,inputs.zz_misspelled_key,added,accepted silently,open
-fatigue-analysis,1,default.zz_misspelled_key,added,accepted silently,open
+fatigue-analysis,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fatigue-analysis,1,fatigue_data.csv,changed,refused (UnboundLocalError),refused with a message
 fatigue-analysis,1,inputs.SN.0.s,changed,changed the result,used
 fatigue-analysis,1,inputs.SN.0.n_cycles,changed,changed the result,used
@@ -67,12 +67,12 @@ fatigue-analysis,1,inputs.SN.2.n_cycles,changed,changed the result,used
 fatigue-analysis,1,inputs.SN.2.thickness,changed,no effect,open
 fatigue-analysis,1,default.config.overwrite.output,changed,changed the result,used
 jumper-installation,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-riser-fatigue,1,zz_misspelled_key,added,accepted silently,open
-riser-fatigue,1,riser_fatigue.zz_misspelled_key,added,accepted silently,open
-riser-fatigue,1,default.zz_misspelled_key,added,accepted silently,open
+riser-fatigue,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+riser-fatigue,1,riser_fatigue.zz_misspelled_key,added,refused (ValueError),refused with a message
+riser-fatigue,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-fatigue,1,riser_fatigue.design_life_years,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.dff,changed,changed the result,used
-riser-fatigue,1,riser_fatigue.segments.0.outer_diameter_mm,changed,no effect,open
+riser-fatigue,1,riser_fatigue.segments.0.outer_diameter_mm,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 riser-fatigue,1,riser_fatigue.segments.0.wall_thickness_mm,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.0.wave.scf,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.0.wave.histogram_period_years,changed,refused (ValueError),refused with a message
@@ -87,7 +87,7 @@ riser-fatigue,1,riser_fatigue.segments.0.viv_cases.0.exposure_fraction,changed,c
 riser-fatigue,1,riser_fatigue.segments.0.viv_cases.1.stress_range_MPa,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.0.viv_cases.1.frequency_hz,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.0.viv_cases.1.exposure_hours_per_year,changed,changed the result,used
-riser-fatigue,1,riser_fatigue.segments.1.outer_diameter_mm,changed,no effect,open
+riser-fatigue,1,riser_fatigue.segments.1.outer_diameter_mm,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 riser-fatigue,1,riser_fatigue.segments.1.wall_thickness_mm,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.1.wave.scf,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.1.wave.histogram_period_years,changed,refused (ValueError),refused with a message
@@ -99,17 +99,17 @@ riser-fatigue,1,riser_fatigue.segments.1.viv_cases.0.stress_range_MPa,changed,ch
 riser-fatigue,1,riser_fatigue.segments.1.viv_cases.0.frequency_hz,changed,changed the result,used
 riser-fatigue,1,riser_fatigue.segments.1.viv_cases.0.exposure_fraction,changed,changed the result,used
 riser-fatigue,1,default.config.overwrite.output,changed,changed the result,used
-riser-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+riser-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-riser-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
-riser-fatigue-atlas-query,1,parametric_query.point.scf,changed,changed the result,used
-riser-fatigue-atlas-query,1,parametric_query.point.viv_stress_scale,changed,changed the result,used
-riser-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,changed the result,used
-riser-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
+riser-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+riser-fatigue-atlas-query,1,parametric_query.point.scf,changed,no effect,open
+riser-fatigue-atlas-query,1,parametric_query.point.viv_stress_scale,changed,no effect,open
+riser-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,no effect,open
+riser-fatigue-atlas-query,1,parametric_query.point.dff,changed,no effect,open
 riser-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-mooring-fatigue,1,zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue,1,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
-mooring-fatigue,1,default.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue,1,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,1,mooring_fatigue.dff,changed,changed the result,used
 mooring-fatigue,1,mooring_fatigue.lines.0.area_mm2,changed,changed the result,used
@@ -127,9 +127,9 @@ mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.1.n_cycles,changed,
 mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,changed,changed the result,used
 mooring-fatigue,1,mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 mooring-fatigue,1,default.config.overwrite.output,changed,changed the result,used
-mooring-fatigue,2,zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,2,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue,2,mooring_fatigue.zz_misspelled_key,added,accepted silently,open
-mooring-fatigue,2,default.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue,2,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue,2,mooring_fatigue.design_life_years,changed,changed the result,used
 mooring-fatigue,2,mooring_fatigue.dff,changed,changed the result,used
 mooring-fatigue,2,mooring_fatigue.lines.0.diameter_mm,changed,changed the result,used
@@ -148,9 +148,9 @@ mooring-fatigue,2,mooring_fatigue.lines.1.tension_range_bins.1.n_cycles,changed,
 mooring-fatigue,2,mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,changed,changed the result,used
 mooring-fatigue,2,mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 mooring-fatigue,2,default.config.overwrite.output,changed,changed the result,used
-mooring-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+mooring-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-mooring-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+mooring-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mooring-fatigue-atlas-query,1,parametric_query.point.area_mm2,changed,changed the result,used
 mooring-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
 mooring-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,changed the result,used
@@ -159,9 +159,9 @@ mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.0.n_cycl
 mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.tension_range_kN,changed,changed the result,used
 mooring-fatigue-atlas-query,1,parametric_query.point.tension_range_bins.1.n_cycles,changed,changed the result,used
 mooring-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-synthetic-rope-mooring-fatigue,1,zz_misspelled_key,added,accepted silently,open
+synthetic-rope-mooring-fatigue,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.zz_misspelled_key,added,accepted silently,open
-synthetic-rope-mooring-fatigue,1,default.zz_misspelled_key,added,accepted silently,open
+synthetic-rope-mooring-fatigue,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.design_life_years,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.dff,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.creep_safety_factor,changed,changed the result,used
@@ -191,9 +191,9 @@ synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.lines.1.tension_
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.lines.1.tension_range_bins.2.tension_range_kN,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,synthetic_rope_mooring_fatigue.lines.1.tension_range_bins.2.n_cycles,changed,changed the result,used
 synthetic-rope-mooring-fatigue,1,default.config.overwrite.output,changed,changed the result,used
-synthetic-rope-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+synthetic-rope-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 synthetic-rope-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-synthetic-rope-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+synthetic-rope-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 synthetic-rope-atlas-query,1,parametric_query.point.MBL_kN,changed,changed the result,used
 synthetic-rope-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
 synthetic-rope-atlas-query,1,parametric_query.point.design_life_years,changed,changed the result,used
@@ -202,9 +202,9 @@ synthetic-rope-atlas-query,1,parametric_query.point.tension_range_bins.0.n_cycle
 synthetic-rope-atlas-query,1,parametric_query.point.tension_range_bins.1.tension_range_kN,changed,changed the result,used
 synthetic-rope-atlas-query,1,parametric_query.point.tension_range_bins.1.n_cycles,changed,changed the result,used
 synthetic-rope-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-spectral-fatigue,1,zz_misspelled_key,added,accepted silently,open
+spectral-fatigue,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 spectral-fatigue,1,spectral_fatigue.zz_misspelled_key,added,accepted silently,open
-spectral-fatigue,1,default.zz_misspelled_key,added,accepted silently,open
+spectral-fatigue,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 spectral-fatigue,1,spectral_fatigue.design_life_years,changed,changed the result,used
 spectral-fatigue,1,spectral_fatigue.dff,changed,changed the result,used
 spectral-fatigue,1,spectral_fatigue.sn_curve.slope,changed,changed the result,used
@@ -219,17 +219,17 @@ spectral-fatigue,1,spectral_fatigue.locations.1.sea_states.0.occurrence_fraction
 spectral-fatigue,1,spectral_fatigue.locations.1.sea_states.0.frequency_Hz,changed,changed the result,used
 spectral-fatigue,1,spectral_fatigue.locations.1.sea_states.0.stress_psd_MPa2_Hz,changed,changed the result,used
 spectral-fatigue,1,default.config.overwrite.output,changed,changed the result,used
-spectral-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+spectral-fatigue-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 spectral-fatigue-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-spectral-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+spectral-fatigue-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 spectral-fatigue-atlas-query,1,parametric_query.point.Hs,changed,changed the result,used
 spectral-fatigue-atlas-query,1,parametric_query.point.Tp,changed,changed the result,used
 spectral-fatigue-atlas-query,1,parametric_query.point.design_life_years,changed,changed the result,used
 spectral-fatigue-atlas-query,1,parametric_query.point.dff,changed,changed the result,used
 spectral-fatigue-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-rao-spectral-fatigue,1,zz_misspelled_key,added,accepted silently,open
+rao-spectral-fatigue,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-spectral-fatigue,1,rao_spectral_fatigue.zz_misspelled_key,added,accepted silently,open
-rao-spectral-fatigue,1,default.zz_misspelled_key,added,accepted silently,open
+rao-spectral-fatigue,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-spectral-fatigue,1,rao_spectral_fatigue.design_life_years,changed,changed the result,used
 rao-spectral-fatigue,1,rao_spectral_fatigue.dff,changed,changed the result,used
 rao-spectral-fatigue,1,rao_spectral_fatigue.sn_curve.slope,changed,changed the result,used
@@ -251,9 +251,9 @@ rao-spectral-fatigue,1,rao_spectral_fatigue.locations.1.sea_states.0.wave_spectr
 rao-spectral-fatigue,1,rao_spectral_fatigue.locations.1.sea_states.0.wave_spectrum.Tp,changed,changed the result,used
 rao-spectral-fatigue,1,rao_spectral_fatigue.locations.1.sea_states.0.wave_spectrum.gamma,changed,changed the result,used
 rao-spectral-fatigue,1,default.config.overwrite.output,changed,changed the result,used
-vessel-seakeeping,1,zz_misspelled_key,added,accepted silently,open
+vessel-seakeeping,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 vessel-seakeeping,1,vessel_seakeeping.zz_misspelled_key,added,accepted silently,open
-vessel-seakeeping,1,default.zz_misspelled_key,added,accepted silently,open
+vessel-seakeeping,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 vessel-seakeeping,1,vessel_seakeeping.gamma,changed,changed the result,used
 vessel-seakeeping,1,vessel_seakeeping.required_operability_pct,changed,changed the result,used
 vessel-seakeeping,1,vessel_seakeeping.rao_frequency_rad_s,changed,changed the result,used
@@ -273,10 +273,10 @@ vessel-seakeeping,1,vessel_seakeeping.dofs.1.criterion,changed,changed the resul
 vessel-seakeeping,1,vessel_seakeeping.dofs.2.rao_amplitude,changed,changed the result,used
 vessel-seakeeping,1,vessel_seakeeping.dofs.2.criterion,changed,changed the result,used
 vessel-seakeeping,1,default.config.overwrite.output,changed,changed the result,used
-time-series,1,zz_misspelled_key,added,accepted silently,open
+time-series,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 time-series,1,analysis.zz_misspelled_key,added,accepted silently,open
 time-series,1,fft.zz_misspelled_key,added,accepted silently,open
-time-series,1,default.zz_misspelled_key,added,accepted silently,open
+time-series,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 time-series,1,analysis.basic.sample_fft,changed,changed the result,used
 time-series,1,analysis.basic.sample_window_averaged_fft,changed,changed the result,used
 time-series,1,analysis.basic.window_averaged_fft,changed,refused (KeyError),refused with a message
@@ -292,14 +292,14 @@ time-series,1,fft.window.moving_average.window_size,changed,no effect,open
 time-series,1,fft.peaks.flag,changed,no effect,open
 time-series,1,default.config.generate_plots,changed,changed the result,used
 time-series,1,default.config.overwrite.output,changed,changed the result,used
-viv-analysis,1,zz_misspelled_key,added,accepted silently,open
+viv-analysis,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 viv-analysis,1,calculation.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,inputs.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,pipeline.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,viv.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,environment.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,modes.zz_misspelled_key,added,accepted silently,open
-viv-analysis,1,default.zz_misspelled_key,added,accepted silently,open
+viv-analysis,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 viv-analysis,1,Analysis.zz_misspelled_key,added,accepted silently,open
 viv-analysis,1,inputs.seawater_density,changed,no effect,open
 viv-analysis,1,pipeline.length,changed,no effect,open
@@ -332,16 +332,16 @@ viv-analysis,1,modes.analysis.free_free,changed,changed the result,used
 viv-analysis,1,modes.eigen_values.clamped,changed,no effect,open
 viv-analysis,1,default.config.generate_plots,changed,changed the result,used
 viv-analysis,1,default.config.overwrite.output,changed,changed the result,used
-viv-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+viv-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 viv-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-viv-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+viv-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 viv-atlas-query,1,parametric_query.point.span_length_ft,changed,changed the result,used
 viv-atlas-query,1,parametric_query.point.current_speed_in_s,changed,changed the result,used
 viv-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 viv-parametric,1,,baseline,KeyError,not run: KeyError
-stress-strain,1,zz_misspelled_key,added,accepted silently,open
+stress-strain,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 stress-strain,1,stress_strain.zz_misspelled_key,added,accepted silently,open
-stress-strain,1,default.zz_misspelled_key,added,accepted silently,open
+stress-strain,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 stress-strain,1,stress_strain.material.elastic_modulus,changed,changed the result,used
 stress-strain,1,stress_strain.material.yield_strength,changed,changed the result,used
 stress-strain,1,stress_strain.material.poisson_ratio,changed,refused (ValueError),refused with a message
@@ -352,9 +352,9 @@ stress-strain,1,stress_strain.strain_grid.stop,changed,changed the result,used
 stress-strain,1,stress_strain.strain_grid.num,changed,changed the result,used
 stress-strain,1,default.config.overwrite.output,changed,changed the result,used
 compare-tool,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-api-rp-2rd-riser,1,zz_misspelled_key,added,accepted silently,open
-api-rp-2rd-riser,1,code_check.zz_misspelled_key,added,accepted silently,open
-api-rp-2rd-riser,1,default.zz_misspelled_key,added,accepted silently,open
+api-rp-2rd-riser,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api-rp-2rd-riser,1,code_check.zz_misspelled_key,added,refused (ValueError),refused with a message
+api-rp-2rd-riser,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api-rp-2rd-riser,1,code_check.inputs.outer_diameter,changed,changed the result,used
 api-rp-2rd-riser,1,code_check.inputs.wall_thickness,changed,changed the result,used
 api-rp-2rd-riser,1,code_check.inputs.smys,changed,changed the result,used
@@ -366,18 +366,18 @@ api-rp-2rd-riser,1,code_check.inputs.effective_tension_kN,changed,changed the re
 api-rp-2rd-riser,1,code_check.inputs.bending_moment_kNm,changed,changed the result,used
 api-rp-2rd-riser,1,code_check.inputs.pressure_diff_MPa,changed,changed the result,used
 api-rp-2rd-riser,1,default.config.overwrite.output,changed,changed the result,used
-code-check-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+code-check-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 code-check-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-code-check-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+code-check-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 code-check-atlas-query,1,parametric_query.point.outer_diameter,changed,changed the result,used
 code-check-atlas-query,1,parametric_query.point.wall_thickness,changed,changed the result,used
 code-check-atlas-query,1,parametric_query.point.smys,changed,changed the result,used
 code-check-atlas-query,1,parametric_query.point.effective_tension_kN,changed,changed the result,used
 code-check-atlas-query,1,parametric_query.point.bending_moment_kNm,changed,changed the result,used
 code-check-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-riser-screening,1,zz_misspelled_key,added,accepted silently,open
+riser-screening,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-screening,1,riser_screening.zz_misspelled_key,added,accepted silently,open
-riser-screening,1,default.zz_misspelled_key,added,accepted silently,open
+riser-screening,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-screening,1,riser_screening.geometry.outer_diameter,changed,changed the result,used
 riser-screening,1,riser_screening.geometry.wall_thickness,changed,changed the result,used
 riser-screening,1,riser_screening.geometry.corrosion_allowance,changed,refused (ValueError),refused with a message
@@ -402,9 +402,9 @@ riser-screening,1,riser_screening.load_cases.3.external_pressure,changed,changed
 riser-screening,1,riser_screening.load_cases.3.bending_moment,changed,changed the result,used
 riser-screening,1,riser_screening.load_cases.3.effective_tension,changed,changed the result,used
 riser-screening,1,default.config.overwrite.output,changed,changed the result,used
-riser-screening-f201,1,zz_misspelled_key,added,accepted silently,open
+riser-screening-f201,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-screening-f201,1,riser_screening.zz_misspelled_key,added,accepted silently,open
-riser-screening-f201,1,default.zz_misspelled_key,added,accepted silently,open
+riser-screening-f201,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-screening-f201,1,riser_screening.geometry.outer_diameter,changed,changed the result,used
 riser-screening-f201,1,riser_screening.geometry.wall_thickness,changed,changed the result,used
 riser-screening-f201,1,riser_screening.geometry.corrosion_allowance,changed,refused (ValueError),refused with a message
@@ -429,13 +429,13 @@ riser-screening-f201,1,riser_screening.load_cases.3.external_pressure,changed,ch
 riser-screening-f201,1,riser_screening.load_cases.3.bending_moment,changed,changed the result,used
 riser-screening-f201,1,riser_screening.load_cases.3.effective_tension,changed,changed the result,used
 riser-screening-f201,1,default.config.overwrite.output,changed,changed the result,used
-dnv-os-f201-riser,1,zz_misspelled_key,added,accepted silently,open
-dnv-os-f201-riser,1,code_check.zz_misspelled_key,added,accepted silently,open
-dnv-os-f201-riser,1,default.zz_misspelled_key,added,accepted silently,open
+dnv-os-f201-riser,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+dnv-os-f201-riser,1,code_check.zz_misspelled_key,added,refused (ValueError),refused with a message
+dnv-os-f201-riser,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 dnv-os-f201-riser,1,code_check.inputs.outer_diameter,changed,changed the result,used
 dnv-os-f201-riser,1,code_check.inputs.wall_thickness,changed,changed the result,used
 dnv-os-f201-riser,1,code_check.inputs.smys,changed,changed the result,used
-dnv-os-f201-riser,1,code_check.inputs.smts,changed,no effect,open
+dnv-os-f201-riser,1,code_check.inputs.smts,changed,no effect,"harmless: used in fk = min(SMYS, SMTS/1.15) x fab; SMYS governs in the example"
 dnv-os-f201-riser,1,code_check.inputs.fab_factor,changed,refused (ValidationError),refused with a message
 dnv-os-f201-riser,1,code_check.inputs.material_factor,changed,changed the result,used
 dnv-os-f201-riser,1,code_check.inputs.condition_factor,changed,refused (ValueError),refused with a message
@@ -445,23 +445,23 @@ dnv-os-f201-riser,1,code_check.inputs.bending_moment_kNm,changed,changed the res
 dnv-os-f201-riser,1,code_check.inputs.external_pressure_MPa,changed,no effect,reported: listed as not evaluated beside the result (#3280 C03)
 dnv-os-f201-riser,1,code_check.inputs.internal_pressure_MPa,changed,no effect,reported: listed as not evaluated beside the result (#3280 C03)
 dnv-os-f201-riser,1,default.config.overwrite.output,changed,changed the result,used
-api-2sk-mooring,1,zz_misspelled_key,added,accepted silently,open
-api-2sk-mooring,1,code_check.zz_misspelled_key,added,accepted silently,open
-api-2sk-mooring,1,default.zz_misspelled_key,added,accepted silently,open
+api-2sk-mooring,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api-2sk-mooring,1,code_check.zz_misspelled_key,added,refused (ValueError),refused with a message
+api-2sk-mooring,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api-2sk-mooring,1,code_check.inputs.mbl_kN,changed,changed the result,used
 api-2sk-mooring,1,code_check.inputs.max_tension_kN,changed,changed the result,used
 api-2sk-mooring,1,default.config.overwrite.output,changed,changed the result,used
-pipe-ovality,1,zz_misspelled_key,added,accepted silently,open
+pipe-ovality,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pipe-ovality,1,pipe_ovality.zz_misspelled_key,added,accepted silently,open
-pipe-ovality,1,default.zz_misspelled_key,added,accepted silently,open
+pipe-ovality,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pipe-ovality,1,pipe_ovality.nominal_OD,changed,changed the result,used
 pipe-ovality,1,pipe_ovality.max_OD,changed,changed the result,used
 pipe-ovality,1,pipe_ovality.min_OD,changed,refused (ValueError),refused with a message
 pipe-ovality,1,pipe_ovality.allowable,changed,changed the result,used
 pipe-ovality,1,default.config.overwrite.output,changed,changed the result,used
-wave-spectrum,1,zz_misspelled_key,added,accepted silently,open
+wave-spectrum,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 wave-spectrum,1,wave_spectrum.zz_misspelled_key,added,accepted silently,open
-wave-spectrum,1,default.zz_misspelled_key,added,accepted silently,open
+wave-spectrum,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 wave-spectrum,1,wave_spectrum.Hs,changed,changed the result,used
 wave-spectrum,1,wave_spectrum.Tp,changed,changed the result,used
 wave-spectrum,1,wave_spectrum.gamma,changed,changed the result,used
@@ -470,9 +470,9 @@ wave-spectrum,1,wave_spectrum.frequency_grid.stop,changed,changed the result,use
 wave-spectrum,1,wave_spectrum.frequency_grid.num,changed,changed the result,used
 wave-spectrum,1,default.config.overwrite.output,changed,changed the result,used
 response-spectrum,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-rao-tabulation,1,zz_misspelled_key,added,accepted silently,open
+rao-tabulation,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-tabulation,1,rao_tabulation.zz_misspelled_key,added,accepted silently,open
-rao-tabulation,1,default.zz_misspelled_key,added,accepted silently,open
+rao-tabulation,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-tabulation,1,rao_tabulation.rao_database.periods_s,changed,refused (ValueError),refused with a message
 rao-tabulation,1,rao_tabulation.rao_database.headings_deg,changed,refused (ValueError),refused with a message
 rao-tabulation,1,rao_tabulation.rao_database.amplitudes.0.0,changed,changed the result,used
@@ -498,15 +498,15 @@ rao-tabulation,1,rao_tabulation.query_points.1.heading_deg,changed,refused (Valu
 rao-tabulation,1,rao_tabulation.query_points.2.period_s,changed,refused (ValueError),refused with a message
 rao-tabulation,1,rao_tabulation.query_points.2.heading_deg,changed,changed the result,used
 rao-tabulation,1,default.config.overwrite.output,changed,changed the result,used
-rao-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+rao-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-rao-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+rao-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rao-atlas-query,1,parametric_query.point.period_s,changed,changed the result,used
 rao-atlas-query,1,parametric_query.point.heading_deg,changed,changed the result,used
 rao-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-von-mises,1,zz_misspelled_key,added,accepted silently,open
-von-mises,1,von_mises.zz_misspelled_key,added,accepted silently,open
-von-mises,1,default.zz_misspelled_key,added,accepted silently,open
+von-mises,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+von-mises,1,von_mises.zz_misspelled_key,added,refused (ValueError),refused with a message
+von-mises,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 von-mises,1,von_mises.nodes.0.id,changed,refused (ValueError),refused with a message
 von-mises,1,von_mises.nodes.0.x,changed,changed the result,used
 von-mises,1,von_mises.nodes.0.y,changed,changed the result,used
@@ -530,11 +530,11 @@ von-mises,1,von_mises.boundary_conditions.fixed_nodes,changed,changed the result
 von-mises,1,von_mises.loads.0.node,changed,refused (ValueError),refused with a message
 von-mises,1,von_mises.loads.0.magnitude,changed,changed the result,used
 von-mises,1,von_mises.material.nu,changed,refused (ValueError),refused with a message
-von-mises,1,von_mises.material.rho,changed,no effect,open
+von-mises,1,von_mises.material.rho,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 von-mises,1,default.config.overwrite.output,changed,changed the result,used
-elastic-buckling,1,zz_misspelled_key,added,accepted silently,open
-elastic-buckling,1,elastic_buckling.zz_misspelled_key,added,accepted silently,open
-elastic-buckling,1,default.zz_misspelled_key,added,accepted silently,open
+elastic-buckling,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+elastic-buckling,1,elastic_buckling.zz_misspelled_key,added,refused (ValueError),refused with a message
+elastic-buckling,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 elastic-buckling,1,elastic_buckling.nodes.0.id,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.nodes.0.x,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.nodes.0.y,changed,refused (ValueError),refused with a message
@@ -562,61 +562,61 @@ elastic-buckling,1,elastic_buckling.nodes.7.y,changed,refused (ValueError),refus
 elastic-buckling,1,elastic_buckling.nodes.8.id,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.nodes.8.x,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.nodes.8.y,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.0.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.0.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.0.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.0.node2,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.0.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.0.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.1.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.0.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.1.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.1.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.1.node2,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.elements.1.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.1.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.2.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.1.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.2.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.2.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.2.node2,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.elements.2.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.2.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.3.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.2.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.3.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.3.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.3.node2,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.elements.3.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.3.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.4.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.3.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.4.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.4.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.4.node2,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.4.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.4.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.5.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.4.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.5.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.5.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.5.node2,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.5.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.5.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.6.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.5.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.6.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.6.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.6.node2,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.6.I,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.elements.6.A,changed,no effect,open
-elastic-buckling,1,elastic_buckling.elements.7.id,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.6.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.elements.7.id,changed,no effect,"harmless: identifier, not an engineering input"
 elastic-buckling,1,elastic_buckling.elements.7.node1,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.7.node2,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.elements.7.I,changed,changed the result,used
-elastic-buckling,1,elastic_buckling.elements.7.A,changed,no effect,open
+elastic-buckling,1,elastic_buckling.elements.7.A,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 elastic-buckling,1,elastic_buckling.boundary_conditions.pinned_nodes,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.loads.0.node,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.loads.0.magnitude,changed,no effect,open
-elastic-buckling,1,elastic_buckling.material.nu,changed,no effect,open
-elastic-buckling,1,elastic_buckling.material.rho,changed,no effect,open
+elastic-buckling,1,elastic_buckling.loads.0.magnitude,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.material.nu,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+elastic-buckling,1,elastic_buckling.material.rho,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 elastic-buckling,1,elastic_buckling.axial_force,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.num_modes,changed,changed the result,used
 elastic-buckling,1,elastic_buckling.reference.length,changed,refused (ValueError),refused with a message
 elastic-buckling,1,elastic_buckling.reference.effective_length_factor,changed,refused (ValueError),refused with a message
-elastic-buckling,1,elastic_buckling.reference.euler_tolerance,changed,no effect,open
+elastic-buckling,1,elastic_buckling.reference.euler_tolerance,changed,no effect,harmless: used as the acceptance limit of the Euler comparison; the example error is far inside it
 elastic-buckling,1,default.config.overwrite.output,changed,changed the result,used
 stress-strain-parametric,1,,baseline,KeyError,not run: KeyError
-riser-stackup,1,zz_misspelled_key,added,accepted silently,open
+riser-stackup,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-stackup,1,riser_stackup.zz_misspelled_key,added,accepted silently,open
-riser-stackup,1,default.zz_misspelled_key,added,accepted silently,open
+riser-stackup,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-stackup,1,riser_stackup.submerged_weight_kn,changed,changed the result,used
 riser-stackup,1,riser_stackup.dynamic_factor,changed,changed the result,used
 riser-stackup,1,riser_stackup.od_mm,changed,changed the result,used
@@ -631,9 +631,9 @@ riser-stackup,1,riser_stackup.seawater_density_kn_m3,changed,changed the result,
 riser-stackup,1,riser_stackup.seawater_column_m,changed,changed the result,used
 riser-stackup,1,riser_stackup.depth_factors,changed,refused (ValueError),refused with a message
 riser-stackup,1,default.config.overwrite.output,changed,changed the result,used
-tsj-sizing,1,zz_misspelled_key,added,accepted silently,open
+tsj-sizing,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 tsj-sizing,1,tsj_sizing.zz_misspelled_key,added,accepted silently,open
-tsj-sizing,1,default.zz_misspelled_key,added,accepted silently,open
+tsj-sizing,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 tsj-sizing,1,tsj_sizing.effective_tension_N,changed,changed the result,used
 tsj-sizing,1,tsj_sizing.internal_pressure_Pa,changed,changed the result,used
 tsj-sizing,1,tsj_sizing.external_pressure_Pa,changed,changed the result,used
@@ -654,9 +654,9 @@ tsj-sizing,1,tsj_sizing.taper.3.wall_thickness_mm,changed,changed the result,use
 tsj-sizing,1,default.config.overwrite.output,changed,changed the result,used
 riser-stackup-drawing,1,,baseline,FileNotFoundError,not run: FileNotFoundError
 riser-stackup-parametric,1,,baseline,KeyError,not run: KeyError
-riser-viv-screening,1,zz_misspelled_key,added,accepted silently,open
+riser-viv-screening,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-viv-screening,1,viv_screening.zz_misspelled_key,added,accepted silently,open
-riser-viv-screening,1,default.zz_misspelled_key,added,accepted silently,open
+riser-viv-screening,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 riser-viv-screening,1,viv_screening.design_life_years,changed,changed the result,used
 riser-viv-screening,1,viv_screening.dff,changed,changed the result,used
 riser-viv-screening,1,viv_screening.n_modes,changed,changed the result,used
@@ -672,24 +672,24 @@ riser-viv-screening,1,viv_screening.environment.current.speed_m_s,changed,change
 riser-viv-screening,1,viv_screening.environment.exposure_fraction,changed,changed the result,used
 riser-viv-screening,1,viv_screening.unit_modal_stress_MPa,changed,changed the result,used
 riser-viv-screening,1,default.config.overwrite.output,changed,changed the result,used
-sn-curve,1,zz_misspelled_key,added,accepted silently,open
+sn-curve,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 sn-curve,1,sn_curve.zz_misspelled_key,added,accepted silently,open
-sn-curve,1,default.zz_misspelled_key,added,accepted silently,open
+sn-curve,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 sn-curve,1,sn_curve.stress_ranges.start,changed,changed the result,used
 sn-curve,1,sn_curve.stress_ranges.stop,changed,changed the result,used
 sn-curve,1,sn_curve.stress_ranges.num,changed,changed the result,used
 sn-curve,1,default.config.overwrite.output,changed,changed the result,used
-sn-curve-comparison,1,zz_misspelled_key,added,accepted silently,open
+sn-curve-comparison,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 sn-curve-comparison,1,sn_curve.zz_misspelled_key,added,accepted silently,open
-sn-curve-comparison,1,default.zz_misspelled_key,added,accepted silently,open
+sn-curve-comparison,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 sn-curve-comparison,1,sn_curve.stress_ranges.start,changed,changed the result,used
 sn-curve-comparison,1,sn_curve.stress_ranges.stop,changed,changed the result,used
 sn-curve-comparison,1,sn_curve.stress_ranges.num,changed,changed the result,used
 sn-curve-comparison,1,default.config.overwrite.output,changed,changed the result,used
 plate-buckling,1,,baseline,KeyError,not run: KeyError
-on-bottom-stability-f109,1,zz_misspelled_key,added,accepted silently,open
+on-bottom-stability-f109,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 on-bottom-stability-f109,1,on_bottom_stability.zz_misspelled_key,added,accepted silently,open
-on-bottom-stability-f109,1,default.zz_misspelled_key,added,accepted silently,open
+on-bottom-stability-f109,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 on-bottom-stability-f109,1,on_bottom_stability.pipe.od_steel_m,changed,changed the result,used
 on-bottom-stability-f109,1,on_bottom_stability.pipe.wt_steel_m,changed,changed the result,used
 on-bottom-stability-f109,1,on_bottom_stability.pipe.coating_thickness_m,changed,changed the result,used
@@ -705,9 +705,9 @@ on-bottom-stability-f109,1,on_bottom_stability.hydrodynamic.cl,changed,changed t
 on-bottom-stability-f109,1,on_bottom_stability.soil.friction_coefficient,changed,changed the result,used
 on-bottom-stability-f109,1,on_bottom_stability.safety_factor,changed,changed the result,used
 on-bottom-stability-f109,1,default.config.overwrite.output,changed,changed the result,used
-free-span-f105,1,zz_misspelled_key,added,accepted silently,open
-free-span-f105,1,free_span.zz_misspelled_key,added,accepted silently,open
-free-span-f105,1,default.zz_misspelled_key,added,accepted silently,open
+free-span-f105,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+free-span-f105,1,free_span.zz_misspelled_key,added,refused (ValueError),refused with a message
+free-span-f105,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 free-span-f105,1,free_span.pipe_span.od_m,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.wt_m,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.span_length_m,changed,changed the result,used
@@ -717,29 +717,29 @@ free-span-f105,1,free_span.pipe_span.content_density_kgm3,changed,changed the re
 free-span-f105,1,free_span.pipe_span.water_density_kgm3,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.current_velocity_ms,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.wave_velocity_ms,changed,changed the result,used
-free-span-f105,1,free_span.pipe_span.seabed_gap_m,changed,no effect,open
+free-span-f105,1,free_span.pipe_span.seabed_gap_m,changed,no effect,harmless: used; Ca = 1 for e/D >= 0.8 (DNV-RP-F105 (2006) Sec. 6.9.1) and the wave velocity needs a sea state
 free-span-f105,1,free_span.pipe_span.sag_m,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.structural_damping,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.hydrodynamic_damping,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.gamma_on_IL,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.gamma_on_CF,changed,changed the result,used
 free-span-f105,1,free_span.pipe_span.gamma_k,changed,changed the result,used
-free-span-f105,1,free_span.submerged_weight_N_m,changed,no effect,open
+free-span-f105,1,free_span.submerged_weight_N_m,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 free-span-f105,1,free_span.alpha,changed,refused (ValueError),refused with a message
-free-span-f105,1,free_span.KC,changed,no effect,open
+free-span-f105,1,free_span.KC,changed,no effect,"harmless: used in the wave-dominated regime; alpha = 1 > 0.8 here (current-dominated, F105 Sec. 4.4.4)"
 free-span-f105,1,default.config.overwrite.output,changed,changed the result,used
-free-span-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+free-span-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 free-span-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-free-span-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+free-span-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 free-span-atlas-query,1,parametric_query.point.span_length_m,changed,changed the result,used
 free-span-atlas-query,1,parametric_query.point.od_m,changed,changed the result,used
 free-span-atlas-query,1,parametric_query.point.wt_m,changed,changed the result,used
 free-span-atlas-query,1,parametric_query.point.current_velocity_ms,changed,changed the result,used
 free-span-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-fowt-mooring,1,zz_misspelled_key,added,accepted silently,open
+fowt-mooring,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fowt-mooring,1,fowt_mooring.zz_misspelled_key,added,accepted silently,open
 fowt-mooring,1,output.zz_misspelled_key,added,accepted silently,open
-fowt-mooring,1,default.zz_misspelled_key,added,accepted silently,open
+fowt-mooring,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fowt-mooring,1,fowt_mooring.watch_circle_radius,changed,changed the result,used
 fowt-mooring,1,fowt_mooring.cable.suspended_length,changed,changed the result,used
 fowt-mooring,1,fowt_mooring.cable.hang_off_elevation,changed,changed the result,used
@@ -747,18 +747,18 @@ fowt-mooring,1,fowt_mooring.cable.nominal_horizontal_span,changed,refused (Value
 fowt-mooring,1,fowt_mooring.cable.mbr_limit_m,changed,changed the result,used
 fowt-mooring,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 fowt-mooring,1,default.config.overwrite.output,changed,changed the result,used
-fowt-mooring-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+fowt-mooring-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fowt-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-fowt-mooring-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+fowt-mooring-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fowt-mooring-atlas-query,1,parametric_query.point.watch_circle_radius,changed,changed the result,used
 fowt-mooring-atlas-query,1,parametric_query.point.mbr_limit_m,changed,changed the result,used
 fowt-mooring-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-pipeline-lateral-buckling,1,zz_misspelled_key,added,accepted silently,open
-pipeline-lateral-buckling,1,calculation.zz_misspelled_key,added,accepted silently,open
-pipeline-lateral-buckling,1,inputs.zz_misspelled_key,added,accepted silently,open
-pipeline-lateral-buckling,1,pipeline.zz_misspelled_key,added,accepted silently,open
-pipeline-lateral-buckling,1,default.zz_misspelled_key,added,accepted silently,open
-pipeline-lateral-buckling,1,inputs.seawater_density,changed,no effect,open
+pipeline-lateral-buckling,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipeline-lateral-buckling,1,calculation.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-lateral-buckling,1,inputs.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-lateral-buckling,1,pipeline.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-lateral-buckling,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipeline-lateral-buckling,1,inputs.seawater_density,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-lateral-buckling,1,pipeline.length,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.water_depth.length_factor,changed,refused (ValueError),refused with a message
 pipeline-lateral-buckling,1,pipeline.water_depth.depth,changed,changed the result,used
@@ -767,13 +767,13 @@ pipeline-lateral-buckling,1,pipeline.soil.lateral_breakout_friction_coeff,change
 pipeline-lateral-buckling,1,pipeline.tension.start,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.tension.end,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.tension.lay_tension,changed,changed the result,used
-pipeline-lateral-buckling,1,pipeline.route.curve_radius,changed,no effect,open
+pipeline-lateral-buckling,1,pipeline.route.curve_radius,changed,no effect,"harmless: used; the route term enters min(pipe term, route term) and the pipe term governs in the example"
 pipeline-lateral-buckling,1,pipeline.crossection.0.Nominal_OD,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.Design_WT,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.Corrosion_Allowance,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.average_internal_metal_loss_percentage,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.external_fluid.density,changed,refused (TypeError),refused with a message
-pipeline-lateral-buckling,1,pipeline.crossection.0.external_fluid.pressure.reference_depth,changed,no effect,open
+pipeline-lateral-buckling,1,pipeline.crossection.0.external_fluid.pressure.reference_depth,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-lateral-buckling,1,pipeline.crossection.0.internal_fluid.density,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.internal_fluid.pressure.pressure,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.internal_fluid.pressure.top_side_elevation,changed,changed the result,used
@@ -781,7 +781,7 @@ pipeline-lateral-buckling,1,pipeline.crossection.0.internal_fluid.pressure.refer
 pipeline-lateral-buckling,1,pipeline.crossection.0.temperature.length_factor,changed,refused (ValueError),refused with a message
 pipeline-lateral-buckling,1,pipeline.crossection.0.temperature.temperature,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.Material.ThermalExpansionCoefficient,changed,changed the result,used
-pipeline-lateral-buckling,1,pipeline.crossection.0.WeldFactor.Seamless,changed,no effect,open
+pipeline-lateral-buckling,1,pipeline.crossection.0.WeldFactor.Seamless,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.0.thickness,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.0.density,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.1.thickness,changed,changed the result,used
@@ -789,35 +789,35 @@ pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.1.density,changed,ch
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.2.thickness,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.2.density,changed,changed the result,used
 pipeline-lateral-buckling,1,pipeline.crossection.0.coatings.2.concrete_water_absorption_rate_percent,changed,changed the result,used
-pipeline-lateral-buckling,1,pipeline.crossection.0.Manufacturing.Coupling Mass Ratio,changed,no effect,open
+pipeline-lateral-buckling,1,pipeline.crossection.0.Manufacturing.Coupling Mass Ratio,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-lateral-buckling,1,default.config.generate_plots,changed,changed the result,used
 pipeline-lateral-buckling,1,default.config.overwrite.output,changed,changed the result,used
-pipeline-upheaval-buckling,1,zz_misspelled_key,added,accepted silently,open
-pipeline-upheaval-buckling,1,calculation.zz_misspelled_key,added,accepted silently,open
-pipeline-upheaval-buckling,1,inputs.zz_misspelled_key,added,accepted silently,open
-pipeline-upheaval-buckling,1,pipeline.zz_misspelled_key,added,accepted silently,open
-pipeline-upheaval-buckling,1,default.zz_misspelled_key,added,accepted silently,open
-pipeline-upheaval-buckling,1,inputs.seawater_density,changed,no effect,open
+pipeline-upheaval-buckling,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipeline-upheaval-buckling,1,calculation.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-upheaval-buckling,1,inputs.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-upheaval-buckling,1,pipeline.zz_misspelled_key,added,refused (ValueError),refused with a message
+pipeline-upheaval-buckling,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipeline-upheaval-buckling,1,inputs.seawater_density,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,pipeline.length,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.required_download.value,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.water_depth.length_factor,changed,refused (ValueError),refused with a message
 pipeline-upheaval-buckling,1,pipeline.water_depth.depth,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.soil.friction_coefficient,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.soil.displacement_at_full_friction_mobilization,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.soil.displacement_at_full_friction_mobilization,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,pipeline.soil.trench.burial_depth_to_pipe_center_line,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.soil.trench.trench_depth_below_seabed,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.soil.trench.trench_angle,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.soil.trench.trench_angle,changed,no effect,harmless: used; it selects between the two burial branches and the example lies inside one branch
 pipeline-upheaval-buckling,1,pipeline.soil.trench.friction_angle_of_burial_material,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.soil.trench.density_of_burial_material,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.tension.start,changed,no effect,open
-pipeline-upheaval-buckling,1,pipeline.tension.end,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.tension.start,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+pipeline-upheaval-buckling,1,pipeline.tension.end,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,pipeline.tension.lay_tension,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.Nominal_OD,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.Design_WT,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.Corrosion_Allowance,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.average_internal_metal_loss_percentage,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.external_fluid.density,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.crossection.0.external_fluid.pressure.reference_depth,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.crossection.0.external_fluid.pressure.reference_depth,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,pipeline.crossection.0.internal_fluid.density,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.internal_fluid.pressure.pressure,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.internal_fluid.pressure.top_side_elevation,changed,changed the result,used
@@ -825,7 +825,7 @@ pipeline-upheaval-buckling,1,pipeline.crossection.0.internal_fluid.pressure.refe
 pipeline-upheaval-buckling,1,pipeline.crossection.0.temperature.length_factor,changed,refused (ValueError),refused with a message
 pipeline-upheaval-buckling,1,pipeline.crossection.0.temperature.temperature,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.Material.ThermalExpansionCoefficient,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.crossection.0.WeldFactor.Seamless,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.crossection.0.WeldFactor.Seamless,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.0.thickness,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.0.density,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.1.thickness,changed,changed the result,used
@@ -833,69 +833,69 @@ pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.1.density,changed,c
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.2.thickness,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.2.density,changed,changed the result,used
 pipeline-upheaval-buckling,1,pipeline.crossection.0.coatings.2.concrete_water_absorption_rate_percent,changed,changed the result,used
-pipeline-upheaval-buckling,1,pipeline.crossection.0.Manufacturing.Coupling Mass Ratio,changed,no effect,open
+pipeline-upheaval-buckling,1,pipeline.crossection.0.Manufacturing.Coupling Mass Ratio,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 pipeline-upheaval-buckling,1,default.config.generate_plots,changed,refused (KeyError),refused with a message
 pipeline-upheaval-buckling,1,default.config.overwrite.output,changed,changed the result,used
-span-rectification,1,zz_misspelled_key,added,accepted silently,open
-span-rectification,1,span_rectification.zz_misspelled_key,added,changed the result,used
-span-rectification,1,default.zz_misspelled_key,added,accepted silently,open
+span-rectification,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+span-rectification,1,span_rectification.zz_misspelled_key,added,accepted silently,open
+span-rectification,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 span-rectification,1,span_rectification.pipe_span.od_m,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.wt_m,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.span_length_m,changed,changed the result,used
+span-rectification,1,span_rectification.pipe_span.span_length_m,changed,no effect,open
 span-rectification,1,span_rectification.pipe_span.e_modulus_pa,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.steel_density_kgm3,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.content_density_kgm3,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.water_density_kgm3,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.current_velocity_ms,changed,changed the result,used
 span-rectification,1,span_rectification.pipe_span.wave_velocity_ms,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.seabed_gap_m,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.sag_m,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.structural_damping,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.hydrodynamic_damping,changed,changed the result,used
+span-rectification,1,span_rectification.pipe_span.seabed_gap_m,changed,no effect,open
+span-rectification,1,span_rectification.pipe_span.sag_m,changed,no effect,open
+span-rectification,1,span_rectification.pipe_span.structural_damping,changed,no effect,open
+span-rectification,1,span_rectification.pipe_span.hydrodynamic_damping,changed,no effect,open
 span-rectification,1,span_rectification.pipe_span.gamma_on_IL,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.gamma_on_CF,changed,changed the result,used
-span-rectification,1,span_rectification.pipe_span.gamma_k,changed,changed the result,used
-span-rectification,1,span_rectification.submerged_weight_N_m,changed,changed the result,used
+span-rectification,1,span_rectification.pipe_span.gamma_on_CF,changed,no effect,open
+span-rectification,1,span_rectification.pipe_span.gamma_k,changed,no effect,open
+span-rectification,1,span_rectification.submerged_weight_N_m,changed,no effect,open
 span-rectification,1,span_rectification.actual_span_length_m,changed,changed the result,used
 span-rectification,1,default.config.overwrite.output,changed,changed the result,used
-span-rectification-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+span-rectification-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 span-rectification-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-span-rectification-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+span-rectification-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 span-rectification-atlas-query,1,parametric_query.point.actual_span_length_m,changed,changed the result,used
 span-rectification-atlas-query,1,parametric_query.point.current_velocity_ms,changed,changed the result,used
 span-rectification-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
 orcawave-input-prep,1,,baseline,FileNotFoundError,not run: FileNotFoundError
 aqwa-diffraction-deck-prep,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-diffraction-library-query,1,zz_misspelled_key,added,accepted silently,open
+diffraction-library-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 diffraction-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-diffraction-library-query,1,default.zz_misspelled_key,added,accepted silently,open
+diffraction-library-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 diffraction-library-query,1,parametric_query.point.frequency_rad_s,changed,changed the result,used
 diffraction-library-query,1,parametric_query.point.heading_deg,changed,changed the result,used
 diffraction-library-query,1,default.config.overwrite.output,changed,changed the result,used
-orcaflex-library-query,1,zz_misspelled_key,added,accepted silently,open
+orcaflex-library-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 orcaflex-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-orcaflex-library-query,1,default.zz_misspelled_key,added,accepted silently,open
+orcaflex-library-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 orcaflex-library-query,1,parametric_query.point.heading_deg,changed,changed the result,used
 orcaflex-library-query,1,default.config.overwrite.output,changed,changed the result,used
-drilling-riser-envelope-library-query,1,zz_misspelled_key,added,accepted silently,open
+drilling-riser-envelope-library-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 drilling-riser-envelope-library-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-drilling-riser-envelope-library-query,1,default.zz_misspelled_key,added,accepted silently,open
+drilling-riser-envelope-library-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 drilling-riser-envelope-library-query,1,parametric_query.point.offset_pct,changed,changed the result,used
 drilling-riser-envelope-library-query,1,parametric_query.point.current_speed_mps,changed,changed the result,used
 drilling-riser-envelope-library-query,1,parametric_query.point.hs_m,changed,changed the result,used
 drilling-riser-envelope-library-query,1,parametric_query.point.tp_s,changed,changed the result,used
 drilling-riser-envelope-library-query,1,default.config.overwrite.output,changed,changed the result,used
-drilling-riser-operability-query,1,zz_misspelled_key,added,accepted silently,open
+drilling-riser-operability-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 drilling-riser-operability-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-drilling-riser-operability-query,1,default.zz_misspelled_key,added,accepted silently,open
+drilling-riser-operability-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 drilling-riser-operability-query,1,parametric_query.point.offset_pct,changed,changed the result,used
 drilling-riser-operability-query,1,parametric_query.point.current_speed_mps,changed,changed the result,used
 drilling-riser-operability-query,1,default.config.overwrite.output,changed,changed the result,used
-dynacard-diagnostics,1,zz_misspelled_key,added,accepted silently,open
+dynacard-diagnostics,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 dynacard-diagnostics,1,synthetic_card.zz_misspelled_key,added,accepted silently,open
 dynacard-diagnostics,1,well.zz_misspelled_key,added,accepted silently,open
 dynacard-diagnostics,1,report.zz_misspelled_key,added,accepted silently,open
-dynacard-diagnostics,1,default.zz_misspelled_key,added,accepted silently,open
+dynacard-diagnostics,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 dynacard-diagnostics,1,synthetic_card.seed,changed,changed the result,used
 dynacard-diagnostics,1,well.rod.diameter,changed,changed the result,used
 dynacard-diagnostics,1,well.rod.length,changed,changed the result,used
@@ -907,16 +907,16 @@ dynacard-diagnostics,1,well.spm,changed,changed the result,used
 dynacard-diagnostics,1,report.html,changed,changed the result,used
 dynacard-diagnostics,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 dynacard-diagnostics,1,default.config.overwrite.output,changed,changed the result,used
-artificial-lift-field-health,1,zz_misspelled_key,added,accepted silently,open
-artificial-lift-field-health,1,artificial_lift_field_health.zz_misspelled_key,added,accepted silently,open
-artificial-lift-field-health,1,default.zz_misspelled_key,added,accepted silently,open
-artificial-lift-field-health,1,artificial_lift_field_health.worst_wells_limit,changed,no effect,open
-artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.rod.diameter,changed,no effect,open
-artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.rod.length,changed,no effect,open
+artificial-lift-field-health,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+artificial-lift-field-health,1,artificial_lift_field_health.zz_misspelled_key,added,refused (ValueError),refused with a message
+artificial-lift-field-health,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+artificial-lift-field-health,1,artificial_lift_field_health.worst_wells_limit,changed,no effect,harmless: used; the list is capped by the 3 wells of the example
+artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.rod.diameter,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.rod.length,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.pump.diameter,changed,changed the result,used
-artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.pump.depth,changed,no effect,open
-artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.surface_unit.stroke_length,changed,no effect,open
-artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.surface_unit.gear_box_rating,changed,no effect,open
+artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.pump.depth,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.surface_unit.stroke_length,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.surface_unit.gear_box_rating,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 artificial-lift-field-health,1,artificial_lift_field_health.well_defaults.spm,changed,changed the result,used
 artificial-lift-field-health,1,artificial_lift_field_health.wells.0.synthetic_card.seed,changed,changed the result,used
 artificial-lift-field-health,1,artificial_lift_field_health.wells.1.synthetic_card.seed,changed,changed the result,used
@@ -924,12 +924,12 @@ artificial-lift-field-health,1,artificial_lift_field_health.wells.2.synthetic_ca
 artificial-lift-field-health,1,default.config.overwrite.output,changed,changed the result,used
 orcaflex-6dbuoy-dnvrph103,1,,baseline,KeyError,not run: KeyError
 fpso-spread-mooring,1,,baseline,CitationResolutionError,not run: CitationResolutionError
-fpso-mooring-full,1,zz_misspelled_key,added,accepted silently,open
+fpso-mooring-full,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fpso-mooring-full,1,vessel.zz_misspelled_key,added,changed the result,used
 fpso-mooring-full,1,environment.zz_misspelled_key,added,changed the result,used
 fpso-mooring-full,1,mooring.zz_misspelled_key,added,changed the result,used
 fpso-mooring-full,1,output.zz_misspelled_key,added,accepted silently,open
-fpso-mooring-full,1,default.zz_misspelled_key,added,accepted silently,open
+fpso-mooring-full,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fpso-mooring-full,1,vessel.loa,changed,changed the result,used
 fpso-mooring-full,1,vessel.beam,changed,changed the result,used
 fpso-mooring-full,1,vessel.draft,changed,changed the result,used
@@ -950,9 +950,9 @@ fpso-mooring-full,1,mooring.line_length,changed,changed the result,used
 fpso-mooring-full,1,mooring.pretension,changed,changed the result,used
 fpso-mooring-full,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 fpso-mooring-full,1,default.config.overwrite.output,changed,changed the result,used
-fpso-mooring-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+fpso-mooring-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fpso-mooring-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-fpso-mooring-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+fpso-mooring-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 fpso-mooring-atlas-query,1,parametric_query.point.Hs,changed,changed the result,used
 fpso-mooring-atlas-query,1,parametric_query.point.Tp,changed,changed the result,used
 fpso-mooring-atlas-query,1,parametric_query.point.water_depth_m,changed,changed the result,used
@@ -960,9 +960,9 @@ fpso-mooring-atlas-query,1,default.config.overwrite.output,changed,changed the r
 wall-thickness-quickcheck,1,,baseline,SystemExit,not run: SystemExit
 api579-pipe-ffs-b314,1,,baseline,baseline not reproducible,not run: baseline not reproducible
 api579-pipe-ffs-b318,1,,baseline,baseline not reproducible,not run: baseline not reproducible
-inspection-planning,1,zz_misspelled_key,added,accepted silently,open
-inspection-planning,1,default.zz_misspelled_key,added,accepted silently,open
-inspection-planning,1,inspection_planning.zz_misspelled_key,added,changed the result,used
+inspection-planning,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+inspection-planning,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+inspection-planning,1,inspection_planning.zz_misspelled_key,added,accepted silently,open
 inspection-planning,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 inspection-planning,1,default.config.overwrite.output,changed,changed the result,used
 inspection-planning,1,inspection_planning.thickness.current_mm,changed,refused (ValueError),refused with a message
@@ -971,15 +971,15 @@ inspection-planning,1,inspection_planning.corrosion.previous_mm,changed,changed 
 inspection-planning,1,inspection_planning.corrosion.years_between,changed,changed the result,used
 inspection-planning,1,inspection_planning.design.code_max_interval_years,changed,changed the result,used
 inspection-planning,1,inspection_planning.design.required_remaining_life_years,changed,changed the result,used
-inspection-planning-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+inspection-planning-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 inspection-planning-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-inspection-planning-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+inspection-planning-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 inspection-planning-atlas-query,1,parametric_query.point.corrosion_rate_mm_yr,changed,changed the result,used
 inspection-planning-atlas-query,1,parametric_query.point.current_wall_thickness_mm,changed,changed the result,used
 inspection-planning-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-jacket-member-joint-checks,1,zz_misspelled_key,added,accepted silently,open
-jacket-member-joint-checks,1,default.zz_misspelled_key,added,accepted silently,open
-jacket-member-joint-checks,1,jacket_checks.zz_misspelled_key,added,accepted silently,open
+jacket-member-joint-checks,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+jacket-member-joint-checks,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+jacket-member-joint-checks,1,jacket_checks.zz_misspelled_key,added,refused (ValueError),refused with a message
 jacket-member-joint-checks,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 jacket-member-joint-checks,1,default.config.overwrite.output,changed,changed the result,used
 jacket-member-joint-checks,1,jacket_checks.members.0.section.outer_diameter,changed,changed the result,used
@@ -1006,8 +1006,8 @@ jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.chord_od,changed,ch
 jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.chord_wt,changed,refused (ValueError),refused with a message
 jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.brace_angles,changed,refused (ValueError),refused with a message
 jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.brace_ods,changed,changed the result,used
-jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.brace_wts,changed,no effect,open
-jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.gap,changed,no effect,open
+jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.brace_wts,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+jacket-member-joint-checks,1,jacket_checks.joints.0.geometry.gap,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 jacket-member-joint-checks,1,jacket_checks.joints.0.loads.axial_load,changed,changed the result,used
 jacket-member-joint-checks,1,jacket_checks.joints.0.loads.ipb_moment,changed,changed the result,used
 jacket-member-joint-checks,1,jacket_checks.joints.0.loads.opb_moment,changed,changed the result,used
@@ -1017,9 +1017,9 @@ jacket-member-joint-checks,1,jacket_checks.joints.0.chord_loads.opb_moment,chang
 jacket-member-joint-checks,1,jacket_checks.joints.0.chord_fy,changed,changed the result,used
 jacket-member-joint-checks,1,jacket_checks.joints.0.brace_index,changed,refused (IndexError),refused with a message
 ocimf-tanker-loads,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-naval-arch-yaw-moment,1,zz_misspelled_key,added,accepted silently,open
-naval-arch-yaw-moment,1,default.zz_misspelled_key,added,accepted silently,open
-naval-arch-yaw-moment,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+naval-arch-yaw-moment,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+naval-arch-yaw-moment,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+naval-arch-yaw-moment,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 naval-arch-yaw-moment,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 naval-arch-yaw-moment,1,default.config.overwrite.output,changed,changed the result,used
 naval-arch-yaw-moment,1,naval_arch.yaw_moment.rudder.area_m2,changed,changed the result,used
@@ -1030,9 +1030,9 @@ naval-arch-yaw-moment,1,naval_arch.yaw_moment.environment.rho_kg_m3,changed,chan
 naval-arch-yaw-moment,1,naval_arch.yaw_moment.sweep.speeds.values,changed,changed the result,used
 naval-arch-yaw-moment,1,naval_arch.yaw_moment.sweep.rudder_angles_deg,changed,changed the result,used
 naval-arch-yaw-moment,1,naval_arch.yaw_moment.outputs.charts.enabled,changed,no effect,open
-rudder-stock-torque,1,zz_misspelled_key,added,accepted silently,open
-rudder-stock-torque,1,default.zz_misspelled_key,added,accepted silently,open
-rudder-stock-torque,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+rudder-stock-torque,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+rudder-stock-torque,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+rudder-stock-torque,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 rudder-stock-torque,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 rudder-stock-torque,1,default.config.overwrite.output,changed,changed the result,used
 rudder-stock-torque,1,naval_arch.rudder_stock_torque.vessel.length_between_perpendiculars_m,changed,no effect,open
@@ -1047,9 +1047,9 @@ rudder-stock-torque,1,naval_arch.rudder_stock_torque.environment.rho_kg_m3,chang
 rudder-stock-torque,1,naval_arch.rudder_stock_torque.sweep.speeds.values,changed,changed the result,used
 rudder-stock-torque,1,naval_arch.rudder_stock_torque.sweep.rudder_angles_deg,changed,changed the result,used
 rudder-stock-torque,1,naval_arch.rudder_stock_torque.outputs.charts.enabled,changed,no effect,open
-naval-arch-maneuvering-envelope,1,zz_misspelled_key,added,accepted silently,open
-naval-arch-maneuvering-envelope,1,default.zz_misspelled_key,added,accepted silently,open
-naval-arch-maneuvering-envelope,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+naval-arch-maneuvering-envelope,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+naval-arch-maneuvering-envelope,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+naval-arch-maneuvering-envelope,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 naval-arch-maneuvering-envelope,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 naval-arch-maneuvering-envelope,1,default.config.overwrite.output,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.ship.lbp_m,changed,changed the result,used
@@ -1057,7 +1057,7 @@ naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.ship.beam_m,ch
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.ship.K_prime,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.area_m2,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.span_m,changed,changed the result,used
-naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.aspect_ratio,changed,no effect,open
+naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.aspect_ratio,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.x_from_cg_m,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.rudder.behind_hull,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.propulsion.diameter_m,changed,changed the result,used
@@ -1075,13 +1075,13 @@ naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.imo.advance_m,
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.draft_m,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.Cb,changed,refused (ValueError),refused with a message
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.rudder_effective_area_m2,changed,changed the result,used
-naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.lateral_underwater_area_m2,changed,no effect,open
+naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.lateral_underwater_area_m2,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.windage_area_m2,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.inflow_factor_engine_off,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.loading_conditions.0.inflow_factor_engine_on,changed,changed the result,used
 naval-arch-maneuvering-envelope,1,naval_arch.maneuvering_envelope.sweep.current_speeds.values,changed,changed the result,used
-pile-axial-capacity,1,zz_misspelled_key,added,accepted silently,open
-pile-axial-capacity,1,default.zz_misspelled_key,added,accepted silently,open
+pile-axial-capacity,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pile-axial-capacity,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pile-axial-capacity,1,geotechnical.zz_misspelled_key,added,accepted silently,open
 pile-axial-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 pile-axial-capacity,1,default.config.overwrite.output,changed,changed the result,used
@@ -1093,16 +1093,16 @@ pile-axial-capacity,1,geotechnical.pile_axial_capacity.soil.Su_kpa,changed,chang
 pile-axial-capacity,1,geotechnical.pile_axial_capacity.soil.sigma_v_kpa,changed,changed the result,used
 pile-axial-capacity,1,geotechnical.pile_axial_capacity.design.factor_of_safety,changed,changed the result,used
 pile-axial-capacity,1,geotechnical.pile_axial_capacity.design.applied_load_kn,changed,changed the result,used
-drag-anchor-holding,1,zz_misspelled_key,added,accepted silently,open
-drag-anchor-holding,1,default.zz_misspelled_key,added,accepted silently,open
+drag-anchor-holding,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+drag-anchor-holding,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 drag-anchor-holding,1,geotechnical.zz_misspelled_key,added,accepted silently,open
 drag-anchor-holding,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 drag-anchor-holding,1,default.config.overwrite.output,changed,changed the result,used
 drag-anchor-holding,1,geotechnical.drag_anchor.anchor.weight_kn,changed,changed the result,used
 drag-anchor-holding,1,geotechnical.drag_anchor.design.factor_of_safety,changed,changed the result,used
 drag-anchor-holding,1,geotechnical.drag_anchor.design.required_holding_kn,changed,changed the result,used
-nodal-analysis-ipr-vlp,1,zz_misspelled_key,added,accepted silently,open
-nodal-analysis-ipr-vlp,1,default.zz_misspelled_key,added,accepted silently,open
+nodal-analysis-ipr-vlp,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+nodal-analysis-ipr-vlp,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 nodal-analysis-ipr-vlp,1,production.zz_misspelled_key,added,accepted silently,open
 nodal-analysis-ipr-vlp,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 nodal-analysis-ipr-vlp,1,default.config.overwrite.output,changed,changed the result,used
@@ -1118,9 +1118,9 @@ nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.whp_psi,changed,chang
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.watercut,changed,changed the result,used
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.gor_scf_per_bbl,changed,changed the result,used
 nodal-analysis-ipr-vlp,1,production.nodal_analysis.surface.test_quality_score,changed,no effect,open
-anchor-capacity,1,zz_misspelled_key,added,accepted silently,open
-anchor-capacity,1,default.zz_misspelled_key,added,accepted silently,open
-anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,changed the result,used
+anchor-capacity,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+anchor-capacity,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+anchor-capacity,1,anchor_capacity.zz_misspelled_key,added,accepted silently,open
 anchor-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 anchor-capacity,1,default.config.overwrite.output,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.drag_anchor.weight_kn,changed,changed the result,used
@@ -1134,31 +1134,31 @@ anchor-capacity,1,anchor_capacity.suction_anchor.soil.alpha,changed,changed the 
 anchor-capacity,1,anchor_capacity.suction_anchor.soil.Nc,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.suction_anchor.design.factor_of_safety,changed,changed the result,used
 anchor-capacity,1,anchor_capacity.suction_anchor.design.required_capacity_kn,changed,changed the result,used
-anchor-capacity-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+anchor-capacity-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 anchor-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-anchor-capacity-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+anchor-capacity-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 anchor-capacity-atlas-query,1,parametric_query.point.diameter_m,changed,changed the result,used
 anchor-capacity-atlas-query,1,parametric_query.point.length_m,changed,changed the result,used
 anchor-capacity-atlas-query,1,parametric_query.point.su_kpa,changed,changed the result,used
 anchor-capacity-atlas-query,1,parametric_query.point.demand_kN,changed,changed the result,used
 anchor-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,changed the result,used
 anchor-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-pile-capacity,1,zz_misspelled_key,added,accepted silently,open
-pile-capacity,1,default.zz_misspelled_key,added,accepted silently,open
-pile-capacity,1,pile_capacity.zz_misspelled_key,added,changed the result,used
+pile-capacity,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pile-capacity,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pile-capacity,1,pile_capacity.zz_misspelled_key,added,accepted silently,open
 pile-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 pile-capacity,1,default.config.overwrite.output,changed,changed the result,used
 pile-capacity,1,pile_capacity.pile.diameter_m,changed,changed the result,used
-pile-capacity,1,pile_capacity.pile.wall_thickness_m,changed,changed the result,used
+pile-capacity,1,pile_capacity.pile.wall_thickness_m,changed,no effect,open
 pile-capacity,1,pile_capacity.pile.embedded_length_m,changed,changed the result,used
 pile-capacity,1,pile_capacity.pile.Nc,changed,changed the result,used
 pile-capacity,1,pile_capacity.soil.Su_kpa,changed,changed the result,used
 pile-capacity,1,pile_capacity.soil.sigma_v_kpa,changed,changed the result,used
 pile-capacity,1,pile_capacity.design.factor_of_safety,changed,changed the result,used
 pile-capacity,1,pile_capacity.design.applied_load_kn,changed,changed the result,used
-pile-capacity-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+pile-capacity-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pile-capacity-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-pile-capacity-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+pile-capacity-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pile-capacity-atlas-query,1,parametric_query.point.diameter_m,changed,changed the result,used
 pile-capacity-atlas-query,1,parametric_query.point.embedded_length_m,changed,changed the result,used
 pile-capacity-atlas-query,1,parametric_query.point.Su_kpa,changed,changed the result,used
@@ -1166,16 +1166,16 @@ pile-capacity-atlas-query,1,parametric_query.point.sigma_v_kpa,changed,changed t
 pile-capacity-atlas-query,1,parametric_query.point.demand_kN,changed,changed the result,used
 pile-capacity-atlas-query,1,parametric_query.point.factor_of_safety,changed,changed the result,used
 pile-capacity-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-scour-assessment,1,zz_misspelled_key,added,accepted silently,open
-scour-assessment,1,default.zz_misspelled_key,added,accepted silently,open
-scour-assessment,1,scour.zz_misspelled_key,added,changed the result,used
+scour-assessment,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+scour-assessment,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+scour-assessment,1,scour.zz_misspelled_key,added,accepted silently,open
 scour-assessment,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 scour-assessment,1,default.config.overwrite.output,changed,changed the result,used
 scour-assessment,1,scour.pipeline.pipe_od_m,changed,changed the result,used
 scour-assessment,1,scour.pipeline.current_velocity_ms,changed,changed the result,used
 scour-assessment,1,scour.pipeline.wave_orbital_velocity_ms,changed,changed the result,used
 scour-assessment,1,scour.pipeline.sediment_d50_mm,changed,changed the result,used
-scour-assessment,1,scour.pipeline.burial_ratio,changed,changed the result,used
+scour-assessment,1,scour.pipeline.burial_ratio,changed,no effect,open
 scour-assessment,1,scour.pipeline.wave_period_s,changed,changed the result,used
 scour-assessment,1,scour.pipeline.water_depth_m,changed,changed the result,used
 scour-assessment,1,scour.pipeline.critical_shields_parameter,changed,changed the result,used
@@ -1191,9 +1191,9 @@ scour-assessment,1,scour.rock_armour.rock_d50_m,changed,changed the result,used
 scour-assessment,1,scour.rock_armour.gravity_ms2,changed,changed the result,used
 scour-assessment,1,scour.rock_armour.stability_limit,changed,changed the result,used
 scour-assessment,1,scour.rock_armour.layer_count,changed,refused (ValueError),refused with a message
-mudmat-bearing-capacity,1,zz_misspelled_key,added,accepted silently,open
-mudmat-bearing-capacity,1,default.zz_misspelled_key,added,accepted silently,open
-mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,changed the result,used
+mudmat-bearing-capacity,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+mudmat-bearing-capacity,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+mudmat-bearing-capacity,1,mudmat_bearing_capacity.zz_misspelled_key,added,accepted silently,open
 mudmat-bearing-capacity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 mudmat-bearing-capacity,1,default.config.overwrite.output,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.foundation.width_B_m,changed,refused (ValueError),refused with a message
@@ -1205,15 +1205,15 @@ mudmat-bearing-capacity,1,mudmat_bearing_capacity.loads.vertical_kN,changed,chan
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.loads.horizontal_kN,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.loads.moment_kNm,changed,changed the result,used
 mudmat-bearing-capacity,1,mudmat_bearing_capacity.design.factor_of_safety,changed,changed the result,used
-mudmat-bearing-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mudmat-bearing-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-mudmat-bearing-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+mudmat-bearing-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 mudmat-bearing-atlas-query,1,parametric_query.point.vertical_load_kN,changed,changed the result,used
 mudmat-bearing-atlas-query,1,parametric_query.point.undrained_shear_strength_kpa,changed,changed the result,used
 mudmat-bearing-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-liquefaction-triggering,1,zz_misspelled_key,added,accepted silently,open
-liquefaction-triggering,1,default.zz_misspelled_key,added,accepted silently,open
-liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,changed the result,used
+liquefaction-triggering,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+liquefaction-triggering,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+liquefaction-triggering,1,liquefaction.zz_misspelled_key,added,accepted silently,open
 liquefaction-triggering,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 liquefaction-triggering,1,default.config.overwrite.output,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.seismic.pga_g,changed,changed the result,used
@@ -1231,8 +1231,8 @@ liquefaction-triggering,1,liquefaction.layers.2.depth_m,changed,changed the resu
 liquefaction-triggering,1,liquefaction.layers.2.sigma_v_kpa,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.layers.2.sigma_v_eff_kpa,changed,changed the result,used
 liquefaction-triggering,1,liquefaction.layers.2.N1_60cs,changed,changed the result,used
-casing-design,1,zz_misspelled_key,added,accepted silently,open
-casing-design,1,default.zz_misspelled_key,added,accepted silently,open
+casing-design,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+casing-design,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 casing-design,1,casing_design.zz_misspelled_key,added,accepted silently,open
 casing-design,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 casing-design,1,default.config.overwrite.output,changed,changed the result,used
@@ -1264,14 +1264,14 @@ casing-design,1,casing_design.products.7.weight_ppf,changed,refused (KeyError),r
 casing-design,1,casing_design.sour_service.h2s_ppm,changed,changed the result,used
 casing-design,1,casing_design.sour_service.total_pressure_psia,changed,changed the result,used
 casing-design,1,casing_design.sour_service.service_temp_f,changed,changed the result,used
-well-bore-design,1,zz_misspelled_key,added,accepted silently,open
-well-bore-design,1,default.zz_misspelled_key,added,accepted silently,open
+well-bore-design,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+well-bore-design,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 well-bore-design,1,well_bore_design.zz_misspelled_key,added,accepted silently,open
 well-bore-design,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 well-bore-design,1,default.config.overwrite.output,changed,changed the result,used
 well-bore-design,1,well_bore_design.water_depth_m,changed,changed the result,used
-well-hydraulics,1,zz_misspelled_key,added,accepted silently,open
-well-hydraulics,1,default.zz_misspelled_key,added,accepted silently,open
+well-hydraulics,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+well-hydraulics,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 well-hydraulics,1,well_hydraulics.zz_misspelled_key,added,accepted silently,open
 well-hydraulics,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 well-hydraulics,1,default.config.overwrite.output,changed,changed the result,used
@@ -1283,9 +1283,9 @@ well-hydraulics,1,well_hydraulics.section.flow_rate,changed,changed the result,u
 well-hydraulics,1,well_hydraulics.section.tvd,changed,changed the result,used
 well-hydraulics,1,well_hydraulics.section.plastic_viscosity,changed,changed the result,used
 well-hydraulics,1,well_hydraulics.section.yield_point,changed,changed the result,used
-wellpath,1,zz_misspelled_key,added,accepted silently,open
+wellpath,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 wellpath,1,wellpath.zz_misspelled_key,added,accepted silently,open
-wellpath,1,default.zz_misspelled_key,added,accepted silently,open
+wellpath,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 wellpath,1,wellpath.stations.0.measured_depth_m,changed,changed the result,used
 wellpath,1,wellpath.stations.0.inclination_deg,changed,changed the result,used
 wellpath,1,wellpath.stations.0.azimuth_deg,changed,changed the result,used
@@ -1303,8 +1303,8 @@ wellpath,1,wellpath.stations.4.inclination_deg,changed,changed the result,used
 wellpath,1,wellpath.stations.4.azimuth_deg,changed,changed the result,used
 wellpath,1,wellpath.dls_normalization,changed,changed the result,used
 wellpath,1,default.config.overwrite.output,changed,changed the result,used
-rop-analysis,1,zz_misspelled_key,added,accepted silently,open
-rop-analysis,1,default.zz_misspelled_key,added,accepted silently,open
+rop-analysis,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+rop-analysis,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rop-analysis,1,rop_analysis.zz_misspelled_key,added,accepted silently,open
 rop-analysis,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 rop-analysis,1,default.config.overwrite.output,changed,changed the result,used
@@ -1328,8 +1328,8 @@ rop-analysis,1,rop_analysis.warren.parameters.b,changed,changed the result,used
 rop-analysis,1,rop_analysis.warren.inputs.wob_klb,changed,changed the result,used
 rop-analysis,1,rop_analysis.warren.inputs.rpm,changed,changed the result,used
 rop-analysis,1,rop_analysis.warren.inputs.bit_dia_in,changed,changed the result,used
-tubular-design-envelope,1,zz_misspelled_key,added,accepted silently,open
-tubular-design-envelope,1,default.zz_misspelled_key,added,accepted silently,open
+tubular-design-envelope,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+tubular-design-envelope,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 tubular-design-envelope,1,tubular_design.zz_misspelled_key,added,accepted silently,open
 tubular-design-envelope,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 tubular-design-envelope,1,default.config.overwrite.output,changed,changed the result,used
@@ -1340,30 +1340,30 @@ tubular-design-envelope,1,tubular_design.geometry.burst_rating_psi,changed,chang
 tubular-design-envelope,1,tubular_design.geometry.collapse_rating_psi,changed,changed the result,used
 tubular-design-envelope,1,tubular_design.design_factor,changed,changed the result,used
 tubular-design-envelope,1,tubular_design.n_points,changed,changed the result,used
-capex-estimate,1,zz_misspelled_key,added,accepted silently,open
-capex-estimate,1,default.zz_misspelled_key,added,accepted silently,open
+capex-estimate,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+capex-estimate,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 capex-estimate,1,capex_estimate.zz_misspelled_key,added,accepted silently,open
 capex-estimate,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 capex-estimate,1,default.config.overwrite.output,changed,changed the result,used
 capex-estimate,1,capex_estimate.production_capacity_bopd,changed,changed the result,used
 capex-estimate,1,capex_estimate.water_depth_m,changed,no effect,open
-opex-estimate,1,zz_misspelled_key,added,accepted silently,open
-opex-estimate,1,default.zz_misspelled_key,added,accepted silently,open
+opex-estimate,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+opex-estimate,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 opex-estimate,1,opex_estimate.zz_misspelled_key,added,accepted silently,open
 opex-estimate,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 opex-estimate,1,default.config.overwrite.output,changed,changed the result,used
 opex-estimate,1,opex_estimate.production_capacity_bopd,changed,changed the result,used
 opex-estimate,1,opex_estimate.field_age_years,changed,changed the result,used
-concept-selection,1,zz_misspelled_key,added,accepted silently,open
-concept-selection,1,default.zz_misspelled_key,added,accepted silently,open
+concept-selection,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+concept-selection,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 concept-selection,1,concept_selection.zz_misspelled_key,added,accepted silently,open
 concept-selection,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 concept-selection,1,default.config.overwrite.output,changed,changed the result,used
 concept-selection,1,concept_selection.water_depth_m,changed,changed the result,used
 concept-selection,1,concept_selection.reservoir_size_mmbbl,changed,changed the result,used
 concept-selection,1,concept_selection.distance_to_infra_km,changed,changed the result,used
-concept-screening,1,zz_misspelled_key,added,accepted silently,open
-concept-screening,1,default.zz_misspelled_key,added,accepted silently,open
+concept-screening,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+concept-screening,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 concept-screening,1,concept_screening.zz_misspelled_key,added,accepted silently,open
 concept-screening,1,default.config.overwrite.output,changed,changed the result,used
 concept-screening,1,concept_screening.prospect.water_depth_m,changed,changed the result,used
@@ -1376,8 +1376,8 @@ concept-screening,1,concept_screening.weights.capex,changed,changed the result,u
 concept-screening,1,concept_screening.weights.schedule,changed,changed the result,used
 concept-screening,1,concept_screening.weights.rig_days,changed,changed the result,used
 concept-screening,1,concept_screening.weights.intervention,changed,changed the result,used
-nodal-analysis,1,zz_misspelled_key,added,accepted silently,open
-nodal-analysis,1,default.zz_misspelled_key,added,accepted silently,open
+nodal-analysis,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+nodal-analysis,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 nodal-analysis,1,nodal_analysis.zz_misspelled_key,added,accepted silently,open
 nodal-analysis,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 nodal-analysis,1,default.config.overwrite.output,changed,changed the result,used
@@ -1393,8 +1393,8 @@ nodal-analysis,1,nodal_analysis.surface.whp_psi,changed,changed the result,used
 nodal-analysis,1,nodal_analysis.surface.watercut,changed,changed the result,used
 nodal-analysis,1,nodal_analysis.surface.gor_scf_per_bbl,changed,changed the result,used
 nodal-analysis,1,nodal_analysis.surface.test_quality_score,changed,no effect,open
-vlp-correlations,1,zz_misspelled_key,added,accepted silently,open
-vlp-correlations,1,default.zz_misspelled_key,added,accepted silently,open
+vlp-correlations,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+vlp-correlations,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 vlp-correlations,1,vlp_correlations.zz_misspelled_key,added,accepted silently,open
 vlp-correlations,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 vlp-correlations,1,default.config.overwrite.output,changed,changed the result,used
@@ -1407,9 +1407,9 @@ vlp-correlations,1,vlp_correlations.fluid.temperature_f,changed,changed the resu
 vlp-correlations,1,vlp_correlations.surface.whp_psi,changed,changed the result,used
 vlp-correlations,1,vlp_correlations.surface.watercut,changed,changed the result,used
 vlp-correlations,1,vlp_correlations.surface.gor_scf_per_bbl,changed,changed the result,used
-damage-stability,1,zz_misspelled_key,added,accepted silently,open
-damage-stability,1,default.zz_misspelled_key,added,accepted silently,open
-damage-stability,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+damage-stability,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+damage-stability,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+damage-stability,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 damage-stability,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 damage-stability,1,default.config.overwrite.output,changed,changed the result,used
 damage-stability,1,naval_arch.damage_stability.intact_stability.angles_deg,changed,refused (ValueError),refused with a message
@@ -1421,9 +1421,9 @@ damage-stability,1,naval_arch.damage_stability.flooding.waterplane_area_m2,chang
 damage-stability,1,naval_arch.damage_stability.flooding.intact_gm_m,changed,changed the result,used
 damage-stability,1,naval_arch.damage_stability.flooding.lost_waterplane_inertia_m4,changed,changed the result,used
 damage-stability,1,naval_arch.damage_stability.flooding.displacement_tonnes,changed,changed the result,used
-platform-stability,1,zz_misspelled_key,added,accepted silently,open
-platform-stability,1,default.zz_misspelled_key,added,accepted silently,open
-platform-stability,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+platform-stability,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+platform-stability,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+platform-stability,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 platform-stability,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 platform-stability,1,default.config.overwrite.output,changed,changed the result,used
 platform-stability,1,naval_arch.platform_stability.vessel.displacement_t,changed,changed the result,used
@@ -1435,9 +1435,9 @@ platform-stability,1,naval_arch.platform_stability.gz_curve.heel_angles_deg,chan
 platform-stability,1,naval_arch.platform_stability.wind.wind_pressure_kpa,changed,changed the result,used
 platform-stability,1,naval_arch.platform_stability.wind.projected_area_m2,changed,changed the result,used
 platform-stability,1,naval_arch.platform_stability.wind.heeling_arm_m,changed,changed the result,used
-hull-resistance,1,zz_misspelled_key,added,accepted silently,open
-hull-resistance,1,default.zz_misspelled_key,added,accepted silently,open
-hull-resistance,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+hull-resistance,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+hull-resistance,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+hull-resistance,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 hull-resistance,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 hull-resistance,1,default.config.overwrite.output,changed,changed the result,used
 hull-resistance,1,naval_arch.hull_resistance.hull.lwl_m,changed,changed the result,used
@@ -1453,9 +1453,9 @@ hull-resistance,1,naval_arch.hull_resistance.hull.cstern,changed,changed the res
 hull-resistance,1,naval_arch.hull_resistance.hull.bulbous_bow_area_m2,changed,refused (ValueError),refused with a message
 hull-resistance,1,naval_arch.hull_resistance.hull.transom_area_m2,changed,changed the result,used
 hull-resistance,1,naval_arch.hull_resistance.operating.speed_ms,changed,changed the result,used
-hull-seakeeping,1,zz_misspelled_key,added,accepted silently,open
-hull-seakeeping,1,default.zz_misspelled_key,added,accepted silently,open
-hull-seakeeping,1,naval_arch.zz_misspelled_key,added,accepted silently,open
+hull-seakeeping,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+hull-seakeeping,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+hull-seakeeping,1,naval_arch.zz_misspelled_key,added,refused (ValueError),refused with a message
 hull-seakeeping,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 hull-seakeeping,1,default.config.overwrite.output,changed,changed the result,used
 hull-seakeeping,1,naval_arch.hull_seakeeping.vessel.beam_m,changed,changed the result,used
@@ -1474,8 +1474,8 @@ hull-seakeeping,1,naval_arch.hull_seakeeping.wave.rao_values,changed,changed the
 hull-seakeeping,1,naval_arch.hull_seakeeping.wave.spectrum_values,changed,changed the result,used
 hull-seakeeping,1,naval_arch.hull_seakeeping.wave.frequency_step_rad_s,changed,changed the result,used
 hydro-coefficients,1,,baseline,ValueError,not run: ValueError
-wave-spectra,1,zz_misspelled_key,added,accepted silently,open
-wave-spectra,1,default.zz_misspelled_key,added,accepted silently,open
+wave-spectra,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+wave-spectra,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 wave-spectra,1,wave_spectra.zz_misspelled_key,added,accepted silently,open
 wave-spectra,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 wave-spectra,1,default.config.overwrite.output,changed,changed the result,used
@@ -1484,8 +1484,8 @@ wave-spectra,1,wave_spectra.Tp,changed,changed the result,used
 wave-spectra,1,wave_spectra.frequency_grid.start,changed,changed the result,used
 wave-spectra,1,wave_spectra.frequency_grid.stop,changed,changed the result,used
 wave-spectra,1,wave_spectra.frequency_grid.num,changed,changed the result,used
-passing-ship,1,zz_misspelled_key,added,accepted silently,open
-passing-ship,1,default.zz_misspelled_key,added,accepted silently,open
+passing-ship,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+passing-ship,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 passing-ship,1,passing_ship.zz_misspelled_key,added,accepted silently,open
 passing-ship,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 passing-ship,1,default.config.overwrite.output,changed,changed the result,used
@@ -1501,9 +1501,9 @@ passing-ship,1,passing_ship.environment.water_density,changed,changed the result
 passing-ship,1,passing_ship.calculation.lateral_separation,changed,changed the result,used
 passing-ship,1,passing_ship.calculation.stagger_distance,changed,changed the result,used
 passing-ship,1,passing_ship.calculation.passing_velocity,changed,changed the result,used
-propeller-rudder-interaction,1,zz_misspelled_key,added,accepted silently,open
-propeller-rudder-interaction,1,default.zz_misspelled_key,added,accepted silently,open
-propeller-rudder-interaction,1,propeller_rudder.zz_misspelled_key,added,accepted silently,open
+propeller-rudder-interaction,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+propeller-rudder-interaction,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+propeller-rudder-interaction,1,propeller_rudder.zz_misspelled_key,added,refused (ValueError),refused with a message
 propeller-rudder-interaction,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 propeller-rudder-interaction,1,default.config.overwrite.output,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.propulsion.D_m,changed,changed the result,used
@@ -1512,17 +1512,17 @@ propeller-rudder-interaction,1,propeller_rudder.propulsion.thrust_deduction_t,ch
 propeller-rudder-interaction,1,propeller_rudder.propulsion.wake_fraction_w,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.propulsion.rudder_propeller_coeff_C_rp,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.propulsion.rho_kg_m3,changed,changed the result,used
-propeller-rudder-interaction,1,propeller_rudder.rudder.area_m2,changed,no effect,open
-propeller-rudder-interaction,1,propeller_rudder.rudder.aspect_ratio,changed,no effect,open
+propeller-rudder-interaction,1,propeller_rudder.rudder.area_m2,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
+propeller-rudder-interaction,1,propeller_rudder.rudder.aspect_ratio,changed,no effect,reported: named in inputs_not_used beside the result (PRO-99)
 propeller-rudder-interaction,1,propeller_rudder.rudder.x_from_cg_m,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.rudder.dihedral_deg,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.sweep.ship_speeds.values,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.sweep.shaft_speeds_rev_s,changed,changed the result,used
 propeller-rudder-interaction,1,propeller_rudder.sweep.rudder_angles_deg,changed,changed the result,used
 ct-hydraulics,1,,baseline,KeyError,not run: KeyError
-esp-pump-hydraulics,1,zz_misspelled_key,added,accepted silently,open
-esp-pump-hydraulics,1,default.zz_misspelled_key,added,accepted silently,open
-esp-pump-hydraulics,1,esp_pump_hydraulics.zz_misspelled_key,added,changed the result,used
+esp-pump-hydraulics,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+esp-pump-hydraulics,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+esp-pump-hydraulics,1,esp_pump_hydraulics.zz_misspelled_key,added,accepted silently,open
 esp-pump-hydraulics,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 esp-pump-hydraulics,1,default.config.overwrite.output,changed,changed the result,used
 esp-pump-hydraulics,1,esp_pump_hydraulics.well.pump_setting_depth_m,changed,changed the result,used
@@ -1535,17 +1535,17 @@ esp-pump-hydraulics,1,esp_pump_hydraulics.tubing.inner_diameter_m,changed,change
 esp-pump-hydraulics,1,esp_pump_hydraulics.pump.head_per_stage_m,changed,changed the result,used
 esp-pump-hydraulics,1,esp_pump_hydraulics.pump.bhp_per_stage_hp,changed,changed the result,used
 esp-pump-hydraulics,1,esp_pump_hydraulics.pump.max_stages,changed,changed the result,used
-esp-pump-hydraulics,1,esp_pump_hydraulics.pump.min_rate_m3_per_day,changed,changed the result,used
+esp-pump-hydraulics,1,esp_pump_hydraulics.pump.min_rate_m3_per_day,changed,no effect,open
 esp-pump-hydraulics,1,esp_pump_hydraulics.pump.max_rate_m3_per_day,changed,changed the result,used
 esp-pump-hydraulics,1,esp_pump_hydraulics.motor.rating_hp,changed,changed the result,used
-esp-pump-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+esp-pump-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 esp-pump-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-esp-pump-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+esp-pump-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 esp-pump-atlas-query,1,parametric_query.point.flow_rate_m3_per_day,changed,changed the result,used
 esp-pump-atlas-query,1,parametric_query.point.dynamic_fluid_level_m,changed,changed the result,used
 esp-pump-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-rigging,1,zz_misspelled_key,added,accepted silently,open
-rigging,1,default.zz_misspelled_key,added,accepted silently,open
+rigging,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+rigging,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 rigging,1,rigging.zz_misspelled_key,added,accepted silently,open
 rigging,1,default.config.overwrite.output,changed,changed the result,used
 rigging,1,rigging.groups.0.elements.0.part_number,changed,refused (ValueError),refused with a message
@@ -1555,9 +1555,9 @@ rigging,1,rigging.groups.0.elements.1.length,changed,no effect,open
 rigging,1,rigging.groups.0.elements.1.wll_mt,changed,no effect,open
 rigging,1,rigging.groups.0.elements.2.part_number,changed,refused (ValueError),refused with a message
 rigging,1,rigging.groups.0.elements.2.wll_mt,changed,no effect,open
-lifting-lug-design,1,zz_misspelled_key,added,accepted silently,open
-lifting-lug-design,1,default.zz_misspelled_key,added,accepted silently,open
-lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,changed the result,used
+lifting-lug-design,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+lifting-lug-design,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+lifting-lug-design,1,lifting_lug.zz_misspelled_key,added,accepted silently,open
 lifting-lug-design,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 lifting-lug-design,1,default.config.overwrite.output,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.lug.plate_thickness_mm,changed,changed the result,used
@@ -1566,20 +1566,20 @@ lifting-lug-design,1,lifting_lug.lug.pin_diameter_mm,changed,refused (ValueError
 lifting-lug-design,1,lifting_lug.lug.hole_diameter_mm,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.lug.outer_radius_mm,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.lug.yield_strength_mpa,changed,changed the result,used
-lifting-lug-design,1,lifting_lug.load.num_slings,changed,changed the result,used
+lifting-lug-design,1,lifting_lug.load.num_slings,changed,no effect,open
 lifting-lug-design,1,lifting_lug.load.static_load_kN,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.load.dynamic_amplification_factor,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.load.consequence_factor,changed,changed the result,used
 lifting-lug-design,1,lifting_lug.load.skew_load_factor,changed,changed the result,used
-lifting-lug-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+lifting-lug-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 lifting-lug-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-lifting-lug-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+lifting-lug-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 lifting-lug-atlas-query,1,parametric_query.point.static_load_kN,changed,changed the result,used
 lifting-lug-atlas-query,1,parametric_query.point.plate_thickness_mm,changed,changed the result,used
 lifting-lug-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-weather-window,1,zz_misspelled_key,added,accepted silently,open
-weather-window,1,default.zz_misspelled_key,added,accepted silently,open
-weather-window,1,weather_window.zz_misspelled_key,added,changed the result,used
+weather-window,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+weather-window,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+weather-window,1,weather_window.zz_misspelled_key,added,accepted silently,open
 weather-window,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 weather-window,1,default.config.overwrite.output,changed,changed the result,used
 weather-window,1,weather_window.operation.hs_limit_m,changed,changed the result,used
@@ -1587,14 +1587,14 @@ weather-window,1,weather_window.operation.required_duration_hours,changed,change
 weather-window,1,weather_window.operation.required_workability_pct,changed,changed the result,used
 weather-window,1,weather_window.metocean.time_step_hours,changed,changed the result,used
 weather-window,1,weather_window.metocean.hs_timeseries_m,changed,changed the result,used
-weather-window-atlas-query,1,zz_misspelled_key,added,accepted silently,open
+weather-window-atlas-query,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 weather-window-atlas-query,1,parametric_query.zz_misspelled_key,added,accepted silently,open
-weather-window-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open
+weather-window-atlas-query,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 weather-window-atlas-query,1,parametric_query.point.hs_limit_m,changed,changed the result,used
 weather-window-atlas-query,1,parametric_query.point.required_window_hours,changed,changed the result,used
 weather-window-atlas-query,1,default.config.overwrite.output,changed,changed the result,used
-ffs-metal-loss,1,zz_misspelled_key,added,accepted silently,open
-ffs-metal-loss,1,default.zz_misspelled_key,added,accepted silently,open
+ffs-metal-loss,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+ffs-metal-loss,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 ffs-metal-loss,1,ffs_assessment.zz_misspelled_key,added,accepted silently,open
 ffs-metal-loss,1,default.config.overwrite.output,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.component.nominal_od_in,changed,changed the result,used
@@ -1609,8 +1609,8 @@ ffs-metal-loss,1,ffs_assessment.grid.2,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.grid.3,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.grid.4,changed,changed the result,used
 ffs-metal-loss,1,ffs_assessment.grid.5,changed,changed the result,used
-buckling-parametric,1,zz_misspelled_key,added,accepted silently,open
-buckling-parametric,1,default.zz_misspelled_key,added,accepted silently,open
+buckling-parametric,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+buckling-parametric,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 buckling-parametric,1,buckling_parametric.zz_misspelled_key,added,accepted silently,open
 buckling-parametric,1,default.config.overwrite.output,changed,changed the result,used
 buckling-parametric,1,buckling_parametric.sweep.thicknesses,changed,changed the result,used
@@ -1619,9 +1619,9 @@ buckling-parametric,1,buckling_parametric.sweep.plate_lengths,changed,changed th
 buckling-parametric,1,buckling_parametric.sweep.load_cases.0,changed,changed the result,used
 buckling-parametric,1,buckling_parametric.sweep.load_cases.1,changed,changed the result,used
 buckling-parametric,1,buckling_parametric.sweep.gamma_m,changed,changed the result,used
-viv-parametric-screening,1,zz_misspelled_key,added,accepted silently,open
-viv-parametric-screening,1,default.zz_misspelled_key,added,accepted silently,open
-viv-parametric-screening,1,viv_parametric_screening.zz_misspelled_key,added,accepted silently,open
+viv-parametric-screening,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+viv-parametric-screening,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+viv-parametric-screening,1,viv_parametric_screening.zz_misspelled_key,added,refused (ValueError),refused with a message
 viv-parametric-screening,1,default.config.overwrite.output,changed,changed the result,used
 viv-parametric-screening,1,viv_parametric_screening.n_modes,changed,changed the result,used
 viv-parametric-screening,1,viv_parametric_screening.input.outer_diameter,changed,changed the result,used
@@ -1634,10 +1634,10 @@ viv-parametric-screening,1,viv_parametric_screening.beam.outer_diameter,changed,
 viv-parametric-screening,1,viv_parametric_screening.beam.inner_diameter,changed,refused (ValidationError),refused with a message
 viv-parametric-screening,1,viv_parametric_screening.beam.mass_per_length,changed,changed the result,used
 viv-parametric-screening,1,viv_parametric_screening.beam.youngs_modulus,changed,changed the result,used
-viv-parametric-screening,1,viv_parametric_screening.beam.effective_tension,changed,no effect,open
-mooring-design-mbl,1,zz_misspelled_key,added,accepted silently,open
-mooring-design-mbl,1,default.zz_misspelled_key,added,accepted silently,open
-mooring-design-mbl,1,mooring_mbl_design.zz_misspelled_key,added,accepted silently,fixed: refused with a message (PRO-91)
+viv-parametric-screening,1,viv_parametric_screening.beam.effective_tension,changed,no effect,harmless: used in the pinned-pinned frequency; the sweep step 0 -> 0.1 N is below the result rounding
+mooring-design-mbl,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+mooring-design-mbl,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+mooring-design-mbl,1,mooring_mbl_design.zz_misspelled_key,added,refused (ValueError),fixed: refused with a message (PRO-91)
 mooring-design-mbl,1,default.config.overwrite.output,changed,changed the result,used
 mooring-design-mbl,1,mooring_mbl_design.max_tension_kn,changed,changed the result,used
 mooring-design-mbl,1,mooring_mbl_design.design.water_depth,changed,no effect,fixed: reported in inputs_not_used beside the result (PRO-91)
@@ -1646,18 +1646,18 @@ mooring-design-mbl,1,mooring_mbl_design.design.target_pretension,changed,no effe
 mooring-design-mbl,1,mooring_mbl_design.design.segments.0.length,changed,no effect,fixed: reported in inputs_not_used beside the result (PRO-91)
 mooring-design-mbl,1,mooring_mbl_design.design.segments.1.length,changed,no effect,fixed: reported in inputs_not_used beside the result (PRO-91)
 mooring-design-mbl,1,mooring_mbl_design.design.segments.2.length,changed,no effect,fixed: reported in inputs_not_used beside the result (PRO-91)
-ffs-campaign-demo,1,zz_misspelled_key,added,accepted silently,open
-ffs-campaign-demo,1,default.zz_misspelled_key,added,accepted silently,open
-ffs-campaign-demo,1,ffs_campaign.zz_misspelled_key,added,accepted silently,open
+ffs-campaign-demo,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+ffs-campaign-demo,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+ffs-campaign-demo,1,ffs_campaign.zz_misspelled_key,added,refused (ValueError),refused with a message
 ffs-campaign-demo,1,default.config.overwrite.output,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.synthetic_data,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.code_max_interval_yr,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.0.component.nominal_od_in,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.0.component.nominal_wt_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.0.component.nominal_wt_in,changed,no effect,harmless: API 579-1 Part 4 GML acceptance reads the measured thicknesses; used by the LML components
 ffs-campaign-demo,1,ffs_campaign.components.0.component.design_pressure_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.0.component.smys_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.0.component.corrosion_rate_in_per_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.0.row_spacing_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.0.row_spacing_in,changed,no effect,"harmless: the component is assessed as GML, which reads no flaw length"
 ffs-campaign-demo,1,ffs_campaign.components.0.grid.0,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.0.grid.1,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.0.grid.2,changed,refused (ValueError),refused with a message
@@ -1667,7 +1667,7 @@ ffs-campaign-demo,1,ffs_campaign.components.1.component.nominal_wt_in,changed,ch
 ffs-campaign-demo,1,ffs_campaign.components.1.component.design_pressure_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.1.component.smys_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.1.component.corrosion_rate_in_per_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.1.row_spacing_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.1.row_spacing_in,changed,no effect,"open: PIPE-02 is LML, yet a pitch of 0.25 to 4 in changes no reported value; the LML path needs reading"
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.0,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.1,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.1.grid.2,changed,refused (ValueError),refused with a message
@@ -1680,8 +1680,8 @@ ffs-campaign-demo,1,ffs_campaign.components.2.component.corrosion_rate_in_per_yr
 ffs-campaign-demo,1,ffs_campaign.components.2.row_spacing_in,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.active_leak,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.through_wall_now,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.pressure_psi,changed,no effect,open
-ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.temperature_f,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.pressure_psi,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
+ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.temperature_f,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.repair_life_yr,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.through_wall_within_repair_life,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.2.repair_context.axial_load,changed,changed the result,used
@@ -1691,34 +1691,34 @@ ffs-campaign-demo,1,ffs_campaign.components.2.grid.2,changed,refused (ValueError
 ffs-campaign-demo,1,ffs_campaign.components.2.grid.3,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.2.grid.4,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.3.component.nominal_od_in,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.3.component.nominal_wt_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.3.component.nominal_wt_in,changed,no effect,harmless: API 579-1 Part 4 GML acceptance reads the measured thicknesses; used by the LML components
 ffs-campaign-demo,1,ffs_campaign.components.3.component.design_pressure_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.component.smys_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.component.corrosion_rate_in_per_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.3.row_spacing_in,changed,no effect,open
-ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.active_leak,changed,no effect,open
-ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.through_wall_now,changed,no effect,open
-ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.pressure_psi,changed,no effect,open
-ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.temperature_f,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.3.row_spacing_in,changed,no effect,"harmless: the component is assessed as GML, which reads no flaw length"
+ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.active_leak,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
+ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.through_wall_now,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
+ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.pressure_psi,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
+ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.temperature_f,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
 ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.repair_life_yr,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.through_wall_within_repair_life,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.axial_load,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.3.repair_context.axial_load,changed,no effect,harmless: used by the composite repair screen; the step does not cross a class limit or change the through-wall pool here
 ffs-campaign-demo,1,ffs_campaign.components.3.grid.0,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.grid.1,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.grid.2,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.3.grid.3,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.4.component.nominal_od_in,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.4.component.nominal_wt_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.4.component.nominal_wt_in,changed,no effect,harmless: API 579-1 Part 4 GML acceptance reads the measured thicknesses; used by the LML components
 ffs-campaign-demo,1,ffs_campaign.components.4.component.design_pressure_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.4.component.smys_psi,changed,changed the result,used
 ffs-campaign-demo,1,ffs_campaign.components.4.component.corrosion_rate_in_per_yr,changed,changed the result,used
-ffs-campaign-demo,1,ffs_campaign.components.4.row_spacing_in,changed,no effect,open
+ffs-campaign-demo,1,ffs_campaign.components.4.row_spacing_in,changed,no effect,"harmless: the component is assessed as GML, which reads no flaw length"
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.0,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.1,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.2,changed,refused (ValueError),refused with a message
 ffs-campaign-demo,1,ffs_campaign.components.4.grid.3,changed,refused (ValueError),refused with a message
-api579-part9-crack-fad,1,zz_misspelled_key,added,accepted silently,open
-api579-part9-crack-fad,1,default.zz_misspelled_key,added,accepted silently,open
+api579-part9-crack-fad,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api579-part9-crack-fad,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api579-part9-crack-fad,1,part9_inspection.zz_misspelled_key,added,accepted silently,open
 api579-part9-crack-fad,1,part9_report.zz_misspelled_key,added,accepted silently,open
 api579-part9-crack-fad,1,default.config.overwrite.output,changed,changed the result,used
@@ -1741,8 +1741,8 @@ api579-part9-crack-fad,1,part9_inspection.fabrication.pwht,changed,changed the r
 api579-part9-crack-fad,1,part9_inspection.fabrication.pressure_test_after_weld,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.environment.hydrogen_service,changed,changed the result,used
 api579-part9-crack-fad,1,part9_inspection.growth.assessment_period_years,changed,changed the result,used
-api579-pitting-screen,1,zz_misspelled_key,added,accepted silently,open
-api579-pitting-screen,1,default.zz_misspelled_key,added,accepted silently,open
+api579-pitting-screen,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api579-pitting-screen,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api579-pitting-screen,1,pitting_assessment.zz_misspelled_key,added,accepted silently,open
 api579-pitting-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-pitting-screen,1,pitting_assessment.nominal_od_in,changed,changed the result,used
@@ -1758,15 +1758,15 @@ api579-pitting-screen,1,pitting_assessment.grid.4,changed,refused (ValueError),r
 api579-pitting-screen,1,pitting_assessment.grid.5,changed,refused (ValueError),refused with a message
 api579-pitting-screen,1,pitting_assessment.grid.6,changed,refused (ValueError),refused with a message
 api579-pitting-screen,1,pitting_assessment.grid.7,changed,refused (ValueError),refused with a message
-api579-coverage-screen,1,zz_misspelled_key,added,accepted silently,open
-api579-coverage-screen,1,default.zz_misspelled_key,added,accepted silently,open
+api579-coverage-screen,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api579-coverage-screen,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api579-coverage-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-coverage-screen,1,coverage_requests.0.part,changed,refused (ValueError),refused with a message
 api579-coverage-screen,1,coverage_requests.1.part,changed,refused (ValueError),refused with a message
 api579-coverage-screen,1,coverage_requests.2.part,changed,changed the result,used
 api579-coverage-screen,1,coverage_requests.3.part,changed,refused (ValueError),refused with a message
-api579-dent-screen,1,zz_misspelled_key,added,accepted silently,open
-api579-dent-screen,1,default.zz_misspelled_key,added,accepted silently,open
+api579-dent-screen,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+api579-dent-screen,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 api579-dent-screen,1,dent_assessment.zz_misspelled_key,added,accepted silently,open
 api579-dent-screen,1,default.config.overwrite.output,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.od_in,changed,changed the result,used
@@ -1778,8 +1778,8 @@ api579-dent-screen,1,dent_assessment.on_weld,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.restrained,changed,changed the result,used
 api579-dent-screen,1,dent_assessment.with_gouge_or_metal_loss,changed,changed the result,used
 riser-joint-ffs,1,,baseline,FileNotFoundError,not run: FileNotFoundError
-pipeline-corroded-defect-screen,1,zz_misspelled_key,added,accepted silently,open
-pipeline-corroded-defect-screen,1,default.zz_misspelled_key,added,accepted silently,open
+pipeline-corroded-defect-screen,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+pipeline-corroded-defect-screen,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 pipeline-corroded-defect-screen,1,pipeline_defect_screen.zz_misspelled_key,added,changed the result,used
 pipeline-corroded-defect-screen,1,default.config.overwrite.output,changed,changed the result,used
 pipeline-corroded-defect-screen,1,pipeline_defect_screen.nominal_od_in,changed,changed the result,used
@@ -1799,8 +1799,8 @@ pipeline-corroded-defect-screen,1,pipeline_defect_screen.grid.1,changed,refused 
 pipeline-corroded-defect-screen,1,pipeline_defect_screen.grid.2,changed,refused (ValueError),refused with a message
 on-bottom-stability-e305,1,,baseline,KeyError,not run: KeyError
 hull-wastage-screen,1,,baseline,KeyError,not run: KeyError
-flange-analysis,1,zz_misspelled_key,added,accepted silently,open
-flange-analysis,1,default.zz_misspelled_key,added,accepted silently,open
+flange-analysis,1,zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
+flange-analysis,1,default.zz_misspelled_key,added,accepted silently,open: top-level or default key; the engine merges these blocks before any router reads them
 flange-analysis,1,flange_analysis.zz_misspelled_key,added,changed the result,used
 flange-analysis,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
 flange-analysis,1,default.config.overwrite.output,changed,changed the result,used

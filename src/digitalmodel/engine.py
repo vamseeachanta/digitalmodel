@@ -345,9 +345,12 @@ def engine(
 
         cfg_base = mooring_fatigue(cfg_base)
     elif basename == "riser_fatigue":
+        from digitalmodel.riser_fatigue.input_keys import refuse_and_list
         from digitalmodel.riser_fatigue.workflow import router as riser_fatigue
 
+        not_used = refuse_and_list(cfg_base)
         cfg_base = riser_fatigue(cfg_base)
+        cfg_base["riser_fatigue"]["inputs_not_used"] = not_used
     elif basename == "viv_screening":
         from digitalmodel.viv_screening.workflow import router as viv_screening
 

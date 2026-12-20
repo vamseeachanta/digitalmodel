@@ -150,7 +150,8 @@ def run_lateral_buckling(cfg: dict) -> dict:
     cfg.setdefault("calculation", {})["name"] = "lateral_buckling"
     not_used = _refuse_and_list_buckling_inputs(cfg, "lateral_buckling")
     cfg = Pipeline().router(cfg)
-    cfg["pipeline"]["lateral_buckling"]["inputs_not_used"] = not_used
+    if "lateral_buckling" in cfg["pipeline"]:
+        cfg["pipeline"]["lateral_buckling"]["inputs_not_used"] = not_used
     return cfg
 
 
@@ -161,7 +162,8 @@ def run_upheaval_buckling(cfg: dict) -> dict:
     cfg.setdefault("calculation", {})["name"] = "upheaval_buckling"
     not_used = _refuse_and_list_buckling_inputs(cfg, "upheaval_buckling")
     cfg = Pipeline().router(cfg)
-    cfg["pipeline"]["upheaval_buckling"]["inputs_not_used"] = not_used
+    if "upheaval_buckling" in cfg["pipeline"]:
+        cfg["pipeline"]["upheaval_buckling"]["inputs_not_used"] = not_used
     return cfg
 
 

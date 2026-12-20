@@ -45,7 +45,6 @@ from digitalmodel.riser_fatigue.touchdown import (
     assess_touchdown_fatigue,
 )
 from digitalmodel.common.limits import within_limit
-from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -72,7 +71,6 @@ def router(cfg: dict) -> dict:
     settings = cfg.get("riser_fatigue")
     if not isinstance(settings, dict):
         raise ValueError("riser_fatigue settings must be a mapping")
-    refuse_unknown_keys("riser_fatigue", settings, _SETTINGS_KEYS)
     design_life_years = _positive_float(settings, "design_life_years")
     dff = resolve_dff(settings)
     finite_number(design_life_years * dff, "required_life_years")
@@ -80,12 +78,7 @@ def router(cfg: dict) -> dict:
 
     rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
-    not_used: list[dict[str, str]] = []
     for segment in _segments(settings):
-        if isinstance(segment, dict):
-            where = f"riser_fatigue.segments[{segment.get('id', segment.get('name', 'segment'))}]"
-            refuse_unknown_keys(where, segment, _SEGMENT_KEYS)
-            not_used += inputs_not_used(where, segment, _SEGMENT_NOT_USED)
         seg_rows, summary = _evaluate_segment(
             segment, design_life_years, dff, default_curve, default_env,
             settings["sn_curve"]["basis"],
@@ -117,24 +110,8 @@ def router(cfg: dict) -> dict:
         "segments": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
-        "inputs_not_used": not_used,
     }
     return cfg
-
-
-_SETTINGS_KEYS = ("design_life_years", "dff", "sn_curve", "output_dir", "segments")
-_SEGMENT_KEYS = (
-    "id", "name", "material", "outer_diameter_mm", "wall_thickness_mm", "wave",
-    "viv_cases", "sn_curve", "wave_exclusion", "viv_exclusion",
-)
-# The stress ranges are supplied; the wall thickness enters the DNV-RP-C203
-# thickness correction, the outer diameter only the report (#5415).
-_SEGMENT_NOT_USED = {
-    "outer_diameter_mm": (
-        "reported only: stress ranges are supplied, and only the wall thickness "
-        "enters the thickness correction"
-    ),
-}
 
 
 def _evaluate_segment(
