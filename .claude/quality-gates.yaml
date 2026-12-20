@@ -362,8 +362,8 @@ gates:
     order: 1
     description: "Domain tests for orcaflex"
     domain: "orcaflex"
-    test_roots: ["tests/orcaflex/", "tests/test_orcaflex_agent.py", "tests/verification/test_mesh_independence.py"]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/orcaflex/ tests/test_orcaflex_agent.py tests/verification/test_mesh_independence.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    test_roots: ["tests/orcaflex/", "tests/test_orcaflex_agent.py", "tests/verification/test_mesh_independence.py", "tests/verification/test_verification_uncertainty.py"]
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/orcaflex/ tests/test_orcaflex_agent.py tests/verification/test_mesh_independence.py tests/verification/test_verification_uncertainty.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
