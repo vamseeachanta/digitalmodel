@@ -98,7 +98,7 @@ The runner repeats these checks and fails if one is outside its limit.
 | Beam finite element model, real pile, at 35 m in soil | 7% slowest mode, 15% second | 20% |
 | Hand formula, jack-up alone | 1.0% | 2% |
 | Hand formula, pile swinging in a rigid gripper | below 0.01% | 1% |
-| Published swing period, 0 to 50 m draft (Burghgraef 2024, Figure 29) | 0.15% | 2% |
+| Published swing period, 0 to 50 m draft (Burghgraef 2024, Figure 29) | 0.14% | 2% |
 | Published coupled jack-up mode, 0 to 50 m draft (same, Figure 25) | 6% | 10% |
 
 The beam model is a separate calculation. It has its own matrices, pile axial force and leg
