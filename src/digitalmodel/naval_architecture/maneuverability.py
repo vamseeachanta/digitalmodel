@@ -12,6 +12,8 @@ WRK-1375 | Parent: WRK-1339
 
 import math
 
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+
 RHO_SEAWATER = 1025.0  # kg/m^3
 MAX_RUDDER_ANGLE_DEG = 35.0  # degrees
 
@@ -49,6 +51,8 @@ def rudder_normal_force(
     """Normal force on rudder (N): F_N = 0.5 * rho * V^2 * A_R * C_N."""
     if velocity_m_s < 0:
         raise ValueError(f"velocity_m_s must be >= 0, got {velocity_m_s}")
+    non_negative(velocity_m_s=velocity_m_s)
+    positive(rho_kg_m3=rho_kg_m3)
 
     cn = rudder_lift_coefficient(
         rudder_area_m2, rudder_span_m, rudder_angle_deg, behind_hull
@@ -112,6 +116,8 @@ def speed_in_turn(
     """Speed during steady turn: V_turn = V_0 * (1 - f * (delta/35)^2)."""
     if not 0.0 <= loss_factor <= 1.0:
         raise ValueError(f"loss_factor must be in [0, 1], got {loss_factor}")
+    non_negative(velocity_m_s=velocity_m_s)
+    finite(rudder_angle_deg=rudder_angle_deg)
     ratio = rudder_angle_deg / MAX_RUDDER_ANGLE_DEG
     return velocity_m_s * (1.0 - loss_factor * ratio**2)
 
@@ -125,4 +131,5 @@ def drift_angle(
         raise ValueError(
             f"turning_radius_m must be > 0, got {turning_radius_m}"
         )
+    positive(lwl_m=lwl_m)
     return math.degrees(math.atan(lwl_m / (2.0 * turning_radius_m)))

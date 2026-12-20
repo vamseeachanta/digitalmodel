@@ -209,6 +209,7 @@ def tactical_diameter_over_L(K_prime: float, rudder_angle_deg: float, transient_
     consistent with Lyster & Knights 1979 sea-trial regressions). It is a
     screening factor, not a first-principles result.
     """
+    _require_positive_finite(transient_factor=transient_factor)
     return transient_factor * steady_turning_radius_over_L(K_prime, rudder_angle_deg)
 
 
@@ -321,6 +322,8 @@ def current_lateral_force_ocimf(
     *, CYc: float, current_speed_m_s: float, lbp_m: float, draft_m: float
 ) -> float:
     """Hull current lateral force [N] (OCIMF): Fy = CYc * 0.5*rho*V_c^2 * Lbp * T."""
+    _require_finite(CYc=CYc, current_speed_m_s=current_speed_m_s)
+    _require_positive_finite(lbp_m=lbp_m, draft_m=draft_m)
     q = 0.5 * RHO_SEAWATER * current_speed_m_s**2
     return CYc * q * lbp_m * draft_m
 

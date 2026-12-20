@@ -104,6 +104,11 @@ def capacity_plan(
         raise ValueError("All dimensions must be positive")
     if not (0.0 < cb <= 1.0):
         raise ValueError(f"Block coefficient cb={cb} must be in (0, 1]")
+    for name, value in (("cw", cw), ("cm", cm)):
+        if not (math.isfinite(value) and 0.0 < value <= 1.0):
+            raise ValueError(f"{name}={value} must be in (0, 1]")
+    if not (math.isfinite(frame_spacing_ft) and frame_spacing_ft > 0.0):
+        raise ValueError(f"frame_spacing_ft={frame_spacing_ft} must be finite and > 0")
 
     moulded_vol = cb * loa_ft * beam_ft * draft_ft
     awp = cw * loa_ft * beam_ft
@@ -147,6 +152,12 @@ def stability_curve_estimate(
         raise ValueError(f"GM must be positive, got {gm_ft}")
     if beam_ft <= 0:
         raise ValueError(f"Beam must be positive, got {beam_ft}")
+    if not (math.isfinite(gm_ft) and math.isfinite(beam_ft)):
+        raise ValueError("gm_ft and beam_ft must be finite")
+    if not (math.isfinite(step_deg) and step_deg > 0.0):
+        raise ValueError(f"step_deg must be finite and > 0, got {step_deg}")
+    if not math.isfinite(max_angle_deg):
+        raise ValueError(f"max_angle_deg must be finite, got {max_angle_deg}")
 
     curve: list[dict[str, float]] = []
     angle = 0.0
