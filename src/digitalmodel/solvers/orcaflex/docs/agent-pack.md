@@ -1379,8 +1379,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `_write_yml` [src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py:L701-L718] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `OrcaWaveRunner._execute_via_api` [src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L500-L567] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `PanelCatalog.to_yaml` [src/digitalmodel/hydrodynamics/hull_library/panel_catalog.py:L114-L127] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L41-L63] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `RAOAnalysis.get_shape_data` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L544-L579] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L37-L59] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `RAOAnalysis.get_shape_data` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L540-L575] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.get_viv_modes_excited` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L27-L76] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.tabulate_viv_results` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L114-L167] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `FatigueAnalysisComponents.tabulate_overall_viv_results` [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L169-L204] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -1491,7 +1491,7 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `VesselRouter.from_hull_catalog` [src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L57-L112] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `CampaignGenerator.generate` [src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L539-L662] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `write_variation_model` [src/digitalmodel/solvers/orcaflex/modular_generator/writers/basefile.py:L194-L222] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `extract_includefiles.traverse` [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L45-L54] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
+| `extract_includefiles.traverse` [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L46-L55] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `ModularInputValidator._collect_issues_from_level_1` [src/digitalmodel/solvers/orcaflex/modular_input_validation/validator.py:L219-L247] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `Mooring.prepare_includefile_for_all_lines` [src/digitalmodel/solvers/orcaflex/mooring.py:L509-L571] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
 | `Mooring.prepare_includefile_for_fender_compression` [src/digitalmodel/solvers/orcaflex/mooring.py:L573-L622] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | this pack |
@@ -1870,8 +1870,8 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `CoefficientsInterpolator.extract_rao_at_direction` [src/digitalmodel/hydrodynamics/interpolator.py:L269-L306] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `run_parametric_sweep` [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L27-L178] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `_to_rao_db_entry` [src/digitalmodel/hydrodynamics/parametric_hull_analysis/sweep.py:L287-L310] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
-| `RAOAnalysis.read_orcaflex_displacement_raos` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L16-L33] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
-| `RAOAnalysis.get_rao_data_for_vessel` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L335-L346] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
+| `RAOAnalysis.read_orcaflex_displacement_raos` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L16-L29] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
+| `RAOAnalysis.get_rao_data_for_vessel` [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L331-L342] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `router` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L25-L46] | Mapped: Reads or converts hydrodynamic response data | caller | not checked | none |
 | `_database` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L69-L73] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |
 | `_rao_array` [src/digitalmodel/hydrodynamics/rao_tabulation/workflow.py:L106-L124] | Mapped: Reads or converts hydrodynamic response data | independent | not checked | none |

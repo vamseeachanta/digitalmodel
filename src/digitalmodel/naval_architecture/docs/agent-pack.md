@@ -67,7 +67,7 @@ Coverage decision: detailed review of the larger geometry, resistance-transfer, 
 | Loading result | displacement t; volume m³; draft/trim/GM m; shear t; bending t·m and kN·m; summary JSON | [src/digitalmodel/naval_architecture/loading_computer.py:L130-L189] [src/digitalmodel/naval_architecture/loading_computer.py:L508-L594] |
 | Box-hull coordinates | x=0 aft, positive forward; vertical CG above keel; positive trim by bow | [src/digitalmodel/naval_architecture/loading_computer.py:L77-L112] [src/digitalmodel/naval_architecture/loading_computer.py:L223-L242] |
 | Supplied-table stability coordinates | longitudinal origin aft perpendicular, positive forward; positive trim by stern | [src/digitalmodel/naval_architecture/vessel_stability_screening.py:L39-L42] [src/digitalmodel/naval_architecture/damage_stability_screening.py:L50-L53] |
-| Yaw sweep coordinates | +x forward, +y port, +z up; positive yaw bow to port; force N, moment N·m; CSV/JSON | [src/digitalmodel/naval_architecture/yaw_moment.py:L110-L165] [src/digitalmodel/naval_architecture/yaw_moment.py:L168-L188] [src/digitalmodel/naval_architecture/yaw_moment.py:L362-L405] |
+| Yaw sweep coordinates | +x forward, +y port, +z up; positive yaw bow to port; force N, moment N·m; CSV/JSON | [src/digitalmodel/naval_architecture/yaw_moment.py:L98-L153] [src/digitalmodel/naval_architecture/yaw_moment.py:L156-L176] [src/digitalmodel/naval_architecture/yaw_moment.py:L346-L389] |
 | Mesh hydrostatics | SI quantities tagged computed/declared with an input hash; trim forward minus aft draft | [src/digitalmodel/naval_architecture/mesh_hydrostatics.py:L29-L48] [src/digitalmodel/naval_architecture/mesh_hydrostatics.py:L94-L125] |
 
 Do not transfer a signed trim value between the box-hull and supplied-table APIs without converting its convention. [src/digitalmodel/naval_architecture/loading_computer.py:L223-L242] [src/digitalmodel/naval_architecture/vessel_stability_screening.py:L39-L42]
@@ -235,7 +235,7 @@ No solver or licensed interface was imported, queried or run in this pack prepar
 
 Map snapshot metadata: commit and data revision are in the header. Scope is the entire package, including all Python subfolders; no subordinate pack is excluded. Inventory below retains all 131 rows of the one family with in-package implementations, including rows outside the package and rows the map classifies as examples or helpers. Row locators below resolve against the code pin; map row membership is the separately pinned snapshot record.
 
-Family ranking by in-package rows: `wind-and-current-force-routes` = 2 rows, map order 7; it is the only counted family. The in-package map rows are `maneuvering_envelope.threshold_speed_for_steerage` and `maneuvering_envelope_workflow.run_maneuvering_envelope_sweep`. [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L211-L246] [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L233-L345]
+Family ranking by in-package rows: `wind-and-current-force-routes` = 2 rows, map order 7; it is the only counted family. The in-package map rows are `maneuvering_envelope.threshold_speed_for_steerage` and `maneuvering_envelope_workflow.run_maneuvering_envelope_sweep`. [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L211-L246] [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L232-L344]
 
 Exact Python `re` patterns are read from that family's `search_signals` at the map pin, case-sensitive; none matches `naval_architecture` case-insensitively, so none is omitted. Source hits are assigned to the smallest enclosing function/class, with module-level statements grouped as one definition. The exact patterns and classified hit inventory follow.
 
@@ -269,10 +269,10 @@ The counted-family grep found 26 matching lines in 12 enclosing definitions, inc
 | `maneuvering_envelope.py::threshold_speed_for_steerage` | Listed map implementation [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L213-L246] |
 | `maneuvering_envelope.py::current_yaw_moment_ocimf` | Computes a result directly; explicitly listed in section 3, so not a further unlisted implementation [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L256-L256] |
 | `maneuvering_envelope.py::current_lateral_force_ocimf` | Computes a result directly; explicitly listed in section 3, so not a further unlisted implementation [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L262-L266] |
-| `maneuvering_envelope_workflow.py::ManeuveringEnvelopeInput` | Data holder or validation helper [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L109-L110] |
-| `maneuvering_envelope_workflow.py::validate_maneuvering_envelope_input` | Data holder or validation helper [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L204-L205] |
-| `maneuvering_envelope_workflow.py::_provenance_metadata` | Serialised reference metadata [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L224-L224] |
-| `maneuvering_envelope_workflow.py::run_maneuvering_envelope_sweep` | Listed map workflow; delegates calculation functions [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L266-L279] |
+| `maneuvering_envelope_workflow.py::ManeuveringEnvelopeInput` | Data holder or validation helper [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L108-L109] |
+| `maneuvering_envelope_workflow.py::validate_maneuvering_envelope_input` | Data holder or validation helper [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L203-L204] |
+| `maneuvering_envelope_workflow.py::_provenance_metadata` | Serialised reference metadata [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L223-L223] |
+| `maneuvering_envelope_workflow.py::run_maneuvering_envelope_sweep` | Listed map workflow; delegates calculation functions [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L265-L278] |
 
 | Map row | Implementation identity retained from snapshot | Code-pin locator |
 | --- | --- | --- |
@@ -355,7 +355,7 @@ The counted-family grep found 26 matching lines in 12 enclosing definitions, inc
 | 77 | `src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py::_resolve_arrow_direction_in_body_frame` | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L39-L51] |
 | 78 | `src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py::polar_force_overlay` | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L273-L285] |
 | 79 | `src/digitalmodel/naval_architecture/maneuvering_envelope.py::threshold_speed_for_steerage` | [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L211-L223] |
-| 80 | `src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py::run_maneuvering_envelope_sweep` | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L233-L245] |
+| 80 | `src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py::run_maneuvering_envelope_sweep` | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L232-L244] |
 | 81 | `src/digitalmodel/orcaflex/installation_analysis.py::SplashZoneInput.calculate_splash_zone_loads` | [src/digitalmodel/orcaflex/installation_analysis.py:L245-L257] |
 | 82 | `src/digitalmodel/orcawave/drift_forces.py::compute_wind_current_drift` | [src/digitalmodel/orcawave/drift_forces.py:L224-L236] |
 | 83 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py::KnowledgeIntegrator._extract_configurations` | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L104-L116] |
@@ -459,7 +459,7 @@ Full main-path reads, targeted reads and enumeration-only coverage are distingui
 | `loading_computer.py` | Full main-path read [src/digitalmodel/naval_architecture/loading_computer.py:L1-L594] |
 | `maneuverability.py` | Full main-path read [src/digitalmodel/naval_architecture/maneuverability.py:L1-L128] |
 | `maneuvering_envelope.py` | Full main-path read [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L1-L363] |
-| `maneuvering_envelope_workflow.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L1-L394] |
+| `maneuvering_envelope_workflow.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L1-L393] |
 | `mesh_clipping.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/mesh_clipping.py:L1-L233] |
 | `mesh_geometry.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/mesh_geometry.py:L1-L131] |
 | `mesh_hydrostatics.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/mesh_hydrostatics.py:L1-L245] |
@@ -471,7 +471,7 @@ Full main-path reads, targeted reads and enumeration-only coverage are distingui
 | `propeller.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/propeller.py:L1-L367] |
 | `region_report.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/region_report.py:L1-L253] |
 | `resistance.py` | Full main-path read [src/digitalmodel/naval_architecture/resistance.py:L1-L112] |
-| `rudder_stock_torque.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/rudder_stock_torque.py:L1-L630] |
+| `rudder_stock_torque.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/rudder_stock_torque.py:L1-L626] |
 | `scantlings.py` | Full main-path read [src/digitalmodel/naval_architecture/scantlings.py:L1-L148] |
 | `seakeeping.py` | Full main-path read [src/digitalmodel/naval_architecture/seakeeping.py:L1-L193] |
 | `ship_data.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/ship_data.py:L1-L370] |
@@ -487,7 +487,7 @@ Full main-path reads, targeted reads and enumeration-only coverage are distingui
 | `wigley_geometry.py` | Enumerated and AST parsed; detailed read open [src/digitalmodel/naval_architecture/wigley_geometry.py:L1-L204] |
 | `workflow.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/workflow.py:L1-L256] |
 | `workflow_calculations.py` | Full main-path read [src/digitalmodel/naval_architecture/workflow_calculations.py:L1-L207] |
-| `yaw_moment.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/yaw_moment.py:L1-L578] |
+| `yaw_moment.py` | Targeted read; remaining lines open [src/digitalmodel/naval_architecture/yaw_moment.py:L1-L562] |
 
 ### Test inventory
 
