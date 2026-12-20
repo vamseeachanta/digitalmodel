@@ -122,7 +122,7 @@ class ProductionEngineeringWorkflow:
             "summary_json", "nodal_analysis_summary.json"
         )
         summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-
+        summary["inputs_not_used"] = _nodal_inputs_not_used(params)
         summary["summary_json"] = str(summary_path)
         if cfg.get("basename") == "nodal_analysis":
             cfg["nodal_analysis"] = {**params, **summary}
@@ -193,3 +193,21 @@ class ProductionEngineeringWorkflow:
         cfg.setdefault("outputs", {})["directory"] = str(directory)
         cfg["outputs"]["summary_json"] = str(summary_path)
         return cfg
+
+
+_RESERVOIR_NOT_USED = {
+    "bubble_point_psi": (
+        "the Vogel IPR is built from the productivity index alone "
+        "(qmax = PI x Pr / 1.8) and the linear IPR is PI x (Pr - Pwf); neither "
+        "reads the bubble point, and no composite IPR is selectable here"
+    ),
+}
+
+
+def _nodal_inputs_not_used(params: dict[str, Any]) -> list[dict[str, str]]:
+    """Supplied nodal inputs that the IPR/VLP solution does not read (#5415)."""
+    from digitalmodel.common.workflow_inputs import inputs_not_used
+
+    return inputs_not_used(
+        "nodal_analysis.reservoir", params.get("reservoir"), _RESERVOIR_NOT_USED
+    )

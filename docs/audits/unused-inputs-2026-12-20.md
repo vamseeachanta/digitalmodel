@@ -1,6 +1,7 @@
 # Unused workflow inputs · 20 December 2026
 
-**After the second part (PRO-99), 21 offline registry workflows still have an engineering input whose change leaves the result unchanged, and 79 accept a misspelled key inside their own block without a message.**
+**After the third part (PRO-107), no offline registry workflow has an open engineering input without effect, and the engine refuses a misspelled top-level or `default` key before it merges the input; 79 workflows still accept a misspelled key inside their own block without a message.**
+The 76 open rows of 21 workflows are now used, named beside the result in `inputs_not_used`, or marked harmless with the reason; the sample FFT of `time-series` read built-in defaults instead of its `fft` block and now reads it. A nightly test runs the sweep so that a new workflow cannot add a silent input.
 The 13 pass or fail workflows left open by PRO-91 now refuse a misspelled key in their block and name, beside the result, each supplied input their method does not read; the inputs that are used but had no effect in the example are marked harmless with the reason. The list is in [unused-inputs-2026-12-20.csv](unused-inputs-2026-12-20.csv), with one row per changed or added input (issue #5415, jobs PRO-91 and PRO-99).
 
 ## Method
@@ -32,15 +33,18 @@ uv run --python 3.12 --no-sources --extra test python scripts/audits/unused_inpu
 
 | Status | Rows |
 |---|---:|
-| used (the change altered the result) | 1,098 |
-| refused with a message | 206 |
-| harmless, with the reason | 72 |
-| reported beside the result (`inputs_not_used` or not evaluated) | 40 |
-| fixed by PRO-91 | 7 |
-| open | 387 |
+| used (the change altered the result) | 1,102 |
+| refused with a message by the workflow | 206 |
+| refused by the engine before the merge (top-level and `default` keys, PRO-107) | 212 |
+| harmless, with the reason | 93 |
+| reported beside the result (`inputs_not_used` or not evaluated) | 88 |
+| fixed (PRO-91, PRO-107) | 11 |
+| open: a misspelled key inside a workflow block, accepted silently | 98 |
 | not run | 22 |
 
-Of the 387 open rows, 212 are a misspelled key at the top level or in `default`. The engine merges these blocks with the module base configuration before any router reads them, so no router can refuse them; that needs an engine change.
+Counts are from the PRO-107 rerun on 20 December 2026 (1,832 rows, the same rows as before).
+
+**Engine key check (PRO-107).** `digitalmodel.common.input_keys.check_input_keys` runs in `engine()` before the input is merged with the module base configuration. A top-level key is known when it is a key of the base configuration, a key that checked-in inputs of that basename use beyond it (`base_configs/workflow_keys.yml`, written by `scripts/audits/workflow_keys.py`), an engine key (`basename`, `meta`, `default`, `Analysis`, `file_management`, the config paths, `quiet`, `verbose`) or a free field (names, notes, titles, references and the like). A `default` key is known when it is a framework setting of the base configurations (`log_level`, `config`, `Constants`, units and a few legacy settings). Any other key is refused with a `ValueError` that names it, the nearest known key and the known keys. A basename without a base configuration is not checked. `parametric_run` keeps a variant column without a mapping in the case file but leaves it out of the run when it is not a known key, with a warning that names it.
 
 **Corrected:** `mooring-design-mbl`. An unknown key in `mooring_mbl_design`, in its `design` block or in a segment is refused with the allowed names. The design inputs the MBL check does not read (water depth, fairlead depth, target pretension and segment lengths) are named in `inputs_not_used` beside the result.
 
@@ -66,4 +70,33 @@ Each correction has a test in `tests/workflows/test_unused_inputs_5415_part2.py`
 
 **Shared function.** `digitalmodel.common.workflow_inputs.refuse_unknown_keys(where, block, allowed)` raises `ValueError` naming the unknown keys and the allowed ones; `inputs_not_used(where, block, reasons)` builds the entries listed beside a result. The 13 workflows and `mooring-design-mbl` use it. Four modules keep a private copy that could call it, but each would change the exception type or message: `pipelay.validation.check_keys`, `hydrodynamics.roll_damping_screening._check_keys` (`ScreeningInputError`), `solvers.openfoam._case_definition_validation.check_keys` (`ValidationError`, first key only) and `naval_architecture.tanker_size_classes._validate_keys` (refuses a non-mapping). The other 79 workflows that accept a misspelled key in their block need a declared key set first; the sweep cannot derive which keys a router reads, so none of them is listed as a change without behaviour change.
 
-**Still open:** the 21 workflows with an input without effect are `capex-estimate`, `esp-pump-hydraulics`, `fatigue-analysis`, `ffs-campaign-demo`, `hull-resistance`, `lifting-lug-design`, `naval-arch-yaw-moment`, `nodal-analysis`, `nodal-analysis-ipr-vlp`, `pile-capacity`, `pipe-capacity` (19 rows), `platform-stability`, `rao-tabulation`, `rigging`, `riser-fatigue-atlas-query`, `rop-analysis`, `rudder-stock-torque`, `scour-assessment`, `span-rectification`, `time-series` and `viv-analysis`. In `ffs-campaign-demo` the open row is the pitch of the LML component PIPE-02: a pitch of 0.25 to 4 in changes no reported value, and that LML path needs reading. In `pile-capacity` the pile wall thickness was found by the echo correction.
+**Corrected by PRO-107, the 21 workflows left open by PRO-99:**
+
+| Workflow | Named in `inputs_not_used` | Harmless, used elsewhere | Other |
+|---|---|---|---|
+| `pipe-capacity` | water depth, design life, service life, weld factors, temperatures, torsion, de-rating (set to 1 before evaluation, #4349), bending moment and axial force without an API RP 16Q condition, external-pressure Fd, `k` of API 5CT and ASME (the 2RD burst check uses API 5L) | coupling mass ratio and fluids: they set `Design[0].mass`, which the sweep does not compare inside input lists | — |
+| `fatigue-analysis` | S-N thickness: no thickness correction in the S-N row | — | — |
+| `viv-analysis` | seawater density, pipeline length, weld factor, manufacturing, pressure reference depth, clamped eigenvalues when clamped modes are off | corrosion allowance: multiplied by a metal loss of 0 % | names added by the engine arm; the atlas basis files are unchanged |
+| `span-rectification` | sag, structural and hydrodynamic damping, gamma_k, submerged weight, span length when an actual span is given | seabed gap (e/D = 1.83 >= 0.8), gamma_on_CF (the in-line screen governs) | as `viv-analysis` |
+| `scour-assessment` | burial ratio: validated only, no burial model | — | names added by the engine arm |
+| `time-series` | window and peak settings when only the sample FFT runs | — | fixed: the sample FFT passed the whole configuration and used built-in defaults; it now reads its `fft` block (the example values equal the defaults) |
+| `rao-tabulation` | — | the changed points lie off the queried grid lines and get zero weight | — |
+| `rigging` | element WLL and length: elements are resolved by part number only | — | — |
+| `riser-fatigue-atlas-query` | — | — | used: the earlier rows were recorded while the atlas was stale |
+| `rop-analysis` | — | a7 (bit wear 0), depth (a2 = a3 = 0) | — |
+| `nodal-analysis`, `nodal-analysis-ipr-vlp` | bubble point: the Vogel IPR is built from PI alone | test quality score (both values in the same band) | — |
+| `esp-pump-hydraulics` | — | minimum rate: both values below the design rate | — |
+| `rudder-stock-torque` | LBP, beam, draft and design speed: the torque is evaluated at the sweep speeds from the rudder force and stock arm | charts flag: the example writes no chart format | — |
+| `naval-arch-yaw-moment` | — | charts flag, as above | — |
+| `hull-resistance` | Cm: computed from the midship area | — | — |
+| `platform-stability` | waterplane area: BM uses the waterplane inertia | — | — |
+| `lifting-lug-design` | — | number of slings: the minimum skew factor is 1.1 for 2 and 3 legs | — |
+| `pile-capacity` | — | wall thickness: the plugged tip governs | — |
+| `capex-estimate` | — | water depth: the depth scale is 1.0 below 1,500 m | — |
+| `ffs-campaign-demo` | — | PIPE-02 pitch: tc = tmin gives Rt = 1 and RSF = 1 for any Folias factor | the tc basis of the Level 2 engine is listed for separate review |
+
+Each correction has a test in `tests/workflows/test_unused_inputs_5415_part3_{a,b,c}.py` that fails on main 0c3b4e26.
+
+**Nightly.** `tests/workflows/test_unused_inputs_sweep_nightly.py` (marked `slow`, so the nightly full run keeps it and the PR gate leaves it out) runs the sweep for every offline workflow. A misspelled top-level or `default` key must be refused; any other silent input must already be in the CSV with a disposition other than `used`.
+
+**Still open:** 98 rows in 79 workflows: a misspelled key inside a workflow block is accepted silently. Each needs a declared key set in its router (`refuse_unknown_keys`).

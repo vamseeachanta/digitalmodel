@@ -21,6 +21,7 @@ from typing import Any, Iterable
 
 import yaml
 
+from digitalmodel.common.workflow_inputs import inputs_not_used
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
 from digitalmodel.naval_architecture.yaw_moment import (
     KNOT_TO_M_PER_S,
@@ -347,6 +348,18 @@ def validate_rudder_stock_torque_input(payload: dict[str, Any]) -> RudderStockTo
     )
 
 
+# The torque is the rudder normal force times the stock arm; the force depends
+# on the rudder, the inflow speed and the water density only (#5415).
+_VESSEL_NOT_USED = {
+    key: "not used: the rudder-stock torque is the rudder normal force at the "
+    "swept inflow speed times the stock arm; no hull particular enters it"
+    for key in ("length_between_perpendiculars_m", "beam_m", "draft_m")
+}
+_VESSEL_NOT_USED["design_speed_kn"] = (
+    "not used: the torque is evaluated at the speeds of sweep.speeds only"
+)
+
+
 def run_rudder_stock_torque_sweep(config: RudderStockTorqueInput) -> dict[str, Any]:
     """Run every speed/rudder-angle combination and return rows + metadata."""
 
@@ -400,6 +413,9 @@ def run_rudder_stock_torque_sweep(config: RudderStockTorqueInput) -> dict[str, A
                 "provenance": config.provenance_filename,
                 "artifact_manifest": config.artifact_manifest_filename,
             },
+            "inputs_not_used": inputs_not_used(
+                "vessel", config.raw.get("vessel"), _VESSEL_NOT_USED
+            ),
         },
         "provenance": _provenance_metadata(),
         "rows": rows,
