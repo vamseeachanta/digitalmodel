@@ -5,3 +5,7 @@ One folder per case of the [December 2026 programme](../cfd-programme-2026-12.md
 `common/` holds the dictionary writer, the block-lattice mesher, the run driver, the grid-uncertainty routine and the figure style shared by these cases. OpenFOAM v2606 must be installed; set `FOAM_BASHRC` if it is not in the default place. The partition is geometric (`hierarchical`), so the same mesh always gets the same partition; `manifest.json` stores its checksum.
 
 `vs-01-cylinder-re100/` is outside the programme table: it is the foundational vortex-shedding validation (laminar cylinder at Re = 100, issue 1166) for the wind and VIV work.
+
+## Benchmark registry
+
+[`../benchmark-registry.yaml`](../benchmark-registry.yaml) lists one known-answer case for each case class, with its status: passed, failed or not run. A case is "passed" only when a record in this folder (or another committed record) proves it, and the registry's evidence checks read that record again. Before a report says "validated", run `python -m digitalmodel.solvers.openfoam.benchmark_registry check-report REPORT.md`: the check refuses the word when the case class has no passed entry. Add `--openfoam-version v2606` to require a pass on that version. `python -m digitalmodel.solvers.openfoam.benchmark_fetch zenodo-7635861 --dest DIR` downloads an open data set to a directory outside the repository and checks every file against its checksum.
