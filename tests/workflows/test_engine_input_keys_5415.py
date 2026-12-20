@@ -50,6 +50,19 @@ def test_keys_that_checked_in_inputs_use_beyond_the_base_configuration_are_known
     assert {"well", "synthetic_card", "report"} <= known_top_level_keys("artificial_lift")
 
 
+def test_keys_that_the_code_reads_by_name_are_known():
+    # cathodic_protection reads citation_repo_root programmatically (review note on #5437).
+    assert "citation_repo_root" in known_top_level_keys("cathodic_protection")
+    check_input_keys({"basename": "cathodic_protection", "citation_repo_root": "."}, "cathodic_protection")
+
+
+def test_nodal_summary_file_carries_inputs_not_used(tmp_path):
+    cfg = _example("nodal-analysis")
+    result = _run(cfg, tmp_path)
+    summary = yaml.safe_load(Path(result["outputs"]["summary_json"]).read_text(encoding="utf-8"))
+    assert any(item["input"].endswith("bubble_point_psi") for item in summary["inputs_not_used"])
+
+
 def test_a_basename_without_a_base_configuration_is_not_checked():
     assert known_top_level_keys("no_such_basename") is None
     check_input_keys({"basename": "no_such_basename", "anything": 1}, "no_such_basename")
@@ -58,10 +71,10 @@ def test_a_basename_without_a_base_configuration_is_not_checked():
 def test_parametric_label_columns_are_left_out_of_the_run():
     from digitalmodel.workflows.parametric_run import _without_labels
 
-    case_cfg = {"basename": "riser_stackup", "riser_stackup": {"od_mm": 533.4}, "case_id": "A", "water_depth_ft": 5000}
-    case = {"case_id": "A", "water_depth_ft": 5000, "od_mm": 533.4}
+    case_cfg = {"basename": "riser_stackup", "riser_stackup": {"od_mm": 533.4}, "mud_weight_pcf": 64, "water_depth_ft": 5000}
+    case = {"mud_weight_pcf": 64, "water_depth_ft": 5000, "od_mm": 533.4}
     run_cfg = _without_labels(case_cfg, case, {"od_mm": "riser_stackup.od_mm"}, "riser_stackup")
-    assert "case_id" not in run_cfg and "water_depth_ft" not in run_cfg
+    assert "mud_weight_pcf" not in run_cfg and "water_depth_ft" not in run_cfg
     assert run_cfg["riser_stackup"] == {"od_mm": 533.4}
     check_input_keys(run_cfg, "riser_stackup")
 

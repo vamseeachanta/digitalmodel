@@ -7,9 +7,9 @@ the merged configuration and the result looks as if the input was applied. The
 engine therefore checks these keys once, before the merge.
 
 Known top-level keys of a basename are the keys of its base configuration, the
-keys that its checked-in inputs use beyond it (``base_configs/workflow_keys.yml``,
-written by ``scripts/audits/workflow_keys.py``), the engine keys and the free
-fields: names, notes and paths that no calculation reads. Known ``default`` keys
+keys that its checked-in inputs use beyond it and every key that the code reads
+from a configuration by name (``base_configs/workflow_keys.yml``, written by
+``scripts/audits/workflow_keys.py``), the engine keys and the free fields: names, notes and paths that no calculation reads. Known ``default`` keys
 are the framework settings of the base configurations. A basename without a
 base configuration is not checked.
 """
@@ -58,6 +58,10 @@ def _yaml(resource: str):
         return None
 
 
+#: Table entry with every key that the code reads from a configuration by name.
+READ_BY_CODE = "_read_by_code"
+
+
 @lru_cache(maxsize=None)
 def _extra_keys() -> Mapping[str, frozenset[str]]:
     table = _yaml("base_configs/workflow_keys.yml") or {}
@@ -70,7 +74,9 @@ def known_top_level_keys(basename: str) -> frozenset[str] | None:
     base = _yaml(f"base_configs/modules/{basename}/{basename}.yml")
     if not isinstance(base, Mapping):
         return None
-    return frozenset(str(k) for k in base) | ENGINE_KEYS | FREE_FIELDS | _extra_keys().get(basename, frozenset())
+    extra = _extra_keys()
+    return (frozenset(str(k) for k in base) | ENGINE_KEYS | FREE_FIELDS
+            | extra.get(basename, frozenset()) | extra.get(READ_BY_CODE, frozenset()))
 
 
 def _unknown(where: str, block: Mapping, known: frozenset[str]) -> list[str]:
@@ -98,7 +104,10 @@ def check_input_keys(cfg: Mapping, basename: str) -> None:
     if isinstance(default, Mapping):
         messages += _unknown("default.", default, DEFAULT_KEYS)
     if messages:
+        specific = sorted(known - _extra_keys().get(READ_BY_CODE, frozenset()))
         raise ValueError(
             f"{basename}: unknown input key(s): {'; '.join(messages)}. "
-            f"Known top-level keys: {sorted(known)}; known default keys: {sorted(DEFAULT_KEYS)}."
+            f"Known top-level keys of {basename}: {specific} (and the keys that the code reads by name, "
+            f"listed under {READ_BY_CODE} in base_configs/workflow_keys.yml); "
+            f"known default keys: {sorted(DEFAULT_KEYS)}."
         )

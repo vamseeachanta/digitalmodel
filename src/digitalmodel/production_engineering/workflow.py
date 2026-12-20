@@ -121,8 +121,8 @@ class ProductionEngineeringWorkflow:
         summary_path = directory / output_cfg.get(
             "summary_json", "nodal_analysis_summary.json"
         )
-        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
         summary["inputs_not_used"] = _nodal_inputs_not_used(params)
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
         summary["summary_json"] = str(summary_path)
         if cfg.get("basename") == "nodal_analysis":
             cfg["nodal_analysis"] = {**params, **summary}
