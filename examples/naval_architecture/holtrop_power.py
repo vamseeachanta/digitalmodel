@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Run a published-input resistance and effective-power bookkeeping example.
+"""Run the published Holtrop-Mennen resistance and effective-power example.
 
 Usage and input provenance: docs/examples/holtrop-power.md.
 Uses the package's existing method equations and physical assumptions only.
@@ -27,7 +27,9 @@ REFERENCE_INPUTS: dict[str, Any] = {
     "cm": 0.980,
     "cwp": 0.750,
     "cp": 37500.0 / (205.0 * 32.0 * 10.0 * 0.980),
-    "lcb_pct": -2.02,  # Published aft offset; the API takes positive forward.
+    # Printed as 2.02 % aft of half Lpp, restated on p.170 as -0.75 % relative
+    # to half L, the definition of the formulas (p.166). Positive is forward.
+    "lcb_pct": -0.75,
     "cstern": 10,
     "speed_ms": 25.0 * 1852.0 / 3600.0,
     "abt": 20.0,
@@ -37,6 +39,7 @@ REFERENCE_INPUTS: dict[str, Any] = {
     "appendage_areas": [50.0],
     "appendage_factors": [1.5],
 }
+PUBLISHED_TOTAL_N = 1793.26e3  # p.170, Rtotal
 
 
 def build_result() -> dict[str, Any]:
@@ -53,7 +56,10 @@ def build_result() -> dict[str, Any]:
         key: value for key, value in inputs.items()
         if key not in ("appendage_areas", "appendage_factors")
     })
-    ca = hm.correlation_allowance(inputs["lwl"], inputs["cb"], inputs["draft"])
+    c2 = hc.coeff_c2(hc.coeff_c3(
+        inputs["abt"], inputs["beam"], inputs["draft"], inputs["tf"], inputs["hb"],
+    ))
+    ca = hm.correlation_allowance(inputs["lwl"], inputs["cb"], inputs["tf"], c2)
     # RA = rho*V^2*S*CA/2: Holtrop & Mennen (1982), section 2, p.168.
     components = {
         "viscous_n": friction * factor,
@@ -87,7 +93,7 @@ def build_result() -> dict[str, Any]:
             "page": 170,
             "case_kind": "published hypothetical hull",
         },
-        "limitation": "Bookkeeping only; no reproduction or empirical validation.",
+        "limitation": "Reproduces a published calculation; not a measured resistance.",
         "inputs": inputs,
         # Separate historical assumptions, with external references and the
         # fluid-state limitation given in the usage page; no constants change.
@@ -102,6 +108,7 @@ def build_result() -> dict[str, Any]:
         "froude_number": inputs["speed_ms"] / math.sqrt(hc.G * inputs["lwl"]),
         "components_n": components,
         "total_resistance_n": total,
+        "published_total_resistance_n": PUBLISHED_TOTAL_N,
         "effective_power_w": power,
     }
 
@@ -120,10 +127,11 @@ def main() -> None:
     ) as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")
-    print("Published hypothetical inputs; no reproduction or empirical validation.")
+    print("Published hypothetical ship; not a measured resistance.")
     for name, force in result["components_n"].items():
         print(f"{name}: {force:.1f} N")
     print(f"total_resistance_n: {result['total_resistance_n']:.1f} N")
+    print(f"published total: {result['published_total_resistance_n']:.1f} N")
     print(f"effective_power_w: {result['effective_power_w']:.1f} W")
 
 

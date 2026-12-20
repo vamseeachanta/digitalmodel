@@ -79,4 +79,4 @@ OCIMF coefficients (R4) apply to tankers; the DNV-RP-C205 current-drag model app
 
 - Plots (spectra, loading) are not committed with this study; the worked examples are pinned numerically in `tests/hydrodynamics/test_wave_mechanics_study_examples.py`.
 - Stokes 5th order and stream-function kinematics are not implemented in the repository; only Airy with Wheeler stretching is. Their accuracy against R16 is not established.
-- Holtrop-Mennen is pinned for regression only. Agreement with published model-test data for a specific hull is not established; the published test values were not available in this pass.
+- Holtrop-Mennen reproduces the numerical example of R5 ([check](../naval_architecture/holtrop-reference-qualification.md)). Agreement with published model-test data for a specific hull is not established.

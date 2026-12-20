@@ -25,6 +25,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -90,6 +91,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -129,6 +131,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -194,6 +197,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -233,6 +237,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -298,6 +303,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -337,6 +343,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -402,6 +409,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -441,6 +449,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -506,6 +515,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -545,6 +555,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -610,6 +621,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -649,6 +661,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -714,6 +727,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -753,6 +767,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -818,6 +833,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -857,6 +873,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -922,6 +939,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -961,6 +979,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1026,6 +1045,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1065,6 +1085,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1130,6 +1151,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1169,6 +1191,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1234,6 +1257,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1273,6 +1297,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1338,6 +1363,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1377,6 +1403,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1442,6 +1469,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1481,6 +1509,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1546,6 +1575,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1585,6 +1615,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1650,6 +1681,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1689,6 +1721,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1754,6 +1787,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0
@@ -1793,6 +1827,7 @@
         "hull": {
           "beam": 14.83,
           "block_coefficient": 0.75,
+          "displacement_derived": true,
           "displacement_tonnes": 7034.1470625,
           "draft": 6.17,
           "loa": 100.0
@@ -1858,6 +1893,7 @@
         "dimensions": {
           "beam": 15.33,
           "block_coefficient": 0.8,
+          "displacement_derived": true,
           "displacement_tonnes": 7756.0602,
           "draft": 6.17,
           "loa": 100.0

@@ -37,7 +37,7 @@ from digitalmodel.hydrodynamics.passing_ship.input_schemas import (
 
 @pytest.fixture()
 def minimal_hull():
-    return HullSpec(loa=200.0, beam=32.0, draft=12.0)
+    return HullSpec(loa=200.0, beam=32.0, draft=12.0, block_coefficient=0.75)
 
 
 @pytest.fixture()
@@ -52,7 +52,7 @@ def minimal_passing_track():
 
 @pytest.fixture()
 def minimal_passing_dimensions():
-    return PassingShipDimensions(loa=250.0, beam=40.0, draft=14.0)
+    return PassingShipDimensions(loa=250.0, beam=40.0, draft=14.0, block_coefficient=0.75)
 
 
 @pytest.fixture()
@@ -157,11 +157,11 @@ def full_spec_dict():
 
 class TestHullSpec:
     def test_hull_spec_basic_construction(self):
-        hull = HullSpec(loa=200.0, beam=32.0, draft=12.0)
+        hull = HullSpec(loa=200.0, beam=32.0, draft=12.0, block_coefficient=0.75)
         assert hull.loa == 200.0
         assert hull.beam == 32.0
         assert hull.draft == 12.0
-        assert hull.block_coefficient == 0.75  # default
+        assert hull.block_coefficient == 0.75
 
     def test_hull_spec_displacement_derived_when_not_given(self):
         hull = HullSpec(loa=100.0, beam=20.0, draft=10.0, block_coefficient=0.5)
@@ -169,20 +169,21 @@ class TestHullSpec:
         assert abs(hull.displacement_tonnes - expected) < 1e-6
 
     def test_hull_spec_explicit_displacement_preserved(self):
-        hull = HullSpec(loa=100.0, beam=20.0, draft=10.0, displacement_tonnes=9999.0)
+        hull = HullSpec(loa=100.0, beam=20.0, draft=10.0, block_coefficient=0.5,
+                        displacement_tonnes=9999.0)
         assert hull.displacement_tonnes == 9999.0
 
     def test_hull_spec_requires_positive_loa(self):
         with pytest.raises(Exception):
-            HullSpec(loa=-10.0, beam=32.0, draft=12.0)
+            HullSpec(loa=-10.0, beam=32.0, draft=12.0, block_coefficient=0.75)
 
     def test_hull_spec_requires_positive_beam(self):
         with pytest.raises(Exception):
-            HullSpec(loa=200.0, beam=0.0, draft=12.0)
+            HullSpec(loa=200.0, beam=0.0, draft=12.0, block_coefficient=0.75)
 
     def test_hull_spec_requires_positive_draft(self):
         with pytest.raises(Exception):
-            HullSpec(loa=200.0, beam=32.0, draft=-1.0)
+            HullSpec(loa=200.0, beam=32.0, draft=-1.0, block_coefficient=0.75)
 
     def test_hull_spec_block_coefficient_bounds(self):
         with pytest.raises(Exception):
@@ -428,7 +429,8 @@ class TestPassingShipSpec:
         with pytest.raises(Exception):
             PassingShipScenario(
                 vessel_type="ferry",
-                dimensions=PassingShipDimensions(loa=100.0, beam=20.0, draft=5.0),
+                dimensions=PassingShipDimensions(
+                    loa=100.0, beam=20.0, draft=5.0, block_coefficient=0.75),
                 track=minimal_passing_track,
             )
 
@@ -450,10 +452,12 @@ class TestPassingShipSpec:
         d = {
             "name": "deep_water",
             "moored_vessel": {
-                "hull": {"loa": 200.0, "beam": 32.0, "draft": 12.0}
+                "hull": {"loa": 200.0, "beam": 32.0, "draft": 12.0,
+                         "block_coefficient": 0.75}
             },
             "passing_ship": {
-                "dimensions": {"loa": 200.0, "beam": 32.0, "draft": 12.0},
+                "dimensions": {"loa": 200.0, "beam": 32.0, "draft": 12.0,
+                               "block_coefficient": 0.75},
                 "track": {"speed_knots": 5.0, "separation_m": 100.0},
             },
             "environment": {"water_depth": "infinite"},

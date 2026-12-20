@@ -97,24 +97,52 @@ def test_invalid_section_is_refused():
         screen_ttr(tension_factor=1.4, **{**CASE, "inner_strings": ((OD, 0.01),)})
 
 
-def test_offset_only_is_rigid_tilt_without_moment():
+def _string_slopes(x, w, t_base, t_top, length, ei):
+    """Varying-tension string T y' = C - w z with first-order pinned-end layers (#4860).
+
+    C = [X + w (L/q - Tb ln(Tt/Tb)/q^2)] q / ln(Tt/Tb); end layer -/+ y''/k, k = sqrt(T/EI).
+    """
+    q = (t_top - t_base) / length
+    log = math.log(t_top / t_base)
+    c = (x + w * (length / q - t_base * log / q**2)) * q / log
+
+    def curvature(z, t):
+        return -(q * (c - w * z) + w * t) / t**2
+
+    lower = c / t_base + curvature(0.0, t_base) / math.sqrt(t_base / ei)
+    upper = (c - w * length) / t_top - curvature(length, t_top) / math.sqrt(t_top / ei)
+    return lower, upper
+
+
+_EI = 207.0e9 * math.pi / 64.0 * (OD**4 - (OD - 2.0 * WT) ** 4)
+
+
+def test_offset_only_follows_the_varying_tension_string():
+    # #4860: tension varies from T_base = 0.4 W L to T_top = 1.4 W L. With no
+    # current, T y' = C is constant, so the riser is not a rigid tilt: the
+    # lower slope is X q / (Tb ln(Tt/Tb)) = 0.05 x 1.0 / (0.4 ln 3.5) = 0.099779
+    # less the end layer.
+    w_l = _hand_submerged_weight() * 1500.0
     r = screen_ttr(tension_factor=1.4, **{**CASE, "top_offset_m": 75.0})
-    assert r.response.angle_lower_rad == pytest.approx(75.0 / 1500.0, rel=1e-9)
-    assert r.response.angle_upper_rad == pytest.approx(75.0 / 1500.0, rel=1e-9)
-    assert r.response.max_bending_moment_nm == pytest.approx(0.0, abs=1.0)
+    lower, upper = _string_slopes(75.0, 0.0, 0.4 * w_l, 1.4 * w_l, 1500.0, _EI)
+    assert 0.05 / (0.4 * math.log(3.5)) == pytest.approx(0.0997795, rel=1e-6)
+    assert r.response.angle_lower_rad == pytest.approx(lower, rel=1e-3)
+    assert r.response.angle_upper_rad == pytest.approx(upper, rel=1e-3)
+    assert r.response.angle_lower_rad > 75.0 / 1500.0 > r.response.angle_upper_rad
+    assert r.response.tension_model == "varying"
 
 
-def test_current_end_slope_approaches_taut_string_limit():
+def test_current_end_slope_follows_the_varying_tension_string():
     q = 200.0  # N/m uniform drag, assumed
     r = screen_ttr(tension_factor=1.6, **{**CASE, "current_load_n_per_m": q})
-    t_base = 0.6 * _hand_submerged_weight() * 1500.0
-    string = q * 1500.0 / (2.0 * t_base)
-    # beam correction is -q/(kT), k = sqrt(T/EI): a fraction 2/(kL) of the string slope
-    ei = 207.0e9 * math.pi / 64.0 * (OD**4 - (OD - 2.0 * WT) ** 4)
-    k = math.sqrt(t_base / ei)
-    assert r.response.angle_lower_rad == pytest.approx(string, rel=2.5 / (k * 1500.0))
-    assert r.response.angle_lower_rad < string
-    assert r.response.angle_lower_rad == pytest.approx(string - q / (k * t_base), rel=1e-6)
+    w_l = _hand_submerged_weight() * 1500.0
+    t_base = 0.6 * w_l
+    lower, _ = _string_slopes(0.0, q, t_base, 1.6 * w_l, 1500.0, _EI)
+    assert r.response.angle_lower_rad == pytest.approx(lower, rel=1e-3)
+    # The constant base tension of the first slice bounds the varying result.
+    k = math.sqrt(t_base / _EI)
+    constant_base = q * 1500.0 / (2.0 * t_base) - q / (k * t_base)
+    assert r.response.angle_lower_rad < constant_base
     assert r.screening_tension_n == pytest.approx(t_base, rel=1e-12)
 
 

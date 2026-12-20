@@ -1,0 +1,1 @@
+- Citations (#4253): the ABS Position Mooring citation points to `wikis/engineering-standards/wiki/standards/abs-position-mooring.md`, where the record lives, instead of the `engineering` wiki. `citations.registry.ABS_POSITION_MOORING_WIKI_PATH` is the one definition; `orcaflex.mooring_design` uses it. The mooring MBL golden's result hash changes with the path; no factor changes.

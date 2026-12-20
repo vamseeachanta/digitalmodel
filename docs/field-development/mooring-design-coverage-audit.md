@@ -67,7 +67,7 @@ also describes the older DNV attribution.
 2. **Resolve and validate.** `_resolve_sf_for_condition` calls the registry.
    `validate_citation` reads frontmatter and compares `code_id`, `publisher`
    and `revision` against `ABS-POSITION-MOORING`, `ABS` and `2022-04`.
-   The [test page](../../tests/citations/fixtures/knowledge/wikis/engineering/wiki/standards/abs-position-mooring.md)
+   The [test page](../../tests/citations/fixtures/knowledge/wikis/engineering-standards/wiki/standards/abs-position-mooring.md)
    proves fixture resolution only. A missing page or mismatched field raises
    `CitationResolutionError` with the code ID, including on an override.
    The section locator and numerical value are outside this comparison.

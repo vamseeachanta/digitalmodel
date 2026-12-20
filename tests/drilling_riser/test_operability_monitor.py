@@ -101,6 +101,7 @@ def test_every_gauge_equals_its_seam():
     d = _committed()
     sc = d["scenario"]
     wd, length, tension = sc["water_depth_m"], 1500.0, 3000000.0
+    bottom = tension - 1600.0 * length  # rsu_a apparent weight, operability_configs.yml (#4860)
     section = RiserSection(outer_diameter_m=0.5334, wall_thickness_m=0.0254)
     cur = sc["current_speed_mps"]
     crit, _ = build._criteria_from_atlas_config()
@@ -126,7 +127,8 @@ def test_every_gauge_equals_its_seam():
         # flex-joint (twin B): predicted -> corrected -> decision -> utilisation
         drag = CurrentProfile(surface_speed_mps=cur).drag_load_n_per_m(section.outer_diameter_m)
         pred = solve_static_response(length_m=length, top_offset_m=snap.vessel_offset_m,
-                                     tension_n=tension, ei_nm2=section.ei_nm2, current_load_n_per_m=drag)
+                                     tension_n=tension, ei_nm2=section.ei_nm2, current_load_n_per_m=drag,
+                                     bottom_tension_n=bottom)
         corr = correct_flexjoint_response(pred, models)
         assert p["flexjoint_uc"] == round(float(flexjoint_utilisation(corr.decision_static_angle_deg, crit)), 6)
         # decision = max(corrected, raw) — never relaxes
@@ -137,7 +139,8 @@ def test_every_gauge_equals_its_seam():
         assert p["wh_moment_knm"] == round(wh.max_moment_nm / 1000.0, 3)
         # drift-off
         dr = drift_off_screen(snap.dp, condition, section=section, water_depth_m=wd, length_m=length,
-                              tension_n=tension, criteria=crit, config=drift_cfg, x0_m=snap.vessel_offset_m)
+                              tension_n=tension, criteria=crit, config=drift_cfg, x0_m=snap.vessel_offset_m,
+                              bottom_tension_n=bottom)
         assert p["r_watch_m"] == round(dr.r_watch_m, 3)
         assert p["drift_status"] == dr.status
 
@@ -288,5 +291,5 @@ def test_escalate_channels_are_distinct():
     d = _committed()
     assert any(p["drift_status"] == "escalate" for p in d["track"])
     # and the operability-escalate path exists via the live screen (boundary between knots)
-    s = screen_operability("rsu_a__drilling", 3.5, 0.0, atlas_root=_ATLAS_ROOT)
+    s = screen_operability("rsu_a__drilling", 1.5, 0.0, atlas_root=_ATLAS_ROOT)  # exact UC 1.014 (#4860)
     assert s.light == "ESCALATE"

@@ -57,7 +57,7 @@ def test_components_are_summed_and_incomplete_ones_reported():
 def test_static_response_rejects_bad_inputs(change, message):
     good = dict(length_m=1000.0, top_offset_m=10.0, tension_n=1e6, ei_nm2=1e8, current_load_n_per_m=0.0, n_nodes=11)
     with pytest.raises(ValueError, match=message):
-        solve_static_response(**{**good, **change})
+        solve_static_response(**{**good, **change}, constant_tension=True)
 
 
 def test_an_unknown_criteria_set_is_rejected():

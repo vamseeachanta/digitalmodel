@@ -35,6 +35,12 @@ CHANGES = [{
     "revision": "C", "date": "2026-12-19",
     "change": "Finding F3: a finite depth is refused unless the placeholder factor is "
               "accepted; no computed load changed.",
+}, {
+    "revision": "D", "date": "2026-12-19",
+    "change": "Findings F7 and F8 are closed. The integrals use the configured tolerance, "
+              "1e-6 by default instead of a fixed 1e-4. Yaw at stagger 40 m changes from "
+              "393514.8771 to 393514.8767 N m in deep water and from 393515.1122 to "
+              "393515.1118 N m with the placeholder depth factor; no other load changed.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -94,8 +100,8 @@ FINDINGS = [
     ("F4", "calculate_forces(velocity=None) substituted 5.0 m/s and ignored CalculationConfig.passing_velocity (PS-01).", "Fixed by #5002: the configured speed is used, and a missing speed raises."),
     ("F5", "The force integrals caught every exception and returned 0.0 (PS-02); separation and speed had no domain validation (PS-03).", "Fixed by #5002: an integral that does not converge raises, as do overlapping hulls, a negative speed and non-finite input."),
     ("F6", "The result-cache key omitted beam, draft, Cb, density and current; mutated configs returned stale forces (PS-09).", "Fixed here; tests/hydrodynamics/passing_ship/test_review_fixes_3326.py."),
-    ("F7", "UnitConverter mapped 'moment' to 'lbf.ft', which was not in its table, so SI moments were returned unchanged under an Imperial label (PS-11).", "Fixed here (lbf.ft = 4.44822 N x 0.3048 m). Unknown units still pass through unchanged: open."),
-    ("F8", "Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI exit status (PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).", "Open in #4979. The CLI scenario defaults (PS-06) were removed by #5002."),
+    ("F7", "UnitConverter mapped 'moment' to 'lbf.ft', which was not in its table, so SI moments were returned unchanged under an Imperial label (PS-11).", "Fixed here (lbf.ft = 4.44822 N x 0.3048 m). An unknown or mismatched unit now raises (#4979)."),
+    ("F8", "Relative speed is U - current, a scalar subtraction whose sign is lost through U^2 (PS-08). CLI exit status (PS-07), time-history window checks (PS-10), schema Cb and density defaults (PS-12) and unused CalculationConfig fields (PS-21).", "Fixed for #4979: a current at or above the passing speed raises, a failed file gives exit code 1, the window is checked, Cb is required, a derived displacement uses the site density, the tolerance and harmonic count are applied, and the two settings without effect warn. The CLI scenario defaults (PS-06) were removed by #5002."),
 ]
 
 
@@ -322,7 +328,7 @@ p.caption {{ font-size: 0.9em; margin-top: 0.3em; }}
 <pre>F_y = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) y / r³ dη dξ
 F_x = (2/3) ρ U² A1 A2 ∬ S1'(ξ) S1'(η) d / r³ dη dξ
 M_z = (2/3) ρ U² A1 A2 ∬ η S1'(ξ) S1'(η) y / r³ dη dξ</pre>
-<p>Here S1' = −8x/L² is the slope of the unit shape, so S1'(ξ)S1'(η) = 4ξη/(a²b²) with a = L1/2 and b = L2/2. SciPy <code>dblquad</code> evaluates the integrals with absolute and relative tolerance 1e-4 [S]. The reference port evaluates Wang's form with ρU²/(2π) for surge, ρU²/π for sway and x S' + S in the yaw integrand [R]. Finite depth multiplies the deep loads by <code>finite_depth_correction</code> [S].</p>
+<p>Here S1' = −8x/L² is the slope of the unit shape, so S1'(ξ)S1'(η) = 4ξη/(a²b²) with a = L1/2 and b = L2/2. SciPy <code>dblquad</code> evaluates the integrals with absolute and relative tolerance 1e-6, the default of <code>CalculationConfig.integration_tolerance</code> [S]. The reference port evaluates Wang's form with ρU²/(2π) for surge, ρU²/π for sway and x S' + S in the yaw integrand [R]. Finite depth multiplies the deep loads by <code>finite_depth_correction</code> [S].</p>
 <table><thead><tr><th>Public function / source</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>
 <p class="caption">Table 3. Public functions and calculator methods, bound to the source by the builder.</p>
 <p>Public types: ForceResults, ResultCache, PassingShipCalculator; VesselConfig, EnvironmentalConfig, CalculationConfig, PassingShipConfig, YAMLConfigParser, UnitConverter, ConfigurationMerger; ForceTimeHistory; MooringResponse; AnalysisResult; the input_schemas models; ResultExporter; and the visualization classes. CLI, preparation and plotting entry points are outside this report [S].</p>
@@ -357,7 +363,7 @@ I0 = 4 J / (a² b²)</pre>
 <li>Mooring response, wind, current, export, CLI, benchmark page and plotting are NOT_EVALUATED in this report. The non-public reference behind <code>generate_benchmark_report</code> is not cited here.</li>
 <li>Slender-body assumptions apply: parabolic sectional area, parallel tracks, no free surface, no hull-shape data. Mooring or operability acceptance is not assessed.</li></ul>
 <h2 id="s9">9. Way forward</h2>
-<p>Resolve F1 and F2 by owner decision: either adopt Wang's prefactors and yaw integrand, which turns the strict xfail of #4672 into a pass, or document the calculator as a different model. Replace the finite-depth placeholder with the image sum already in the reference port, or remove it (F3). Land the remaining #4979 items. Then rebuild this report; the manifest test fails on any change to the bound sources.</p>
+<p>Resolve F1 and F2 by owner decision: either adopt Wang's prefactors and yaw integrand, which turns the strict xfail of #4672 into a pass, or document the calculator as a different model. Replace the finite-depth placeholder with the image sum already in the reference port, or remove it (F3). Then rebuild this report; the manifest test fails on any change to the bound sources.</p>
 <details id="changes-panel"><summary>Engineering changes</summary><p>{escape(CHANGES[-1]['change'])}</p></details>
 <h2 id="s10">10. References and evidence</h2>
 <ul><li>[H] Hand derivations in section 5: areas, by-parts closed form, antisymmetry, U² scaling and the far-field series. Expected values are recomputed independently in the dedicated test.</li>

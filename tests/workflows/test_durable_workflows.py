@@ -1710,9 +1710,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert coefficients["cp_from_cb_cm"] == pytest.approx(0.614124872)
         assert result["froude_number"] == pytest.approx(0.223226279)
         assert result["wetted_surface_m2"] == pytest.approx(2429.246060393)
-        # PR #4236 corrected the upper T/L branch of c12 and the Holtrop entrance half-angle.
-        assert result["total_resistance_N"] == pytest.approx(197514.182442368)
-        assert result["effective_power_W"] == pytest.approx(1524809.488455084)
+        # #2020: Holtrop and Mennen (1982) wave exponent m2, p. 167. The value is an
+        # independent transcription of the paper; test_holtrop_published_example.py
+        # holds the comparison with the published example.
+        assert result["total_resistance_N"] == pytest.approx(195697.753222576)
+        assert result["effective_power_W"] == pytest.approx(1510786.654878290)
+        assert result["method_range_flags"] == []
     elif workflow["id"] == "hull-seakeeping":
         result = cfg["naval_arch"]["hull_seakeeping"]["result"]
         assert cfg["naval_arch"]["calculation"] == "hull_seakeeping"

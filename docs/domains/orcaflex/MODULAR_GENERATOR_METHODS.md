@@ -493,7 +493,7 @@ environment:                     # WHERE (sea conditions)
   waves:
     type: dean_stream            #   Wave theory
     height: 6                    #   Hs (m)
-    period: 7                    #   Tp (s)
+    period: 7                    #   Wave period (s); spectral waves take tp or tz
   current:
     speed: 0.7                   #   Reference speed (m/s)
     profile: [[0,1.0],[100,0.3]] #   Depth-varying profile
