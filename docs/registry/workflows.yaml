@@ -1283,6 +1283,14 @@ workflows:
       - examples/workflows/lifting-lug-atlas-query/results/input_result.yml
     test: tests/workflows/test_durable_workflows.py::test_workflow_registry[lifting-lug-atlas-query]
     runtime: offline
+  - id: platform-screen
+    basename: platform_screen
+    title: Semisubmersible feasibility screen — mooring, stability, heave and riser travel in one pass, one table with the governing check
+    input: examples/workflows/platform-screen/input.yml
+    outputs:
+      - examples/workflows/platform-screen/results/platform_screen/platform_screen_summary.json
+    test: tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-screen]
+    runtime: offline
   - id: weather-window
     basename: weather_window
     title: Weather-window (workability) screening — persistence of Hs vs an operational limit (DNV-OS-H101)
