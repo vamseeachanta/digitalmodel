@@ -70,7 +70,7 @@ def deck_layout(dat_file: Path) -> Dict:
     """Return the structures and symmetry options an AQWA deck declares.
 
     Structures are the numbers ``n`` of the ``ELMn`` (Deck 2) and ``FDRn``
-    (Deck 6) block headers. A symmetry option is a ``SYMX`` or ``SYMY`` card
+    (Deck 6) block headers and of the Deck 1 ``STRC n`` cards. A symmetry option is a ``SYMX`` or ``SYMY`` card
     in columns 7-10, the layout ``aqwa_backend`` writes. Comment lines
     (first character ``*``) are skipped.
     """
@@ -88,6 +88,12 @@ def deck_layout(dat_file: Path) -> Dict:
         card = raw[6:10].strip().upper()
         if card in {"SYMX", "SYMY"}:
             symmetry.add(card)
+        elif card == "STRC":
+            # Deck 1 declares each body with STRC n; multi-body decks written
+            # by aqwa_backend share one ELM1 and one FDR1 header.
+            number = raw[10:].split()
+            if number and number[0].isdigit():
+                structures.add(int(number[0]))
     return {"structures": sorted(structures), "symmetry": sorted(symmetry)}
 
 

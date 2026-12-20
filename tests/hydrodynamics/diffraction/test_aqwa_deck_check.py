@@ -381,3 +381,17 @@ def test_shipped_example_finds_its_deck_and_checks():
     check = parse_listing_with_deck(SHIP_LIS, deck)["deck_check"]
     assert check["status"] == CHECKED
     assert (check["listed_frequency_count"], check["listed_heading_count"]) == (8, 9)
+
+
+def test_backend_multi_body_deck_with_shared_headers_is_not_checked(tmp_path):
+    """aqwa_backend writes one ELM1 and one FDR1 but a STRC card per body."""
+    deck = _deck(tmp_path, deck2=("          ELM1", " END"))
+    text = deck.read_text(encoding="ascii")
+    deck1 = "\n".join(
+        ["          COOR", "      STRC        1", "      STRC        2", " END"]
+    )
+    deck.write_text(deck1 + "\n" + text, encoding="ascii")
+    assert deck_layout(deck)["structures"] == [1, 2]
+    check = parse_listing_with_deck(_listing(tmp_path), deck)["deck_check"]
+    assert check["status"] == NOT_CHECKED
+    assert "structures [1, 2]" in check["reason"]

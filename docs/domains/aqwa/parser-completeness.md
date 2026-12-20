@@ -159,7 +159,7 @@ found, or recorded by the runner, is compared under these limits:
 
 | Deck | Status | Why |
 | --- | --- | --- |
-| More than one structure (`ELMn` or `FDRn` numbers) | `not checked against the deck` | The listing parser reads one table per quantity and does not attribute it to a structure. |
+| More than one structure (`ELMn` or `FDRn` headers, or Deck 1 `STRC` cards) | `not checked against the deck` | The listing parser reads one table per quantity and does not attribute it to a structure. |
 | `SYMX` or `SYMY` option (columns 7-10) | `frequencies checked` | The listed heading set under a symmetry option has not been checked against a real listing. |
 | Structure grid only in `FILE`/`CSTR`/`CPDB` | `not checked against the deck` | The external database is not read. |
 | No deck found | `not checked against the deck` | Nothing to compare. |
