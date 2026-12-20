@@ -94,6 +94,7 @@
             "ok": true
           },
           "assessment_type": "LML",
+          "fca_in": 0.0,
           "flaw_length_in": 6.0,
           "folias_factor": 1.8657826892428444,
           "lambda": 2.2735549639085137,
@@ -102,10 +103,18 @@
           },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
           "rsf": 0.5896060058646886,
+          "rsf_by_t_c_basis": {
+            "t_min": 0.5896060058646886,
+            "t_rd - FCA": 0.5987062070357629
+          },
           "rt": 0.4,
           "strength_factor_comparison": "BELOW_ALLOWABLE_REDUCED_RATING_EVALUATED",
           "t_am_in": 0.42000000000000004,
-          "t_mm_in": 0.2
+          "t_c_basis": "t_min",
+          "t_c_basis_note": "API 579-1 (2021) Part 5 is not held in this repository; the lower RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)",
+          "t_c_in": 0.5,
+          "t_mm_in": 0.2,
+          "t_rd_in": 0.48888888888888893
         },
         "life_basis": "fixed-geometry reduced local-loss rating; lambda-range applicability only",
         "life_limit_wall_in": 0.1422800971996928,
@@ -528,6 +537,7 @@
             "ok": true
           },
           "assessment_type": "LML",
+          "fca_in": 0.0,
           "flaw_length_in": 2.0,
           "folias_factor": 1.2408200445587279,
           "lambda": 1.0603010411540394,
@@ -536,10 +546,18 @@
           },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
           "rsf": 0.8854356310284619,
+          "rsf_by_t_c_basis": {
+            "t_min": 0.8854356310284619,
+            "t_rd - FCA": 0.8854356310284619
+          },
           "rt": 0.6,
           "strength_factor_comparison": "BELOW_ALLOWABLE_REDUCED_RATING_EVALUATED",
           "t_am_in": 0.48944444444444446,
-          "t_mm_in": 0.3
+          "t_c_basis": "t_min",
+          "t_c_basis_note": "API 579-1 (2021) Part 5 is not held in this repository; the lower RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)",
+          "t_c_in": 0.5,
+          "t_mm_in": 0.3,
+          "t_rd_in": 0.5
         },
         "life_basis": "point-minimum pressure wall",
         "life_limit_wall_in": 0.1702724358974359,
@@ -824,12 +842,12 @@
   "builder_sha256_lf": "82acc1d344a0ae3de06a993051bbc164caf8ad806eb3ef1fa9214b647bce5c52",
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "9455ec29d26ab267b2899c5e22bed026a0bea53c7e82a0316956f86fba598399",
-    "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "94e4bf53193888dfa7e5af939ed1c183dc4d12f8f553dcf3d89a396bd603437f",
+    "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "74e0903a29767701a5646bb880d50d6b73f607f2fe5716c55a0f8aba06dc5004",
     "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "8ba27388db4eca15f513e22f3537ad18c977b67c422c4252f1cb01f92e472287",
     "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "fe9fe1e164bbabcc1dcf31d581a4065f1dc35af4e114b087b5d077e3815dc18e",
     "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "d43e878719b1b932a94bf45a36c36ddf23137fed4a6ae15192a48af036969696",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "7f85a0ee3e8763f5ea16f4695e51e718cdd760c37f3035aadde21d5394e813f3",
-    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "3ff23a17586a1974ff296c3456bb51454d9bd62231649a70b4d0863ef15646c1",
+    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "da385925f6f2e8829d5cd2e7026e3facee3788fd972c548239fb56737914c111",
     "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "d11ea6d479ab18a9000ee1d19a5c6e0fd4b1645f3c7402d96441944ad5d4765b",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "801b30fd0737840f429f80acef6cdbda40f689f64a0b82ea03ae1c953707dbf7",
     "src/digitalmodel/asset_integrity/circumferential_defect.py": "8f3defda84f45887f7871e84190f1ab96933c1397cf7402f9dd3fec06edf9645",

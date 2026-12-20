@@ -61,9 +61,6 @@ _WELD_REASON = (
     "read only by the ASME B31 and 30 CFR Part 250 burst checks, which no "
     "internal_pressure load condition of this pipe selects"
 )
-_K_REASON = (
-    "not read: the API STD 2RD burst check uses k for API 5L pipe for every grade"
-)
 _LOAD_CONDITIONS = ("internal_pressure", "external_pressure", "collapse_propagation")
 
 
@@ -124,9 +121,12 @@ def _inputs_not_used(cfg: dict[str, Any]) -> list[dict[str, str]]:
         }
         not_used += inputs_not_used(f"DesignFactors.{code}", factors, unused_loads)
         if "API STD 2RD-2013" in str(code) and (("internal_pressure", code) in evaluated):
-            k = (factors.get("internal_pressure") or {}).get("k")
-            not_used += inputs_not_used(
-                f"DesignFactors.{code}.internal_pressure.k", k,
-                {"API 5CT": _K_REASON, "ASME": _K_REASON},
-            )
+            internal = factors.get("internal_pressure") or {}
+            k, named = internal.get("k"), internal.get("k_basis")
+            if isinstance(k, dict) and named in k:
+                reason = f"not read: k_basis selects the {named} row"
+                not_used += inputs_not_used(
+                    f"DesignFactors.{code}.internal_pressure.k", k,
+                    {row: reason for row in k if row != named},
+                )
     return not_used

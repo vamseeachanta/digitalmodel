@@ -2023,9 +2023,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["ffs"]
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
-        assert result["verdict"] == "ACCEPT"
-        # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
-        # is provisional, so clearance is withheld (#3279 A11)
+        # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803
+        # (was 1.000 with t_c = t_min), below RSFa 0.9, so the line re-rates.
+        assert result["verdict"] == "RE_RATE"
+        assert result["rsf"] == pytest.approx(0.8032, abs=1e-4)
+        # the measurement-sufficiency catch: an under-measured result is
+        # provisional, so clearance is withheld (#3279 A11)
         assert result["sufficiency_status"] == "TAKE_MORE"
         assert result["passes"] is False
         assert result["t_nominal_in"] == pytest.approx(0.5)
@@ -2080,9 +2083,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert res["fatigue_proxy"] > 0.0
     elif workflow["id"] == "ffs-campaign-demo":
         result = cfg["ffs_campaign"]
-        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 6, 1]
+        # #5415 (PRO-121): PIPE-02 risk 6 -> 12; PIPE-03 re-rates instead of REPAIR.
+        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 12, 1]
         assert len(result["sufficiency"]) == 5
-        assert set(result["repair_recommendations"]) == {"PIPE-03", "PIPE-04"}
+        assert set(result["repair_recommendations"]) == {"PIPE-04"}
         report = (output_root / workflow["outputs"][0]).read_text(encoding="utf-8")
         assert report == result["report_html"]
         saved = yaml.safe_load((input_path.parent / "results/input.yml").read_text(encoding="utf-8"))
