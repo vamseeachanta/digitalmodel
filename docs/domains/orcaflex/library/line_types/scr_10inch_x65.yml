@@ -2,14 +2,15 @@
 # Category: line_types
 # Generated: 2026-01-19 08:11:31
 # Description: Standard 10-inch steel catenary riser
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.2731
 ID: 0.2461
-MassPerUnitLength: 80.5
-EA: 785000000.0
+MassPerUnitLength: 0.0805
+EA: 785000.0
 CompressionIsLimited: Yes
 EI:
-- 1850000.0
+- 1850.0
 - ~
 GJ: 0
 PoissonRatio: 0.3
