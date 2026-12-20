@@ -189,7 +189,9 @@ def _versioned_path_launchers() -> list[Path]:
             match = _VERSIONED_LAUNCHER.fullmatch(entry)
             if not match:
                 continue
-            candidate = os.path.join(directory, entry)
+            # Absolute, not resolved: the solver runs with cwd set to the output
+            # directory, and a relative PATH entry must not move the launcher.
+            candidate = os.path.abspath(os.path.join(directory, entry))
             if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
                 found.setdefault(int(match.group(1)), Path(candidate))
     return [found[key] for key in sorted(found, reverse=True)]
