@@ -92,6 +92,24 @@ def test_missing_input_is_refused_by_name():
         screen(inputs)
 
 
+@pytest.mark.parametrize(
+    "where, edit",
+    [
+        ("inputs", lambda d: d.update(current=1.0)),
+        (r"lines\[1\]", lambda d: d["lines"][1].update(azimuth=45.0)),
+        (r"lines\[0\]\.segments\[0\]", lambda d: d["lines"][0]["segments"][0].update(diameter=0.1)),
+        ("load", lambda d: d["load"].update(heading=90.0)),
+        (r"hull_points\[0\]", lambda d: d.update(hull_points=[{"name": "p", "point": [0, 0, -5], "radius": 1}])),
+    ],
+)
+def test_unknown_key_is_refused_by_name(where, edit):
+    """#5484: a key the screen does not read (a misspelled azimuth_deg) is refused, not ignored."""
+    inputs = _symmetric()
+    edit(inputs)
+    with pytest.raises(ValueError, match=rf"{where}: unknown key"):
+        screen(inputs)
+
+
 def test_clearance_is_signed_and_negative_means_contact():
     inputs = _symmetric(load=0.0, ea=7.0e8)
     # 20 m out along line 1 the line is just below the fairlead; one point well above

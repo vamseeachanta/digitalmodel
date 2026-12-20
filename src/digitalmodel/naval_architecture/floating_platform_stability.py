@@ -174,7 +174,8 @@ def compute_gz_curve(
     GZ = KN - KG * sin(heel)  (cross curves method)
 
     Args:
-        gm_m: metacentric height
+        gm_m: metacentric height. Not used with ``kn_values``: GZ then comes
+            from KN and KG only (#5484).
         heel_angles_deg: list of heel angles
         kg_m: KG for the cross-curve method; required with ``kn_values``
         kn_values: optional KN values from cross curves
@@ -185,8 +186,9 @@ def compute_gz_curve(
         List of (heel_deg, gz_m) pairs.
 
     Raises:
-        ValueError: For nonfinite input, KN without KG, KN values that do not
-            match their angles, or a heel angle outside the KN table.
+        ValueError: For nonfinite input, KN without KG, KG or KN angles
+            without KN values, KN values that do not match their angles, or
+            a heel angle outside the KN table.
     """
     if heel_angles_deg is None:
         heel_angles_deg = list(range(0, 91, 5))
@@ -197,6 +199,10 @@ def compute_gz_curve(
     if kn_values is None:
         if kn_angles_deg is not None:
             raise ValueError("kn_angles_deg needs kn_values")
+        if kg_m is not None:
+            raise ValueError(
+                "kg_m needs kn_values: GZ = GM sin(heel) does not use KG"
+            )
         return [(heel, gm_m * math.sin(math.radians(heel))) for heel in heel_angles_deg]
 
     if kg_m is None:

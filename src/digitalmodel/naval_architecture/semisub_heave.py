@@ -174,6 +174,12 @@ class HeaveInput:
                                  "give added_mass_t for circular plates")
         if not any(m.pierces_surface for m in self.members):
             raise ValueError("no member pierces the water surface: there is no waterplane")
+        if given and self.added_mass_t > 0.0 and not self.submerged():
+            # The added mass is shared among the fully submerged members; with none it would be
+            # dropped and the natural period would read short (PRO-163, #5484).
+            raise ValueError("added_mass_t: no member is fully submerged, so there is no pontoon "
+                             "or plate to carry the added mass; add the submerged members, or "
+                             "give 0")
 
     def submerged(self) -> list[Member]:
         return [m for m in self.members if not m.pierces_surface]
