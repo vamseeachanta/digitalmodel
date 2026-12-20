@@ -16,6 +16,7 @@ import json
 import math
 from pathlib import Path
 from typing import Any
+from digitalmodel.common import validate as _v
 
 # ----------------------------------------------------------------------------
 # RAO basis vocabulary (lever upgraded as licensed runs complete)
@@ -624,6 +625,8 @@ def compute_splashzone_set(
 # ---------------------------------------------------------------- operability
 def compute_operability(hs_scatter_limits: list[float]) -> list[dict[str, Any]]:
     """Weather-window operability table (% time below each Hs limit)."""
+    for _i, _hs in enumerate(hs_scatter_limits):
+        _v.non_negative(f"hs_scatter_limits[{_i}]", _hs)
     from digitalmodel.orcaflex.weather_window import ScatterDiagram, OperabilityTable
 
     limits = [float(h) for h in hs_scatter_limits]
