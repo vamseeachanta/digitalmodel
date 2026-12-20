@@ -22,7 +22,12 @@ Only files under ``src/digitalmodel/`` are recorded. A module that collection
 already imported and whose code the test never calls (a table of constants that
 only a module-level statement reads) is not seen; the record states that limit.
 
-``check`` exits 1 when a registry row or a parametric row has no entry.
+It also runs every page generator registered in ``scripts/check_generated_html.py``
+in a shadow copy of the repository, as that check does, and records the files
+under ``src/digitalmodel/`` each generator process loads or opens (``pages``).
+
+``check`` exits 1 when a registry row, a parametric row or a page generator has
+no entry.
 """
 
 from __future__ import annotations
@@ -74,11 +79,20 @@ def expected_ids(root: Path = ROOT) -> tuple[list[str], list[str]]:
             param_ids([row["id"] for row in rows if row.get("parametric")]))
 
 
+def page_generators() -> list[str]:
+    """Scripts registered in ``scripts/check_generated_html.py``."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_generated_html as pages
+
+    return [entry.script for entry in pages.GENERATORS]
+
+
 def missing_entries(record: dict, root: Path = ROOT) -> dict[str, list[str]]:
     workflows, atlases = expected_ids(root)
     return {
         "workflows": sorted(set(workflows) - set(record.get("workflows", {}))),
         "atlases": sorted(set(atlases) - set(record.get("atlases", {}))),
+        "pages": sorted(set(page_generators()) - set(record.get("pages", {}))),
     }
 
 
@@ -110,7 +124,70 @@ def generate(workers: int) -> dict:
                 if traced["outcome"] != "passed":
                     record["outcomes"][f"{kind}/{wid}"] = traced["outcome"]
     record["outcomes"] = dict(sorted(record["outcomes"].items()))
+    record["pages"] = generate_pages()
     return record
+
+
+# Written into a temporary folder on PYTHONPATH: Python imports it at start-up in
+# every generator process, and it records the digitalmodel files that process
+# loads or opens under the shadow tree.
+_SITECUSTOMIZE = """
+import atexit, json, os, sys
+from pathlib import Path
+_shadow = Path(os.environ["PAGE_SOURCES_SHADOW"]).resolve()
+_out = os.environ["PAGE_SOURCES_OUT"]
+_opened = set()
+def _keep(name):
+    try:
+        rel = Path(name).resolve().relative_to(_shadow).as_posix()
+    except (ValueError, OSError):
+        return None
+    return rel if rel.startswith("src/digitalmodel/") and "/__pycache__/" not in rel else None
+def _audit(event, args):
+    if event == "open" and args and isinstance(args[0], (str, os.PathLike)):
+        rel = _keep(os.fspath(args[0]))
+        if rel:
+            _opened.add(rel)
+sys.addaudithook(_audit)
+@atexit.register
+def _write():
+    files = set(_opened)
+    for module in list(sys.modules.values()):
+        rel = _keep(getattr(module, "__file__", None) or "")
+        if rel:
+            files.add(rel)
+    old = json.loads(Path(_out).read_text()) if Path(_out).is_file() else []
+    Path(_out).write_text(json.dumps(sorted(files | set(old))))
+"""
+
+
+def generate_pages() -> dict[str, list[str]]:
+    """Source files each registered generator of ``scripts/check_generated_html.py`` reads.
+
+    Each generator runs, with its prerequisites, in a shadow copy of the
+    repository (as the page check does), so no committed page is rewritten."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_generated_html as pages
+
+    record: dict[str, list[str]] = {}
+    with tempfile.TemporaryDirectory() as scratch:
+        shadow, hook = Path(scratch) / "shadow", Path(scratch) / "hook"
+        hook.mkdir()
+        (hook / "sitecustomize.py").write_text(_SITECUSTOMIZE, encoding="utf-8")
+        pages.prepare_shadow(ROOT, shadow)
+        os.environ.update(GENERATED_HTML_EXTRA_PATH=str(hook), PAGE_SOURCES_SHADOW=str(shadow))
+        try:
+            for number, entry in enumerate(pages.GENERATORS):
+                out = Path(scratch) / f"{number}.json"
+                os.environ["PAGE_SOURCES_OUT"] = str(out)
+                error = pages.run_generator(shadow, entry)
+                record[entry.script] = json.loads(out.read_text()) if out.is_file() else []
+                if error:
+                    print(f"page generator {entry.script}: {error[:200]}")
+        finally:
+            for key in ("GENERATED_HTML_EXTRA_PATH", "PAGE_SOURCES_SHADOW", "PAGE_SOURCES_OUT"):
+                os.environ.pop(key, None)
+    return dict(sorted(record.items()))
 
 
 def write(record: dict, path: Path = RECORD) -> None:
@@ -122,6 +199,7 @@ def write(record: dict, path: Path = RECORD) -> None:
                   "a module imported during collection and never called is not seen"),
     }
     payload = {**header, **{key: dict(sorted(record[key].items())) for key in ("workflows", "atlases")},
+               "pages": dict(sorted(record.get("pages", {}).items())),
                "outcomes": record.get("outcomes", {})}
     path.write_text(json.dumps(payload, indent=1, sort_keys=False) + "\n", encoding="utf-8", newline="\n")
 
@@ -136,7 +214,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         record = generate(args.workers)
         write(record)
-        print(f"{len(record['workflows'])} workflows, {len(record['atlases'])} atlases; "
+        print(f"{len(record['workflows'])} workflows, {len(record['atlases'])} atlases, "
+              f"{len(record['pages'])} page generators; "
               f"{len(record['outcomes'])} not passed: {record['outcomes']}")
         return 0
     missing = missing_entries(json.loads(RECORD.read_text(encoding="utf-8")))

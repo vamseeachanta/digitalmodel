@@ -39,7 +39,9 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               (``scripts/ci/workflow_sources.json``, recorded by
               ``scripts/ci/workflow_sources.py generate``) adds that workflow's
               reference test node, and a file an atlas's evaluation reads adds
-              that atlas's status check node. The nodes run in parallel over
+              that atlas's status check node, and a file a page generator of
+              ``scripts/check_generated_html.py`` reads rebuilds that page only
+              and compares it (``run``). The nodes run in parallel over
               the pytest-xdist workers. Above ``WORKFLOW_MAX`` workflows a fixed
               sample of ``WORKFLOW_MAX`` runs, and the selection says so;
             * the smoke set (``scripts/ci/smoke_tests.txt``) and the
@@ -107,9 +109,11 @@ NAMED_MAX = 5  # a file name more test files share is too common to select by
 ATLAS_REGISTRY = "docs/registry/workflows.yaml"
 ATLAS_REFRESH = "src/digitalmodel/parametric/refresh.py"
 # test_atlas_provenance_entries.py: a new atlas needs its provenance entry (#5385).
+# test_fast_gate_workflows.py: a registry change needs its workflow_sources.json entry (#5451).
 ATLAS_TESTS = (
     "tests/parametric/test_atlas_coverage.py",
     "tests/parametric/test_atlas_provenance_entries.py",
+    "tests/scripts/test_fast_gate_workflows.py",
     "tests/workflows/test_durable_workflows.py",
 )
 
@@ -134,20 +138,24 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
 
     path = root / WORKFLOW_SOURCES
     if not path.is_file():
-        return {"nodes": [], "reasons": {}, "sampled": None}
+        return {"nodes": [], "pages": [], "reasons": {}, "sampled": None}
     record = json.loads(path.read_text(encoding="utf-8"))
     workflows: set[str] = set()
     atlases: set[str] = set()
+    pages: set[str] = set()
     reasons: dict[str, str] = {}
     for raw in changed:
         changed_path = detector.normalize_root(raw)
         hit_w = sorted(wid for wid, files in record.get("workflows", {}).items() if changed_path in files)
         hit_a = sorted(wid for wid, files in record.get("atlases", {}).items() if changed_path in files)
-        if hit_w or hit_a:
+        hit_p = sorted(script for script, files in record.get("pages", {}).items()
+                       if changed_path in files or changed_path == script)
+        if hit_w or hit_a or hit_p:
             workflows.update(hit_w)
             atlases.update(hit_a)
-            reasons[changed_path] = (f"read by {len(hit_w)} registered workflows and "
-                                     f"{len(hit_a)} atlases when they run")
+            pages.update(hit_p)
+            reasons[changed_path] = (f"read by {len(hit_w)} registered workflows, {len(hit_a)} atlases "
+                                     f"and {len(hit_p)} page generators when they run")
     sampled = None
     run = sorted(workflows)
     if len(run) > limit:
@@ -155,7 +163,7 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         sampled = {"affected": len(workflows), "run": limit}
     nodes = [f"{WORKFLOW_TEST}[{wid}]" for wid in run]
     nodes += [f"{ATLAS_STATUS_TEST}[{wid}]" for wid in sorted(atlases)]
-    return {"nodes": nodes, "reasons": reasons, "sampled": sampled}
+    return {"nodes": nodes, "pages": sorted(pages), "reasons": reasons, "sampled": sampled}
 
 
 def load_owners(text: str) -> dict:
@@ -455,7 +463,8 @@ def command_select(args: argparse.Namespace) -> int:
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                        if path in result["reasons"] else reason)
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
-                  "workflow_nodes": nodes, "workflow_sample": runs["sampled"]}
+                  "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
+                  "generated_pages": runs["pages"]}
     # A data file no code names can still be pinned by a manifest a test reads.
     skip = bool(args.pr and not named and skip_tests(changed))
     if skip:
@@ -488,6 +497,9 @@ def command_select(args: argparse.Namespace) -> int:
     if result.get("workflow_nodes"):
         print(f"{len(result['workflow_nodes'])} workflow reference and atlas status nodes "
               f"from {WORKFLOW_SOURCES}")
+    if result.get("generated_pages"):
+        print(f"{len(result['generated_pages'])} generated pages rebuilt and compared: "
+              f"{', '.join(result['generated_pages'])}")
     if result.get("workflow_sample"):
         sample = result["workflow_sample"]
         print(f"{sample['affected']} registered workflows read a changed file; a fixed sample of "
@@ -548,6 +560,15 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
     return command
 
 
+def page_check_command(pages: list[str], uv_with: str) -> list[str]:
+    """``scripts/check_generated_html.py`` limited to the named generators."""
+    launcher = [sys.executable]
+    if uv_with:
+        launcher = ["uv", "run", "--no-sources", "--extra", "test", "--with", uv_with, "python"]
+    only = [part for script in pages for part in ("--only", script)]
+    return [*launcher, "scripts/check_generated_html.py", "--check", *only]
+
+
 def command_run(args: argparse.Namespace) -> int:
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
     files = selection["selected"]
@@ -567,6 +588,15 @@ def command_run(args: argparse.Namespace) -> int:
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
         for key, value in junit_counts(junit).items():
             counts[key] += value
+    pages = selection.get("generated_pages") or []
+    if pages:
+        # Pull requests do not build the docs; rebuild only the pages whose generators
+        # read a changed file and compare them with the committed bytes (#5451, #5453).
+        print(f"fast gate: rebuilding {len(pages)} generated pages", flush=True)
+        began = time.monotonic()
+        code = subprocess.run(page_check_command(pages, args.uv_with), cwd=ROOT).returncode
+        runs.append({"extras": ["test"], "serial": False, "selected_count": len(pages), "pages": pages,
+                     "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
     # The first exit code that is not a pass; a pass only when every group passed.
     codes = [run["exit_code"] for run in runs]
     code = next((c for c in codes if verdict_of(c, 1) != "pass"), codes[0] if codes else None)
@@ -576,7 +606,7 @@ def command_run(args: argparse.Namespace) -> int:
         "shards": selection["shards"],
         "exit_code": code,
         "duration_seconds": seconds,
-        "verdict": verdict_of(code, len(files)),
+        "verdict": verdict_of(code, len(files) + len(pages)),
         "junit": counts,
         "runs": runs,
     }

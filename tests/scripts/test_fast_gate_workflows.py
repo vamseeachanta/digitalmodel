@@ -17,10 +17,11 @@ HYDRAULICS = "src/digitalmodel/well/drilling/hydraulics.py"
 CHAIN = "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py"
 
 
-def _record(tmp_path, workflows, atlases=None):
+def _record(tmp_path, workflows, atlases=None, pages=None):
     path = tmp_path / fast_gate.WORKFLOW_SOURCES
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"workflows": workflows, "atlases": atlases or {}}), encoding="utf-8")
+    path.write_text(json.dumps({"workflows": workflows, "atlases": atlases or {}, "pages": pages or {}}),
+                    encoding="utf-8")
     return tmp_path
 
 
@@ -33,7 +34,7 @@ def test_changed_source_selects_the_workflow_and_atlas_that_read_it(tmp_path):
     assert runs["nodes"] == [f"{fast_gate.WORKFLOW_TEST}[fpso-mooring-full]",
                              f"{fast_gate.ATLAS_STATUS_TEST}[fpso-mooring-full]"]
     assert runs["sampled"] is None
-    assert "1 registered workflows and 1 atlases" in runs["reasons"][CHAIN]
+    assert "1 registered workflows, 1 atlases and 0 page generators" in runs["reasons"][CHAIN]
     assert fast_gate.recorded_runs(["README.md"], root=root)["nodes"] == []
     assert fast_gate.recorded_runs([CHAIN], root=tmp_path / "no-record")["nodes"] == []
 
@@ -68,7 +69,7 @@ def test_pytest_parameter_ids_of_a_repeated_registry_id():
 def test_every_registered_workflow_and_atlas_has_a_record_entry():
     record = json.loads((ROOT / fast_gate.WORKFLOW_SOURCES).read_text(encoding="utf-8"))
     missing = workflow_sources.missing_entries(record)
-    assert missing == {"workflows": [], "atlases": []}, (
+    assert missing == {"workflows": [], "atlases": [], "pages": []}, (
         f"no entry in {fast_gate.WORKFLOW_SOURCES} for {missing}; "
         "run: python scripts/ci/workflow_sources.py generate")
     stale = sorted(set(record["workflows"]) - set(workflow_sources.expected_ids()[0]))
@@ -88,3 +89,40 @@ def test_every_registered_workflow_and_atlas_has_a_record_entry():
 def test_record_maps_the_sources_of_5441_and_5446(path, workflow):
     record = json.loads((ROOT / fast_gate.WORKFLOW_SOURCES).read_text(encoding="utf-8"))
     assert path in record["workflows"][workflow]
+
+
+SHOWCASE = "examples/demos/asset_integrity/ffs_showcase.py"
+COORDINATOR = "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py"
+
+
+def test_changed_source_rebuilds_only_the_pages_whose_generator_reads_it(tmp_path):
+    """#5453 changed the FFS coordinator; the showcase page it feeds was left stale."""
+    root = _record(tmp_path, {}, pages={SHOWCASE: [COORDINATOR], "scripts/other.py": [ENGINE]})
+    runs = fast_gate.recorded_runs([COORDINATOR], root=root)
+    assert runs["pages"] == [SHOWCASE] and runs["nodes"] == []
+    assert fast_gate.recorded_runs([SHOWCASE], root=root)["pages"] == [SHOWCASE]  # the generator itself
+    command = fast_gate.page_check_command([SHOWCASE], "")
+    assert command[1:] == ["scripts/check_generated_html.py", "--check", "--only", SHOWCASE]
+
+
+def test_a_registry_change_selects_the_record_completeness_check():
+    assert "tests/scripts/test_fast_gate_workflows.py" in fast_gate.ATLAS_TESTS
+    assert fast_gate.ATLAS_REGISTRY in fast_gate.atlas_basis()
+    assert "tests/scripts/test_fast_gate_workflows.py" in fast_gate.read_list(
+        ROOT / "scripts/ci/ci_harness_tests.txt")
+
+
+def test_record_maps_the_source_of_5453_to_the_showcase_page():
+    record = json.loads((ROOT / fast_gate.WORKFLOW_SOURCES).read_text(encoding="utf-8"))
+    assert COORDINATOR in record["pages"][SHOWCASE]
+
+
+def test_page_check_selects_registered_generators_only():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_generated_html as pages
+
+    (entry,) = pages.select_generators([SHOWCASE])
+    assert entry.outputs == ("docs/api/ffs/ffs-showcase.html",)
+    assert pages.select_generators([]) == pages.GENERATORS
+    with pytest.raises(ValueError, match="not a registered generator"):
+        pages.select_generators(["scripts/none.py"])
