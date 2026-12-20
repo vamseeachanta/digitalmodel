@@ -101,6 +101,23 @@ jobs:
         if: steps.select.outputs.gmsh == 'true'
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
 
+      # Only for tests/report_pack. The first browser start on a fresh runner can take most of
+      # a minute, which the first of these tests paid out of its 60 s limit. The repository's
+      # own renderer picks the browser, so this opens the one the tests open. A failure here
+      # is left to the tests: the rendering is optional there too.
+      - name: Open the browser once before the report tests
+        if: steps.select.outputs.browser == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          python - <<'PY'
+          import os, pathlib, runpy
+          page = pathlib.Path(os.environ["RUNNER_TEMP"], "browser-start.html")
+          page.write_text("<p>browser start</p>", encoding="utf-8")
+          render_pdf = runpy.run_path("src/digitalmodel/reporting/pdf.py")["render_pdf"]
+          print(render_pdf(page, page.with_suffix(".pdf")).message)
+          PY
+
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
         env:

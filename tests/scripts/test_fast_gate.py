@@ -351,6 +351,15 @@ def test_the_atlas_basis_is_the_one_the_fingerprint_hashes():
     assert "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py" not in basis
 
 
+@pytest.mark.parametrize("changed, browser", [
+    ("tests/report_pack/test_report_pack.py", "true"), ("README.md", "false")])
+def test_the_browser_opens_first_only_for_the_report_tests(monkeypatch, tmp_path, changed, browser):
+    outputs = tmp_path / "outputs"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(outputs))
+    select_for(monkeypatch, tmp_path, [changed])
+    assert f"browser={browser}" in outputs.read_text(encoding="utf-8").splitlines()
+
+
 def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tmp_path):
     durations = {"tests/workflows/test_ci_triggers.py": 31.0, "tests/docs/test_implementation_map.py": 60.0}
     recorded = tmp_path / "durations.json"

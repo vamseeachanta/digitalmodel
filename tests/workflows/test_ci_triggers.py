@@ -330,6 +330,27 @@ def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
     assert names.index("Select test files") < names.index(fetch["name"]) < names.index("Run the selected tests")
 
 
+def test_pr_fast_gate_opens_the_browser_before_the_report_tests(tmp_path) -> None:
+    """The first browser start on a fresh runner counts against no test's 60 s limit."""
+    import os
+    import subprocess
+    import sys
+
+    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    names = [step["name"] for step in job["steps"]]
+    step = job["steps"][names.index("Open the browser once before the report tests")]
+    assert step["if"] == "steps.select.outputs.browser == 'true'"
+    assert step["continue-on-error"] is True and step["timeout-minutes"] == 3
+    assert names.index("Select test files") < names.index(step["name"]) < names.index("Run the selected tests")
+    # Run the step's script without a browser on PATH: it reports that and passes.
+    script = step["run"].split("<<'PY'\n", 1)[1].rsplit("PY", 1)[0]
+    done = subprocess.run([sys.executable, "-S", "-c", script], cwd=WORKFLOWS.parents[1],
+                          env={**os.environ, "RUNNER_TEMP": str(tmp_path), "PATH": str(tmp_path)},
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert "PDF not rendered" in done.stdout or "pdf rendered via" in done.stdout
+
+
 TOKEN = re.compile(
     r"\s*(?:(\|\||&&|==|!=|!|\(|\)|,)|'((?:[^']|'')*)'|(\d+)|([A-Za-z_][\w.\-]*))")
 

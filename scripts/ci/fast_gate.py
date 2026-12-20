@@ -79,6 +79,8 @@ from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
 # The one test that needs the Node formatter (SOURCE_LOCATORS_PRETTIER).
 NODE_TESTS = {"tests/docs/test_source_locators.py"}
+# Tests that print a report to PDF in a browser; the workflow opens it once before them.
+BROWSER_TESTS = "tests/report_pack/"
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
@@ -194,6 +196,7 @@ def needs(selected: set[str], owners: dict) -> dict:
         "extras": extras,
         "node": bool(NODE_TESTS & selected),
         "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
+        "browser": any(path.startswith(BROWSER_TESTS) for path in selected),
     }
 
 
@@ -404,6 +407,7 @@ def command_select(args: argparse.Namespace) -> int:
         "count": len(result["selected"]),
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
+        "browser": str(result["browser"]).lower(),
         "history": str(needs_history(result["selected"])).lower(),
         "skip": str(not result["selected"]).lower(),
     })

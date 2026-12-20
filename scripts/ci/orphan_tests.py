@@ -28,7 +28,8 @@ OPAQUE_STEPS = {
     # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
     "parametric-atlas-drift": "30f73bcf5fb466252e07",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
-    "pr-fast": "727ef682889d155bf4de",
+    # The browser step before tests/report_pack renders one page; it runs no test.
+    "pr-fast": "371aceee48af49e5c4fc",
     # A base change only: calls quality-gates.yml; runs no test command of its own.
     "pr-base-change": "226e2a44e9b3c0cc369d",
     "publish": "9f7edf6e4675003a16d6",
