@@ -32,7 +32,6 @@ def vessel_properties_data():
         "loa": 130,
         "beam": 28,
         "draft": 4.0,
-        "gmt": 14.7,
         "cog": [68.6, 0.0, 9.6],
         "gyration_radii": [10.3, 37.8, 37.8],
     }
@@ -89,15 +88,24 @@ class TestVesselProperties:
         assert props.loa == 130
         assert props.beam == 28
         assert props.draft == 4.0
-        assert props.gmt == 14.7
         assert props.cog == [68.6, 0.0, 9.6]
         assert props.gyration_radii == [10.3, 37.8, 37.8]
 
     def test_defaults(self, vessel_properties_data):
         props = VesselProperties(**vessel_properties_data)
-        assert props.depth == 9.5
+        assert props.depth is None
+        assert props.gmt is None
         assert props.displacement is None
         assert props.rao_reference is None
+
+    @pytest.mark.parametrize("field, value", [
+        ("depth", 9.5), ("gmt", 14.7), ("rao_reference", "vessel.rao"),
+    ])
+    def test_unwritten_property_is_refused(self, vessel_properties_data, field, value):
+        """No builder writes these; a given value is refused, not ignored (#4954)."""
+        vessel_properties_data[field] = value
+        with pytest.raises(Exception, match=field):
+            VesselProperties(**vessel_properties_data)
 
     def test_invalid_cog_length(self, vessel_properties_data):
         vessel_properties_data["cog"] = [1.0, 2.0]
@@ -135,10 +143,11 @@ class TestVessel:
         assert vessel.orientation == [0, 0, 0]
         assert vessel.mooring is None
 
-    def test_vessel_with_mooring(self, vessel_data):
+    def test_vessel_with_mooring_is_refused(self, vessel_data):
+        """No builder writes the vessel mooring block (#4954)."""
         vessel_data["mooring"] = {"drums": 8, "winch_capacity": 735.75}
-        vessel = Vessel(**vessel_data)
-        assert vessel.mooring.drums == 8
+        with pytest.raises(Exception, match="vessel mooring"):
+            Vessel(**vessel_data)
 
     def test_invalid_position(self, vessel_data):
         vessel_data["position"] = [1, 2]
@@ -291,7 +300,7 @@ class TestSlaySpecFiles:
         vessel = spec.equipment.vessel
         assert vessel.properties.loa == 130
         assert vessel.properties.beam == 28
-        assert vessel.properties.gmt == 14.7
+        assert vessel.properties.gmt is None  # not written; commented out (#4954)
         assert vessel.properties.cog == [68.6, 0.0, 9.6]
         assert vessel.properties.gyration_radii == [10.3, 37.8, 37.8]
 

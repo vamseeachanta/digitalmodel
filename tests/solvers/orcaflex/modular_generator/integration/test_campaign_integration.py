@@ -273,13 +273,10 @@ def _write_slay_campaign(path: Path) -> Path:
                     "properties": {
                         "loa": 130,
                         "beam": 28,
-                        "depth": 9.5,
                         "draft": 4.0,
-                        "gmt": 14.7,
                         "cog": [68.6, 0.0, 9.6],
                         "gyration_radii": [10.3, 37.8, 37.8],
                     },
-                    "mooring": {"drums": 8, "winch_capacity": 735.75},
                     "position": [0, 0, 0],
                 },
                 "stinger": {
@@ -290,7 +287,7 @@ def _write_slay_campaign(path: Path) -> Path:
                     "origin_orientation": [180, 0, 0],
                 },
                 "tensioner": {
-                    "capacity_kn": 490,
+                    "capacity_kn": 700,  # synthetic; above the swept tensions (#4954)
                     "tension_value": 585.4,
                 },
             },
@@ -590,7 +587,9 @@ class TestBackwardCompatSingleRunSlay:
 
         gen = ModularModelGenerator(SLAY_SPEC)
         output_dir = tmp_path / "slay_output"
-        gen.generate(output_dir)
+        # The committed spec applies 585.4 kN to a 490 kN tensioner, which
+        # fails the capacity check (#4954); diagnostic output is still written.
+        gen.generate(output_dir, allow_validation_errors=True)
 
         # Verify master.yml exists and has expected structure
         master_file = output_dir / "master.yml"

@@ -321,6 +321,7 @@ class ModularModelGenerator:
         """
         validator = PostGenerationValidator()
         findings = validator.validate_directory(includes_dir)
+        findings.extend(self._spec_check_findings())
         for finding in findings:
             if finding.level == "error":
                 logger.error(
@@ -332,6 +333,29 @@ class ModularModelGenerator:
                 )
         if not allow_validation_errors and any(w.level == "error" for w in findings):
             raise ModelValidationError(findings)
+        return findings
+
+    def _spec_check_findings(self) -> list[ValidationWarning]:
+        """Checks of spec inputs that no builder writes into the model (#4954)."""
+        findings: list[ValidationWarning] = []
+        tensioner = self.spec.equipment.tensioner if self.spec.equipment else None
+        if tensioner is not None:
+            check = tensioner.capacity_check()
+            if check["status"] == "FAIL":
+                findings.append(ValidationWarning(
+                    "error", "tensioner_capacity",
+                    f"tension {check['tension_kn']} kN exceeds tensioner capacity "
+                    f"{check['capacity_kn']} kN (utilisation {check['utilisation']:.3f}); "
+                    "criterion: tension_value <= capacity_kn",
+                    object_name=tensioner.name,
+                ))
+            elif check["status"] == "NOT_EVALUATED":
+                findings.append(ValidationWarning(
+                    "warning", "tensioner_capacity",
+                    f"tensioner capacity not evaluated: capacity_kn is not given "
+                    f"(tension {check['tension_kn']} kN)",
+                    object_name=tensioner.name,
+                ))
         return findings
 
     def _write_parameters(self, path: Path) -> None:

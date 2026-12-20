@@ -1,16 +1,16 @@
 {
   "approved_manifest_digest": null,
-  "case_table_sha256": "bd8c9548f0de2dfb3a52899f944da69b865136167ea1380208e87425125efd62",
+  "case_table_sha256": "1c972b8e9a202c7c75e1636dfb270e4df1debbbe99595d72e44a2af56943ad29",
   "completed_cases": [],
-  "criteria_digest": "494e71742d4ba53076f047fd04166cbb93eb577aac96648b78e4900c9eb0146f",
-  "criteria_revision": "7",
+  "criteria_digest": "025785eac6fb324fac275eec962a8a026dc434f5ad70c4b8fd4ca0ca6b09424e",
+  "criteria_revision": "8",
   "expected_cases": [
     "level-initial",
     "level-drained",
     "incline-aided"
   ],
   "first_timed_case": "level-initial",
-  "input_digest": "6663439fd3669f54b5965e7bf6b9fe55bcd9eb80fb8d91800f0c91def3779d52",
+  "input_digest": "4fe138ac61313bda74c4bdda309b33f57699fa10088cde367ae712983dcd95ad",
   "input_revision": null,
   "launch_enabled": false,
   "native_criteria": {
@@ -141,11 +141,6 @@
       "equipment.vessel.properties.draft": {
         "qualification": "public numerical anchor",
         "source": "dataset",
-        "unit": "m"
-      },
-      "equipment.vessel.properties.gmt": {
-        "qualification": "scenario assumption",
-        "source": "assumptions",
         "unit": "m"
       },
       "equipment.vessel.properties.gyration_radii.0": {

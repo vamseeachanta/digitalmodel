@@ -414,7 +414,7 @@ def mixed_mooring_spec():
         equipment={"vessel": {
             "name": "FPSO",
             "properties": {
-                "loa": 100, "beam": 20, "draft": 6, "gmt": 2,
+                "loa": 100, "beam": 20, "draft": 6, 
                 "cog": [0, 0, 0], "gyration_radii": [8, 25, 25],
             },
         }},
