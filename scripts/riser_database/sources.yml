@@ -762,22 +762,28 @@ stackup_rows:
 # per_unit (one tensioner or line; system = surviving units x value), system
 # (whole-system rating) or unconfirmed (the registry sources disagree or are
 # silent). check_rig_capability returns INSUFFICIENT_DATA for unconfirmed or
-# empty bases. The 6g drillship row is unconfirmed: one registry calculation
-# summary records the row's capacity value as the dynamic tension limit of
-# the whole 16-unit system, two other summaries record it per unit. The
-# generic-market row carries no unit count and no stated basis.
+# empty bases. The 6g drillship registry summaries disagree: one records the
+# row's capacity value as the dynamic tension limit of the whole 16-unit
+# system, two others record it per unit. By desk decision on #4866 (PRO-129)
+# the row takes the lower-capacity reading: its capacity value is the system
+# rating of all 16 units. That basis is an assumption, stated in the
+# row's note, because the source page is not public. The generic-market row
+# carries no unit count and no stated basis, and stays unconfirmed.
 rig_rows:
   - rig_ref: drillship-6g-16x3600k-dat
     rig_type: drillship
     n_tensioners: "16"
     tensioner_type: direct-acting
     tensioner_capacity_kips: "3600"
-    tensioner_capacity_basis: "unconfirmed"
+    tensioner_capacity_basis: "system"
     tensioner_stroke_ft: ""
     tj_stroke_ft: "60"
     n_tension_wires: ""
     wed_rig_name: ""
-    note: sixth-generation drillship class with direct-acting tensioners
+    note: >-
+      sixth-generation drillship class with direct-acting tensioners; capacity basis
+      assumed: the system rating of all 16 units, the lower-capacity reading of the
+      registry summaries (#4866); the source page is not public
   - rig_ref: drillship-16w-wireline
     rig_type: drillship
     n_tensioners: ""

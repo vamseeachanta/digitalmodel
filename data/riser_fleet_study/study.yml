@@ -140,6 +140,9 @@ production:
     exposure_fraction: {value: 0.05, status: assumed}
     max_modes: 2000
     sn_curve: {curve: F1, environment: seawater_cp, status: assumed, source: the selection viv_screening used by default before it became a required input}
+    long_riser:
+      power_in_fraction: {value: 0.10, status: assumed, source: desk decision on issue 4868 (PRO-129)}
+      sensitivity_fractions: {value: [0.05, 0.20], status: assumed, source: desk decision on issue 4868 (PRO-129)}
 
 completion_workover:
   depths_m: [500, 1000, 2000]

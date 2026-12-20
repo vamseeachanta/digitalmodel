@@ -126,8 +126,10 @@ def misalignment_scf(
 # ---------------------------------------------------------------------------
 # Representative weld-toe geometry for ship bracket toes. A ground/tapered
 # "soft" toe presents a shallow flank angle and a generous effective radius; a
-# square "hard" toe is a steep, near-sharp toe. Values feed the validated
-# IIW/DNV fillet-toe SCF (scf_library.scf_fillet_weld_toe).
+# square "hard" toe is a steep, near-sharp toe. Values feed the fillet-toe
+# SCF (scf_library.scf_fillet_weld_toe), whose formula has no held source; the
+# returned SCF names that assumption (#4949). The preset angles and radii have
+# no stated source either.
 _HARD_TOE_ANGLE_DEG = 45.0
 _HARD_TOE_RADIUS_MM = 1.0
 _SOFT_TOE_ANGLE_DEG = 20.0
@@ -263,6 +265,9 @@ class ConnectionSCFResult:
         Classifier notes / caveats.
     code_reference : str
         Governing code — ``"DNV-RP-C203"``.
+    assumptions : tuple[str, ...]
+        Factors without a held source carried by the supplied ``scf``
+        (cruciform and fillet-toe SCFs, #4949). Empty for a sourced SCF.
     """
 
     detail: str
@@ -273,6 +278,7 @@ class ConnectionSCFResult:
     sn_table: str = ""
     notes: str = ""
     code_reference: str = CODE_REFERENCE
+    assumptions: tuple[str, ...] = ()
 
 
 def assess_connection(
@@ -329,4 +335,5 @@ def assess_connection(
         sn_class=classification.dnv_class,
         sn_table=classification.dnv_table,
         notes=classification.notes,
+        assumptions=tuple(getattr(scf, "assumptions", ())),
     )

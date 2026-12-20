@@ -134,7 +134,18 @@ def findings(table):
         "drift_ran": len(ran), "drift_fail": int((ran.status == "fail").sum()),
         "drift_zero_circle": int((ran.watch_circle_m == 0).sum()),
         "viv_ran": len(viv), "viv_escalated": int((viv.status == "escalate").sum()), "viv_lock_min": int(viv.lock_in_modes.min()),
-        "viv_lock_median": int(viv.lock_in_modes.median()), "viv_lock_max": int(viv.lock_in_modes.max())}
+        "viv_lock_median": int(viv.lock_in_modes.median()), "viv_lock_max": int(viv.lock_in_modes.max()),
+        # Long-riser path (#4868): screen verdicts, and the dominant-mode verdict before T6.
+        "viv_pass": int((viv.status == "pass").sum()), "viv_fail": int((viv.status == "fail").sum()),
+        "viv_t6": int((viv.reason == "rules T6").sum()), "viv_t10": int((viv.reason == "rules T10").sum()),
+        "viv_long": int(viv.long_riser_verdict.notna().sum()),
+        "viv_long_pass": int((viv.long_riser_verdict == "pass").sum()),
+        "viv_long_pass_benign": int(((viv.long_riser_verdict == "pass") & (viv.metocean == "benign")).sum()),
+        "viv_benign": int((viv.metocean == "benign").sum()),
+        "viv_sensitivity_same": int(((viv.long_riser_verdict_5pct == viv.long_riser_verdict)
+                                     & (viv.long_riser_verdict_20pct == viv.long_riser_verdict)).sum()),
+        "drillship_fail": int((rating[ship].status == "fail").sum()),
+        "drillship_pass": int((rating[ship].status == "pass").sum())}
 
 
 def spot_checks(table):

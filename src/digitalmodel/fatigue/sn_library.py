@@ -905,6 +905,15 @@ def _build_iso19902_curves() -> List[SNCurveRecord]:
 
     Table A.16.7-1 (tubular joints) and Table A.16.7-2 (other joints).
     Seawater with CP: intercept reduced by 0.2 per ISO 19902 Clause A.16.9.
+
+    Knee of the seawater-with-CP curves (#4949): both intercepts are reduced by
+    0.2 while the knee stays at 1e7 cycles, so the two segments do not meet
+    there. For T1, segment 1 gives 57.54 MPa at 1e7 cycles and segment 2 gives
+    1.349e7 cycles at that stress: life jumps by x1.349 across the switch (x1.349
+    to x1.370 over T1 to T8); the segments meet at 66.83 MPa, 6.38e6 cycles. The
+    2020 edition named here is not held (only the 2007 first edition is listed
+    as held, and its fatigue clause text is not in the repository), so the
+    constants are not changed; each record's note states the jump.
     """
     t_curves = {
         "T1":  {"m1": 3.0, "log_a1": 12.48, "m2": 5.0, "log_a2": 16.13},
@@ -944,6 +953,11 @@ def _build_iso19902_curves() -> List[SNCurveRecord]:
         ))
         # Seawater with CP — reduced intercept per Clause A.16.9
         sd_cp = _sd(p["log_a1"] - 0.2, p["m1"], ND)
+        s_switch = round(sd_cp, 2)
+        jump = 10 ** (
+            (p["log_a2"] - 0.2 - p["m2"] * math.log10(s_switch))
+            - (p["log_a1"] - 0.2 - p["m1"] * math.log10(s_switch))
+        )
         out.append(SNCurveRecord(
             curve_id=f"ISO19902:{cls}:seawater_cp",
             standard="ISO 19902",
@@ -954,7 +968,11 @@ def _build_iso19902_curves() -> List[SNCurveRecord]:
             m2=p["m2"], log_a2=p["log_a2"] - 0.2,
             n_transition=ND,
             endurance_limit=round(sd_cp, 2),
-            note=f"ISO 19902 Clause A.16.9, {cls}, seawater with cathodic protection",
+            note=(
+                f"ISO 19902 Clause A.16.9, {cls}, seawater with cathodic protection; "
+                f"segments do not meet at the 1e7 knee: life x{jump:.3f} just below "
+                f"{s_switch:.2f} MPa (#4949); ISO 19902:2020 not held, curve not changed"
+            ),
         ))
     for cls, p in m_curves.items():
         sd = _sd(p["log_a1"], p["m1"], ND)
