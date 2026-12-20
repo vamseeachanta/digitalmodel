@@ -50,8 +50,6 @@ class UpheavalBuckling:
         a missing basis is refused.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
-
         mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
