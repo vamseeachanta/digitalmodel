@@ -47,23 +47,41 @@ def _validate_windows(windows: list[float], record_hours: float) -> None:
         raise ValueError("windows must contain finite durations >= 0")
 
 
+def window_spans(
+    hs_timeseries: list[float], hs_limit: float, time_step_hours: float
+) -> list[dict[str, float]]:
+    """Each window in time order: ``start_hours`` from the start of the record
+    and ``duration_hours`` (consecutive samples at or below the limit times the
+    step), from one pass over the series.
+
+    Short runs and runs that touch either end of the record are included; the
+    list is empty when no sample qualifies. A missing reading (negative, such
+    as -99, or NaN) ends a window and stays in the record (#5369).
+    """
+    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
+    windows: list[dict[str, float]] = []
+    run, start = 0, 0
+    for index, hs in enumerate(hs_timeseries):
+        if hs >= 0 and within_limit(hs, hs_limit):
+            if run == 0:
+                start = index
+            run += 1
+        else:
+            if run > 0:
+                windows.append({"start_hours": start * time_step_hours,
+                                "duration_hours": run * time_step_hours})
+            run = 0
+    if run > 0:
+        windows.append({"start_hours": start * time_step_hours,
+                        "duration_hours": run * time_step_hours})
+    return windows
+
+
 def window_lengths_hours(
     hs_timeseries: list[float], hs_limit: float, time_step_hours: float
 ) -> list[float]:
     """Durations in hours. Missing readings break a spell and stay in the record."""
-    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
-    windows: list[float] = []
-    run = 0
-    for hs in hs_timeseries:
-        if hs >= 0 and within_limit(hs, hs_limit):
-            run += 1
-        else:
-            if run > 0:
-                windows.append(run * time_step_hours)
-            run = 0
-    if run > 0:
-        windows.append(run * time_step_hours)
-    return windows
+    return [w["duration_hours"] for w in window_spans(hs_timeseries, hs_limit, time_step_hours)]
 
 
 WORKABILITY_BASIS = (
@@ -117,7 +135,8 @@ def assess_weather_window(
     if required_workability_pct is not None and not 0 <= required_workability_pct <= 100:
         raise ValueError("required_workability_pct must be in [0, 100]")
 
-    windows = window_lengths_hours(hs_timeseries, hs_limit, time_step_hours)
+    spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
+    windows = [span["duration_hours"] for span in spans]
     # The persistence helper counts anything below the limit, including -99.
     heights = np.asarray(hs_timeseries, dtype=float)
     persistence = analyse_persistence(
@@ -146,6 +165,7 @@ def assess_weather_window(
         "workability_basis": WORKABILITY_BASIS,
         "required_workability_pct": required_workability_pct,
         "longest_window_hours": max(windows, default=0.0),
+        "windows": spans,
         "mean_window_hours": persistence.mean_window_hours,
         "p10_window_hours": persistence.p10_window_hours,
         "p90_window_hours": persistence.p90_window_hours,

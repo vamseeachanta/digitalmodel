@@ -466,6 +466,8 @@ def compute_pipe_geometry(
           total_length_inch, total_length_m,
           clamp_locations_inch, clamp_locations_m
     """
+    if not (math.isfinite(bend_radius_inch) and bend_radius_inch > 0):
+        raise ValueError(f"bend_radius_inch must be finite and > 0, got {bend_radius_inch}")
     R = bend_radius_inch  # Source: GA!C14 = Bare pipe!C7
 
     # Straight lengths after deducting bends  Source: GA!C18-C30

@@ -362,11 +362,28 @@ def _rebuild_atlas(workflow_id: str) -> str | None:
     return None
 
 
+def _record_provenance(workflow_id: str, status: Mapping[str, Any]) -> None:
+    """Write the rebuilt atlas's entry into the provenance index (#5385).
+
+    The entry used to be written by hand; #5377 omitted it and main went red.
+    """
+    from digitalmodel.parametric import historical_provenance as history
+
+    index = REPO_ROOT / history.INDEX
+    if not index.is_file() or Path(DEFAULT_ATLAS_ROOT).resolve() != index.parent.resolve():
+        return  # a build outside the repository's indexed atlases has no entry
+    manifest = DEFAULT_ATLAS_ROOT / status["basename"] / status["atlas_id"] / "manifest.yaml"
+    relative = manifest.relative_to(REPO_ROOT).as_posix()
+    history.write_record(history.regeneration_record(workflow_id, relative, REPO_ROOT), REPO_ROOT)
+    print(f"  recorded {relative} in {history.INDEX}")
+
+
 def main(argv: list[str]) -> int:
     """CI drift gate (#833). Exit non-zero when a COMPUTED atlas is stale — a
     code/standard/template change that wasn't regenerated. Libraries (#801) are
     reported but do NOT fail the build (CI can't run a licensed solve) unless
-    --strict-libraries is given. --apply regenerates stale computed atlases.
+    --strict-libraries is given. --apply regenerates stale computed atlases and
+    writes each rebuilt atlas's entry into atlases/historical-provenance.json.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
     for enforced staleness or 0 for success."""
     apply = "--apply" in argv
@@ -405,6 +422,8 @@ def main(argv: list[str]) -> int:
                     validation_failures.append((wid, reason))
                 else:
                     status = refresh_status(wid)
+                    if not status["stale"]:
+                        _record_provenance(wid, status)
                     if status["stale"]:
                         remaining_stale.append(wid)
                         location = Path(os.path.relpath(DEFAULT_ATLAS_ROOT, REPO_ROOT))

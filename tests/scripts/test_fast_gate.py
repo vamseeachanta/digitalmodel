@@ -329,6 +329,7 @@ def test_a_change_runs_the_documents_that_record_it(monkeypatch, tmp_path, chang
     "docs/registry/workflows.yaml",
     "src/digitalmodel/parametric/refresh.py",
     "atlases/fpso_mooring_full/default.txt",
+    "atlases/esp_pump_hydraulics/31e26d883763/manifest.yaml",  # #5377: a new atlas (#5385)
 ])
 def test_an_atlas_basis_change_runs_the_atlas_tests_past_the_usual_limit(monkeypatch, tmp_path, changed):
     """#5345 changed a basis file without a rebuild. The gate left the registry test to the
@@ -338,6 +339,7 @@ def test_an_atlas_basis_change_runs_the_atlas_tests_past_the_usual_limit(monkeyp
     result = select_for(monkeypatch, tmp_path, [changed], "--durations", str(recorded))
     assert set(fast_gate.ATLAS_TESTS) <= set(result["selected"])
     assert "atlas basis" in result["reasons"][changed]
+    assert "tests/parametric/test_atlas_provenance_entries.py" in result["selected"]
 
 
 def test_the_atlas_basis_is_the_one_the_fingerprint_hashes():

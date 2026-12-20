@@ -10,6 +10,7 @@ at the exponential (b=0) and harmonic (b=1) limits.
 """
 
 import math
+from digitalmodel.marine_ops._checks import non_negative
 
 
 def _log_decline(days: float, decline: float, b: float) -> float:
@@ -21,6 +22,7 @@ def _log_decline(days: float, decline: float, b: float) -> float:
 
 def arps_rate(qi: float, decline: float, b: float, days: float) -> float:
     """Instantaneous rate qi * exp(-x)."""
+    non_negative(qi=qi)
     return qi * math.exp(-_log_decline(days, decline, b))
 
 
@@ -32,6 +34,7 @@ def arps_cumulative(
     Substituting q = qi * exp(-x) gives dN/dx = qi/D * exp(-(1-b)*x).
     A positive limit caps x without requiring an inverse time calculation.
     """
+    non_negative(qi=qi, limit=limit)
     if qi == 0:
         return 0.0
     x = _log_decline(days, decline, b)

@@ -1426,265 +1426,312 @@ digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[0],ne
 digitalmodel.marine_operations.towing.drift_force,drift_force,wave_drift_n[1],negative,wave_drift_n[1]=-1.0,wave_drift_n[1]=0.0,changed number,open
 digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[0],negative,wind_n[0]=-61.0,wind_n[0]=-6100.0,changed number,open
 digitalmodel.marine_operations.towing.drift_force,drift_force,wind.velocity_m_s[1],negative,wind_n[0]=-6130.424128883743,wind_n[0]=-6100.0,changed number,open
-digitalmodel.marine_ops.arps,arps_cumulative,limit,NaN,0.6931471805599453,0.6931471805599453,unchanged,open
-digitalmodel.marine_ops.arps,arps_cumulative,qi,negative,-0.6931471805599453,0.6931471805599453,changed number,open
-digitalmodel.marine_ops.arps,arps_rate,qi,negative,-0.5,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift._reference_catalog_io,is_numeric,value,negative,True,True,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[0],negative,0.13192830895998578,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[1],negative,0.1317149980583891,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[2],negative,0.36434205632017924,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[3],negative,0.36434205632017924,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[0],negative,0.25643015809244973,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[1],negative,0.1746461196204286,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[2],negative,0.17467451215899105,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[3],negative,0.2564379314171741,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[0],negative,0.1319283089599858,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[1],negative,0.36434205632017924,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[2],negative,0.36434205632017924,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[3],negative,0.1317149980583891,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[0],negative,0.24883188739204246,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[1],negative,0.24885033663639164,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[2],negative,0.18141826718458737,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[3],negative,0.18120292625003184,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[0],negative,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[1],negative,[2][1]=0.0,[2][1]=1.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[2],negative,[3][1]=0.0,[3][1]=0.5,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[0],negative,[3][1]=0.0,[3][1]=0.5,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[1],negative,[0][0]=1.0,[0][0]=0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[2],negative,[3][1]=0.0,[3][1]=0.5,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,oil_api,negative,[0]=0.540453549222798,[0]=0.4069874924924925,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,water_cut,negative,[0]=0.3289824774774775,[0]=0.4069874924924925,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,water_sg,negative,[0]=-0.0390025075075075,[0]=0.4069874924924925,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[0],negative,[2][3]=0.0,[2][3]=3.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[1],negative,[1][1]=-0.5,[1][1]=0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[2],negative,[1][2]=-0.8,[1][2]=0.8,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[3],negative,[2][3]=0.0,[2][3]=3.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[1],negative,[2][3]=0.0,[2][3]=3.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[2],negative,[2][3]=0.0,[2][3]=3.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[0],negative,1.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[1],negative,4.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[2],negative,3.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[0],negative,1.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[1],negative,4.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[2],negative,3.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,fluid_density,negative,-4593.42024816867,4593.42024816867,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,pump_depth,negative,-4593.42024816867,4593.42024816867,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,pump_diameter,negative,4593.42024816867,4593.42024816867,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,generate_rectangular_pump_card,fluid_load,negative,[1][0]=-5000.0,[1][0]=5000.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,generate_rectangular_pump_card,stroke_length,negative,[0][1]=-2.0408163265306123,[0][1]=2.0408163265306123,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_low_load_ratio,actual_min,negative,-0.75,0.75,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_low_load_ratio,normal_min,negative,-0.75,0.75,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_peak_load_ratio,actual_peak,negative,-1.25,1.25,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_peak_load_ratio,normal_peak,negative,0.0,1.25,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,average_run_min,NaN,next_idle_min=2.0,next_idle_min=5.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,average_run_min,negative,next_idle_min=25.0,next_idle_min=5.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,minimum_idle_min,negative,next_idle_min=5.0,next_idle_min=5.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,target_cycle_min,NaN,next_idle_min=2.0,next_idle_min=5.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,target_cycle_min,negative,next_idle_min=2.0,next_idle_min=5.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,downhole_stroke_in,negative,-133.8,133.8,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,plunger_diameter_in,negative,133.8,133.8,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,pump_efficiency,negative,-133.8,133.8,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,runtime_fraction,negative,-133.8,133.8,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,spm,negative,-133.8,133.8,changed number,open
+digitalmodel.marine_ops.arps,arps_cumulative,limit,NaN,0.6931471805599453,0.6931471805599453,unchanged,fixed
+digitalmodel.marine_ops.arps,arps_cumulative,qi,negative,-0.6931471805599453,0.6931471805599453,changed number,fixed
+digitalmodel.marine_ops.arps,arps_rate,qi,negative,-0.5,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift._reference_catalog_io,is_numeric,value,negative,True,True,unchanged,harmless - a negative number is numeric
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[0],negative,0.13192830895998578,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[1],negative,0.1317149980583891,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[2],negative,0.36434205632017924,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_a[3],negative,0.36434205632017924,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[0],negative,0.25643015809244973,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[1],negative,0.1746461196204286,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[2],negative,0.17467451215899105,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,load_b[3],negative,0.2564379314171741,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[0],negative,0.1319283089599858,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[1],negative,0.36434205632017924,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[2],negative,0.36434205632017924,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_a[3],negative,0.1317149980583891,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[0],negative,0.24883188739204246,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[1],negative,0.24885033663639164,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[2],negative,0.18141826718458737,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.measurements,loop_distance,position_b[3],negative,0.18120292625003184,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[0],negative,[0][0]=0.0,[0][0]=0.0,unchanged,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[1],negative,[2][1]=0.0,[2][1]=1.0,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,load[2],negative,[3][1]=0.0,[3][1]=0.5,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[0],negative,[3][1]=0.0,[3][1]=0.5,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[1],negative,[0][0]=1.0,[0][0]=0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.benchmark.shape_comparison,prepare,position[2],negative,[3][1]=0.0,[3][1]=0.5,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,oil_api,negative,[0]=0.540453549222798,[0]=0.4069874924924925,changed number,harmless - API gravity is signed above -131.5 (specific gravity above 1.076)
+digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,water_cut,negative,[0]=0.3289824774774775,[0]=0.4069874924924925,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.calculations,calculate_tubing_gradient,water_sg,negative,[0]=-0.0390025075075075,[0]=0.4069874924924925,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[0],negative,[2][3]=0.0,[2][3]=3.0,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[1],negative,[1][1]=-0.5,[1][1]=0.5,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[2],negative,[1][2]=-0.8,[1][2]=0.8,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,load[3],negative,[2][3]=0.0,[2][3]=3.0,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[0],negative,[0][0]=-0.2,[0][0]=0.2,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[1],negative,[2][3]=0.0,[2][3]=3.0,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[2],negative,[2][3]=0.0,[2][3]=3.0,zero,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.comparison,canonicalize_card_direction,position[3],negative,[0][3]=-1.0,[0][3]=1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,fluid_density,negative,buoyant_rho_a[0]=277.9744011749321,buoyant_rho_a[0]=215.25564543866548,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,friction_coefficient,negative,friction=-1.0,friction=0.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,gravity,negative,buoyant_weight=-86812.27488590227,buoyant_weight=86812.27488590227,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,load[0],negative,f[0]=-0.2,f[0]=0.2,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,load[1],negative,f[1]=-0.5,f[1]=0.5,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,load[2],negative,f[2]=-0.8,f[2]=0.8,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,load[3],negative,f[3]=-1.0,f[3]=1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,position[0],negative,u[0]=0.2,u[0]=-0.2,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,position[1],negative,u[1]=0.5,u[1]=-0.5,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,position[2],negative,u[2]=0.8,u[2]=-0.8,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,position[3],negative,u[3]=1.0,u[3]=-1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[0],NaN,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[0],negative,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[1],NaN,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[1],negative,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[2],NaN,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[2],negative,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[3],NaN,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,build_simulation,rods.coupling_diameters[3],negative,u[0]=-0.2,u[0]=-0.2,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[0],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[0],negative,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[1],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[1],negative,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[2],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[2],negative,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[3],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.coupling_diameters[3],negative,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.diameters[0],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.diameters[1],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.diameters[2],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.solver,max_stable_intervals,rods.diameters[3],NaN,12201038.0,12201038.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.units,convert,factor,negative,-1.0,1.0,changed number,harmless - unit conversions keep the sign of the quantity
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.units,convert,value,negative,-1.0,1.0,changed number,harmless - unit conversions keep the sign of the quantity
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.units,omega_to_rpm,omega,negative,-9.549296585513721,9.549296585513721,changed number,harmless - unit conversions keep the sign of the quantity
+digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings.units,rpm_to_omega,rpm,negative,-0.10471975511965977,0.10471975511965977,changed number,harmless - unit conversions keep the sign of the quantity
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[0],negative,1.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[1],negative,4.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,load[2],negative,3.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[0],negative,1.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[1],negative,4.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.geometry,calculate_card_area,position[2],negative,3.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,fluid_density,negative,-4593.42024816867,4593.42024816867,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,pump_depth,negative,-4593.42024816867,4593.42024816867,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,calculate_ideal_fluid_load,pump_diameter,negative,4593.42024816867,4593.42024816867,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,generate_rectangular_pump_card,fluid_load,negative,[1][0]=-5000.0,[1][0]=5000.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.ideal_card,generate_rectangular_pump_card,stroke_length,negative,[0][1]=-2.0408163265306123,[0][1]=2.0408163265306123,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_low_load_ratio,actual_min,negative,-0.75,0.75,changed number,harmless - rod loads are signed
+digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_low_load_ratio,normal_min,negative,-0.75,0.75,changed number,harmless - rod loads are signed
+digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_peak_load_ratio,actual_peak,negative,-1.25,1.25,changed number,harmless - rod loads are signed
+digitalmodel.marine_ops.artificial_lift.dynacard.load_analysis,calculate_peak_load_ratio,normal_peak,negative,0.0,1.25,zero,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,average_run_min,NaN,next_idle_min=2.0,next_idle_min=5.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,average_run_min,negative,next_idle_min=25.0,next_idle_min=5.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,minimum_idle_min,negative,next_idle_min=5.0,next_idle_min=5.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,target_cycle_min,NaN,next_idle_min=2.0,next_idle_min=5.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,automatic_idle_time,target_cycle_min,negative,next_idle_min=2.0,next_idle_min=5.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,downhole_stroke_in,negative,-133.8,133.8,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,plunger_diameter_in,negative,133.8,133.8,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,pump_efficiency,negative,-133.8,133.8,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,runtime_fraction,negative,-133.8,133.8,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,estimate_production_bpd,spm,negative,-133.8,133.8,changed number,fixed
 digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,rods_parted,static_peak_load_lbs,negative,True,False,pass from fail,fixed - PRO-58
-digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,separator_capacity_bpd,quiet_zone_area_sqin,negative,-50.0,50.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,oil_rate,negative,-25.0,75.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,theoretical_production,negative,0.0,75.0,zero,open
-digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,water_rate,negative,25.0,75.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,casing_pressure_psi,negative,rod_string.fluid_load_lb=2156.918113999697,rod_string.fluid_load_lb=2095.5588824842716,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,fluid_level_ft,negative,rod_string.fluid_load_lb=-1788.7627249071431,rod_string.fluid_load_lb=2095.5588824842716,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,overtravel_in,negative,plunger_stroke_in=32.28819032258065,plunger_stroke_in=33.28819032258065,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,sonic_velocity_ft_s,NaN,natural_frequency_spm=58.333333333333336,natural_frequency_spm=58.333333333333336,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,specific_gravity,negative,rod_string.buoyant_weight_lb=7609.472639999999,rod_string.buoyant_weight_lb=6116.1273599999995,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,tubing_pressure_psi,negative,rod_string.fluid_load_lb=1727.4034933917176,rod_string.fluid_load_lb=2095.5588824842716,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[0],NaN,peak_load_position_in=1.0,peak_load_position_in=3.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[0],negative,minimum_load_lb=-1.0,minimum_load_lb=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[1],NaN,peak_load_position_in=2.0,peak_load_position_in=3.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[1],negative,minimum_load_lb=-2.0,minimum_load_lb=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[2],NaN,minimum_load_position_in=3.0,minimum_load_position_in=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[2],negative,peak_load_lb=2.0,peak_load_lb=3.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[0],negative,minimum_load_position_in=-1.0,minimum_load_position_in=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[1],negative,stroke_in=5.0,stroke_in=2.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[2],negative,peak_load_position_in=-3.0,peak_load_position_in=3.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,strokes_per_minute,negative,peak_load_lb=3.0,peak_load_lb=3.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[0],negative,1.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[1],negative,4.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[2],negative,3.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[0],negative,1.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[1],negative,4.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[2],negative,3.0,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,polished_rod_horsepower,card_area_in_lb,negative,-2.525252525252525e-06,2.525252525252525e-06,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,polished_rod_horsepower,strokes_per_minute,negative,-2.525252525252525e-06,2.525252525252525e-06,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,angular_velocity,strokes_per_minute,negative,-1.5707963267948963,1.5707963267948963,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,stroke_in,negative,-0.002739052315863355,0.002739052315863355,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,strokes_per_minute,negative,0.002739052315863355,0.002739052315863355,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,time_s,negative,0.002739052315863355,0.002739052315863355,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,stroke_in,negative,-0.005473097538211511,0.005473097538211511,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,strokes_per_minute,negative,0.005473097538211511,0.005473097538211511,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,time_s,negative,-0.005473097538211511,0.005473097538211511,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[0],negative,-2.0,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[1],NaN,0.5,0.5,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[1],negative,-1.0,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[2],NaN,1.0,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[2],negative,-0.5,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,natural_frequency,sonic_velocity_ft_s,NaN,245.0,245.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,natural_frequency,sonic_velocity_ft_s,negative,245.0,245.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,peak_interval,taper_adjusted_frequency_spm,negative,-0.5,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,peak_times,strokes_per_minute,negative,top_of_stroke_s=-1.0,top_of_stroke_s=1.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,taper_adjusted_natural_frequency,natural_frequency_spm,negative,-60.0,60.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_at_position,strokes_per_minute,negative,-30.0,30.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_from_card_position,position_uncertainty_in,negative,[1]=-0.015915494309189537,[1]=0.015915494309189537,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_from_card_position,strokes_per_minute,negative,[0]=-0.25000000000000006,[0]=0.25000000000000006,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,undulations_per_half_stroke,taper_adjusted_frequency_spm,negative,-2.0,2.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,casing_pressure_psi,negative,fluid_load_lb=117.80972450961724,fluid_load_lb=78.53981633974483,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,fluid_level_ft,negative,diameter_in=1.0,diameter_in=1.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,modulus_psi,negative,elastic_constant=-1.2732395447351628e-06,elastic_constant=1.2732395447351628e-06,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,specific_gravity,negative,buoyant_weight_lb=1128.0,buoyant_weight_lb=1000.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,surface_stroke_in,negative,stroke_spring_product_lb=-78539.81633974482,stroke_spring_product_lb=78539.81633974482,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,tubing_pressure_psi,negative,fluid_load_lb=-117.80972450961724,fluid_load_lb=78.53981633974483,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,weight_lb_per_ft,negative,weight_in_air_lb=-1000.0,weight_in_air_lb=1000.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,buoyant_rod_weight,specific_gravity,negative,0.0,0.0,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,buoyant_rod_weight,weight_in_air_lb,negative,-0.872,0.0,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,casing_pressure_psi,negative,117.80972450961724,78.53981633974483,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,fluid_level_ft,negative,78.19973893499373,78.53981633974483,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,specific_gravity,negative,78.53981633974483,78.53981633974483,unchanged,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,tubing_pressure_psi,negative,-117.80972450961724,78.53981633974483,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,pump_displacement,plunger_stroke_in,negative,-116.55308744818132,116.55308744818132,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,pump_displacement,strokes_per_minute,negative,-116.55308744818132,116.55308744818132,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,rod_elastic_constant,modulus_psi,negative,-1.2732395447351628e-06,1.2732395447351628e-06,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,spring_rate,modulus_psi,negative,-785.3981633974482,785.3981633974482,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,volumetric_efficiency,formation_volume_factor,negative,-0.5,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,volumetric_efficiency,measured_rate_bpd,negative,-0.5,0.5,changed number,open
-digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.surface_undulations,harmonic_motion,time_s,negative,[0]=0.9549150281252627,[0]=0.0,changed number,open
-digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[0],negative,[0][0]=0.0,[0][0]=0.0,unchanged,open
-digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[1],negative,[0][0]=2.0,[0][0]=0.0,changed number,open
-digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[2],negative,[0][0]=2.0,[0][0]=0.0,changed number,open
-digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,mass,negative,[1][1]=-2.0,[1][1]=2.0,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[0],negative,0.4167460358361733,0.4164492998710483,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[1],negative,0.6925127796406362,0.4164492998710483,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[2],negative,0.3581121092132731,0.4164492998710483,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,gamma,NaN,0.0,0.4164492998710483,zero,open
+digitalmodel.marine_ops.artificial_lift.dynacard.poc_settings,separator_capacity_bpd,quiet_zone_area_sqin,negative,-50.0,50.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,oil_rate,negative,-25.0,75.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,theoretical_production,negative,0.0,75.0,zero,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.pump_efficiency,calculate_efficiency_from_rates,water_rate,negative,25.0,75.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,casing_pressure_psi,negative,rod_string.fluid_load_lb=2156.918113999697,rod_string.fluid_load_lb=2095.5588824842716,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,fluid_level_ft,negative,rod_string.fluid_load_lb=-1788.7627249071431,rod_string.fluid_load_lb=2095.5588824842716,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,overtravel_in,negative,plunger_stroke_in=32.28819032258065,plunger_stroke_in=33.28819032258065,changed number,harmless - plunger overtravel is signed: negative is undertravel
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,sonic_velocity_ft_s,NaN,natural_frequency_spm=58.333333333333336,natural_frequency_spm=58.333333333333336,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,specific_gravity,negative,rod_string.buoyant_weight_lb=7609.472639999999,rod_string.buoyant_weight_lb=6116.1273599999995,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis,analyse,tubing_pressure_psi,negative,rod_string.fluid_load_lb=1727.4034933917176,rod_string.fluid_load_lb=2095.5588824842716,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[0],NaN,peak_load_position_in=1.0,peak_load_position_in=3.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[0],negative,minimum_load_lb=-1.0,minimum_load_lb=1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[1],NaN,peak_load_position_in=2.0,peak_load_position_in=3.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[1],negative,minimum_load_lb=-2.0,minimum_load_lb=1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[2],NaN,minimum_load_position_in=3.0,minimum_load_position_in=1.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,load_lb[2],negative,peak_load_lb=2.0,peak_load_lb=3.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[0],negative,minimum_load_position_in=-1.0,minimum_load_position_in=1.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[1],negative,stroke_in=5.0,stroke_in=2.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,position_in[2],negative,peak_load_position_in=-3.0,peak_load_position_in=3.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,analyse_card,strokes_per_minute,negative,peak_load_lb=3.0,peak_load_lb=3.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[0],negative,1.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[1],negative,4.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,load_lb[2],negative,3.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[0],negative,1.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[1],negative,4.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,card_area,position_in[2],negative,3.0,0.0,changed number,harmless - card positions and loads are signed; NaN is refused
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,polished_rod_horsepower,card_area_in_lb,negative,-2.525252525252525e-06,2.525252525252525e-06,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.card_metrics,polished_rod_horsepower,strokes_per_minute,negative,-2.525252525252525e-06,2.525252525252525e-06,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,angular_velocity,strokes_per_minute,negative,-1.5707963267948963,1.5707963267948963,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,stroke_in,negative,-0.002739052315863355,0.002739052315863355,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,strokes_per_minute,negative,0.002739052315863355,0.002739052315863355,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_position,time_s,negative,0.002739052315863355,0.002739052315863355,unchanged,harmless - time is a phase of the stroke and may be negative
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,stroke_in,negative,-0.005473097538211511,0.005473097538211511,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,strokes_per_minute,negative,0.005473097538211511,0.005473097538211511,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,crank_velocity,time_s,negative,-0.005473097538211511,0.005473097538211511,changed number,harmless - time is a phase of the stroke and may be negative
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[0],negative,-2.0,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[1],NaN,0.5,0.5,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[1],negative,-1.0,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[2],NaN,1.0,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,divergence_onset,strokes_per_minute_values[2],negative,-0.5,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,natural_frequency,sonic_velocity_ft_s,NaN,245.0,245.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,natural_frequency,sonic_velocity_ft_s,negative,245.0,245.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,peak_interval,taper_adjusted_frequency_spm,negative,-0.5,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,peak_times,strokes_per_minute,negative,top_of_stroke_s=-1.0,top_of_stroke_s=1.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,taper_adjusted_natural_frequency,natural_frequency_spm,negative,-60.0,60.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_at_position,strokes_per_minute,negative,-30.0,30.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_from_card_position,position_uncertainty_in,negative,[1]=-0.015915494309189537,[1]=0.015915494309189537,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,time_from_card_position,strokes_per_minute,negative,[0]=-0.25000000000000006,[0]=0.25000000000000006,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.kinematics,undulations_per_half_stroke,taper_adjusted_frequency_spm,negative,-2.0,2.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,casing_pressure_psi,negative,fluid_load_lb=117.80972450961724,fluid_load_lb=78.53981633974483,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,fluid_level_ft,negative,diameter_in=1.0,diameter_in=1.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,modulus_psi,negative,elastic_constant=-1.2732395447351628e-06,elastic_constant=1.2732395447351628e-06,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,specific_gravity,negative,buoyant_weight_lb=1128.0,buoyant_weight_lb=1000.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,surface_stroke_in,negative,stroke_spring_product_lb=-78539.81633974482,stroke_spring_product_lb=78539.81633974482,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,tubing_pressure_psi,negative,fluid_load_lb=-117.80972450961724,fluid_load_lb=78.53981633974483,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,analyse_rod_string,weight_lb_per_ft,negative,weight_in_air_lb=-1000.0,weight_in_air_lb=1000.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,buoyant_rod_weight,specific_gravity,negative,0.0,0.0,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,buoyant_rod_weight,weight_in_air_lb,negative,-0.872,0.0,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,casing_pressure_psi,negative,117.80972450961724,78.53981633974483,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,fluid_level_ft,negative,78.19973893499373,78.53981633974483,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,specific_gravity,negative,78.53981633974483,78.53981633974483,unchanged,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,fluid_load,tubing_pressure_psi,negative,-117.80972450961724,78.53981633974483,changed number,harmless - gauge pressures are signed and enter as a difference
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,pump_displacement,plunger_stroke_in,negative,-116.55308744818132,116.55308744818132,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,pump_displacement,strokes_per_minute,negative,-116.55308744818132,116.55308744818132,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,rod_elastic_constant,modulus_psi,negative,-1.2732395447351628e-06,1.2732395447351628e-06,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,spring_rate,modulus_psi,negative,-785.3981633974482,785.3981633974482,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,volumetric_efficiency,formation_volume_factor,negative,-0.5,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rod_string,volumetric_efficiency,measured_rate_bpd,negative,-0.5,0.5,changed number,fixed
+digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.surface_undulations,harmonic_motion,time_s,negative,[0]=0.9549150281252627,[0]=0.0,changed number,harmless - time is a phase of the stroke and may be negative
+digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[0],negative,[0][0]=0.0,[0][0]=0.0,unchanged,harmless - coordinates are signed
+digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[1],negative,[0][0]=2.0,[0][0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,center[2],negative,[0][0]=2.0,[0][0]=0.0,changed number,harmless - coordinates are signed
+digitalmodel.marine_ops.fowt_quasi_static.basis,parallel_axis,mass,negative,[1][1]=-2.0,[1][1]=2.0,changed number,fixed
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[0],negative,0.4167460358361733,0.4164492998710483,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[1],negative,0.6925127796406362,0.4164492998710483,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,frequencies[2],negative,0.3581121092132731,0.4164492998710483,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,gamma,NaN,0.0,0.4164492998710483,zero,fixed - refused on main before PRO-59
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,NaN,0.0,0.4164492998710483,zero,fixed
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,hs_m,negative,0.4164492998710483,0.4164492998710483,unchanged,fixed
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[0],negative,0.4164492998710483,0.4164492998710483,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[1],negative,0.4164492998710483,0.4164492998710483,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[2],negative,0.4164492998710483,0.4164492998710483,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[3],negative,0.4164492998710483,0.4164492998710483,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tp_s,NaN,0.0,0.4164492998710483,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tp_s,negative,0.25969181598230845,0.4164492998710483,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[0],negative,0.34347382542274674,0.3433838362459943,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[1],negative,0.5604764437453906,0.3433838362459943,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[2],negative,0.3819349838536024,0.3433838362459943,changed number,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,gamma,NaN,0.0,0.3433838362459943,zero,open
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[0],negative,0.4164492998710483,0.4164492998710483,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[1],negative,0.4164492998710483,0.4164492998710483,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[2],negative,0.4164492998710483,0.4164492998710483,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tip_rao_amplitude[3],negative,0.4164492998710483,0.4164492998710483,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tp_s,NaN,0.0,0.4164492998710483,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_motion,tp_s,negative,0.25969181598230845,0.4164492998710483,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[0],negative,0.34347382542274674,0.3433838362459943,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[1],negative,0.5604764437453906,0.3433838362459943,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,frequencies[2],negative,0.3819349838536024,0.3433838362459943,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,gamma,NaN,0.0,0.3433838362459943,zero,fixed - refused on main before PRO-59
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,NaN,0.0,0.3433838362459943,zero,fixed
 digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,hs_m,negative,0.3433838362459943,0.3433838362459943,unchanged,fixed
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[0],negative,0.3433838362459943,0.3433838362459943,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[1],negative,0.3433838362459943,0.3433838362459943,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[2],negative,0.3433838362459943,0.3433838362459943,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[3],negative,0.3433838362459943,0.3433838362459943,unchanged,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tp_s,NaN,0.0,0.3433838362459943,zero,open
-digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tp_s,negative,0.22359610885688397,0.3433838362459943,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[0],NaN,[0]=0.0,[0]=1.9254744002584217e-127,zero,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[0],negative,[0]=-1.9254744002584217e-127,[0]=1.9254744002584217e-127,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[1],NaN,[1]=0.0,[1]=0.0012361951103940665,zero,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[1],negative,[1]=-0.001236193033667191,[1]=0.0012361951103940665,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[2],NaN,[2]=0.0,[2]=0.2397544117544784,zero,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[2],negative,[2]=-0.07450727413053186,[2]=0.2397544117544784,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[3],NaN,[3]=0.0,[3]=0.04904084326775463,zero,open
-digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[3],negative,[3]=-0.04846081483637151,[3]=0.04904084326775463,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[0],negative,0.5415717865620402,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[1],negative,0.7202083032012336,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[2],negative,0.9832090316916337,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[0],negative,0.5141011573610781,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[1],negative,0.4378355855797927,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[2],negative,0.10344080432788577,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[3],negative,0.2582634314028993,0.5164300533470143,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[0],negative,0.5164300533470143,0.5164300533470143,unchanged,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[1],negative,0.5164300533470143,0.5164300533470143,unchanged,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[2],negative,0.5164300533470143,0.5164300533470143,unchanged,open
-digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[3],negative,0.5164300533470143,0.5164300533470143,unchanged,open
-digitalmodel.marine_ops.installation.hanging_monopile_checks,swing_period_hand,draft_m,negative,70.46161199245758,107.69876573476526,changed number,open
-digitalmodel.marine_ops.installation.hanging_monopile_report,sweep_depths,segments[0].start_m,negative,[2]=0.0,[2]=1.0,zero,open
-digitalmodel.marine_ops.installation.hanging_monopile_report,sweep_depths,segments[1].start_m,negative,[0]=-1.0,[0]=0.0,changed number,open
-digitalmodel.marine_ops.installation.jumper_installation,parse_jumper_config,spec.jumper.pipe_bend_radius_inch,negative,pipe_bend_radius_inch=-60.0,pipe_bend_radius_inch=60.0,changed number,open
-digitalmodel.marine_ops.installation.jumper_installation,parse_jumper_config,spec.jumper.pipe_od_inch,negative,pipe_od_inch=-12.75,pipe_od_inch=12.75,changed number,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.hook_height_m,NaN,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.hook_height_m,negative,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.radius_m,NaN,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.radius_m,negative,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.tip_height_m,NaN,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.tip_height_m,negative,0.677,0.677,unchanged,open
-digitalmodel.marine_ops.installation.jumper_lift,compute_pipe_geometry,bend_radius_inch,negative,straight_lengths_inch[0]=386.0,straight_lengths_inch[0]=286.0,changed number,open
-digitalmodel.marine_ops.installation.jumper_to_modular_spec,build_line_types,connector_length_m,negative,[3].mass_per_length=-1.291154,[3].mass_per_length=1.291154,changed number,open
-digitalmodel.marine_ops.installation.jumper_to_modular_spec,build_line_types,connector_weight_kg,negative,[3].mass_per_length=-1.291154,[3].mass_per_length=1.291154,changed number,open
-digitalmodel.marine_ops.installation.shore_approach,open_cut,weight_kn_m,negative,lowering_end_reaction_kn=-0.5,lowering_end_reaction_kn=0.5,changed number,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,lowering_velocity_m_s,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,rho_w,negative,-57400.0,57400.0,changed number,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.A_projected_m2,negative,-57400.0,57400.0,changed number,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_D,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_D,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_a,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_a,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_s,negative,-57400.0,57400.0,changed number,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[0],NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[0],negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[1],NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[1],negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[2],NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[2],negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.height_m,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.height_m,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.length_m,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.length_m,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.mass_air_kg,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.mass_air_kg,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.width_m,NaN,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.width_m,negative,57400.0,57400.0,unchanged,open
-digitalmodel.marine_ops.installation.splash_zone,slamming_force,wave_particle_velocity_m_s,negative,0.0,57400.0,zero,open
-digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.radius_m,NaN,score=55.0,score=55.0,unchanged,open
-digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.radius_m,negative,score=55.0,score=55.0,unchanged,open
-digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.weight_te,NaN,score=0.0,score=55.0,zero,open
-digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.weight_te,negative,score=0.0,score=55.0,zero,open
-digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.radius_m,NaN,[0].score=55.0,[0].score=70.1,changed number,open
-digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.radius_m,negative,[0].score=75.0,[0].score=70.1,changed number,open
-digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.weight_te,NaN,[0].score=0.0,[0].score=70.1,zero,open
-digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.weight_te,negative,[0].score=0.0,[0].score=70.1,zero,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,moment_x_knm,negative,reactions_kn[1]=30000.025,reactions_kn[1]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,moment_y_knm,negative,reactions_kn[0]=29999.966666666667,reactions_kn[0]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[0][0],negative,reactions_kn[0]=-90000.0,reactions_kn[0]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[0][1],negative,reactions_kn[1]=30750.0,reactions_kn[1]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[1][0],negative,reactions_kn[0]=19411.764705882353,reactions_kn[0]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[2][0],negative,reactions_kn[0]=19411.764705882353,reactions_kn[0]=30000.0,changed number,open
-digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[2][1],negative,reactions_kn[1]=2857.1428571428573,reactions_kn[1]=30000.0,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,calculate_elongation,length,negative,-0.32,0.32,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,calculate_elongation,tension,negative,-0.32,0.32,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,horizontal_span,negative,595.2380952380953,12500.0,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,length,negative,12500.0,12500.0,unchanged,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,weight_per_length,negative,100.0,12500.0,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,max_arg,NaN,1.7976931348623157e+308,1.5430806348152437,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,max_arg,negative,1.7976931348623157e+308,1.5430806348152437,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,x,NaN,1.7976931348623157e+308,1.5430806348152437,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,x,negative,1.5430806348152437,1.5430806348152437,unchanged,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,max_arg,NaN,1.7976931348623157e+308,1.1752011936438014,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,max_arg,negative,1.7976931348623157e+308,1.1752011936438014,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,x,NaN,-1.7976931348623157e+308,1.1752011936438014,changed number,open
-digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,x,negative,-1.1752011936438014,1.1752011936438014,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[0],negative,amplitude[0]=-0.2,amplitude[0]=0.2,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[1],negative,amplitude[1]=-0.5,amplitude[1]=0.5,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[2],negative,amplitude[2]=-0.8,amplitude[2]=0.8,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[3],negative,amplitude[3]=-1.0,amplitude[3]=1.0,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[0],negative,phase[0]=-0.2,phase[0]=0.2,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[1],negative,phase[1]=-0.5,phase[1]=0.5,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[2],negative,phase[2]=-0.8,phase[2]=0.8,changed number,open
-digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[3],negative,phase[3]=-1.0,phase[3]=1.0,changed number,open
-digitalmodel.marine_ops.marine_engineering.visualization.vessel_silhouettes,get_polygon,beam_m,negative,[1][1]=-20.0,[1][1]=20.0,changed number,open
-digitalmodel.marine_ops.marine_engineering.visualization.vessel_silhouettes,get_polygon,length_bp_m,negative,[0][0]=150.0,[0][0]=-150.0,changed number,open
-digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,NaN,kyy_pitch.value=50.0,kyy_pitch.value=50.0,unchanged,open
-digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,negative,kyy_pitch.value=50.0,kyy_pitch.value=50.0,unchanged,open
-digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,NaN,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,open
-digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,negative,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,open
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[0],negative,0.3433838362459943,0.3433838362459943,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[1],negative,0.3433838362459943,0.3433838362459943,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[2],negative,0.3433838362459943,0.3433838362459943,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tip_rao_amplitude[3],negative,0.3433838362459943,0.3433838362459943,unchanged,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tp_s,NaN,0.0,0.3433838362459943,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.crane_tip_motion,crane_tip_significant_velocity,tp_s,negative,0.22359610885688397,0.3433838362459943,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[0],NaN,[0]=0.0,[0]=1.9254744002584217e-127,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[0],negative,[0]=-1.9254744002584217e-127,[0]=1.9254744002584217e-127,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[1],NaN,[1]=0.0,[1]=0.0012361951103940665,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[1],negative,[1]=-0.001236193033667191,[1]=0.0012361951103940665,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[2],NaN,[2]=0.0,[2]=0.2397544117544784,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[2],negative,[2]=-0.07450727413053186,[2]=0.2397544117544784,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[3],NaN,[3]=0.0,[3]=0.04904084326775463,zero,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,jonswap,omega_rad_s[3],negative,[3]=-0.04846081483637151,[3]=0.04904084326775463,changed number,fixed - refused on main before PRO-59
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[0],negative,0.5415717865620402,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[1],negative,0.7202083032012336,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,omega_rad_s[2],negative,0.9832090316916337,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[0],negative,0.5141011573610781,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[1],negative,0.4378355855797927,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[2],negative,0.10344080432788577,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,spectrum[3],negative,0.2582634314028993,0.5164300533470143,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[0],negative,0.5164300533470143,0.5164300533470143,unchanged,harmless - transfer function values are signed and enter as magnitudes
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[1],negative,0.5164300533470143,0.5164300533470143,unchanged,harmless - transfer function values are signed and enter as magnitudes
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[2],negative,0.5164300533470143,0.5164300533470143,unchanged,harmless - transfer function values are signed and enter as magnitudes
+digitalmodel.marine_ops.installation.hanging_monopile,standard_deviation,transfer[3],negative,0.5164300533470143,0.5164300533470143,unchanged,harmless - transfer function values are signed and enter as magnitudes
+digitalmodel.marine_ops.installation.hanging_monopile_checks,swing_period_hand,draft_m,negative,70.46161199245758,107.69876573476526,changed number,fixed
+digitalmodel.marine_ops.installation.hanging_monopile_report,sweep_depths,segments[0].start_m,negative,[2]=0.0,[2]=1.0,zero,fixed
+digitalmodel.marine_ops.installation.hanging_monopile_report,sweep_depths,segments[1].start_m,negative,[0]=-1.0,[0]=0.0,changed number,fixed
+digitalmodel.marine_ops.installation.jumper_installation,parse_jumper_config,spec.jumper.pipe_bend_radius_inch,negative,pipe_bend_radius_inch=-60.0,pipe_bend_radius_inch=60.0,changed number,fixed
+digitalmodel.marine_ops.installation.jumper_installation,parse_jumper_config,spec.jumper.pipe_od_inch,negative,pipe_od_inch=-12.75,pipe_od_inch=12.75,changed number,fixed
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.hook_height_m,NaN,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.hook_height_m,negative,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.radius_m,NaN,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.radius_m,negative,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.tip_height_m,NaN,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_crane_dynamic_utilisation,crane.tip_height_m,negative,0.677,0.677,unchanged,harmless - field not read by the utilisation
+digitalmodel.marine_ops.installation.jumper_lift,compute_pipe_geometry,bend_radius_inch,negative,straight_lengths_inch[0]=386.0,straight_lengths_inch[0]=286.0,changed number,fixed
+digitalmodel.marine_ops.installation.jumper_to_modular_spec,build_line_types,connector_length_m,negative,[3].mass_per_length=-1.291154,[3].mass_per_length=1.291154,changed number,fixed
+digitalmodel.marine_ops.installation.jumper_to_modular_spec,build_line_types,connector_weight_kg,negative,[3].mass_per_length=-1.291154,[3].mass_per_length=1.291154,changed number,fixed
+digitalmodel.marine_ops.installation.shore_approach,open_cut,weight_kn_m,negative,lowering_end_reaction_kn=-0.5,lowering_end_reaction_kn=0.5,changed number,"harmless - a negative immersed weight is a buoyant pipe, which the lowering check reports as failed"
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,lowering_velocity_m_s,negative,57400.0,57400.0,unchanged,harmless - velocities are signed; the relative speed is used by its magnitude
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,rho_w,negative,-57400.0,57400.0,changed number,fixed
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.A_projected_m2,negative,-57400.0,57400.0,changed number,fixed
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_D,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_D,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_a,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_a,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.C_s,negative,-57400.0,57400.0,changed number,fixed
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[0],NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[0],negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[1],NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[1],negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[2],NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.cog_m[2],negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.height_m,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.height_m,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.length_m,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.length_m,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.mass_air_kg,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.mass_air_kg,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.width_m,NaN,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,structure.width_m,negative,57400.0,57400.0,unchanged,harmless - field not read by the slamming force
+digitalmodel.marine_ops.installation.splash_zone,slamming_force,wave_particle_velocity_m_s,negative,0.0,57400.0,zero,harmless - velocities are signed; the relative speed is used by its magnitude
+digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.radius_m,NaN,score=55.0,score=55.0,unchanged,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.radius_m,negative,score=55.0,score=55.0,unchanged,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.weight_te,NaN,score=0.0,score=55.0,zero,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,assess_named,req.weight_te,negative,score=0.0,score=55.0,zero,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.radius_m,NaN,[0].score=55.0,[0].score=70.1,changed number,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.radius_m,negative,[0].score=75.0,[0].score=70.1,changed number,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.weight_te,NaN,[0].score=0.0,[0].score=70.1,zero,fixed
+digitalmodel.marine_ops.installation.vessel_suitability,rank_fleet,req.weight_te,negative,[0].score=0.0,[0].score=70.1,zero,fixed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,moment_x_knm,negative,reactions_kn[1]=30000.025,reactions_kn[1]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,moment_y_knm,negative,reactions_kn[0]=29999.966666666667,reactions_kn[0]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[0][0],negative,reactions_kn[0]=-90000.0,reactions_kn[0]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[0][1],negative,reactions_kn[1]=30750.0,reactions_kn[1]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[1][0],negative,reactions_kn[0]=19411.764705882353,reactions_kn[0]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[2][0],negative,reactions_kn[0]=19411.764705882353,reactions_kn[0]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.jackup_screening,screen_three_leg_unit,supports_m[2][1],negative,reactions_kn[1]=2857.1428571428573,reactions_kn[1]=30000.0,changed number,harmless - moments and support coordinates are signed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,calculate_elongation,length,negative,-0.32,0.32,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,calculate_elongation,tension,negative,-0.32,0.32,changed number,harmless - tension is signed: negative is compression
+digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,horizontal_span,negative,595.2380952380953,12500.0,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,length,negative,12500.0,12500.0,unchanged,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,estimate_initial_tension,weight_per_length,negative,100.0,12500.0,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,max_arg,NaN,1.7976931348623157e+308,1.5430806348152437,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,max_arg,negative,1.7976931348623157e+308,1.5430806348152437,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,x,NaN,1.7976931348623157e+308,1.5430806348152437,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_cosh,x,negative,1.5430806348152437,1.5430806348152437,unchanged,harmless - the argument is signed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,max_arg,NaN,1.7976931348623157e+308,1.1752011936438014,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,max_arg,negative,1.7976931348623157e+308,1.1752011936438014,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,x,NaN,-1.7976931348623157e+308,1.1752011936438014,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.catenary.utils,safe_sinh,x,negative,-1.1752011936438014,1.1752011936438014,changed number,harmless - the argument is signed
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[0],negative,amplitude[0]=-0.2,amplitude[0]=0.2,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[1],negative,amplitude[1]=-0.5,amplitude[1]=0.5,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[2],negative,amplitude[2]=-0.8,amplitude[2]=0.8,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,amplitude[3],negative,amplitude[3]=-1.0,amplitude[3]=1.0,changed number,fixed
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[0],negative,phase[0]=-0.2,phase[0]=0.2,changed number,harmless - phase is a signed angle
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[1],negative,phase[1]=-0.5,phase[1]=0.5,changed number,harmless - phase is a signed angle
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[2],negative,phase[2]=-0.8,phase[2]=0.8,changed number,harmless - phase is a signed angle
+digitalmodel.marine_ops.marine_analysis.models.rao_data,create_dof_data,phase[3],negative,phase[3]=-1.0,phase[3]=1.0,changed number,harmless - phase is a signed angle
+digitalmodel.marine_ops.marine_engineering.visualization.vessel_silhouettes,get_polygon,beam_m,negative,[1][1]=-20.0,[1][1]=20.0,changed number,fixed
+digitalmodel.marine_ops.marine_engineering.visualization.vessel_silhouettes,get_polygon,length_bp_m,negative,[0][0]=150.0,[0][0]=-150.0,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_permeability,porosity,NaN,0.001,275.51020408163265,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_permeability,porosity,negative,0.001,275.51020408163265,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_porosity,density_porosity,NaN,1.0,0.3,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_porosity,density_porosity,negative,0.3,0.3,unchanged,"harmless - log porosities can read slightly negative; the result is clamped to [0, 1]"
+digitalmodel.marine_ops.reservoir.properties,calculate_porosity,neutron_porosity,NaN,1.0,0.3,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_porosity,neutron_porosity,negative,0.3,0.3,unchanged,"harmless - log porosities can read slightly negative; the result is clamped to [0, 1]"
+digitalmodel.marine_ops.reservoir.properties,calculate_water_saturation,porosity,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_water_saturation,porosity,negative,1.0,1.0,unchanged,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_water_saturation,resistivity_formation,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.marine_ops.reservoir.properties,calculate_water_saturation,resistivity_water,NaN,1.0,1.0,unchanged,fixed
+digitalmodel.marine_ops.reservoir.properties,create_carbonate_reservoir,water_saturation,negative,water_saturation=-0.2,water_saturation=0.2,changed number,fixed
+digitalmodel.marine_ops.reservoir.properties,create_sandstone_reservoir,water_saturation,negative,water_saturation=-0.3,water_saturation=0.3,changed number,fixed
+digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,NaN,kyy_pitch.value=50.0,kyy_pitch.value=50.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
+digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,beam,negative,kyy_pitch.value=50.0,kyy_pitch.value=50.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
+digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,NaN,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
+digitalmodel.marine_ops.vessel_db.gyradii,estimate_gyradii,length_bp,negative,kxx_roll.value=14.0,kxx_roll.value=14.0,unchanged,harmless - a non-positive or NaN dimension is treated as unavailable and gives no estimate
 digitalmodel.materials.ffs_material_library,lookup_grade,temperature_degc,negative,temperature_degc=-20.0,temperature_degc=20.0,changed number,open
 digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,NaN,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,open
 digitalmodel.materials.ffs_material_library,lower_bound_toughness,fractile,negative,k_mat_mpa_sqrt_m=75.8946638440411,k_mat_mpa_sqrt_m=75.8946638440411,unchanged,open
