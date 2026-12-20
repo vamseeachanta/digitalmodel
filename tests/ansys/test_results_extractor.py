@@ -4,6 +4,8 @@
 """Tests for results_extractor — ResultsExtractor output parsing, export, and comparison."""
 
 import json
+import math
+
 import pytest
 import pandas as pd
 
@@ -181,9 +183,10 @@ class TestExtractMaxValues:
         stats = _ext().extract_max_values(df)
         assert stats["min"] == pytest.approx(-5.0)
 
-    def test_empty_df_returns_zeros(self):
+    def test_empty_df_returns_nan(self):
+        # A missing result is not a zero stress (PRO-83, #2134).
         stats = _ext().extract_max_values(pd.DataFrame())
-        assert stats["max"] == 0.0
+        assert all(math.isnan(v) for v in stats.values())
 
 
 # ---------------------------------------------------------------------------

@@ -8736,6 +8736,287 @@
         "atlases/spectral_fatigue/f4ca201e7981/surrogate.json": "c152f2a73eefb319f5ef86868a36885f2048f44fea871520ebaeb56895e93e24",
         "atlases/spectral_fatigue/f4ca201e7981/validation.json": "c799f480f66a3f914b8382e0caa10ab4a9bdd6bef784acc97b0d7db4e23364bc"
       }
+    },
+    {
+      "manifest": "atlases/esp_pump_hydraulics/0ce44290852c/manifest.yaml",
+      "workflow_id": "esp-pump-hydraulics",
+      "recorded_code_version": "b44774cd",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "0ce44290852c3d38e5b62c9eea69eddab626f340a4706d63b2911d99983d50d9",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "flow_rate_m3_per_day",
+              "scale": "linear",
+              "grid": [
+                700,
+                1000,
+                1300,
+                1600,
+                1900
+              ]
+            },
+            {
+              "name": "dynamic_fluid_level_m",
+              "scale": "linear",
+              "grid": [
+                1200,
+                1500,
+                1800,
+                2100,
+                2400
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [],
+        "input": "examples/workflows/esp-pump-hydraulics/input.yml",
+        "response_sources": [
+          "src/digitalmodel/production_engineering/esp_pump_hydraulics.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "39bdd998df4ab8057ff13909c41e42757bb82cb25c9fc15d6dd8f32b7b8584ec",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/esp-pump-hydraulics/input.yml": "0bf1d31d8382b38abfd35dd6cd1e37c974e3db04ff71fcb04227ec1e280e086d",
+        "src/digitalmodel/production_engineering/esp_pump_hydraulics.py": "01eeb0aa31748374c9a5bd667968c8ec3070edede11f100d1fd31bd311a0d3fe"
+      },
+      "artifacts": {
+        "atlases/esp_pump_hydraulics/0ce44290852c/manifest.yaml": "1e66bee2df7086b82a33a962f7f2a15c1f9bd930c1ee1a0ac3585ed552c3210e",
+        "atlases/esp_pump_hydraulics/0ce44290852c/grid.parquet": "3579e3ea6b09f4b4c1eebec08bbe3b2c94e8aadeb0cf13e1309d2a52a2901f3c",
+        "atlases/esp_pump_hydraulics/0ce44290852c/surrogate.json": "9539107a2c41fd22f4325cff552b48e7fd3d4998c7a0a78a1087c0732c147e02",
+        "atlases/esp_pump_hydraulics/0ce44290852c/validation.json": "396bbeb1c66259722f244906be99458a905ce64530078347ab1c5b2ae1f400bf"
+      }
+    },
+    {
+      "manifest": "atlases/inspection_planning/0b6a5fa65a82/manifest.yaml",
+      "workflow_id": "inspection-planning",
+      "recorded_code_version": "6e6e425bc",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "0b6a5fa65a8204ef4ea3cc83b4f5a78e711b8ba0d8e1055d648f252cc1dfab7a",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "remaining_life_years",
+          "axes": [
+            {
+              "name": "corrosion_rate_mm_yr",
+              "scale": "linear",
+              "grid": [
+                0.1,
+                0.3,
+                0.5,
+                0.7,
+                0.9
+              ]
+            },
+            {
+              "name": "current_wall_thickness_mm",
+              "scale": "linear",
+              "grid": [
+                8,
+                10,
+                12,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "API-510",
+            "edition": "2014"
+          },
+          {
+            "id": "API-570",
+            "edition": "2016"
+          },
+          {
+            "id": "API-653",
+            "edition": "2014"
+          }
+        ],
+        "input": "examples/workflows/inspection-planning/input.yml",
+        "response_sources": [
+          "src/digitalmodel/asset_integrity/inspection_planning.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "39bdd998df4ab8057ff13909c41e42757bb82cb25c9fc15d6dd8f32b7b8584ec",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/inspection-planning/input.yml": "9c12961a5c898fdcb4f9356230ee6f71d0ae04c33f9393898db2ea8e38c1e790",
+        "src/digitalmodel/asset_integrity/inspection_planning.py": "5b154a63ddaa96d49b7eb556f1f925d76b2a90a815a3e53132c697f9aa05ebb2"
+      },
+      "artifacts": {
+        "atlases/inspection_planning/0b6a5fa65a82/manifest.yaml": "21675d6bff86c6c059b4647f39cee22187dd89384ac49d5e56060e781b3cdf9c",
+        "atlases/inspection_planning/0b6a5fa65a82/grid.parquet": "36754cc55990aa6d7bd954f0b5734b28c37a4e235197a93f7ed9bfeab1fe3f18",
+        "atlases/inspection_planning/0b6a5fa65a82/surrogate.json": "1a2fc4ffb8820e0f5f5b496b865baa1d4069d85c6692e145983c5f11a9c061bb",
+        "atlases/inspection_planning/0b6a5fa65a82/validation.json": "f8011215d7c851686b0c7732b837f28c8d5c234c8d0c074e8d9eab1b4721fec5"
+      }
+    },
+    {
+      "manifest": "atlases/pile_capacity/cbee54419b09/manifest.yaml",
+      "workflow_id": "pile-capacity",
+      "recorded_code_version": "4e8b3187d",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "cbee54419b095f31099c856795bd8bbb34894130b944f26be931b265b3225d68",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "capacity_kN",
+          "axes": [
+            {
+              "name": "diameter_m",
+              "scale": "linear",
+              "grid": [
+                0.5,
+                1.0,
+                1.5,
+                2.0,
+                2.5
+              ]
+            },
+            {
+              "name": "embedded_length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                20,
+                30,
+                40,
+                50
+              ]
+            },
+            {
+              "name": "Su_kpa",
+              "scale": "linear",
+              "grid": [
+                30,
+                60,
+                90,
+                120,
+                150
+              ]
+            },
+            {
+              "name": "sigma_v_kpa",
+              "scale": "linear",
+              "grid": [
+                50,
+                150,
+                250,
+                350,
+                450
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "tip_condition": "open_lower_bound"
+        },
+        "standards": [
+          {
+            "id": "API-RP-2GEO",
+            "edition": "2011"
+          }
+        ],
+        "input": "examples/workflows/pile-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/pile_capacity.py",
+          "src/digitalmodel/geotechnical/piles.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "39bdd998df4ab8057ff13909c41e42757bb82cb25c9fc15d6dd8f32b7b8584ec",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
+        "src/digitalmodel/geotechnical/pile_capacity.py": "ec17bf65332ed1134a3cb74d3af3d96e26c1c2ae1dc96683537af4afb233f160",
+        "src/digitalmodel/geotechnical/piles.py": "7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d"
+      },
+      "artifacts": {
+        "atlases/pile_capacity/cbee54419b09/manifest.yaml": "348130809d4e4033907dd23c7e0ea96943826394e901f60a9e0b30f44a058874",
+        "atlases/pile_capacity/cbee54419b09/grid.parquet": "59240554e88791a6a7089208964666717a894c63c5477a60b404683eb40a4039",
+        "atlases/pile_capacity/cbee54419b09/surrogate.json": "17bc43d97dadee7c067b141261285daca8a73c321453ec7b85ae113588d34daf",
+        "atlases/pile_capacity/cbee54419b09/validation.json": "c9cd9df93d02c7693feef2739f3323eec79675dedc144bee36d41311fcc4b8fd"
+      }
+    },
+    {
+      "manifest": "atlases/mudmat_bearing_capacity/e0db8c5cf9e9/manifest.yaml",
+      "workflow_id": "mudmat-bearing-capacity",
+      "recorded_code_version": "4e8b3187d",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "e0db8c5cf9e9d594560c2b4a3f65ae995370e020690c09c5fcaf67c75fac5cc5",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "governing_utilisation",
+          "axes": [
+            {
+              "name": "vertical_load_kN",
+              "scale": "linear",
+              "grid": [
+                1500,
+                2000,
+                2500,
+                3000,
+                3500
+              ]
+            },
+            {
+              "name": "undrained_shear_strength_kpa",
+              "scale": "linear",
+              "grid": [
+                12,
+                16,
+                20,
+                24,
+                28
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-C212",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/mudmat-bearing-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/mudmat.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "89c519321d4ca21b8d96eab6898b9b94319cc54fe37e1995113d50b44eacb32f",
+        "src/digitalmodel/parametric/refresh.py": "39bdd998df4ab8057ff13909c41e42757bb82cb25c9fc15d6dd8f32b7b8584ec",
+        "src/digitalmodel/parametric/generate.py": "2ab98de87bee8b109b6a0bc5b46f86608e1a96c992e5d0846ffc7add8c8b3e40",
+        "examples/workflows/mudmat-bearing-capacity/input.yml": "896f57a1fa4a817ba25a4863791cc8afe7ed46a67734a24adbeb3066391ed24d",
+        "src/digitalmodel/geotechnical/mudmat.py": "cc32bbb0b99077aa04d1f1fa1bb8d644355d49c105cdb8ec1f2b32a1676a7310"
+      },
+      "artifacts": {
+        "atlases/mudmat_bearing_capacity/e0db8c5cf9e9/manifest.yaml": "35a36d9a134fe26e73b4a9e0ae6fec9e935074b987c2a2b33d4fc6b4116203fa",
+        "atlases/mudmat_bearing_capacity/e0db8c5cf9e9/grid.parquet": "017dc2fef297f01d11f8dfe192a479fdc05894796a139542ed1a51890943e54a",
+        "atlases/mudmat_bearing_capacity/e0db8c5cf9e9/surrogate.json": "3a7ef528e3cad5e3f53b9d4ad4b3821c364aea4ba4bb4122bb4ae49211f66ca2",
+        "atlases/mudmat_bearing_capacity/e0db8c5cf9e9/validation.json": "302d4cd67a2263f1939a4d40d0968cd74e49808f4e9d0e3349192a0d3670d441"
+      }
     }
   ]
 }

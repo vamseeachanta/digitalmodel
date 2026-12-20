@@ -301,7 +301,17 @@ def monthly_rate(
 
     - ``b_factor == 0``  → exponential:  q = qi * exp(-D*t)
     - ``0 < b <= 1``     → hyperbolic:   q = qi / (1 + b*D*t)^(1/b)
+
+    Rate, decline, ``b_factor`` and ``month`` must be finite and >= 0.
     """
+    for name, value in (
+        ("initial_rate", initial_rate),
+        ("decline_rate_per_yr", decline_rate_per_yr),
+        ("b_factor", b_factor),
+        ("month", month),
+    ):
+        if not (math.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
     if initial_rate <= 0:
         return 0.0
     if decline_rate_per_yr <= 0:

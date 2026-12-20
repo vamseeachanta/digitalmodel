@@ -27,6 +27,7 @@ import numpy as np
 
 from .power_curve import DATA_DIR, PowerCurve
 from .wake import DEFAULT_K, Layout, direction_weights, turbine_speeds
+from digitalmodel.common import validate as _v
 
 #: Model constants as tuned for the reference case (case file ``farm.wake_k``,
 #: ``farm.direction_sigma_deg``); none is refitted here.
@@ -94,6 +95,7 @@ def lillgrund_errors(model: str, k: float | None = None, sigma_deg: float = TUNE
 
     ``k`` defaults to the tuned value of the model.
     """
+    _v.non_negative("sigma_deg", sigma_deg)
     k = TUNED_K[model] if k is None else k
     lay, curve = lillgrund_layout(), lillgrund_turbine()
     cases, all_err = [], []

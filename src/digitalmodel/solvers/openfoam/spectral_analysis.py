@@ -143,6 +143,10 @@ def compute_fft_spectrum(
     Raises:
         ValueError: If the signal has fewer than two samples.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(sample_rate)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"sample_rate must be finite and > 0, got {sample_rate!r}")
     sig = np.asarray(signal, dtype=np.float64).ravel()
     if sig.size < 2:
         raise ValueError("Signal must contain at least two samples.")

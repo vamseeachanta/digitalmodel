@@ -156,6 +156,13 @@ def sweep_gauges(period: float, depth: float,
     and fits between x ~ 7.5 and 12.0 m. Endpoints at x = 2 and 18 m are kept
     for wave-quality context (outside the split window).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(n_gauges)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"n_gauges must be a whole number >= 1, got {n_gauges!r}")
+    v = float(body_x)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"body_x must be finite, got {body_x!r}")
     k = dispersion_wavenumber(period, depth)
     wavelength = 2.0 * math.pi / k
     spacing = min(max(0.2 * wavelength, 0.15), 0.9)
@@ -190,6 +197,10 @@ def build_sweep_config(period: float,
     the analysis) are identical to the default-resolution point at the same
     period.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(cells_per_wavelength)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"cells_per_wavelength must be finite and > 0, got {cells_per_wavelength!r}")
     base = base or WaveExcitedBodyConfig(nz=49)
     k = dispersion_wavenumber(period, base.depth)
     wavelength = 2.0 * math.pi / k
@@ -277,6 +288,12 @@ def summarize_sweep(points: List[Dict[str, Any]],
                     curve: Dict[str, Any] | None = None) -> Dict[str, Any]:
     """Aggregate sweep metrics + the reference peak for the report/gate."""
     curve = curve or load_reference_curve()
+    # #5364: a NaN or non-positive period, or a NaN or negative RAO, gave a summary.
+    for point in points:
+        if not math.isfinite(point["period_s"]) or point["period_s"] <= 0:
+            raise ValueError(f"period_s must be finite and > 0, got {point['period_s']!r}")
+        if not math.isfinite(point["rao_cfd"]) or point["rao_cfd"] < 0:
+            raise ValueError(f"rao_cfd must be finite and >= 0, got {point['rao_cfd']!r}")
     peak_T, peak_rao = reference_peak(curve)
     ordered = sorted(points, key=lambda d: d["period_s"])
     cfd_peak = max(points, key=lambda d: d["rao_cfd"]) if points else None

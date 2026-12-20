@@ -52,6 +52,12 @@ def morrish_kb(draft: float, cb: float, cwp: float) -> float:
     section (Cb = Cwp = 1) gives T/2 and a triangular section (Cb = 0.5, Cwp = 1)
     gives 2T/3.
     """
+    if not (np.isfinite(draft) and draft > 0):
+        raise ValueError(f"draft must be finite and > 0 m, got {draft}")
+    if not (np.isfinite(cb) and cb > 0):
+        raise ValueError(f"cb must be finite and > 0, got {cb}")
+    if not (np.isfinite(cwp) and cwp > 0):
+        raise ValueError(f"cwp must be finite and > 0, got {cwp}")
     return draft * (5.0 / 6.0 - cb / (3.0 * cwp))
 
 
@@ -62,8 +68,10 @@ def operating_draft(draft: Optional[float], vessel: Dict[str, Any],
 
     A draft of 0 or less, or NaN, counts as not given: parsers store a missing
     draft as 0.0. A given draft that is replaced raises a RuntimeWarning naming
-    the value used.
+    the value used. ``default`` must be finite and > 0.
     """
+    if not (np.isfinite(default) and default > 0):
+        raise ValueError(f"default must be finite and > 0 m, got {default}")
     if draft is not None and draft > 0:
         return draft
     stored = vessel.get('draft')
@@ -106,6 +114,14 @@ def longitudinal_gm(length: float, beam: float, volume: float, kb: float, kg: fl
     The waterplane is taken as rectangular, the same simplification the client
     uses for the transverse BM.
     """
+    for name, value in (("length", length), ("beam", beam)):
+        if not (np.isfinite(value) and value >= 0):
+            raise ValueError(f"{name} must be finite and >= 0 m, got {value}")
+    if not (np.isfinite(volume) and volume > 0):
+        raise ValueError(f"volume must be finite and > 0 m^3, got {volume}")
+    for name, value in (("kb", kb), ("kg", kg)):
+        if not np.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     return kb + (beam * length**3 / 12) / volume - kg
 
 

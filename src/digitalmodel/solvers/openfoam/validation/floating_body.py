@@ -77,6 +77,10 @@ def heave_stiffness(waterplane_area: float, tank_area: float | None = None,
     Raises:
         ValueError: On non-positive areas or ``Awp >= Atank``.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(rho)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rho must be finite and > 0, got {rho!r}")
     if waterplane_area <= 0:
         raise ValueError("waterplane_area must be positive")
     k = rho * GRAVITY * waterplane_area

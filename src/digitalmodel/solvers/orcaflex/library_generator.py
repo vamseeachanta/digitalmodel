@@ -11,6 +11,7 @@ Usage:
     generator = LibraryGenerator(library_path="docs/domains/orcaflex/library")
     generator.generate_from_csv("equipment/buoys.csv", "buoy_types")
 """
+import math
 
 import csv
 import yaml
@@ -107,6 +108,12 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
         ea = float(row["EA"]) / 1000.0  # N -> kN
     else:
         _required(row, ("EA_kN", "EA"), "axial stiffness EA", "Line type")
+    # #5364: a NaN or negative size, mass or stiffness gave a line type.
+    for name, value in (("outside diameter", od), ("mass per unit length", mass), ("EA", ea)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Line type {name} must be finite and > 0, got {value}")
+    if not math.isfinite(id_val) or not 0 <= id_val < od:
+        raise ValueError(f"Line type inner diameter must be in [0, OD), got {id_val}")
 
     # Handle EI (bending stiffness): EI_kNm2 is already kN.m^2; bare EI is N.m^2
     if _cell(row, "EI_kNm2") is not None:

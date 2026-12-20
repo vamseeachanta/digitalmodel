@@ -184,6 +184,13 @@ def voltage_drop_three_phase_v(
     steady-state formula (cf. IEC 60364-5-52 Annex G; any power-distribution
     textbook). Lagging power factor assumed (sin(phi) >= 0).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(resistance_ohm_per_m)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"resistance_ohm_per_m must be finite and >= 0, got {resistance_ohm_per_m!r}")
+    v = float(reactance_ohm_per_m)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"reactance_ohm_per_m must be finite, got {reactance_ohm_per_m!r}")
     if not 0.0 < power_factor <= 1.0:
         raise ValueError(f"power_factor must be in (0, 1], got {power_factor!r}")
     if current_a <= 0 or length_m < 0:

@@ -265,6 +265,13 @@ def end_bearing_clay(
     Returns:
         EndBearingResult with unit bearing pressure.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(nc)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"nc must be finite and > 0, got {nc!r}")
+    v = float(undrained_shear_strength_kpa)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
     return EndBearingResult(
         unit_bearing_kpa=nc * undrained_shear_strength_kpa,
     )

@@ -67,6 +67,13 @@ def build_decay_config(offset: float = 0.03,
     the Archimedes equilibrium; the body, its component mesh and its centre of
     mass shift together (see ``WaveExcitedBodyConfig.initial_heave_offset``).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(end_time)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"end_time must be finite and > 0, got {end_time!r}")
+    v = float(offset)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"offset must be finite, got {offset!r}")
     base = base or WaveExcitedBodyConfig(nz=49, nx=250)
     return replace(
         base,
@@ -201,6 +208,10 @@ def predict_peak_rao(zeta_total: float,
     scaling), returning the resulting peak RAO. ``zeta_total`` = the radiation
     value reproduces the inviscid peak; larger values flatten it.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(zeta_total)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"zeta_total must be finite and > 0, got {zeta_total!r}")
     import numpy as np
 
     curve = curve or load_reference_curve()
@@ -225,16 +236,26 @@ def attribution(decay: Dict[str, Any],
         forced_rao_near_resonance: the #1324 forced-sweep RAO nearest the peak
             (the response the reduction is being explained).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(forced_rao_near_resonance)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"forced_rao_near_resonance must be finite and >= 0, got {forced_rao_near_resonance!r}")
+    v = float(decay['omega_n'])
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"decay['omega_n'] must be finite and > 0, got {decay['omega_n']!r}")
+    v = float(decay['zeta'])
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"decay['zeta'] must be finite and >= 0, got {decay['zeta']!r}")
     curve = curve or load_reference_curve()
     ref = reference_damping_ratio(curve)
-    zeta_cfd = decay["zeta"]
+    zeta_cfd = decay['zeta']
     zeta_rad = ref["zeta_radiation"]
     predicted_peak = predict_peak_rao(zeta_cfd, curve)
     inviscid_peak = predict_peak_rao(zeta_rad, curve)
     return {
-        "omega_n_cfd": decay["omega_n"],
+        "omega_n_cfd": decay['omega_n'],
         "omega_n_reference": ref["omega_n"],
-        "omega_n_rel_error": (decay["omega_n"] - ref["omega_n"]) / ref["omega_n"],
+        "omega_n_rel_error": (decay['omega_n'] - ref["omega_n"]) / ref["omega_n"],
         "zeta_cfd": zeta_cfd,
         "zeta_radiation": zeta_rad,
         "zeta_excess_ratio": zeta_cfd / zeta_rad,

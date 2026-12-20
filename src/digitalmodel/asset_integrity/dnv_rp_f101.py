@@ -83,6 +83,7 @@ from digitalmodel.asset_integrity.corroded_pipe import (
 )
 from digitalmodel.codes import DNV_RP_F101
 from digitalmodel.materials import legacy_smts_psi_dict
+from digitalmodel.common import validate as _v
 
 # ---------------------------------------------------------------------------
 # Material — API 5L specified minimum TENSILE strength (SMTS), psi.
@@ -218,6 +219,7 @@ def epsilon_d_fractile(std_rel_depth: float) -> float:
     the legacy scalar default epsilon_d = 1.0 corresponds to StD[d/t] = 0.08.)
     For ``a`` above the calibrated 0.16 the value is clamped at the 0.16 point.
     """
+    _v.non_negative("std_rel_depth", std_rel_depth)
     a = std_rel_depth
     if a <= 0.04:
         return 0.0
@@ -246,6 +248,7 @@ def gamma_d_factor(std_rel_depth: float, safety_class: str, *, edition: str) -> 
     (Low) / 1.279 (Normal, Medium) / 1.318 (High) / 1.435 (Very High), matching the
     Table 3-7 tabulated points.  ``a`` above 0.16 is clamped to the 0.16 point.
     """
+    _v.non_negative("std_rel_depth", std_rel_depth)
     a = min(max(std_rel_depth, 0.0), _DNV_F101_MAX_STD)
     sc = _normalise_safety_class(safety_class, _normalise_edition(edition))
     if sc == "low":
@@ -290,6 +293,7 @@ def length_correction_factor(D: float, t: float, L: float) -> float:
 
     ``Q = sqrt(1 + 0.31 * (L / sqrt(D*t))**2)``.
     """
+    _v.non_negative("L", L)
     return math.sqrt(1.0 + 0.31 * (L / math.sqrt(D * t)) ** 2)
 
 

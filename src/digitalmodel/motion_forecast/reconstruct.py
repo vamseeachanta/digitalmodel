@@ -14,6 +14,7 @@ in metres, rotations in degrees (``DisplacementRAO`` units).
 """
 
 from __future__ import annotations
+import math
 
 from typing import Dict, Optional, Sequence, Tuple
 
@@ -33,6 +34,10 @@ def wavenumber(omega: float, water_depth: Optional[float] = None) -> float:
     ``k <- omega^2/(g tanh(kh))`` which oscillates in shallow water) with a
     relative tolerance, and raises if it fails to converge.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(omega)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"omega must be finite and >= 0, got {omega!r}")
     if omega <= 0:
         return 0.0
     k_deep = omega * omega / GRAVITY

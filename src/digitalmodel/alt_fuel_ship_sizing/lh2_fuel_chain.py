@@ -90,8 +90,11 @@ class FuelProperties:
             "heat_of_vaporization_kj_per_kg",
             "storage_temperature_k",
         ):
-            if getattr(self, name) <= 0.0:
-                raise ValueError(f"FuelProperties.{name} must be positive")
+            value = getattr(self, name)
+            if not (math.isfinite(value) and value > 0.0):
+                raise ValueError(
+                    f"FuelProperties.{name} must be finite and positive, got {value}"
+                )
 
 
 def lh2_fuel_properties() -> FuelProperties:
@@ -189,8 +192,15 @@ class TankParameters:
     def __post_init__(self) -> None:
         if not 0.0 <= self.ullage_fraction < 1.0:
             raise ValueError("TankParameters.ullage_fraction must be in [0, 1)")
-        if self.length_to_diameter <= 0.0:
+        if not (math.isfinite(self.length_to_diameter) and self.length_to_diameter > 0.0):
             raise ValueError("TankParameters.length_to_diameter must be positive")
+        if not (
+            math.isfinite(self.ambient_temperature_k) and self.ambient_temperature_k > 0.0
+        ):
+            raise ValueError(
+                "TankParameters.ambient_temperature_k must be finite and positive "
+                f"(kelvin), got {self.ambient_temperature_k}"
+            )
         if self.bog_handling not in BOG_HANDLING_MODES:
             raise ValueError(
                 f"TankParameters.bog_handling must be one of {BOG_HANDLING_MODES}"
@@ -201,9 +211,12 @@ class TankParameters:
                     "TankParameters needs insulation_heat_flux_w_per_m2 or "
                     "u_value_w_per_m2_k"
                 )
-            if self.u_value_w_per_m2_k <= 0.0:
+            if not (math.isfinite(self.u_value_w_per_m2_k) and self.u_value_w_per_m2_k > 0.0):
                 raise ValueError("TankParameters.u_value_w_per_m2_k must be positive")
-        elif self.insulation_heat_flux_w_per_m2 <= 0.0:
+        elif not (
+            math.isfinite(self.insulation_heat_flux_w_per_m2)
+            and self.insulation_heat_flux_w_per_m2 > 0.0
+        ):
             raise ValueError(
                 "TankParameters.insulation_heat_flux_w_per_m2 must be positive"
             )

@@ -77,6 +77,19 @@ def weld_neck_flange(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bol
 
 def weld_neck_flange_volume(od, thickness, hub_base_d, hub_weld_d, length_thru_hub, bolt_circle, n_bolts,
                             bolt_hole_d, bore, raised_face_d=None, raised_face_h=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
+    v = float(hub_base_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hub_base_d must be finite and > 0, got {hub_base_d!r}")
+    v = float(hub_weld_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hub_weld_d must be finite and > 0, got {hub_weld_d!r}")
+    v = float(n_bolts)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
     rf = raised_face_h if raised_face_d else 0.0
     disk = math.pi / 4 * od ** 2 * (thickness - rf)
     face = math.pi / 4 * raised_face_d ** 2 * rf if rf > 0 else 0.0
@@ -108,6 +121,13 @@ def plate_flange(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
 
 
 def plate_flange_volume(od, bore, thickness, bolt_circle, n_bolts, bolt_hole_d):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
+    v = float(n_bolts)
+    if not (math.isfinite(v) and v >= 0 and float(v).is_integer()):
+        raise ValueError(f"n_bolts must be a whole number >= 0, got {n_bolts!r}")
     return math.pi / 4 * thickness * (od ** 2 - bore ** 2 - n_bolts * bolt_hole_d ** 2)
 
 
@@ -194,6 +214,18 @@ def hex_nut(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.
 
 
 def hex_nut_volume(across_flats, thickness, thread_d, chamfer_d=None, chamfer_angle=30.0, csk_d=None, csk_angle=90.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(thread_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thread_d must be finite and > 0, got {thread_d!r}")
+    if csk_d is not None and not (math.isfinite(float(csk_d)) and float(csk_d) >= 0):
+        raise ValueError(f"csk_d must be finite and >= 0, got {csk_d!r}")
+    if csk_angle is not None and not (math.isfinite(float(csk_angle)) and float(csk_angle) >= 0):
+        raise ValueError(f"csk_angle must be finite and >= 0, got {csk_angle!r}")
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
     v = (math.sqrt(3) / 2 * across_flats ** 2 - math.pi / 4 * thread_d ** 2) * thickness
     if chamfer_d:
         v -= 2 * _chamfer_loss(across_flats, chamfer_d, chamfer_angle)
@@ -226,6 +258,16 @@ def hex_bolt(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_
 
 
 def hex_bolt_volume(d, length, head_across_flats, head_height, chamfer_d=None, chamfer_angle=30.0, tip_chamfer=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
+    v = float(head_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"head_height must be finite and > 0, got {head_height!r}")
+    v = float(tip_chamfer)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"tip_chamfer must be finite and >= 0, got {tip_chamfer!r}")
     v = math.sqrt(3) / 2 * head_across_flats ** 2 * head_height + math.pi / 4 * d ** 2 * length
     if chamfer_d:
         v -= _chamfer_loss(head_across_flats, chamfer_d, chamfer_angle)
@@ -271,6 +313,10 @@ def pin(d, length, chamfer=0.0, head_d=0.0, head_h=0.0):
 
 
 def pin_volume(d, length, chamfer=0.0, head_d=0.0, head_h=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
     r, c = d / 2, chamfer
 
     def chamfer_loss():  # cylinder r, height c minus frustum r -> r - c
@@ -329,6 +375,16 @@ def padeye(base_width, hole_height, thickness, hole_d, cheek_d=0.0, cheek_t=0.0)
 
 
 def padeye_volume(base_width, hole_height, thickness, hole_d, cheek_d=0.0, cheek_t=0.0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(base_width)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"base_width must be finite and > 0, got {base_width!r}")
+    v = float(hole_height)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"hole_height must be finite and > 0, got {hole_height!r}")
+    v = float(thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"thickness must be finite and > 0, got {thickness!r}")
     r = base_width / 2
     plate = (base_width * hole_height + math.pi * r * r / 2 - math.pi / 4 * hole_d ** 2) * thickness
     cheeks = 2 * math.pi / 4 * (cheek_d ** 2 - hole_d ** 2) * cheek_t if cheek_d > 0 and cheek_t > 0 else 0.0
@@ -371,6 +427,19 @@ def clamp_segment(inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_
 
 
 def clamp_segment_volume(inner_d, outer_d, length, lug_width, lug_thickness, bolt_hole_d=0.0, n_bolts_per_lug=0):
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(outer_d)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"outer_d must be finite and > 0, got {outer_d!r}")
+    v = float(length)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"length must be finite and > 0, got {length!r}")
+    v = float(lug_width)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"lug_width must be finite and > 0, got {lug_width!r}")
+    v = float(lug_thickness)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"lug_thickness must be finite and > 0, got {lug_thickness!r}")
     ri, ro, t = inner_d / 2, outer_d / 2, lug_thickness
 
     def strip(r):  # area of the disc of radius r with 0 <= y <= t, x >= 0
