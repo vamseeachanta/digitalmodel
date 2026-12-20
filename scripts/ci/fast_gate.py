@@ -80,6 +80,7 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
 import detect_touched_domains as detector  # noqa: E402
@@ -138,8 +139,20 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
 
     path = root / WORKFLOW_SOURCES
     if not path.is_file():
+        if root == ROOT:
+            raise FileNotFoundError(path)
         return {"nodes": [], "pages": [], "reasons": {}, "sampled": None}
     record = json.loads(path.read_text(encoding="utf-8"))
+    # Traces capture imported source. The registry also owns non-Python
+    # inputs, prerequisites, explicit command arguments and published files.
+    from scripts.check_generated_html import GENERATORS
+
+    dependencies = {key: set(files) for key, files in record.get("pages", {}).items()}
+    for entry in GENERATORS:
+        dependencies.setdefault(entry.script, set()).update((
+            *entry.inputs, *entry.outputs, *entry.prerequisites, *entry.arguments,
+            WORKFLOW_SOURCES, "scripts/check_generated_html.py", "scripts/generated_html_ownership.py",
+        ))
     workflows: set[str] = set()
     atlases: set[str] = set()
     pages: set[str] = set()
@@ -148,8 +161,13 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         changed_path = detector.normalize_root(raw)
         hit_w = sorted(wid for wid, files in record.get("workflows", {}).items() if changed_path in files)
         hit_a = sorted(wid for wid, files in record.get("atlases", {}).items() if changed_path in files)
-        hit_p = sorted(script for script, files in record.get("pages", {}).items()
-                       if changed_path in files or changed_path == script)
+        hit_p = {script for script, files in dependencies.items()
+                 if changed_path in files or changed_path == script}
+        for entry in GENERATORS:
+            if entry.output_glob and Path(changed_path).match(entry.output_glob):
+                hit_p.add(entry.script)
+        if not hit_p and changed_path.startswith(("scripts/capabilities/", "assets/logo/")):
+            hit_p.update(entry.script for entry in GENERATORS)
         if hit_w or hit_a or hit_p:
             workflows.update(hit_w)
             atlases.update(hit_a)
@@ -432,6 +450,33 @@ def write_outputs(values: dict) -> None:
             handle.write(f"{key}={value}\n")
 
 
+def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
+    """These checks read inputs outside their own package or test directory."""
+    routes = {
+        "tests/docs/test_implementation_map_families.py": (
+            "docs/registry/implementation-map", "scripts/generate_implementation_map.py",
+            "src/digitalmodel/orca", "src/digitalmodel/geotechnical/", "src/digitalmodel/solvers/",
+            "src/digitalmodel/hydrodynamics/", "src/digitalmodel/subsea/pipeline/"),
+        "tests/docs/test_production_nde_agent_packs.py": (
+            "src/digitalmodel/production_engineering/", "src/digitalmodel/nde/"),
+        "tests/riser_capability/test_database_register.py": (
+            "data/", "config/pipe/", "docs/domains/orcaflex/library/", "docs/domains/risers/",
+            "scripts/riser_capability/", "src/digitalmodel/materials/", "src/digitalmodel/fatigue/"),
+        "tests/riser_capability/test_drilling_riser_worked_configurations.py": (
+            "data/riser", "examples/workflows/riser-worked-configurations/", "scripts/riser_capability/",
+            "src/digitalmodel/drilling_riser/", "docs/domains/risers/", "docs/domains/orcaflex/library/"),
+        "tests/common/test_exact_limit_risers_moorings.py": (
+            "docs/domains/orcaflex/templates/", "src/digitalmodel/solvers/orcaflex/calm",
+            "tests/solvers/orcaflex/fixtures/"),
+        "tests/asset_integrity/test_pipeline_ffs_assessment.py": (
+            "scripts/reporting/build_pipeline_ffs_report.py",),
+        "tests/capabilities/test_onepager_html.py": ("scripts/capabilities/build_onepagers.py",
+                                                   "docs/capability-map/capability-cards.json"),
+    }
+    return {test for test, prefixes in routes.items()
+            if any(path.startswith(prefixes) for path in changed + pages)}
+
+
 def command_select(args: argparse.Namespace) -> int:
     text, current = owners_text(ROOT)
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
@@ -456,8 +501,10 @@ def command_select(args: argparse.Namespace) -> int:
             reason = f"named by {len(tests)} test files"
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                        if path in result["reasons"] else reason)
-        result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
         runs = recorded_runs(changed)
+        publications = publication_tests(changed, runs["pages"])
+        always.extend(sorted(publications))
+        result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
         nodes = [node for node in runs["nodes"] if node.partition("::")[0] not in result["selected"]]
         for path, reason in runs["reasons"].items():
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
@@ -466,7 +513,8 @@ def command_select(args: argparse.Namespace) -> int:
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
     # A data file no code names can still be pinned by a manifest a test reads.
-    skip = bool(args.pr and not named and skip_tests(changed))
+    skip = bool(args.pr and not named and not publications and not runs["pages"]
+                and not runs["nodes"] and skip_tests(changed))
     if skip:
         # The repository-wide contracts still run: they read the whole tree (#4793).
         contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}
