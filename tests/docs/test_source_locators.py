@@ -73,7 +73,7 @@ def test_contracts_workflows_provision_configured_formatter(workflow_name, job_n
         (ROOT / ".github/workflows" / workflow_name).read_text(encoding="utf-8")
     )
     steps = workflow["jobs"][job_name]["steps"]
-    setup = next((step for step in steps if step.get("uses") == "actions/setup-node@v4"), None)
+    setup = next((step for step in steps if step.get("uses") == "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"), None)
     assert setup is not None, "Contracts tests require a provisioned Node runtime"
     assert setup["if"] == "matrix.domain == 'contracts'"
     assert setup["with"]["node-version"] == "22"
