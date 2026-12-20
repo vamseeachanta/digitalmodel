@@ -150,6 +150,9 @@ class HeaveInput:
         object.__setattr__(self, "members", tuple(self.members))
         if not self.members:
             raise ValueError("missing input: members")
+        names = [m.name for m in self.members]
+        if len(set(names)) != len(names):
+            raise ValueError("member names must be unique: the added mass is shared by name")
         _num("mass_t", self.mass_t)
         if not (self.water_depth_m > 0.0):
             raise ValueError("water_depth_m must be positive (math.inf for deep water)")
@@ -227,9 +230,11 @@ class HeaveResult:
 
 
 def _depth_factor(k: float, z: float, h: float) -> float:
+    """cosh k(z + h) / cosh kh, written as e^{kz} (1 + e^{-2k(z+h)}) / (1 + e^{-2kh}) so
+    that a large kh does not overflow; e^{kz} in deep water."""
     if math.isinf(h):
         return math.exp(k * z)
-    return math.cosh(k * (z + h)) / math.cosh(k * h)
+    return math.exp(k * z) * (1.0 + math.exp(-2.0 * k * (z + h))) / (1.0 + math.exp(-2.0 * k * h))
 
 
 def _member_added_mass(inp: HeaveInput) -> dict[str, float]:
@@ -322,7 +327,11 @@ def heave_screen(inp: HeaveInput, periods_s: Sequence[float] = DEFAULT_PERIODS_S
     comparison, refused = None, None
     if reference is not None:
         comparison = _compare(inp, reference, tn, tc, stiffness, total_mass)
-        if comparison.band_max_difference > COMPARE_LIMIT:
+        if not comparison.band_periods_s:
+            refused = (f"the reference does not cover {COMPARE_BAND_S[0]:g} to "
+                       f"{COMPARE_BAND_S[1]:g} s; the RAO is refused, the natural and cancellation "
+                       "periods stand")
+        elif comparison.band_max_difference > COMPARE_LIMIT:
             refused = (f"the estimate differs from the reference by {comparison.band_max_difference:.0%} "
                        f"between {COMPARE_BAND_S[0]:g} and {COMPARE_BAND_S[1]:g} s (limit 20 %); "
                        "the RAO is refused, the natural and cancellation periods stand")
@@ -351,7 +360,9 @@ def _compare(inp, reference, tn, tc, stiffness, total_mass) -> Comparison:
             return None
         return float(np.interp(t, ref_t, ref_r))
 
-    band = [t for t in ref_t if COMPARE_BAND_S[0] <= t <= COMPARE_BAND_S[1]]
+    band = [float(t) for t in ref_t if COMPARE_BAND_S[0] <= t <= COMPARE_BAND_S[1]]
+    if not band and ref_t[0] <= COMPARE_BAND_S[0] and ref_t[-1] >= COMPARE_BAND_S[1]:
+        band = [float(t) for t in np.arange(COMPARE_BAND_S[0], COMPARE_BAND_S[1] + 1e-9, 1.0)]
     est = [estimate(float(t)) for t in band]
     diffs = [math.inf if e is None else abs(e - r) / r
              for e, r in zip(est, (ref_at(float(t)) for t in band))]
@@ -359,7 +370,7 @@ def _compare(inp, reference, tn, tc, stiffness, total_mass) -> Comparison:
         cancellation_reference=ref_at(tc), band_periods_s=tuple(float(t) for t in band),
         band_estimate=tuple(math.nan if e is None else e for e in est),
         band_reference=tuple(ref_at(float(t)) for t in band),
-        band_max_difference=max(diffs) if diffs else math.nan,
+        band_max_difference=max(diffs) if diffs else math.inf,
         resonance_reference=ref_at(tn), resonance_estimate=estimate(tn))
 
 
