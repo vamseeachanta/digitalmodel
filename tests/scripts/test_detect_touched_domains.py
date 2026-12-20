@@ -55,6 +55,25 @@ def load_detector_module():
     return module
 
 
+#: Record pins and routes of this checkout's HEAD, read once per module. Each
+#: read walks every committed record (5 to 9 s); the results are plain strings
+#: (PRO-133).
+_HEAD_RECORDS: dict = {}
+
+
+def head_pinned_paths(detector) -> set[str]:
+    if "paths" not in _HEAD_RECORDS:
+        _HEAD_RECORDS["paths"] = frozenset(detector.git_pinned_paths("HEAD"))
+    return set(_HEAD_RECORDS["paths"])
+
+
+def head_pinned_domains(detector, domains) -> dict[str, set[str]]:
+    key = ("domains", tuple(repr(domain) for domain in domains))
+    if key not in _HEAD_RECORDS:
+        _HEAD_RECORDS[key] = detector.git_pinned_domains("HEAD", domains)
+    return {path: set(names) for path, names in _HEAD_RECORDS[key].items()}
+
+
 @pytest.mark.parametrize(("path", "expected"), [
     ("src/digitalmodel/orcaflex/installation_analysis.py",
      {"orcaflex", "orcaflex-solver", "marine-ops-other", "workflows"}),
@@ -1083,8 +1102,8 @@ def test_replay_pr_2481_changed_paths() -> None:
     assert len(paths) == 15
     # The legacy-evidence manifest pins mooring_design_fowt.py and has no test reader, so every shard runs.
     assert {d.name for d in detector.touched_domains(
-        paths, domains, pinned_paths=detector.git_pinned_paths("HEAD"),
-        pinned_domains=detector.git_pinned_domains("HEAD", domains),
+        paths, domains, pinned_paths=head_pinned_paths(detector),
+        pinned_domains=head_pinned_domains(detector, domains),
     )} == {domain.name for domain in domains}
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=set(),
@@ -1267,9 +1286,9 @@ def test_real_manifest_pins_exist_and_select_contracts(monkeypatch: pytest.Monke
             if pins:
                 records[path] = pins
     assert working_pins
-    assert working_pins == detector.git_pinned_paths("HEAD")
+    assert working_pins == head_pinned_paths(detector)
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
-    routes = detector.git_pinned_domains("HEAD", domains)
+    routes = head_pinned_domains(detector, domains)
     all_names = {d.name for d in domains}
     readers = {
         path: detector.git_file_text("HEAD", path) for path in tracked
@@ -1374,7 +1393,7 @@ def test_pinned_input_routes_to_reader_shard(
 def test_reliability_input_selects_structural() -> None:
     detector = load_detector_module()
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
-    routes = detector.git_pinned_domains("HEAD", domains)
+    routes = head_pinned_domains(detector, domains)
     path = "docs/domains/asset-integrity/reliability-benchmark/criteria.json"
     assert {"contracts", "structural"} <= {d.name for d in detector.touched_domains(
         [path], domains, pinned_domains=routes,
