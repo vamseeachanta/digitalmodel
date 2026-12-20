@@ -273,6 +273,15 @@ def test_path_versioned_launchers_newest_first(tmp_path, monkeypatch):
     assert _REAL_PATH_SCAN() == [newer, older]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX execute bit")
+def test_relative_path_entry_gives_an_absolute_launcher(tmp_path, monkeypatch):
+    launcher = _executable(tmp_path / "bin" / "ansys261")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "bin")
+    found = _REAL_PATH_SCAN()
+    assert found == [launcher] and found[0].is_absolute()
+
+
 def test_versioned_path_launcher_outranks_stale_generic_path(tmp_path, monkeypatch):
     versioned = _launcher(tmp_path / "bin" / "ansys261")
     monkeypatch.setattr(module, "_versioned_path_launchers", lambda: [versioned])
