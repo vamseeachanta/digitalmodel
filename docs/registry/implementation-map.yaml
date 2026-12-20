@@ -33825,8 +33825,8 @@ rejected_candidates:
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a73c404995f
-  symbol: test_sn_curves_docstring_cites_table_2_4_for_free_corrosion
-  line: 106
+  symbol: test_sn_curves_docstring_cites_2011_table_for_free_corrosion
+  line: 107
   reason: *a0957e52299
   families: [*a71442a175b]
 - path: *a4c358f2649
