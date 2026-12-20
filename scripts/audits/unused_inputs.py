@@ -124,7 +124,7 @@ def run(row, cfg):
 
     from digitalmodel.engine import engine
 
-    with open(os.devnull, "w") as sink:
+    with open(os.devnull, "w", encoding="utf-8") as sink:
         os.dup2(sink.fileno(), 1)
         os.dup2(sink.fileno(), 2)
     root = tempfile.mkdtemp(prefix="dm_unused_")
