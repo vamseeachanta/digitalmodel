@@ -70,12 +70,16 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
     against I/O failures during the copy itself.
     Optional failure retention copies staging before temporary cleanup. A copy
     failure is noted without replacing the original generation exception.
+    After publication, an include file named by a registered builder that this
+    run did not generate is removed, so a regenerated folder holds only the
+    current model's includes (#4954). Other files in ``includes/`` are kept.
     """
     with TemporaryDirectory(prefix="modular-model-") as temporary:
         staging = Path(temporary)
         try:
             yield staging
             shutil.copytree(staging, output_dir, dirs_exist_ok=True)
+            _remove_stale_includes(staging, output_dir)
         except BaseException as exc:
             if failure_dir is not None:
                 try:
@@ -83,6 +87,16 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
                 except Exception as error:
                     exc.add_note(f"Failed staging could not be retained ({type(error).__name__})")
             raise
+
+
+def _remove_stale_includes(staging: Path, output_dir: Path) -> None:
+    """Delete generator include files left from an earlier run (#4954)."""
+    generated = {path.name for path in (staging / "includes").glob("*")}
+    for name in BuilderRegistry.get_include_order():
+        stale = output_dir / "includes" / name
+        if name not in generated and stale.is_file():
+            logger.info("Removing stale include file %s from an earlier run", stale)
+            stale.unlink()
 
 
 class _NoAliasDumper(yaml.Dumper):

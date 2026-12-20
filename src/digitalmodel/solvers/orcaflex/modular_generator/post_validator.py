@@ -693,8 +693,70 @@ class PostGenerationValidator:
         warnings.extend(self._check_duplicate_names_from_files(files))
         warnings.extend(self._check_wave_types(files))
         warnings.extend(self._check_connection_targets(files, defined_objects))
+        warnings.extend(self._check_support_type_references(files, defined_objects))
 
         return warnings
+
+    def _check_support_type_references(
+        self,
+        files: dict[str, Any],
+        defined: dict[str, dict[str, str]],
+    ) -> list[ValidationWarning]:
+        """Check that every support names a defined support type (#4954).
+
+        Supports are read from a ``Supports`` list of mappings and from a
+        table whose comma-separated header has a ``SupportType`` column, on
+        any named object (vessels, 6D buoys and others).
+        """
+        warnings: list[ValidationWarning] = []
+        defined_types = {_object_name_key(n) for n in defined.get("SupportTypes", {})}
+
+        for file_name, data in files.items():
+            for section, objects in data.items():
+                if section == "SupportTypes" or not isinstance(objects, list):
+                    continue
+                for obj in objects:
+                    if not isinstance(obj, dict):
+                        continue
+                    obj_name = str(obj.get("Name", "<unknown>"))
+                    for support_type in self._support_types_named(obj):
+                        if _object_name_key(support_type) in defined_types:
+                            continue
+                        warnings.append(
+                            ValidationWarning(
+                                level="error",
+                                category="reference",
+                                message=(
+                                    f"{section} '{obj_name}' has a support with "
+                                    f"SupportType '{support_type}' which is not defined"
+                                ),
+                                file=file_name,
+                                object_name=obj_name,
+                            )
+                        )
+        return warnings
+
+    @staticmethod
+    def _support_types_named(obj: dict[str, Any]) -> list[str]:
+        """Support type names used by the supports of one object."""
+        names: list[str] = []
+        supports = obj.get("Supports")
+        if isinstance(supports, list):
+            names.extend(
+                str(row["SupportType"]) for row in supports
+                if isinstance(row, dict) and row.get("SupportType")
+            )
+        for key, rows in obj.items():
+            if "," not in str(key) or not isinstance(rows, list):
+                continue
+            index = _header_column_index(key, "SupportType")
+            if index is None:
+                continue
+            names.extend(
+                str(row[index]) for row in rows
+                if isinstance(row, list) and len(row) > index and row[index]
+            )
+        return names
 
     def _check_duplicate_names_from_files(
         self, files: dict[str, Any]
