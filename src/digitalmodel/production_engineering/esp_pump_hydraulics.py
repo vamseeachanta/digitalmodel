@@ -86,7 +86,41 @@ def size_esp(
     max_rate_m3_per_day: float,
     hazen_williams_c: float = 120.0,
 ) -> ESPResult:
-    """Total dynamic head, stage count, motor brake power and pass/fail checks."""
+    """Total dynamic head, stage count, motor brake power and pass/fail checks.
+
+    Every input must be finite. The dynamic fluid level (depth below surface, m)
+    and the wellhead pressure (gauge, kPa) must be >= 0: a negative value would
+    lower the head and could pass an undersized pump.
+    """
+    inputs = {
+        "flow_rate_m3_per_day": flow_rate_m3_per_day,
+        "dynamic_fluid_level_m": dynamic_fluid_level_m,
+        "pump_setting_depth_m": pump_setting_depth_m,
+        "wellhead_pressure_kpa": wellhead_pressure_kpa,
+        "specific_gravity": specific_gravity,
+        "tubing_inner_diameter_m": tubing_inner_diameter_m,
+        "head_per_stage_m": head_per_stage_m,
+        "bhp_per_stage_hp": bhp_per_stage_hp,
+        "motor_rating_hp": motor_rating_hp,
+        "min_rate_m3_per_day": min_rate_m3_per_day,
+        "max_rate_m3_per_day": max_rate_m3_per_day,
+        "hazen_williams_c": hazen_williams_c,
+    }
+    for name, value in inputs.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    for name in (
+        "flow_rate_m3_per_day",
+        "dynamic_fluid_level_m",
+        "pump_setting_depth_m",
+        "wellhead_pressure_kpa",
+        "min_rate_m3_per_day",
+    ):
+        if inputs[name] < 0.0:
+            raise ValueError(f"{name} must be >= 0, got {inputs[name]}")
+    for name in ("motor_rating_hp", "max_rate_m3_per_day"):
+        if inputs[name] <= 0.0:
+            raise ValueError(f"{name} must be > 0, got {inputs[name]}")
     if specific_gravity <= 0.0:
         raise ValueError("specific_gravity must be positive")
     if head_per_stage_m <= 0.0:

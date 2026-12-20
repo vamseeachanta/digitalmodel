@@ -454,8 +454,8 @@ The following location ledger includes every mapped entry for the three families
 | `_write_yml`; mapped independent | [src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py:L701-L718] |
 | `OrcaWaveRunner._execute_via_api`; mapped independent | [src/digitalmodel/hydrodynamics/diffraction/orcawave_runner.py:L500-L567] |
 | `PanelCatalog.to_yaml`; mapped independent | [src/digitalmodel/hydrodynamics/hull_library/panel_catalog.py:L114-L127] |
-| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file`; mapped independent | [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L41-L63] |
-| `RAOAnalysis.get_shape_data`; mapped independent | [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L544-L579] |
+| `RAOAnalysis.write_filtered_orcaflex_seastate_rao_file`; mapped independent | [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L37-L59] |
+| `RAOAnalysis.get_shape_data`; mapped independent | [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L540-L575] |
 | `FatigueAnalysisComponents.get_viv_modes_excited`; mapped independent | [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L27-L76] |
 | `FatigueAnalysisComponents.tabulate_viv_results`; mapped independent | [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L114-L167] |
 | `FatigueAnalysisComponents.tabulate_overall_viv_results`; mapped independent | [src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis_components.py:L169-L204] |
@@ -566,7 +566,7 @@ The following location ledger includes every mapped entry for the three families
 | `VesselRouter.from_hull_catalog`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_generator/routers/vessel_router.py:L57-L112] |
 | `CampaignGenerator.generate`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_generator/schema/campaign.py:L539-L662] |
 | `write_variation_model`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_generator/writers/basefile.py:L194-L222] |
-| `extract_includefiles.traverse`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L45-L54] |
+| `extract_includefiles.traverse`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L46-L55] |
 | `ModularInputValidator._collect_issues_from_level_1`; mapped independent | [src/digitalmodel/solvers/orcaflex/modular_input_validation/validator.py:L219-L247] |
 | `Mooring.prepare_includefile_for_all_lines`; mapped independent | [src/digitalmodel/solvers/orcaflex/mooring.py:L509-L571] |
 | `Mooring.prepare_includefile_for_fender_compression`; mapped independent | [src/digitalmodel/solvers/orcaflex/mooring.py:L573-L622] |
@@ -844,7 +844,7 @@ The following location ledger includes every mapped entry for the three families
 | `_resolve_arrow_direction_in_body_frame`; mapped independent | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L39-L60] |
 | `polar_force_overlay`; mapped independent | [src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py:L273-L357] |
 | `threshold_speed_for_steerage`; mapped independent | [src/digitalmodel/naval_architecture/maneuvering_envelope.py:L211-L246] |
-| `run_maneuvering_envelope_sweep`; mapped independent | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L233-L345] |
+| `run_maneuvering_envelope_sweep`; mapped independent | [src/digitalmodel/naval_architecture/maneuvering_envelope_workflow.py:L232-L344] |
 | `SplashZoneInput.calculate_splash_zone_loads`; mapped independent | [src/digitalmodel/orcaflex/installation_analysis.py:L245-L298] |
 | `compute_wind_current_drift`; mapped independent | [src/digitalmodel/orcawave/drift_forces.py:L224-L298] |
 | `KnowledgeIntegrator._extract_configurations`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L104-L121] |

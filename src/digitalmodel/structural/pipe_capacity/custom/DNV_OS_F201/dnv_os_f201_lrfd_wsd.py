@@ -86,6 +86,30 @@ class CombinedLoadingResult:
     passes: bool  # utilisation <= limit
 
 
+def _validate_combined_loading(
+    loads: dict[str, float],
+    resistances: dict[str, float],
+    gamma_sc: float,
+    gamma_m: float,
+    usage_factor: float | None,
+) -> None:
+    """Refuse inputs that would turn a failing combined-loading check into a pass.
+
+    Load effects and pressures are signed and only need to be finite.
+    Resistances and the factors gamma_SC and gamma_m must be finite and > 0; the
+    WSD usage factor eta must be in (0, 1].
+    """
+    for name, value in loads.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    positive = dict(resistances, gamma_sc=gamma_sc, gamma_m=gamma_m)
+    for name, value in positive.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if usage_factor is not None and not 0.0 < usage_factor <= 1.0:
+        raise ValueError(f"usage_factor must be in (0, 1], got {usage_factor}")
+
+
 def yield_strength(smys: float, f_y_temp_derating: float, alpha_u: float) -> float:
     """Characteristic yield strength fy = (SMYS - f_y,temp) * alpha_u.
 
@@ -194,6 +218,13 @@ def combined_loading_internal_overpressure(
     util = gamma_SC*gamma_m * [ (|Md|/Mk) * sqrt(1 - ((pi-pe)/Pb)^2)
                                 + (Td/Tk)^2 ] + ((pi-pe)/Pb)^2
     """
+    _validate_combined_loading(
+        {"design_moment": design_moment, "design_tension": design_tension,
+         "p_internal": p_internal, "p_external": p_external},
+        {"moment_resistance": moment_resistance, "axial_resistance": axial_resistance,
+         "bursting_resistance_value": bursting_resistance_value},
+        gamma_sc, gamma_m, usage_factor,
+    )
     pressure_ratio = (p_internal - p_external) / bursting_resistance_value
     util = gamma_sc * gamma_m * (
         (abs(design_moment) / moment_resistance) * math.sqrt(1.0 - pressure_ratio**2)
@@ -223,6 +254,13 @@ def combined_loading_external_overpressure(
     util = (gamma_SC*gamma_m)^2 * [ ((|Md|/Mk) + (Td/Tk)^2)^2
                                     + ((pe - pmin)/Pc)^2 ]
     """
+    _validate_combined_loading(
+        {"design_moment": design_moment, "design_tension": design_tension,
+         "p_external": p_external, "p_min_internal": p_min_internal},
+        {"moment_resistance": moment_resistance, "axial_resistance": axial_resistance,
+         "collapse_resistance": collapse_resistance},
+        gamma_sc, gamma_m, usage_factor,
+    )
     pressure_ratio = (p_external - p_min_internal) / collapse_resistance
     util = (gamma_sc * gamma_m) ** 2 * (
         ((abs(design_moment) / moment_resistance) + (design_tension / axial_resistance) ** 2) ** 2

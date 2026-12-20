@@ -228,7 +228,17 @@ def check_corrugated_bulkhead(
     Returns the governing (highest-utilisation) mode among local flange plate
     buckling, local web plate buckling, overall column buckling and web shear
     buckling.
+
+    Stresses must be finite and ``gamma_m`` finite and > 0. Shear buckling
+    depends on the magnitude of the shear, so a negative shear is checked as
+    its absolute value.
     """
+    for name, value in (("axial_stress_mpa", axial_stress_mpa),
+                        ("shear_stress_mpa", shear_stress_mpa)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    if not math.isfinite(gamma_m) or gamma_m <= 0:
+        raise ValueError(f"gamma_m must be finite and > 0, got {gamma_m}")
     plate = PlateBucklingAnalyzer(material)
     column = ColumnBucklingAnalyzer(material)
 
@@ -261,7 +271,7 @@ def check_corrugated_bulkhead(
     # --- web shear buckling -----------------------------------------------
     tau_cr = _web_shear_buckling_stress(geom, material)
     tau_cap = tau_cr / gamma_m
-    shear_util = shear_stress_mpa / tau_cap if tau_cap > 0 else float("inf")
+    shear_util = abs(shear_stress_mpa) / tau_cap if tau_cap > 0 else float("inf")
 
     modes = {
         "flange_plate_buckling": float(flange_res.utilization),
