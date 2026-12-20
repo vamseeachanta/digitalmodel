@@ -86,6 +86,7 @@ def burial_cfg(trench_depth):
     return {
         "pipeline": {
             "soil": {
+                "submerged_load_basis": "weight_per_length",  # PRO-139, #5467
                 "displacement_at_full_friction_mobilization": 1.0,
                 "trench": {
                     "burial_depth_to_pipe_center_line": 1.0,
