@@ -62,17 +62,22 @@ class TestDnvStF101Registration:
         assert "propagation_buckling" in inst.check_names
         assert "combined_loading" in inst.check_names
 
-    def test_latest_edition_default(self):
+    def test_default_edition_is_the_checked_edition(self):
+        """#1588: the factors were checked against DNV-OS-F101 (2013) only."""
         from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import (
-            DnvStF101Strategy, LATEST_EDITION,
+            DEFAULT_EDITION, DnvStF101Strategy,
         )
         strategy = DnvStF101Strategy()
-        assert strategy.edition_year == LATEST_EDITION
+        assert strategy.edition_year == DEFAULT_EDITION == 2013
 
     def test_2007_edition_selection(self):
+        """The legacy 2007 key still works, warns, and runs as 2013 (#1588)."""
+        from digitalmodel.citations.edition_evidence import EditionLabelWarning
         from digitalmodel.structural.analysis.wall_thickness_codes.dnv_st_f101 import DnvStF101Strategy
-        strategy = DnvStF101Strategy(edition=2007)
-        assert strategy.edition_year == 2007
+        with pytest.warns(EditionLabelWarning, match="other limit states"):
+            strategy = DnvStF101Strategy(edition=2007)
+        assert strategy.requested_edition == 2007
+        assert strategy.edition_year == 2013
         factors = strategy.get_edition_factors()
         # 2007 edition gamma_SC medium = 1.14
         assert factors["gamma_SC"]["medium"] == pytest.approx(1.14, abs=1e-4)

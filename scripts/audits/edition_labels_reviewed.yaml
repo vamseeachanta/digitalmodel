@@ -1,0 +1,215 @@
+# Rows of docs/audits/edition-labels-2026-12-20.md read by hand (#1588).
+# Each replaces the automatic result for (file, standard, named edition).
+# `evidenced` is the edition with recorded evidence, when there is one.
+rows:
+  # -- case (a): DNV-RP-C203 S-N values, checked against 2011 only ------------
+  - file: src/digitalmodel/fatigue/environmental_correction.py
+    standard: DNV-RP-C203
+    named: "2021"
+    result: >-
+      edition not established for zone_factor (Section 2.4.3, line 104): no
+      record checks the zone factors against any edition. The free-corrosion
+      label of this file now names 2011 (Table 2-3), the checked edition.
+  - file: src/digitalmodel/fatigue/spectral_fatigue.py
+    standard: DNV-RP-C203
+    named: "2021"
+    result: >-
+      edition not established for the frequency-domain method (Section 4.6,
+      lines 28 and 218). The S-N example of the dirlik_damage docstring was
+      relabelled 2011 (curve D values are the 2011-checked ones); the 2021
+      edition was not checked.
+  - file: src/digitalmodel/fatigue/hotspot_stress.py
+    standard: DNV-RP-C203
+    named: "2021"
+    evidenced: "2021"
+    result: >-
+      test names the edition: tests/fatigue/test_hotspot_stress.py cites
+      Section 4.3 of the 2021 edition and asserts the extrapolation
+      coefficients; the source text is not in the repository, so the check
+      rests on the test author's reading.
+  - file: src/digitalmodel/riser_database/getters.py
+    standard: DNV-RP-C203
+    named: "2021"
+    result: >-
+      edition not established: the SCF getter cites Sec. 2 methodology with the
+      neutral default 1.0, not a tabulated value; the template revision follows
+      the crosswalk and wiki page (owner decision C04). Not changed.
+  - file: src/digitalmodel/fatigue/weld_classification.py
+    standard: DNV-RP-C203
+    named: "2021"
+    result: >-
+      edition not established for the Appendix A classification rules and the
+      tubular T-curve table ID; the curve values it returns come from the
+      2011-checked tables. Not changed: no edition has evidence for the rules.
+  - file: src/digitalmodel/subsea/catenary_riser/report.py
+    standard: DNV-RP-C203
+    named: "2016"
+    evidenced: "2016"
+    result: >-
+      citation record: basis E5 of
+      src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md cites
+      the April 2016 edition, section 2.2, equation (2.2.1) with pages for the
+      D <= 1/DFF criterion. Criterion only, no tabulated value.
+  - file: src/digitalmodel/subsea/catenary_riser/docs/engineering-basis.md
+    standard: DNV-RP-C203
+    named: "2016"
+    evidenced: "2016"
+    result: >-
+      citation record (basis E5) with clause, equation and pages; criterion only.
+  # -- case (b): DNV pipeline factors, checked against DNV-OS-F101 (2013) only --
+  - file: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    evidenced: "2013"
+    result: >-
+      corrected: edition=2021 holds the pressure-containment row of the 2013
+      Table 5-3; it still works, warns and is labelled DNV-OS-F101 (2013);
+      DNV-ST-F101 (2021) was not checked. The remaining mention says so.
+  - file: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
+    standard: DNV-OS/ST-F101
+    named: "2007"
+    evidenced: "2013"
+    result: >-
+      corrected: the set labelled 2007 is the row for other limit states of the
+      2013 Table 5-3, not another edition; edition=2007 still works, warns and is
+      labelled DNV-OS-F101 (2013). The remaining mention says 2007 was not checked.
+  - file: src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
+    standard: DNV-OS/ST-F101
+    named: "2017"
+    evidenced: "2013"
+    result: >-
+      named only as not checked (comment, line 33).
+  - file: src/digitalmodel/structural/analysis/wall_thickness.py
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    evidenced: "2013"
+    result: >-
+      corrected: module docstring and code_reference example now name
+      DNV-OS-F101 (October 2013); 2021 is named only as not checked.
+  - file: src/digitalmodel/subsea/pipeline/pipeline_pressure.py
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    evidenced: "2013"
+    result: >-
+      corrected: the design-constant header named DNV-ST-F101 (2021); it now
+      names DNV-OS-F101 (October 2013), the edition its tests check, and says
+      2021 was not checked.
+  - file: src/digitalmodel/subsea/pipeline/pipeline_pressure_dnv.py
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    result: >-
+      edition not established; the labels state that compliance with the 2021
+      clauses is NOT_EVALUATED or not qualified, so they claim no check.
+  - file: src/digitalmodel/installation/pipelay/screening.py
+    standard: DNV-OS/ST-F101
+    named: "2017"
+    result: >-
+      edition not established: names the edition a cited paper documents
+      (secondary source); not a check in this repository.
+  - file: src/digitalmodel/installation/pipelay/screening.py
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    result: >-
+      named only to say no 2021 capacity is selected; inputs are caller-supplied.
+  - file: src/digitalmodel/structural/docs/agent-pack.md
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    result: >-
+      edition not established: the pack reports what an example README names
+      and says the clause text was not checked.
+  - file: src/digitalmodel/subsea/pipeline/docs/agent-pack.md
+    standard: DNV-OS/ST-F101
+    named: "2021"
+    result: >-
+      edition not established: descriptive pack line for pipeline_pressure.py;
+      the checked locator it quotes is DNV-OS-F101 (October 2013).
+  # -- other rows flagged by the screen ---------------------------------------
+  - file: src/digitalmodel/mooring_fatigue/curves.py
+    standard: DNV-OS/ST-E301
+    named: "2018"
+    evidenced: "2008"
+    result: >-
+      partly evidenced, not changed: all four curves are asserted equal to the
+      October 2008 Table F1 (tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py:657);
+      for the July 2018 label only the studless-chain curve has a secondary
+      quotation (tests/fixtures/test_vectors/fatigue/worked_examples.yaml:153).
+      Owner decision needed on which edition the record names.
+  - file: src/digitalmodel/subsea/riser/riser_case_screening.py
+    standard: DNV-OS/ST-F201
+    named: "2021"
+    evidenced: "2010"
+    result: >-
+      not changed: the text names DNV-ST-F201 (2021) as formerly DNV-OS-F201
+      (2010) and the combined-loading clause cited in dnv_st_f201.py is the
+      2010 one; the F201 pressure factors have no edition record. Edition not
+      established for 2021; follow-up recommended.
+  - file: src/digitalmodel/orcaflex/viv_screening.py
+    standard: DNV-RP-C205
+    named: "2019"
+    evidenced: "2010"
+    result: >-
+      already scoped: the docstring says the lock-in band follows the October
+      2010 edition and that the 2019 edition is not held.
+  - file: src/digitalmodel/orcaflex/viv_screening.py
+    standard: DNV-RP-F105
+    named: "2017"
+    result: >-
+      edition not established for this module; the 2006 evidence belongs to
+      another route (free_span).
+  - file: src/digitalmodel/cathodic_protection/_edition.py
+    standard: DNV-RP-B401
+    named: "2005"
+    evidenced: "2005"
+    result: >-
+      edition selector: the 2005/2010 keys use the 2005-with-2008-amendments
+      datasets checked in tests/cathodic_protection/test_b401_tables.py
+      (fixture CSVs, PROVENANCE.md); 2005 and 2010 share those tables.
+  - file: src/digitalmodel/cathodic_protection/_edition.py
+    standard: DNV-RP-B401
+    named: "2010"
+    evidenced: "2010"
+    result: >-
+      edition selector; tables checked against the 2010 fixture datasets in
+      tests/cathodic_protection/test_b401_tables.py.
+  - file: src/digitalmodel/cathodic_protection/_edition.py
+    standard: DNV-RP-F103
+    named: "2010"
+    evidenced: "2010"
+    result: >-
+      edition selector; per-edition tables checked in
+      tests/cathodic_protection/test_f103_tables.py and test_dnv_rp_f103.py.
+  - file: src/digitalmodel/cathodic_protection/_edition.py
+    standard: DNV-RP-F103
+    named: "2016"
+    evidenced: "2019"
+    result: >-
+      already scoped: edition '2016' warns that the July 2016 print is not on
+      file and runs the September 2019 republication.
+  - file: src/digitalmodel/cathodic_protection/f103_tables.py
+    standard: DNV-RP-B401
+    named: "2021"
+    evidenced: "2021"
+    result: >-
+      comparison statement (F103 Table 6-3 equal to B401 2021 Table 8-6); the
+      B401 2021 tables are fixture-checked in tests/cathodic_protection/test_b401_tables.py.
+  - file: src/digitalmodel/cathodic_protection/anode_depletion.py
+    standard: DNV-RP-B401
+    named: "2017"
+    result: >-
+      edition not established for this module (reference list; no test checks
+      its clauses against any edition).
+  - file: src/digitalmodel/cathodic_protection/cp_reporting.py
+    standard: DNV-RP-B401
+    named: "2017"
+    result: >-
+      edition not established (reference list; documentation clause only).
+  - file: src/digitalmodel/cathodic_protection/report_adapters.py
+    standard: DNV-RP-B401
+    named: "2017"
+    result: >-
+      edition not established for this label; the adapter tests check the 2021 route.
+  - file: src/digitalmodel/mooring_resilience/docs/agent-pack.md
+    standard: DNV-OS/ST-E301
+    named: "2018"
+    result: >-
+      edition not established; descriptive pack line.
