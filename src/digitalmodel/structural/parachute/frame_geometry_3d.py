@@ -127,6 +127,8 @@ def build_gt1r_frame_3d(
     Returns:
         FrameGeometry3D with both assemblies.
     """
+    if not math.isfinite(bend_clr) or bend_clr <= 0:
+        raise ValueError(f"bend_clr must be finite and > 0 in, got {bend_clr}")  # #5364
     props = tube_section_properties(tube_od, tube_wall)
 
     nodes: Dict[int, Node3D] = {

@@ -925,32 +925,32 @@ digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,NaN
 digitalmodel.economics.lng_export_economics,discounted_payback_years,horizon,negative,10.0,10.0,unchanged,open
 digitalmodel.economics.lng_export_economics,discounted_payback_years,rate,negative,10.0,10.0,unchanged,open
 digitalmodel.economics.lng_export_economics,simple_payback_years,capex_usd,negative,-1.0,1.0,changed number,open
-digitalmodel.fatigue._deterministic,deterministic_power,exponent,negative,0.9554427922043668,1.0466351393921056,changed number,open
-digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,e,negative,4.0,1.0,changed number,open
-digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,t2,NaN,1.0,1.0,unchanged,open
-digitalmodel.fatigue._scf_details,scf_cruciform_joint,a_weld,NaN,1.0,1.0,unchanged,open
-digitalmodel.fatigue._scf_details,scf_cruciform_joint,e,negative,121.0,1.0,changed number,open
-digitalmodel.fatigue._scf_details,scf_fillet_weld_toe,r,negative,1.1389,1.1389,unchanged,open
-digitalmodel.fatigue.crack_growth,inspection_interval,safety_factor,negative,inspection_interval=-60563.32133099966,inspection_interval=60563.32133099966,changed number,open
-digitalmodel.fatigue.crack_growth,stress_intensity_factor,Y,negative,-14.037118337933604,14.037118337933604,changed number,open
-digitalmodel.fatigue.crack_growth,stress_intensity_factor,stress_range,negative,-14.037118337933604,14.037118337933604,changed number,open
-digitalmodel.fatigue.environmental_correction,temperature_derating_factor,temperature,negative,1.0,1.0,unchanged,open
-digitalmodel.fatigue.fatg,fatg_heading_cycles,seconds_per_year,negative,[0]=-919799.9999999999,[0]=919799.9999999999,changed number,open
-digitalmodel.fatigue.fatg,fatg_sea_state_damage,log10_a,negative,9.794967104944655e+35,0.26424268998509887,changed number,open
-digitalmodel.fatigue.fatg,fatg_sea_state_damage,seconds_per_year,negative,-0.26424268998509887,0.26424268998509887,changed number,open
-digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_sigma,NaN,findley_raw=-2.0,findley_raw=1.317,changed number,open
-digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_sigma,negative,findley_raw=1.017,findley_raw=1.317,changed number,open
-digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_tau,NaN,findley_raw=-2.0,findley_raw=1.317,changed number,open
-digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_tau,negative,von_mises=2.0,von_mises=2.0,unchanged,open
-digitalmodel.fatigue.fatlas_growth_multiaxial,interaction_life,exponent,negative,2000000.0,500000.0,changed number,open
-digitalmodel.fatigue.hotspot_stress,recommended_readout_distances,plate_thickness,negative,[0]=-10.0,[0]=10.0,changed number,open
-digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,damage_normal,negative,0.13,0.13,unchanged,open
-digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,damage_shear,negative,0.13,0.13,unchanged,open
-digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,exponent,negative,36.111111,0.13,changed number,open
-digitalmodel.fatigue.multiaxial_fatigue,shear_stress_correction,delta_sigma,negative,183.303,183.303,unchanged,open
-digitalmodel.fatigue.multiaxial_fatigue,shear_stress_correction,delta_tau,negative,183.303,183.303,unchanged,open
-digitalmodel.fatigue.scf_library,short_chord_factor_f1,beta,negative,1.5277129688928976,0.7659707703170628,changed number,open
-digitalmodel.fatigue.scf_library,short_chord_factor_f2,beta,negative,1.3012867727134179,0.8649930157714558,changed number,open
+digitalmodel.fatigue._deterministic,deterministic_power,exponent,negative,0.9554427922043668,1.0466351393921056,changed number,harmless - generic power helper; the sign of the exponent is the caller's
+digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,e,negative,4.0,1.0,changed number,harmless - eccentricity is signed and enters as its magnitude
+digitalmodel.fatigue._scf_details,scf_butt_weld_misalignment,t2,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.fatigue._scf_details,scf_cruciform_joint,a_weld,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.fatigue._scf_details,scf_cruciform_joint,e,negative,121.0,1.0,changed number,harmless - eccentricity is signed and enters as its magnitude
+digitalmodel.fatigue._scf_details,scf_fillet_weld_toe,r,negative,1.1389,1.1389,unchanged,fixed - PRO-60
+digitalmodel.fatigue.crack_growth,inspection_interval,safety_factor,negative,inspection_interval=-60563.32133099966,inspection_interval=60563.32133099966,changed number,fixed - PRO-60
+digitalmodel.fatigue.crack_growth,stress_intensity_factor,Y,negative,-14.037118337933604,14.037118337933604,changed number,fixed - PRO-60
+digitalmodel.fatigue.crack_growth,stress_intensity_factor,stress_range,negative,-14.037118337933604,14.037118337933604,changed number,fixed - PRO-60
+digitalmodel.fatigue.environmental_correction,temperature_derating_factor,temperature,negative,1.0,1.0,unchanged,harmless - temperature in degC is signed; below the threshold the factor is 1
+digitalmodel.fatigue.fatg,fatg_heading_cycles,seconds_per_year,negative,[0]=-919799.9999999999,[0]=919799.9999999999,changed number,fixed - PRO-60
+digitalmodel.fatigue.fatg,fatg_sea_state_damage,log10_a,negative,9.794967104944655e+35,0.26424268998509887,changed number,harmless - a log10 intercept is a signed number
+digitalmodel.fatigue.fatg,fatg_sea_state_damage,seconds_per_year,negative,-0.26424268998509887,0.26424268998509887,changed number,fixed - PRO-60
+digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_sigma,NaN,findley_raw=-2.0,findley_raw=1.317,changed number,fixed - PRO-60
+digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_sigma,negative,findley_raw=1.017,findley_raw=1.317,changed number,fixed - PRO-60
+digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_tau,NaN,findley_raw=-2.0,findley_raw=1.317,changed number,fixed - PRO-60
+digitalmodel.fatigue.fatlas_growth_multiaxial,equivalent_ranges,d_tau,negative,von_mises=2.0,von_mises=2.0,unchanged,fixed - PRO-60
+digitalmodel.fatigue.fatlas_growth_multiaxial,interaction_life,exponent,negative,2000000.0,500000.0,changed number,fixed - PRO-60
+digitalmodel.fatigue.hotspot_stress,recommended_readout_distances,plate_thickness,negative,[0]=-10.0,[0]=10.0,changed number,fixed - PRO-60
+digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,damage_normal,negative,0.13,0.13,unchanged,fixed - PRO-60
+digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,damage_shear,negative,0.13,0.13,unchanged,fixed - PRO-60
+digitalmodel.fatigue.multiaxial_fatigue,multiaxial_damage_interaction,exponent,negative,36.111111,0.13,changed number,fixed - PRO-60
+digitalmodel.fatigue.multiaxial_fatigue,shear_stress_correction,delta_sigma,negative,183.303,183.303,unchanged,fixed - PRO-60
+digitalmodel.fatigue.multiaxial_fatigue,shear_stress_correction,delta_tau,negative,183.303,183.303,unchanged,fixed - PRO-60
+digitalmodel.fatigue.scf_library,short_chord_factor_f1,beta,negative,1.5277129688928976,0.7659707703170628,changed number,fixed - PRO-60
+digitalmodel.fatigue.scf_library,short_chord_factor_f2,beta,negative,1.3012867727134179,0.8649930157714558,changed number,fixed - PRO-60
 digitalmodel.field_development._money_year,restatement,money_year,negative,factor=1.0,factor=1.0,unchanged,harmless - the money year is a label; it does not change the value
 digitalmodel.field_development.api,deep_override,base.fluid.density_kg_per_m3,negative,fluid.density_kg_per_m3=-850.0,fluid.density_kg_per_m3=850.0,changed number,harmless - generic data handling; values are passed through as given
 digitalmodel.field_development.api,deep_override,base.fluid.viscosity_pa_s,NaN,fluid.density_kg_per_m3=850.0,fluid.density_kg_per_m3=850.0,unchanged,harmless - generic data handling; values are passed through as given
@@ -2953,32 +2953,32 @@ digitalmodel.solvers.smoke.model_results,scalar,value,negative,-1.0,1.0,changed 
 digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.horizontal_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
 digitalmodel.specialized.rigging.axial_response,equal_strain_adjustment,data.leg.lateral_m,negative,original_length_m=1.7320508075688772,original_length_m=1.7320508075688772,unchanged,open
 digitalmodel.specialized.rigging.axial_response,strain_from_extension,extension_m,negative,-0.01,0.01,changed number,open
-digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,g,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,rho,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,design_pressure,negative,[2].internal_pressure=-25000000.0,[2].internal_pressure=25000000.0,changed number,open
-digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,install_bending_moment,negative,[0].bending_moment=-100000.0,[0].bending_moment=100000.0,changed number,open
-digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,install_effective_tension,negative,[0].effective_tension=-50000.0,[0].effective_tension=50000.0,changed number,open
-digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,oper_bending_moment,negative,[3].bending_moment=-50000.0,[3].bending_moment=50000.0,changed number,open
-digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,oper_effective_tension,negative,[3].effective_tension=-30000.0,[3].effective_tension=30000.0,changed number,open
-digitalmodel.structural.buckling_parametric,slenderness_beta,thickness,negative,-3.3210128294832337,3.3210128294832337,changed number,open
-digitalmodel.structural.buckling_parametric,slenderness_beta,width,negative,-3.3210128294832337,3.3210128294832337,changed number,open
-digitalmodel.structural.fatigue.analysis,quick_frequency_domain_analysis,duration,NaN,validation.is_valid=True,validation.is_valid=True,unchanged,open
-digitalmodel.structural.fatigue.analysis,quick_frequency_domain_analysis,duration,negative,input_statistics.duration=-3600.0,input_statistics.duration=3600.0,changed number,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[0],NaN,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[0],negative,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[1],NaN,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[1],negative,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[2],NaN,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[2],negative,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[0],NaN,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[0],negative,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[1],NaN,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[1],negative,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[2],NaN,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,open
-digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[2],negative,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,open
-digitalmodel.structural.fatigue.sn_definitions,cycles_to_failure,definition.log10_intercept_cycles_pa_m,negative,9.882117688026187e-46,9882117.688026186,changed number,open
-digitalmodel.structural.fatigue.sn_definitions,intercept_cycles_pa_m,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,open
-digitalmodel.structural.fatigue.sn_definitions,stress_range_pa,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,open
+digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,g,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.analysis.wall_thickness_phases,compute_hydrostatic_pressure,rho,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,design_pressure,negative,[2].internal_pressure=-25000000.0,[2].internal_pressure=25000000.0,changed number,harmless - design loads and pressure are signed values
+digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,install_bending_moment,negative,[0].bending_moment=-100000.0,[0].bending_moment=100000.0,changed number,harmless - design loads and pressure are signed values
+digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,install_effective_tension,negative,[0].effective_tension=-50000.0,[0].effective_tension=50000.0,changed number,harmless - design loads and pressure are signed values
+digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,oper_bending_moment,negative,[3].bending_moment=-50000.0,[3].bending_moment=50000.0,changed number,harmless - design loads and pressure are signed values
+digitalmodel.structural.analysis.wall_thickness_phases,create_standard_phases,oper_effective_tension,negative,[3].effective_tension=-30000.0,[3].effective_tension=30000.0,changed number,harmless - design loads and pressure are signed values
+digitalmodel.structural.buckling_parametric,slenderness_beta,thickness,negative,-3.3210128294832337,3.3210128294832337,changed number,fixed - PRO-60
+digitalmodel.structural.buckling_parametric,slenderness_beta,width,negative,-3.3210128294832337,3.3210128294832337,changed number,fixed - PRO-60
+digitalmodel.structural.fatigue.analysis,quick_frequency_domain_analysis,duration,NaN,validation.is_valid=True,validation.is_valid=True,unchanged,fixed - PRO-60
+digitalmodel.structural.fatigue.analysis,quick_frequency_domain_analysis,duration,negative,input_statistics.duration=-3600.0,input_statistics.duration=3600.0,changed number,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[0],NaN,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[0],negative,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[1],NaN,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[1],negative,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[2],NaN,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.cycle_counts[2],negative,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[0],NaN,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[0],negative,damage_per_block[0]=0.0,damage_per_block[0]=0.0034274411322633104,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[1],NaN,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[1],negative,damage_per_block[1]=0.0,damage_per_block[1]=0.007019399438875259,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[2],NaN,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.skill,fatigue_assessment,inp.stress_ranges[2],negative,damage_per_block[2]=0.0,damage_per_block[2]=0.011845236553101999,zero,fixed - PRO-60
+digitalmodel.structural.fatigue.sn_definitions,cycles_to_failure,definition.log10_intercept_cycles_pa_m,negative,9.882117688026187e-46,9882117.688026186,changed number,harmless - a log10 intercept is a signed number
+digitalmodel.structural.fatigue.sn_definitions,intercept_cycles_pa_m,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,harmless - a log10 intercept is a signed number
+digitalmodel.structural.fatigue.sn_definitions,stress_range_pa,definition.log10_intercept_cycles_pa_m,negative,0.1,10.0,changed number,harmless - a log10 intercept is a signed number
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,design_life_years,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.fatigue.worked_examples,mooring_chain,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
@@ -2994,439 +2994,439 @@ digitalmodel.structural.fatigue.worked_examples,scr_touchdown,design_life_years,
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,dff,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.fatigue.worked_examples,scr_touchdown,scf,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[0],negative,[0][0]=1.2,[0][0]=0.8,changed number,open
-digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[1],negative,[0][0]=0.7,[0][0]=0.8,changed number,open
-digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[2],negative,[0][0]=0.3,[0][0]=0.8,changed number,open
-digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[3],negative,[0][0]=0.6,[0][0]=0.8,changed number,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,g0,negative,F=0.8657973766282876,F=0.90892,changed number,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,g1,negative,F=0.8657973766282876,F=0.90892,changed number,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,h,NaN,F=0.90892,F=0.90892,unchanged,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,h,negative,F=0.90892,F=0.90892,unchanged,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,h0,NaN,F=0.90892,F=0.90892,unchanged,open
-digitalmodel.structural.flange_analysis.factors,hub_factors,h0,negative,F=0.90892,F=0.90892,unchanged,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fhe,NaN,50.0,25.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fhe,negative,-25.0,25.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fy,negative,-50.0,25.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,geometric_parameter_m,L,negative,-6.324555320336759,6.324555320336759,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,M,NaN,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,M,negative,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,dt,NaN,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,dt,negative,-0.44,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_uc,pressure,negative,fh=-8.74577595700617,fh=8.74577595700617,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,D,negative,-10.0,10.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,p,negative,-10.0,10.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,t,negative,-10.0,10.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,D,negative,Fxe=-0.03,Fxe=0.03,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,E,negative,Fxe=-0.03,Fxe=0.03,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,Fy,negative,Fxc=-1.0,Fxc=1.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,t,negative,Fxe=-0.03,Fxe=0.03,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,M,NaN,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,M,negative,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,dt,NaN,0.8,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,dt,negative,-0.44,0.65,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,Fhc,negative,B=-2.0,B=2.0,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,Fy,negative,A=-2.505,A=2.505,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fa,negative,A=-0.835,A=2.505,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fb,negative,A=-0.835,A=2.505,changed number,open
-digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fh,negative,A=4.175,A=2.505,changed number,open
+digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[0],negative,[0][0]=1.2,[0][0]=0.8,changed number,harmless - the signal is signed
+digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[1],negative,[0][0]=0.7,[0][0]=0.8,changed number,harmless - the signal is signed
+digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[2],negative,[0][0]=0.3,[0][0]=0.8,changed number,harmless - the signal is signed
+digitalmodel.structural.fatigue_apps.rainflow_counter,rainflow_count,time_series[3],negative,[0][0]=0.6,[0][0]=0.8,changed number,harmless - the signal is signed
+digitalmodel.structural.flange_analysis.factors,hub_factors,g0,negative,F=0.8657973766282876,F=0.90892,changed number,fixed - PRO-60
+digitalmodel.structural.flange_analysis.factors,hub_factors,g1,negative,F=0.8657973766282876,F=0.90892,changed number,fixed - PRO-60
+digitalmodel.structural.flange_analysis.factors,hub_factors,h,NaN,F=0.90892,F=0.90892,unchanged,fixed - PRO-60
+digitalmodel.structural.flange_analysis.factors,hub_factors,h,negative,F=0.90892,F=0.90892,unchanged,fixed - PRO-60
+digitalmodel.structural.flange_analysis.factors,hub_factors,h0,NaN,F=0.90892,F=0.90892,unchanged,fixed - PRO-60
+digitalmodel.structural.flange_analysis.factors,hub_factors,h0,negative,F=0.90892,F=0.90892,unchanged,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fhe,NaN,50.0,25.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fhe,negative,-25.0,25.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,critical_hoop_stress,Fy,negative,-50.0,25.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,geometric_parameter_m,L,negative,-6.324555320336759,6.324555320336759,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,M,NaN,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,M,negative,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,dt,NaN,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_coefficient,dt,negative,-0.44,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_buckling_uc,pressure,negative,fh=-8.74577595700617,fh=8.74577595700617,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,D,negative,-10.0,10.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,p,negative,-10.0,10.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,hoop_stress,t,negative,-10.0,10.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,D,negative,Fxe=-0.03,Fxe=0.03,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,E,negative,Fxe=-0.03,Fxe=0.03,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,Fy,negative,Fxc=-1.0,Fxc=1.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,local_buckling_stresses,t,negative,Fxe=-0.03,Fxe=0.03,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,M,NaN,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,M,negative,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,dt,NaN,0.8,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,lrfd_1993_hoop_buckling_coefficient,dt,negative,-0.44,0.65,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,Fhc,negative,B=-2.0,B=2.0,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,Fy,negative,A=-2.505,A=2.505,changed number,fixed - PRO-60
+digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fa,negative,A=-0.835,A=2.505,changed number,harmless - axial and bending stresses are signed
+digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fb,negative,A=-0.835,A=2.505,changed number,harmless - axial and bending stresses are signed
+digitalmodel.structural.jacket_topside.hydrostatic_checks,tension_pressure_uc,fh,negative,A=4.175,A=2.505,changed number,fixed - PRO-60
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,fa,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.effective_length,negative,allowable_stress=21.60467716142496,allowable_stress=21.599999999999998,changed number,open
+digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.effective_length,negative,allowable_stress=21.60467716142496,allowable_stress=21.599999999999998,changed number,fixed - refused on main before PRO-60
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.elastic_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.outer_diameter,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.wall_thickness,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_compression_uc,section.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,fa,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.elastic_modulus,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.outer_diameter,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.outer_diameter,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.elastic_modulus,negative,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.outer_diameter,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.outer_diameter,negative,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.wall_thickness,negative,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
 digitalmodel.structural.jacket_topside.member_checks,axial_tension_uc,section.yield_strength,negative,allowable_stress=-0.6,allowable_stress=0.6,changed number,fixed
 digitalmodel.structural.jacket_topside.member_checks,bending_uc,fb,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,NaN,applied_stress=0.0,applied_stress=0.0,unchanged,open
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,negative,applied_stress=0.0,applied_stress=0.0,unchanged,open
+digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.effective_length,negative,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,bending_uc,section.elastic_modulus,NaN,applied_stress=1.0,applied_stress=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,NaN,applied_stress=0.0,applied_stress=0.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.Cm,negative,applied_stress=0.0,applied_stress=0.0,unchanged,fixed - refused on main before PRO-60
 digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fa,negative,applied_stress=-1.0,applied_stress=0.0,changed number,fixed
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fb,negative,unity_check=-1.3333333333333333,unity_check=0.0,changed number,open
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.effective_length,negative,allowable_stress=0.6005263363033677,allowable_stress=0.6,changed number,open
-digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.elastic_modulus,NaN,passes=True,passes=True,unchanged,open
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,loads.fb,negative,unity_check=-1.3333333333333333,unity_check=0.0,changed number,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.effective_length,negative,allowable_stress=0.6005263363033677,allowable_stress=0.6,changed number,fixed - refused on main before PRO-60
+digitalmodel.structural.jacket_topside.member_checks,combined_axial_bending_uc,section.elastic_modulus,NaN,passes=True,passes=True,unchanged,fixed - refused on main before PRO-60
 digitalmodel.structural.jacket_topside.member_checks,hydrostatic_pressure_checks,loads.fa,negative,pass,,not classified,fixed
 digitalmodel.structural.jacket_topside.member_checks,member_checks,loads.fa,negative,pass,,not classified,fixed
-digitalmodel.structural.load_balance,explain_gap,candidates.rounding,NaN,[0][1]=0.0,[0][1]=0.0,unchanged,open
-digitalmodel.structural.load_balance,explain_gap,candidates.rounding,negative,[0][1]=0.0,[0][1]=0.0,unchanged,open
-digitalmodel.structural.load_balance,load_sharing,level_a[0],negative,level_a_total=4.0,level_a_total=6.0,changed number,open
-digitalmodel.structural.load_balance,load_sharing,level_a[1],negative,level_a_total=2.0,level_a_total=6.0,changed number,open
-digitalmodel.structural.load_balance,load_sharing,level_a[2],negative,level_a_total=0.0,level_a_total=6.0,zero,open
-digitalmodel.structural.load_balance,load_sharing,level_b[0],negative,level_b_total=4.0,level_b_total=6.0,changed number,open
-digitalmodel.structural.load_balance,load_sharing,level_b[1],negative,level_b_total=2.0,level_b_total=6.0,changed number,open
-digitalmodel.structural.load_balance,load_sharing,level_b[2],negative,level_b_total=0.0,level_b_total=6.0,zero,open
-digitalmodel.structural.load_balance,reaction_balance,applied,negative,applied=-1.0,applied=-1000.0,changed number,open
-digitalmodel.structural.load_balance,reaction_balance,applied_x,negative,applied_x=-5.0,applied_x=5.0,changed number,open
-digitalmodel.structural.load_balance,reaction_balance,reaction_x[0],negative,reaction_centroid=6.666666666666667,reaction_centroid=6.96969696969697,changed number,open
-digitalmodel.structural.load_balance,reaction_balance,reaction_x[1],negative,reaction_centroid=-6.96969696969697,reaction_centroid=6.96969696969697,changed number,open
-digitalmodel.structural.load_balance,reaction_balance,reactions[0],negative,reaction_sum=390.0,reaction_sum=990.0,changed number,open
-digitalmodel.structural.load_balance,reaction_balance,reactions[1],negative,reaction_sum=-390.0,reaction_sum=990.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,reference_cog,negative,reference_cog=-4.0,reference_cog=4.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,reference_total,negative,reference_total=-100.0,reference_total=100.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[0][0],negative,total=80.0,total=100.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[0][1],negative,cog=3.8,cog=4.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[1][0],negative,total=40.0,total=100.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[1][1],negative,cog=2.2,cog=4.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[2][0],negative,total=-20.0,total=100.0,changed number,open
-digitalmodel.structural.load_balance,strip_mass_summary,strips[2][1],negative,cog=-2.0,cog=4.0,changed number,open
-digitalmodel.structural.load_balance,vertical_component,angle_from_vertical_deg,negative,50.000000000000014,50.000000000000014,unchanged,open
-digitalmodel.structural.load_balance,vertical_component,tension,negative,-50.000000000000014,50.000000000000014,changed number,open
-digitalmodel.structural.load_balance,within_print_precision,significant,negative,True,True,unchanged,open
-digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_x_kg_m,negative,[0]=-4.0,[0]=4.0,changed number,open
-digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_y_kg_m,negative,[1]=-0.0025,[1]=-1.0,changed number,open
-digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_z_kg_m,negative,[2]=-7.0,[2]=7.0,changed number,open
-digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.x_m,negative,[0]=-432.0,[0]=-1728.0,changed number,open
-digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.y_m,negative,[1]=-864.0,[1]=864.0,changed number,open
-digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.z_m,negative,[2]=-2592.0,[2]=2592.0,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.default_sling_angle_to_vertical_deg,NaN,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.default_sling_angle_to_vertical_deg,negative,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.padeye_load_factor,NaN,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.padeye_load_factor,negative,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.single_padeye_load_factor,NaN,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.single_padeye_load_factor,negative,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.structure_load_factor,NaN,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.structure_load_factor,negative,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.tare_fraction,NaN,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.tare_fraction,negative,301750000.0,301750000.0,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.usage_factor,negative,-301750000.0,301750000.0,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,fy,negative,-301750000.0,301750000.0,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,length,negative,0.6154797086703874,0.6154797086703874,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,lift_height,negative,2.5261129449194057,0.6154797086703874,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,width,negative,0.6154797086703874,0.6154797086703874,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,fy,negative,top_rail=-1.2094970070593569e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,length,negative,floor=-7.9736103104094e-08,floor=7.9736103104094e-08,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,lift_height,negative,top_rail=-1.2094970070593574e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,n_padeyes,NaN,top_rail=1.2094970070593569e-07,top_rail=1.2094970070593569e-07,unchanged,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,n_padeyes,negative,top_rail=3.628491021178071e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,padeye_area_m2,NaN,governing=1.2094970070593569e-07,governing=1.9901647544378336e-05,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,padeye_area_m2,negative,pad_eye=-1.9901647544378336e-05,pad_eye=1.9901647544378336e-05,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,rating_kg,negative,top_rail=-1.2094970070593569e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,section.b,negative,top_rail=-1.0943068159108455e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,section.t,negative,top_rail=-1.0943068159108455e-07,top_rail=1.2094970070593569e-07,changed number,open
-digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,width,negative,top_rail=1.2094970070593569e-07,top_rail=1.2094970070593569e-07,unchanged,open
-digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[0],negative,[0].angle_deg=-1.0,[0].angle_deg=0.0,changed number,open
-digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[1],negative,[1].angle_deg=-90.0,[1].angle_deg=90.0,changed number,open
-digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[2],negative,[2].angle_deg=-180.0,[2].angle_deg=180.0,changed number,open
-digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[3],negative,[3].angle_deg=-270.0,[3].angle_deg=270.0,changed number,open
-digitalmodel.structural.ovality.harmonic_profile,summarize_profile,angles_deg[2],negative,max_x_m=0.4,max_x_m=0.4,unchanged,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cd_dual,negative,[2].drag_force_lbs=-52730.74257258617,[2].drag_force_lbs=52730.74257258617,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cd_single,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cl,negative,[0].traction.effective_normal_lbs=4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cx,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,downforce_lbs,negative,[0].traction.effective_normal_lbs=2703.815111111111,[0].traction.effective_normal_lbs=2704.815111111111,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,dual_chute_diameter_ft,NaN,[2].drag_force_lbs=0.0,[2].drag_force_lbs=52730.74257258617,zero,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,dual_chute_diameter_ft,negative,[2].drag_force_lbs=0.0,[2].drag_force_lbs=52730.74257258617,zero,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,frontal_area_ft2,negative,[0].traction.effective_normal_lbs=4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,mu,negative,[0].traction.friction_capacity_lbs=-2163.852088888889,[0].traction.friction_capacity_lbs=2163.852088888889,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,rho,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,single_chute_diameter_ft,NaN,[0].drag_force_lbs=0.0,[0].drag_force_lbs=24298.3261774477,zero,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,single_chute_diameter_ft,negative,[0].drag_force_lbs=0.0,[0].drag_force_lbs=24298.3261774477,zero,open
-digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,vehicle_weight_lbs,negative,[0].traction.effective_normal_lbs=-4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,cl,negative,-1.0755555555555554,1.0755555555555554,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,frontal_area_ft2,negative,-1.0755555555555554,1.0755555555555554,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,rho,negative,-1.0755555555555554,1.0755555555555554,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,speed_mph,negative,1.0755555555555554,1.0755555555555554,unchanged,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cd1,negative,total_force_lbs=0.0,total_force_lbs=52730.74257258617,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cd2,negative,total_force_lbs=0.0,total_force_lbs=52730.74257258617,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute1_diameter_ft,NaN,chute1_force_lbs=0.0,chute1_force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute1_diameter_ft,negative,chute1_force_lbs=0.0,chute1_force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute2_diameter_ft,NaN,chute2_force_lbs=0.0,chute2_force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute2_diameter_ft,negative,chute2_force_lbs=0.0,chute2_force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cx,negative,chute1_force_lbs=-26365.371286293084,chute1_force_lbs=26365.371286293084,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,rho,negative,chute1_force_lbs=-26365.371286293084,chute1_force_lbs=26365.371286293084,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,aero_lift_lbs,negative,effective_normal_lbs=4100.0,effective_normal_lbs=3100.0,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,downforce_lbs,negative,effective_normal_lbs=3099.0,effective_normal_lbs=3100.0,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,mu,negative,friction_capacity_lbs=-2480.0,friction_capacity_lbs=2480.0,changed number,open
-digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,vehicle_weight_lbs,negative,effective_normal_lbs=-4100.0,effective_normal_lbs=3100.0,changed number,open
-digitalmodel.structural.parachute.deployment_checks,clevis,force,negative,pin_shear.demand_psi=2.5464790894703255,pin_shear.demand_psi=2.5464790894703255,unchanged,open
+digitalmodel.structural.load_balance,explain_gap,candidates.rounding,NaN,[0][1]=0.0,[0][1]=0.0,unchanged,harmless - candidates are signed; a NaN candidate is never selected
+digitalmodel.structural.load_balance,explain_gap,candidates.rounding,negative,[0][1]=0.0,[0][1]=0.0,unchanged,harmless - candidates are signed; a NaN candidate is never selected
+digitalmodel.structural.load_balance,load_sharing,level_a[0],negative,level_a_total=4.0,level_a_total=6.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,load_sharing,level_a[1],negative,level_a_total=2.0,level_a_total=6.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,load_sharing,level_a[2],negative,level_a_total=0.0,level_a_total=6.0,zero,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,load_sharing,level_b[0],negative,level_b_total=4.0,level_b_total=6.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,load_sharing,level_b[1],negative,level_b_total=2.0,level_b_total=6.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,load_sharing,level_b[2],negative,level_b_total=0.0,level_b_total=6.0,zero,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,applied,negative,applied=-1.0,applied=-1000.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,applied_x,negative,applied_x=-5.0,applied_x=5.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,reaction_x[0],negative,reaction_centroid=6.666666666666667,reaction_centroid=6.96969696969697,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,reaction_x[1],negative,reaction_centroid=-6.96969696969697,reaction_centroid=6.96969696969697,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,reactions[0],negative,reaction_sum=390.0,reaction_sum=990.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,reaction_balance,reactions[1],negative,reaction_sum=-390.0,reaction_sum=990.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,reference_cog,negative,reference_cog=-4.0,reference_cog=4.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,reference_total,negative,reference_total=-100.0,reference_total=100.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[0][0],negative,total=80.0,total=100.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[0][1],negative,cog=3.8,cog=4.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[1][0],negative,total=40.0,total=100.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[1][1],negative,cog=2.2,cog=4.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[2][0],negative,total=-20.0,total=100.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,strip_mass_summary,strips[2][1],negative,cog=-2.0,cog=4.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,vertical_component,angle_from_vertical_deg,negative,50.000000000000014,50.000000000000014,unchanged,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,vertical_component,tension,negative,-50.000000000000014,50.000000000000014,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.load_balance,within_print_precision,significant,negative,True,True,unchanged,fixed - PRO-60
+digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_x_kg_m,negative,[0]=-4.0,[0]=4.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_y_kg_m,negative,[1]=-0.0025,[1]=-1.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.mass_properties,centre_of_gravity_m,totals.first_moment_z_kg_m,negative,[2]=-7.0,[2]=7.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.x_m,negative,[0]=-432.0,[0]=-1728.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.y_m,negative,[1]=-864.0,[1]=864.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.mass_properties,first_mass_moments_kg_m,item.z_m,negative,[2]=-2592.0,[2]=2592.0,changed number,"harmless - forces, moments and coordinates are signed"
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.default_sling_angle_to_vertical_deg,NaN,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.default_sling_angle_to_vertical_deg,negative,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.padeye_load_factor,NaN,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.padeye_load_factor,negative,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.single_padeye_load_factor,NaN,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.single_padeye_load_factor,negative,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.structure_load_factor,NaN,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.structure_load_factor,negative,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.tare_fraction,NaN,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.tare_fraction,negative,301750000.0,301750000.0,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,factors.usage_factor,negative,-301750000.0,301750000.0,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,allowable_stress,fy,negative,-301750000.0,301750000.0,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,length,negative,0.6154797086703874,0.6154797086703874,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,lift_height,negative,2.5261129449194057,0.6154797086703874,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,sling_angle_to_vertical,width,negative,0.6154797086703874,0.6154797086703874,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,fy,negative,top_rail=-1.2094970070593569e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,length,negative,floor=-7.9736103104094e-08,floor=7.9736103104094e-08,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,lift_height,negative,top_rail=-1.2094970070593574e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,n_padeyes,NaN,top_rail=1.2094970070593569e-07,top_rail=1.2094970070593569e-07,unchanged,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,n_padeyes,negative,top_rail=3.628491021178071e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,padeye_area_m2,NaN,governing=1.2094970070593569e-07,governing=1.9901647544378336e-05,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,padeye_area_m2,negative,pad_eye=-1.9901647544378336e-05,pad_eye=1.9901647544378336e-05,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,rating_kg,negative,top_rail=-1.2094970070593569e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,section.b,negative,top_rail=-1.0943068159108455e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,section.t,negative,top_rail=-1.0943068159108455e-07,top_rail=1.2094970070593569e-07,changed number,fixed - PRO-60
+digitalmodel.structural.offshore_container.dnv_2_7_1,utilization,width,negative,top_rail=1.2094970070593569e-07,top_rail=1.2094970070593569e-07,unchanged,fixed - PRO-60
+digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[0],negative,[0].angle_deg=-1.0,[0].angle_deg=0.0,changed number,harmless - angles are signed
+digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[1],negative,[1].angle_deg=-90.0,[1].angle_deg=90.0,changed number,harmless - angles are signed
+digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[2],negative,[2].angle_deg=-180.0,[2].angle_deg=180.0,changed number,harmless - angles are signed
+digitalmodel.structural.ovality.harmonic_profile,sample_profile,angles_deg[3],negative,[3].angle_deg=-270.0,[3].angle_deg=270.0,changed number,harmless - angles are signed
+digitalmodel.structural.ovality.harmonic_profile,summarize_profile,angles_deg[2],negative,max_x_m=0.4,max_x_m=0.4,unchanged,harmless - angles are signed
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cd_dual,negative,[2].drag_force_lbs=-52730.74257258617,[2].drag_force_lbs=52730.74257258617,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cd_single,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cl,negative,[0].traction.effective_normal_lbs=4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,harmless - the lift coefficient is signed (negative is downforce)
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,cx,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,downforce_lbs,negative,[0].traction.effective_normal_lbs=2703.815111111111,[0].traction.effective_normal_lbs=2704.815111111111,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,dual_chute_diameter_ft,NaN,[2].drag_force_lbs=0.0,[2].drag_force_lbs=52730.74257258617,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,dual_chute_diameter_ft,negative,[2].drag_force_lbs=0.0,[2].drag_force_lbs=52730.74257258617,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,frontal_area_ft2,negative,[0].traction.effective_normal_lbs=4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,mu,negative,[0].traction.friction_capacity_lbs=-2163.852088888889,[0].traction.friction_capacity_lbs=2163.852088888889,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,rho,negative,[0].drag_force_lbs=-24298.3261774477,[0].drag_force_lbs=24298.3261774477,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,single_chute_diameter_ft,NaN,[0].drag_force_lbs=0.0,[0].drag_force_lbs=24298.3261774477,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,single_chute_diameter_ft,negative,[0].drag_force_lbs=0.0,[0].drag_force_lbs=24298.3261774477,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,assess_all_load_cases,vehicle_weight_lbs,negative,[0].traction.effective_normal_lbs=-4495.184888888889,[0].traction.effective_normal_lbs=2704.815111111111,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,cl,negative,-1.0755555555555554,1.0755555555555554,changed number,harmless - the lift coefficient is signed (negative is downforce)
+digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,frontal_area_ft2,negative,-1.0755555555555554,1.0755555555555554,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,rho,negative,-1.0755555555555554,1.0755555555555554,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_aero_lift,speed_mph,negative,1.0755555555555554,1.0755555555555554,unchanged,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cd1,negative,total_force_lbs=0.0,total_force_lbs=52730.74257258617,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cd2,negative,total_force_lbs=0.0,total_force_lbs=52730.74257258617,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute1_diameter_ft,NaN,chute1_force_lbs=0.0,chute1_force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute1_diameter_ft,negative,chute1_force_lbs=0.0,chute1_force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute2_diameter_ft,NaN,chute2_force_lbs=0.0,chute2_force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,chute2_diameter_ft,negative,chute2_force_lbs=0.0,chute2_force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,cx,negative,chute1_force_lbs=-26365.371286293084,chute1_force_lbs=26365.371286293084,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_dual_chute_drag,rho,negative,chute1_force_lbs=-26365.371286293084,chute1_force_lbs=26365.371286293084,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,aero_lift_lbs,negative,effective_normal_lbs=4100.0,effective_normal_lbs=3100.0,changed number,harmless - aero lift is signed (negative is downforce)
+digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,downforce_lbs,negative,effective_normal_lbs=3099.0,effective_normal_lbs=3100.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,mu,negative,friction_capacity_lbs=-2480.0,friction_capacity_lbs=2480.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.chute_assessment,calculate_tire_traction,vehicle_weight_lbs,negative,effective_normal_lbs=-4100.0,effective_normal_lbs=3100.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.deployment_checks,clevis,force,negative,pin_shear.demand_psi=2.5464790894703255,pin_shear.demand_psi=2.5464790894703255,unchanged,harmless - member forces and stresses are signed and enter by magnitude
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[0],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed forces enter by magnitude; the sweep replaced the negative baseline -20 by -1, a smaller load"
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[1],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,open
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[2],negative,von_mises_yield.demand_psi=25.531196520454376,von_mises_yield.demand_psi=27.622454633866266,changed number,open
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[1],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[2],negative,von_mises_yield.demand_psi=25.531196520454376,von_mises_yield.demand_psi=27.622454633866266,changed number,harmless - member forces and stresses are signed and enter by magnitude
 digitalmodel.structural.parachute.deployment_checks,tube_end,actions[3],negative,asme_intensity.passes=True,asme_intensity.passes=False,pass from fail,"harmless - signed torque enters by magnitude; the sweep replaced the negative baseline -12 by -1, a smaller load"
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[4],negative,von_mises_yield.demand_psi=26.253478911678943,von_mises_yield.demand_psi=27.622454633866266,changed number,open
-digitalmodel.structural.parachute.deployment_checks,tube_end,actions[5],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,open
-digitalmodel.structural.parachute.frame_geometry_3d,build_gt1r_frame_3d,bend_clr,negative,members[10].bend_clr=-5.25,members[10].bend_clr=5.25,changed number,open
-digitalmodel.structural.parachute.member_check,bolt_shear_check,bolt_diameter,negative,shear_area=0.11044661672776616,shear_area=0.11044661672776616,unchanged,open
-digitalmodel.structural.parachute.member_check,bolt_shear_check,fv_allowable,negative,capacity_psi=-54000.0,capacity_psi=54000.0,changed number,open
-digitalmodel.structural.parachute.member_check,bolt_shear_check,n_bolts,negative,shear_area=-0.11044661672776616,shear_area=0.11044661672776616,changed number,open
-digitalmodel.structural.parachute.member_check,bolt_shear_check,shear_force,negative,shear_area=0.11044661672776616,shear_area=0.11044661672776616,unchanged,open
-digitalmodel.structural.parachute.member_check,pin_shear_check,fv_allowable,negative,capacity_psi=-54000.0,capacity_psi=54000.0,changed number,open
-digitalmodel.structural.parachute.member_check,pin_shear_check,n_shear_planes,negative,shear_area=-0.39269908169872414,shear_area=0.39269908169872414,changed number,open
-digitalmodel.structural.parachute.member_check,pin_shear_check,pin_diameter,negative,shear_area=0.39269908169872414,shear_area=0.39269908169872414,unchanged,open
-digitalmodel.structural.parachute.member_check,pin_shear_check,shear_force,negative,shear_area=0.39269908169872414,shear_area=0.39269908169872414,unchanged,open
-digitalmodel.structural.parachute.member_check,tube_stress,A,NaN,axial=0.0,axial=1.0,zero,open
-digitalmodel.structural.parachute.member_check,tube_stress,A,negative,axial=0.0,axial=1.0,zero,open
-digitalmodel.structural.parachute.member_check,tube_stress,I,NaN,bending=0.0,bending=0.5,zero,open
-digitalmodel.structural.parachute.member_check,tube_stress,I,negative,bending=0.0,bending=0.5,zero,open
-digitalmodel.structural.parachute.member_check,tube_stress,axial,negative,axial=-1.0,axial=1.0,changed number,open
-digitalmodel.structural.parachute.member_check,tube_stress,moment,negative,bending=-0.5,bending=0.5,changed number,open
-digitalmodel.structural.parachute.member_check,tube_stress,od,negative,bending=-0.5,bending=0.5,changed number,open
-digitalmodel.structural.parachute.member_check,tube_stress,shear,negative,shear_avg=-2.0,shear_avg=2.0,changed number,open
-digitalmodel.structural.parachute.member_check,unity_ratio,demand,negative,0.7936507936507936,0.7936507936507936,unchanged,open
-digitalmodel.structural.parachute.member_check,von_mises_tube,sigma_axial,negative,10000.0,10000.0,unchanged,open
-digitalmodel.structural.parachute.member_check,von_mises_tube,sigma_bending,negative,9999.0,10000.0,changed number,open
-digitalmodel.structural.parachute.member_check,von_mises_tube,tau,negative,10000.000149999998,10000.0,changed number,open
-digitalmodel.structural.parachute.member_check,weld_throat_check,force,negative,weld_area=0.16968,weld_area=0.16968,unchanged,open
-digitalmodel.structural.parachute.member_check,weld_throat_check,fw_allowable,negative,capacity_psi=-21000.0,capacity_psi=21000.0,changed number,open
-digitalmodel.structural.parachute.member_check,weld_throat_check,throat,negative,weld_area=-0.16968,weld_area=0.16968,changed number,open
-digitalmodel.structural.parachute.member_check,weld_throat_check,weld_length,negative,weld_area=-0.16968,weld_area=0.16968,changed number,open
-digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,cd,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,open
-digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,chute_diameter_ft,NaN,force_lbs=0.0,force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,chute_diameter_ft,negative,force_lbs=0.0,force_lbs=26365.371286293084,zero,open
-digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,cx,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,open
-digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,rho,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,open
-digitalmodel.structural.parachute.parachute_drag,mph_to_fps,speed_mph,negative,-366.6666666666667,366.6666666666667,changed number,open
-digitalmodel.structural.parachute.stroud_sizing,recommend_stroud_chute,speed_mph,negative,speed_mph=-200.0,speed_mph=200.0,changed number,open
-digitalmodel.structural.parachute.stroud_sizing,recommend_stroud_chute,vehicle_weight_lbs,negative,vehicle_weight_lbs=-3600.0,vehicle_weight_lbs=3600.0,changed number,open
-digitalmodel.structural.pipe_capacity.api_std_2rd,is_finite_real,value,negative,True,True,unchanged,open
-digitalmodel.structural.pipe_capacity.api_std_2rd,resolve_pressure_value,value,negative,-1.0,1.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,axial_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,collapse_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[4],negative,von_mises_yield.demand_psi=26.253478911678943,von_mises_yield.demand_psi=27.622454633866266,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.deployment_checks,tube_end,actions[5],negative,von_mises_yield.demand_psi=27.622454633866266,von_mises_yield.demand_psi=27.622454633866266,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.frame_geometry_3d,build_gt1r_frame_3d,bend_clr,negative,members[10].bend_clr=-5.25,members[10].bend_clr=5.25,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,bolt_shear_check,bolt_diameter,negative,shear_area=0.11044661672776616,shear_area=0.11044661672776616,unchanged,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,bolt_shear_check,fv_allowable,negative,capacity_psi=-54000.0,capacity_psi=54000.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,bolt_shear_check,n_bolts,negative,shear_area=-0.11044661672776616,shear_area=0.11044661672776616,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,bolt_shear_check,shear_force,negative,shear_area=0.11044661672776616,shear_area=0.11044661672776616,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,pin_shear_check,fv_allowable,negative,capacity_psi=-54000.0,capacity_psi=54000.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,pin_shear_check,n_shear_planes,negative,shear_area=-0.39269908169872414,shear_area=0.39269908169872414,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,pin_shear_check,pin_diameter,negative,shear_area=0.39269908169872414,shear_area=0.39269908169872414,unchanged,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,pin_shear_check,shear_force,negative,shear_area=0.39269908169872414,shear_area=0.39269908169872414,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,tube_stress,A,NaN,axial=0.0,axial=1.0,zero,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,tube_stress,A,negative,axial=0.0,axial=1.0,zero,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,tube_stress,I,NaN,bending=0.0,bending=0.5,zero,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,tube_stress,I,negative,bending=0.0,bending=0.5,zero,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,tube_stress,axial,negative,axial=-1.0,axial=1.0,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,tube_stress,moment,negative,bending=-0.5,bending=0.5,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,tube_stress,od,negative,bending=-0.5,bending=0.5,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,tube_stress,shear,negative,shear_avg=-2.0,shear_avg=2.0,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,unity_ratio,demand,negative,0.7936507936507936,0.7936507936507936,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,von_mises_tube,sigma_axial,negative,10000.0,10000.0,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,von_mises_tube,sigma_bending,negative,9999.0,10000.0,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,von_mises_tube,tau,negative,10000.000149999998,10000.0,changed number,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,weld_throat_check,force,negative,weld_area=0.16968,weld_area=0.16968,unchanged,harmless - member forces and stresses are signed and enter by magnitude
+digitalmodel.structural.parachute.member_check,weld_throat_check,fw_allowable,negative,capacity_psi=-21000.0,capacity_psi=21000.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,weld_throat_check,throat,negative,weld_area=-0.16968,weld_area=0.16968,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.member_check,weld_throat_check,weld_length,negative,weld_area=-0.16968,weld_area=0.16968,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,cd,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,chute_diameter_ft,NaN,force_lbs=0.0,force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,chute_diameter_ft,negative,force_lbs=0.0,force_lbs=26365.371286293084,zero,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,cx,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,calculate_drag_force,rho,negative,force_lbs=-26365.371286293084,force_lbs=26365.371286293084,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.parachute_drag,mph_to_fps,speed_mph,negative,-366.6666666666667,366.6666666666667,changed number,harmless - unit conversion of a signed value
+digitalmodel.structural.parachute.stroud_sizing,recommend_stroud_chute,speed_mph,negative,speed_mph=-200.0,speed_mph=200.0,changed number,fixed - PRO-60
+digitalmodel.structural.parachute.stroud_sizing,recommend_stroud_chute,vehicle_weight_lbs,negative,vehicle_weight_lbs=-3600.0,vehicle_weight_lbs=3600.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.api_std_2rd,is_finite_real,value,negative,True,True,unchanged,harmless - predicate; a negative number is finite
+digitalmodel.structural.pipe_capacity.api_std_2rd,resolve_pressure_value,value,negative,-1.0,1.0,changed number,harmless - the pressure value is signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,axial_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,collapse_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,fixed - refused on main before PRO-60
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_moment,negative,passes=True,passes=False,pass from fail,"harmless - the signed moment enters as |Md|; the sweep replaced -1207.9 by -1, a smaller moment"
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_tension,negative,utilisation=1.0006720224217573,utilisation=1.000671840337349,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_m,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_sc,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,moment_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,p_external,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,p_min_internal,negative,utilisation=1.758338145547645,utilisation=1.000671840337349,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,axial_resistance,negative,utilisation=2.0,utilisation=2.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,bursting_resistance_value,negative,utilisation=2.0,utilisation=2.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_moment,negative,utilisation=2.0,utilisation=2.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_tension,negative,utilisation=2.0,utilisation=2.0,unchanged,open
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,design_tension,negative,utilisation=1.0006720224217573,utilisation=1.000671840337349,changed number,harmless - load effects and pressures are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_m,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,gamma_sc,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,moment_resistance,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,p_external,negative,utilisation=1.000671840337349,utilisation=1.000671840337349,unchanged,harmless - load effects and pressures are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_external_overpressure,p_min_internal,negative,utilisation=1.758338145547645,utilisation=1.000671840337349,changed number,harmless - load effects and pressures are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,axial_resistance,negative,utilisation=2.0,utilisation=2.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,bursting_resistance_value,negative,utilisation=2.0,utilisation=2.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_moment,negative,utilisation=2.0,utilisation=2.0,unchanged,harmless - load effects and pressures are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,design_tension,negative,utilisation=2.0,utilisation=2.0,unchanged,harmless - load effects and pressures are signed
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,gamma_sc,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
 digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,combined_loading_internal_overpressure,moment_resistance,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,accidental,negative,-1253.8000000000002,-1252.8000000000002,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,environmental,negative,-575.5,-1252.8000000000002,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,functional,negative,-679.7,-1252.8000000000002,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_a,negative,-1252.8000000000002,-1252.8000000000002,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_e,negative,104.39999999999998,-1252.8000000000002,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_f,negative,-104.39999999999998,-1252.8000000000002,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,bursting_resistance_value,NaN,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,bursting_resistance_value,negative,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,diameter,NaN,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,diameter,negative,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,f_u,negative,0.19999999999999996,1.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,f_y,negative,0.19999999999999996,1.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_external,NaN,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_external,negative,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_internal,NaN,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_internal,negative,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,t2,NaN,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,t2,negative,1.0,1.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,alpha_c,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,diameter,negative,-6.283185307179586,0.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,f_y,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,t2,negative,-6.283185307179586,0.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,alpha_c,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,diameter,negative,4.0,0.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,f_y,negative,-0.0,0.0,unchanged,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,t2,negative,-4.0,0.0,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,alpha_u,negative,-73.92,73.92,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,f_u_temp_derating,negative,74.88,73.92,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,smts,negative,-73.92,73.92,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,alpha_u,negative,-62.4,62.4,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,f_y_temp_derating,negative,63.36,62.4,changed number,open
-digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,smys,negative,-62.4,62.4,changed number,open
-digitalmodel.structural.pipe_cross_section.models,inch_to_mm,inches,negative,-25.4,25.4,changed number,open
-digitalmodel.structural.pipe_cross_section.models,mm_to_inch,mm,negative,-0.03937007874015749,0.03937007874015749,changed number,open
-digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,center[0],negative,[0][0]=0.0,[0][0]=1.0,zero,open
-digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,center[1],negative,[1][25]=0.0,[1][25]=1.0,zero,open
-digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,radius,negative,[0][0]=-1.0,[0][0]=1.0,changed number,open
-digitalmodel.structural.plate_capacity.classical_elastic_buckling,rectangular_plate_elastic_buckling_stress,poisson_ratio,negative,280.73541407543064,280.73541407543064,unchanged,open
-digitalmodel.structural.plate_capacity.elastic_buckling,square_plate_elastic_buckling_stress,poisson_ratio,negative,43.382876488304866,43.382876488304866,unchanged,open
-digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m0,negative,1.3540064007726602,0.40824829046386296,changed number,open
-digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m2,negative,0.40824829046386296,0.40824829046386296,unchanged,open
-digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m4,negative,1.3540064007726602,0.40824829046386296,changed number,open
-digitalmodel.structural.spectral_fatigue,narrow_band_damage,duration_seconds,negative,damage=-2.0320192078593413,damage=2.0320192078593413,changed number,open
-digitalmodel.structural.spectral_fatigue,narrow_band_damage,m0,negative,damage=0.0,damage=2.0320192078593413,zero,open
-digitalmodel.structural.spectral_fatigue,narrow_band_damage,sn_log_a,negative,damage=4.324419418432318e+24,damage=2.0320192078593413,changed number,open
-digitalmodel.structural.spectral_fatigue,narrow_band_damage,sn_m,negative,damage=-1.0583433374267398e-08,damage=2.0320192078593413,changed number,open
-digitalmodel.structural.spectral_fatigue,narrow_band_damage,tz_seconds,negative,damage=-2.0320192078593413,damage=2.0320192078593413,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[0],negative,0.3,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[1],negative,0.19999999999999998,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[2],negative,0.19999999999999996,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[3],negative,0.2,0.2,unchanged,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[4],negative,-0.3,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,n,negative,1.6833333333333331,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[0],negative,0.15,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[1],negative,0.1,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[2],negative,0.09999999999999999,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[3],negative,0.09999999999999999,0.2,changed number,open
-digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[4],negative,0.15000000000000002,0.2,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,strains[0],negative,elastic_modulus=0.46153846153846145,elastic_modulus=0.9999999999999998,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[0],NaN,k=0.002,k=1e-06,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[0],negative,elastic_modulus=2.0000000000000004,elastic_modulus=0.9999999999999998,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[1],NaN,yield_strength=1.0,yield_strength=3.0,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[1],negative,k=0.002,k=1e-06,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[2],NaN,yield_strength=1.0,yield_strength=3.0,changed number,open
-digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[2],negative,elastic_modulus=-2.0,elastic_modulus=0.9999999999999998,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_x,negative,[2]=-1.0,[2]=1.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_y,negative,[2]=-1.0,[2]=1.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_z,negative,[2]=-1.0,[2]=1.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_xy,negative,[2]=0.0,[2]=1.0,zero,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_yz,negative,[2]=0.0,[2]=1.0,zero,open
-digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_zx,negative,[2]=0.0,[2]=1.0,zero,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_x,negative,2.0,0.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_y,negative,2.0,0.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_z,negative,2.0,0.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_xy,negative,1.7320508075688772,0.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_yz,negative,1.7320508075688772,0.0,changed number,open
-digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_zx,negative,1.7320508075688772,0.0,changed number,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.density,NaN,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.density,negative,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.poissons_ratio,NaN,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.poissons_ratio,negative,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.ultimate_strength,NaN,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.ultimate_strength,negative,plate.m=4.0,plate.m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.density,NaN,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.density,negative,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.poissons_ratio,NaN,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.poissons_ratio,negative,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.ultimate_strength,NaN,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.ultimate_strength,negative,m=4.0,m=4.0,unchanged,open
-digitalmodel.structural.structural_analysis.connection_scf,assess_connection,nominal_stress_mpa,negative,nominal_stress_mpa=-50.0,nominal_stress_mpa=50.0,changed number,open
-digitalmodel.structural.structural_analysis.connection_scf,hot_spot_stress,nominal_stress_mpa,negative,-145.0,145.0,changed number,open
-digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,plate_thickness_mm,NaN,233.5,233.5,unchanged,open
-digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,plate_thickness_mm,negative,233.5,233.5,unchanged,open
-digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_04t_mpa,negative,-434.5,233.5,changed number,open
-digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_10t_mpa,negative,434.5,233.5,changed number,open
-digitalmodel.structural.structural_analysis.connection_scf,misalignment_scf,eccentricity_mm,negative,1.45,1.45,unchanged,open
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,accidental,negative,-1253.8000000000002,-1252.8000000000002,changed number,harmless - load effects are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,environmental,negative,-575.5,-1252.8000000000002,changed number,harmless - load effects are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,functional,negative,-679.7,-1252.8000000000002,changed number,harmless - load effects are signed
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_a,negative,-1252.8000000000002,-1252.8000000000002,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_e,negative,104.39999999999998,-1252.8000000000002,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,factored_load_effect,gamma_f,negative,-104.39999999999998,-1252.8000000000002,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,bursting_resistance_value,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,bursting_resistance_value,negative,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,diameter,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,diameter,negative,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,f_u,negative,0.19999999999999996,1.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,f_y,negative,0.19999999999999996,1.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_external,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_external,negative,1.0,1.0,unchanged,harmless - pressures are signed; only their difference enters
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_internal,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,p_internal,negative,1.0,1.0,unchanged,harmless - pressures are signed; only their difference enters
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,t2,NaN,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,flow_stress_coefficient,t2,negative,1.0,1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,alpha_c,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,diameter,negative,-6.283185307179586,0.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,f_y,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_axial_resistance,t2,negative,-6.283185307179586,0.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,alpha_c,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,diameter,negative,4.0,0.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,f_y,negative,-0.0,0.0,unchanged,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,plastic_moment_resistance,t2,negative,-4.0,0.0,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,alpha_u,negative,-73.92,73.92,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,f_u_temp_derating,negative,74.88,73.92,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,tensile_strength,smts,negative,-73.92,73.92,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,alpha_u,negative,-62.4,62.4,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,f_y_temp_derating,negative,63.36,62.4,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_capacity.custom.DNV_OS_F201.dnv_os_f201_lrfd_wsd,yield_strength,smys,negative,-62.4,62.4,changed number,fixed - PRO-60
+digitalmodel.structural.pipe_cross_section.models,inch_to_mm,inches,negative,-25.4,25.4,changed number,harmless - unit conversion of a signed value
+digitalmodel.structural.pipe_cross_section.models,mm_to_inch,mm,negative,-0.03937007874015749,0.03937007874015749,changed number,harmless - unit conversion of a signed value
+digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,center[0],negative,[0][0]=0.0,[0][0]=1.0,zero,harmless - centre coordinates are signed
+digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,center[1],negative,[1][25]=0.0,[1][25]=1.0,zero,harmless - centre coordinates are signed
+digitalmodel.structural.pipe_cross_section.visualization,create_circle_points,radius,negative,[0][0]=-1.0,[0][0]=1.0,changed number,fixed - PRO-60
+digitalmodel.structural.plate_capacity.classical_elastic_buckling,rectangular_plate_elastic_buckling_stress,poisson_ratio,negative,280.73541407543064,280.73541407543064,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.plate_capacity.elastic_buckling,square_plate_elastic_buckling_stress,poisson_ratio,negative,43.382876488304866,43.382876488304866,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m0,negative,1.3540064007726602,0.40824829046386296,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m2,negative,0.40824829046386296,0.40824829046386296,unchanged,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,bandwidth_parameter,m4,negative,1.3540064007726602,0.40824829046386296,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,narrow_band_damage,duration_seconds,negative,damage=-2.0320192078593413,damage=2.0320192078593413,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,narrow_band_damage,m0,negative,damage=0.0,damage=2.0320192078593413,zero,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,narrow_band_damage,sn_log_a,negative,damage=4.324419418432318e+24,damage=2.0320192078593413,changed number,harmless - a log10 intercept is a signed number
+digitalmodel.structural.spectral_fatigue,narrow_band_damage,sn_m,negative,damage=-1.0583433374267398e-08,damage=2.0320192078593413,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,narrow_band_damage,tz_seconds,negative,damage=-2.0320192078593413,damage=2.0320192078593413,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[0],negative,0.3,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[1],negative,0.19999999999999998,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[2],negative,0.19999999999999996,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[3],negative,0.2,0.2,unchanged,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,freqs[4],negative,-0.3,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,n,negative,1.6833333333333331,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[0],negative,0.15,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[1],negative,0.1,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[2],negative,0.09999999999999999,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[3],negative,0.09999999999999999,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.spectral_fatigue,spectral_moment,spectrum[4],negative,0.15000000000000002,0.2,changed number,fixed - PRO-60
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,strains[0],negative,elastic_modulus=0.46153846153846145,elastic_modulus=0.9999999999999998,changed number,harmless - strains and stresses are signed (compression negative)
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[0],NaN,k=0.002,k=1e-06,changed number,fixed - PRO-60
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[0],negative,elastic_modulus=2.0000000000000004,elastic_modulus=0.9999999999999998,changed number,harmless - strains and stresses are signed (compression negative)
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[1],NaN,yield_strength=1.0,yield_strength=3.0,changed number,fixed - PRO-60
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[1],negative,k=0.002,k=1e-06,changed number,harmless - strains and stresses are signed (compression negative)
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[2],NaN,yield_strength=1.0,yield_strength=3.0,changed number,fixed - PRO-60
+digitalmodel.structural.stress.stress_strain,fit_stress_strain_data,stresses[2],negative,elastic_modulus=-2.0,elastic_modulus=0.9999999999999998,changed number,harmless - strains and stresses are signed (compression negative)
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_x,negative,[2]=-1.0,[2]=1.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_y,negative,[2]=-1.0,[2]=1.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.sigma_z,negative,[2]=-1.0,[2]=1.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_xy,negative,[2]=0.0,[2]=1.0,zero,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_yz,negative,[2]=0.0,[2]=1.0,zero,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_principal_stresses,stress_state.tau_zx,negative,[2]=0.0,[2]=1.0,zero,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_x,negative,2.0,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_y,negative,2.0,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,sigma_z,negative,2.0,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_xy,negative,1.7320508075688772,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_yz,negative,1.7320508075688772,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.stress.vm_stress,calculate_vm_stress,tau_zx,negative,1.7320508075688772,0.0,changed number,harmless - stress components are signed
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.density,NaN,plate.m=4.0,plate.m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.density,negative,plate.m=4.0,plate.m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.poissons_ratio,NaN,plate.m=4.0,plate.m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.poissons_ratio,negative,plate.m=4.0,plate.m=4.0,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.ultimate_strength,NaN,plate.m=4.0,plate.m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,longitudinal_buckling,material.ultimate_strength,negative,plate.m=4.0,plate.m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.density,NaN,m=4.0,m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.density,negative,m=4.0,m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.poissons_ratio,NaN,m=4.0,m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.poissons_ratio,negative,m=4.0,m=4.0,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.ultimate_strength,NaN,m=4.0,m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.abs_panel_buckling,plate_buckling,material.ultimate_strength,negative,m=4.0,m=4.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.connection_scf,assess_connection,nominal_stress_mpa,negative,nominal_stress_mpa=-50.0,nominal_stress_mpa=50.0,changed number,harmless - stress components are signed
+digitalmodel.structural.structural_analysis.connection_scf,hot_spot_stress,nominal_stress_mpa,negative,-145.0,145.0,changed number,harmless - stress components are signed
+digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,plate_thickness_mm,NaN,233.5,233.5,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,plate_thickness_mm,negative,233.5,233.5,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_04t_mpa,negative,-434.5,233.5,changed number,harmless - stress components are signed
+digitalmodel.structural.structural_analysis.connection_scf,junction_hotspot_stress,stress_at_10t_mpa,negative,434.5,233.5,changed number,harmless - stress components are signed
+digitalmodel.structural.structural_analysis.connection_scf,misalignment_scf,eccentricity_mm,negative,1.45,1.45,unchanged,harmless - eccentricity is signed and enters as its magnitude
 digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,axial_stress_mpa,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,gamma_m,negative,flange_buckling_util=-127.23914241804776,flange_buckling_util=127.23914241804776,changed number,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.flange_width_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.thickness_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_thickness_mm,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_thickness_mm,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_width_mm,NaN,web_buckling_util=0.0,web_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.density,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.density,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.poissons_ratio,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.poissons_ratio,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.ultimate_strength,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.ultimate_strength,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.yield_strength,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.yield_strength,negative,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.youngs_modulus,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.youngs_modulus,negative,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,open
-digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,shear_stress_mpa,negative,utilization=3096.6322550060713,utilization=2312.694658550321,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_length,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_length,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_thickness,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_thickness,NaN,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_thickness,negative,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_width,NaN,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_width,negative,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.spacing,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.web_height,negative,tripping_capacity_mpa=0.7783447972044757,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.web_thickness,negative,tripping_capacity_mpa=0.7783447972044757,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.torsional_restraint_spacing,negative,bracket_spacing_mm=-1.0,bracket_spacing_mm=1.0,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.density,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.density,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.poissons_ratio,negative,tripping_capacity_mpa=0.48231344333352266,tripping_capacity_mpa=0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,open
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,gamma_m,negative,flange_buckling_util=-127.23914241804776,flange_buckling_util=127.23914241804776,changed number,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.flange_width_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.thickness_mm,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_thickness_mm,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_thickness_mm,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,harmless - a web thickness <= 0 selects the flange thickness by design
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,geom.web_width_mm,NaN,web_buckling_util=0.0,web_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.density,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.density,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.poissons_ratio,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.poissons_ratio,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.ultimate_strength,NaN,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.ultimate_strength,negative,utilization=2312.694658550321,utilization=2312.694658550321,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.yield_strength,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.yield_strength,negative,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.youngs_modulus,NaN,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,material.youngs_modulus,negative,flange_buckling_util=0.0,flange_buckling_util=127.23914241804776,zero,fixed - PRO-60
+digitalmodel.structural.structural_analysis.corrugated_bulkhead,check_corrugated_bulkhead,shear_stress_mpa,negative,utilization=3096.6322550060713,utilization=2312.694658550321,changed number,harmless - shear is checked by its magnitude
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_length,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_length,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.plate_thickness,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_thickness,NaN,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_thickness,negative,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_width,NaN,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.flange_width,negative,tripping_capacity_mpa=0.000951395388629587,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.spacing,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.web_height,negative,tripping_capacity_mpa=0.7783447972044757,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.stiffener.web_thickness,negative,tripping_capacity_mpa=0.7783447972044757,tripping_capacity_mpa=0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,girder.torsional_restraint_spacing,negative,bracket_spacing_mm=-1.0,bracket_spacing_mm=1.0,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.density,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.density,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.poissons_ratio,negative,tripping_capacity_mpa=0.48231344333352266,tripping_capacity_mpa=0.4820493785370821,changed number,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,NaN,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,material.ultimate_strength,negative,tripping_capacity_mpa=0.4820493785370821,tripping_capacity_mpa=0.4820493785370821,unchanged,fixed - PRO-60
 digitalmodel.structural.structural_analysis.girder_web_frame,check_girder_tripping,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
 digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,applied_shear_mpa,negative,passes=True,passes=False,pass from fail,fixed - PRO-58
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,NaN,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.poissons_ratio,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.ultimate_strength,NaN,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.ultimate_strength,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.yield_strength,negative,critical_shear_stress_mpa=-12.846116974029211,critical_shear_stress_mpa=0.021103961791706642,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.youngs_modulus,negative,critical_shear_stress_mpa=-0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_length,NaN,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_length,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_thickness,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_thickness,NaN,0.000951395388629587,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_thickness,negative,0.000951395388629587,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_width,NaN,0.000951395388629587,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_width,negative,0.000951395388629587,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.spacing,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.web_height,negative,0.7783447972044757,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.web_thickness,negative,0.7783447972044757,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.torsional_restraint_spacing,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.density,NaN,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.density,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.poissons_ratio,negative,0.48231344333352266,0.4820493785370821,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.ultimate_strength,NaN,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.ultimate_strength,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,sigma_x,NaN,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,sigma_x,negative,0.4820493785370821,0.4820493785370821,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_coefficient,depth_mm,negative,5.335,6.34,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_coefficient,length_mm,negative,5.335,6.34,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.density,NaN,0.021103961791706642,0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.density,negative,0.021103961791706642,0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.poissons_ratio,negative,0.021103961791706642,0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.ultimate_strength,NaN,0.021103961791706642,0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.ultimate_strength,negative,0.021103961791706642,0.021103961791706642,unchanged,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.yield_strength,negative,-12.846116974029211,0.021103961791706642,changed number,open
-digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.youngs_modulus,negative,-0.021103961791706642,0.021103961791706642,changed number,open
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,NaN,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.density,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.poissons_ratio,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.ultimate_strength,NaN,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.ultimate_strength,negative,critical_shear_stress_mpa=0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.yield_strength,negative,critical_shear_stress_mpa=-12.846116974029211,critical_shear_stress_mpa=0.021103961791706642,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,check_web_frame_shear,material.youngs_modulus,negative,critical_shear_stress_mpa=-0.021103961791706642,critical_shear_stress_mpa=0.021103961791706642,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_length,NaN,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_length,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.plate_thickness,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_thickness,NaN,0.000951395388629587,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_thickness,negative,0.000951395388629587,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_width,NaN,0.000951395388629587,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.flange_width,negative,0.000951395388629587,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.spacing,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.web_height,negative,0.7783447972044757,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.stiffener.web_thickness,negative,0.7783447972044757,0.4820493785370821,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,girder.torsional_restraint_spacing,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.density,NaN,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.density,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.poissons_ratio,negative,0.48231344333352266,0.4820493785370821,changed number,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.ultimate_strength,NaN,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,material.ultimate_strength,negative,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,sigma_x,NaN,0.4820493785370821,0.4820493785370821,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,girder_tripping_capacity,sigma_x,negative,0.4820493785370821,0.4820493785370821,unchanged,harmless - compression is positive; a tensile or signed stress does not buckle the member
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_coefficient,depth_mm,negative,5.335,6.34,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_coefficient,length_mm,negative,5.335,6.34,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.density,NaN,0.021103961791706642,0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.density,negative,0.021103961791706642,0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.poissons_ratio,negative,0.021103961791706642,0.021103961791706642,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.ultimate_strength,NaN,0.021103961791706642,0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.ultimate_strength,negative,0.021103961791706642,0.021103961791706642,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.yield_strength,negative,-12.846116974029211,0.021103961791706642,changed number,fixed - PRO-60
+digitalmodel.structural.structural_analysis.girder_web_frame,web_shear_buckling_stress,material.youngs_modulus,negative,-0.021103961791706642,0.021103961791706642,changed number,fixed - PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,fca_mm,NaN,pass,,not classified,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,material.poissons_ratio,negative,pass,,not classified,harmless - Poisson ratio can be negative above -1
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,metal_loss_mm,NaN,pass,,not classified,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,panel.plate_thickness,NaN,pass,,not classified,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_panel_uniform_loss,panel.stiffener.spacing,NaN,pass,,not classified,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,fca_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,negative,utilization=-0.5250193279943697,utilization=0.5250193279943697,changed number,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.length,NaN,level=2.0,level=2.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,fca_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,gamma_m,negative,utilization=-0.5250193279943697,utilization=0.5250193279943697,changed number,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.length,NaN,level=2.0,level=2.0,unchanged,fixed - refused on main before PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.thickness,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,geometry.width,NaN,level=2.0,level=2.0,unchanged,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,NaN,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,negative,level=2.0,level=2.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,NaN,level=2.0,level=2.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.density,negative,level=2.0,level=2.0,unchanged,fixed - PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,negative,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,NaN,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,negative,level=2.0,level=2.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.poissons_ratio,negative,level=2.0,level=2.0,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,NaN,level=2.0,level=2.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.ultimate_strength,negative,level=2.0,level=2.0,unchanged,fixed - PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,negative,utilization=0.0,utilization=0.5250193279943697,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.yield_strength,negative,utilization=0.0,utilization=0.5250193279943697,zero,fixed - refused on main before PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,material.youngs_modulus,negative,utilization=0.0,utilization=0.5250193279943697,zero,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,metal_loss_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_length_mm,NaN,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_width_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_x,negative,utilization=-0.5250193279943697,utilization=0.5250193279943697,changed number,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_y,NaN,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_y,negative,level=2.0,level=2.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,negative,utilization=0.525030696935984,utilization=0.5250193279943697,changed number,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,metal_loss_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_length_mm,NaN,level=2.0,level=2.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,patch_width_mm,NaN,utilization=0.0,utilization=0.5250193279943697,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_x,negative,utilization=-0.5250193279943697,utilization=0.5250193279943697,changed number,harmless - compression is positive; a tensile or signed stress does not buckle the member
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_y,NaN,level=2.0,level=2.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,sigma_y,negative,level=2.0,level=2.0,unchanged,harmless - compression is positive; a tensile or signed stress does not buckle the member
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=7.434166149810791,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_local_loss,tau,negative,utilization=0.525030696935984,utilization=0.5250193279943697,changed number,harmless - compression is positive; a tensile or signed stress does not buckle the member
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,fca_mm,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,fixed - refused on main before PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,gamma_m,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,NaN,level=1.0,level=1.0,unchanged,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.length,negative,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.thickness,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,geometry.width,negative,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,NaN,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,negative,level=1.0,level=1.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,NaN,level=1.0,level=1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.density,negative,level=1.0,level=1.0,unchanged,fixed - PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,negative,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,NaN,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,negative,level=1.0,level=1.0,unchanged,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.poissons_ratio,negative,level=1.0,level=1.0,unchanged,harmless - Poisson ratio can be negative above -1
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,NaN,level=1.0,level=1.0,unchanged,fixed - PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.ultimate_strength,negative,level=1.0,level=1.0,unchanged,fixed - PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,NaN,passes=True,passes=False,pass from fail,fixed
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.yield_strength,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,NaN,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,material.youngs_modulus,negative,passes=True,passes=False,pass from fail,fixed - refused on main before PRO-58
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,metal_loss_mm,NaN,passes=True,passes=False,pass from fail,fixed
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,fixed - refused on main before PRO-60
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_x,negative,passes=True,passes=False,pass from fail,harmless - compression is positive; a tensile stress cannot buckle the member
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,NaN,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,negative,level=1.0,level=1.0,unchanged,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,open
-digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,negative,utilization=1.4824444786245088,utilization=1.4823977757442457,changed number,open
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,NaN,level=1.0,level=1.0,unchanged,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,sigma_y,negative,level=1.0,level=1.0,unchanged,harmless - compression is positive; a tensile or signed stress does not buckle the member
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,NaN,max_acceptable_loss_mm=0.0,max_acceptable_loss_mm=3.8245811363525393,zero,fixed - refused on main before PRO-60
+digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,assess_plate_uniform_loss,tau,negative,utilization=1.4824444786245088,utilization=1.4823977757442457,changed number,harmless - compression is positive; a tensile or signed stress does not buckle the member
 digitalmodel.structural.structural_analysis.plate_metal_loss_ffs,max_acceptable_loss,fca_mm,NaN,perforation with NaN loss,,not classified,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,check_containment,column_density,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,fixed
 digitalmodel.subsea.capping_stack.containment_capacity,check_containment,datum_to_mudline_tvd,negative,siwhp=92543734.0,siwhp=72930434.0,changed number,fixed - refused on main before PRO-63
