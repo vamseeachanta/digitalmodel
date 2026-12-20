@@ -44,7 +44,7 @@ The diffraction pilot copies the source mesh and replaces only the environment w
 | Padeye input | APDL `.inp`; mm/N/MPa | Per-case file; `prepared`, path in notes | [src/digitalmodel/parametrics/pilots.py:L54-L68] [src/digitalmodel/ansys/padeye.py:L86-L94] |
 | Diffraction input | YAML plus mesh; depth m | Per-case `spec.yml`; `prepared` only when converter issues are empty | [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `min_clearance_m` in watch-circle results | m | Cable bend-radius margin rounded to 3 places; this field is not seabed clearance in this pilot | [src/digitalmodel/parametrics/pilots.py:L164-L177] |
-| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; `None` for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
+| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; infinite for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
 | Atlas | In-memory object | Completed response grid, axes, identity and study provenance; validation error is set to zero without a holdout calculation | [src/digitalmodel/parametrics/atlas_bridge.py:L39-L80] |
 
 ## 3. Method and governing standards

@@ -79,16 +79,14 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
     k = wave_number(period_s, depth_m)
     area = np.pi * diameter_m**2 / 4.0
     ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
-    shear = np.empty(n_phase)
-    moment = np.empty(n_phase)
-    for i, p in enumerate(ph):
-        eta = height_m / 2.0 * np.cos(p) if stretching == "wheeler" else 0.0
-        z = np.linspace(-depth_m, eta, n_z)
-        zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
-        u, a = kinematics(height_m, period_s, depth_m, zk, -p)
-        f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-        shear[i] = _trapezoid(f, z)
-        moment[i] = _trapezoid(f * (z + depth_m), z)
+    # one row per phase
+    eta = height_m / 2.0 * np.cos(ph)[:, None] if stretching == "wheeler" else np.zeros((n_phase, 1))
+    z = np.ascontiguousarray(np.linspace(-depth_m, eta[:, 0], n_z, axis=-1))
+    zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
+    u, a = kinematics(height_m, period_s, depth_m, zk, -ph[:, None])
+    f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
+    shear = _trapezoid(f, z)
+    moment = _trapezoid(f * (z + depth_m), z)
     i = int(np.argmax(np.abs(moment)))
     inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
     wavelength = 2 * np.pi / k

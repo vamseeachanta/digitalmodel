@@ -107,7 +107,7 @@ to OrcaFlex VesselType definitions.
 - Existing: `hydrodynamics/diffraction/orcaflex_exporter.py` already exports VesselType YAML
 
 ### Planned Transformation
-`VesselRouter` (future) will:
+A future vessel router would (the unused `routers/vessel_router.py` was removed in December 2026, #4954):
 1. Look up hull geometry from catalog by hull_id
 2. Load RAO data from solver output directory
 3. Map hull dimensions + RAOs → VesselType properties

@@ -311,6 +311,14 @@ class EnvironmentBuilder(BaseBuilder):
                 # the last period key it reads, and Tz = 0.78 Tp for JONSWAP
                 # with gamma 3.3 (#4954). No conversion is made here.
                 if train.tp is not None:
+                    if wave_train.get("WaveJONSWAPParameters") == "Automatic":
+                        # Automatic JONSWAP parameters take Tz; Tp would be an
+                        # inactive data item (as in workflows/subsea_lowering.py).
+                        raise ValueError(
+                            f"wave train {train.name!r}: 'tp' cannot be written with "
+                            "WaveJONSWAPParameters 'Automatic', which takes Tz; give 'tz' "
+                            "or set 'Partially specified' in the raw train"
+                        )
                     wave_train["WaveTp"] = train.tp
                     wave_train.pop("WaveTz", None)
                 elif train.tz is not None:

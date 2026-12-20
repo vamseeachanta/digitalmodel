@@ -32,9 +32,9 @@
             "Mudmat-L-200te": 3000
           },
           "crane_util_at_1500m": {
-            "Mudmat-S-50te": 24.7,
-            "Mudmat-M-100te": 21.5,
-            "Mudmat-L-200te": 20.6
+            "Mudmat-S-50te": 39.3,
+            "Mudmat-M-100te": 35.4,
+            "Mudmat-L-200te": 32.3
           }
         },
         "Medium CSV": {
@@ -49,8 +49,8 @@
             "Mudmat-L-200te": 3000
           },
           "crane_util_at_1500m": {
-            "Mudmat-S-50te": 24.7,
-            "Mudmat-M-100te": 34.8,
+            "Mudmat-S-50te": 39.3,
+            "Mudmat-M-100te": 35.4,
             "Mudmat-L-200te": 71.5
           }
         }
@@ -74,47 +74,47 @@
         "Large CSV": {
           "pass_count_by_structure": {
             "Jumper-20m": 6,
-            "Jumper-40m": 0,
-            "Jumper-60m": 0,
+            "Jumper-40m": 6,
+            "Jumper-60m": 6,
             "Jumper-80m": 0,
             "Jumper-100m": 0
           },
           "max_depth_by_structure": {
             "Jumper-20m": 3000,
-            "Jumper-40m": null,
-            "Jumper-60m": null,
+            "Jumper-40m": 3000,
+            "Jumper-60m": 3000,
             "Jumper-80m": null,
             "Jumper-100m": null
           },
           "crane_util_at_2000m": {
-            "Jumper-20m": 0.3154,
-            "Jumper-40m": 2.9637,
-            "Jumper-60m": 15.004,
-            "Jumper-80m": 47.4199,
-            "Jumper-100m": 115.7712
+            "Jumper-20m": 0.0867,
+            "Jumper-40m": 0.3278,
+            "Jumper-60m": 0.7064,
+            "Jumper-80m": 1.2135,
+            "Jumper-100m": 1.8433
           }
         },
         "Medium CSV": {
           "pass_count_by_structure": {
             "Jumper-20m": 6,
-            "Jumper-40m": 0,
-            "Jumper-60m": 0,
+            "Jumper-40m": 6,
+            "Jumper-60m": 6,
             "Jumper-80m": 0,
             "Jumper-100m": 0
           },
           "max_depth_by_structure": {
             "Jumper-20m": 3000,
-            "Jumper-40m": null,
-            "Jumper-60m": null,
+            "Jumper-40m": 3000,
+            "Jumper-60m": 3000,
             "Jumper-80m": null,
             "Jumper-100m": null
           },
           "crane_util_at_2000m": {
-            "Jumper-20m": 0.3154,
-            "Jumper-40m": 2.9637,
-            "Jumper-60m": 15.004,
-            "Jumper-80m": 47.4199,
-            "Jumper-100m": 115.7712
+            "Jumper-20m": 0.0867,
+            "Jumper-40m": 0.3278,
+            "Jumper-60m": 0.7064,
+            "Jumper-80m": 1.2135,
+            "Jumper-100m": 1.8433
           }
         }
       }
@@ -133,37 +133,37 @@
       ],
       "max_allowable_span_by_current": {
         "8in": {
-          "0.3ms": 16.7,
-          "0.5ms": 13.6,
-          "0.7ms": 11.8,
-          "1.0ms": 10.6,
-          "1.5ms": 10.6
+          "0.2ms": 20.78,
+          "0.4ms": 13.36,
+          "0.6ms": 10.57,
+          "0.8ms": 9.0,
+          "1.0ms": 7.96
         },
         "12in": {
-          "0.3ms": 23.8,
-          "0.5ms": 19.5,
-          "0.7ms": 16.9,
-          "1.0ms": 15.1,
-          "1.5ms": 15.1
+          "0.2ms": 29.23,
+          "0.4ms": 18.93,
+          "0.6ms": 15.0,
+          "0.8ms": 12.79,
+          "1.0ms": 11.32
         },
         "16in": {
-          "0.3ms": 28.8,
-          "0.5ms": 23.5,
-          "0.7ms": 20.4,
-          "1.0ms": 18.2,
-          "1.5ms": 18.2
+          "0.2ms": 34.87,
+          "0.4ms": 22.74,
+          "0.6ms": 18.06,
+          "0.8ms": 15.4,
+          "1.0ms": 13.64
         }
       },
       "viv_onset_span_by_pipe": {
         "inline": {
           "8in": 10,
-          "12in": 10,
-          "16in": 10
-        },
-        "crossflow": {
-          "8in": 10,
           "12in": 20,
           "16in": 20
+        },
+        "crossflow": {
+          "8in": 20,
+          "12in": 20,
+          "16in": 30
         }
       }
     },

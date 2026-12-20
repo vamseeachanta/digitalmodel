@@ -112,15 +112,34 @@ _UNC_SHARE_PATH = re.compile(
     r"\\\\[A-Za-z0-9_.-]+\\[A-Za-z0-9_.-]+(?:\\[A-Za-z0-9_.-]+)*"
 )
 
-_PATTERNS = (_POSIX_ABSOLUTE_PATH, _WINDOWS_ABSOLUTE_PATH, _UNC_SHARE_PATH)
+# Each pattern with a fixed text every match holds and its offset in the match.
+# The regex engine tries a pattern that starts with a lookbehind at every
+# character; a search for the fixed text skips to the few places that can match.
+_PATTERNS = (
+    (_POSIX_ABSOLUTE_PATH, re.compile("/(?:" + "|".join(_FHS_ROOTS) + ")/"), 0),
+    (_WINDOWS_ABSOLUTE_PATH, re.compile(r":[\\/]"), 1),
+    (_UNC_SHARE_PATH, re.compile(r"\\\\"), 0),
+)
+
+
+def _matches(pattern: re.Pattern, anchor: re.Pattern, offset: int, text: str):
+    """The matches of ``pattern.finditer(text)``, tried only where ``anchor`` occurs."""
+    end = position = 0
+    while (hit := anchor.search(text, position)) is not None:
+        position = hit.start() + 1
+        start = hit.start() - offset
+        if start >= end and (match := pattern.match(text, start)) is not None:
+            yield match
+            end = match.end()
+            position = max(position, end)
 
 
 def find_absolute_paths(text: str) -> list[str]:
     """Return every absolute-filesystem-path occurrence in ``text``, in order."""
     found = [
         (m.start(), m.group(0))
-        for pattern in _PATTERNS
-        for m in pattern.finditer(text)
+        for pattern, anchor, offset in _PATTERNS
+        for m in _matches(pattern, anchor, offset, text)
     ]
     return [value for _, value in sorted(found)]
 
@@ -177,6 +196,18 @@ def test_detector_catches_a_planted_unc_share_path():
     assert find_absolute_paths(planted) == [
         r"\\file-server\group-share\project\data.xlsx"  # identifier-gate: example
     ]
+
+
+def test_anchored_search_finds_what_the_plain_patterns_find():
+    texts = [
+        "/tmp/a/usr/b", " /tmp/a /usr/b", "x/tmp/a", "//tmp/a", "~/tmp/a", "/tmp//usr/b", "/tmpx/a",
+        "C:\\a\\D:\\x\\y", "C:/a/b:/c/d", "1C:/a/b", "_C:\\a\\b", "C:\\a\\b D:/c/d", ":/a/b", "C:\\\\a\\b",
+        r"\\\a\b", r"\\a\b\\c\d", r"\\a\\b\c", "",
+    ]
+    for text in [*texts, " ".join(texts), "".join(texts)]:
+        for pattern, anchor, offset in _PATTERNS:
+            anchored = [m.span() for m in _matches(pattern, anchor, offset, text)]
+            assert anchored == [m.span() for m in pattern.finditer(text)], (text, pattern.pattern)
 
 
 def test_detector_ignores_urls_with_path_segments():

@@ -114,7 +114,7 @@ def test_fixture_drives_the_envelope_offline():
     speeds = current_to_surface_speeds(CurrentProfile(surface_speed_mps=1.0))
     result = compute_operating_envelope(
         section=section, water_depth_m=1500.0, length_m=1500.0, tension_n=3.0e6,
-        criteria=criteria, offsets_pct=[2.0], current_speeds_mps=speeds, seastates=seastates,
+        criteria=criteria, offsets_pct=[2.0], current_speeds_mps=speeds, seastates=seastates, constant_tension=True
     )
     assert result.allowable_mask.shape == (1, 1, len(seastates))
 

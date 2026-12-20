@@ -16,9 +16,9 @@ VesselTypes:
       - 0
       - 51639064.78499999
     CentreOfMass:
-    - 0
-    - 0
-    - 0
+    - 0.0
+    - 0.0
+    - 3.0
     DisplacementRAOs:
       RAOOrigin:
       - 0

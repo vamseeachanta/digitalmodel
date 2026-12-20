@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from digitalmodel.parametrics.pilots import (
@@ -47,5 +48,8 @@ def test_orcaflex_fowt_sweep_returns_real_results(tmp_path: Path):
     assert all(u is not None for u in ucs)
     assert ucs[0] < ucs[-1]
     # Critical case is the largest watch-circle radius.
+    # At 35 m the span 225 m is below L - h = 230 m: the cable folds, the bend
+    # radius is zero and the case stays the critical one (#4278 item 56).
+    assert ucs[-1] == math.inf
     critical = summary.get_critical_case("max_utilisation")
     assert critical.parameters["watch_circle_radius"] == 35.0
