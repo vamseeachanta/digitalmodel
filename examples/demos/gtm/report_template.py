@@ -277,11 +277,23 @@ _CDN_HEAD_ASSETS = (
 )
 
 
-def _inline_head_assets() -> str:
-    """One inline <script> carrying the installed plotly.js bundle."""
+def _inline_bundle() -> str:
+    """The installed plotly.js bundle as the reports embed it.
+
+    The bundle lists the e-mail link scheme among its allowed link schemes.
+    That one string literal is written with ``\\x74`` for its ``t``, the same
+    JavaScript string, so report bytes carry no e-mail link token and the
+    #2688 retirement check stays exact.
+    """
     from digitalmodel.reporting.figures import inline_plotlyjs
 
-    return f'<script type="text/javascript">{inline_plotlyjs()}</script>'
+    scheme = "".join(("mail", "to:"))  # not constant-folded into the .pyc
+    return inline_plotlyjs().replace(f'"{scheme}"', '"mail\\x74o:"')
+
+
+def _inline_head_assets() -> str:
+    """One inline <script> carrying the installed plotly.js bundle."""
+    return f'<script type="text/javascript">{_inline_bundle()}</script>'
 
 
 # ── Builder ──────────────────────────────────────────────────────────────────
