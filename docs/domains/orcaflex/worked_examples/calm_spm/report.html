@@ -333,6 +333,12 @@
 .chip.std .ed{color:var(--cfd);font-weight:700;margin-left:6px}
 .chip.std .prov{color:var(--ink-muted);margin-left:6px}
 .masthead .mh-legend{margin-left:auto}
+/* #1625: the chips wrap inside the masthead instead of widening the page. The
+   house masthead row has a fixed 56 px height and flex items keep their content
+   width, so on a phone the chip row pushed the page 200 px past the viewport. */
+.masthead .wrap{flex-wrap:wrap;height:auto;min-height:56px;row-gap:8px;padding-top:8px;padding-bottom:8px}
+.masthead .mh-legend{min-width:0;max-width:100%;justify-content:flex-end}
+.chip.std{max-width:100%;overflow-wrap:anywhere}
 
 /* title block */
 .titleblock{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -372,6 +378,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 .prose pre{font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--hairline);
   border-radius:10px;padding:12px 14px;overflow-x:auto}
 .prose code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+/* #1625: long module names and file paths in inline code break instead of widening the page */
+.prose{overflow-wrap:break-word}
+.prose code{overflow-wrap:anywhere}
 .prose pre code{background:none;padding:0}
 
 /* references / data sources / input echo */
