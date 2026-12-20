@@ -13,6 +13,7 @@ References:
     - Riviera tug-market hybrid/alternative-fuel reviews
     - Representative SFOC and fuel carbon factors (see constants.py)
 """
+import math
 
 from dataclasses import dataclass
 from math import isfinite
@@ -64,6 +65,10 @@ def imo_tier_iii_nox_limit(rated_rpm: float) -> float:
     130 <= n < 2000    : 9 * n^(-0.2)
     n >= 2000 rpm      : 2.0
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(rated_rpm)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rated_rpm must be finite and > 0, got {rated_rpm!r}")
     if rated_rpm <= 0:
         raise ValueError("rated_rpm must be positive")
     if rated_rpm < 130:

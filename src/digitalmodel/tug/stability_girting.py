@@ -66,6 +66,13 @@ def heeling_arm_curve(
     Returns:
         List of (heel_deg, heeling_arm_m) pairs.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(towline_force_t)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"towline_force_t must be finite and >= 0, got {towline_force_t!r}")
+    v = float(tow_point_lever_m)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"tow_point_lever_m must be finite and >= 0, got {tow_point_lever_m!r}")
     if displacement_t <= 0:
         raise ValueError("displacement_t must be positive")
     if heel_angles_deg is None:
@@ -148,6 +155,13 @@ def critical_towline_force(
         Critical towline force, tonnes-force (0.0 if no stable equilibrium
         exists under any load up to the deck edge).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(displacement_t)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
+    v = float(deck_edge_angle_deg)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
     if tow_point_lever_m <= 0:
         raise ValueError("tow_point_lever_m must be positive")
 
@@ -208,6 +222,13 @@ def assess_girting(
     Returns:
         GirtingResult with equilibrium heel, margin, critical load, and pass/fail.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(displacement_t)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"displacement_t must be finite and > 0, got {displacement_t!r}")
+    v = float(deck_edge_angle_deg)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"deck_edge_angle_deg must be finite and > 0, got {deck_edge_angle_deg!r}")
     equilibrium = _equilibrium_heel(
         gz_curve,
         towline_force_t,
