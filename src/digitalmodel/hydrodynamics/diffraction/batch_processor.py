@@ -38,6 +38,9 @@ class BatchConfiguration:
     output_dir: Path
     export_formats: List[str] = field(default_factory=lambda: ['all'])
     validate: bool = True
+    # AQWA only: the run's .dat deck. None looks for the .dat beside the
+    # listing with the same stem (#2107).
+    dat_file: Optional[Path] = None
 
 
 @dataclass
@@ -50,6 +53,8 @@ class BatchResult:
     output_files: Dict[str, Path] = field(default_factory=dict)
     validation_status: Optional[str] = None
     error_message: Optional[str] = None
+    # AQWA only: whether the listing grid was compared with its deck (#2107).
+    deck_check: Optional[Dict] = None
 
 
 @dataclass
@@ -121,8 +126,13 @@ class BatchProcessor:
             print("-" * 60)
 
             # Convert based on source type
+            self._deck_check = None
             if config.source_type == 'aqwa':
                 results = self._process_aqwa(config)
+                result.deck_check = self._deck_check
+                if result.deck_check is not None:
+                    from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import describe
+                    print(f"  {describe(result.deck_check)}")
             elif config.source_type == 'orcawave':
                 results = self._process_orcawave(config)
             else:
@@ -174,6 +184,8 @@ class BatchProcessor:
 
             if result.validation_status == 'WARNING':
                 result.status = 'warning'
+            if result.deck_check is not None and result.deck_check['status'] != 'checked':
+                result.status = 'warning'
 
             print(f"  [OK] Completed: {config.vessel_name}")
             print(f"       Output files: {len(output_files)}")
@@ -197,12 +209,15 @@ class BatchProcessor:
 
         converter = AQWAConverter(
             analysis_folder=config.source_path,
-            vessel_name=config.vessel_name
+            vessel_name=config.vessel_name,
+            dat_file=getattr(config, 'dat_file', None),
+            find_deck=True,
         )
 
         results = converter.convert_to_unified_schema(
             water_depth=config.water_depth
         )
+        self._deck_check = converter.deck_check
 
         return results
 
@@ -365,7 +380,8 @@ class BatchProcessor:
                 'execution_time': result.execution_time,
                 'validation_status': result.validation_status,
                 'output_files': {k: str(v) for k, v in result.output_files.items()},
-                'error_message': result.error_message
+                'error_message': result.error_message,
+                'deck_check': result.deck_check,
             }
             report_dict['results'].append(result_dict)
 
@@ -398,7 +414,8 @@ def process_batch_from_config_file(config_file: Path) -> BatchReport:
             water_depth=config_dict['water_depth'],
             output_dir=Path(config_dict['output_dir']),
             export_formats=config_dict.get('export_formats', ['all']),
-            validate=config_dict.get('validate', True)
+            validate=config_dict.get('validate', True),
+            dat_file=Path(config_dict['dat_file']) if config_dict.get('dat_file') else None,
         )
         configurations.append(config)
 

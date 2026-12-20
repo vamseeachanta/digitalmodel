@@ -17,7 +17,11 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     RAOComponent, HydrodynamicMatrix,
     FrequencyData, HeadingData, DOF, require_water_depth
 )
-from digitalmodel.hydrodynamics.diffraction.aqwa_lis_parser import parse_aqwa_lis_file
+from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import (
+    describe as describe_deck_check,
+    find_companion_deck,
+    parse_listing_with_deck,
+)
 
 
 def _check_frequencies(values, label: str) -> int:
@@ -71,6 +75,8 @@ class AQWAConverter:
         dat_file: Optional[Path] = None,
         structure: int = 1,
         lis_file: Optional[Path] = None,
+        find_deck: bool = False,
+        run_deck: Optional[Path] = None,
     ):
         """
         Initialize AQWA converter
@@ -84,11 +90,24 @@ class AQWAConverter:
             structure: Deck 6 ``FDRn`` structure number.
             lis_file: Explicit .LIS file to parse. When given, no folder
                 search is performed and the file must exist.
+            find_deck: When no ``dat_file`` is given, look for the ``.dat``
+                deck beside the listing with the same stem and compare the
+                listing with it. Decks this cannot compare (several
+                structures, external database grids) and listings with no
+                deck are reported in ``deck_check`` and in the result notes
+                as not checked against the deck; a mismatch raises.
+            run_deck: The run's own ``.dat`` deck, compared under the same
+                rules as a deck that ``find_deck`` finds. Ignored when
+                ``dat_file`` is given.
         """
         self.analysis_folder = Path(analysis_folder)
         self.vessel_name = vessel_name
         self.dat_file = Path(dat_file) if dat_file is not None else None
         self.structure = structure
+        self.find_deck = find_deck
+        self.run_deck = Path(run_deck) if run_deck is not None else None
+        self.deck_check: Optional[Dict] = None
+        self._parsed: Optional[Dict] = None
 
         if lis_file is not None:
             lis_file = Path(lis_file)
@@ -172,6 +191,14 @@ class AQWAConverter:
         added_mass = self._build_added_mass_set(added_mass_data, water_depth)
         damping = self._build_damping_set(damping_data, water_depth)
 
+        notes = (
+            "Converted from AQWA analysis results. The sign of the sway-roll "
+            "terms M24/M42 of added mass and damping is reversed; this is an "
+            "empirical match to a barge benchmark, not a validated convention."
+        )
+        if self.deck_check is not None:
+            notes += " " + describe_deck_check(self.deck_check) + "."
+
         # Create complete results
         results = DiffractionResults(
             vessel_name=self.vessel_name,
@@ -182,17 +209,33 @@ class AQWAConverter:
             damping=damping,
             created_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             analysis_date=self._get_analysis_date(),
-            source_files=[str(self.lis_file)],
-            notes=(
-                "Converted from AQWA analysis results. The sign of the sway-roll "
-                "terms M24/M42 of added mass and damping is reversed; this is an "
-                "empirical match to a barge benchmark, not a validated convention."
-            ),
+            source_files=[str(self.lis_file)]
+            + ([self.deck_check["deck"]] if self.deck_check and self.deck_check["deck"] else []),
+            notes=notes,
             phase_convention="orcina_lag",
             unit_system="SI",
         )
 
         return results
+
+    def _parse(self) -> Dict:
+        """Parse the listing once, against the deck when one is known."""
+        if self._parsed is None:
+            if self.dat_file is not None:
+                parsed = parse_listing_with_deck(
+                    self.lis_file, self.dat_file, structure=self.structure, strict=True)
+            elif self.run_deck is not None:
+                parsed = parse_listing_with_deck(
+                    self.lis_file, self.run_deck, structure=self.structure)
+            elif self.find_deck:
+                parsed = parse_listing_with_deck(
+                    self.lis_file, find_companion_deck(self.lis_file),
+                    structure=self.structure)
+            else:
+                parsed = parse_listing_with_deck(self.lis_file, None)
+            self.deck_check = parsed.pop("deck_check")
+            self._parsed = parsed
+        return self._parsed
 
     def _extract_rao_data(self) -> Dict:
         """
@@ -211,8 +254,7 @@ class AQWAConverter:
         logger.info(f"Extracting RAO data from: {self.lis_file}")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(
-            self.lis_file, dat_file=self.dat_file, structure=self.structure)
+        parsed_data = self._parse()
 
         frequencies = np.array(parsed_data['frequencies'])
         headings = np.array(parsed_data['headings'])
@@ -282,8 +324,7 @@ class AQWAConverter:
         logger.info(f"Extracting added mass data from AQWA .LIS file")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(
-            self.lis_file, dat_file=self.dat_file, structure=self.structure)
+        parsed_data = self._parse()
 
         frequencies = np.array(parsed_data['frequencies'])
         added_mass_matrices = parsed_data['added_mass']
@@ -317,8 +358,7 @@ class AQWAConverter:
         logger.info(f"Extracting damping data from AQWA .LIS file")
 
         # Parse the .LIS file
-        parsed_data = parse_aqwa_lis_file(
-            self.lis_file, dat_file=self.dat_file, structure=self.structure)
+        parsed_data = self._parse()
 
         frequencies = np.array(parsed_data['frequencies'])
         damping_matrices = parsed_data['damping']

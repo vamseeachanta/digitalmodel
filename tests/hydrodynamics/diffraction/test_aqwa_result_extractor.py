@@ -153,8 +153,12 @@ class TestAQWAResultExtractor:
             )
             result = extractor.extract(run_result)
 
+        # No input deck is recorded and none lies beside the listing (#2107).
         mock_cls.assert_called_once_with(
-            analysis_folder=tmp_path, vessel_name="TestVessel", lis_file=lis
+            analysis_folder=tmp_path,
+            vessel_name="TestVessel",
+            lis_file=lis,
+            run_deck=None,
         )
         mock_converter.convert_to_unified_schema.assert_called_once_with(
             water_depth=100.0
