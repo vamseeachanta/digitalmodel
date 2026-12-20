@@ -65,7 +65,9 @@ def test_published_stresses_and_rigidity(case):
     }
     for condition, values in expected.items():
         for name, value in values.items():
-            assert result["conditions"][condition][name] == pytest.approx(value, rel=0.001)
+            # PVEng prints J to three decimals; with pi (PRO-139) operating J is 0.09414.
+            tolerance = {"abs": 0.0005} if name == "J" else {"rel": 0.001}
+            assert result["conditions"][condition][name] == pytest.approx(value, **tolerance)
     assert result["screening_status"] == "pass"
     assert result["governing_check"] == "seating.S_H"
     assert result["governing_utilization"] == pytest.approx(28577 / 30000, rel=0.001)

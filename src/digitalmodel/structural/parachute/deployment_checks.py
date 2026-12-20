@@ -60,8 +60,9 @@ def tube_end(actions, section, fy_psi, intensity_allowable_psi):
 class Hardware:
     """Trial geometry and project stress limits, all replaceable assumptions.
 
-    Basis of weld_throat_in: equal-leg fillet, 0.707 x 0.120 in leg; 0.707 is
-    1/sqrt(2) rounded, so the throat is 0.0151 % smaller than leg/sqrt(2).
+    Basis of weld_throat_in: equal-leg fillet, throat = leg / sqrt(2) with a
+    0.120 in leg. The rounded 0.707 gave a throat 0.0151 % smaller; it was
+    replaced by the exact factor (PRO-139, #5467).
     """
 
     bolt_diameter_in: float = 8 / 25.4
@@ -76,7 +77,7 @@ class Hardware:
     c1_spacing_in: float = 2.0
     pin_shear_allowable_psi: float = 54_000
     pin_bending_allowable_psi: float = 72_000
-    weld_throat_in: float = 0.707 * 0.120
+    weld_throat_in: float = 0.120 / math.sqrt(2.0)
     weld_allowable_psi: float = 21_000
 
     def __post_init__(self):

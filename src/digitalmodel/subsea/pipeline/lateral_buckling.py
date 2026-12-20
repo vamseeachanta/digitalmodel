@@ -15,6 +15,7 @@ from scipy import interpolate
 # Reader imports
 from digitalmodel.units import Q_
 from digitalmodel.subsea.pipeline.buckling_common import (
+    submerged_weight_per_length,
     CommonBucklingCaculations,
     get_tension,
 )
@@ -55,15 +56,16 @@ class LateralBuckling:
         self.save_buckling_strain_plot(cfg, csv_groups.copy())
 
     def get_friction_force(self, cfg):
-        """Coulomb friction per length, mu x system mass in water (no standard stated).
+        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
 
-        Basis: the normal force is read from system_properties mass in water; whether
-        that entry is a mass or a weight per length is not established here.
+        Basis: the normal force is system_properties mass in water read on the basis
+        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
+        a missing basis is refused.
         """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
 
-        mass_in_water = system_properties["mass"]["water"]["with_internal_fluid"]
+        mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         axial_friction_force = (

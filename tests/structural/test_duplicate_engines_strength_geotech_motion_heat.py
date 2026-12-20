@@ -99,11 +99,9 @@ def test_weld_and_bolt_strength_members_agree(monkeypatch):
         }
         for name, value in values.items():
             assert _rel(value, ref) <= REL, name
-    # Stated rounded throat factor: 0.707 x leg, 0.0151 % below leg / sqrt(2).
-    assert dc.Hardware().weld_throat_in / (0.120 / math.sqrt(2.0)) == pytest.approx(
-        1 - 1.510e-4, abs=1e-7
-    )
-    assert "0.707" in inspect.getdoc(dc.Hardware)
+    # Throat = leg / sqrt(2) exactly (PRO-139: the rounded 0.707 was replaced).
+    assert dc.Hardware().weld_throat_in == pytest.approx(0.120 / math.sqrt(2.0), rel=1e-15)
+    assert "sqrt(2)" in inspect.getdoc(dc.Hardware)
 
     # Bolt and pin shear on the nominal area, tau = V / (n pi d^2 / 4).
     for v, d, n in BOLT_CASES:
@@ -120,8 +118,8 @@ def test_weld_and_bolt_strength_members_agree(monkeypatch):
     assert "pi d^2/4" in inspect.getdoc(bolt_shear_check)
     assert "P/(L a)" in inspect.getdoc(weld_throat_check)
 
-    # Gasket design loads, ASME VIII-1 App. 2 2-5(c): pi in bolting, 0.785 and
-    # 3.14 in flange_analysis (stated). Each equals its own form exactly.
+    # Gasket design loads, ASME VIII-1 App. 2 2-5(c): pi in both members since
+    # PRO-139 (desk decision); they agree exactly.
     monkeypatch.setenv("LLM_WIKI_PATH", str(Path(__file__).resolve().parents[2]))
     for b0, od, m, y, p in [(0.375, 17.75, 3.0, 10000.0, 100.0), (0.2, 17.0, 2.0, 3700.0, 1500.0),
                             (0.5, 18.9, 3.75, 26000.0, 3000.0)]:
@@ -143,12 +141,10 @@ def test_weld_and_bolt_strength_members_agree(monkeypatch):
         wm1_exact = math.pi / 4 * g**2 * p + 2 * bw * math.pi * g * m * p
         assert _rel(res.seating_design_load_n / LBF, wm2_exact) <= REL
         assert _rel(res.operating_design_load_n / LBF, wm1_exact) <= REL
-        assert _rel(loads["Wm2"], 3.14 * bw * g * y) <= REL
-        assert _rel(loads["Wm1"], 0.785 * g**2 * p + 2 * bw * 3.14 * g * m * p) <= REL
-        assert loads["Wm2"] / wm2_exact - 1 == pytest.approx(-5.070e-4, abs=1e-7)
-        assert loads["Wm1"] / wm1_exact - 1 == pytest.approx(-5.070e-4, abs=1e-7)
+        assert _rel(loads["Wm2"], wm2_exact) <= REL
+        assert _rel(loads["Wm1"], wm1_exact) <= REL
     doc = inspect.getdoc(analyze)
-    assert "0.785" in doc and "3.14" in doc
+    assert "pi" in doc and "not established" in doc
 
     # Assembly load and torque, PCC-1-2019 sec. 12 (single member, hand check).
     n, d, s, k = 16, 0.024, 300e6, 0.16
@@ -362,7 +358,8 @@ def test_soil_resistance_members_agree():
     for w, mu in [(100.0, 0.2), (2500.0, 0.6), (20000.0, 1.2)]:
         cfg = {"pipeline": {"pipe_properties": [],
                             "system_properties": {"mass": {"water": {"with_internal_fluid": w}}},
-                            "soil": {"friction_coefficient": mu,
+                            "soil": {"submerged_load_basis": "weight_per_length",
+                                     "friction_coefficient": mu,
                                      "axial_breakout_friction_coeff": mu,
                                      "lateral_breakout_friction_coeff": mu}}}
         ref = friction_force_per_length(w, mu)
@@ -370,7 +367,7 @@ def test_soil_resistance_members_agree():
         for cls in (CommonBucklingCaculations, LateralBuckling, UpheavalBuckling):
             out = cls.get_friction_force(None, cfg)
             assert _rel(out["axial"], ref) <= REL and _rel(out["lateral"], ref) <= REL
-            assert "not established" in inspect.getdoc(cls.get_friction_force)
+            assert "submerged_load_basis" in inspect.getdoc(cls.get_friction_force)
         assert _rel(1.0e5 / minimum_route_radius(1.0e5, mu, w), ref) <= REL
 
 
