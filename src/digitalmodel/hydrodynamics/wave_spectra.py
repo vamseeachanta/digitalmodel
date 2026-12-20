@@ -15,6 +15,16 @@ DEFAULT_FREQ_MAX_PEAK_MULTIPLE = 15.0
 DEFAULT_N_POINTS_TP_GRID = 200
 LEGACY_FREQ_MAX = 2.0
 LEGACY_N_POINTS = 100
+# Response grid for RAO-weighted callers (#4094, PRO-93): 8 rad/s with 400
+# points keeps the legacy 0.02 rad/s spacing. Doubling both to 16 rad/s and
+# 800 points changes RAO spectral-fatigue damage by at most 0.34 % and catalog
+# significant heave by at most 0.18 % for Tp = 3 to 20 s
+# (scripts/studies/response_grid_convergence.py). The legacy grid is not
+# converged below Tp of about 10 s: the band is renormalised to Hs, so energy
+# above 2 rad/s is moved into the band; legacy damage is 39 % above the
+# converged value at Tp = 4 s, and catalog heave is held at Hs/2.
+RESPONSE_FREQ_MAX = 8.0
+RESPONSE_N_POINTS = 400
 
 # HY-02: minimum share of the spectrum's full-band m0 that the sampled band
 # must hold before it is rescaled to the target Hs, and the reference band

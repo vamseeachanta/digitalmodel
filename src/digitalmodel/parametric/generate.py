@@ -239,7 +239,12 @@ def _spectral_fatigue_annual_damage(
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
     )
 
-    # Response-grid follow-up #4094 (from #2613): preserve the legacy fatigue basis.
+    # No grid converges for a constant gain (#4094, PRO-93): the stress PSD keeps
+    # the omega^-5 wave tail, m4 grows with ln(cutoff) and Dirlik damage rises
+    # by 1-2.5 % per doubling of cutoff and points for Tp 4-20 s. A constant gain
+    # at high frequency is not physical (a real stress RAO rolls off), so the
+    # legacy 2.0 rad/s band is kept as a stated truncation of this quasi-static
+    # screening model, not as a converged grid.
     omega, s_omega = WaveSpectra().jonswap(
         hs=float(point["Hs"]), tp=float(point["Tp"]), gamma=gamma,
         freq_max=LEGACY_FREQ_MAX, n_points=LEGACY_N_POINTS,
