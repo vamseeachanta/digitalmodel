@@ -136,7 +136,7 @@ def _write_floating_campaign(path: Path) -> Path:
                 "waves": {
                     "type": "jonswap",
                     "height": 1.5,
-                    "period": 6,
+                    "tz": 6,
                     "direction": 180,
                 },
                 "current": {
@@ -395,7 +395,7 @@ class TestFloatingCampaignCurrentProfileScaled:
                     "waves": {
                         "type": "jonswap",
                         "height": 1.5,
-                        "period": 6,
+                        "tz": 6,
                         "direction": 180,
                     },
                     "current": {

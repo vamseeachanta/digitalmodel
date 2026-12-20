@@ -177,3 +177,19 @@ this provenance file in the same commit, then rerun:
 ```bash
 .venv/bin/python -m pytest tests/cathodic_protection/ tests/citations/ -q
 ```
+
+---
+
+# Fixture Provenance - `abs-position-mooring.md` (#4253)
+
+Minimal frontmatter fixture for the ABS Guide for Position Mooring Systems
+(April 2022) citation used by `citations/registry.py` and
+`orcaflex/mooring_design.py`. Moved here from `wikis/engineering/` in #4253:
+the canonical page lives in the engineering-standards wiki (issue #4253
+comment of 2026-12-18), at
+`wikis/engineering-standards/wiki/standards/abs-position-mooring.md`, with
+`code_id: ABS-POSITION-MOORING`, `publisher: ABS`, `revision: 2022-04`.
+The canonical SHA is not recorded; record it at the next review.
+
+- **Used by:** `tests/citations/test_registry.py`,
+  `tests/orcaflex/test_mooring_design_citations.py`

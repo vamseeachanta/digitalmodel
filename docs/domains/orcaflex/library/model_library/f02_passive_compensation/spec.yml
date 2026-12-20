@@ -18,7 +18,7 @@ environment:
   waves:
     type: JONSWAP
     height: 3.5
-    period: 8.0
+    tz: 8.0  # Tz (s), the WaveTz of the raw export below (#4954)
     direction: 180.0
     phase: 0
     gamma: 3.3

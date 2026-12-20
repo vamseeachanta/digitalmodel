@@ -107,14 +107,14 @@ slope → SeabedSlope; stiffness → nested stiffness keys; friction_coefficient
 
 #### WaveTrain
 
-name → Name for fresh trains; type → WaveType; direction → WaveDirection; height → WaveHeight/WaveHs; period → WavePeriod/WaveTz/WaveTp; gamma → conditional WaveGamma; phase must be zero. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L248-L362]`
+name → Name for fresh trains; type → WaveType; direction → WaveDirection; height → WaveHeight/WaveHs; period → WavePeriod (regular waves); tp → WaveTp and tz → WaveTz (spectral waves, which refuse a bare period; #4954, main 2026-12-20); gamma → conditional WaveGamma; phase must be zero. `[src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py:L248-L362]`
 
 | Field     | Type / unit or declared meaning                          | Allowed field bounds | Default  | Declaration                                                                            |
 | --------- | -------------------------------------------------------- | -------------------- | -------- | -------------------------------------------------------------------------------------- |
 | name      | str; unit not stated in declaration                      | type only            | 'Wave 1' | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L88-L88]`  |
 | type      | str; Wave theory type                                    | type only            | 'airy'   | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L89-L89]`  |
 | height    | float; Wave height Hs (m)                                | ge=0                 | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L90-L90]`  |
-| period    | float; Wave period Tp (s)                                | gt=0                 | 8        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L91-L91]`  |
+| period    | float; regular-wave period (s); refused for spectral waves, which take tp or tz (#4954) | gt=0 | 8 (regular) | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L91-L91]`  |
 | direction | float; Wave direction (deg from North)                   | type only            | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L92-L94]`  |
 | phase     | float; Wave phase (deg); must be 0 — see class docstring | ge=0, lt=360         | 0        | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L95-L98]`  |
 | gamma     | float; JONSWAP gamma (typically 1-7)                     | gt=1, le=7           | 3.3      | `[src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py:L99-L101]` |

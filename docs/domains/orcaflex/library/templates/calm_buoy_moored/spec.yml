@@ -40,7 +40,7 @@ environment:
   waves:
     type: JONSWAP                             # JONSWAP spectrum
     height: 2                                   # Significant wave height Hs (m)
-    period: 6                                   # Zero-crossing period Tz (s)
+    tz: 6                                       # Zero-crossing period Tz (s)
     gamma: 3.3                                # Peak enhancement factor
     direction: 180                            # Wave direction (deg)
     components: 100                           # Number of spectral components

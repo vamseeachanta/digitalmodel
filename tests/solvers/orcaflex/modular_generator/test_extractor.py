@@ -142,7 +142,8 @@ class TestExtractEnvironment:
         train = env["waves"]["trains"][0]
         assert train["type"] == "JONSWAP"
         assert train["height"] == 3.5
-        assert train["period"] == 8.0
+        assert train["tz"] == 8.0
+        assert "period" not in train
         assert train["direction"] == 180
 
     def test_extracts_all_wave_trains(self, tmp_path):

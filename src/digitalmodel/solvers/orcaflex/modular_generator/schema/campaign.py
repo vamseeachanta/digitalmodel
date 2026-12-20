@@ -292,7 +292,10 @@ class CampaignSpec(BaseModel):
                 "waves": {
                     "type": "jonswap",
                     "height": 1.5,
-                    "period": 6,
+                    # The meaning of this legacy 6 s period is not documented;
+                    # it is kept as Tz, the field the generator wrote before
+                    # #4954, so the converted model is unchanged.
+                    "tz": 6,
                     "direction": 180,
                 },
                 "current": {"speed": 0.5, "direction": 270},

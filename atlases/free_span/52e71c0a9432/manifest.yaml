@@ -1,0 +1,53 @@
+atlas_id: 52e71c0a9432
+basename: free_span
+physics: utilization_threshold
+response: span_utilisation
+axes:
+- name: span_length_m
+  scale: linear
+  grid:
+  - 10.0
+  - 20.0
+  - 30.0
+  - 40.0
+  - 50.0
+  - 60.0
+  - 70.0
+- name: od_m
+  scale: linear
+  grid:
+  - 0.2
+  - 0.3
+  - 0.4
+  - 0.5
+  - 0.6
+- name: wt_m
+  scale: linear
+  grid:
+  - 0.012
+  - 0.018
+  - 0.024
+  - 0.03
+- name: current_velocity_ms
+  scale: linear
+  grid:
+  - 0.2
+  - 0.5
+  - 0.8
+  - 1.1
+  - 1.4
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.040718525606183234
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: free_span
+  code_version: ee2370eb6
+  standards:
+  - id: DNV-RP-F105
+    edition: 2006-02
+  response_kwargs: {}
+  workflow_id: free-span-f105
+  content_fingerprint: 52e71c0a9432a1c8fe08947c94a4fbdab56a810e04704f80352c98cc12e01fff
+  input_template_sha256: 8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b
