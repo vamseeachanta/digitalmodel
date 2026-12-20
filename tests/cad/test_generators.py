@@ -194,3 +194,34 @@ def test_pipe_run_length_and_solid(points, radii, length):
 def test_pipe_run_refuses_impossible_paths(kw):
     with pytest.raises(ValueError):
         expected_volume("pipe_run", od=2, **kw)
+
+
+@pytest.mark.parametrize("radii,match", [
+    (-20, "bend radius 1 must be finite and at least 0"),
+    ([5, -1], "bend radius 2 must be finite and at least 0"),
+    (float("nan"), "bend radius 1 must be finite"),
+    (float("inf"), "bend radius 1 must be finite"),
+])
+def test_pipe_run_refuses_a_negative_or_non_finite_bend_radius(radii, match):
+    """Review of #5214: a radius of -20 at (100, 0, 0) gave a line ending at (120, 0, 0) and the
+    next starting at (100, -20, 0), with a centreline length of 240 that no solid had."""
+    points = [(0, 0, 0), (100, 0, 0), (100, 100, 0), (200, 100, 0)]
+    if not isinstance(radii, list):
+        points = points[:3]
+    with pytest.raises(ValueError, match=match):
+        expected_volume("pipe_run", od=2, points=points, bend_radii=radii)
+
+
+@pytest.mark.parametrize("points,radii,match", [
+    # First leg 10 long, the 90 deg bend of radius 20 needs 20 of it.
+    ([(0, 0, 0), (10, 0, 0), (10, 10, 0)], 20, "leg 1 do not fit"),
+    # Middle leg 30 long, the two 90 deg bends of radius 20 need 20 + 20.
+    ([(0, 0, 0), (100, 0, 0), (100, 30, 0), (200, 30, 0)], 20, "leg 2 do not fit"),
+    # Last leg 10 long after a bend that needs 20.
+    ([(0, 0, 0), (100, 0, 0), (100, 10, 0)], 20, "the last bend does not fit"),
+])
+def test_pipe_run_refuses_a_bend_that_does_not_fit_its_leg(points, radii, match):
+    with pytest.raises(ValueError, match=match):
+        expected_volume("pipe_run", od=2, points=points, bend_radii=radii)
+    # The same path with bends that fit (radius 5: 5 per 90 deg corner) is accepted.
+    assert expected_volume("pipe_run", od=2, points=points, bend_radii=5) > 0

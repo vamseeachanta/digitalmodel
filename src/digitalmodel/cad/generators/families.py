@@ -468,6 +468,12 @@ def _pipe_path(points, bend_radii):
     radii = [float(bend_radii)] * n if isinstance(bend_radii, (int, float)) else [float(r) for r in bend_radii]
     if len(radii) != n:
         raise ValueError(f"{n} corners but {len(radii)} bend radii")
+    for k, r in enumerate(radii):
+        # A negative radius moved the tangent points past the corner and left the pieces
+        # disconnected, so the expected volume and the solid disagreed (review of #5214).
+        if not (math.isfinite(r) and r >= 0.0):
+            raise ValueError(f"bend radius {k + 1} must be finite and at least 0 (0 makes a "
+                             f"mitre), got {r!r}")
 
     def along(p, d, s):
         return tuple(a + b * s for a, b in zip(p, d))
@@ -489,7 +495,8 @@ def _pipe_path(points, bend_radii):
         t = r * math.tan(angle / 2)
         straight = lens[k] - used - t
         if straight < -1e-6 * size:
-            raise ValueError(f"the bends at both ends of leg {k + 1} do not fit in its length")
+            raise ValueError(f"the bends at both ends of leg {k + 1} do not fit in its length "
+                             f"({lens[k]:g}: {used:g} + {t:g} needed)")
         corner = pts[k + 1]
         start, end = along(corner, dirs[k], -t), along(corner, dirs[k + 1], t)
         if straight > 1e-7 * size:
@@ -499,7 +506,7 @@ def _pipe_path(points, bend_radii):
         at, used = end, t
     straight = lens[-1] - used
     if straight < -1e-6 * size:
-        raise ValueError("the last bend does not fit in its leg")
+        raise ValueError(f"the last bend does not fit in its leg ({lens[-1]:g}: {used:g} needed)")
     if straight > 1e-7 * size:
         out.append(("line", at, pts[-1]))
     return out, dirs[0]
