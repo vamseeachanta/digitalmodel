@@ -164,23 +164,48 @@ def _stiffness(lines: list[Line], offset: np.ndarray, depth: float, step: float 
 
 
 def _equilibrium(lines: list[Line], load: np.ndarray, depth: float) -> np.ndarray:
+    """Damped Newton from zero offset, then a polish with ``scipy.optimize.root``.
+
+    Each Newton step is limited to a tenth of the shortest anchor radius and
+    halved until every line can be solved and the residual falls, so a linear
+    first guess far outside the lines' reach is never evaluated (#5474 review).
+    """
     scale = max(float(np.hypot(*load)), max(line.pretension for line in lines))
+    reach = min(float(np.hypot(*(line.anchor - line.fairlead[:2]))) for line in lines)
 
     def residual(q: np.ndarray) -> np.ndarray:
         return (_line_force(lines, q, depth) + load) / scale
 
-    guess = np.zeros(2)
-    k0 = _stiffness(lines, guess, depth)
-    try:
-        guess = np.linalg.solve(k0, load + _line_force(lines, guess, depth))
-    except np.linalg.LinAlgError:
-        pass
-    sol = root(residual, guess, method="hybr", options={"xtol": 1e-12})
-    if not sol.success or np.max(np.abs(residual(sol.x))) > 1e-8:
-        sol = root(residual, np.zeros(2), method="lm", options={"xtol": 1e-14, "ftol": 1e-14})
-    if np.max(np.abs(residual(sol.x))) > 1e-8:
-        raise ValueError(f"no static equilibrium found: {sol.message}")
-    return sol.x
+    q = np.zeros(2)
+    r = residual(q)
+    for _ in range(200):
+        if np.max(np.abs(r)) < 1e-10:
+            break
+        try:
+            step = np.linalg.solve(_stiffness(lines, q, depth), r * scale)
+        except np.linalg.LinAlgError:
+            step = r * scale / max(line.pretension for line in lines) * reach * 0.01
+        length = float(np.hypot(*step))
+        if length > 0.1 * reach:
+            step *= 0.1 * reach / length
+        for _ in range(40):
+            try:
+                trial = residual(q + step)
+            except ValueError:
+                step *= 0.5
+                continue
+            if np.max(np.abs(trial)) < np.max(np.abs(r)):
+                break
+            step *= 0.5
+        else:
+            raise ValueError("no static equilibrium found: the line-loss case has no restoring force")
+        q, r = q + step, trial
+    sol = root(residual, q, method="hybr", options={"xtol": 1e-12})
+    if sol.success and np.max(np.abs(residual(sol.x))) <= np.max(np.abs(r)):
+        q, r = sol.x, residual(sol.x)
+    if np.max(np.abs(r)) > 1e-8:
+        raise ValueError("no static equilibrium found")
+    return q
 
 
 def _clearance(line: Line, res: ms.MultiSegmentResult, offset: np.ndarray, depth: float, point) -> dict:

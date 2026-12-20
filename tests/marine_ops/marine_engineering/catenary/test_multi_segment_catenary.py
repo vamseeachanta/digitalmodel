@@ -71,3 +71,12 @@ def test_inputs_are_refused_by_name():
         solve_line([LineSegment("chain", 1000.0, W, EA, MBL)], 500.0, 100.0)
     with pytest.raises(ValueError, match="pretension"):
         span_for_fairlead_tension([LineSegment("chain", 1000.0, W, EA, MBL)], 100.0, 1000.0)
+
+
+def test_rise_longer_than_the_unstretched_line_is_reached_by_stretch():
+    # Codex review on #5474: 100 m at 100 N/m, EA 1e8 N, rise 101 m.
+    segment = [LineSegment("rope", 100.0, 100.0, 1e8, 1e8)]
+    span = span_for_fairlead_tension(segment, 101.0, 1.01e6)
+    result = solve_line(segment, span, 101.0)
+    assert result.fairlead_tension == pytest.approx(1.01e6, rel=1e-9)
+    assert 0.0 < span < 20.0

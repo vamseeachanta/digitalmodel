@@ -272,7 +272,16 @@ def span_for_fairlead_tension(
     # Span of the slack line (negligible H): just beyond it the tension is the
     # hanging weight of the suspended part.
     h0 = 1e-9 * total_w
-    lo_v = brentq(lambda v: forward(segments, h0, v)[1] - vertical_span, 0.0, total_w * 4.0)
+
+    def rise_error(v: float) -> float:
+        return forward(segments, h0, v)[1] - vertical_span
+
+    hi_v = total_w
+    while rise_error(hi_v) < 0.0:  # a rise beyond the line length needs stretch
+        hi_v *= 2.0
+        if hi_v > 1e6 * total_w:
+            raise ValueError("no vertical force reaches the fairlead height")
+    lo_v = brentq(rise_error, 0.0, hi_v)
     lo = forward(segments, h0, lo_v)[0] * (1.0 + 1e-7) + 1e-6
     if error(lo) > 0.0:
         raise ValueError(

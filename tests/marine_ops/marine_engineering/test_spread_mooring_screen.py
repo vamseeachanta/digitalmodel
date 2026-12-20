@@ -106,3 +106,17 @@ def test_clearance_is_signed_and_negative_means_contact():
     assert clearance["below"]["signed_clearance_m"] < 0
     assert clearance["above"]["out_of_plane_offset_m"] == pytest.approx(0.0, abs=1e-9)
     assert clearance["behind"]["status"] == "not_evaluated"
+
+
+def test_low_pretension_large_load_reaches_equilibrium():
+    # Codex review on #5474: the linear first guess was about 2,329 m; the
+    # equilibrium is about 145 m. The damped solve must reach it.
+    inputs = _symmetric(load=4.0e6, ea=7.0e8)
+    for line in inputs["lines"]:
+        line["pretension"] = 3.0e5
+    out = screen(inputs)
+    intact = out["intact"]
+    assert 100.0 < intact["offset_x_m"] < 200.0
+    assert abs(intact["offset_y_m"]) < 1e-6
+    lee = next(row for row in intact["lines"] if row["line"] == "L3")
+    assert lee["horizontal_tension_N"] > 0.5 * 4.0e6  # the lee line carries most of the load
