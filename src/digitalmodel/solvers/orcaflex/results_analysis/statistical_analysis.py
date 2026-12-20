@@ -475,14 +475,18 @@ class StatisticalAnalysisService:
             if len(clean_data) == 0:
                 raise ValueError("No valid data points found")
             
+            # Skewness and kurtosis divide by the variance, and every normality
+            # test needs a spread: all are undefined for constant data (#1919).
+            constant = bool(np.all(clean_data == clean_data[0]))
+
             # Basic statistics
             basic_stats = {
                 'mean': np.mean(clean_data),
                 'median': np.median(clean_data),
                 'std_dev': np.std(clean_data, ddof=1),
                 'variance': np.var(clean_data, ddof=1),
-                'skewness': stats.skew(clean_data),
-                'kurtosis': stats.kurtosis(clean_data),
+                'skewness': float('nan') if constant else stats.skew(clean_data),
+                'kurtosis': float('nan') if constant else stats.kurtosis(clean_data),
                 'min': np.min(clean_data),
                 'max': np.max(clean_data),
                 'q25': np.percentile(clean_data, 25),
@@ -492,8 +496,20 @@ class StatisticalAnalysisService:
             
             # Distribution tests
             test_results = {}
-            
-            if 'shapiro' in distribution_tests and len(clean_data) <= 5000:
+
+            if constant:
+                names = {'shapiro': 'shapiro', 'kstest': 'kolmogorov_smirnov',
+                         'jarque_bera': 'jarque_bera'}
+                for test in distribution_tests:
+                    if test in names and not (
+                            test == 'shapiro' and len(clean_data) > 5000):
+                        test_results[names[test]] = {
+                            'statistic': float('nan'),
+                            'p_value': float('nan'),
+                            'is_normal': False,
+                            'reason': 'constant_data',
+                        }
+            elif 'shapiro' in distribution_tests and len(clean_data) <= 5000:
                 stat, p_val = stats.shapiro(clean_data)
                 test_results['shapiro'] = {
                     'statistic': stat,
@@ -501,7 +517,7 @@ class StatisticalAnalysisService:
                     'is_normal': p_val > 0.05
                 }
             
-            if 'kstest' in distribution_tests:
+            if 'kstest' in distribution_tests and not constant:
                 stat, p_val = stats.kstest(clean_data, 'norm', 
                                          args=(basic_stats['mean'], basic_stats['std_dev']))
                 test_results['kolmogorov_smirnov'] = {
@@ -510,7 +526,7 @@ class StatisticalAnalysisService:
                     'is_normal': p_val > 0.05
                 }
             
-            if 'jarque_bera' in distribution_tests:
+            if 'jarque_bera' in distribution_tests and not constant:
                 stat, p_val = stats.jarque_bera(clean_data)
                 test_results['jarque_bera'] = {
                     'statistic': stat,

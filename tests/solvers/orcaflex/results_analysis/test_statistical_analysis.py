@@ -532,6 +532,31 @@ class TestDistributionAnalysis:
         result = service.analyze_distribution(normal_data)
         assert result["recommended_analysis"] == "parametric"
 
+    def test_constant_data_statistics_are_undefined(self, service):
+        """#1919: skewness, kurtosis and normality tests divide by the spread.
+
+        For ten samples of 5.0 the mean, median and quartiles are 5.0 and the
+        standard deviation 0.0; the rest is undefined and reported as NaN with
+        is_normal False, without a SciPy precision-loss warning.
+        """
+        import math
+        import warnings
+
+        data = np.full(10, 5.0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = service.analyze_distribution(data)
+        bs = result["basic_statistics"]
+        assert (bs["mean"], bs["median"], bs["std_dev"]) == (5.0, 5.0, 0.0)
+        assert math.isnan(bs["skewness"]) and math.isnan(bs["kurtosis"])
+        tests = result["normality_tests"]
+        assert set(tests) == {"shapiro", "kolmogorov_smirnov", "jarque_bera"}
+        for entry in tests.values():
+            assert math.isnan(entry["statistic"]) and math.isnan(entry["p_value"])
+            assert entry["is_normal"] is False
+            assert entry["reason"] == "constant_data"
+        assert result["recommended_analysis"] == "non_parametric"
+
     def test_custom_test_list(self, service, normal_data):
         result = service.analyze_distribution(normal_data, distribution_tests=["shapiro"])
         assert "shapiro" in result["normality_tests"]
