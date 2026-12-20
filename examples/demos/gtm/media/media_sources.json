@@ -1,0 +1,39 @@
+{
+  "demo_01_freespan_workflow.gif": {
+    "results": {
+      "demo_01_freespan_results.json": "3dc0eb014fcfd1daf3e6134993ed25b3c682cc9bf95ca24426a91239af217fff"
+    },
+    "sha256": "52aac5df7aa741ada761db5b8212bd515656ff2b3831ce1aee3a64fdba4c61d9"
+  },
+  "demo_02_wall_thickness_workflow.gif": {
+    "results": {
+      "demo_02_wall_thickness_results.json": "20cd1c09fa968495ffc4ae343951b8efe1899123862456878335df9d0aae89a5"
+    },
+    "sha256": "6a6555de9e621864e71e19ca4a597ef045e52e65b5803778bfa171b3eb3ac318"
+  },
+  "demo_03_mudmat_installation_workflow.gif": {
+    "results": {
+      "demo_03_mudmat_installation_results.json": "711befb24913b2cb550c1087948dae82a2afb289a2398fdf9acf2800fe1aac16"
+    },
+    "sha256": "5ed6d7015c41bce8182b657edf278a15050f65e8fbdbdcc67c7593e3bb2e2f3d"
+  },
+  "demo_04_shallow_pipelay_workflow.gif": {
+    "results": {
+      "demo_04_shallow_pipelay_results.json": "6f1bc7fc6e81d59e73ef6c1d1186eb111461c0fec80820492e8be9ef6a009184"
+    },
+    "sha256": "a43274bcc0522bd3aef88a4d4849938dba39dd4c788dae8b16299c9cca07b6f1"
+  },
+  "demo_05_jumper_installation_workflow.gif": {
+    "results": {
+      "demo_05_jumper_installation_results.json": "7288ab06018609e459ca71ec47a62395b320445863a3fbae37cf07e32672ec73"
+    },
+    "sha256": "9a862bbcbd27005db967f363933415fbc9d261e17f0f833f6962a3385a835101"
+  },
+  "demo_comparison_matrix.gif": {
+    "results": {
+      "structure_comparison_matrix.json": "241ea1a1643ede98fa29709f486f274a44973f4aef9c63bae0ee7ad9cdc2139d",
+      "vessel_comparison_matrix.json": "1cf223732f72137abdbe85b1f456ff709fd3b38208e9e2f45f2643c0fd6a5bc9"
+    },
+    "sha256": "48f310639a5c88615c79db0fdb549d9d5c0a31fefac227b58a1d6bedce30644b"
+  }
+}
