@@ -297,6 +297,11 @@ class UnifiedRAOData:
 
 def create_dof_data(amplitude: np.ndarray, phase: np.ndarray) -> DOFData:
     """Helper function to create DOFData with validation."""
+    amp = np.asarray(amplitude, dtype=float)
+    if not (np.isfinite(amp).all() and (amp >= 0).all()):
+        raise ValueError("amplitude must be finite and >= 0")
+    if not np.isfinite(np.asarray(phase, dtype=float)).all():
+        raise ValueError("phase must be finite")
     return DOFData(amplitude=amplitude, phase=phase)
 
 

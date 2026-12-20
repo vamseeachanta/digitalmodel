@@ -21,6 +21,7 @@ References:
 from __future__ import annotations
 
 import json
+import math
 import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -151,6 +152,13 @@ def parse_jumper_config(spec: Dict) -> JumperConfig:
             "field to JumperConfig."
         )
     overrides = {k: v for k, v in jumper_data.items() if k != "config_name"}
+    for key, value in overrides.items():
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"jumper.{key} must be finite, got {value}")
+    for key in ("pipe_od_inch", "pipe_bend_radius_inch"):
+        value = overrides.get(key)
+        if value is not None and not (math.isfinite(value) and value > 0):
+            raise ValueError(f"jumper.{key} must be finite and > 0, got {value}")
 
     from dataclasses import replace
     return replace(base, **overrides)
