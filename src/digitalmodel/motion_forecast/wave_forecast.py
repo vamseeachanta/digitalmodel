@@ -107,9 +107,10 @@ def directional_spread(
     for v in __import__('numpy').asarray(headings, dtype=float).ravel():
         if not (math.isfinite(v) and True):
             raise ValueError(f"headings must be finite, got an element {v}")
+    # s = 0 is the uniform-spreading limit of cos-2s, so zero is accepted.
     v = float(s)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"s must be finite and > 0, got {s!r}")
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"s must be finite and >= 0, got {s!r}")
     d = ((np.asarray(headings, float) - mean_heading + 180.0) % 360.0) - 180.0  # [-180,180)
     w = np.cos(np.deg2rad(d) / 2.0) ** (2.0 * s)
     w = np.where(np.abs(d) < 180.0, w, 0.0)
@@ -137,9 +138,10 @@ def synthesize_directional_forecast(
     ``aperture`` is given, else ``coherence_horizon``.
     """
     # #5364: refuse NaN and values with no physical meaning.
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
     v = float(hs)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"hs must be finite and > 0, got {hs!r}")
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
     v = float(tp)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"tp must be finite and > 0, got {tp!r}")
@@ -152,6 +154,9 @@ def synthesize_directional_forecast(
     v = float(dir_halfwidth)
     if not (math.isfinite(v) and v >= 0):
         raise ValueError(f"dir_halfwidth must be finite and >= 0, got {dir_halfwidth!r}")
+    v = float(spread_s)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"spread_s must be finite and >= 0, got {spread_s!r}")
     wp = 2.0 * np.pi / tp
     edges = np.linspace(0.4 * wp, 3.2 * wp, n_freq + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])

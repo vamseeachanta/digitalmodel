@@ -36,9 +36,10 @@ def jonswap_spectrum(
     for v in __import__('numpy').asarray(omega, dtype=float).ravel():
         if not (math.isfinite(v) and v >= 0):
             raise ValueError(f"omega must be finite and >= 0, got an element {v}")
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
     v = float(hs)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"hs must be finite and > 0, got {hs!r}")
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
     v = float(tp)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"tp must be finite and > 0, got {tp!r}")
@@ -115,9 +116,10 @@ def synthesize_forecast(
         Seeds the component phases (deterministic sea).
     """
     # #5364: refuse NaN and values with no physical meaning.
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
     v = float(hs)
-    if not (math.isfinite(v) and v > 0):
-        raise ValueError(f"hs must be finite and > 0, got {hs!r}")
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
     v = float(tp)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"tp must be finite and > 0, got {tp!r}")
