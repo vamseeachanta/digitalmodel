@@ -84,7 +84,7 @@ def simulate_operation(hs, op: Operation, start_hour: int = 0, wind=None) -> dic
     """
     hs = np.asarray(hs, dtype=float)
     n = hs.size
-    ok = np.isfinite(hs) & within_limit_each(hs, op.hs_limit_m)
+    ok = np.isfinite(hs) & (hs >= 0) & within_limit_each(hs, op.hs_limit_m)
     if op.wind_limit_ms is not None and wind is not None:
         w = np.asarray(wind, dtype=float)
         ok &= np.isfinite(w) & within_limit_each(w, op.wind_limit_ms)
