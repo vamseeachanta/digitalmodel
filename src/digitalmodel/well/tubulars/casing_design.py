@@ -47,6 +47,7 @@ from digitalmodel.well.tubulars.design_envelope import (
     compute_vme_stress,
 )
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 SOURCE_REFERENCE = (
     "Hansen (Devon Energy), EPA Hydraulic Fracturing Technical Workshop, "
@@ -110,6 +111,9 @@ def fluid_column_profile(density_ppg: float, td_ft: float,
                          surface_pressure_psi: float = 0.0,
                          label: str = "") -> PressureProfile:
     """A single fluid gradient from surface, optionally pressurized on top."""
+    _v.non_negative("density_ppg", density_ppg)
+    _v.positive("td_ft", td_ft)
+    _v.non_negative("surface_pressure_psi", surface_pressure_psi)
     grad = PPG_TO_PSI_PER_FT * density_ppg
     return PressureProfile(
         (0.0, td_ft),
@@ -123,6 +127,9 @@ def shut_in_tubing_pressure(reservoir_pressure_psi: float,
                             gas_gradient_psi_ft: float =
                             DEFAULT_GAS_GRADIENT_PSI_FT) -> float:
     """Shut-in tubing pressure: reservoir pressure minus the gas column."""
+    _v.non_negative("reservoir_pressure_psi", reservoir_pressure_psi)
+    _v.non_negative("reservoir_depth_ft", reservoir_depth_ft)
+    _v.non_negative("gas_gradient_psi_ft", gas_gradient_psi_ft)
     return reservoir_pressure_psi - gas_gradient_psi_ft * reservoir_depth_ft
 
 
@@ -179,6 +186,10 @@ def burst_external_profile(
     """
     if not 0.0 <= toc_ft <= outer_shoe_ft <= td_ft:
         raise ValueError("require 0 <= TOC <= outer shoe <= TD")
+    _v.non_negative("mud_ppg", mud_ppg)
+    _v.non_negative("mix_water_ppg", mix_water_ppg)
+    if pore_ppg is not None:
+        _v.non_negative("pore_ppg", pore_ppg)
     mud_grad = PPG_TO_PSI_PER_FT * mud_ppg
     mix_grad = PPG_TO_PSI_PER_FT * mix_water_ppg
     pore_grad = PPG_TO_PSI_PER_FT * (pore_ppg if pore_ppg is not None
@@ -290,6 +301,8 @@ def reduced_yield_under_tension(min_yield_psi: float,
     stress ``sa``.  Compressive axial stress (``sa < 0``) is conservatively
     treated as zero derating here; axial stress at or beyond yield returns 0.
     """
+    _v.positive("min_yield_psi", min_yield_psi)
+    _v.finite("axial_stress_psi", axial_stress_psi)
     ratio = axial_stress_psi / min_yield_psi
     if ratio <= 0.0:
         return min_yield_psi
@@ -309,6 +322,8 @@ def collapse_pressure_under_tension(od_in: float, wt_in: float,
     combined-loading treatment.  Zero or compressive axial stress reproduces
     the uniaxial rating exactly.
     """
+    _v.positive("od_in", od_in)
+    _v.positive("wt_in", wt_in)
     ypa = reduced_yield_under_tension(min_yield_psi, axial_stress_psi)
     if ypa <= 0.0:
         return 0.0, "yield-exhausted"
@@ -385,6 +400,7 @@ def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
 # ---------------------------------------------------------------------------
 def buoyancy_factor(mud_ppg: float) -> float:
     """Buoyancy factor for steel in mud, ``1 - rho_mud / rho_steel``."""
+    _v.non_negative("mud_ppg", mud_ppg)
     return 1.0 - mud_ppg / STEEL_DENSITY_PPG
 
 
@@ -397,6 +413,9 @@ def axial_load_profile(weight_ppf: float, td_ft: float, mud_ppg: float,
     weight of the string hanging below, plus any surface-applied overpull or
     frac-induced adders passed via ``extra_tension_lbf``.
     """
+    _v.non_negative("weight_ppf", weight_ppf)
+    _v.positive("td_ft", td_ft)
+    _v.finite("extra_tension_lbf", extra_tension_lbf)
     z = np.linspace(0.0, td_ft, n)
     tension = weight_ppf * (td_ft - z) * buoyancy_factor(mud_ppg)
     return z, tension + extra_tension_lbf
@@ -531,6 +550,8 @@ SOUR_TOTAL_PRESSURE_OIL_PSIA = 265.0
 def h2s_partial_pressure_psia(h2s_ppm: float,
                               total_pressure_psia: float) -> float:
     """H2S partial pressure: ``ppm * total pressure / 1,000,000`` (psia)."""
+    _v.non_negative("h2s_ppm", h2s_ppm)
+    _v.non_negative("total_pressure_psia", total_pressure_psia)
     return h2s_ppm * total_pressure_psia / 1.0e6
 
 

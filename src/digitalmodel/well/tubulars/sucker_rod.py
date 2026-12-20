@@ -26,6 +26,7 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 CODE_REFERENCE = "API 11B / modified Goodman"
 
@@ -68,6 +69,7 @@ ROD_SIZES_IN: tuple[float, ...] = (0.5, 0.625, 0.75, 0.875, 1.0, 1.125, 1.25)
 
 def rod_area(nominal_in: float) -> float:
     """Cross-sectional metal area of a rod of given nominal diameter (in^2)."""
+    _v.positive("nominal_in", nominal_in)
     return math.pi / 4.0 * nominal_in ** 2
 
 
@@ -81,6 +83,9 @@ def modified_goodman_allowable(
 
     ``SA = (T/4 + 0.5625 * Smin) * SF``.
     """
+    _v.positive("min_tensile_psi", min_tensile_psi)
+    _v.finite("min_stress_psi", min_stress_psi)
+    _v.positive("service_factor", service_factor)
     return (min_tensile_psi / 4.0 + 0.5625 * min_stress_psi) * service_factor
 
 

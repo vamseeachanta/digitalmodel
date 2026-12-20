@@ -13,6 +13,7 @@ from typing import Sequence
 
 from ._validation import element_count
 from .jumper_catenary_config import CatenaryConfig
+from digitalmodel.common import validate as _v
 
 Point = tuple[float, float, float]
 
@@ -69,6 +70,7 @@ def mesh_catenary(config: CatenaryConfig, n_elements: int) -> JumperMesh:
     The grounded straight portion is excluded. Chords are shorter than their
     reference arcs; chord_lengths_m shall not be used as unstretched arc lengths.
     """
+    _v.non_negative("config.grounded_length_m", config.grounded_length_m)
     element_count(n_elements)
     if config.suspended_length_m <= 0 or config.parameter_m <= 0:
         raise ValueError("a nonzero suspended catenary is required")

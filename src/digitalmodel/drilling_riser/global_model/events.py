@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from typing import Any
+from digitalmodel.common import validate as _v
 
 TIME_HISTORY_KEY = ("PrimaryTimeHistoryDataTime, PrimaryTimeHistoryDataX, PrimaryTimeHistoryDataY, "
                     "PrimaryTimeHistoryDataZ, PrimaryTimeHistoryDataR1, PrimaryTimeHistoryDataR2, "
@@ -66,8 +67,21 @@ class DriftEnvironment:
     tp_s: float = 0.0
 
 
+def _check_vessel(v: DriftVessel) -> None:
+    """Refuse NaN and non-physical drift-vessel particulars (#5364)."""
+    for name in ("displacement_t", "length_m", "beam_m", "draft_m"):
+        _v.positive(f"v.{name}", getattr(v, name))
+    for name in ("added_mass_surge", "added_mass_sway", "wind_cx", "wind_area_x_m2",
+                 "wind_cy", "wind_area_y_m2", "current_cx", "current_cy"):
+        _v.non_negative(f"v.{name}", getattr(v, name))
+
+
 def wave_drift_force_n(v: DriftVessel, *, hs_m: float, tp_s: float, heading_deg: float) -> tuple[float, float]:
     """Mean wave-drift force (x, y), N, in irregular waves (class-typical, ASSUMED)."""
+    _check_vessel(v)
+    _v.non_negative("hs_m", hs_m)
+    _v.non_negative("tp_s", tp_s)
+    _v.finite("heading_deg", heading_deg)
     if hs_m <= 0 or tp_s <= 0:
         return 0.0, 0.0
     lam = G * tp_s ** 2 / (2 * math.pi)
@@ -80,6 +94,15 @@ def wave_drift_force_n(v: DriftVessel, *, hs_m: float, tp_s: float, heading_deg:
 def drift_trajectory(v: DriftVessel, env: DriftEnvironment, *, duration_s: float, dt_s: float = 0.05,
                      thrust_n: float = 0.0, drive_off_ramp_s: float = 15.0, initial_speed_m_s: float = 0.0) -> dict[str, Any]:
     """Vessel position and velocity (global x, y from the start position) after the DP loss at t = 0."""
+    _check_vessel(v)
+    _v.positive("duration_s", duration_s)
+    _v.positive("dt_s", dt_s)
+    _v.non_negative("thrust_n", thrust_n)
+    _v.non_negative("drive_off_ramp_s", drive_off_ramp_s)
+    _v.finite("initial_speed_m_s", initial_speed_m_s)
+    _v.finite("env.heading_deg", env.heading_deg)
+    _v.finite("env.current_m_s", env.current_m_s)
+    _v.non_negative("env.wind_u10_m_s", env.wind_u10_m_s)
     c, s = math.cos(math.radians(env.heading_deg)), math.sin(math.radians(env.heading_deg))
     mx = v.displacement_t * 1000.0 * (1.0 + v.added_mass_surge)
     my = v.displacement_t * 1000.0 * (1.0 + v.added_mass_sway)
@@ -118,6 +141,11 @@ def anti_recoil_stages(*, t0_n: float, hold_n: float, closure_s: float = 2.5, st
     """Tensioner total tension per stage after the disconnect: the linear closure from ``t0_n`` to ``hold_n`` over
     ``closure_s`` as steps of ``step_s`` (midpoint values), then held (last stage, open-ended); ``open_fraction`` of
     the tensioners keeps ``t0_n`` (failed anti-recoil valve)."""
+    _v.non_negative("t0_n", t0_n)
+    _v.non_negative("hold_n", hold_n)
+    _v.positive("closure_s", closure_s)
+    _v.positive("step_s", step_s)
+    _v.in_range("open_fraction", open_fraction, 0.0, 1.0)
     n = max(1, int(round(closure_s / step_s)))
     out = []
     for k in range(n):
