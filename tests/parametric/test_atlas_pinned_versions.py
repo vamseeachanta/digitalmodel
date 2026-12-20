@@ -18,4 +18,4 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
-    assert atlas.atlas_id == "669b6421a02c"  # rebuilt for the #5364 input checks; grid unchanged
+    assert atlas.atlas_id == "982c2e1c718a"  # rebuilt for the plastic moment in #5456; grid unchanged
