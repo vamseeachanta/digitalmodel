@@ -310,15 +310,21 @@ def _display_path(path: Path) -> str:
         return str(resolved)
 
 
+def _shown(value: Any, suffix: str = "") -> str:
+    """A missing console value reads "not evaluated", never "None" (#5438)."""
+    return "not evaluated" if value is None else f"{value}{suffix}"
+
+
 def _print_self_check(summary: dict[str, Any], result: dict[str, Any]) -> None:
     print("SELF-CHECK installation-pamphlet")
     print(f"  vessel: {summary['vessel']}  rao_basis: {summary['rao_basis']} ({summary['rao_provenance']})")
     for r in result["lifts"]:
         print(
             f"    {r['item']:<38} m={r['mass_air_te']:>7.2f} te  "
-            f"hook={r['hook_load_te']:>7.1f} te  util={r['utilization_pct']}%  ok={r['defensible']}"
+            f"hook={r['hook_load_te']:>7.1f} te  util={_shown(r['utilization_pct'], '%')}  "
+            f"ok={_shown(r['defensible'])}"
         )
     for op, e in result["envelopes"].items():
         hs6 = e["hs_by_tp"].get("6.0")
-        print(f"    envelope {op:<20} alpha={e['alpha']}  Hs@Tp6={hs6}")
+        print(f"    envelope {op:<20} alpha={e['alpha']}  Hs@Tp6={_shown(hs6)}")
     print(f"  html: {summary['pamphlet_html']}")

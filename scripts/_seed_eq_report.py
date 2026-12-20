@@ -198,7 +198,21 @@ def _badge(status: BenchmarkPassFail) -> str:
 
 
 def _fmt_opt(val: Optional[float], fmt: str = ".3f") -> str:
-    return format(val, fmt) if val is not None else "—"
+    """A missing or NaN metric reads 'not evaluated', never a dash or 'nan' (#5438)."""
+    return format(val, fmt) if val is not None and val == val else "not evaluated"
+
+
+def _fmt_beside(val: Optional[float], fmt: str, failed: bool, limit: float) -> str:
+    """Metric beside a FAIL gains digits until it visibly exceeds its limit."""
+    text = _fmt_opt(val, fmt)
+    if not failed or text == "not evaluated":
+        return text
+    places = int(fmt.lstrip(".").rstrip("f"))
+    for extra in range(1, 4):
+        if float(text) > limit:
+            break
+        text = format(val, f".{places + extra}f")
+    return text
 
 
 def generate_html_report(summaries: List[BenchmarkSummary], mock: bool) -> None:
@@ -220,7 +234,8 @@ def generate_html_report(summaries: List[BenchmarkSummary], mock: bool) -> None:
         ("Total Models", n, "#2c3e50"),
         ("Pass", n_pass, "#27ae60"),
         ("Warn", n_warn, "#f39c12"),
-        ("Fail", n_fail, "#e74c3c" if n_fail else "#27ae60"),
+        # Green only when every model was evaluated and none failed (#5438).
+        ("Fail", n_fail, "#e74c3c" if n_fail else ("#27ae60" if n and not n_skip else "#2c3e50")),
         ("Skip", n_skip, "#95a5a6"),
     ]:
         body_parts.append(
@@ -263,9 +278,9 @@ def generate_html_report(summaries: List[BenchmarkSummary], mock: bool) -> None:
             f"<td>{_badge(s.time_domain_status)}</td>"
             f"<td>{_badge(s.frequency_domain_status)}</td>"
             f"<td>{_badge(s.seed_equivalence_status)}</td>"
-            f'<td style="text-align:right">{_fmt_opt(s.seed_cov, ".4f")}</td>'
+            f'<td style="text-align:right">{_fmt_beside(s.seed_cov, ".4f", s.seed_equivalence_status == BenchmarkPassFail.FAIL, SEED_COV_THRESHOLD)}</td>'
             f'<td style="text-align:right">'
-            f'{_fmt_opt(s.freq_max_diff_pct, ".2f")}</td>'
+            f'{_fmt_beside(s.freq_max_diff_pct, ".2f", s.frequency_domain_status == BenchmarkPassFail.FAIL, RAO_AMP_TOLERANCE_PCT)}</td>'
             f"<td>{_badge(s.overall_status)}</td>"
             "</tr>"
         )
@@ -285,6 +300,7 @@ def generate_html_report(summaries: List[BenchmarkSummary], mock: bool) -> None:
         f"<strong>Pass:</strong> {n_pass} &nbsp;|&nbsp; "
         f"<strong>Warn:</strong> {n_warn} &nbsp;|&nbsp; "
         f"<strong>Fail:</strong> {n_fail} &nbsp;|&nbsp; "
+        f"<strong>Skip (not evaluated):</strong> {n_skip} &nbsp;|&nbsp; "
         f"<strong>Tier:</strong> {tier} &nbsp;|&nbsp; "
         f"<strong>Date:</strong> {ts}"
         "</div>\n</div>\n"

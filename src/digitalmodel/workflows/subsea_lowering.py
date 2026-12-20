@@ -354,6 +354,19 @@ def assess_sweep(basis, records, weather=None):
     }
 
 
+def _value_text(check):
+    """A failing value never reads as its limit: significant figures are added
+    until the two differ (#5438). A missing value reads "Not evaluated"."""
+    value, limit = check["value"], check["limit"]
+    if value is None:
+        return "Not evaluated"
+    text, digits = f"{value:g}", 6
+    while check["status"] == "FAIL" and value != limit and digits < 17 and text == f"{limit:g}":
+        digits += 1
+        text = f"{value:.{digits}g}"
+    return text
+
+
 def build_report(basis, result, *, date):
     """Render the standard report form with comparisons and explicit gaps."""
     from digitalmodel.reporting._metadata import package_code_edition
@@ -384,7 +397,7 @@ def build_report(basis, result, *, date):
             case["case_id"],
             check["phase"],
             check["name"],
-            "Not evaluated" if check["value"] is None else f"{check['value']:g}",
+            _value_text(check),
             check["bound"],
             f"{check['limit']:g}",
             check["unit"],

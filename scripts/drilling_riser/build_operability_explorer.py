@@ -57,7 +57,8 @@ def build_results(atlas_root: Path | None = None) -> dict:
             light_row: list[str] = []
             for cur in current:  # j = current index
                 s = screen_operability(token, off, cur, atlas_root=root)
-                uc_row.append(round(float(s.governing_utilisation), 6))
+                uc = s.governing_utilisation  # None when the screen escalates without a value (#5438)
+                uc_row.append(None if uc is None else round(float(uc), 6))
                 light_row.append(s.light)
             uc_grid.append(uc_row)
             light_grid.append(light_row)

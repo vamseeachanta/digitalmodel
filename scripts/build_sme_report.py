@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
@@ -9,12 +10,11 @@ ASSETS = BASE / "benchmark_output" / "sme_review_assets"
 BENCHMARK = BASE / "benchmark_output" / "riser_library_benchmark.json"
 OUTPUT = BASE / "benchmark_output" / "orcaflex_sme_review.html"
 
-# Load data
-with open(ASSETS / "range_data.json") as f:
-    range_data = json.load(f)
-
-with open(BENCHMARK) as f:
-    benchmark = json.load(f)
+# Load data only when run as a script, so the writers below stay importable (#5438)
+_MAIN = __name__ == "__main__"
+range_data = json.loads((ASSETS / "range_data.json").read_text(encoding="utf-8")) if _MAIN else {}
+benchmark = json.loads(BENCHMARK.read_text(encoding="utf-8")) if _MAIN else []
+# A model absent from the benchmark renders as 'not evaluated', never PASS.
 
 
 def img_to_base64(path: Path) -> str:
@@ -153,17 +153,66 @@ def make_profile_js(model_name: str, chart_id: str) -> str:
     """
 
 
+NOT_EVALUATED = "not evaluated"
+
+
+def _finite(value) -> bool:
+    """True for a real, finite number; None, NaN and text are not results."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _value(value) -> str:
+    """Three-decimal cell; a missing value reads 'not evaluated', never 0 or nan."""
+    return f"{value:.3f}" if _finite(value) else NOT_EVALUATED
+
+
+def model_badge(bm, notes: bool = False) -> str:
+    """Badge from the benchmark's recorded overall verdict, not a fixed PASS."""
+    verdict = bm.get("overall_pass") if bm else None
+    if verdict is None:
+        return '<span class="badge badge-warn">NOT EVALUATED</span>'
+    if verdict is not True:
+        return '<span class="badge badge-fail">FAIL</span>'
+    if notes:
+        return '<span class="badge badge-warn">PASS (with notes)</span>'
+    return '<span class="badge badge-pass">PASS</span>'
+
+
+def summary_badge(entries) -> str:
+    """Headline over every reviewed model; one fail or gap removes ALL PASS."""
+    by_name = {b.get("model_name"): b for b in entries}
+    verdicts = [by_name.get(name, {}).get("overall_pass") for name in MODEL_INFO]
+    total = len(verdicts)
+    failed = sum(v is not None and v is not True for v in verdicts)
+    missing = sum(v is None for v in verdicts)
+    if failed:
+        return f'<span class="badge badge-fail">{failed} OF {total} FAIL</span>'
+    if missing:
+        return f'<span class="badge badge-warn">{missing} OF {total} NOT EVALUATED</span>'
+    return f'<span class="badge badge-pass">ALL {total} PASS</span>'
+
+
+def convergence_badge(entries) -> str:
+    """Statics headline from the recorded convergence flags of both builds."""
+    by_name = {b.get("model_name"): b for b in entries}
+    flags = [by_name.get(name, {}).get(side, {}).get("statics_converged")
+             for name in MODEL_INFO for side in ("monolithic", "modular")]
+    if any(f is not None and f is not True for f in flags):
+        return '<span class="badge badge-fail">NOT CONVERGED</span>'
+    if any(f is None for f in flags):
+        return '<span class="badge badge-warn">NOT EVALUATED</span>'
+    return '<span class="badge badge-pass">ALL CONVERGE</span>'
+
+
 def build_model_section(model_name: str, idx: int) -> str:
     """Build the HTML section for one riser model."""
     info = MODEL_INFO[model_name]
     mono_img = images.get(f"{model_name}_monolithic", "")
     mod_img = images.get(f"{model_name}_modular", "")
 
-    # Find benchmark entry
+    # Find benchmark entry; the badge follows its recorded verdict (#5438)
     bm = next((b for b in benchmark if b["model_name"] == model_name), None)
-    pass_badge = '<span class="badge badge-pass">PASS</span>'
-    if bm and model_name == "a01_pliant_wave_riser":
-        pass_badge = '<span class="badge badge-warn">PASS (with notes)</span>'
+    pass_badge = model_badge(bm, notes=model_name == "a01_pliant_wave_riser")
 
     # Screenshot section
     section = f"""
@@ -211,26 +260,32 @@ def build_model_section(model_name: str, idx: int) -> str:
                 return "diff-high"
 
             rows = [
-                ("End A Tension (kN)", comp["end_a_tension_mono_kN"], comp["end_a_tension_mod_kN"], comp["end_a_tension_diff_pct"]),
-                ("End B Tension (kN)", comp["end_b_tension_mono_kN"], comp["end_b_tension_mod_kN"], comp["end_b_tension_diff_pct"]),
-                ("Max Tension (kN)", comp["max_tension_mono_kN"], comp["max_tension_mod_kN"], comp["max_tension_diff_pct"]),
-                ("Max Bending (kN.m)", comp["max_bending_mono_kNm"], comp["max_bending_mod_kNm"], None),
-                ("Length (m)", comp["length_mono_m"], comp["length_mod_m"], comp["length_diff_pct"]),
+                ("End A Tension (kN)", comp.get("end_a_tension_mono_kN"), comp.get("end_a_tension_mod_kN"), comp.get("end_a_tension_diff_pct"), True),
+                ("End B Tension (kN)", comp.get("end_b_tension_mono_kN"), comp.get("end_b_tension_mod_kN"), comp.get("end_b_tension_diff_pct"), True),
+                ("Max Tension (kN)", comp.get("max_tension_mono_kN"), comp.get("max_tension_mod_kN"), comp.get("max_tension_diff_pct"), True),
+                ("Max Bending (kN.m)", comp.get("max_bending_mono_kNm"), comp.get("max_bending_mod_kNm"), None, False),
+                ("Length (m)", comp.get("length_mono_m"), comp.get("length_mod_m"), comp.get("length_diff_pct"), True),
             ]
-            for label, mono, mod, pct in rows:
-                if pct is not None:
+            for label, mono, mod, pct, recorded in rows:
+                if not recorded:
+                    # Derived difference; a missing or non-positive base is not evaluated, not 0 %.
+                    pct = abs(mod - mono) / mono * 100 if _finite(mono) and _finite(mod) and mono > 0 else None
+                if _finite(pct):
                     cls = diff_class(pct)
-                    section += f'<tr><td>{label}</td><td>{mono:.3f}</td><td>{mod:.3f}</td><td class="{cls}">{pct:.2f}%</td></tr>'
+                    shown = f"{pct:.2f}%" if recorded else f"{pct:.1f}%"
+                    section += f'<tr><td>{label}</td><td>{_value(mono)}</td><td>{_value(mod)}</td><td class="{cls}">{shown}</td></tr>'
                 else:
-                    bm_diff = abs(mod - mono) / mono * 100 if mono > 0 else 0
-                    cls = diff_class(bm_diff)
-                    section += f'<tr><td>{label}</td><td>{mono:.3f}</td><td>{mod:.3f}</td><td class="{cls}">{bm_diff:.1f}%</td></tr>'
+                    section += f'<tr><td>{label}</td><td>{_value(mono)}</td><td>{_value(mod)}</td><td>{NOT_EVALUATED}</td></tr>'
 
         # Statics time
-        mt = bm["monolithic"]["statics_time_seconds"]
-        mdt = bm["modular"]["statics_time_seconds"]
-        speedup = (1 - mdt / mt) * 100 if mt > 0 else 0
-        section += f'<tr><td>Statics Time (s)</td><td>{mt:.3f}</td><td>{mdt:.3f}</td><td class="diff-ok">{speedup:.0f}% faster</td></tr>'
+        mt = bm["monolithic"].get("statics_time_seconds")
+        mdt = bm["modular"].get("statics_time_seconds")
+        if _finite(mt) and _finite(mdt) and mt > 0:
+            speedup = (1 - mdt / mt) * 100
+            change = f'<td class="diff-ok">{speedup:.0f}% faster</td>' if speedup >= 0 else f'<td class="diff-warn">{-speedup:.0f}% slower</td>'
+        else:
+            change = f"<td>{NOT_EVALUATED}</td>"
+        section += f'<tr><td>Statics Time (s)</td><td>{_value(mt)}</td><td>{_value(mdt)}</td>{change}</tr>'
         section += f'<tr><td>Object Count</td><td>{bm["monolithic"]["object_count"]}</td><td>{bm["modular"]["object_count"]}</td><td>&mdash;</td></tr>'
         section += "</table>"
 
@@ -255,14 +310,15 @@ def build_chart_js_all() -> str:
     return "\n".join(js_parts)
 
 
-# Build full HTML
-model_sections = "\n".join(
-    build_model_section(name, idx) for idx, name in enumerate(MODEL_INFO)
-)
-
-chart_js = build_chart_js_all()
-
-html = f"""<!DOCTYPE html>
+def render_html() -> str:
+    """Render the full review page from the loaded benchmark and range data."""
+    model_sections = "\n".join(
+        build_model_section(name, idx) for idx, name in enumerate(MODEL_INFO)
+    )
+    chart_js = build_chart_js_all()
+    models_badge = summary_badge(benchmark)
+    statics_badge = convergence_badge(benchmark)
+    return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -364,14 +420,14 @@ html = f"""<!DOCTYPE html>
 <h2>1. Executive Summary</h2>
 <div class="grid">
   <div class="card">
-    <div class="card-header"><span class="card-title">Riser Models</span><span class="badge badge-pass">ALL 4 PASS</span></div>
+    <div class="card-header"><span class="card-title">Riser Models</span>{models_badge}</div>
     <div class="metric"><span class="metric-label">Catenary</span><span class="metric-value diff-ok">0.0% diff</span></div>
     <div class="metric"><span class="metric-label">Lazy Wave</span><span class="metric-value diff-ok">0.0&ndash;5.1%</span></div>
     <div class="metric"><span class="metric-label">Pliant Wave</span><span class="metric-value diff-warn">6.5&ndash;9.4%</span></div>
     <div class="metric"><span class="metric-label">Steep Wave</span><span class="metric-value diff-ok">0.3&ndash;0.9%</span></div>
   </div>
   <div class="card">
-    <div class="card-header"><span class="card-title">Statics Convergence</span><span class="badge badge-pass">ALL CONVERGE</span></div>
+    <div class="card-header"><span class="card-title">Statics Convergence</span>{statics_badge}</div>
     <div class="metric"><span class="metric-label">Catenary</span><span class="metric-value">0.18s</span></div>
     <div class="metric"><span class="metric-label">Lazy Wave</span><span class="metric-value">0.59s</span></div>
     <div class="metric"><span class="metric-label">Pliant Wave</span><span class="metric-value">0.29s (67% faster)</span></div>
@@ -464,6 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {{
 </html>
 """
 
-OUTPUT.write_text(html, encoding="utf-8")
-print(f"Report written: {OUTPUT}")
-print(f"Size: {OUTPUT.stat().st_size:,} bytes")
+if _MAIN:
+    OUTPUT.write_text(render_html(), encoding="utf-8")
+    print(f"Report written: {OUTPUT}")
+    print(f"Size: {OUTPUT.stat().st_size:,} bytes")

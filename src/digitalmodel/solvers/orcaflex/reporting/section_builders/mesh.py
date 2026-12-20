@@ -2,7 +2,7 @@
 Mesh section builder.
 """
 import plotly.graph_objects as go
-from .utils import wrap_section, build_table, _escape
+from .utils import wrap_section, build_table, _escape, number_text
 from ..models import OrcaFlexAnalysisReport
 from ..models.mesh import MESH_ADJACENT_RATIO_LIMIT
 
@@ -62,12 +62,12 @@ def _build_mesh_html(report: OrcaFlexAnalysisReport, include_plotlyjs: str = "cd
         if q.has_conflict:
             conflict_badge = (
                 ' <span class="badge badge-warning" title="Supplied verdict '
-                f'{_escape(q.verdict)} contradicts ratio {q.max_adjacent_ratio:.2f} '
+                f'{_escape(q.verdict)} contradicts ratio {number_text(q.max_adjacent_ratio, 2, MESH_ADJACENT_RATIO_LIMIT)} '
                 f'against limit {MESH_ADJACENT_RATIO_LIMIT}">⚠️ CONFLICT</span>'
             )
         q_rows = [
             ["Total Segment Count", str(mesh.total_segment_count)],
-            ["Max Adjacent Ratio", f"{q.max_adjacent_ratio:.2f}"],
+            ["Max Adjacent Ratio", number_text(q.max_adjacent_ratio, 2, MESH_ADJACENT_RATIO_LIMIT)],
             ["Worst Ratio Location [m]", f"{q.worst_ratio_arc_length_m:.1f}"],
             ["Quality Verdict", f'<span class="badge {verdict_badge}">{_escape(shown)}</span>{conflict_badge}']
         ]

@@ -52,6 +52,27 @@ _VERDICT_COLORS = {
 _DEFAULT_COLOR = "#757575"
 
 
+def _fixed_beside(value: float, digits: int, limit: float, failing: bool) -> str:
+    """``value`` to ``digits`` decimals; beside a fail it gains digits until it no
+    longer reads as ``limit`` (#5438). A NaN reads "Not evaluated"."""
+    if value is None or not math.isfinite(value):
+        return "Not evaluated"
+    text = f"{value:.{digits}f}"
+    if not failing or value == limit or float(text) != round(limit, digits):
+        return text
+    for n in range(digits + 1, 13):
+        text = f"{value:.{n}f}"
+        if float(text) != limit:
+            return text
+    return repr(float(value))
+
+
+def _rsf_text(rsf: float, rsf_a: float) -> str:
+    """RSF to four decimals; a failing RSF never reads as its RSFa (#5438)."""
+    failing = math.isfinite(rsf_a) and not within_limit(rsf_a, rsf)
+    return _fixed_beside(rsf, 4, rsf_a, failing)
+
+
 def _life_text(life: Optional[float], rate: Optional[float], *, summary: bool = False) -> str:
     """Infinity describes a projection only with an explicit zero-rate basis."""
     if life is not None and math.isfinite(life) and life >= 0:
@@ -301,11 +322,14 @@ class FFSReport:
             nominal_id_in if nominal_id_in else nominal_od_in - 2.0 * nominal_wt_in
         )
 
-        verdict = decision.get("verdict", "UNKNOWN")
+        # A missing verdict reads "not evaluated", never "UNKNOWN" (#5438).
+        verdict = decision.get("verdict") or "NOT_EVALUATED"
         # asset-class wording for the report (#2205); falls back to the verdict.
         # A supplied action must be the wording of the verdict, never a relabel.
         _check_action(decision)
         verdict_label = str(decision.get("action") or verdict)
+        if verdict_label == "NOT_EVALUATED":
+            verdict_label = "NOT EVALUATED"
         applicability = _combined_applicability(applicability, decision.get("applicability"))
         rsf = decision.get("rsf", float("nan"))
         rsf_a = decision.get("rsf_a", float("nan"))
@@ -598,7 +622,7 @@ class FFSReport:
     ) -> str:
         label = verdict_label or verdict
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
-        rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
+        rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
         return (
             "<div class='section'>\n"
@@ -665,6 +689,9 @@ class FFSReport:
         t_mm: float, t_min: float, code: str, *, level1_verdict: Optional[str] = None,
     ) -> str:
         margin = t_mm - t_min
+        wall_fails = not within_limit(t_min, t_mm)
+        t_mm_str = _fixed_beside(t_mm, 4, t_min, wall_fails)
+        margin_str = _fixed_beside(margin, 4, 0.0, wall_fails)
         # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
         # when supplied; the raw wall comparison cannot override it, and an
         # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
@@ -679,10 +706,10 @@ class FFSReport:
             "<h2>3. Level 1 Assessment (API 579 Part 4/5 §4.3 / §5.3)</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value (inch)</th><th>Status</th></tr>\n"
-            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm:.4f}</td><td>—</td></tr>\n"
+            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm_str}</td><td>—</td></tr>\n"
             f"<tr><td>Required Minimum Thickness (t_min) [{html.escape(code)}]</td>"
             f"<td>{t_min:.4f}</td><td>—</td></tr>\n"
-            f"<tr><td>Margin (t_mm &#8722; t_min)</td><td>{margin:.4f}</td>"
+            f"<tr><td>Margin (t_mm &#8722; t_min)</td><td>{margin_str}</td>"
             f"<td style='color:{color}'><strong>{html.escape(verdict)}</strong></td></tr>\n"
             "</table>\n"
             "</div>\n"
@@ -698,7 +725,7 @@ class FFSReport:
         *,
         applicability: Optional[Applicability] = None,
     ) -> str:
-        rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
+        rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
         verdict = (("ACCEPT" if within_limit(rsf_a, rsf) else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
@@ -714,7 +741,7 @@ class FFSReport:
         folias = decision.get("folias_factor")
         folias_str = (f"{folias:.4f}" if folias is not None and math.isfinite(folias)
                       else "Not evaluated")
-        l2_verdict = decision.get("level2_verdict", "Not evaluated")
+        l2_verdict = str(decision.get("level2_verdict") or "Not evaluated")
         return (
             "<div class='section'>\n"
             "<h2>4. Level 2 Assessment (API 579 Part 4/5 §4.4 / §5.4)</h2>\n"
@@ -742,13 +769,14 @@ class FFSReport:
         corr_rate: Optional[float],
     ) -> str:
         rl_str = _life_text(remaining_life, corr_rate)
+        t_mm_str = _fixed_beside(t_mm, 4, t_min, not within_limit(t_min, t_mm))
         rate_str = f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not provided"
         return (
             "<div class='section'>\n"
             "<h2>5. Remaining Life Projection</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"
-            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm:.4f} inch</td></tr>\n"
+            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str} inch</td></tr>\n"
             f"<tr><td>Acceptance Threshold (t_min)</td><td>{t_min:.4f} inch</td></tr>\n"
             f"<tr><td>Corrosion Rate</td><td>{rate_str}</td></tr>\n"
             f"<tr><td>Estimated Remaining Life</td><td><strong>{rl_str}</strong></td></tr>\n"

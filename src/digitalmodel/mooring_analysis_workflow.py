@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
 
 # Proposed enumeration for issue 2426, not standard-required directional coverage.
 HEADINGS_DEG = tuple(range(0, 360, 45))
@@ -284,8 +284,16 @@ def assess_case(case, result=None, *, capacities_kn=None, limit=None, screen=Non
     return out
 
 
+def _shown_ratio(value, places, limit):
+    """Round for display; a value beyond ``limit`` never reads as it (#5438)."""
+    if limit is None or not isinstance(value, float):
+        return round(value, places)
+    return display_round(value, places, limit)
+
+
 def _presentation_echo(assessment):
     """Round computed metrics for display; preserve input records unrounded."""
+    limits = {"utilisation": 1.0, "peak_mbl_ratio": assessment.get("limit_ratio")}
     computed = {
         "utilisation",
         "offset_m",
@@ -296,7 +304,7 @@ def _presentation_echo(assessment):
     }
     return {
         key: (
-            round(value, 1 if key.endswith("_pct") else 3)
+            _shown_ratio(value, 1 if key.endswith("_pct") else 3, limits.get(key))
             if key in computed and isinstance(value, float)
             else value
         )
@@ -344,16 +352,23 @@ def render_report(cases, assessments, *, revision, date) -> str:
         if item.get("basis_sha256") != case["basis_sha256"]:
             raise ValueError("assessment basis digest mismatch")
 
-        def fmt(value, places=1):
-            return "Not established" if value is None else f"{value:.{places}f}"
+        def fmt(value, places=1, limit=None):
+            # A missing value reads "not evaluated" (#5438); a ratio beyond its
+            # limit gains digits so it never reads as the limit.
+            if value is None:
+                return "not evaluated"
+            shown = value if limit is None else display_round(value, places, limit)
+            while limit is not None and places < 12 and round(value, places) != shown:
+                places += 1
+            return f"{shown:.{places}f}"
 
         rows.append(
             [
                 case["case_id"],
                 item["status"],
-                fmt(item.get("peak_mbl_ratio"), 3),
+                fmt(item.get("peak_mbl_ratio"), 3, item.get("limit_ratio")),
                 fmt(item.get("limit_ratio"), 3),
-                fmt(item.get("utilisation"), 3),
+                fmt(item.get("utilisation"), 3, 1.0),
                 fmt(item.get("offset_m")),
                 fmt(item.get("offset_difference_pct")),
                 fmt(item.get("tension_difference_pct")),

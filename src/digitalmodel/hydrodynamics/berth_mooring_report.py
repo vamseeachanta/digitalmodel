@@ -27,7 +27,18 @@ from digitalmodel.reporting import (
     TextBlock,
     render_html,
 )
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
+
+NOT_EVALUATED_TEXT = "not evaluated"
+
+
+def _ratio_text(value: float, digits: int = 2, limit: float = 1.0) -> str:
+    """Utilisation for display; a value that would read as the limit gains digits."""
+    shown = display_round(value, digits, limit)
+    places = digits
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{value:.{places}f}"
 
 
 def _response_summary(
@@ -38,7 +49,7 @@ def _response_summary(
         governing = max(failures, key=lambda row: row["utilisation"])
         return "FAIL", (
             f" Governing case {governing['case']}, object {governing['object']}, "
-            f"utilisation **{governing['utilisation']:.2f}**."
+            f"utilisation **{_ratio_text(governing['utilisation'])}**."
         )
     if len(records) != len(expected) or {
         (row["case"], row["object"]) for row in records
@@ -133,9 +144,9 @@ def build_report(spec: dict, manifest: dict) -> ReportSpec:
         [
             r["case"],
             r["object"],
-            "—" if r["peak_kn"] is None else f"{r['peak_kn']:.1f}",
-            "—" if r["allowable_kn"] is None else f"{r['allowable_kn']:.1f}",
-            "—" if r["utilisation"] is None else f"{r['utilisation']:.2f}",
+            NOT_EVALUATED_TEXT if r["peak_kn"] is None else f"{r['peak_kn']:.1f}",
+            "not supplied" if r["allowable_kn"] is None else f"{r['allowable_kn']:.1f}",
+            NOT_EVALUATED_TEXT if r["utilisation"] is None else _ratio_text(r["utilisation"]),
             r["status"],
             r["criterion_source"] or "not supplied",
         ]

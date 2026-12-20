@@ -50,6 +50,18 @@ def number(value: Any) -> str:
     return "0" if value == 0 else f"{value:.4g}"
 
 
+def utilisation(value: Any) -> str:
+    """Format a utilisation like :func:`number`, but one above the limit 1.0
+    never reads as "1": significant figures are added until it differs (#5438)."""
+    text = number(value)
+    value = float(value)
+    digits = 4
+    while digits < 15 and value != 1 and float(text) == 1 and not within_limit(value, 1):
+        digits += 1
+        text = f"{value:.{digits}g}"
+    return text
+
+
 def delta(value: float, reference: float) -> str:
     """Format a signed comparison against its named reference to 0.1 percent."""
     difference = 100*(value/reference-1)
@@ -198,7 +210,7 @@ def _case_tables(results: dict) -> str:
                         *(offset(s["significant"]) for s in stats), *(offset(s["maximum"]) for s in stats),
                         *(offset(case["design"][i]) for i in (0, 1))))
         for line in case["lines"]:
-            lines.append((name, line["line"], number(line["tension"]/1e6), number(line["utilisation"]), number(line["grounded_length"]), number(line["anchor_angle"])))
+            lines.append((name, line["line"], number(line["tension"]/1e6), utilisation(line["utilisation"]), number(line["grounded_length"]), number(line["anchor_angle"])))
         reactions.append((name, *(number(x) for x in case["constraint_reaction"]), number(case["mean_mooring_vertical"])))
     return (table(("Case", "Mean x [m]", "Mean y [m]", "Significant x [m]", "Significant y [m]", "MPM x [m]", "MPM y [m]", "Design x [m]", "Design y [m]"), motions,
                   "Table 8. Horizontal offsets to 0.1 m; magnitudes below 0.000001 m are displayed as zero. Significant values are single amplitudes 2√m₀. MPM denotes the three-hour most probable maximum. Design coordinates identify the governing four-sign combination.")+
@@ -227,7 +239,7 @@ def _sensitivity(results: dict) -> str:
     inertia_cases = results.get("inertia_case_sensitivity")
     if inertia_cases:
         output += table(("Configuration", "Adopted utilisation [–]", "Other reading [–]", "Reading effect"), [
-            (state.title(), number(inertia_cases["adopted"][state]), number(inertia_cases["alternative"][state]),
+            (state.title(), utilisation(inertia_cases["adopted"][state]), utilisation(inertia_cases["alternative"][state]),
              delta(inertia_cases["alternative"][state], inertia_cases["adopted"][state]))
             for state in ("intact", "damaged")],
             "Inertia sensitivity of governing line utilisation, with identical final line-length configurations.")
@@ -252,7 +264,7 @@ def _remedies(results: dict) -> str:
         solution = case.get("solution")
         if not solution or not within_limit(solution["governing"]["utilisation"], 1):
             raise ValueError("Every over-limit case requires a recomputed solution within unity")
-        rows.append((_case_name(case), number(case["governing"]["utilisation"]), number(solution["length_change"]), number(solution["governing"]["tension"]/1e6), number(solution["governing"]["utilisation"])))
+        rows.append((_case_name(case), utilisation(case["governing"]["utilisation"]), number(solution["length_change"]), number(solution["governing"]["tension"]/1e6), utilisation(solution["governing"]["utilisation"])))
     if not rows:
         return ""
     return table(("Case", "Original utilisation [–]", "Line length change [m]", "Recomputed tension [MN]", "Recomputed utilisation [–]"), rows,
@@ -275,7 +287,7 @@ def _findings(results: dict, intact: dict, damaged: dict) -> str:
     output = "<h3>6.1 Governing stationkeeping condition</h3>"+_damaged_capacity()
     for case in (intact, damaged):
         output += (f"<p>For {escape(_case_name(case))}, line {case['governing']['line']} "
-                   f"governs at utilisation {number(case['governing']['utilisation'])} "
+                   f"governs at utilisation {utilisation(case['governing']['utilisation'])} "
                    "against the limit 1.0 under the factors in Section 3.5.</p>")
     output += ("<p>No offset limit is established; tension utilisation alone does not "
                "establish stationkeeping acceptance.</p>"
@@ -402,7 +414,7 @@ def _document_sections(basis: dict, results: dict) -> list[str]:
     damaged = max((c for c in results["cases"] if c["state"] == "damaged"), key=lambda c: c["governing"]["utilisation"])
     summary = _damaged_capacity()+"<p>"
     for case in (intact, damaged):
-        summary += (f"The governing {case['state']} design offset is ({offset(case['design'][0])}, {offset(case['design'][1])}) m, with line utilisation {number(case['governing']['utilisation'])} at {number(case['heading'])}° in the {case['sea']} sea. ")
+        summary += (f"The governing {case['state']} design offset is ({offset(case['design'][0])}, {offset(case['design'][1])}) m, with line utilisation {utilisation(case['governing']['utilisation'])} at {number(case['heading'])}° in the {case['sea']} sea. ")
     summary = summary.rstrip()+" Coupled dynamics and mean wave drift are not included. Design offsets exclude low-frequency (slow-drift) response and are not upper bounds; the surge natural period is "+offset(results["periods"]["at_tower_top"][0])+" s. No allowable excursion or anchor holding criterion is established; tension strength alone does not establish stationkeeping acceptance.</p>"+remedies
     cover = f"<header class='cover'><p class='eyebrow'>AceEngineer Inc. · Floating wind and mooring</p><h1>{TITLE}</h1><p>15 October 2026 · Revision C</p></header>"
     methodology = _methodology(results)
