@@ -10,6 +10,7 @@ Closed-form / solver-free: no OrcaFlex licence required.
 
 import json
 import logging
+import math
 import shutil
 from pathlib import Path
 
@@ -57,11 +58,19 @@ def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
     result = cfg["fowt_mooring"]["result"]
     assert len(result["citations"]) == 1
     assert result["citations"][0]["code_id"] == "DNV-ST-0359"
-    # Healthy feasibility screen: governing bend radius well above the MBR limit.
-    assert result["passes"] is True
-    assert result["governing_bend_radius_m"] == pytest.approx(136.554, abs=1e-2)
+    # The cable rests on the bed at the 25 m offset. Hand check with a = H / w:
+    # x = (L - s) + a acosh(1 + h / a), s = sqrt(h^2 + 2 a h), L = 320, h = 90.
+    radius = result["governing_bend_radius_m"]
+    suspended = math.sqrt(90.0**2 + 2.0 * radius * 90.0)
+    span = (320.0 - suspended) + radius * math.acosh(1.0 + 90.0 / radius)
+    assert span == pytest.approx(260.0 - 25.0, abs=5e-3)
+    # 1.254 m is below the 4.5 m limit: the screen fails. The arc radius of
+    # 136.554 m, which passed it before #4278 item 56, is reference only.
+    assert result["passes"] is False
+    assert radius == pytest.approx(1.254, abs=1e-3)
+    assert result["arc_bend_radius_m"] == pytest.approx(136.554, abs=1e-2)
     assert result["mbr_limit_m"] == pytest.approx(4.5)
-    assert result["margin_m"] == pytest.approx(132.054, abs=1e-2)
+    assert result["margin_m"] == pytest.approx(-3.246, abs=1e-3)
     assert result["governing_offset_m"] == pytest.approx(25.0)
     # Watch-circle drift toward touchdown shrinks the chord below the still-water span.
     assert (
@@ -73,4 +82,4 @@ def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
 
     # Summary JSON written under the copied example.
     written = json.loads((tmp_path / SUMMARY_JSON).read_text())
-    assert written["result"]["passes"] is True
+    assert written["result"]["passes"] is False

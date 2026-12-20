@@ -1934,9 +1934,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "fowt-mooring":
         result = cfg["fowt_mooring"]["result"]
         assert result["mbr_limit_m"] == pytest.approx(4.5)
-        # governing bend radius comfortably exceeds the MBR limit -> passes
-        assert result["governing_bend_radius_m"] > result["mbr_limit_m"]
-        assert result["passes"] is True
+        # the catenary radius at touchdown is below the MBR limit -> fails
+        assert 0.0 < result["governing_bend_radius_m"] < result["mbr_limit_m"]
+        assert result["passes"] is False
         assert result["margin_m"] == pytest.approx(
             result["governing_bend_radius_m"] - result["mbr_limit_m"]
         )
@@ -1945,8 +1945,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # in-range point -> served interpolated utilisation, no escalation
         assert result["in_range"] is True
         assert result["response"] == "utilisation"
-        assert result["screening_status"] == "pass"
-        assert 0.0 < result["value"] < 1.0
+        assert result["screening_status"] == "fail"
+        # 22 m offset, 4.5 m limit: catenary radius 2.377 m, utilisation 1.893;
+        # the atlas tolerance is 10 %
+        assert result["value"] == pytest.approx(4.5 / 2.3767, rel=0.10)
     elif workflow["id"] == "lifting-lug-atlas-query":
         result = cfg["parametric_query"]["result"]
         # in-range light-load / thick-plate point -> served utilisation, passes

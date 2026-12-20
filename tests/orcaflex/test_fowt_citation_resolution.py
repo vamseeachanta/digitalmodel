@@ -20,12 +20,19 @@ WIKI_PATH = "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
 
 
 def cable() -> DynamicCableConfig:
-    """Return the existing compliant geometry test input."""
+    """Return a compliant geometry test input.
+
+    The former 200 m span and 50 m MBR passed on the circular-arc radius only;
+    the catenary radius is below that MBR (#4278 item 56). With a 20 m watch
+    circle, a 215 m span keeps the far chord hypot(80, 235) = 248.2 m within
+    the 250 m cable; the near catenary radius is about 16.0 m, so a 10 m MBR
+    passes.
+    """
     return DynamicCableConfig(
         suspended_length=250.0,
         hang_off_elevation=80.0,
-        nominal_horizontal_span=200.0,
-        mbr_limit_m=50.0,
+        nominal_horizontal_span=215.0,
+        mbr_limit_m=10.0,
     )
 
 
