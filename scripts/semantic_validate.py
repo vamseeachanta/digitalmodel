@@ -1743,7 +1743,9 @@ def generate_batch_html(results: list[ValidationResult]) -> str:
     """)
 
     for r in results:
-        if r.sections_with_diffs == 0:
+        if r.total_sections == 0:  # nothing compared is not a PASS (#5438)
+            status = '<span class="badge badge-warn">NOT EVALUATED</span>'
+        elif r.sections_with_diffs == 0:
             status = '<span class="badge badge-pass">PASS</span>'
         else:
             status = f'<span class="badge badge-fail">{r.sections_with_diffs} DIFF</span>'
@@ -1957,7 +1959,8 @@ def run_batch(
 
             diffs = vr.sections_with_diffs
             total = vr.total_sections
-            status = "PASS" if diffs == 0 else f"{diffs}/{total} sections with diffs"
+            status = ("NOT EVALUATED: no sections compared" if total == 0
+                      else "PASS" if diffs == 0 else f"{diffs}/{total} sections with diffs")
             print(f"    {status}")
         except Exception as e:
             print(f"    ERROR: {e}")

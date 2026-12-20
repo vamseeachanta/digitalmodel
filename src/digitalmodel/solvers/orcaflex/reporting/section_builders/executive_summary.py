@@ -4,7 +4,10 @@ Executive Summary section builder.
 import plotly.graph_objects as go
 
 from digitalmodel.common.limits import within_limit
-from .utils import wrap_section, build_table, _escape
+from .utils import (
+    NOT_EVALUATED, NOT_EVALUATED_COLOUR, wrap_section, build_table, _escape,
+    is_finite_number, number_text, uc_colour,
+)
 from ..models import OrcaFlexAnalysisReport
 
 
@@ -15,17 +18,11 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
 
     checks = report.design_checks.checks
     names = [_escape(c.name) for c in checks]
-    ucs = [c.uc for c in checks]
-    
+    # #5438: a non-finite utilisation is a gap in grey, not a green bar.
+    ucs = [c.uc if is_finite_number(c.uc) else None for c in checks]
+
     # Create bar chart
-    colors = [
-        "#27ae60"
-        if not within_limit(0.8, uc)
-        else "#f39c12"
-        if within_limit(uc, 1.0)
-        else "#e74c3c"
-        for uc in ucs
-    ]
+    colors = [uc_colour(c.uc, within_limit) for c in checks]
 
     fig = go.Figure(go.Bar(
         x=ucs,
@@ -47,8 +44,19 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
     
     chart_html = fig.to_html(full_html=False, include_plotlyjs=include_plotlyjs, div_id="exec-uc-chart")
 
-    # Worst case info
-    worst_check = max(checks, key=lambda x: x.uc)
+    # Worst case info: the governing check is the largest evaluated utilisation (#5438)
+    evaluated = [c for c in checks if is_finite_number(c.uc)]
+    worst_check = max(evaluated, key=lambda x: x.uc) if evaluated else None
+    n_unevaluated = len(checks) - len(evaluated)
+    if worst_check is None:
+        worst_uc_html = f'<div class="stat-value" style="color: {NOT_EVALUATED_COLOUR}">{NOT_EVALUATED}</div>'
+        worst_name, worst_case = "", NOT_EVALUATED
+    else:
+        worst_uc_html = (f'<div class="stat-value" style="color: {uc_colour(worst_check.uc, within_limit)}">'
+                         f'{number_text(worst_check.uc, 3, 1.0)}</div>')
+        worst_name, worst_case = _escape(worst_check.name), _escape(worst_check.load_case)
+    if n_unevaluated:
+        worst_name += f" ({n_unevaluated} check{'s' if n_unevaluated != 1 else ''} not evaluated)"
     status = report.overall_pass
     if status is True:
         verdict_badge, verdict_text = "badge-pass", "ALL PASS"
@@ -89,12 +97,12 @@ def _build_executive_summary_html(report: OrcaFlexAnalysisReport, include_plotly
         </div>
         <div class="stat-card">
             <div class="stat-label">Max Utilization</div>
-            <div class="stat-value" style="color: {colors[ucs.index(worst_check.uc)]}">{worst_check.uc:.3f}</div>
-            <div class="stat-label">{_escape(worst_check.name)}</div>
+            {worst_uc_html}
+            <div class="stat-label">{worst_name}</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Governing Load Case</div>
-            <div class="stat-value" style="font-size: 1.2rem;">{_escape(worst_check.load_case)}</div>
+            <div class="stat-value" style="font-size: 1.2rem;">{worst_case}</div>
         </div>
     </div>
 

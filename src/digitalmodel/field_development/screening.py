@@ -62,7 +62,7 @@ from typing import Any, Optional
 import yaml
 
 from digitalmodel.materials.line_pipe import line_pipe
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
 
 from .onshore_layout import SECONDS_PER_DAY, FieldLayout, darcy_weisbach_pressure_drop
 
@@ -426,6 +426,15 @@ _CORRELATION_NOTES = (
 )
 
 
+def _drop_text(drop: float, limit: float) -> str:
+    """Voltage drop to 0.001 %; it never reads as a limit it differs from (#5438)."""
+    places = 3
+    shown = display_round(drop, places, limit)
+    while places < 12 and round(drop, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def _flag(ok: bool) -> str:
     return "PASS" if ok else "FAIL"
 
@@ -451,7 +460,8 @@ def _flowline_section(flowlines: list[dict[str, Any]]) -> list[str]:
             )
         else:
             selected_txt = "none pass"
-            detail = "- | - | - | - | -"
+            # No size passes: the selected-size values do not exist (#5438).
+            detail = " | ".join(["not evaluated"] * 5)
         lines.append(
             f"| {fl.get('id', '-')} | {fl['rate_m3_per_day']:.1f} | "
             f"{fl['length_m']:.1f} | {selected_txt} | {detail} | "
@@ -488,7 +498,7 @@ def _cable_section(cables: list[dict[str, Any]]) -> list[str]:
                 size += " (assessed; not selected)"
             detail = (
                 f"{size} | {assessed['ampacity_a']:.3f} | "
-                f"{assessed['voltage_drop_pct']:.3f} / "
+                f"{_drop_text(assessed['voltage_drop_pct'], cb['voltage_drop_limit_pct'])} / "
                 f"{cb['voltage_drop_limit_pct']:.3f}"
             )
             verdict += (
@@ -496,7 +506,7 @@ def _cable_section(cables: list[dict[str, Any]]) -> list[str]:
                 f"voltage drop {_flag(assessed['voltage_drop_ok'])})"
             )
         else:
-            detail = "none pass | - | -"
+            detail = "none pass | not evaluated | not evaluated"
         lines.append(
             f"| {cb.get('id', '-')} | {cb['load_kw']:.1f} | "
             f"{cb['line_voltage_v']:.0f} | {cb['current_a']:.3f} | "

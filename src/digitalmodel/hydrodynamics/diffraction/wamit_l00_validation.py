@@ -356,8 +356,21 @@ def run_l00_validation(
 # Reports
 # ---------------------------------------------------------------------------
 
-def _fmt(v: Optional[float]) -> str:
-    return "-" if v is None else f"{v:.2f}"
+def _fmt(v: Optional[float], limit: Optional[float] = None) -> str:
+    """Two places; a missing value reads 'not evaluated' (#5438).
+
+    A deviation that would read as its tolerance at two places gains digits.
+    """
+    from digitalmodel.common.limits import display_round
+
+    if v is None or not np.isfinite(v):
+        return "not evaluated"
+    places = 2
+    if limit is not None and np.isfinite(limit):
+        shown = display_round(v, 2, round(limit, 2))
+        while places < 12 and round(v, places) != shown:
+            places += 1
+    return f"{v:.{places}f}"
 
 
 def render_markdown(results: Sequence[CaseValidation]) -> str:
@@ -380,7 +393,7 @@ def render_markdown(results: Sequence[CaseValidation]) -> str:
                       "|---|---|---|---|---|---|"]
             for d in r.rows:
                 lines.append(f"| {d.quantity} | {d.dof} | {d.status} | "
-                             f"{_fmt(d.deviation_pct)} | {_fmt(d.tolerance_pct)} | "
+                             f"{_fmt(d.deviation_pct, d.tolerance_pct)} | {_fmt(d.tolerance_pct)} | "
                              f"{d.n_points} |")
             lines += ["", f"Table. Case {r.case_id} per-DOF comparison.", ""]
     return "\n".join(lines) + "\n"
@@ -415,7 +428,7 @@ def render_html(results: Sequence[CaseValidation]) -> str:
                          "<th>Deviation %</th><th>Tolerance %</th></tr>")
             for d in r.rows:
                 parts.append(f"<tr><td>{d.quantity}</td><td>{d.dof}</td>"
-                             f"<td>{badge(d.status)}</td><td>{_fmt(d.deviation_pct)}</td>"
+                             f"<td>{badge(d.status)}</td><td>{_fmt(d.deviation_pct, d.tolerance_pct)}</td>"
                              f"<td>{_fmt(d.tolerance_pct)}</td></tr>")
             parts.append(f"</table><p>Table. Case {html.escape(r.case_id)} per-DOF "
                          "comparison.</p>")

@@ -30,6 +30,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, is_missing
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,23 @@ def generate_comparison_report(
     return html
 
 
+def _verdict(r: CodeComparisonResult) -> tuple:
+    """Verdict text and CSS class shown for one code (#5438).
+
+    A code with no checks, or with a check that has no utilisation, reads
+    NOT EVALUATED unless it already fails; it is never shown as a PASS.
+    """
+    if not r.is_safe:
+        return "FAIL", "fail"
+    if (
+        not r.checks
+        or is_missing(r.max_utilisation)
+        or any(is_missing(u) for u in r.checks.values())
+    ):
+        return "NOT EVALUATED", "na"
+    return "PASS", "pass"
+
+
 def _build_comparison_html(
     geometry: PipeGeometry,
     material: PipeMaterial,
@@ -146,13 +164,15 @@ def _build_comparison_html(
     # Summary table rows
     summary_rows = ""
     for r in results:
-        verdict = "PASS" if r.is_safe else "FAIL"
-        verdict_class = "pass" if r.is_safe else "fail"
+        verdict, verdict_class = _verdict(r)
+        util_text = (
+            NOT_EVALUATED if verdict_class == "na" else format_ratio(r.max_utilisation, 3)
+        )
         summary_rows += f"""
         <tr>
             <td><strong>{r.code_label}</strong></td>
-            <td>{r.max_utilisation:.3f}</td>
-            <td>{r.governing_check or 'N/A'}</td>
+            <td>{util_text}</td>
+            <td>{r.governing_check or NOT_EVALUATED}</td>
             <td class="{verdict_class}">{verdict}</td>
         </tr>"""
 
@@ -166,11 +186,11 @@ def _build_comparison_html(
         detail_rows += f"<tr><td><strong>{check}</strong></td>"
         for r in results:
             util = r.checks.get(check)
-            if util is not None:
+            if not is_missing(util):
                 cell_class = "pass" if within_limit(util, 1.0) else "fail"
-                detail_rows += f'<td class="{cell_class}">{util:.4f}</td>'
+                detail_rows += f'<td class="{cell_class}">{format_ratio(util, 4)}</td>'
             else:
-                detail_rows += '<td class="na">N/A</td>'
+                detail_rows += f'<td class="na">{NOT_EVALUATED}</td>'
         detail_rows += "</tr>"
 
     # Bar chart data (inline SVG for zero-dependency rendering)
@@ -302,23 +322,29 @@ def _build_bar_chart_svg(results: List[CodeComparisonResult]) -> str:
     margin_left = 50
     margin_top = 20
 
-    max_util = max(r.max_utilisation for r in results)
+    evaluated = [r.max_utilisation for r in results if _verdict(r)[1] != "na"]
+    max_util = max(evaluated, default=0.0)
     y_max = max(max_util * 1.2, 1.1)  # at least show unity line
 
-    colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2"]
+    # Bars are coloured by verdict, never by position: a failing code is red and
+    # no non-passing code is green (#5438).
+    verdict_colors = {"pass": "#1f77b4", "fail": "#c62828", "na": "#9e9e9e"}
 
     bars = ""
     labels = ""
     values = ""
     for i, r in enumerate(results):
         x = margin_left + i * (bar_width + bar_gap)
-        bar_h = (r.max_utilisation / y_max) * plot_height
+        verdict_class = _verdict(r)[1]
+        shown = verdict_class != "na"
+        bar_h = (r.max_utilisation / y_max) * plot_height if shown else 0.0
         y = margin_top + plot_height - bar_h
-        color = colors[i % len(colors)]
+        color = verdict_colors[verdict_class]
+        value_text = format_ratio(r.max_utilisation, 3) if shown else NOT_EVALUATED
 
         bars += f'<rect x="{x}" y="{y}" width="{bar_width}" height="{bar_h}" fill="{color}" rx="3"/>\n'
         labels += f'<text x="{x + bar_width / 2}" y="{margin_top + plot_height + 18}" text-anchor="middle" font-size="11" fill="#333">{r.code_label}</text>\n'
-        values += f'<text x="{x + bar_width / 2}" y="{y - 5}" text-anchor="middle" font-size="12" font-weight="bold" fill="{color}">{r.max_utilisation:.3f}</text>\n'
+        values += f'<text x="{x + bar_width / 2}" y="{y - 5}" text-anchor="middle" font-size="12" font-weight="bold" fill="{color}">{value_text}</text>\n'
 
     # Unity line
     unity_y = margin_top + plot_height - (1.0 / y_max) * plot_height

@@ -18,6 +18,8 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List
 
+from digitalmodel.common.limits import display_round, within_limit
+
 
 class OptimizationReportGenerator:
     """Generate optimization report from metrics."""
@@ -89,7 +91,7 @@ class OptimizationReportGenerator:
         all_memory = [m['memory_usage_mb'] for m in self.metrics]
         avg_memory = sum(all_memory) / len(all_memory)
 
-        status = "[OK] EXCELLENT" if pass_rate >= 90 else "⚠ GOOD" if pass_rate >= 70 else "[FAIL] NEEDS IMPROVEMENT"
+        status = "[OK] EXCELLENT" if within_limit(90, pass_rate) else "⚠ GOOD" if within_limit(70, pass_rate) else "[FAIL] NEEDS IMPROVEMENT"
 
         return f"""## Executive Summary
 
@@ -169,7 +171,14 @@ class OptimizationReportGenerator:
         for m in self.metrics:
             status = "[OK] PASS" if m['meets_target'] else "[FAIL] FAIL"
             ratio = m['execution_time_ms'] / m['target_time_ms']
-            table += f"| {m['module_name']} | {m['test_name']} | {m['target_time_ms']:.2f} | {m['execution_time_ms']:.3f} | {status} | {ratio:.2f}x |\n"
+            # A failing ratio never reads "1.00x" (#5438): add digits until it differs.
+            digits = 2
+            shown = round(ratio, digits)
+            if not m['meets_target']:
+                shown = display_round(ratio, digits, 1.0)
+                while digits < 12 and round(ratio, digits) != shown:
+                    digits += 1
+            table += f"| {m['module_name']} | {m['test_name']} | {m['target_time_ms']:.2f} | {m['execution_time_ms']:.3f} | {status} | {shown:.{digits}f}x |\n"
 
         return table + "\n---\n"
 

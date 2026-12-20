@@ -454,7 +454,7 @@
       ]
     },
     {
-      "claim": "`report.py` (`render_html`): Builder incompatibility selects explicitly marked fallback HTML [src/digitalmodel/subsea/catenary_riser/report.py:L713-L748]",
+      "claim": "`report.py` (`render_html`): Builder incompatibility selects explicitly marked fallback HTML [src/digitalmodel/subsea/catenary_riser/report.py:L746-L781]",
       "status": "TESTED",
       "reason": "The named package-output regressions cover this observation only. No broader native or engineering certification is inferred.",
       "tests": [
@@ -645,7 +645,7 @@
       ]
     },
     {
-      "claim": "`report.py` (`_status_span`) [src/digitalmodel/subsea/catenary_riser/report.py:L547-L554]",
+      "claim": "`report.py` (`_status_span`) [src/digitalmodel/subsea/catenary_riser/report.py:L583-L590]",
       "status": "TESTED",
       "reason": "The unknown-style branch explicitly returns the supplied status text without a styled span. No broader native or engineering qualification is inferred.",
       "tests": [

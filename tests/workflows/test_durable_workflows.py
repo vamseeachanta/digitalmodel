@@ -1052,8 +1052,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             )
     elif workflow["id"] == "plate-buckling":
         result = cfg["plate_buckling"][0]
+        # By hand, DNV-RP-C201 form: lambda_p = 0.525 (s/t) sqrt(fy/E) = 1.4533,
+        # Cx = (lambda_p - 0.22)/lambda_p^2 = 0.5839, 4000/(0.5839*50000/1.15) = 0.1576.
+        # The former 0.1578 came from a rounded s/t (#5434).
         assert result["dnv_rp_usage_factor"]["usage_longtudinal"] == pytest.approx(
-            0.1578
+            0.1576
         )
         assert result["dnv_rp_usage_factor"]["usage_bi_axial_with_shear"] == (
             pytest.approx(0.236)
@@ -1324,9 +1327,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert summary["overall_status"] == "PASS"
         assert summary["n_results"] == 8
         # Independent grounded-catenary solution: L=650 m, z=132 m, X=565 m,
-        # w=2.0601 kN/m; T=343.153 kN, MBL=12200 kN, DAF=1.
-        assert summary["min_safety_factor"] == pytest.approx(35.55)
-        assert summary["max_utilization"] == pytest.approx(0.028)
+        # w=2.0601 kN/m; T=343.153 kN, DAF=1. MBL for 102 mm R3 by the grade formula,
+        # 0.0223*102^2*(44 - 0.08*102) = 8315.21 kN (was 12200, #5441): 8315.21/343.153 = 24.23.
+        assert summary["min_safety_factor"] == pytest.approx(24.23)
+        assert summary["max_utilization"] == pytest.approx(0.041)
         # Hand calculation, all loads at 0 deg (Hs=3 m, B=42 m, L=250 m, T=16 m):
         # drift 1.025*9.81*3^2*42/16 = 237.55528 kN (full-reflection bound, #5009),
         # current 0.5*1.025*250*16*0.3^2 = 184.5 kN,
@@ -1623,8 +1627,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "well-hydraulics":
         result = cfg["well_hydraulics"]["result"]
         assert result["annular_velocity_ft_min"] == pytest.approx(188.538461538)
-        assert result["pressure_drop_annulus_psi"] == pytest.approx(127.087912088)
-        assert result["ecd_ppg"] == pytest.approx(10.805499789)
+        # By hand: 8000*(18*188.538/(59850*4^2) + 12/(200*4)) = 28.35 + 120 psi (#5441);
+        # ECD = 10.5 + 148.35/(0.052*8000).
+        assert result["pressure_drop_annulus_psi"] == pytest.approx(148.351648352)
+        assert result["ecd_ppg"] == pytest.approx(10.856614539)
         assert result["cuttings_transport_ratio"] == pytest.approx(1.0)
     elif workflow["id"] == "swab-surge":
         summary_path = output_root / workflow["outputs"][0]

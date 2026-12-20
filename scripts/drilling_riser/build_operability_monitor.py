@@ -152,7 +152,8 @@ def build_results(atlas_root: Path | None = None) -> dict:
         ucr, ltr = [], []
         for c in current_axis:
             s = screen_operability(token, o, c, atlas_root=root)
-            ucr.append(round(float(s.governing_utilisation), 6)); ltr.append(s.light)
+            uc = s.governing_utilisation  # None when the screen escalates without a value (#5438)
+            ucr.append(None if uc is None else round(float(uc), 6)); ltr.append(s.light)
         uc_grid.append(ucr); light_grid.append(ltr)
 
     prov = atlas.provenance

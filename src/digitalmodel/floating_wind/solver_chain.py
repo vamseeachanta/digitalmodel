@@ -555,10 +555,16 @@ def compare_results(
     return rows
 
 
+def _margin_3g(margin: float) -> str:
+    """A NaN margin reads "not evaluated" rather than "nan" (#5438)."""
+    return "not evaluated" if math.isnan(margin) else f"{margin:.3g}"
+
+
 def build_chain_report(
     bundle: ChainBundle, *, document: Any, records: list[ResultRecord] | None = None
 ) -> Any:
     """Build the standard report spec with evidence gaps and a way forward."""
+    from digitalmodel.floating_wind.report import _value_beside_limit
     from digitalmodel.reporting._metadata import package_code_edition
     from digitalmodel.reporting import (
         Provenance,
@@ -582,7 +588,7 @@ def build_chain_report(
             "Offline mapping prepared. Solver response and controller compatibility remain NOT_EVALUATED. Screening verdict: "
             + ("PASS" if bundle.variant.passed else "FAIL")
             + f"; governing check {bundle.variant.governing_check}, "
-            + f"margin {bundle.variant.governing_margin:.3g} against zero. "
+            + f"margin {_margin_3g(bundle.variant.governing_margin)} against zero. "
             + "The check values, limits and basis are listed below.",
         ),
         Section(
@@ -641,11 +647,13 @@ def build_chain_report(
                     rows=[
                         [
                             check.name,
-                            f"{check.value:.3g}",
+                            _value_beside_limit(
+                                check.value, check.limit, check.passed, ".3g"
+                            ),
                             f"{modal_low:.3g}\u2013{modal_high:.3g} (excluded)"
                             if check.name == "modal"
                             else f"{check.limit:.3g}",
-                            f"{check.margin:.3g}",
+                            _margin_3g(check.margin),
                             {
                                 "stability": "m",
                                 "modal": "s",

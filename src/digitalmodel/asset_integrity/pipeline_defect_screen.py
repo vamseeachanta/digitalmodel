@@ -24,7 +24,7 @@ from digitalmodel.asset_integrity.circumferential_defect import (
 )
 from digitalmodel.asset_integrity.assessment.ffs_decision import DecisionBands, decide
 from digitalmodel.asset_integrity.assessment.ffs_report import FFSReport
-from digitalmodel.common.limits import within_limit
+from digitalmodel.common.limits import display_round, within_limit
 
 VALIDATION_RECORDS = (
     "docs/domains/asset-integrity/b31g-validation-2026-06-27.md",
@@ -33,6 +33,17 @@ VALIDATION_RECORDS = (
     "docs/domains/asset-integrity/ffs-validation-record-2026-06-27.md",
 )
 RECORD_BASE = "https://github.com/vamseeachanta/digitalmodel/blob/main/"
+
+
+def _ratio_text(margin):
+    """allowable/demand to 3 decimals; below 1 it never reads "1.000" (#5438)."""
+    if margin != margin:
+        return "not evaluated"
+    shown = display_round(margin, 3, 1.0)
+    digits = 3
+    while digits < 12 and round(margin, digits) != shown:
+        digits += 1
+    return f"{shown:.{digits}f}"
 
 
 def _pressure_row(name, result, capacity, allowable, demand):
@@ -171,7 +182,7 @@ def _decision(rows, applicability):
             "Reduce each exceeded demand to its limit; engineering review required."
         )
     decision["governing_criterion"] = (
-        f"{governing['method']}: allowable/demand={governing['margin']:.3f}; "
+        f"{governing['method']}: allowable/demand={_ratio_text(governing['margin'])}; "
         + criterion
     )
     return governing["method"], decision
@@ -213,7 +224,7 @@ def _flagged_with_known_failure(rows, failed, applicability, decision):
         demand_limits_psi=dict(pressure=pressure, axial_membrane_stress=axial),
     )
     exceeded = "; ".join(
-        f"{row['method']}: allowable/demand={row['margin']:.3f} "
+        f"{row['method']}: allowable/demand={_ratio_text(row['margin'])} "
         f"(allowable={row['allowable_axial_stress_psi'] if row is axial_row else row['allowable_pressure_psi']:.3f} psi, "
         f"demand={row['demand_psi']:.3f} psi)"
         for row in failed
@@ -289,6 +300,8 @@ def _comparison(rows):
         status += ": " + "; ".join(app["notes"]) if app["notes"] else ""
         if row.get("level1_extent_screen_ok") is False:
             status += "; Level-1 extent screen failed; membrane check performed"
+        if app["ok"] and isinstance(row["margin"], float):
+            row = {**row, "margin": _ratio_text(row["margin"])}
         values = [
             row["method"]
             + (

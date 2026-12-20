@@ -5,7 +5,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate
 
 from digitalmodel.workflows.vessel_capability_layout import (
-    bind_screening, reject_wave_preview, _criterion_status, _finite,
+    bind_screening, reject_wave_preview, _criterion_status, _finite, _util_text,
 )
 
 
@@ -30,7 +30,7 @@ def _criterion_rows(cases, criteria):
                        'NOT_EVALUATED': 'Not evaluated'}[status]
             utilization = max((check['utilization'] for check in case['checks']
                 if check['id'] == criterion['id'] and _finite(check.get('utilization'))), default=None)
-            cells.append(wording + (f' ({utilization:.3f})' if utilization is not None else ''))
+            cells.append(wording + (f' ({_util_text(utilization)})' if utilization is not None else ''))
         rows.append([f"CASE-{case['index']:03d}", f"{case['hs_m']:g}", f"{case['tp_s']:g}"] + cells)
     return rows
 

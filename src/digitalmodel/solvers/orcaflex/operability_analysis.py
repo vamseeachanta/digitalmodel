@@ -11,7 +11,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime
 
-from digitalmodel.common.limits import within_limit, within_limit_each
+from digitalmodel.common.limits import display_round, within_limit, within_limit_each
 
 # Import visualization libraries
 try:
@@ -458,7 +458,7 @@ class OperabilityAnalyzer:
                     <td>{row['max_tension']:.1f}</td>
                     <td>{mean_tension_str}</td>
                     <td>{damaged_str}</td>
-                    <td>{row['utilization_ratio']:.3f}</td>
+                    <td>{_ratio_text(row['utilization_ratio'])}</td>
                     <td>{row['status']}</td>
                 </tr>
             """
@@ -667,6 +667,18 @@ class OperabilityAnalyzer:
 
 
 # Example usage
+
+
+def _ratio_text(value: float, places: int = 3, limit: float = 1.0) -> str:
+    """Utilisation to 3 places; more where 3 places would read as the limit (#5438)."""
+    if value is None or not np.isfinite(value):
+        return "not evaluated"
+    shown = display_round(value, places, limit)
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{value:.{places}f}"
+
+
 if __name__ == "__main__":
     # Example: Create analyzer and generate sample report
     analyzer = OperabilityAnalyzer(Path("./projects/example_project"))

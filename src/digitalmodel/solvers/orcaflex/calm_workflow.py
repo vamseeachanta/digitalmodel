@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from digitalmodel.solvers.orcaflex.library_generator import warn_unconfirmed_library_value
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
 from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
 from digitalmodel.common.limits import within_limit
@@ -104,6 +105,7 @@ def _load_generic(
     key = relative.as_posix()
     raw = path.read_bytes()
     sources[key] = _digest(raw)
+    warn_unconfirmed_library_value(path)  # #5434: unsourced chain masses
 
     def expand(node: Any) -> Any:
         if isinstance(node, list):

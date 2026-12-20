@@ -21,6 +21,29 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+NOT_EVALUATED = "not evaluated"
+
+
+def _num(value: Any, fmt: str = ".2f", suffix: str = "") -> str:
+    """A metric for the report; a missing or non-finite one reads 'not evaluated' (#5438)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value \
+            or value in (float("inf"), float("-inf")):
+        return NOT_EVALUATED
+    return f"{value:{fmt}}{suffix}"
+
+
+def _status(passed: Any) -> str:
+    """Pass/fail word; a result with no verdict reads 'not evaluated', never fail or pass."""
+    if passed is True:
+        return "✓ Pass"
+    if passed is False:
+        return "✗ Fail"
+    return NOT_EVALUATED
+
+
+def _status_colour(passed: Any) -> str:
+    return "green" if passed is True else "red" if passed is False else "grey"
+
 
 class BenchmarkReportGenerator:
     """Generate interactive HTML reports from benchmark results."""
@@ -121,16 +144,16 @@ class BenchmarkReportGenerator:
 
         stats_text = f"""
         <b>Benchmark Summary</b><br>
-        Total Tests: {summary.get('total', 0)}<br>
-        Passed: {summary.get('passed', 0)}<br>
-        Failed: {summary.get('failed', 0)}<br>
-        Pass Rate: {summary.get('pass_rate', 0):.1f}%<br>
+        Total Tests: {_num(summary.get('total'), 'd')}<br>
+        Passed: {_num(summary.get('passed'), 'd')}<br>
+        Failed: {_num(summary.get('failed'), 'd')}<br>
+        Pass Rate: {_num(summary.get('pass_rate'), '.1f', '%')}<br>
         <br>
         <b>Performance Metrics</b><br>
-        Avg Execution Time: {summary.get('avg_execution_time_ms', 0):.2f}ms<br>
-        Max Execution Time: {summary.get('max_execution_time_ms', 0):.2f}ms<br>
-        Avg Memory Peak: {summary.get('avg_memory_peak_mb', 0):.2f}MB<br>
-        Max Memory Peak: {summary.get('max_memory_peak_mb', 0):.2f}MB
+        Avg Execution Time: {_num(summary.get('avg_execution_time_ms'), '.2f', 'ms')}<br>
+        Max Execution Time: {_num(summary.get('max_execution_time_ms'), '.2f', 'ms')}<br>
+        Avg Memory Peak: {_num(summary.get('avg_memory_peak_mb'), '.2f', 'MB')}<br>
+        Max Memory Peak: {_num(summary.get('max_memory_peak_mb'), '.2f', 'MB')}
         """
 
         fig = go.Figure(data=[go.Table(
@@ -188,10 +211,11 @@ class BenchmarkReportGenerator:
             return go.Figure().add_annotation(text="No data available")
 
         names = [r.get("name", "Unknown") for r in results]
-        times = [r.get("metrics", {}).get("execution_time_ms", 0) for r in results]
-        passed = [r.get("passed", False) for r in results]
+        # A missing time is a gap, not a zero bar; a missing verdict is grey (#5438).
+        times = [r.get("metrics", {}).get("execution_time_ms") for r in results]
+        passed = [r.get("passed") for r in results]
 
-        colors = ["green" if p else "red" for p in passed]
+        colors = [_status_colour(p) for p in passed]
 
         fig = go.Figure(data=[
             go.Bar(
@@ -221,8 +245,8 @@ class BenchmarkReportGenerator:
             return go.Figure().add_annotation(text="No data available")
 
         names = [r.get("name", "Unknown") for r in results]
-        memory_peak = [r.get("metrics", {}).get("memory_peak_mb", 0) for r in results]
-        memory_avg = [r.get("metrics", {}).get("memory_avg_mb", 0) for r in results]
+        memory_peak = [r.get("metrics", {}).get("memory_peak_mb") for r in results]
+        memory_avg = [r.get("metrics", {}).get("memory_avg_mb") for r in results]
 
         fig = go.Figure(data=[
             go.Bar(x=names, y=memory_peak, name="Peak Memory (MB)",
@@ -247,14 +271,17 @@ class BenchmarkReportGenerator:
         """Create pass/fail distribution figure."""
         summary = benchmark_data.get("summary", {})
 
-        passed = summary.get("passed", 0)
-        failed = summary.get("failed", 0)
+        passed = summary.get("passed") or 0
+        failed = summary.get("failed") or 0
+        # Tests without a verdict get their own grey slice (#5438).
+        total = summary.get("total")
+        unevaluated = max(total - passed - failed, 0) if isinstance(total, int) else 0
 
         fig = go.Figure(data=[
             go.Pie(
-                labels=["Passed", "Failed"],
-                values=[passed, failed],
-                marker=dict(colors=["green", "red"]),
+                labels=["Passed", "Failed", "Not evaluated"],
+                values=[passed, failed, unevaluated],
+                marker=dict(colors=["green", "red", "grey"]),
                 hovertemplate="<b>%{label}</b><br>Count: %{value}<extra></extra>",
             )
         ])
@@ -437,19 +464,19 @@ class BenchmarkReportGenerator:
 
                 <div class="summary-grid">
                     <div class="summary-card">
-                        <div class="value">{benchmark_data.get("summary", {}).get("total", 0)}</div>
+                        <div class="value">{_num(benchmark_data.get("summary", {}).get("total"), "d")}</div>
                         <div class="label">Total Tests</div>
                     </div>
                     <div class="summary-card">
-                        <div class="value">{benchmark_data.get("summary", {}).get("passed", 0)}</div>
+                        <div class="value">{_num(benchmark_data.get("summary", {}).get("passed"), "d")}</div>
                         <div class="label">Passed</div>
                     </div>
                     <div class="summary-card">
-                        <div class="value">{benchmark_data.get("summary", {}).get("failed", 0)}</div>
+                        <div class="value">{_num(benchmark_data.get("summary", {}).get("failed"), "d")}</div>
                         <div class="label">Failed</div>
                     </div>
                     <div class="summary-card">
-                        <div class="value">{benchmark_data.get("summary", {}).get("pass_rate", 0):.1f}%</div>
+                        <div class="value">{_num(benchmark_data.get("summary", {}).get("pass_rate"), ".1f", "%")}</div>
                         <div class="label">Pass Rate</div>
                     </div>
                 </div>
@@ -512,13 +539,13 @@ class BenchmarkReportGenerator:
         # Create results table
         results_table = "<tr><th>Name</th><th>Category</th><th>Time (ms)</th><th>Memory (MB)</th><th>Status</th></tr>"
         for result in results:
-            status = "✓ Pass" if result.get("passed") else "✗ Fail"
+            status = _status(result.get("passed"))
             results_table += f"""
             <tr>
                 <td>{result.get("name", "Unknown")}</td>
                 <td>{result.get("category", "Unknown")}</td>
-                <td>{result.get("metrics", {}).get("execution_time_ms", 0):.2f}</td>
-                <td>{result.get("metrics", {}).get("memory_peak_mb", 0):.2f}</td>
+                <td>{_num(result.get("metrics", {}).get("execution_time_ms"))}</td>
+                <td>{_num(result.get("metrics", {}).get("memory_peak_mb"))}</td>
                 <td>{status}</td>
             </tr>
             """
@@ -544,12 +571,12 @@ class BenchmarkReportGenerator:
 
             <div class="summary">
                 <h2>Summary</h2>
-                <p>Total Tests: {summary.get("total", 0)}</p>
-                <p>Passed: {summary.get("passed", 0)}</p>
-                <p>Failed: {summary.get("failed", 0)}</p>
-                <p>Pass Rate: {summary.get("pass_rate", 0):.1f}%</p>
-                <p>Avg Time: {summary.get("avg_execution_time_ms", 0):.2f}ms</p>
-                <p>Avg Memory: {summary.get("avg_memory_peak_mb", 0):.2f}MB</p>
+                <p>Total Tests: {_num(summary.get("total"), "d")}</p>
+                <p>Passed: {_num(summary.get("passed"), "d")}</p>
+                <p>Failed: {_num(summary.get("failed"), "d")}</p>
+                <p>Pass Rate: {_num(summary.get("pass_rate"), ".1f", "%")}</p>
+                <p>Avg Time: {_num(summary.get("avg_execution_time_ms"), ".2f", "ms")}</p>
+                <p>Avg Memory: {_num(summary.get("avg_memory_peak_mb"), ".2f", "MB")}</p>
             </div>
 
             <h2>Results</h2>

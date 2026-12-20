@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value
 
 from .sn_curves import PowerLawSNCurve
 from .worked_examples import ExampleResult
@@ -279,10 +280,11 @@ class DesignCodeReport:
         for item in sorted(contribs, key=lambda x: x.get("stress_range", 0.0)):
             rows.append(
                 "<tr>"
-                f"<td>{item.get('stress_range', 0.0):.2f}</td>"
-                f"<td>{item.get('cycles_applied', 0.0):.3e}</td>"
-                f"<td>{item.get('cycles_allowable', 0.0):.3e}</td>"
-                f"<td>{item.get('damage_increment', 0.0):.6f}</td>"
+                # A missing entry reads "not evaluated", never 0 (#5438).
+                f"<td>{format_value(item.get('stress_range'), '.2f')}</td>"
+                f"<td>{format_value(item.get('cycles_applied'), '.3e')}</td>"
+                f"<td>{format_value(item.get('cycles_allowable'), '.3e')}</td>"
+                f"<td>{format_value(item.get('damage_increment'), '.6f')}</td>"
                 "</tr>"
             )
         header = "<thead><tr><th>Stress Range (MPa)</th><th>ni</th><th>Ni</th><th>ni/Ni</th></tr></thead>"
@@ -293,14 +295,22 @@ class DesignCodeReport:
         life_years = float(self.payload["life_years"])
         dff = float(self.payload["dff"])
         dff_damage = damage * dff
-        status = "PASS" if within_limit(dff_damage, 1.0) else "FAIL"
-        css = "status-pass" if status == "PASS" else "status-fail"
-        life_text = "∞" if not np.isfinite(life_years) else f"{life_years:.2f}"
+        # A missing damage reads NOT EVALUATED, not FAIL with "nan"; D×DFF keeps
+        # the digits that stop a fail reading 1.0000 (#5438).
+        if math.isnan(dff_damage):
+            status, css = "NOT EVALUATED", "status-na"
+        else:
+            status = "PASS" if within_limit(dff_damage, 1.0) else "FAIL"
+            css = "status-pass" if status == "PASS" else "status-fail"
+        if math.isnan(life_years):
+            life_text = NOT_EVALUATED
+        else:
+            life_text = "∞" if not np.isfinite(life_years) else f"{life_years:.2f}"
         return (
             "<div class='summary-box'>"
-            f"<div><strong>Total Damage:</strong> {damage:.6f}</div>"
+            f"<div><strong>Total Damage:</strong> {format_value(damage, '.6f')}</div>"
             f"<div><strong>Life (years):</strong> {life_text}</div>"
-            f"<div><strong>DFF:</strong> {dff:.2f} (D×DFF={dff_damage:.4f})</div>"
+            f"<div><strong>DFF:</strong> {dff:.2f} (D×DFF={format_ratio(dff_damage, 4)})</div>"
             f"<div class='{css}'><strong>{status}</strong></div>"
             "</div>"
         )
@@ -364,6 +374,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
     .summary-box {{ display: grid; grid-template-columns: repeat(2, minmax(240px, 1fr)); gap: 8px; }}
     .status-pass {{ color: #1f7a3a; font-size: 1.05em; }}
     .status-fail {{ color: #c62828; font-size: 1.05em; }}
+    .status-na {{ color: #555; font-size: 1.05em; }}
   </style>
 </head>
 <body>

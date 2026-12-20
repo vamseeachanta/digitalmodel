@@ -36,6 +36,8 @@ from typing import Any, Mapping
 import yaml
 from scipy.optimize import brentq
 
+from digitalmodel.common.limits import display_round
+
 from digitalmodel.installation.pipelay.ils.criteria import (
     GRADE_SMYS_PA,
     OVERBEND_STRAIN_LIMITS,
@@ -383,6 +385,20 @@ def _f(value: float, digits: int) -> str:
     return f"{value:.{digits}f}"
 
 
+def _beside(value: float, digits: int, limit: float) -> str:
+    """``value`` to ``digits`` decimals; one that differs from ``limit`` never
+    reads as it -- digits are added until the two differ (#5438)."""
+    shown = display_round(value, digits, limit)
+    while digits < 12 and round(value, digits) != shown:
+        digits += 1
+    return f"{shown:.{digits}f}"
+
+
+def _uc(value: float) -> str:
+    """Utilisation to 0.001; above 1 it never reads "1.000" (#5438)."""
+    return _beside(value, 3, 1.0)
+
+
 def _verdict(row: LayRow) -> str:
     return "PASS" if row.passes else "FAIL"
 
@@ -391,10 +407,10 @@ def _check_cells(row: LayRow) -> list[str]:
     by_name = {c.name: c for c in row.checks}
     over, top = by_name["Overbend strain"], by_name["Top tension"]
     sag = by_name.get(SAGBEND)
-    sag_cells = ((_f(sag.demand, 1), _f(sag.utilisation, 3)) if sag else
+    sag_cells = ((_f(sag.demand, 1), _uc(sag.utilisation)) if sag else
                  (NOT_EVALUATED, NOT_EVALUATED))
     return [_f(row.values["top_tension_kn"], 1), sag_cells[0], _f(over.demand * 100, 4),
-            sag_cells[1], _f(over.utilisation, 3), _f(top.utilisation, 3)]
+            sag_cells[1], _uc(over.utilisation), _uc(top.utilisation)]
 
 
 # Short headers keep the numeric tables inside the page; the legend explains them.
@@ -420,9 +436,9 @@ def answer(result: CaseResult) -> str:
     ]
     for lc, row in failing:
         reasons = "; ".join(
-            f"{c.name.lower()} {_f(c.demand, 1 if c.unit != 'strain' else 5)} {c.unit} "
+            f"{c.name.lower()} {_beside(c.demand, 1 if c.unit != 'strain' else 5, c.limit)} {c.unit} "
             f"exceeds the limit {_f(c.limit, 1 if c.unit != 'strain' else 5)} {c.unit} "
-            f"(utilisation {_f(c.utilisation, 3)})"
+            f"(utilisation {_uc(c.utilisation)})"
             for c in row.checks if not c.passes)
         lines.append(f"Load case {lc.case_id} ({lc.description}) fails: {reasons}.")
     lines.append(f"Dynamic and stinger contact results are {NOT_EVALUATED}: {result.solver}.")
