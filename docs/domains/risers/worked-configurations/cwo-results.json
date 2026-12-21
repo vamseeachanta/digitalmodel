@@ -1,0 +1,455 @@
+[
+  {
+    "depth_m": 500.0,
+    "criteria": {
+      "top_tension_within_rating": {
+        "criterion": {
+          "name": "top_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 1600000.0,
+        "margin_n": 1900000.0,
+        "status": "pass"
+      },
+      "effective_tension_stress_joint_base": {
+        "criterion": {
+          "name": "effective_tension_stress_joint_base",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 905374.0,
+        "margin_n": 905374.0,
+        "status": "pass"
+      },
+      "effective_tension_edp_connector": {
+        "criterion": {
+          "name": "effective_tension_edp_connector",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 689627.0,
+        "margin_n": 689627.0,
+        "status": "pass"
+      },
+      "anti_recoil_tension_within_rating": {
+        "criterion": {
+          "name": "anti_recoil_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 1520000.0,
+        "margin_n": 1980000.0,
+        "status": "pass"
+      }
+    },
+    "tension": {
+      "frame_weight_n": 294199.5,
+      "upper_top_n": 1305800.5,
+      "rotary_n": 1292600.5751,
+      "stress_joint_base_n": 905373.5213,
+      "edp_bottom_n": 689627.2213,
+      "stack_bottom_n": 52194.9713,
+      "submerged_weight_n": 1253605.5287,
+      "released_weight_n": 910372.7787
+    },
+    "comparators": {
+      "rotary_n": {
+        "reference_value_n": 1292600.0,
+        "comparator_value_n": 1292600.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stress_joint_base_n": {
+        "reference_value_n": 905374.0,
+        "comparator_value_n": 905374.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "edp_bottom_n": {
+        "reference_value_n": 689627.0,
+        "comparator_value_n": 689627.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stack_bottom_n": {
+        "reference_value_n": 52195.0,
+        "comparator_value_n": 52195.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "released_weight_n": {
+        "reference_value_n": 910373.0,
+        "comparator_value_n": 910373.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      }
+    },
+    "release": {
+      "time_s": 0.1,
+      "momentum_Ns": 60962.4,
+      "kinetic_J": 15504.5,
+      "energy_residual_J": 0.0,
+      "displacement_m": 0.0254329
+    },
+    "beam_s": [
+      11.8151,
+      5.90364,
+      3.93307,
+      2.94738,
+      2.3559
+    ],
+    "string_s": [
+      15.67,
+      7.83502,
+      5.22335,
+      3.91751,
+      3.13401
+    ],
+    "trials": [
+      {
+        "top_N": 1568000.0,
+        "ratio": 0.729588,
+        "change_pct": -1.84431,
+        "rating_margin_N": 1932000.0,
+        "stress_margin": 0.270412,
+        "joint_N": 873374.0,
+        "edp_N": 657627.0
+      },
+      {
+        "top_N": 1600000.0,
+        "ratio": 0.743296,
+        "change_pct": 0.0,
+        "rating_margin_N": 1900000.0,
+        "stress_margin": 0.256704,
+        "joint_N": 905374.0,
+        "edp_N": 689627.0
+      },
+      {
+        "top_N": 1760000.0,
+        "ratio": 0.81031,
+        "change_pct": 9.01578,
+        "rating_margin_N": 1740000.0,
+        "stress_margin": 0.18969,
+        "joint_N": 1065370.0,
+        "edp_N": 849627.0
+      }
+    ]
+  },
+  {
+    "depth_m": 1000.0,
+    "criteria": {
+      "top_tension_within_rating": {
+        "criterion": {
+          "name": "top_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 2200000.0,
+        "margin_n": 1300000.0,
+        "status": "pass"
+      },
+      "effective_tension_stress_joint_base": {
+        "criterion": {
+          "name": "effective_tension_stress_joint_base",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 1151520.0,
+        "margin_n": 1151520.0,
+        "status": "pass"
+      },
+      "effective_tension_edp_connector": {
+        "criterion": {
+          "name": "effective_tension_edp_connector",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 935770.0,
+        "margin_n": 935770.0,
+        "status": "pass"
+      },
+      "anti_recoil_tension_within_rating": {
+        "criterion": {
+          "name": "anti_recoil_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 2090000.0,
+        "margin_n": 1410000.0,
+        "status": "pass"
+      }
+    },
+    "tension": {
+      "frame_weight_n": 294199.5,
+      "upper_top_n": 1905800.5,
+      "rotary_n": 1892600.5751,
+      "stress_joint_base_n": 1151516.0335,
+      "edp_bottom_n": 935769.7335,
+      "stack_bottom_n": 298337.4835,
+      "submerged_weight_n": 1607463.0165,
+      "released_weight_n": 1264230.2665
+    },
+    "comparators": {
+      "rotary_n": {
+        "reference_value_n": 1892600.0,
+        "comparator_value_n": 1892600.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stress_joint_base_n": {
+        "reference_value_n": 1151520.0,
+        "comparator_value_n": 1151520.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "edp_bottom_n": {
+        "reference_value_n": 935770.0,
+        "comparator_value_n": 935770.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stack_bottom_n": {
+        "reference_value_n": 298337.0,
+        "comparator_value_n": 298337.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "released_weight_n": {
+        "reference_value_n": 1264230.0,
+        "comparator_value_n": 1264230.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      }
+    },
+    "release": {
+      "time_s": 0.1,
+      "momentum_Ns": 82576.7,
+      "kinetic_J": 19454.6,
+      "energy_residual_J": 0.0,
+      "displacement_m": 0.0235595
+    },
+    "beam_s": [
+      20.0933,
+      10.0403,
+      6.69184,
+      5.01766,
+      4.01301
+    ],
+    "string_s": [
+      23.1061,
+      11.553,
+      7.70202,
+      5.77652,
+      4.62121
+    ],
+    "trials": [
+      {
+        "top_N": 2156000.0,
+        "ratio": 0.894615,
+        "change_pct": -1.84012,
+        "rating_margin_N": 1344000.0,
+        "stress_margin": 0.105385,
+        "joint_N": 1107520.0,
+        "edp_N": 891770.0
+      },
+      {
+        "top_N": 2200000.0,
+        "ratio": 0.911386,
+        "change_pct": 0.0,
+        "rating_margin_N": 1300000.0,
+        "stress_margin": 0.0886145,
+        "joint_N": 1151520.0,
+        "edp_N": 935770.0
+      },
+      {
+        "top_N": 2420000.0,
+        "ratio": 0.993785,
+        "change_pct": 9.04115,
+        "rating_margin_N": 1080000.0,
+        "stress_margin": 0.00621474,
+        "joint_N": 1371520.0,
+        "edp_N": 1155770.0
+      }
+    ]
+  },
+  {
+    "depth_m": 2000.0,
+    "criteria": {
+      "top_tension_within_rating": {
+        "criterion": {
+          "name": "top_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 3000000.0,
+        "margin_n": 500000.0,
+        "status": "pass"
+      },
+      "effective_tension_stress_joint_base": {
+        "criterion": {
+          "name": "effective_tension_stress_joint_base",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 1243800.0,
+        "margin_n": 1243800.0,
+        "status": "pass"
+      },
+      "effective_tension_edp_connector": {
+        "criterion": {
+          "name": "effective_tension_edp_connector",
+          "relation": ">",
+          "limit_n": 0.0,
+          "basis": "assumed: issue criterion: effective tension positive"
+        },
+        "computed_n": 1028050.0,
+        "margin_n": 1028050.0,
+        "status": "pass"
+      },
+      "anti_recoil_tension_within_rating": {
+        "criterion": {
+          "name": "anti_recoil_tension_within_rating",
+          "relation": "<=",
+          "limit_n": 3500000.0,
+          "basis": "assumed: generic assumed value for a public worked configuration"
+        },
+        "computed_n": 2850000.0,
+        "margin_n": 650000.0,
+        "status": "pass"
+      }
+    },
+    "tension": {
+      "frame_weight_n": 294199.5,
+      "upper_top_n": 2705800.5,
+      "rotary_n": 2692600.5751,
+      "stress_joint_base_n": 1243801.058,
+      "edp_bottom_n": 1028054.758,
+      "stack_bottom_n": 390622.508,
+      "submerged_weight_n": 2315177.992,
+      "released_weight_n": 1971945.242
+    },
+    "comparators": {
+      "rotary_n": {
+        "reference_value_n": 2692600.0,
+        "comparator_value_n": 2692600.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stress_joint_base_n": {
+        "reference_value_n": 1243800.0,
+        "comparator_value_n": 1243800.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "edp_bottom_n": {
+        "reference_value_n": 1028050.0,
+        "comparator_value_n": 1028050.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "stack_bottom_n": {
+        "reference_value_n": 390623.0,
+        "comparator_value_n": 390623.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      },
+      "released_weight_n": {
+        "reference_value_n": 1971950.0,
+        "comparator_value_n": 1971950.0,
+        "difference_n": 0.0,
+        "relative_tolerance": 1e-09,
+        "status": "pass",
+        "scope": "static vertical string, no offset or current; independent math-only ledger"
+      }
+    },
+    "release": {
+      "time_s": 0.1,
+      "momentum_Ns": 87805.3,
+      "kinetic_J": 13476.0,
+      "energy_residual_J": 0.0,
+      "displacement_m": 0.0153476
+    },
+    "beam_s": [
+      35.656,
+      17.8035,
+      11.8656,
+      8.89795,
+      7.11762
+    ],
+    "string_s": [
+      38.4083,
+      19.2042,
+      12.8028,
+      9.60208,
+      7.68166
+    ],
+    "trials": [
+      {
+        "top_N": 2940000.0,
+        "ratio": 1.0414,
+        "change_pct": -1.8995,
+        "rating_margin_N": 560000.0,
+        "stress_margin": -0.0414043,
+        "joint_N": 1183800.0,
+        "edp_N": 968055.0
+      },
+      {
+        "top_N": 3000000.0,
+        "ratio": 1.06157,
+        "change_pct": 0.0,
+        "rating_margin_N": 500000.0,
+        "stress_margin": -0.0615688,
+        "joint_N": 1243800.0,
+        "edp_N": 1028050.0
+      },
+      {
+        "top_N": 3300000.0,
+        "ratio": 1.16163,
+        "change_pct": 9.42593,
+        "rating_margin_N": 200000.0,
+        "stress_margin": -0.161631,
+        "joint_N": 1543800.0,
+        "edp_N": 1328050.0
+      }
+    ]
+  }
+]

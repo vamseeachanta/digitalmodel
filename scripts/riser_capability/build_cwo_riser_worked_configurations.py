@@ -1,6 +1,6 @@
-"""Open-water completion/workover (C/WO) riser worked configurations: tension-only first slice (#3945).
+"""Open-water completion/workover (C/WO) riser worked configurations: three depth cases (#3945).
 
-The slice reads one caller-supplied case (``--input``), evaluates the existing solver-free
+With no paths, build the committed studies. The tension-only interface reads one case (``--input``), evaluates the existing solver-free
 ``open_water.tension_references`` and writes a JSON record and an HTML report to ``--output-dir``.
 ``--check`` regenerates both in memory and fails when the files in ``--output-dir`` differ.
 
@@ -227,13 +227,176 @@ def build_outputs(input_path):
             Path(f"{stem}.html"): render_html(result, str(input_path))}
 
 
+def joint_ratio(model, config):
+    """Hermite beam with imposed rotary translation and a fixed wellhead."""
+    import numpy as np
+    from scipy.linalg import solve
+    from digitalmodel.drilling_riser.global_model.open_water import beam_model
+
+    segments, rotary = beam_model(model, max_element_m=config["max_element_m"])
+    size = 2 * (len(segments) + 1)
+    stiffness = np.zeros((size, size))
+    offset = model.environment.water_depth_m * config["offset_ratio"]
+    spring = model.tensioners.total_vertical_tension_n / model.tensioners.anchor_height_m
+    stiffness[0, 0] = spring
+    z = model.tension_frame.z_m
+    levels = [z]
+    for i, segment in enumerate(segments):
+        h = segment.length_m
+        tension = (segment.te_top_n + segment.te_bottom_n) / 2
+        block = slice(2*i, 2*i+4)
+        # Three Gauss points integrate the quartic slope product exactly.
+        for x, weight in zip((-math.sqrt(0.6), 0, math.sqrt(0.6)), (5/9, 8/9, 5/9)):
+            u = (1+x)/2
+            slope = np.array([6*u*(u-1)/h, 1-4*u+3*u*u, 6*u*(1-u)/h, 3*u*u-2*u])
+            curvature = np.array([12*u-6, h*(6*u-4), 6-12*u, h*(6*u-2)]) / h**2
+            stiffness[block, block] += weight*h/2 * (
+                segment.ei_nm2 * np.outer(curvature, curvature) + tension*np.outer(slope, slope))
+        levels.append(levels[-1]-h)
+    disp = np.zeros(size)
+    disp[2*rotary] = offset
+    rhs = -stiffness @ disp
+    rhs[0] += spring*offset
+    free = np.delete(np.arange(size-2), 2*rotary)
+    disp[free] = solve(stiffness[np.ix_(free, free)], rhs[free], assume_a="pos")
+    peak = 0
+    z = model.rotary_z_m
+    for section in model.riser:
+        bottom = z-section.length_m
+        if section.name.startswith("Stress joint"):
+            a, b = section.stress_id_m/2, section.stress_od_m/2
+            for i, seg in enumerate(segments):
+                if not bottom < (levels[i]+levels[i+1])/2 < z:
+                    continue
+                h = seg.length_m
+                y, theta, v, phi = disp[2*i:2*i+4]
+                for end, force in enumerate((seg.te_top_n, seg.te_bottom_n)):
+                    k = ((12*end-6)*(y-v)/h + (6*end-4)*theta + (6*end-2)*phi)/h
+                    elevation = levels[i+end]
+                    pi = model.contents.pressure_pa + G*model.contents.density_kg_m3*(
+                        model.contents.pressure_ref_z_m-elevation)
+                    po = G*model.environment.water_density_kg_m3*max(0, -elevation)
+                    # Subtract the Lame mean from all three principal stresses.
+                    # Check both fibres. Equivalent stress increases with |axial|.
+                    direct = abs(force)/(math.pi*(b*b-a*a))
+                    for radius in (a, b):
+                        bend = abs(k)*seg.ei_nm2*radius/(math.pi*(b**4-a**4)/4)
+                        q = (pi-po)*a*a*b*b/((b*b-a*a)*radius**2)
+                        peak = max(peak, math.hypot(direct+bend, math.sqrt(3)*q))
+        z = bottom
+    if peak <= 0:
+        raise ValueError("no stress joint evaluated")
+    return peak / (config["yield_pa"] * config["allowable_ratio"])
+
+
+def depth_case(doc):
+    from copy import deepcopy
+    from digitalmodel.drilling_riser.global_model.hand_checks import wkb_string_periods
+    from digitalmodel.drilling_riser.global_model import open_water as ow
+
+    cfg = doc["screen"]
+    ref = build_result(doc)
+    rating = doc["criteria"]["tensioner_rating_n"]["value"]
+    model = _reference_model(doc["spec"], rating)
+    chain = ref["tension_reference"]
+    release = ow.release_reference(model)
+    time = cfg["release_time_s"]
+    z, v = release["z"](time), release["v"](time)
+    mass, force, k = release["mass_kg"], release["net_force_n"], release["k_w_n_m"]
+    energy = mass*v*v/2
+    motion = dict(time_s=time, momentum_Ns=mass*v, kinetic_J=energy,
+                  energy_residual_J=energy+k*z*z/2-force*z, displacement_m=z)
+    step = cfg["max_element_m"]
+    beam = ow.reference_periods(model, 5, max_element_m=step)
+    string = wkb_string_periods(ow.beam_model(model, max_element_m=step)[0], 5)
+    base = joint_ratio(model, cfg)
+    trials = []
+    for factor in cfg["tension_multipliers"]:
+        trial = deepcopy(doc["spec"])
+        trial["tensioners"]["total_vertical_tension_n"] *= factor
+        changed = _reference_model(trial, rating)
+        ratio = joint_ratio(changed, cfg)
+        tension = ow.tension_references(changed)
+        applied = changed.tensioners.total_vertical_tension_n
+        trials.append(dict(top_N=applied, ratio=ratio, change_pct=100*(ratio/base-1),
+                           rating_margin_N=rating-applied, stress_margin=1-ratio,
+                           joint_N=tension["stress_joint_base_n"], edp_N=tension["edp_bottom_n"]))
+    data = dict(depth_m=model.environment.water_depth_m, criteria=ref["criteria"],
+                tension={key: val for key, val in chain.items() if key.endswith("_n")},
+                comparators=ref["comparators"], release=motion, beam_s=beam, string_s=string,
+                trials=trials)
+    rounded = _scr_builder().round_values(data)
+    rounded["tension"] = {key: round(value, 4) for key, value in data["tension"].items()}
+    rounded["release"]["energy_residual_J"] = round(motion["energy_residual_J"], 6) + 0.0
+    return rounded
+
+
+def depth_outputs():
+    root = HERE.parents[1]
+    files = {}
+    cases = []
+    lines = ["# Open-water completion riser", "",
+             "Check positive stress-joint and EDP tension, the 3500 kN frame rating and "
+             "joint stress below the assumed 0.67 times 450 MPa. Limits are illustrative. "
+             "ISO 13628-7 and API RP 17G identify the method family only. "
+             "The YAML inputs adapt the generic open-water test fixture.", "",
+             "The static Hermite beam has a fixed wellhead and 2% rotary offset. "
+             "Pressure, effective tension and curvature give the larger bore or outer "
+             "fibre von Mises stress. Independent offset stress verification is not established. "
+             "The JSON includes the independent weight ledger and the release work balance. "
+             "The WKB string omits bending and support details. Differences from the beam "
+             "are diagnostics with no assumed tolerance.", ""]
+    for i, depth in enumerate((500, 1000, 2000), 1):
+        name = f"cwo-{depth}m"
+        path = root / "examples/workflows/riser-worked-configurations" / (name+".yml")
+        r = depth_case(yaml.safe_load(path.read_text(encoding="utf8")))
+        cases.append(r)
+        svg = Path("figures") / (name+".svg")
+        labels = ["Tension frame", "Rotary", f"Riser joints ({depth} m water)", "Stress joint",
+                  "EDP", "LRP", "Tree", "Wellhead"]
+        files[svg] = ('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="265" viewBox="0 0 360 265">'
+                      '<path d="M45 18V242" stroke="currentColor"/>' +
+                      "".join(f'<rect x="31" y="{10+j*32}" width="28" height="16" stroke="currentColor" fill="none"/>'
+                              f'<text x="80" y="{23+j*32}" fill="currentColor">{label}</text>'
+                              for j, label in enumerate(labels)) + "</svg>\n")
+        lines.extend([f"## {depth} m water depth", "", f"![Stack, schematic]({svg.as_posix()})", "",
+                      "| Top kN | Joint kN | EDP kN | Stress ratio | Change % |",
+                      "|---:|---:|---:|---:|---:|"])
+        for trial in r["trials"]:
+            lines.append(f"| {trial['top_N']/1000:.1f} | {trial['joint_N']/1000:.1f} | "
+                         f"{trial['edp_N']/1000:.1f} | {trial['ratio']:.4f} | {trial['change_pct']:+.2f} |")
+        failed = sum(t["stress_margin"] < 0 for t in r["trials"])
+        lines.extend(["", f"Table {2*i-1}. Tension sensitivity relative to the middle row.", "",
+                      f"{failed} of the three settings exceed the assumed joint limit.", "",
+                      "| Mode | Beam s | String s |", "|---:|---:|---:|"])
+        for n, (beam, string) in enumerate(zip(r["beam_s"], r["string_s"]), 1):
+            lines.append(f"| {n} | {beam:.4f} | {string:.4f} |")
+        motion = r["release"]
+        lines.extend(["", f"Table {2*i}. Period comparison at the base tension.", "",
+                      f"Rigid EDP release at {motion['time_s']} s gives momentum "
+                      f"{motion['momentum_Ns']} N s and kinetic energy {motion['kinetic_J']} J.", ""])
+    lines.extend(["Dynamic response, weak-link sizing and a landing string inside a drilling riser "
+                  "are not covered.", "", "## Reproduce", "", "```sh", "export PYTHONPATH=src",
+                  "python scripts/riser_capability/build_cwo_riser_worked_configurations.py --check",
+                  "python -m pytest tests/riser_capability/test_cwo_riser_worked_configurations.py -q",
+                  "```", "", "## Run-it-yourself prompt", "",
+                  "Reduce the frame rating and rebuild without --check. Compare rating margins with the joint ratios."])
+    files[Path("cwo-results.json")] = json.dumps(cases, indent=2, allow_nan=False) + "\n"
+    files[Path("cwo-worked-configurations.md")] = "\n".join(lines) + "\n"
+    return files
+
+
+
 def main(argv):
     args = list(argv)
     check = "--check" in args
     args = [a for a in args if a != "--check"]
+    if not args:
+        root = HERE.parents[1] / "docs/domains/risers/worked-configurations"
+        return _scr_builder().write_or_check(depth_outputs(), root=root, check=check)
     if len(args) != 4 or args[0] != "--input" or args[2] != "--output-dir":
         print("usage: build_cwo_riser_worked_configurations.py --input CASE.yml --output-dir DIR [--check]\n"
-              "Committed three-case outputs (no-argument --check) are not established in this slice.",
+              "Omit both paths for the three worked depth cases.",
               file=sys.stderr)
         return 2
     return _scr_builder().write_or_check(build_outputs(args[1]), root=Path(args[3]), check=check)
