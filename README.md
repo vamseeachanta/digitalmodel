@@ -1,6 +1,15 @@
 # digitalmodel
 
-digitalmodel is a Python library of offshore, subsea and marine engineering calculations. Each calculation cites the clause of the code or standard it implements, and the same input gives the same output every time.
+digitalmodel is the engineering engine behind project reports, articles and
+the public MCP tools on aceengineer.com. Its Python library supplies offshore,
+subsea and marine calculations for a senior engineer's opinion and deliverables.
+
+The [mission](.claude/product/mission.md) is to deliver finished work that
+engineers use, trust and pay for. Calculate and write in one pass. Show how the
+result changes with the project, the code, the regulator and the engineering inputs.
+
+For example, [rerun the anode study](#reproduce-the-cathodic-protection-edition-study)
+to see how changing the code edition changes the anode count for the same pipeline.
 
 **Dedicated to Mark Cerkovnik**, Chief Engineer, mentor and inspiration.
 
@@ -11,14 +20,16 @@ digitalmodel is a Python library of offshore, subsea and marine engineering calc
 | Python source files under `src/digitalmodel/` | 3,045 |
 | Top-level packages under `src/digitalmodel/` | 93 |
 | Command-line entry points (`[project.scripts]` in `pyproject.toml`) | 23 |
-| Standards moved from gap to done in the capability map | 42 of 455 ([CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md)) |
+| Standards moved from gap to done in the capability map | [42 of 455](docs/vision/CALCULATIONS-VISION.md#historical-evidence) |
 | Package version | 2.1.0 |
 
-Code docstrings cite the standard clauses, and YAML manifests let CI check them.
+Cite the code edition and clause in the docstring and YAML manifest so CI can check the references. Keep a worked example that reproduces the result.
 
 ## Where it fits
 
-digitalmodel is the engineering half of a pair. [worldenergydata](https://github.com/vamseeachanta/worldenergydata) holds public field, well and facility data across the asset life cycle; digitalmodel holds the analysis for each stage: design, operation (inspection, fitness-for-service, fatigue re-assessment) and decommissioning.
+[worldenergydata](https://github.com/vamseeachanta/worldenergydata) supplies public
+field, well and facility data. digitalmodel uses engineering inputs to support
+design, inspection, fitness for service, fatigue reassessment and decommissioning.
 
 ```mermaid
 flowchart LR
@@ -131,16 +142,15 @@ The pull request check runs the tests of the touched modules plus a smoke set (`
 | [docs/README.md](docs/README.md) | Documentation entry point and routing by issue type |
 | [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md) | Source, tests, docs and issue routing for every module |
 | [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml) | Machine-readable module routing |
-| [ROADMAP.md](ROADMAP.md) | Development priorities and technical debt |
-| [docs/vision/CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md) | Current state and gap register |
+| [Mission](.claude/product/mission.md) | What engineers get from each deliverable |
+| [ROADMAP.md](ROADMAP.md) | How to set priorities and scope a decision |
+| [docs/vision/CALCULATIONS-VISION.md](docs/vision/CALCULATIONS-VISION.md) | How to compare cases and report the governing limit |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 | [Demonstration pack retirement](docs/maintenance/demo-pack-retirement.md) | Regression scope, report compatibility and a worked scan example |
 
-Current Tier 1 priorities in the roadmap: OrcaFlex subsea structural analysis towards a production workflow, and wider test and standard coverage for cathodic protection.
-
 ## Contributing
 
-Open an issue or a pull request on GitHub. Maintainer: Vamsee Achanta.
+Open an issue or pull request on GitHub. Name the decision and the deliverable. Follow the [working rules](AGENTS.md). The maintainer is Vamsee Achanta.
 
 ## License
 

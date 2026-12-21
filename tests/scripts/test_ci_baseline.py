@@ -132,7 +132,7 @@ def test_health_workflow_names_and_soft_failure_are_preserved():
         'Summarize shard results', 'Checkout baseline tools', 'Set up Python',
         'Download sweep results',
         'Publish main baseline', 'Upload main baseline', 'Update main health',
-        'Enforce full sweep result',
+        'Measure individual test times', 'Publish the test budget', 'Enforce full sweep result',
     ]
     step = next(s for s in steps if s['name'] == 'Update main health')
     assert step['continue-on-error'] is True

@@ -1,0 +1,29 @@
+profile,water_depth_m,surface_speed_m_per_s,top_m,bottom_m,profile_factor,code,surface,cd_basis,cd_status,cd,K,force_N,code_max_min
+slab,100,2,24,25,1.00000000,DNV-RP-C205,smooth,dnv.cd.steady_smooth,confirmed,0.65,0.65000000,1332.500,1.000000
+slab,100,2,24,25,1.00000000,DNV-RP-C205,rough,dnv.cd.steady_rough,confirmed,1.05,1.05000000,2152.500,1.000000
+slab,100,2,24,25,1.00000000,API RP 2A-WSD,smooth,api2a.cd.smooth,to verify,0.65,0.65000000,1332.500,1.000000
+slab,100,2,24,25,1.00000000,API RP 2A-WSD,rough,api2a.cd.rough,to verify,1.05,1.05000000,2152.500,1.000000
+slab,100,2,24,25,1.00000000,ISO 19902,smooth,iso19902.cd.smooth,to verify,0.65,0.65000000,1332.500,1.000000
+slab,100,2,24,25,1.00000000,ISO 19902,rough,iso19902.cd.rough,to verify,1.05,1.05000000,2152.500,1.000000
+slab,100,2,24,25,1.00000000,API RP 2SK,not established,api2sk.cd.circular_member,not established,not established,not established,not established,not established
+power_1_5,100,2,24,25,0.89367173,DNV-RP-C205,smooth,dnv.cd.steady_smooth,confirmed,0.65,0.58088662,1190.818,1.000000
+power_1_5,100,2,24,25,0.89367173,DNV-RP-C205,rough,dnv.cd.steady_rough,confirmed,1.05,0.93835531,1923.628,1.000000
+power_1_5,100,2,24,25,0.89367173,API RP 2A-WSD,smooth,api2a.cd.smooth,to verify,0.65,0.58088662,1190.818,1.000000
+power_1_5,100,2,24,25,0.89367173,API RP 2A-WSD,rough,api2a.cd.rough,to verify,1.05,0.93835531,1923.628,1.000000
+power_1_5,100,2,24,25,0.89367173,ISO 19902,smooth,iso19902.cd.smooth,to verify,0.65,0.58088662,1190.818,1.000000
+power_1_5,100,2,24,25,0.89367173,ISO 19902,rough,iso19902.cd.rough,to verify,1.05,0.93835531,1923.628,1.000000
+power_1_5,100,2,24,25,0.89367173,API RP 2SK,not established,api2sk.cd.circular_member,not established,not established,not established,not established,not established
+power_1_7,100,2,24,25,0.92284136,DNV-RP-C205,smooth,dnv.cd.steady_smooth,confirmed,0.65,0.59984689,1229.686,1.000000
+power_1_7,100,2,24,25,0.92284136,DNV-RP-C205,rough,dnv.cd.steady_rough,confirmed,1.05,0.96898343,1986.416,1.000000
+power_1_7,100,2,24,25,0.92284136,API RP 2A-WSD,smooth,api2a.cd.smooth,to verify,0.65,0.59984689,1229.686,1.000000
+power_1_7,100,2,24,25,0.92284136,API RP 2A-WSD,rough,api2a.cd.rough,to verify,1.05,0.96898343,1986.416,1.000000
+power_1_7,100,2,24,25,0.92284136,ISO 19902,smooth,iso19902.cd.smooth,to verify,0.65,0.59984689,1229.686,1.000000
+power_1_7,100,2,24,25,0.92284136,ISO 19902,rough,iso19902.cd.rough,to verify,1.05,0.96898343,1986.416,1.000000
+power_1_7,100,2,24,25,0.92284136,API RP 2SK,not established,api2sk.cd.circular_member,not established,not established,not established,not established,not established
+linear_shear,100,2,24,25,0.57003333,DNV-RP-C205,smooth,dnv.cd.steady_smooth,confirmed,0.65,0.37052167,759.569,1.000000
+linear_shear,100,2,24,25,0.57003333,DNV-RP-C205,rough,dnv.cd.steady_rough,confirmed,1.05,0.59853500,1226.997,1.000000
+linear_shear,100,2,24,25,0.57003333,API RP 2A-WSD,smooth,api2a.cd.smooth,to verify,0.65,0.37052167,759.569,1.000000
+linear_shear,100,2,24,25,0.57003333,API RP 2A-WSD,rough,api2a.cd.rough,to verify,1.05,0.59853500,1226.997,1.000000
+linear_shear,100,2,24,25,0.57003333,ISO 19902,smooth,iso19902.cd.smooth,to verify,0.65,0.37052167,759.569,1.000000
+linear_shear,100,2,24,25,0.57003333,ISO 19902,rough,iso19902.cd.rough,to verify,1.05,0.59853500,1226.997,1.000000
+linear_shear,100,2,24,25,0.57003333,API RP 2SK,not established,api2sk.cd.circular_member,not established,not established,not established,not established,not established

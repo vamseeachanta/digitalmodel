@@ -1613,7 +1613,7 @@ tools:
         reflection_coefficient: 0.8
         tug_efficiency: 0.8
         gravity_m_s2: 9.81
-      baseline: {required_pull_t: 46.346890928}
+      baseline: {required_pull_t: 46.362723254}
       change_pct:
         wind_parts.area_m2: {required_pull_t: [-4.528079, 4.528079]}
         wind_parts.shape_coefficient: {required_pull_t: [-4.528079, 4.528079]}
@@ -1626,7 +1626,7 @@ tools:
         hs_m: {required_pull_t: [-5.042409, 5.573189]}
         reflection_coefficient: {required_pull_t: [-5.042409, 5.573189]}
         tug_efficiency: {required_pull_t: [11.111111, -9.090909]}
-        gravity_m_s2: {required_pull_t: [8.162334, -6.678273]}
+        gravity_m_s2: {required_pull_t: [-2.6539, 2.6539]}
     reason: Aligned contributions add. Compare the terms at coincident conditions and bound efficiency. Recheck
       units when changing gravity.
     subfields:

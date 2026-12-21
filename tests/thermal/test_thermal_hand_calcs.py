@@ -1,0 +1,113 @@
+"""Hand calculations behind the heat-transfer CFD cases."""
+
+import math
+
+import pytest
+
+from digitalmodel.thermal import cold_plate, datacenter, iso8861, natick
+
+
+class TestIso8861:
+    def test_typical_engine_room_flows(self):
+        r = iso8861.ventilation(iso8861.typical_engine_room())
+        assert r.heat_kw == pytest.approx(253.83, abs=0.01)
+        # q_h = Phi / (rho c dT)
+        assert r.q_heat_m3s == pytest.approx(253.833 / (1.13 * 1.01 * 12.5), rel=1e-4)
+        # q_c: 9000 kW x 0.0023 + 2 x 1041.7 kW x 0.0020, over rho
+        assert r.q_combustion_m3s == pytest.approx((20.7 + 2 * 2.08333) / 1.13, rel=1e-4)
+        assert r.governing == "q_c + q_h"
+        assert r.q_total_m3s == pytest.approx(r.q_combustion_m3s + r.q_heat_m3s)
+        assert r.mixed_rise_k(False) == pytest.approx(12.5)
+        assert r.mixed_rise_k(True) < 12.5
+
+    def test_one_and_half_combustion_governs_for_low_heat(self):
+        src = [iso8861.HeatSource("me", 1.0, 10000.0, iso8861.M_AD_TWO_STROKE)]
+        r = iso8861.ventilation(src)
+        assert r.governing == "1.5 q_c"
+        assert r.q_total_m3s == pytest.approx(1.5 * r.q_combustion_m3s)
+
+    def test_generator_loss(self):
+        s = iso8861.HeatSource("g", 0.0, generator_kwe=1000.0, generator_eta=0.96)
+        assert s.generator_loss_kw == pytest.approx(41.667, abs=1e-3)
+
+    def test_rejects_bad_inputs(self):
+        with pytest.raises(ValueError):
+            iso8861.ventilation([], dt=0)
+
+
+class TestDatacenter:
+    def test_rack_flow(self):
+        assert datacenter.rack_mass_flow(40e3, 15.0) == pytest.approx(40e3 / (1006 * 15))
+
+    def test_rci_perfect_and_penalised(self):
+        assert datacenter.rci([20, 22, 25]) == (100.0, 100.0)
+        hi, lo = datacenter.rci([27.0, 32.0])  # one at the allowable limit
+        assert hi == pytest.approx(50.0)
+        assert lo == 100.0
+
+    def test_rti_and_return(self):
+        d = datacenter.RowDesign(10, 40.0, 0.0, 15.0, 20.0, 1.1)
+        assert d.return_c == pytest.approx(20 + 15 / 1.1)
+        assert d.rti_hand == pytest.approx(100 / 1.1)
+
+    def test_liquid_share_reduces_air(self):
+        d = datacenter.RowDesign(10, 100.0, 0.8, 15.0, 20.0, 1.1)
+        assert d.rack_air_w == pytest.approx(20e3)
+
+    def test_classify(self):
+        assert datacenter.classify(25) == "recommended"
+        assert datacenter.classify(30) == "A1 allowable"
+        assert datacenter.classify(34) == "A2 allowable"
+        assert datacenter.classify(40) == "outside A2"
+
+
+class TestColdPlate:
+    def test_shah_london_limits(self):
+        assert cold_plate.fre_rect(1.0) == pytest.approx(14.23, abs=0.05)
+        assert cold_plate.fre_rect(1e-9) == pytest.approx(24.0)
+        assert cold_plate.nu_h1_rect(1e-9) == pytest.approx(8.235)
+        assert cold_plate.nu_h1_rect(1.0) == pytest.approx(3.61, abs=0.05)
+
+    def test_spreading_vanishes_for_full_source(self):
+        avg, mx = cold_plate.spreading_resistance(0.02, 0.02, 0.002, 390.0, 1e4)
+        assert avg == pytest.approx(0.0, abs=1e-12)
+        assert mx == pytest.approx(0.0, abs=1e-6)
+
+    def test_network_consistency(self):
+        n = cold_plate.ColdPlate().network()
+        r = n["resistance_k_w"]
+        assert n["flow"]["re"] < 2300  # laminar
+        assert r["junction_to_inlet"] == pytest.approx(r["die"] + r["case_to_inlet"])
+        s = n["summary"]
+        assert s["t_junction_max_c"] > s["t_junction_avg_c"] > s["t_case_avg_c"] > s["t_out_c"]
+        # energy balance on the coolant
+        assert (s["t_out_c"] - 30.0) * 1.5 / 60000 * 995 * 4178 == pytest.approx(700.0, rel=1e-9)
+
+    def test_resistance_independent_of_power(self):
+        a = cold_plate.ColdPlate(power_w=700).network()["summary"]["r_ja_k_w"]
+        b = cold_plate.ColdPlate(power_w=1000).network()["summary"]["r_ja_k_w"]
+        assert a == pytest.approx(b)
+
+
+class TestNatick:
+    def test_vessel_area(self):
+        v = natick.Vessel()
+        cyl = 2 * math.pi * 1.4 * 10.2
+        assert cyl < v.area < cyl + 2 * 2 * math.pi * 1.4**2  # caps between disc and hemisphere
+        assert natick.spheroid_cap_area(1.0, 1.4) > math.pi * 1.4**2
+
+    def test_energy_balance(self):
+        r = natick.NatickNetwork().solve()
+        assert r["q_hx_w"] + r["q_hull_w"] == pytest.approx(240e3)
+        assert 0 < r["hull_share"] < 0.05
+        assert r["t_hot_aisle_c"] - r["t_cold_aisle_c"] == pytest.approx(12.0)
+
+    def test_cold_aisle_tracks_seawater(self):
+        a = natick.NatickNetwork(t_sw_c=7.0).solve()["t_cold_aisle_c"]
+        b = natick.NatickNetwork(t_sw_c=13.0).solve()["t_cold_aisle_c"]
+        assert b - a == pytest.approx(6.0)
+
+    def test_external_h_scales_with_velocity(self):
+        h1 = natick.h_external_axial(0.25, 12.2)
+        h2 = natick.h_external_axial(0.5, 12.2)
+        assert h2 / h1 == pytest.approx(2**0.8)
