@@ -90,3 +90,71 @@ the same tolerances against the reference on the finest mesh. For each
 quantity the absolute reference error allowance defines the near-zero
 scale. The absolute change limit there is the same percentage of that scale.
 These are project screening criteria from the plan.
+
+## Ideal center support and beam-strip limit
+
+A rigid center support divides the predicted midspan deflection by 16 and
+the bending moment by 4 **for independent, identically supported half spans**.
+A continuous plate carries moment across the support and has a different
+solution. Finite-stiffener validity is **not established**. These benchmarks
+omit stiffener flexibility, eccentricity and joint coupling.
+
+[Plan #5585, section 3, step 7](https://github.com/vamseeachanta/digitalmodel/pull/5585)
+specifies an infinite-width strip with zero Poisson ratio, E = 200000 MPa,
+t = 10.000 mm and q = 0.001 MPa along +z. The fixture uses 1 mm tributary
+width. Positive moment puts the +z face in tension. For this width, the
+full load is 0.001 × 1000 × 1 = 1 N.
+
+```python
+from digitalmodel.fea.mesh_machine.beam_strip import solve_strip
+from digitalmodel.fea.mesh_machine.schema import PlateCase
+
+case = PlateCase(
+    length={"value": 1000, "unit": "mm"},
+    width={"value": 1, "unit": "mm"},
+    design_thickness={"value": 10.000, "unit": "mm"},
+    youngs_modulus={"value": 200000, "unit": "MPa"},
+    poissons_ratio=0,
+    pressure={"value": 0.001, "unit": "MPa"},
+    support="simply_supported",
+)
+print(solve_strip(case))
+print(solve_strip(case, center_support=True))
+```
+
+Per unit width, I = t³/12 = 83.3333 mm³ and EI = 16,666,666.667 N mm.
+At L = 1000 mm, qL⁴/(384EI) = 0.15625 mm for fixed ends. Free end
+rotation increases this by a factor of 5. Symmetry gives a reaction of
+−qL/2 per unit width at each end and a moment rise of qL²/8 from end to
+center. Zero integrated curvature between fixed ends requires an end
+moment of −qL²/12, leaving qL²/24 at midspan.
+
+| End condition per bay | Span (mm) | Midspan w (mm) | Midspan M (N mm/mm) | End M (N mm/mm) |
+|---|---:|---:|---:|---:|
+| Simply supported | 1000 | 0.78125 | 125 | 0 |
+| Simply supported | 500 | 0.048828125 | 31.25 | 0 |
+| Clamped | 1000 | 0.15625 | 41.6667 | −83.3333 |
+| Clamped | 500 | 0.009765625 | 10.4167 | −20.8333 |
+
+Table 1. Hand calculations for one span and each of two independent bays.
+
+The beam calculation uses two Euler-Bernoulli elements per bay. Each bay
+has its own end rotations. At the simple center support the left and right
+slopes are −0.0003125 and +0.0003125 rad from qL³/(24EI) at L = 500 mm.
+The fixed comparison clamps each bay separately, including its center-line end.
+
+The independent CalculiX 2.22 fixture uses four C3D8 layers, 1 mm cells
+along the span and separate nodes on coincident ends. The width direction
+is restrained for cylindrical bending. The test integrates signed DAT
+stress as ∫zσₓ dz with the [CalculiX Gauss point order](https://github.com/Dhondtguido/CalculiX/blob/master/src/gauss.f).
+It checks both cells adjacent to midspan and the end cells for clamped
+bays. The project comparisons allow 2% for displacement, 5% for nonzero
+moments and 1% for total reaction. Native agreement is **not established**
+without a solver run. These comparisons do not establish mesh convergence.
+
+Run the hand, deck and native tests with Python 3.12. Missing `ccx` produces
+explicit skips for the four native comparisons.
+
+```sh
+python -m pytest -rs tests/structural/mesh_machine/test_beam_strip.py tests/solvers/calculix/test_strip_native.py
+```
