@@ -209,6 +209,7 @@ modules:
     entry_point: src/digitalmodel/wave_loads/
     maturity: development
     owner_wiki: docs/domains/wave/README.md
+    report_navigation: [docs/domains/environmental-loads/combined-loads.md]
     key_tests: [tests/wave_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
