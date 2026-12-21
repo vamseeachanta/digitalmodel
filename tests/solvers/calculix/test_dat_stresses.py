@@ -1,0 +1,131 @@
+"""Synthetic global *EL PRINT, S in MPa. Native qualification is not established.
+
+CalculiX 2.22 source (Dhondtguido/CalculiX, cff1bb12), printout.f format
+106, printoutint.f and writesta.f. Run with Python 3.12 from the repo root
+using python -m pytest tests/solvers/calculix/test_dat_stresses.py.
+"""
+
+import pytest
+
+from digitalmodel.solvers.calculix import CalculiXResultParser
+from digitalmodel.solvers.calculix.stress_linearization import equivalent
+
+
+HEADER = (
+    " stresses (elem, integ.pnt.,sxx,syy,szz,sxy,sxz,syz) for set PATCH"
+    " and time  0.1500000E+01\n\n"
+)
+TENSION = (
+    "         7   1  1.000000E+02  0.000000E+00  0.000000E+00"
+    "  0.000000E+00  0.000000E+00  0.000000E+00\n"
+)
+HYDROSTATIC = (
+    "         7   2  1.000000E+02  1.000000E+02  1.000000E+02"
+    "  0.000000E+00  0.000000E+00  0.000000E+00\n"
+)
+DAT = HEADER + TENSION + HYDROSTATIC
+STA = """ STEP INC ATT ITRS TOT TIME STEP TIME INC TIME
+ 1 1 1 2 0.100000E+01 0.100000E+01 0.100000E+01
+ 2 1 1 3 0.150000E+01 0.500000E+00 0.500000E+00
+ 2 2 1 3 0.200000E+01 0.100000E+01 0.500000E+00
+"""
+
+
+def parser_for(tmp_path, dat=DAT, sta=STA):
+    (tmp_path / "patch.dat").write_text(dat)
+    (tmp_path / "patch.sta").write_text(sta)
+    return CalculiXResultParser("patch", tmp_path)
+
+
+def read(parser):
+    return parser.parse_dat_stresses(solver_version="2.22", expected_points={(7, 1), (7, 2)})
+
+
+def test_hand_tensors_and_frame_independent_of_frd(tmp_path):
+    # Deliberately different nodal display stress at the same numeric ID.
+    (tmp_path / "patch.frd").write_text(
+        " -4  STRESS\n -1         7 2.00000E+01 0.00000E+00 0.00000E+00"
+        " 0.00000E+00 0.00000E+00 0.00000E+00\n -3\n"
+    )
+    parser = parser_for(tmp_path, DAT + "\n total force (fx,fy,fz) for set END and time 1.5\n\n 1 2 3\n")
+    assert parser.get_max_von_mises() == 20
+    frame = read(parser)
+    assert (frame.solver_version, frame.element_set) == ("2.22", "PATCH")
+    assert (frame.step, frame.increment, frame.total_time) == (2, 1, 1.5)
+    assert frame.stresses == {(7, 1): (100, 0, 0, 0, 0, 0), (7, 2): (100, 100, 100, 0, 0, 0)}
+    # sqrt((100² + 0² + 100²)/2) = 100 MPa. Equal principal stresses give zero.
+    assert equivalent(frame.stresses[7, 1])[0] == 100
+    assert equivalent(frame.stresses[7, 2])[0] == 0
+    assert parser.get_max_von_mises() == 20
+    assert parser.parse_dat_file()["reactions"] == [{"set": "END", "fx": 1, "fy": 2, "fz": 3}]
+
+
+def test_signed_shears_reordered_and_points_unique_per_element(tmp_path):
+    shear = (
+        "         8   1  0.000000D+00  0.000000D+00  0.000000D+00"
+        " -3.000000D+00  4.000000D+00 -5.000000D+00\n"
+    )
+    frame = parser_for(tmp_path, HEADER + TENSION + shear).parse_dat_stresses(
+        solver_version="2.22", expected_points={(7, 1), (8, 1)}
+    )
+    assert frame.stresses[8, 1] == (0, 0, 0, -3, -5, 4)
+
+
+@pytest.mark.parametrize("dat, error", [
+    ("", "Missing"),
+    (DAT.replace("sxz,syz", "syz,sxz"), "header"),
+    (HEADER, "coverage"),
+    (HEADER + TENSION, "coverage"),
+    (DAT.replace("7   2", "8   2"), "coverage"),
+    (DAT + TENSION, "Duplicate"),
+    (DAT + "\n" + TENSION, "Duplicate"),
+    (DAT.rsplit(" ", 1)[0], "Truncated"),
+    (DAT[:-2], "Truncated"),  # partial exponent still looks numeric to float()
+    (DAT.replace("1.000000E+02", "NaN"), "unsupported"),
+    (DAT.replace("7   1", "7   0"), "Invalid"),
+    (DAT.rstrip() + " LOCAL\n", "unsupported"),
+    (DAT + "\n" + DAT, "duplicate"),
+    (HEADER + TENSION + "\n" + HEADER.replace("1500000", "2000000") + HYDROSTATIC,
+     "mixed increments"),
+])
+def test_invalid_dat_never_returns_partial_tensors(tmp_path, dat, error):
+    with pytest.raises(ValueError, match=error):
+        read(parser_for(tmp_path, dat))
+
+
+@pytest.mark.parametrize("sta", [
+    STA.replace("0.150000", "0.160000"),
+    STA.replace("2 1 1 3", "2 1 1U 3"),
+    STA.replace("0.200000", "0.150000"),
+])
+def test_unmatched_failed_or_ambiguous_increment(tmp_path, sta):
+    with pytest.raises(ValueError, match="unique converged"):
+        read(parser_for(tmp_path, sta=sta))
+
+
+def test_dat_has_one_more_significant_digit_than_sta(tmp_path):
+    frame = read(parser_for(tmp_path, DAT.replace("1500000", "1500004")))
+    assert (frame.step, frame.increment, frame.total_time) == (2, 1, 1.500004)
+
+
+def test_reject_unpinned_release(tmp_path):
+    with pytest.raises(ValueError, match="2.22"):
+        parser_for(tmp_path).parse_dat_stresses(solver_version="2.23", expected_points={(7, 1)})
+
+
+def test_dat_time_at_decade_boundary_does_not_match_previous_increment(tmp_path):
+    # 0.999999 and 1.00000 are distinct at STA precision.
+    sta = STA.replace("0.100000E+01", "0.999999E+00")
+    with pytest.raises(ValueError, match="unique converged"):
+        read(parser_for(tmp_path, DAT.replace("1500000", "1000000"), sta))
+
+
+def test_rounding_tie_cannot_choose_between_adjacent_increments(tmp_path):
+    sta = STA.replace("0.200000E+01", "0.150001E+01")
+    with pytest.raises(ValueError, match="unique converged"):
+        read(parser_for(tmp_path, DAT.replace("1500000", "1500005"), sta))
+
+
+def test_invalid_sta_identity(tmp_path):
+    with pytest.raises(ValueError, match="Invalid STA"):
+        read(parser_for(tmp_path, sta=STA.replace("2 1 1 3", "2 0 1 3")))
