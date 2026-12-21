@@ -1,6 +1,7 @@
 # LWR_12inch_Buoyancy - Library Component
 # Category: line_types
 # Description: 12-inch lazy wave riser with buoyancy modules
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # NOTE: No section header - properties only for IncludeFile
 #
 # This line type represents the buoyancy section of a lazy wave riser
@@ -8,13 +9,13 @@
 # Net buoyancy achieved through lower mass per unit length relative to displaced water
 OD: 0.85
 ID: 0.2909
-MassPerUnitLength: 45.0
+MassPerUnitLength: 0.045
 CompressionIsLimited: Yes
-EA: 1210000000
+EA: 1210000.0
 EI:
-- 3520000.0
+- 3520.0
 - ~
-GJ: 10
+GJ: 0.01
 PoissonRatio: 0.3
 Cd:
 - 1.5

@@ -95,7 +95,7 @@ def test_thin_wall_applicability(thickness, applicable, context, citation_root):
         assert result.verdict == "NOT_APPLICABLE"
 
 
-@pytest.mark.parametrize("angle,verdict", [(2.0, "PASS"), (3.0, "PASS"), (math.nextafter(3.0, math.inf), "NEEDS_ASSESSMENT")])
+@pytest.mark.parametrize("angle,verdict", [(2.0, "PASS"), (3.0, "PASS"), (math.nextafter(3.0, math.inf), "PASS"), (3.0 * (1 + 1e-6), "NEEDS_ASSESSMENT")])
 def test_angular_limit(angle, verdict, context, citation_root):
     """2016 Table 8.4: angular limit 3 degrees; utilisation = angle/3."""
     result = assess_angular_misalignment(

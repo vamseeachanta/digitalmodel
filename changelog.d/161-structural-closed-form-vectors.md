@@ -1,0 +1,1 @@
+- Ten structural test vectors from closed-form textbook formulas (Timoshenko & Gere 1961 Euler column and plate buckling; Roark 7th ed. thin cylinder), run against the engine; literature vectors now 151 of the 200 target (#161).

@@ -34,6 +34,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     SafetyClass,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.common.limits import display_round, within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +114,7 @@ def screen_riser_cases(
                 raise ValueError(f"{case.name}: invalid {name} utilisation {util}")
         max_util = max(checks.values()) if checks else 0.0
         governing = max(checks, key=checks.get) if checks else None
-        status = "PASS" if max_util <= 1.0 else "FAIL"
+        status = "PASS" if within_limit(max_util, 1.0) else "FAIL"
 
         results.append(
             CaseScreenResult(
@@ -281,6 +282,20 @@ def _report_context(geometry, material, cases, code, factors, cfg, results):
     }}
 
 
+def _util_text(result, value=None) -> str:
+    """Utilisation to 0.001; above 1 it never reads "1.000" (#5438)."""
+    if not result.checks:
+        return "not evaluated"
+    value = result.max_utilisation if value is None else value
+    if not math.isfinite(value):
+        return f"{value:.3f}"
+    places = 3
+    shown = display_round(value, places, 1.0)
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def build_calc_note(
     geometry: PipeGeometry,
     material: PipeMaterial,
@@ -300,14 +315,19 @@ def build_calc_note(
     lines.append(f"# Riser Configuration Screening - {label}")
     lines.append("")
     lines.append(f"**Design code:** {code.value} ({', '.join(check_names)})")
-    overall = "PASS" if all(r.status == "PASS" for r in results) else "FAIL"
+    # A case without checks is not evaluated; its placeholder utilisation 0
+    # and PASS are never shown (#5438).
+    shown_status = {r.name: (r.status if r.checks else "NOT EVALUATED") for r in results}
+    statuses = set(shown_status.values())
+    overall = ("FAIL" if "FAIL" in statuses
+               else "NOT EVALUATED" if "NOT EVALUATED" in statuses else "PASS")
     lines.append(f"**Overall status:** {overall}")
     lines.append(f"**screening_status:** {overall.lower()}")
     if results:
         gov = results[0]
         lines.append(
             f"**Governing case:** {gov.name} ({gov.category}) - "
-            f"check `{gov.governing_check}`, utilisation {gov.max_utilisation:.3f}"
+            f"check `{gov.governing_check}`, utilisation {_util_text(gov)}"
         )
     lines.append("")
 
@@ -332,11 +352,14 @@ def build_calc_note(
     lines.append("| " + " | ".join(columns) + " |")
     lines.append("|" + "|".join("---" for _ in columns) + "|")
     for i, r in enumerate(results, start=1):
-        values = " | ".join(f"{r.checks[name]:.3f}" for name in check_names)
+        values = " | ".join(
+            _util_text(r, r.checks[name]) if name in r.checks else "not evaluated"
+            for name in check_names
+        )
         lines.append(
             f"| {i} | {r.name} | {r.category} | {values} | "
-            f"{r.governing_check} | {r.max_utilisation:.3f} | "
-            f"{r.status} |"
+            f"{r.governing_check or 'not evaluated'} | {_util_text(r)} | "
+            f"{shown_status[r.name]} |"
         )
     lines.append("")
 

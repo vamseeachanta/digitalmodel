@@ -14,6 +14,7 @@ References
 from __future__ import annotations
 
 import numpy as np
+from digitalmodel.common import validate as _v
 
 R_DRY_AIR = 287.05  # J/(kg K)
 RHO_STANDARD = 1.225  # kg/m3, ISO 2533 sea level
@@ -30,6 +31,9 @@ def air_density(temperature_c: float, pressure_hpa: float = 1013.25) -> float:
 
 def air_density_at_height(rho_surface: float, height_m: float, temperature_c: float = 15.0) -> float:
     """Density at a height above the surface, standard lapse rate, kg/m3."""
+    _v.positive("rho_surface", rho_surface)
+    _v.non_negative("height_m", height_m)
+    _v.finite("temperature_c", temperature_c)
     t0 = temperature_c + 273.15
     expo = 9.80665 / (R_DRY_AIR * _LAPSE) - 1.0
     return rho_surface * (1.0 - _LAPSE * height_m / t0) ** expo
@@ -37,6 +41,8 @@ def air_density_at_height(rho_surface: float, height_m: float, temperature_c: fl
 
 def power_law(u_ref, z_ref: float, z: float, alpha: float):
     """Power law profile U(z) = U(z_ref) (z / z_ref)^alpha."""
+    _v.non_negative_values("u_ref", u_ref)
+    _v.non_negative_values("alpha", alpha)
     if z_ref <= 0.0 or z <= 0.0:
         raise ValueError("heights must be positive")
     return np.asarray(u_ref, dtype=float) * (z / z_ref) ** alpha
@@ -44,6 +50,7 @@ def power_law(u_ref, z_ref: float, z: float, alpha: float):
 
 def log_law(u_ref, z_ref: float, z: float, z0: float):
     """Neutral logarithmic profile U(z) = U(z_ref) ln(z/z0) / ln(z_ref/z0)."""
+    _v.non_negative_values("u_ref", u_ref)
     if not (0.0 < z0 < min(z_ref, z)):
         raise ValueError("roughness length must be positive and below both heights")
     return np.asarray(u_ref, dtype=float) * np.log(z / z0) / np.log(z_ref / z0)

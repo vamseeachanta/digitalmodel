@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -121,6 +122,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Check lateral slip and uplift of a 0.5 m pipe with a specified submerged weight of 2.0 kN/m.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Drag, inertia, lift and separate horizontal and vertical force balances</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Sizing the coating, passive soil resistance and accumulated displacement</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The supplied current and wave acceleration act together on a fully exposed pipe.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-F109 (October 2010), §3.6.2 Eqs. (3.38) and (3.39), Table 3-5</li>
+  </ul>
+  <p><strong>Safety Class:</strong> Normal, with γ = 1.32</p>
+  <p><strong>Environment:</strong> North Sea winter storms, flat sand seabed with μ = 0.6</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -238,6 +265,37 @@ details[open] summary{margin-bottom:8px;}
     <div class="equation-desc">Pipeline stable when submerged weight exceeds factored lift</div>
     <span class="eq-number">(eq5)</span>
     
+  </div>
+</div>
+
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Express the available resistance in N/m</h3>
+    <div class="calc-detail">Submerged weight = 2.0 × 1000 = 2000 N/m.
+Friction before lift = 0.6 × 2000 = 1200 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Resolve horizontal load and lift</h3>
+    <div class="calc-detail">Drag = 0.5 × 1025 × 0.7 × 0.5 × 1.0² = 179.375 N/m.
+Inertia = 1025 × 3.29 × π/4 × 0.5² × 0.5 ≈ 331.07 N/m.
+Lift = 0.5 × 1025 × 0.9 × 0.5 × 1.0² = 230.625 N/m.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Check lateral slip</h3>
+    <div class="calc-detail">Lateral utilization = 1.32 × (179.375 + 331.07 + 0.6 × 230.625) / 1200
+≈ 0.7137, below the limit of 1.0.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-F109 §3.6.2 Eq. (3.38)</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Check uplift</h3>
+    <div class="calc-detail">Vertical utilization = 1.32 × 230.625 / 2000 ≈ 0.15221, below the limit of 1.0.
+The higher utilization of 0.7137 makes lateral slip the governing check.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-F109 §3.6.2 Eq. (3.39)</em></div>
   </div>
 </div>
 

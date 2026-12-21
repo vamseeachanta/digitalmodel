@@ -15,7 +15,7 @@ from digitalmodel.drilling_riser.tool_passage import annular_clearance_mm
 _KIPS_TO_KN = 4.44822
 _IN_TO_MM = 25.4
 _FT_TO_M = 0.3048
-_PSI_TO_MPA = 0.00689476
+_PSI_TO_MPA = 0.006894757293168361
 
 
 def test_normalize_riser_joint_21in_bare() -> None:

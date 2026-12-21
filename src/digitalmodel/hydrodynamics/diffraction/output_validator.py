@@ -14,6 +14,7 @@ import json
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
     DiffractionResults,
+    RAOComponent,
     validate_diffraction_results
 )
 
@@ -24,7 +25,16 @@ from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
 _TRANSLATION_DOFS = {DOF.SURGE, DOF.SWAY, DOF.HEAVE}
 _TRANSLATION_AMP_LIMIT = 3.0   # m/m
 _ROTATION_AMP_LIMIT = 15.0     # deg/m
+# Factor from each accepted RAO unit to the unit of the limits above.
+_TRANSLATION_UNITS = {"m/m": 1.0}
+_ROTATION_UNITS = {"deg/m": 1.0, "rad/m": float(np.degrees(1.0))}
 _SHARP_PEAK_RATIO = 10.0       # ratio to average of neighbours
+
+
+def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
+    """Factor to m/m or deg/m, or None when the unit is not one for this DOF."""
+    units = _TRANSLATION_UNITS if component.dof in _TRANSLATION_DOFS else _ROTATION_UNITS
+    return units.get(str(component.unit).strip().lower())
 
 
 class OutputValidator:
@@ -153,6 +163,8 @@ class OutputValidator:
 
         Errors (overall FAIL):
         - any non-finite RAO magnitude/phase or coefficient value (D2-01);
+        - an RAO unit that is not m/m (translation), deg/m or rad/m (rotation),
+          because the magnitude limits cannot then be applied (D2-22);
         - coefficient matrices marked ``source="placeholder"`` (D2-02);
         - all-zero diagonal added mass or damping over every frequency (D2-02);
         - all six RAO components identically zero (D2-02).
@@ -169,6 +181,10 @@ class OutputValidator:
             comp = self.results.raos.get_component(dof)
             mag = np.asarray(comp.magnitude, dtype=float)
             phase = np.asarray(comp.phase, dtype=float)
+            if _rao_unit_factor(comp) is None:
+                errors.append(
+                    f"{dof.name}: RAO unit {comp.unit!r} is not recognised; the "
+                    "magnitude limits were not applied")
             if mag.size == 0:
                 errors.append(f"{dof.name}: RAO magnitude array is empty")
                 continue
@@ -233,7 +249,10 @@ class OutputValidator:
         for dof in ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']:
             component = getattr(raos, dof)
 
-            max_mag = np.max(component.magnitude)
+            factor = _rao_unit_factor(component)
+            if factor is None:
+                continue  # reported by _validate_data_integrity
+            max_mag = np.max(component.magnitude) * factor
 
             # Translation RAOs typically < 2-3 m/m
             if dof in ['surge', 'sway', 'heave']:
@@ -409,6 +428,7 @@ class OutputValidator:
         for dof in DOF:
             comp = self.results.raos.get_component(dof)
             mag = comp.magnitude  # shape: (nfreq, nheading)
+            factor = _rao_unit_factor(comp)  # None: see _validate_data_integrity
             freqs = comp.frequencies.values
             is_translation = dof in _TRANSLATION_DOFS
             amp_limit = _TRANSLATION_AMP_LIMIT if is_translation else _ROTATION_AMP_LIMIT
@@ -417,8 +437,8 @@ class OutputValidator:
                 heading = float(comp.headings.values[hi])
 
                 # Excessive amplification
-                max_val = float(np.max(mag[:, hi]))
-                if max_val > amp_limit:
+                max_val = float(np.max(mag[:, hi])) * (factor or 0.0)
+                if factor is not None and max_val > amp_limit:
                     unit = "m/m" if is_translation else "deg/m"
                     issues["excessive_amplification"].append(
                         f"{dof.name}: {max_val:.2f} {unit} at heading {heading:.0f}° "

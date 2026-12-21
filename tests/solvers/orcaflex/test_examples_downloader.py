@@ -209,7 +209,7 @@ class TestOrcaflexExampleDownloader(unittest.TestCase):
         self.assertTrue(expected_file.exists())
         
         # Check manifest was updated
-        self.assertIn('test.dat', self.downloader.manifest['examples'])
+        self.assertIn('Test Category/test.dat', self.downloader.manifest['examples'])
         
         # Check file content
         with open(expected_file, 'rb') as f:

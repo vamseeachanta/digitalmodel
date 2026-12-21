@@ -45,6 +45,59 @@ Table 1. Layers in the package and the existing modules they reuse.
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.
 
+## Resource bases
+
+The case file also holds named wind resource bases. `reference` (the
+default) is the single 2023 year of buoy 44008 scaled by the long-term factor
+1.07, as published in Table 2. `isd_44008_1984_2008` is 18 calendar years of
+the same buoy from the NOAA Integrated Surface Database (136,706 hours, gaps
+and processing in `src/digitalmodel/wind_energy/data/SOURCES.md`). It
+replaces the wind of the energy calculation only, with no long-term factor
+because the record is itself the long-term sample; the foundation, the
+installation campaign and so the capital cost keep the 2023 year, where wind
+and waves are paired hour by hour.
+
+```bash
+python -m digitalmodel.wind_energy --resource-basis isd_44008_1984_2008 --out multiyear.json
+python examples/wind_energy/multiyear_resource.py multiyear.json checks.json
+```
+
+| Quantity | 2023 year x 1.07 | 18 years, all hours | Year to year (18 years) |
+|---|---|---|---|
+| Hub height mean wind speed | 9.34 m/s | 9.51 m/s | 8.44 to 10.36 m/s |
+| Gaussian wake loss | 5.58% | 5.27% | |
+| Net capacity factor | 46.4% | 47.8% | mean 47.5%, std 4.0 points, 42.0% to 53.4% |
+| LCOE (FCR) | 107.3 USD/MWh | 104.1 USD/MWh | mean 105.3, std 8.6, 93.2 to 118.4 USD/MWh |
+
+Table 3. Reference case on the single year and on the multi-year record;
+stored results `examples/wind_energy/fixed_bottom_multiyear_results.json`.
+
+| Case (multi-year basis) | Hub mean (m/s) | Net CF | LCOE (USD/MWh) |
+|---|---|---|---|
+| Base: shear exponent 0.10, anemometer 3.8 m | 9.51 | 47.8% | 104.1 |
+| Shear exponent 0.14 | 11.01 | 53.2% | 94.6 |
+| Anemometer height 5.0 m | 9.25 | 46.3% | 107.5 |
+| Only the 9 years with at least 90% of hours (mean of years) | | 49.9% | 100.2 |
+
+Table 4. Sensitivities of the multi-year basis
+(`examples/wind_energy/fixed_bottom_multiyear_checks.json`).
+
+Limits of the multi-year basis:
+
+- The year-to-year spread includes any change of hull or anemometer height
+  over 1984 to 2008; that history is not established (NDBC station history not
+  readable). The years 1988 to 1992 average 7.1 m/s at the anemometer against
+  5.8 to 6.6 m/s in 1984 to 1987; the record alone cannot separate climate from
+  a sensor change.
+- Each year is the mean over its recorded hours. Where gaps fall in one season
+  the year mean departs from the mean of its monthly means by up to 0.38 m/s
+  (1998: 5.90 against 6.28 m/s), so the year-to-year spread is partly a gap
+  effect.
+- Shear: no open measured offshore wind profile was readable from the session
+  that built the basis (the NREL OEDI data lake lists none; FINO and lidar
+  buoy hosts were not reachable). The shear exponent 0.10 is therefore not
+  compared with a measured profile; Table 4 gives its effect.
+
 ## Cost bases
 
 The case file holds named cost bases. `reference` is the case as published
@@ -96,7 +149,7 @@ as the other ORBIT rates in the case.
 | LCOE (fixed charge rate) | 107.3 USD/MWh | 114.1 USD/MWh |
 | LCOE (discounted cross-check) | 103.4 USD/MWh | 109.9 USD/MWh |
 
-Table 3. Reference and quantities cost bases, 2023 USD. Energy and foundation
+Table 5. Reference and quantities cost bases, 2023 USD. Energy and foundation
 quantities are the same in both.
 
 ### Installation against the NREL 2024 reference
@@ -114,7 +167,7 @@ quantities are the same in both.
 | Total in the NREL scope | 398.1 | 830 | -431.9 |
 | Onshore substation construction | 8.4 | outside | |
 
-Table 4. Installation in the quantities basis against NREL/PR-5000-91775
+Table 6. Installation in the quantities basis against NREL/PR-5000-91775
 slides 37 and 65. The NREL cable rows are differences between its total and
 its supply lines (477 - 251 and 532 - 227).
 
@@ -159,6 +212,28 @@ Items that keep an allowance, and the evidence a build-up still lacks:
   model matches the measured row efficiencies to an RMS error of 0.036 and the
   Jensen model 0.052. With the +/- 2.5 deg bin only, the second turbine reads
   0.50 against 0.67 measured.
+- Lillgrund, a farm not used for tuning (`wake_validation.py`; measured row
+  power from the PyWake 2.6.5 validation data, MIT licence, see
+  `data/SOURCES.md`): 48 SWT-2.3-93 turbines at 3.3 D and 4.3 D spacing, free
+  stream 9 m/s, directions 105, 120, 207 and 222 deg +/- 2.5 deg, two rows
+  each, 48 measured downstream turbines. With the constants tuned to Horns
+  Rev 1 unchanged (k 0.027 Gaussian, 0.04 Jensen, direction spread 5 deg), the
+  RMS error of the power ratio is 0.132 for the Gaussian model (mean error
+  +0.056, power over-predicted) and 0.094 for Jensen (mean error -0.010),
+  against 0.036 and 0.052 at Horns Rev 1. The largest errors are in the
+  207 deg rows, which run at an angle through the farm: the Gaussian model
+  gives 0.57 at the last turbine of row D against 0.28 measured. The
+  standard error of each measured mean is 0.004 to 0.019.
+- Sensitivity only (the reference case keeps its constants): over direction
+  spreads of 0 to 10 deg the Lillgrund error is lowest at 5.5 to 6 deg, 0.131
+  Gaussian and 0.090 Jensen. Refitting k at 5 deg gives 0.115 (Gaussian,
+  k 0.020) and 0.091 (Jensen, k 0.032). On a grid of spread (1 deg steps)
+  and k (0.005 steps) the lowest errors are 0.104 (Gaussian, 8 deg,
+  k 0.015) and 0.083 (Jensen, 6 deg, k 0.030). No value of the direction
+  spread brings the Lillgrund error to the Horns Rev level, so the shortfall
+  is not a direction-spread calibration. Its cause (superposition, ambient
+  turbulence, the near-wake form at 3.3 to 4.3 D) is not established by this
+  comparison.
 - Arany et al. (2017) worked example, section 3.3.1: 50-year wind 35.7 m/s,
   gust 8.1 m/s and gust thrust 1.63 MN reproduced.
 - Morison inertia load against the closed form rho Cm (pi D^2/4) g H tanh(kh)/2

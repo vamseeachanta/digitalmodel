@@ -1,0 +1,1 @@
+- Standard report HTML no longer scrolls sideways on a phone (#1625): the masthead standard chips wrap and long inline code breaks; wide tables already scrolled inside their own block. A browser test measures zero page overflow at 1440x1000 and 390x844 for a 30-column table and all four `report_pack` examples.

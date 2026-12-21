@@ -28,10 +28,10 @@ PassingShipCalculator(
 Behaviour:
 
 - `separation` is the centreline-to-centreline distance (m); `stagger` is positive when the passing ship's midship is ahead of the moored ship's midship (m).
-- If `velocity` is `None` the value is 5.0 m/s. The CLI passes `calculation.passing_velocity` from the file.
-- A non-zero `environment.current_velocity` is subtracted from `velocity`.
-- `environment.water_depth=None` uses the infinite-depth formulas; otherwise each result is multiplied by a depth factor per component ([methodology.md](methodology.md#finite-depth-correction)).
-- Results are cached by separation, stagger, relative velocity, both lengths and depth. The cache holds `calculation_config.cache_size` entries (default 1000).
+- If `velocity` is `None` the configured `CalculationConfig.passing_velocity` is used; if that is missing too, a `ValueError` is raised.
+- A non-zero `environment.current_velocity` is subtracted from `velocity`. It has no direction, so a current at or above `velocity` raises `ValueError`.
+- `environment.water_depth=None` uses the infinite-depth formulas; a finite depth raises `NotImplementedError` unless `CalculationConfig.accept_placeholder_depth_factor` is true, because the depth factor is an uncited placeholder ([methodology.md](methodology.md#finite-depth-correction)).
+- Results are cached by every model input and the accuracy settings. The cache holds `calculation_config.cache_size` entries (default 1000).
 
 ```python
 import numpy as np
@@ -41,7 +41,7 @@ from digitalmodel.hydrodynamics.passing_ship import (
 
 moored = VesselConfig(length=180.0, beam=32.0, draft=12.0, block_coefficient=0.85)
 passing = VesselConfig(length=200.0, beam=35.0, draft=14.0, block_coefficient=0.80)
-calc = PassingShipCalculator(moored, passing, EnvironmentalConfig(water_depth=50.0))
+calc = PassingShipCalculator(moored, passing, EnvironmentalConfig())
 
 scenarios = [{"separation": 50.0, "stagger": s, "velocity": 5.0} for s in (-200.0, 0.0, 200.0)]
 results = calc.calculate_batch(scenarios, parallel=False)
@@ -66,7 +66,7 @@ Fields, limits and defaults are in [configuration_guide.md](configuration_guide.
 | Class | Purpose |
 |-------|---------|
 | `VesselConfig` | `length`, `beam`, `draft`, `block_coefficient`, `name`; properties `midship_area` (beam × draft × Cb, m²) and `displacement` |
-| `EnvironmentalConfig` | `water_depth`, `water_density`, `current_velocity`; properties `is_infinite_depth`, `is_shallow_water` |
+| `EnvironmentalConfig` | `water_depth`, `water_density`, `current_velocity`; property `is_infinite_depth`; method `is_shallow_for(draft)` (h/T ≤ 1.5) |
 | `CalculationConfig` | scenario values and numerical settings |
 | `PassingShipConfig` | `moored_vessel`, `passing_vessel`, `environment`, `calculation`, `output_units`, `description` |
 | `YAMLConfigParser` | `parse_file(path)`, `parse_string(text)`; supports `!var` and `!eval` |
@@ -86,8 +86,8 @@ Lengths in m, `rho` in kg/m³, `U` in m/s.
 | `f_kernel` | `(xi, eta, x, y, L1, L2=None)` | `dS1(xi)·dS1(eta)·y / r³` (sway, yaw) |
 | `g_kernel` | `(xi, eta, x, y, L1, L2=None)` | `dS1(xi)·dS1(eta)·dx / r³` (surge) |
 | `calculate_surge_force_infinite`, `calculate_sway_force_infinite`, `calculate_yaw_moment_infinite` | `(L1=, A1=, L2=, A2=, U=, y=, x=, rho=1025.0)`, or legacy `(L, B, T, Cb, U, y, x, rho)` | N, N, N·m |
-| `finite_depth_correction` | `(h, T, L, y, mode='surge')`, mode `'surge'`, `'sway'` or `'yaw'` | factor |
-| `calculate_forces_with_depth` | `(vessel_params, passing_params, water_depth=None, rho=1025.0)` | `(surge, sway, yaw)` |
+| `finite_depth_correction` | `(h, T, L, y, mode='surge', *, accept_placeholder=False)`, mode `'surge'`, `'sway'` or `'yaw'` | factor |
+| `calculate_forces_with_depth` | `(vessel_params, passing_params, water_depth=None, rho=1025.0, *, accept_placeholder=False)` | `(surge, sway, yaw)` |
 
 `calculate_forces_with_depth` takes dicts: `vessel_params` with `L`, `B`, `T`, `Cb`;
 `passing_params` with `U`, `y`, `x`. The calculator itself calls the `L1/A1/L2/A2` form so that the two vessels differ.
@@ -102,7 +102,7 @@ sway = calculate_sway_force_infinite(L1=180.0, A1=326.4, L2=200.0, A2=392.0,
 surge, sway, yaw = calculate_forces_with_depth(
     {"L": 180.0, "B": 32.0, "T": 12.0, "Cb": 0.85},
     {"U": 5.0, "y": 50.0, "x": 0.0},
-    water_depth=50.0,
+    water_depth=50.0, accept_placeholder=True,   # uncited placeholder factor
 )
 ```
 
@@ -112,7 +112,8 @@ surge, sway, yaw = calculate_forces_with_depth(
 moves the passing ship from `x_start_factor × L_moored` to `x_end_factor × L_moored` at `speed_ms`
 and returns a `ForceTimeHistory` with arrays `time`, `surge`, `sway`, `yaw`, `stagger` and scalars
 `separation`, `speed`. Properties `peak_surge`, `peak_sway`, `peak_yaw` (absolute maxima);
-methods `to_dataframe()` and `to_csv(path)`. `ValueError` if speed, separation or `dt` is not positive.
+methods `to_dataframe()` and `to_csv(path)`. `ValueError` if speed, separation or `dt` is not finite and positive, if the
+window does not run forward, or if fewer than two samples span it.
 
 ## Visualization
 
@@ -148,7 +149,7 @@ They are not exported from the package root. See [integration_guide.md](integrat
 ## Command line
 
 `python -m digitalmodel.hydrodynamics.passing_ship [options]`. One of `--config` or `--batch` is required;
-`--batch` also requires `--input-directory`. A file that fails to load prints an error to stderr and the run still exits 0; check the output.
+`--batch` also requires `--input-directory`. The exit code is 1 when a file gives no result or a batch matches no file; the files without a result are named on stderr.
 
 | Option | Default | Meaning |
 |--------|---------|---------|

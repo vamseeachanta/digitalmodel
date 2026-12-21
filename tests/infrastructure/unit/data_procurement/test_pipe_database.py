@@ -300,3 +300,22 @@ class TestRiserClient:
         data = yaml.safe_load(yaml_output)
         assert 'LineType' in data
         assert data['LineType']['Name'] == "Test_Riser"
+
+
+def test_orcaflex_export_is_in_te_and_kn_with_structural_mass():
+    """#5434: OrcaFlex SI reads te/m and kN; buoyancy is OrcaFlex's own job."""
+    from digitalmodel.data_systems.data_procurement.riser.database_clients.pipe_db_client import (
+        PipeSpecificationClient,
+    )
+
+    client = PipeSpecificationClient()
+    pipe = client.find_by_diameter(10, schedule='SCH 80', grade='X52')[0]
+    props = client.calculate_properties(pipe)
+    line = yaml.safe_load(client.to_orcaflex_line_type(props))['LineType']
+    # Steel annulus 7850 * pi/4 * (OD^2 - ID^2), in te/m.
+    od, idm = props['outer_diameter_mm'] / 1000, props['inner_diameter_mm'] / 1000
+    steel_te_m = 7.85 * 3.141592653589793 / 4 * (od**2 - idm**2)
+    assert line['Mass per unit length'] == pytest.approx(props['mass_per_meter_dry_kg'] / 1000, abs=1e-6)
+    assert line['Mass per unit length'] == pytest.approx(steel_te_m, rel=0.02)
+    assert line['EA'] == pytest.approx(props['axial_stiffness_ea_n'] / 1000, abs=1e-3)
+    assert line['EI'] == pytest.approx(props['bending_stiffness_ei_nm2'] / 1000, abs=1e-3)

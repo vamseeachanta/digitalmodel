@@ -4,6 +4,8 @@
 
 import pytest
 
+from tests.field_development.sibling_repos import WORLDENERGYDATA_ROOT, sibling_on_path
+
 from digitalmodel.field_development.benchmarks import (
     SubseaProject,
     load_projects,
@@ -397,15 +399,16 @@ class TestJunkValues:
 class TestNormalizeIntegration:
     """Codex review finding: prove raw SubseaIQ keys survive the pipeline."""
 
-    def test_raw_subseaiq_keys_through_pipeline(self):
-        import sys
-        from pathlib import Path
+    # Borrow the neighbouring checkout for these tests only (PRO-163, #5484).
+    @pytest.fixture(autouse=True)
+    def _borrow_worldenergydata(self):
+        with sibling_on_path(WORLDENERGYDATA_ROOT, ("subseaiq",)):
+            yield
 
+    def test_raw_subseaiq_keys_through_pipeline(self):
         # digitalmodel/ sits alongside worldenergydata/
-        wed_root = Path(__file__).resolve().parents[3] / "worldenergydata"
-        if not wed_root.exists():
+        if not WORLDENERGYDATA_ROOT.exists():
             pytest.skip("worldenergydata repo not available")
-        sys.path.insert(0, str(wed_root))
         try:
             from subseaiq.analytics.normalize import normalize_projects
         except ImportError:
@@ -462,14 +465,15 @@ class TestNormalizeNewFields:
     """Prove that normalize handles flowline_diameter_in, flowline_material,
     layout_type through the full pipeline (#2058)."""
 
-    def _get_normalize(self):
-        import sys
-        from pathlib import Path
+    # Borrow the neighbouring checkout for these tests only (PRO-163, #5484).
+    @pytest.fixture(autouse=True)
+    def _borrow_worldenergydata(self):
+        with sibling_on_path(WORLDENERGYDATA_ROOT, ("subseaiq",)):
+            yield
 
-        wed_root = Path(__file__).resolve().parents[3] / "worldenergydata"
-        if not wed_root.exists():
+    def _get_normalize(self):
+        if not WORLDENERGYDATA_ROOT.exists():
             pytest.skip("worldenergydata repo not available")
-        sys.path.insert(0, str(wed_root))
         try:
             from subseaiq.analytics.normalize import normalize_project
         except ImportError:

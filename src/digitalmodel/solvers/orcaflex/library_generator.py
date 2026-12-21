@@ -11,8 +11,10 @@ Usage:
     generator = LibraryGenerator(library_path="docs/domains/orcaflex/library")
     generator.generate_from_csv("equipment/buoys.csv", "buoy_types")
 """
+import math
 
 import csv
+import warnings
 import yaml
 from pathlib import Path
 from typing import Dict, Any, List, Optional
@@ -55,6 +57,36 @@ def _required(row: Dict[str, Any], keys: tuple, what: str, component: str) -> st
         f"{component} {name!r}: {what} is missing; supply one of the columns "
         f"{', '.join(keys)} (no default value is assumed)"
     )
+
+
+# Library values held without a source (#5434, PRO-118). A studless chain of
+# nominal diameter d (mm) weighs about 0.0199 d^2 kg/m (the studless mass
+# coefficient 19.9 d^2/1000 of the historical "Chain Data" sheet, recorded in
+# mooring_analysis/component_database.py, #5432); these two files carry less and no source for
+# their value is held in this repository. They are kept, marked in the file,
+# and warned about when a workflow includes them.
+UNCONFIRMED_LIBRARY_VALUES: Dict[str, str] = {
+    "chain_84mm_r4.yml": (
+        "MassPerUnitLength 0.088 te/m is not confirmed: no source is held in "
+        "this repository; 0.0199 d^2 studless gives 0.140 te/m"
+    ),
+    "chain_120mm_r4.yml": (
+        "MassPerUnitLength 0.180 te/m is not confirmed: no source is held in "
+        "this repository; 0.0199 d^2 studless gives 0.287 te/m"
+    ),
+}
+
+
+def warn_unconfirmed_library_value(path: Path) -> Optional[str]:
+    """Warn (UserWarning) when ``path`` is a library line type whose value is
+    not confirmed; return the message, or None for any other file."""
+    path = Path(path)
+    message = UNCONFIRMED_LIBRARY_VALUES.get(path.name)
+    if message is None or path.parent.name != "line_types":
+        return None
+    text = f"library line type {path.name}: {message} (#5434)"
+    warnings.warn(text, UserWarning, stacklevel=2)
+    return text
 
 
 def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -107,6 +139,12 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
         ea = float(row["EA"]) / 1000.0  # N -> kN
     else:
         _required(row, ("EA_kN", "EA"), "axial stiffness EA", "Line type")
+    # #5364: a NaN or negative size, mass or stiffness gave a line type.
+    for name, value in (("outside diameter", od), ("mass per unit length", mass), ("EA", ea)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"Line type {name} must be finite and > 0, got {value}")
+    if not math.isfinite(id_val) or not 0 <= id_val < od:
+        raise ValueError(f"Line type inner diameter must be in [0, OD), got {id_val}")
 
     # Handle EI (bending stiffness): EI_kNm2 is already kN.m^2; bare EI is N.m^2
     if _cell(row, "EI_kNm2") is not None:
@@ -193,7 +231,7 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
     if diameter and height:
         cd_normal = float(_required(row, ("Cd_Normal", "Cd"), "normal drag coefficient", "Buoy type"))
         cd_axial = float(_required(row, ("Cd_Axial",), "axial drag coefficient", "Buoy type"))
-        ca_normal = float(_required(row, ("Ca_Normal", "Cm"), "normal added-mass coefficient", "Buoy type"))
+        ca_normal = _normal_added_mass(row)
         ca_axial = float(_required(row, ("Ca_Axial",), "axial added-mass coefficient", "Buoy type"))
 
         props["Cylinders"] = [{
@@ -206,6 +244,24 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
         }]
 
     return props
+
+
+def _normal_added_mass(row: Dict[str, Any]) -> float:
+    """Normal added-mass coefficient Ca, from ``Ca_Normal`` or ``Cm``.
+
+    ``Cm`` is the inertia coefficient of the Morison equation, Cm = 1 + Ca on
+    the displaced volume, so it is not used as Ca itself (#4962).
+    """
+    ca = _cell(row, "Ca_Normal")
+    cm = _cell(row, "Cm")
+    if cm is None:
+        return float(_required(row, ("Ca_Normal", "Cm"), "normal added-mass coefficient", "Buoy type"))
+    from_cm = float(cm) - 1.0
+    if from_cm < 0:
+        raise ValueError(f"Buoy type: Cm = {cm} gives a negative added mass (Ca = Cm - 1)")
+    if ca is not None and abs(float(ca) - from_cm) > 1e-6:
+        raise ValueError(f"Buoy type: Ca_Normal = {ca} and Cm = {cm} disagree (Cm = 1 + Ca)")
+    return from_cm if ca is None else float(ca)
 
 
 def csv_row_to_vessel_type(row: Dict[str, Any]) -> Dict[str, Any]:

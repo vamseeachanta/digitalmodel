@@ -11,6 +11,7 @@ performance are not established by these checks.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 0 | 2026-10-14 | Retain generated inputs and document generation and validation so the specification-to-input path can be reproduced. |
+| 1 | 2026-12-20 | `inputs/parameters.yml` names the regular-wave period `period` instead of `tp` (#4954); the value and the model files are unchanged. |
 
 Table 1. Revision history.
 

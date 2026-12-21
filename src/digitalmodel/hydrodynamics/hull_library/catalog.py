@@ -36,7 +36,7 @@ from digitalmodel.hydrodynamics.models import (
     WaveSpectrumType,
 )
 from digitalmodel.hydrodynamics.wave_spectra import (
-    LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
+    RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
 )
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -352,7 +352,7 @@ class HullCatalog:
         sea_state: SeaStateDefinition,
         rao_data: RAOData,
         point: tuple[float, float, float],
-        cog: tuple[float, float, float] = (0.0, 0.0, 0.0),
+        cog: tuple[float, float, float],
         *,
         max_uncovered_m0_fraction: float = DEFAULT_MAX_UNCOVERED_M0_FRACTION,
         heading_tolerance_deg: float = DEFAULT_HEADING_TOLERANCE_DEG,
@@ -375,7 +375,9 @@ class HullCatalog:
                 rad/m for the lever arm. Unlabelled rotations retain their
                 existing rad/m interpretation.
             point: (x, y, z) coordinates of the point of interest.
-            cog: (x, y, z) coordinates of the centre of gravity.
+            cog: (x, y, z) coordinates of the centre of gravity, in the same
+                axes as *point*. Required: it sets the lever arms, and an
+                assumed origin gives a wrong rotational acceleration (HL-03).
             max_uncovered_m0_fraction: See :meth:`compute_motions`.
             heading_tolerance_deg: See :meth:`compute_motions`.
 
@@ -393,6 +395,9 @@ class HullCatalog:
         omega, s_wave = self._generate_spectrum(sea_state)
 
         # 2. Lever arms
+        for name, position in (("point", point), ("cog", cog)):
+            if len(position) != 3 or not np.all(np.isfinite(position)):
+                raise ValueError(f"{name} must be three finite coordinates, got {position!r}")
         dx = point[0] - cog[0]
         dy = point[1] - cog[1]
         dz = point[2] - cog[2]
@@ -478,14 +483,14 @@ class HullCatalog:
     ) -> tuple[np.ndarray, np.ndarray]:
         """Generate a wave spectrum from a ``SeaStateDefinition``."""
         spectrum_type = WaveSpectrumType(sea_state.spectrum_type)
-        # Response-grid follow-up #4094 (from #2613): preserve the legacy motion basis.
+        # Qualified response grid (#4094, PRO-93): converged to 1 % for Tp 3-20 s.
         params = WaveParameters(
             spectrum_type=spectrum_type,
             significant_height=sea_state.significant_height,
             peak_period=sea_state.peak_period,
             gamma=sea_state.gamma,
-            freq_max=LEGACY_FREQ_MAX,
-            n_frequencies=LEGACY_N_POINTS,
+            freq_max=RESPONSE_FREQ_MAX,
+            n_frequencies=RESPONSE_N_POINTS,
         )
         return self._wave_spectra.generate_spectrum(params)
 

@@ -26,6 +26,8 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -51,13 +53,24 @@ def compute_response_spectrum(
         Response spectral density array, same length as inputs.
 
     Raises:
-        ValueError: If arrays have different lengths.
+        ValueError: If arrays have different lengths, an RAO value is not
+            finite, or a spectral ordinate is negative or not finite.
     """
     if len(rao_amplitudes) != len(wave_spectrum):
         raise ValueError(
             f"RAO and wave spectrum arrays must have same length "
             f"(got {len(rao_amplitudes)} and {len(wave_spectrum)})"
         )
+    # RAO amplitudes are signed or complex transfer values (magnitude used);
+    # a spectral density is nonnegative (#5364).
+    if not np.all(np.isfinite(rao_amplitudes)):
+        raise ValueError(
+            "rao_amplitudes must be finite; a non-finite RAO gives a "
+            "non-finite response moment"
+        )
+    wave = np.asarray(wave_spectrum, dtype=float)
+    if not np.all(np.isfinite(wave)) or np.any(wave < 0.0):
+        raise ValueError("wave_spectrum must be finite and >= 0 at every frequency")
     return np.abs(rao_amplitudes) ** 2 * wave_spectrum
 
 
@@ -126,10 +139,13 @@ def motion_exceedance(m0: float, threshold: float) -> float:
         Probability of exceeding threshold (0 to 1).
 
     Raises:
-        ValueError: If m0 is not positive.
+        ValueError: If m0 is not finite and positive, or threshold is
+            negative or not finite.
     """
-    if m0 <= 0:
-        raise ValueError("m0 must be positive for exceedance calculation")
+    if not (math.isfinite(m0) and m0 > 0):
+        raise ValueError(f"m0 must be finite and positive for exceedance calculation, got {m0!r}")
+    if not (math.isfinite(threshold) and threshold >= 0):
+        raise ValueError(f"threshold must be a finite amplitude >= 0, got {threshold!r}")
     return math.exp(-(threshold ** 2) / (2.0 * m0))
 
 
@@ -296,7 +312,7 @@ def operability_analysis(
             np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
-        is_operable = sig_amp <= criterion_value
+        is_operable = within_limit(sig_amp, criterion_value)
         if is_operable:
             operable_weight += prob
 

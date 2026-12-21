@@ -363,6 +363,12 @@ def unit_coefficient_table(
     ``Y/A = CL * side_per_cl + CD * side_per_cd`` [N/m^2]. No coefficient
     is built in, so the table holds for every polar.
     """
+    if not math.isfinite(rho) or rho <= 0:
+        raise ValueError(f"rho must be finite and > 0, got {rho}")
+    if any(not math.isfinite(s) or s < 0 for s in aws_mps):
+        raise ValueError("aws_mps must hold finite speeds >= 0")
+    if any(not math.isfinite(a) for a in awa_deg):
+        raise ValueError("awa_deg must hold finite angles")
     rows = []
     for s in aws_mps:
         q = 0.5 * rho * s * s

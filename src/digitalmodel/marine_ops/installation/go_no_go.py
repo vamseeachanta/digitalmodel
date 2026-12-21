@@ -3,7 +3,7 @@
 Pass/fail criteria for a jumper lift:
   - Crane utilisation, static (project limit) and dynamic (factor on the load)
   - Sling safety factor on the static sling load
-  - Dynamic factor range (project limits)
+  - Dynamic factor, at least that of DNVGL-ST-N001 Table 16-1 or the project's own minimum
   - Minimum bend radius (project jumper specification)
   - Splash-zone Hs (project weather limit)
   - Vessel deck payload, spreader bar and sling stiffness (project limits)
@@ -16,6 +16,8 @@ limit with no code clause behind it):
         multiply the static load. Sec. 2.4.2.f: sling safety factor 4 on
         the static load in the most loaded sling (3 in carefully controlled
         conditions).
+    DNVGL-ST-N001 (2016) Table 16-1: dynamic factor of a lift in air by static
+        hook load and location, the least factor unless the project states one.
 
 The DNV-RP-H103 (April 2011) section numbers formerly quoted here did not
 match that text (Sec. 5.4 is heave compensation, 5.5 fibre rope properties,
@@ -26,6 +28,9 @@ from __future__ import annotations
 import enum
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
+
+from digitalmodel.lifting_lug.code_checks import n001_dynamic_factor
+from digitalmodel.common.limits import display_round, within_limit
 
 
 class DecisionState(enum.Enum):
@@ -64,13 +69,27 @@ class GoNoGoDecision:
     summary: str = ""
 
 
+def _v(value, places, limit):
+    """``value`` to ``places`` decimals for a description or summary (#5438).
+
+    A NaN reads "not evaluated"; a value that would round onto ``limit``
+    without being equal to it gains digits until it no longer reads as it.
+    """
+    if value != value:
+        return "not evaluated"
+    shown = display_round(value, places, limit)
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def _check_criterion(name, value, limit, unit, *,
                      above_is_safe=True, description="", reference="",
                      warning_factor=0.9):
     """Check a single Go/No-Go criterion."""
     if above_is_safe:
         margin = value - limit
-        if margin >= 0:
+        if within_limit(limit, value):
             state = CriterionState.PASS
         elif margin >= -(limit * (1 - warning_factor)):
             state = CriterionState.WARNING
@@ -78,8 +97,8 @@ def _check_criterion(name, value, limit, unit, *,
             state = CriterionState.FAIL
     else:
         margin = limit - value
-        if value <= limit:
-            if value <= warning_factor * limit:
+        if within_limit(value, limit):
+            if within_limit(value, warning_factor * limit):
                 state = CriterionState.PASS
             else:
                 state = CriterionState.WARNING
@@ -157,6 +176,41 @@ def _job_value(name, given, results, config_keys, crane=None, crane_keys=()):
     return value
 
 
+def _dynamic_factor_criterion(
+    daf: float,
+    static_hook_load_te: float,
+    daf_min: Optional[float],
+    lift_location: Optional[str],
+) -> CriterionResult:
+    """The factor of the job is at least ``daf_min``, else that of Table 16-1."""
+    name = "DAF minimum"
+    if daf_min is not None:
+        limit, basis, reference = float(daf_min), "project minimum", PROJECT_LIMIT
+    elif lift_location is not None:
+        limit = n001_dynamic_factor(static_hook_load_te, lift_location)
+        basis = f"Table 16-1, {lift_location}, {static_hook_load_te:.1f} Te"
+        reference = "DNVGL-ST-N001 (2016) Table 16-1 (lift in air)"
+    else:
+        return CriterionResult(
+            name=name, state=CriterionState.FAIL, value=daf,
+            limit=float("nan"), unit="ratio", margin=float("nan"),
+            description=(
+                f"DAF = {daf:.3f}; no lift_location and no daf_min given, so the least "
+                "factor is not established"
+            ),
+            reference="DNVGL-ST-N001 (2016) Table 16-1 (lift in air)",
+        )
+    margin = daf - limit
+    return CriterionResult(
+        name=name,
+        # No warning band: a factor below the least one is not a marginal lift.
+        state=CriterionState.PASS if margin >= -1e-9 else CriterionState.FAIL,
+        value=daf, limit=limit, unit="ratio", margin=round(margin, 6),
+        description=f"DAF = {_v(daf, 3, limit)} (must be >= {limit:.3f}, {basis})",
+        reference=reference,
+    )
+
+
 def evaluate_go_no_go(
     jumper_name: str,
     results: Dict,
@@ -164,8 +218,8 @@ def evaluate_go_no_go(
     conditions: Optional[Dict] = None,
     crane_swl_uc_limit: float = 0.70,
     sling_wll_margin_limit: float = 4.0,
-    daf_min: float = 1.1,
-    daf_max: float = 1.3,
+    daf_min: Optional[float] = None,
+    daf_max: Optional[float] = None,
     min_bend_radius_factor: float = 4.0,
     splash_zone_hs_limit_m: float = 1.0,
     total_lift_capacity_margin: float = 0.0,
@@ -174,6 +228,7 @@ def evaluate_go_no_go(
     dynamic_factor: Optional[float] = None,
     sling_mbl_te: Optional[float] = None,
     sling_static_load_te: Optional[float] = None,
+    lift_location: Optional[str] = None,
 ) -> GoNoGoDecision:
     """Evaluate Go/No-Go decision for a jumper installation.
 
@@ -202,8 +257,11 @@ def evaluate_go_no_go(
         sling_wll_margin_limit: Min sling safety factor, MBL / static load in
             the most loaded sling. Default 4.0 per API RP 2A-WSD Sec. 2.4.2.f;
             pass 3.0 only for carefully controlled conditions (same clause).
-        daf_min: Min dynamic factor allowed. Project limit.
-        daf_max: Max dynamic factor allowed. Project limit.
+        daf_min: Least dynamic factor allowed, a project limit such as the result of
+            a lift analysis. Without it the limit is DNVGL-ST-N001 (2016) Table 16-1
+            at the total lift weight and ``lift_location``.
+        daf_max: Largest dynamic factor allowed, a project limit. No limit by default:
+            a higher factor raises the crane utilisation, where it is checked.
         min_bend_radius_factor: Minimum bend radius as multiplier of pipe OD.
             Issue #472 tabulates ``>= 50 x OD`` (the flexible-pipe / umbilical
             marine-warranty convention). That rule does NOT apply to rigid
@@ -222,6 +280,9 @@ def evaluate_go_no_go(
         sling_static_load_te: Static load in the most loaded sling (t).
             Defaults to the total lift weight, the upper bound with the whole
             load on one sling.
+        lift_location: "onshore", "inshore" or "offshore", for Table 16-1. Defaults to
+            ``lift_location`` of the job config. Without it and without ``daf_min``
+            the dynamic factor criterion FAILs (#5243).
 
     Returns:
         GoNoGoDecision with all criteria evaluated.
@@ -286,7 +347,7 @@ def evaluate_go_no_go(
         name="Crane SWL utilisation (SZ)",
         value=sz_uc, limit=crane_swl_uc_limit, unit="ratio",
         above_is_safe=False,
-        description=f"Total lift {total_weight_te:.1f} Te / SZ SWL {sz_swl:.1f} Te = {sz_uc:.3f}",
+        description=f"Total lift {total_weight_te:.1f} Te / SZ SWL {sz_swl:.1f} Te = {_v(sz_uc, 3, crane_swl_uc_limit)}",
         reference=PROJECT_LIMIT,
     ))
 
@@ -298,7 +359,7 @@ def evaluate_go_no_go(
         above_is_safe=False,
         description=(
             f"Total lift {total_weight_te:.1f} Te x dynamic factor {daf:.2f} = "
-            f"{dynamic_load_te:.2f} Te / SZ SWL {sz_swl:.1f} Te = {sz_dyn_uc:.3f}"
+            f"{dynamic_load_te:.2f} Te / SZ SWL {sz_swl:.1f} Te = {_v(sz_dyn_uc, 3, 1.0)}"
         ),
         reference=_DYNAMIC_REF,
     ))
@@ -310,7 +371,7 @@ def evaluate_go_no_go(
         name="Crane SWL utilisation (DZ)",
         value=dz_uc, limit=crane_swl_uc_limit, unit="ratio",
         above_is_safe=False,
-        description=f"Total lift {total_weight_te:.1f} Te / DZ SWL {dz_swl:.1f} Te = {dz_uc:.3f}",
+        description=f"Total lift {total_weight_te:.1f} Te / DZ SWL {dz_swl:.1f} Te = {_v(dz_uc, 3, crane_swl_uc_limit)}",
         reference=PROJECT_LIMIT,
     ))
 
@@ -320,7 +381,7 @@ def evaluate_go_no_go(
         above_is_safe=False,
         description=(
             f"Total lift {total_weight_te:.1f} Te x dynamic factor {daf:.2f} = "
-            f"{dynamic_load_te:.2f} Te / DZ SWL {dz_swl:.1f} Te = {dz_dyn_uc:.3f}"
+            f"{dynamic_load_te:.2f} Te / DZ SWL {dz_swl:.1f} Te = {_v(dz_dyn_uc, 3, 1.0)}"
         ),
         reference=_DYNAMIC_REF,
     ))
@@ -345,7 +406,7 @@ def evaluate_go_no_go(
         above_is_safe=True,
         description=(
             f"Sling MBL {sling_mbl:.0f} Te / static load {sling_load_te:.1f} Te "
-            f"({load_basis}) = {sling_safety:.2f}"
+            f"({load_basis}) = {_v(sling_safety, 2, sling_wll_margin_limit)}"
         ),
         reference=_SLING_REF,
     ))
@@ -363,22 +424,17 @@ def evaluate_go_no_go(
         reference=PROJECT_LIMIT,
     ))
 
-    # 6. Dynamic factor range (project limits on the job input)
-    criteria.append(_check_criterion(
-        name="DAF minimum",
-        value=daf, limit=daf_min, unit="ratio",
-        above_is_safe=True,
-        description=f"DAF = {daf:.2f} (must be >= {daf_min})",
-        reference=PROJECT_LIMIT,
-    ))
-
-    criteria.append(_check_criterion(
-        name="DAF maximum",
-        value=daf, limit=daf_max, unit="ratio",
-        above_is_safe=False,
-        description=f"DAF = {daf:.2f} (must be <= {daf_max})",
-        reference=PROJECT_LIMIT,
-    ))
+    # 6. Dynamic factor against the least factor of the standard or the project (#5243)
+    criteria.append(_dynamic_factor_criterion(
+        daf, total_weight_te, daf_min, lift_location or _lookup(config, "lift_location")))
+    if daf_max is not None:
+        criteria.append(_check_criterion(
+            name="DAF maximum",
+            value=daf, limit=daf_max, unit="ratio",
+            above_is_safe=False, warning_factor=1.0,
+            description=f"DAF = {_v(daf, 3, daf_max)} (must be <= {daf_max})",
+            reference=PROJECT_LIMIT,
+        ))
 
     # 7. Minimum Bend Radius
     # Jumper specification minimum bend radius: 50 inch = 1.270 m
@@ -388,7 +444,7 @@ def evaluate_go_no_go(
         name="Minimum bend radius compliance",
         value=bend_radius_m, limit=min_bend_radius_m, unit="m",
         above_is_safe=True,
-        description=f"Bend radius {bend_radius_m:.4f} m vs minimum 1.270 m (50 in)",
+        description=f"Bend radius {_v(bend_radius_m, 4, min_bend_radius_m)} m vs minimum 1.270 m (50 in)",
         reference="Project limit: GoM tieback jumper specification (50 in)",
     ))
 
@@ -402,7 +458,7 @@ def evaluate_go_no_go(
         above_is_safe=True,
         description=(
             f"Bend radius {bend_radius_m:.4f} m / OD {pipe_od_m:.5f} m = "
-            f"{mbr_factor_actual:.2f}x OD (min {min_bend_radius_factor:.1f}x OD; "
+            f"{_v(mbr_factor_actual, 2, min_bend_radius_factor)}x OD (min {min_bend_radius_factor:.1f}x OD; "
             f"issue #472 cites 50x OD for flexible product)"
         ),
         reference="Project limit: jumper spec (issue #472: >= 50 x OD flexible)",
@@ -430,7 +486,7 @@ def evaluate_go_no_go(
             value=splash_zone_hs_m, limit=splash_zone_hs_limit_m, unit="m",
             above_is_safe=False, warning_factor=0.9,
             description=(
-                f"Planned splash-zone Hs {splash_zone_hs_m:.2f} m vs limit "
+                f"Planned splash-zone Hs {_v(splash_zone_hs_m, 2, splash_zone_hs_limit_m)} m vs limit "
                 f"{splash_zone_hs_limit_m:.2f} m"
             ),
             reference=hs_ref,
@@ -444,7 +500,7 @@ def evaluate_go_no_go(
         name="Vessel deck payload utilisation",
         value=deck_utilisation, limit=0.20, unit="ratio",
         above_is_safe=False,
-        description=f"Total lift {total_weight_te:.1f} Te / vessel deck cap {vessel_deck_capacity_te:.0f} Te = {deck_utilisation:.4f}",
+        description=f"Total lift {total_weight_te:.1f} Te / vessel deck cap {vessel_deck_capacity_te:.0f} Te = {_v(deck_utilisation, 4, 0.20)}",
         reference=PROJECT_LIMIT,
     ))
 
@@ -464,7 +520,7 @@ def evaluate_go_no_go(
         name="Spreader bar adequacy",
         value=spreader_ratio, limit=0.30, unit="ratio",
         above_is_safe=True,
-        description=f"Spreader bar {spreader_bar_length_m:.1f} m / jumper length {total_length_m:.2f} m = {spreader_ratio:.3f}",
+        description=f"Spreader bar {spreader_bar_length_m:.1f} m / jumper length {total_length_m:.2f} m = {_v(spreader_ratio, 3, 0.30)}",
         reference=PROJECT_LIMIT,
     ))
 
@@ -492,12 +548,17 @@ def evaluate_go_no_go(
     if fail_count > 0:
         summary += f", {fail_count} FAIL"
     summary += f"\n  Total lift weight: {total_weight_te:.2f} Te"
-    summary += f"\n  SZ crane UC: {sz_uc:.3f} static, {sz_dyn_uc:.3f} dynamic (limits: {crane_swl_uc_limit}, 1.0)"
-    summary += f"\n  DZ crane UC: {dz_uc:.3f} static, {dz_dyn_uc:.3f} dynamic (limits: {crane_swl_uc_limit}, 1.0)"
-    summary += f"\n  Bend radius: {bend_radius_m:.4f} m (required: 1.270 m)"
-    summary += f"\n  Sling safety factor: {sling_safety:.2f}x (min: {sling_wll_margin_limit}x)"
-    summary += f"\n  Splash-zone Hs: {splash_zone_hs_m:.2f} m (limit: {splash_zone_hs_limit_m} m)"
-    summary += f"\n  Spreader bar ratio: {spreader_ratio:.3f} (min: 0.30)"
+    summary += (f"\n  SZ crane UC: {_v(sz_uc, 3, crane_swl_uc_limit)} static, "
+                f"{_v(sz_dyn_uc, 3, 1.0)} dynamic (limits: {crane_swl_uc_limit}, 1.0)")
+    summary += (f"\n  DZ crane UC: {_v(dz_uc, 3, crane_swl_uc_limit)} static, "
+                f"{_v(dz_dyn_uc, 3, 1.0)} dynamic (limits: {crane_swl_uc_limit}, 1.0)")
+    summary += f"\n  Bend radius: {_v(bend_radius_m, 4, min_bend_radius_m)} m (required: 1.270 m)"
+    summary += (f"\n  Sling safety factor: {_v(sling_safety, 2, sling_wll_margin_limit)}x "
+                f"(min: {sling_wll_margin_limit}x)")
+    hs_text = _v(splash_zone_hs_m, 2, splash_zone_hs_limit_m)
+    hs_text += "" if hs_text == "not evaluated" else " m"
+    summary += f"\n  Splash-zone Hs: {hs_text} (limit: {splash_zone_hs_limit_m} m)"
+    summary += f"\n  Spreader bar ratio: {_v(spreader_ratio, 3, 0.30)} (min: 0.30)"
 
     return GoNoGoDecision(
         jumper_name=jumper_name,

@@ -39,10 +39,10 @@ X = BendRadius * asinh(tanq)
 Ports legacy `catenaryEquation` with `F` (force) input:
 ```python
 # From catenaryMethods.py lines 10-25
-S = d * (2*F/w - d)
+S = sqrt(d * (2*F/w - d))   # the square root was missing in the legacy text
 X = ((F/w) - d) * ln((S + (F/w)) / ((F/w) - d))
 W = w * S
-THorizontal = F * X / sqrt(S² + X²)
+THorizontal = F - w * d     # as implemented (checked on main, 20 Dec 2026, #5416)
 b = w * g / THorizontal
 ```
 
@@ -129,9 +129,9 @@ The `TestComparisonWithLegacy` class verifies exact numerical match (±1e-9 tole
 3 tests have minor expected value mismatches (< 0.1% error):
 - `test_angle_based_small_angle`: Expected 52.991 vs Actual 51.195 (X coordinate)
 - `test_angle_based_large_angle`: Expected 1135.316 vs Actual 1137.164 (X coordinate)
-- `test_force_based_realistic_marine_cable`: Expected 254.73M vs Actual 254.75M (weight)
+- `test_force_based_realistic_marine_cable` (F = 500000 N, w = 981 N/m, d = 500 m): the solver now returns S = 509.592 m and W = 499909.7 N, the closed form S = sqrt(d(2F/w - d)). The earlier 254.75M omitted the square root.
 
-These are test expectation errors, not implementation errors. The legacy comparison tests confirm the implementation is mathematically correct.
+The two angle cases were test expectation errors; the force case was an implementation error, since corrected (checked on main, 20 Dec 2026, #5416). The legacy comparison tests confirm the implementation is mathematically correct.
 
 ## Features
 
@@ -142,11 +142,11 @@ These are test expectation errors, not implementation errors. The legacy compari
 
 ### Edge Case Handling
 - Validates angle range (0° < angle < 90°)
-- Validates force magnitude (F > w*d/2)
+- Validates force magnitude (F > w*d, so that the horizontal tension F - w*d is positive)
 - Prevents numerical instabilities
 
 ### Type Safety
-- Uses Python dataclasses for type-safe inputs/outputs
+- Uses Python dataclasses for typed inputs/outputs
 - Optional fields clearly marked
 - Modern type hints throughout
 
@@ -175,7 +175,7 @@ Mathematical formulation (ported from legacy catenaryMethods.py lines 32-44):
 - X = BendRadius * asinh(tanq)
 
 Args:
-    angle_deg: Angle from horizontal at departure point [degrees]
+    angle_deg: Angle from vertical at departure point [degrees] (input now named angle_from_vertical_deg, #4357)
               Valid range: 0° < angle_deg < 90°
     vertical_distance: Vertical distance between endpoints [m]
                      Must be positive
@@ -212,18 +212,18 @@ Example:
 The legacy-compatible wrappers allow existing code to work unchanged:
 ```python
 # Old code still works
-from marine_engineering.catenary import solve_catenary_dict
-data = {'F': 1000, 'w': 50, 'd': 100, 'q': None, 'X': None}
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import solve_catenary_dict
+data = {'F': 10000.0, 'w': 50.0, 'd': 100.0, 'q': None, 'X': None}  # F must exceed w*d = 5000 N
 result = solve_catenary_dict(data)  # Same as legacy
 ```
 
 ### Migration Path
 New code can use modern API:
 ```python
-# New code uses type-safe API
-from marine_engineering.catenary import SimplifiedCatenarySolver
+# New code uses typed API
+from digitalmodel.marine_ops.marine_analysis.catenary.simplified import SimplifiedCatenarySolver
 solver = SimplifiedCatenarySolver()
-result = solver.solve_from_force(force=1000, weight_per_length=50, vertical_distance=100)
+result = solver.solve_from_force(force=10000.0, weight_per_length=50, vertical_distance=100)
 ```
 
 ## Next Steps
@@ -238,7 +238,7 @@ result = solver.solve_from_force(force=1000, weight_per_length=50, vertical_dist
 
 Successfully ported legacy simplified catenary methods with:
 - ✓ Exact numerical match to legacy (verified by comparison tests)
-- ✓ Modern type-safe API
+- ✓ Modern typed API
 - ✓ Backward compatibility
 - ✓ Comprehensive test coverage (88% pass rate)
 - ✓ Detailed documentation

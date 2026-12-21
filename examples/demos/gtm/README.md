@@ -77,9 +77,10 @@ performance and motion feedback remain under [#467](https://github.com/vamseeach
 
 ### Demo 1: DNV Freespan / VIV Screening
 
-**Script:** `demo_01_dnv_freespan_viv.py` (1,257 lines) | **Cases:** 680
+**Script:** `demo_01_dnv_freespan_viv.py` | **Cases:** 680
 
-Parametric VIV screening per DNV-RP-F105 simplified methodology:
+Free spans against the in-line and cross-flow screens of DNV-RP-F105 (February 2006),
+Sec. 2.3.3 and 2.3.4. The limits come from the `SpanAllowableLength` calculator:
 
 - 3 pipeline sizes (8", 12", 16") x 8 spans x 5 currents x 4 gap ratios = 480 pipeline cases
 - 1 rigid jumper (8") x 8 spans x 5 currents x 5 gap ratios = 200 jumper cases

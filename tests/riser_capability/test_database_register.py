@@ -63,7 +63,8 @@ def test_counts_and_provenance_match_independent_sources(builder):
     assert by_path["src/digitalmodel/fatigue/fatg.py"]["provenance"] == "none"
     assert all(r["provenance"] != "none" for r in rows
                if r["path"] in original_paths and r["path"] != "src/digitalmodel/fatigue/fatg.py")
-    assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 23
+    # 22 since #5446 (PRO-118): AWS C1 (category C') has no catalogue record and was removed.
+    assert by_path["data/fatigue/sn_curves.yaml"]["count"] == 22
     assert by_path["data/geotechnical/geotech_database.yaml"]["count"] == 60
 
 
@@ -299,6 +300,8 @@ def test_code_tables_match_runtime_values(builder, monkeypatch):
         ("src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN"): (len(line_pipe.NPS_OD_IN), 44),
         ("src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN"):
             (sum(len(v) for v in line_pipe.SCHEDULE_WT_IN.values()), 229),
+        ("src/digitalmodel/materials/line_pipe.py", "UNSCHEDULED_WT_IN"):
+            (sum(len(v) for v in line_pipe.UNSCHEDULED_WT_IN.values()), 147),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR"): (len(tables.BILINEAR), 14),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION"): (len(tables.FREE_CORROSION), 14),
         ("src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES"): (len(fatg.FATG_SN_CURVES), 3),

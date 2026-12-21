@@ -76,6 +76,8 @@ def strip_mass_summary(
 
 def within_print_precision(value: float, printed: float, significant: int = 5) -> bool:
     """True if ``value`` rounds to ``printed`` at the given significant figures (listings print ~5)."""
+    if isinstance(significant, bool) or not isinstance(significant, int) or significant < 1:
+        raise ValueError(f"significant must be a whole number >= 1, got {significant!r}")  # #5364
     if printed == 0:
         return abs(value) < 10 ** (-significant)
     step = 10 ** (math.floor(math.log10(abs(printed))) - significant + 1)

@@ -59,9 +59,11 @@ from digitalmodel.geotechnical.lateral_soil_response import (
 from digitalmodel.geotechnical.piles import axial_capacity
 from digitalmodel.geotechnical.py_curves import Curve, SoftClay, soft_clay_py, solve_lateral_pile
 from digitalmodel.subsea.pipeline.free_span.wave_velocity import jonswap_spectrum
+from digitalmodel.common.limits import within_limit
 
 from .monopile import G, STEEL_RHO, SupportInputs, api_min_wall_mm, first_frequency_hz, first_mode
 from .waves import RHO_SEAWATER, design_wave, kinematics, wave_number
+from digitalmodel.common import validate as _v
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -238,23 +240,22 @@ class UnitWaveLoads:
 
     def __init__(self, hs_m, tp_s, depth_m, elevations_m, cd, cm, n_z=80, n_phase=144):
         height, _ = design_wave(hs_m, depth_m)
-        drags, inertias = [], []
-        for phase in np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False):
-            eta = height / 2.0 * np.cos(phase)
-            drag, inertia = [], []
-            for z0 in elevations_m:
-                if z0 >= eta:
-                    drag.append((0.0, 0.0))
-                    inertia.append((0.0, 0.0))
-                    continue
-                z = np.linspace(z0, eta, n_z)
-                u, a = kinematics(height, tp_s, depth_m, depth_m * (z - eta) / (depth_m + eta), -phase)
-                fd, fi = 0.5 * RHO_SEAWATER * cd * np.abs(u) * u, RHO_SEAWATER * cm * np.pi / 4.0 * a
-                drag.append((_trapezoid(fd, z), _trapezoid(fd * (z - z0), z)))
-                inertia.append((_trapezoid(fi, z), _trapezoid(fi * (z - z0), z)))
-            drags.append(drag)
-            inertias.append(inertia)
-        self.drag, self.inertia = np.array(drags) / 1000.0, np.array(inertias) / 1000.0
+        phases = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
+        surface = height / 2.0 * np.cos(phases)
+        # [phase, elevation, (shear, moment)]; zero where the surface is below the elevation
+        drag, inertia = np.zeros((2, n_phase, len(elevations_m), 2))
+        for j, z0 in enumerate(elevations_m):
+            wet = surface > z0
+            if not wet.any():
+                continue
+            eta, phase = surface[wet][:, None], phases[wet][:, None]
+            z = np.ascontiguousarray(np.linspace(z0, eta[:, 0], n_z, axis=-1))  # one row per phase
+            u, a = kinematics(height, tp_s, depth_m, depth_m * (z - eta) / (depth_m + eta), -phase)
+            fd, fi = 0.5 * RHO_SEAWATER * cd * np.abs(u) * u, RHO_SEAWATER * cm * np.pi / 4.0 * a
+            for out, f in ((drag, fd), (inertia, fi)):
+                out[wet, j, 0] = _trapezoid(f, z)
+                out[wet, j, 1] = _trapezoid(f * (z - z0), z)
+        self.drag, self.inertia = drag / 1000.0, inertia / 1000.0
 
     def envelope(self, diameter_m: float) -> tuple[np.ndarray, np.ndarray]:
         """Largest shear (kN) and moment (kN m) at each elevation over the cycle."""
@@ -264,6 +265,10 @@ class UnitWaveLoads:
 
 def strength_wall_m(diameter_m: float, moment_knm: float, axial_kn: float, stress_mpa: float) -> float:
     """Thin-wall thickness for bending plus axial load: (4 M / (pi D^2) + N / (pi D)) / stress."""
+    _v.positive("diameter_m", diameter_m)
+    _v.finite("moment_knm", moment_knm)
+    _v.finite("axial_kn", axial_kn)
+    _v.positive("stress_mpa", stress_mpa)
     return (4.0 * moment_knm / (math.pi * diameter_m**2) + axial_kn / (math.pi * diameter_m)) / (stress_mpa * 1000.0)
 
 
@@ -271,6 +276,7 @@ def strength_wall_m(diameter_m: float, moment_knm: float, axial_kn: float, stres
 
 def maccamy_fuchs_cm(ka) -> np.ndarray:
     """Inertia coefficient 4 / (pi (ka)^2 |H1'(ka)|) of a large cylinder; 2 for small ka."""
+    _v.non_negative_values("ka", ka)
     ka = np.asarray(ka, dtype=float)
     return 4.0 / (np.pi * ka**2 * np.abs(h1vp(1, ka)))
 
@@ -435,6 +441,14 @@ class Can:
 
 def can_layout(water_depth_m: float, embedment_m: float, interface_m: float, can_length_m: float) -> list[Can]:
     """Cans of ``can_length_m`` measured up and down from the mudline, toe first."""
+    _v.positive("water_depth_m", water_depth_m)
+    _v.non_negative("embedment_m", embedment_m)
+    # interface_m is a signed elevation above still water level; it must be above the mudline.
+    _v.finite("interface_m", interface_m)
+    if not interface_m > -water_depth_m:
+        raise ValueError(
+            f"interface_m must be above the mudline (-{water_depth_m} m), got {interface_m}")
+    _v.positive("can_length_m", can_length_m)
     up = np.append(np.arange(-water_depth_m, interface_m - 1e-9, can_length_m), interface_m)
     down = np.append(np.arange(-water_depth_m, -water_depth_m - embedment_m + 1e-9, -can_length_m),
                      -water_depth_m - embedment_m)
@@ -539,13 +553,15 @@ def _size_one(inp: SupportInputs, chk: CheckInputs, d: float, waves: dict, level
         pile_mass = sum(c.mass_t(d) for c in cans)
         axial = axial_check(chk.layers, d, length, cans[0].wall_m, gf * (topside_kn + pile_mass * G))
         sls = solve_pile(chk.layers, d, length, wall, v, m, inp.steel_e_pa)
-        rotation_ok = chk.rotation_limit_deg is None or sls["rotation_deg"] <= chk.rotation_limit_deg
-        if axial["utilisation"] <= 1.0 and rotation_ok:
+        rotation_ok = chk.rotation_limit_deg is None or within_limit(
+            sls["rotation_deg"], chk.rotation_limit_deg
+        )
+        if within_limit(axial["utilisation"], 1.0) and rotation_ok:
             break
         length += chk.embedment_step_m
         if length > z_max:
             return {"diameter_m": d, "passes": False, "reason": "axial capacity or rotation"}
-    if not f_lo <= f1 <= f_hi:
+    if not (within_limit(f_lo, f1) and within_limit(f1, f_hi)):
         return {"diameter_m": d, "passes": False, "reason": "frequency", "f1_hz": f1}
     walls = [c.wall_m * 1000.0 for c in cans]
     return {
@@ -631,7 +647,7 @@ def _fatigue(inp: SupportInputs, chk: CheckInputs, d: float, cans: list[Can], se
     return {"sn_curve": fat.sn_curve, "dff": fat.dff, "life_years": fat.life_years,
             "damping_operating": fat.damping_operating, "damping_parked": fat.damping_parked,
             "operating_share_of_hours": float(sea.share[0].sum()), "valid_hours": sea.valid_hours,
-            "passes": worst["dff_x_damage"] <= 1.0, "sets_wall": chk.fatigue_sets_wall,
+            "passes": within_limit(worst["dff_x_damage"], 1.0), "sets_wall": chk.fatigue_sets_wall,
             "max_dff_x_damage": worst["dff_x_damage"], "worst_elevation_m": worst["elevation_m"],
             "wind_included": bool(fat.wind_moment_ranges),
             "wind_range_allowance_knm_at_1e7": min(allowance(r) for r in rows),

@@ -7,6 +7,7 @@ frequency against the analytical tanh dispersion relation.
 """
 
 from __future__ import annotations
+import math
 
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -164,6 +165,13 @@ def measure_natural_frequency(
     Returns the raw FFT dominant-bin frequency and a parabolically-refined
     estimate. The series is assumed uniformly sampled (fixed solver time step).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(elevation, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"elevation must be finite, got an element {v}")
+    v = float(min_frequency)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"min_frequency must be finite and >= 0, got {min_frequency!r}")
     import numpy as np
 
     t = np.asarray(times, dtype=float)

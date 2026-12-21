@@ -66,15 +66,15 @@ def _build_stability_html(data: DiffractionReportData) -> str:
     stab_rows = []
     if data.gm_transverse is not None:
         gmt = data.gm_transverse
-        if gmt <= 0:
+        if not gmt == gmt or gmt in (float("inf"), float("-inf")):  # #5438: NaN is not OK
+            s, c = "NOT EVALUATED", "#7f8c8d"
+        elif gmt <= 0:
             s, c = "UNSTABLE", "#e74c3c"
-        elif gmt < 1.0:
-            s, c = "WARNING", "#f39c12"
         else:
-            s, c = "OK", "#27ae60"
+            s, c = ("WARNING", "#f39c12") if gmt < 1.0 else ("OK", "#27ae60")
         stab_rows.append(
             f"<tr><td>GM_T (transverse metacentric height)</td>"
-            f"<td>{gmt:.4f} m</td>"
+            f"<td>{'not evaluated' if s == 'NOT EVALUATED' else f'{gmt:.4f} m'}</td>"
             f"<td style='color:{c};font-weight:bold'>{s}</td></tr>"
         )
     if data.gm_longitudinal is not None:
@@ -131,7 +131,11 @@ def _build_stability_html(data: DiffractionReportData) -> str:
         rog_rows = []
         for key, label in [("r_xx", "r_xx (roll)"), ("r_yy", "r_yy (pitch)"), ("r_zz", "r_zz (yaw)")]:
             if key in rog:
-                rog_rows.append(f"<tr><td>{label}</td><td>{rog[key]:.4f} m</td></tr>")
+                value = (
+                    "Not evaluated (mass or inertia is not positive)"
+                    if rog[key] is None else f"{rog[key]:.4f} m"
+                )
+                rog_rows.append(f"<tr><td>{label}</td><td>{value}</td></tr>")
         if rog_rows:
             rog_html = (
                 '<h3 style="margin-top:1em;">Radii of Gyration</h3>'
@@ -369,10 +373,10 @@ def _build_coupling_assessment_html(data: DiffractionReportData) -> str:
     rows = []
     for key, ratio in sorted(data.coupling_significance.items(), key=lambda x: -x[1]):
         meaning = coupling_meanings.get(key, "")
-        color = "#e74c3c" if ratio > 0.2 else "#f39c12" if ratio > 0.1 else "#27ae60"
+        color = "#e74c3c" if ratio > 0.2 else "#f39c12" if ratio > 0.1 else "#27ae60" if ratio == ratio else "#7f8c8d"
         rows.append(
             f"<tr><td>{key}</td><td style='color:{color};font-weight:bold'>"
-            f"{ratio:.1%}</td><td>{meaning}</td></tr>"
+            f"{f'{ratio:.1%}' if ratio == ratio else 'not evaluated'}</td><td>{meaning}</td></tr>"
         )
 
     return f"""\

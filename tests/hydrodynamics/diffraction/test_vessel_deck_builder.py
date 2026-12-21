@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 
 import pytest
@@ -199,6 +200,12 @@ def test_explicit_cog_defaults_land_amidships_at_keel(tmp_path):
     assert any("VCG unknown" in n for n in res.notes)
 
 
+#: Column-and-pontoon meshes by parameters, shared by the symmetry cases below.
+#: The export is replaced there, so the mesh only has to exist: one build (17 s)
+#: instead of four (PRO-133). The repeatability tests build independently.
+_COLUMN_MESHES = {}
+
+
 @pytest.mark.parametrize("symmetry,flags", [("none", "0 0"), ("xz", "0 1"), ("yz", "1 0"), ("xz+yz", "1 1")])
 @pytest.mark.parametrize("vessel_type", ["barge", "drilling semi-submersible"])
 def test_exported_flags_determine_declaration(tmp_path, monkeypatch, symmetry, flags, vessel_type):
@@ -212,7 +219,16 @@ def test_exported_flags_determine_declaration(tmp_path, monkeypatch, symmetry, f
         path.write_text(contents, encoding="utf-8", newline="\n")
         return path
 
+    generate = builder.generate_column_pontoon
+
+    def shared_column_mesh(parameters):
+        key = repr(parameters)
+        if key not in _COLUMN_MESHES:
+            _COLUMN_MESHES[key] = generate(parameters)
+        return copy.deepcopy(_COLUMN_MESHES[key])
+
     monkeypatch.setattr(builder, "export_gdf", export_with_flags)
+    monkeypatch.setattr(builder, "generate_column_pontoon", shared_column_mesh)
     result = builder.build_deck(
         _rec("synthetic", vessel_type, loa=80, beam=70, draft=20),
         tmp_path, target_panels=20,

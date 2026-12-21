@@ -64,6 +64,7 @@ from digitalmodel.naval_architecture.damage_stability import (
     interpolate_gz,
     lost_buoyancy_sinkage,
 )
+from digitalmodel.common.limits import within_limit
 
 RHO_SEAWATER_T_M3 = 1.025  # t/m^3
 
@@ -251,6 +252,24 @@ class LongitudinalStrength:
 IMO_MAX_CRITERION_ANGLE_DEG = 40.0
 
 
+def _require_items_within_hull(hull: BoxHull, items: list[WeightItem]) -> None:
+    """Refuse a weight item whose centre or extent lies outside the hull (NA-03).
+
+    The load curve runs from x = 0 to L only. Weight outside it was dropped or
+    compressed onto the hull while its full moment still entered the trim, which
+    understated the bending moment.
+    """
+    tol = 1e-9 * hull.length_m
+    for it in items:
+        half = 0.0 if it.length_m is None else it.length_m / 2.0
+        x0, x1 = it.lcg_m - half, it.lcg_m + half
+        if x0 < -tol or x1 > hull.length_m + tol:
+            raise ValueError(
+                f"weight item {it.name!r}: extent [{x0:g}, {x1:g}] m lies outside "
+                f"the hull length [0, {hull.length_m:g}] m"
+            )
+
+
 def total_weight_and_centroids(items: list[WeightItem]) -> tuple[float, float, float]:
     """Total weight, longitudinal CG and vertical CG (KG) of the condition."""
     w = sum(it.weight_t for it in items)
@@ -274,6 +293,7 @@ def solve_equilibrium(
     """
     if not _is_finite_number(rho_t_m3) or rho_t_m3 <= 0.0:
         raise ValueError("rho_t_m3 must be finite and positive")
+    _require_items_within_hull(hull, items)
     w, lcg, kg = total_weight_and_centroids(items)
     volume = w / rho_t_m3
     draft = volume / (hull.length_m * hull.beam_m)
@@ -344,6 +364,11 @@ def gz_wall_sided(gm_m: float, bm_t_m: float, heel_deg: float) -> float:
     Valid until the deck edge immerses or the bilge emerges; adequate for a
     box-hull screening curve. See PNA Vol. I, statical stability at large angles.
     """
+    for name, value in (("gm_m", gm_m), ("bm_t_m", bm_t_m), ("heel_deg", heel_deg)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    if bm_t_m < 0.0:
+        raise ValueError(f"bm_t_m must be >= 0 (BM = I / V), got {bm_t_m}")
     phi = math.radians(heel_deg)
     return (gm_m + 0.5 * bm_t_m * math.tan(phi) ** 2) * math.sin(phi)
 
@@ -471,10 +496,10 @@ def damage_stability(
     if gm_damaged <= 0.0:
         status = "fail"
         notes.append("damaged GM <= 0 — vessel is unstable after flooding")
-    elif gm_damaged < 0.05:
+    elif not within_limit(0.05, gm_damaged):
         status = "fail"
         notes.append("damaged GM below 0.05 m residual-stability floor")
-    if damaged_draft > hull.depth_m:
+    if not within_limit(damaged_draft, hull.depth_m):
         status = "fail"
         notes.append("damaged draft exceeds hull depth — downflooding/loss")
     # NA-03: NaN GM or draft makes every comparison above False.
@@ -536,6 +561,7 @@ def longitudinal_strength(
     """
     if n_stations < 3:
         raise ValueError("n_stations must be >= 3")
+    _require_items_within_hull(hull, items)
 
     L = hull.length_m
     x = [i * L / (n_stations - 1) for i in range(n_stations)]
@@ -607,7 +633,7 @@ def longitudinal_strength(
         status = "not_evaluated"
     elif not _is_finite_number(allowable_bending_t_m) or allowable_bending_t_m <= 0.0:
         raise ValueError("allowable_bending_t_m must be finite and positive")
-    elif not _is_finite_number(max_bm) or abs(max_bm) > allowable_bending_t_m:
+    elif not _is_finite_number(max_bm) or not within_limit(abs(max_bm), allowable_bending_t_m):
         status = "fail"
     else:
         status = "pass"

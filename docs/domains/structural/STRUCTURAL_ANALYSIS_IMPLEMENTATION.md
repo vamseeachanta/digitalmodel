@@ -317,20 +317,22 @@ Where:
 
 **Input**:
 ```python
+analyzer = ColumnBucklingAnalyzer(STEEL_S355)
 result = analyzer.check_column_buckling(
     axial_force=10e6,      # 10 MN
     area=50000,            # mm²
     I_min=2e8,             # mm⁴
     L_eff=15000,           # 15m
     buckling_curve='b',
-    material=STEEL_S355
 )
 ```
 
-**Output**:
-- Critical stress: 287.4 MPa
-- Utilization: 0.697 (69.7%)
-- Status: PASS ✅
+**Output** (checked on main, 20 Dec 2026, #5416):
+- Critical stress: 33.1 MPa (λ̄ = 3.10, χ = 0.093)
+- Utilization: 6.041 (604.1%)
+- Status: FAIL ❌ (η = 6.041 > 1.0, EN 1993-1-1 6.3.1, curve b)
+
+The earlier figures (287.4 MPa, 0.697, PASS) did not follow from the formulas above: r = 63.2 mm gives λ̄ = 237.2 / 76.4 = 3.10.
 
 ### Use Case 2: Stiffened Panel
 
@@ -338,19 +340,21 @@ result = analyzer.check_column_buckling(
 
 **Input**:
 ```python
+analyzer = PlateBucklingAnalyzer(STEEL_S355)
 plate = PlateGeometry(length=3000, width=800, thickness=12)
 result = analyzer.check_plate_buckling(
     plate=plate,
     sigma_x=200,    # MPa
     tau=40,         # MPa
-    material=STEEL_S355
 )
 ```
 
-**Output**:
-- Critical stress: 412.8 MPa
-- Utilization: 0.548 (54.8%)
-- Status: PASS ✅
+**Output** (checked on main, 20 Dec 2026, #5416):
+- Critical stress: 170.8 MPa (elastic, k = 4; σe ≤ 0.5 fy)
+- Utilization: 1.389 (138.9%)
+- Status: FAIL ❌ (η = 1.389 > 1.0, DNV-RP-C201 interaction as implemented, γM = 1.15)
+
+The earlier figures (412.8 MPa, 0.548, PASS) did not follow from the formulas above; 412.8 MPa is also above fy = 355 MPa, which the Johnson-Ostenfeld correction cannot give.
 
 ### Use Case 3: Pressure Vessel
 

@@ -335,6 +335,8 @@ class TestCoordinatorPitting:
         # established, so the coordinator escalates (#3279 A19).
         assert res.verdict == "ESCALATE"
         assert "pitting.nonuniform_depth" in res.applicability.flags
+        # A default RangeIndex is not a physical coordinate (#3851).
+        assert "pitting.row_spacing_assumed" in res.applicability.flags
         assert 0.0 < res.rsf <= 1.0
         assert res.level2["assessment_type"] == "PITTING"
         assert "equivalent local thin area" in res.level2["assessment_basis"]
@@ -415,6 +417,8 @@ class TestRealFixtureIntegration:
         assert res.level2["equivalent_lta_verdict"] == "ACCEPT"
         assert res.level2["verdict"] == "NOT_EVALUATED"
         assert "pitting.nonuniform_depth" in res.applicability.flags
+        # The CSV has no index column, so its axial pitch is assumed (#3851).
+        assert "pitting.row_spacing_assumed" in res.applicability.flags
         assert res.verdict == "ESCALATE"
         assert res.level1["pitting_screen"]["verdict"] == "ACCEPT"
         assert res.details["pitting_characterization"]["pit_count"] == 11

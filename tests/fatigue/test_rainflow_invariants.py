@@ -297,53 +297,30 @@ def test_12b_pypi_rainflow_two_point_signal():
 # ---------------------------------------------------------------------------
 
 
-def _damage_calls():
-    """(path_key, label, thunk) for every damage entry point on hold."""
-    calls = []
+def test_13_no_damage_route_is_on_hold():
+    """#4968 lifted the last hold: the CALM buoy routes scale by duration and
+    take a DNV-OS-E301 stress-range curve; tests/marine_ops/marine_engineering/
+    test_calm_buoy_fatigue.py checks them against a hand calculation."""
+    assert {key for key, path in COUNTING_PATHS.items() if path.damage_hold} == set()
+    for path in COUNTING_PATHS.values():
+        assert not path.damage_entry_points
 
-    def calm_compute_life():
-        from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
+
+def test_13b_calm_buoy_legacy_curves_still_refuse():
+    from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
+        CHAIN_SN_SEAWATER,
+        compute_fatigue_life,
+    )
+
+    with pytest.raises(ValueError, match="no established source"):
+        compute_fatigue_life(
+            None,
             CHAIN_SN_SEAWATER,
-            compute_fatigue_life,
+            scatter_diagram=object(),
+            design_life_years=25.0,
+            nominal_diameter_mm=84.0,
+            inspection_interval_safety_factor=3.0,
         )
-
-        compute_fatigue_life(None, CHAIN_SN_SEAWATER)
-
-    def calm_scatter():
-        from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
-            CHAIN_SN_SEAWATER,
-            ScatterDiagramFatigue,
-        )
-
-        ScatterDiagramFatigue(sn_curve=CHAIN_SN_SEAWATER).compute(None, {})
-
-    calls += [
-        ("calm_buoy", "calm_buoy_fatigue.compute_fatigue_life", calm_compute_life),
-        ("calm_buoy", "ScatterDiagramFatigue.compute", calm_scatter),
-    ]
-
-    return calls
-
-
-@pytest.mark.parametrize(
-    ("path_key", "label", "thunk"),
-    _damage_calls(),
-    ids=[f"{k}::{label}" for k, label, _ in _damage_calls()],
-)
-def test_13_held_route_refuses_damage_calculation(path_key, label, thunk):
-    with pytest.raises(NonConservativeCountingError) as excinfo:
-        thunk()
-    message = str(excinfo.value)
-    assert "3839" in message, message
-    assert path_key in message, message
-
-
-def test_13b_holds_and_refusals_match():
-    """A path has a stated hold exactly when one of its routes refuses."""
-    held = {key for key, path in COUNTING_PATHS.items() if path.damage_hold}
-    assert held == {key for key, _, _ in _damage_calls()} == {"calm_buoy"}
-    for key, path in COUNTING_PATHS.items():
-        assert bool(path.damage_entry_points) == (key in held)
 
 
 # [0, 100] repeated 50 times: 99 half cycles of range 100 = 49.5 cycles.

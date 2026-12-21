@@ -92,12 +92,14 @@ def evaluate_point(
     drift_cfg: dict,
     atlas_root,
     t0,
+    bottom_tension_n: float,
 ) -> dict:
     """Compose the five gauges for one telemetry snapshot into the allow-listed track dict.
 
     This is twin D's per-point loop body verbatim (byte-identical serving); the only
     parameterisation is the environmental ``condition`` / ``cur`` (fixed for the monitor
-    demo, rolling for :func:`run_twin_loop`).
+    demo, rolling for :func:`run_twin_loop`). ``tension_n`` is the upper and
+    ``bottom_tension_n`` the lower flex-joint tension of the stack-up (#4860).
     """
     off_pct = snapshot_to_offset_pct(snap, water_depth_m=water_depth_m)
     # -- operability (twin A offset -> #1283 atlas) --
@@ -105,7 +107,8 @@ def evaluate_point(
     # -- physics prediction at the live point (for twin B + wellhead) --
     drag = CurrentProfile(surface_speed_mps=cur).drag_load_n_per_m(section.outer_diameter_m)
     pred = solve_static_response(length_m=length_m, top_offset_m=snap.vessel_offset_m,
-                                 tension_n=tension_n, ei_nm2=section.ei_nm2, current_load_n_per_m=drag)
+                                 tension_n=tension_n, ei_nm2=section.ei_nm2, current_load_n_per_m=drag,
+                                 bottom_tension_n=bottom_tension_n)
     pred_angle = max(abs(pred.angle_upper_deg), abs(pred.angle_lower_deg))
     # -- flex-joint (twin B: correct the prediction; decision = max(corrected, raw)) --
     corr = correct_flexjoint_response(pred, models)
@@ -121,7 +124,8 @@ def evaluate_point(
     wh_moment_knm = wh.max_moment_nm / 1000.0
     # -- drift-off (twin C: watch-circle + time-to-limit) --
     dr = drift_off_screen(snap.dp, condition, section=section, water_depth_m=water_depth_m, length_m=length_m,
-                          tension_n=tension_n, criteria=criteria, config=drift_cfg, x0_m=snap.vessel_offset_m)
+                          tension_n=tension_n, criteria=criteria, config=drift_cfg, x0_m=snap.vessel_offset_m,
+                          bottom_tension_n=bottom_tension_n)
     watch_frac = snap.vessel_offset_m / dr.r_watch_m if dr.r_watch_m > 0 else None
     return {
         "t": round((snap.timestamp - t0).total_seconds(), 1),
@@ -205,6 +209,18 @@ def _roll_verdict(point: Mapping, *, wave_hs_m: float, hs_ceiling_m: float):
     return worst, point["lead_time_margin_s"]
 
 
+def scenario_bottom_tension_n(scenario: Mapping, atlas_cfg: Mapping) -> float:
+    """Lower flex-joint tension of the monitor scenario [N] (#4860).
+
+    The scenario reuses an atlas stack-up (its ``config`` token); the bottom
+    tension is the scenario top tension less that stack-up's apparent weight
+    over the scenario length.
+    """
+    stackup = dict(atlas_cfg["stackups"][str(scenario["config"]).split("__", 1)[0]])
+    stackup.update(tension_n=float(scenario["tension_n"]), length_m=float(scenario["length_m"]))
+    return oa.stackup_bottom_tension_n(stackup)
+
+
 class _Context(NamedTuple):
     token: str
     section: RiserSection
@@ -212,6 +228,7 @@ class _Context(NamedTuple):
     wd: float
     length: float
     tension_n: float
+    bottom_tension_n: float
     criteria: EnvelopeCriteria
     models: FlexjointModels
     drift_cfg: dict
@@ -251,6 +268,7 @@ def _load_context(atlas_root: Path | None = None) -> _Context:
     return _Context(
         token=sc["config"], section=section, conductor=conductor,
         wd=float(sc["water_depth_m"]), length=float(sc["length_m"]), tension_n=float(sc["tension_n"]),
+        bottom_tension_n=scenario_bottom_tension_n(sc, atlas_cfg),
         criteria=criteria, models=models, drift_cfg=load_drift_config(),
         root=(atlas_root or (repo / "atlases")),
     )
@@ -289,6 +307,7 @@ def run_twin_loop(
             condition=condition, cur=cur, water_depth_m=ctx.wd, length_m=ctx.length,
             tension_n=ctx.tension_n, criteria=ctx.criteria, models=ctx.models,
             drift_cfg=ctx.drift_cfg, atlas_root=ctx.root, t0=t0,
+            bottom_tension_n=ctx.bottom_tension_n,
         )
         state, lead = _roll_verdict(point, wave_hs_m=hs, hs_ceiling_m=hs_ceiling_m)
         out.append({**point, "go_no_go": DISPLAY_LABEL[state], "lead_time_s": _num(lead)})

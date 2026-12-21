@@ -5,6 +5,8 @@
 
 import json
 import math
+import subprocess
+import sys
 from types import MappingProxyType
 from unittest.mock import Mock
 
@@ -12,6 +14,15 @@ import pytest
 from sectionproperties.pre.library import rectangular_section
 
 from digitalmodel import sections
+
+
+def test_import_does_not_load_analysis_stack():
+    subprocess.run(
+        [sys.executable, "-c",
+         "import sys, digitalmodel.sections; "
+         "assert not {'matplotlib', 'sectionproperties', 'pint'} & sys.modules.keys()"],
+        check=True, timeout=10,
+    )
 
 
 def test_extraction_preserves_aisc_modulus_meanings(monkeypatch):
@@ -23,7 +34,7 @@ def test_extraction_preserves_aisc_modulus_meanings(monkeypatch):
         "get_j": 31.0, "get_gamma": 32.0,
     }.items():
         getattr(library, name).return_value = value
-    monkeypatch.setattr(sections, "Section", lambda geom: library)
+    monkeypatch.setattr("sectionproperties.analysis.Section", lambda geom: library)
     result = sections._analyze_section(Mock(), "synthetic", "custom", 20)
     assert result.to_dict() == dict(
         label="synthetic", section_type="custom", area=8.0, ixx=72.0, iyy=18.0,
@@ -150,7 +161,7 @@ def test_point_counts_require_integers_before_dispatch(
         "channel": "channel_section", "tee": "tee_section",
     }
     geometry = Mock(side_effect=AssertionError("geometry reached for invalid count"))
-    monkeypatch.setattr(sections, builders[section_type], geometry)
+    monkeypatch.setattr("sectionproperties.pre.library." + builders[section_type], geometry)
     with pytest.raises(TypeError, match=rf"^{key} must be"):
         sections.compute_section_properties(section_type, supplied)
     geometry.assert_not_called()

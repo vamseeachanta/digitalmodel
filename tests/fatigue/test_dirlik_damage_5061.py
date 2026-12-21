@@ -17,8 +17,9 @@ Comparator classes:
   cec5c1d9), checked to the precision printed. This is a regression guard,
   not evidence of correctness.
 
-The S-N parameters m = 3, log10(a) = 12.164 are DNV-RP-C203 (2021) Table 2-1,
-curve D in air, N <= 1e7; a one-slope curve is assumed over all ranges.
+The S-N parameters m = 3, log10(a) = 12.164 are DNV-RP-C203 (October 2011)
+Table 2-1, curve D in air, N <= 1e7, as held in fatigue.c203_sn_tables (#2165;
+the 2021 edition was not checked); a one-slope curve is assumed over all ranges.
 """
 from __future__ import annotations
 

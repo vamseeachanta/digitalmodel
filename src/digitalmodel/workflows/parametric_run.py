@@ -91,7 +91,7 @@ def _render_and_run_cases(
         _write_yaml(case_input, case_cfg)
         row = {"index": index, **case, "input_file": _display_path(case_input)}
         try:
-            _run_python_engine(case_cfg, case_input)
+            _run_python_engine(_without_labels(case_cfg, case, mapping, target_basename), case_input)
             row["status"] = "completed"
         except Exception as exc:
             row["status"] = "failed"
@@ -160,6 +160,32 @@ def _case_config(
     for name, value in case.items():
         _set_dotted(case_cfg, mapping.get(name, name), value)
     return case_cfg
+
+
+def _without_labels(case_cfg: dict, case: dict[str, Any], mapping: dict[str, str], target_basename: str) -> dict:
+    """The case input without the variant columns that are only labels (#5415).
+
+    A variant column without a mapping and without a dot is written at the top
+    level of the case file, which keeps it beside the case for tracing. The
+    engine refuses an unknown top-level key, so such a column is left out of
+    the run when it is not a known key of the target workflow, and a warning
+    names it.
+    """
+    from digitalmodel.common.input_keys import known_top_level_keys
+
+    known = known_top_level_keys(target_basename)
+    if known is None:
+        return case_cfg
+    labels = [name for name in case if name not in mapping and "." not in name and name not in known]
+    if not labels:
+        return case_cfg
+    logger.warning(
+        "parametric_run: variant column(s) {} are labels, not inputs of {}; "
+        "they stay in the case file and are not passed to the workflow",
+        labels,
+        target_basename,
+    )
+    return {key: value for key, value in case_cfg.items() if key not in labels}
 
 
 def _set_dotted(target: dict, dotted_path: str, value: Any) -> None:

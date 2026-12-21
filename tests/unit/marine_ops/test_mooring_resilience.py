@@ -165,7 +165,10 @@ def _write_e301_fixture(tmp_path):
     page.parent.mkdir(parents=True)
     page.write_text(
         "---\ncode_id: DNV-OS-E301\npublisher: DNV\nrevision: 2021-07\n---\n# E301\n")
-    (page.parent / "abs-position-mooring.md").write_text(
+    abs_page = (tmp_path / "wikis" / "engineering-standards" / "wiki" / "standards"
+                / "abs-position-mooring.md")
+    abs_page.parent.mkdir(parents=True)
+    abs_page.write_text(
         "---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: 2022-04\n---\n# ABS\n")
     return tmp_path
 

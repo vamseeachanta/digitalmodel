@@ -1,0 +1,1 @@
+- The PR gate distributes repository contract checks across pytest workers and reuses parsed records. The multi-segment catenary solver reuses vertical force solutions without sharing profiles between calls (#5509).

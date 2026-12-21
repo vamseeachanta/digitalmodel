@@ -742,12 +742,8 @@ Every map row for the three package families is retained below, including tests,
 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._real_convert` | 163 | [docs/registry/implementation-map.yaml:L6075-L6078] |
 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._mock_convert` | 193 | [docs/registry/implementation-map.yaml:L6087-L6090] |
 | `src/digitalmodel/solvers/orcaflex/examples_integration/converter.py` | `YamlConverter.convert_batch` | 36 | [docs/registry/implementation-map.yaml:L6096-L6099] |
-| `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._infer_components` | 108 | [docs/registry/implementation-map.yaml:L6105-L6108] |
-| `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._extract_common_configs` | 356 | [docs/registry/implementation-map.yaml:L6114-L6117] |
 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator._extract_patterns` | 83 | [docs/registry/implementation-map.yaml:L6123-L6126] |
 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator.build_searchable_index` | 223 | [docs/registry/implementation-map.yaml:L6132-L6135] |
-| `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter._initialize_api` | 55 | [docs/registry/implementation-map.yaml:L6141-L6144] |
-| `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter.convert_file` | 105 | [docs/registry/implementation-map.yaml:L6150-L6153] |
 | `src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py` | `detect_format` | 30 | [docs/registry/implementation-map.yaml:L6159-L6162] |
 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter.convert` | 29 | [docs/registry/implementation-map.yaml:L6168-L6171] |
 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter._merge_master` | 107 | [docs/registry/implementation-map.yaml:L6181-L6184] |

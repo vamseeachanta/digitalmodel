@@ -13,12 +13,14 @@ Two assessment paths:
 GML (General Metal Loss, Part 4):
   RSF = t_am / t_c
   where t_am = area-averaged measured thickness over the assessment region,
-        t_c  = future thickness (= t_min for conservatism at current FCA = 0).
+        t_c  = t_min (the Part 4 comparison with the required wall).
   Simplified per API 579 Part 4 Level 2 Section 4.4.2.
 
 LML (Local Metal Loss, Part 5):
   RSF = t_mm / (t_c * (1 - (1 - Rt) / Mt))     [equivalent to Part 5 eq.]
-  where Rt  = (t_mm) / t_c                       (thickness ratio)
+  where Rt  = (t_mm - FCA) / t_c                 (thickness ratio)
+        t_c = the basis with the lower RSF of t_min and t_rd - FCA, t_rd the
+              mean wall outside the flaw (#5415; the Part 5 text is not held)
         Mt  = Folias (bulging) factor (Eq. 4.20 / Table 4.4)
         L_a = longitudinal flaw length (derived from flaw bounding box)
 
@@ -55,6 +57,7 @@ from digitalmodel.asset_integrity.applicability import (
     flagged,
     merge,
 )
+from digitalmodel.common.limits import within_limit
 from .grid_parser import GridParser
 from .screening_report import finite_number
 
@@ -80,6 +83,10 @@ class Level2Engine:
         t_min_in: Code-required minimum wall thickness (inches).
         rsf_a: Allowable remaining strength factor (default 0.9).
         row_spacing_in: Explicit axial pitch, overriding inferred index gaps.
+        flaw_length_in: Optional LML flaw length (inches), overriding the
+            extent found by the engine's flaw mask.  A caller that has already
+            characterized the flaw extent (the pitting equivalent LTA, #3851)
+            passes it here, so the Folias/RSF physics stays in this engine.
 
     Raises:
         ValueError: If assessment_type is not ``'GML'`` or ``'LML'``; if OD,
@@ -97,6 +104,8 @@ class Level2Engine:
         rsf_a: float = 0.9,
         *,
         row_spacing_in: float | None = None,
+        flaw_length_in: float | None = None,
+        fca_in: float = 0.0,
     ) -> None:
         normalised = assessment_type.strip().upper()
         if normalised not in _SUPPORTED_TYPES:
@@ -121,6 +130,11 @@ class Level2Engine:
             finite_number({"row_spacing_in": row_spacing_in}, "row_spacing_in")
             if row_spacing_in is not None else None
         )
+        self._flaw_length = (
+            finite_number({"flaw_length_in": flaw_length_in}, "flaw_length_in")
+            if flaw_length_in is not None else None
+        )
+        self._fca = finite_number({"fca_in": fca_in}, "fca_in", positive=False)
 
     # ------------------------------------------------------------------
     # Public interface
@@ -206,13 +220,14 @@ class Level2Engine:
         """
         # True area-average over all valid cells.  ``df.mean().mean()`` averages
         # the column means and is biased when columns hold unequal NaN counts.
-        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
-        t_mm = float(grid_df.min(skipna=True).min())
-        t_c = self._t_min  # conservative: use t_min as the reference (validated > 0)
+        # Future wall basis: FCA is taken from the measured readings (#5415).
+        t_am = float(np.nanmean(grid_df.to_numpy(dtype=float))) - self._fca
+        t_mm = float(grid_df.min(skipna=True).min()) - self._fca
+        t_c = self._t_min  # Part 4 comparison with the required wall (validated > 0)
 
         rsf = min(t_am / t_c, 1.0)  # RSF cannot exceed 1.0
 
-        verdict = "ACCEPT" if rsf >= self._rsf_a else "FAIL_LEVEL_2"
+        verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
 
         return {
             "verdict": verdict,
@@ -241,14 +256,38 @@ class Level2Engine:
         # True area-average over all valid cells (unbiased vs df.mean().mean()).
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
 
-        # t_c: future thickness outside the flaw = t_min (conservative)
-        t_c = self._t_min
+        # t_c basis (#5415, PRO-121): the cited clause (API 579-1 2021 Part 5)
+        # takes t_c from the wall away from the flaw less the future corrosion
+        # allowance. That clause is not held in this repository, so both bases
+        # are evaluated and the lower RSF governs: t_c = t_min, and
+        # t_c = t_rd - FCA with t_rd the mean of the cells outside the flaw.
+        threshold = self._nominal_wt * _FLAW_THRESHOLD_RATIO
+        cells = grid_df.to_numpy(dtype=float)
+        remote = cells[np.isfinite(cells) & (cells >= threshold)]
+        t_rd = float(remote.mean()) if remote.size else None
+        # The flaw and remote masks use the measured readings; FCA is deducted
+        # afterwards, so corrosion cannot empty the remote region (Codex review
+        # on #5453: a pre-deducted grid lost every remote cell once FCA took the
+        # background below 0.9 nominal, and t_c fell back to t_min).
+        t_mm_future = t_mm - self._fca
+        bases = {"t_min": self._t_min}
+        if t_rd is not None and t_rd - self._fca > 0.0:
+            bases["t_rd - FCA"] = t_rd - self._fca
 
-        spacing_assumed = self._row_spacing is None and len(grid_df) == 1
+        spacing_assumed = (self._row_spacing is None and self._flaw_length is None
+                           and len(grid_df) == 1)
         l_a, lam, mt = self._lml_geometry(grid_df, allow_assumed_spacing=True)
 
-        # Thickness ratio Rt = t_mm / t_c (t_c validated finite and positive)
-        rt = min(t_mm / t_c, 1.0)  # cap at 1.0
+        def _rsf(t_c: float) -> tuple[float, float]:
+            # Rt = (t_mm - FCA) / t_c, capped at 1; RSF per Part 5 Eq. (5.13).
+            ratio = min(max(t_mm_future, 0.0) / t_c, 1.0)
+            denom = 1.0 - (1.0 - ratio) / mt
+            return ratio, (min(ratio / denom, 1.0) if denom > 0 else 0.0)
+
+        by_basis = {name: _rsf(t_c) for name, t_c in bases.items()}
+        t_c_basis = min(by_basis, key=lambda name: by_basis[name][1])
+        t_c = bases[t_c_basis]
+        rt = by_basis[t_c_basis][0]
 
         # Applicability (finding #1094-11): beyond lambda = 20 M_t is frozen at
         # the Table 4.4 limit.  That is flagged rather than returned silently --
@@ -279,26 +318,30 @@ class Level2Engine:
                 "A single axial index does not establish physical pitch; supply row_spacing_in.",
             ))
 
-        # RSF per API 579 Part 5 Level 2 Eq. (5.13)
-        denominator = 1.0 - (1.0 - rt) / mt
-        if denominator <= 0:
-            rsf = 0.0
-        else:
-            rsf = rt / denominator
-        rsf = min(rsf, 1.0)
+        # RSF per API 579 Part 5 Level 2 Eq. (5.13), on the governing basis.
+        rsf = by_basis[t_c_basis][1]
 
-        verdict = "ACCEPT" if rsf >= self._rsf_a else "FAIL_LEVEL_2"
+        verdict = "ACCEPT" if within_limit(self._rsf_a, rsf) else "FAIL_LEVEL_2"
 
         return {
             "verdict": verdict,
             "rsf": rsf,
             "rsf_a": self._rsf_a,
-            "t_am_in": t_am,
-            "t_mm_in": t_mm,
+            "t_am_in": t_am - self._fca,
+            "t_mm_in": t_mm_future,
             "assessment_type": "LML",
             "folias_factor": mt,
             "flaw_length_in": l_a,
             "rt": rt,
+            "t_c_in": t_c,
+            "t_c_basis": t_c_basis,
+            "t_rd_in": t_rd,
+            "fca_in": self._fca,
+            "rsf_by_t_c_basis": {name: v[1] for name, v in by_basis.items()},
+            "t_c_basis_note": (
+                "API 579-1 (2021) Part 5 is not held in this repository; the lower "
+                "RSF of t_c = t_min and t_c = t_rd - FCA governs (#5415)"
+            ),
             "lambda": lam,
             "applicability": applicability,
             "not_evaluated": not_evaluated,
@@ -308,8 +351,14 @@ class Level2Engine:
         """Shared geometry for assessment and projection-domain qualification.
 
         The flaw length is the complete axial extent from the first to the last
-        flawed row, not the count of flawed rows (#3279 A07).
+        flawed row, not the count of flawed rows (#3279 A07).  A supplied
+        ``flaw_length_in`` replaces that extent (#3851).
         """
+        nominal_id = self._od - 2.0 * self._t_min
+        if self._flaw_length is not None:
+            length = self._flaw_length
+            return (length, self._shell_parameter(length, nominal_id, self._t_min),
+                    self._folias_factor(length, nominal_id, self._t_min))
         flaw_rows = np.flatnonzero(
             (grid_df < self._nominal_wt * _FLAW_THRESHOLD_RATIO).any(axis=1).to_numpy())
         if self._row_spacing is not None:
@@ -320,7 +369,6 @@ class Level2Engine:
             spacing = self._infer_spacing(grid_df.index)
         row_extent = int(flaw_rows[-1] - flaw_rows[0] + 1) if flaw_rows.size else 1
         length = row_extent * spacing
-        nominal_id = self._od - 2.0 * self._t_min
         return (length, self._shell_parameter(length, nominal_id, self._t_min),
                 self._folias_factor(length, nominal_id, self._t_min))
 

@@ -71,7 +71,10 @@ def _current_lookup(profile: CurrentProfile | None, depth: float):
 def line_load(wave: AiryWave | StreamFunctionWave, theta: float, z: np.ndarray, diameter: float, cd: float,
               cm: float, current=None, kinematics_factor: float = 1.0, blockage: float = 1.0,
               accel_scale: float = 1.0, rho: float = RHO_SEAWATER) -> np.ndarray:
-    """Force per metre (N/m) at elevations ``z`` and phase ``theta``."""
+    """Force per metre (N/m) at elevations ``z`` and phase ``theta``.
+
+    Morison: ``0.5 rho Cd D u|u| + rho Cm (pi D^2 / 4) a``.
+    """
     uw, aw = wave.kinematics(theta, z)
     u = kinematics_factor * uw
     if current is not None:

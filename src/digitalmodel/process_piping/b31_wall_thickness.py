@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common.limits import within_limit
 from ._basis import citations, nonnegative, positive
 from .pressure import PressureDesign, pressure_thickness
 
@@ -155,7 +156,7 @@ def _ordered(minimum: float, mill: float) -> float:
 
 
 def _check_wall(code: str, nominal: float, d: float) -> None:
-    if nominal >= d / 6:
+    if within_limit(d / 6, nominal):
         raise ValueError(
             f"{code}: ordered wall >= D/6 is outside this thin-wall screen; "
             "check pressure_pa, outside_diameter_m and corrosion_allowance_m"
@@ -169,11 +170,13 @@ def _b31_1(case: B31WallCase, c: PowerPiping) -> CodeThickness:
     _y("b31_1.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.1")
-    if c.allowable_stress_pa > case.smts_pa / B31_1_TENSILE_DIVISOR:
+    if not within_limit(c.allowable_stress_pa, case.smts_pa / B31_1_TENSILE_DIVISOR):
         raise ValueError("b31_1.allowable_stress_pa exceeds SMTS/3.5")
     p, d = case.pressure_pa, case.outside_diameter_m
     sew = c.allowable_stress_pa * c.joint_efficiency * c.weld_strength_factor
-    if p / (c.allowable_stress_pa * c.joint_efficiency) > SPECIAL_CONSIDERATION_RATIO:
+    if not within_limit(
+        p / (c.allowable_stress_pa * c.joint_efficiency), SPECIAL_CONSIDERATION_RATIO
+    ):
         raise ValueError(
             "pressure_pa: B31.1 P/(SE) > 0.385 requires special consideration"
         )
@@ -195,7 +198,7 @@ def _b31_3(case: B31WallCase, c: ProcessPiping) -> CodeThickness:
     _y("b31_3.y", c.y)
     if case.smts_pa is None:
         raise ValueError("smts_pa is required for B31.3")
-    if c.allowable_stress_pa > case.smts_pa / B31_3_TENSILE_DIVISOR:
+    if not within_limit(c.allowable_stress_pa, case.smts_pa / B31_3_TENSILE_DIVISOR):
         raise ValueError("b31_3.allowable_stress_pa exceeds SMTS/3")
     r = pressure_thickness(
         PressureDesign(

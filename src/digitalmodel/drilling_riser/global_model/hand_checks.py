@@ -25,8 +25,11 @@ from typing import Iterable, Sequence
 import numpy as np
 from scipy.linalg import eigh
 
+from digitalmodel.common.validate import non_negative, positive
+
 from .method_provenance import hand_check_provenance as hand_check_provenance
 from .spec import LineSection, RiserGlobalModelSpec
+from digitalmodel.common import validate as _v
 
 # NIST, 2022 CODATA, "standard acceleration of gravity" (exact convention):
 # https://physics.nist.gov/cgi-bin/cuu/Value?gn ; not site-specific gravity.
@@ -39,6 +42,8 @@ def _bore_area(section: LineSection) -> float:
 
 def submerged_length_m(top_z_m: float, length_m: float) -> float:
     """Length of a vertical section below MSL (z = 0), given its top elevation."""
+    _v.finite("top_z_m", top_z_m)
+    _v.non_negative("length_m", length_m)
     bottom = top_z_m - length_m
     return max(0.0, min(length_m, -bottom if top_z_m > 0 else length_m))
 
@@ -122,6 +127,12 @@ def tensioned_beam_periods(segments: Sequence[BeamSegment], n_modes: int, *,
     n_el = len(segments)
     if n_el < 2:
         raise ValueError("need at least two elements")
+    for s in segments:
+        positive("length_m", s.length_m)
+        non_negative("ei_nm2", s.ei_nm2)
+        non_negative("mass_per_m_kg", s.mass_per_m_kg)  # single massless elements are allowed
+    if not any(s.mass_per_m_kg for s in segments) and not any((point_masses or {}).values()):
+        raise ValueError("the beam has no mass: a natural period is not defined")
     ndof = 2 * (n_el + 1)
     K = np.zeros((ndof, ndof))
     M = np.zeros((ndof, ndof))

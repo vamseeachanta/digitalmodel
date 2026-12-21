@@ -18,6 +18,7 @@ from digitalmodel.installation.pipelay import (
     submerged_weight_per_length,
 )
 from digitalmodel.installation.pipelay.integrity import G_STANDARD
+from digitalmodel.common.limits import within_limit
 
 _N_PER_KN = 1000.0
 _KPA_PER_MPA = 1000.0
@@ -324,7 +325,7 @@ def pull_in(
     utilisation = None if capacity_kn is None else demand / capacity_kn
     status = "not_evaluated"
     if utilisation is not None:
-        status = "within_declared_capacity" if utilisation <= 1 else "exceeded"
+        status = "within_declared_capacity" if within_limit(utilisation, 1) else "exceeded"
     result = {
         "pipe_head_tension_kn": tension,
         "peak_pipe_tension_kn": max([tail_tension_kn, *endpoints]),
@@ -572,9 +573,7 @@ def open_cut(
     top_width = bottom_width_m + 2 * depth_m * side_slope_h_v
     excavation = (bottom_width_m + top_width) * depth_m * length_m / 2
     # tan(45 degrees) can round to one ULP below unity.
-    stable = slope_fos >= required_slope_fos or math.isclose(
-        slope_fos, required_slope_fos, rel_tol=1e-14
-    )
+    stable = within_limit(required_slope_fos, slope_fos)
     return {
         "slope_fos": slope_fos,
         "slope_stable": stable,
@@ -633,7 +632,9 @@ def recommend_method(
         elif method == "open_cut":
             if not case["slope_stable"]:
                 reasons.append("Insufficient slope safety factor")
-            if not math.isfinite(case["cover_m"]) or case["cover_m"] < required_cover_m:
+            if not math.isfinite(case["cover_m"]) or not within_limit(
+                required_cover_m, case["cover_m"]
+            ):
                 reasons.append("Insufficient cover")
             reaction = case["lowering_end_reaction_kn"]
             if not math.isfinite(reaction) or reaction <= 0:
@@ -641,9 +642,9 @@ def recommend_method(
         else:
             if not hdd_site_suitable:
                 reasons.append("HDD site suitability unconfirmed")
-            if (
-                available_hdd_pull_kn is None
-                or not 0 <= case["required_pull_kn"] <= available_hdd_pull_kn
+            if available_hdd_pull_kn is None or not (
+                within_limit(0, case["required_pull_kn"])
+                and within_limit(case["required_pull_kn"], available_hdd_pull_kn)
             ):
                 reasons.append("HDD pull capacity exceeded or unknown")
         stress_key = (
@@ -652,7 +653,9 @@ def recommend_method(
             else "peak_combined_stress_mpa"
         )
         stress = case.get(stress_key)
-        if stress is None or not 0 <= stress <= allowable_stress_mpa:
+        if stress is None or not (
+            within_limit(0, stress) and within_limit(stress, allowable_stress_mpa)
+        ):
             reasons.append("Stress limit exceeded or stress unknown")
         exclusions[method] = reasons
     eligible = [method for method, reasons in exclusions.items() if not reasons]

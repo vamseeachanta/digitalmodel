@@ -14,6 +14,7 @@ narrow_band_damage : Rayleigh-based narrow-band fatigue damage.
 
 from dataclasses import dataclass
 import math
+from digitalmodel.common.inputs import require_inputs
 
 
 @dataclass
@@ -50,6 +51,11 @@ def spectral_moment(freqs: list, spectrum: list, n: int = 0) -> float:
     ValueError
         If inputs are empty or mismatched in length.
     """
+    require_inputs(  # #5364
+        freqs=(freqs, 'nonnegative'),
+        spectrum=(spectrum, 'nonnegative'),
+        n=(n, 'nonnegative'),
+    )
     if len(freqs) == 0 or len(spectrum) == 0:
         raise ValueError("freqs and spectrum must be non-empty")
     if len(freqs) != len(spectrum):
@@ -111,6 +117,7 @@ def bandwidth_parameter(m0: float, m2: float, m4: float) -> float:
     float
         Bandwidth parameter (0 = narrow-band, 1 = wide-band).
     """
+    require_inputs(m0=(m0, 'positive'), m2=(m2, 'positive'), m4=(m4, 'positive'))  # #5364
     ratio = m2 ** 2 / (m0 * m4)
     # Clamp for numerical safety
     val = 1.0 - ratio
@@ -153,6 +160,12 @@ def narrow_band_damage(
     FatigueDamageResult
         Damage, cycle count, and RMS stress range.
     """
+    require_inputs(  # #5364
+        m0=(m0, 'nonnegative'),
+        tz_seconds=(tz_seconds, 'positive'),
+        duration_seconds=(duration_seconds, 'nonnegative'),
+        sn_m=(sn_m, 'positive'),
+    )
     if m0 <= 0:
         return FatigueDamageResult(
             damage=0.0, cycles=0.0, stress_range_rms=0.0

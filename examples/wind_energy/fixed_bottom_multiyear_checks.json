@@ -1,0 +1,172 @@
+{
+ "basis": "isd_44008_1984_2008",
+ "record_mean_measured_ms": 6.583,
+ "ndbc_summary_1982_2008_ms": 6.48,
+ "record_over_summary": 1.0159,
+ "gap_bias": [
+  {
+   "year": 1984,
+   "months_with_data": 12,
+   "mean_ms": 5.844,
+   "mean_of_monthly_means_ms": 5.878
+  },
+  {
+   "year": 1985,
+   "months_with_data": 12,
+   "mean_ms": 6.221,
+   "mean_of_monthly_means_ms": 6.247
+  },
+  {
+   "year": 1986,
+   "months_with_data": 12,
+   "mean_ms": 5.913,
+   "mean_of_monthly_means_ms": 6.168
+  },
+  {
+   "year": 1987,
+   "months_with_data": 12,
+   "mean_ms": 6.595,
+   "mean_of_monthly_means_ms": 6.661
+  },
+  {
+   "year": 1988,
+   "months_with_data": 12,
+   "mean_ms": 7.098,
+   "mean_of_monthly_means_ms": 7.098
+  },
+  {
+   "year": 1989,
+   "months_with_data": 12,
+   "mean_ms": 7.174,
+   "mean_of_monthly_means_ms": 7.18
+  },
+  {
+   "year": 1990,
+   "months_with_data": 12,
+   "mean_ms": 7.076,
+   "mean_of_monthly_means_ms": 7.095
+  },
+  {
+   "year": 1991,
+   "months_with_data": 12,
+   "mean_ms": 6.899,
+   "mean_of_monthly_means_ms": 6.942
+  },
+  {
+   "year": 1992,
+   "months_with_data": 12,
+   "mean_ms": 7.174,
+   "mean_of_monthly_means_ms": 7.337
+  },
+  {
+   "year": 1994,
+   "months_with_data": 11,
+   "mean_ms": 6.292,
+   "mean_of_monthly_means_ms": 6.302
+  },
+  {
+   "year": 1995,
+   "months_with_data": 11,
+   "mean_ms": 5.998,
+   "mean_of_monthly_means_ms": 6.085
+  },
+  {
+   "year": 1998,
+   "months_with_data": 11,
+   "mean_ms": 5.901,
+   "mean_of_monthly_means_ms": 6.275
+  },
+  {
+   "year": 1999,
+   "months_with_data": 12,
+   "mean_ms": 6.579,
+   "mean_of_monthly_means_ms": 6.625
+  },
+  {
+   "year": 2000,
+   "months_with_data": 12,
+   "mean_ms": 6.816,
+   "mean_of_monthly_means_ms": 6.777
+  },
+  {
+   "year": 2002,
+   "months_with_data": 12,
+   "mean_ms": 6.871,
+   "mean_of_monthly_means_ms": 6.869
+  },
+  {
+   "year": 2003,
+   "months_with_data": 12,
+   "mean_ms": 6.563,
+   "mean_of_monthly_means_ms": 6.778
+  },
+  {
+   "year": 2004,
+   "months_with_data": 12,
+   "mean_ms": 6.456,
+   "mean_of_monthly_means_ms": 6.56
+  },
+  {
+   "year": 2008,
+   "months_with_data": 11,
+   "mean_ms": 6.584,
+   "mean_of_monthly_means_ms": 6.69
+  }
+ ],
+ "sensitivities": {
+  "Multi-year base": {
+   "hub_mean_ms": 9.507,
+   "net_cf": 0.4775,
+   "wake_loss_pct": 5.27,
+   "lcoe_fcr_usd_per_mwh": 104.1,
+   "net_cf_std": 0.0395,
+   "lcoe_std_usd_per_mwh": 8.6
+  },
+  "Shear exponent 0.14": {
+   "hub_mean_ms": 11.013,
+   "net_cf": 0.5316,
+   "wake_loss_pct": 4.48,
+   "lcoe_fcr_usd_per_mwh": 94.6,
+   "net_cf_std": 0.0338,
+   "lcoe_std_usd_per_mwh": 6.0
+  },
+  "Anemometer height 5.0 m": {
+   "hub_mean_ms": 9.25,
+   "net_cf": 0.4626,
+   "wake_loss_pct": 5.47,
+   "lcoe_fcr_usd_per_mwh": 107.5,
+   "net_cf_std": 0.0395,
+   "lcoe_std_usd_per_mwh": 9.2
+  },
+  "Years with at least 90% of hours (mean of years)": {
+   "years": [
+    1984,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1999,
+    2002,
+    2004
+   ],
+   "net_cf": 0.4992,
+   "net_cf_std": 0.0391,
+   "lcoe_fcr_usd_per_mwh": 100.2
+  }
+ },
+ "resolution_2023": {
+  "as_recorded": {
+   "hub_mean_ms": 9.34,
+   "net_cf": 0.4636,
+   "wake_loss_pct": 5.58,
+   "lcoe_fcr_usd_per_mwh": 107.3
+  },
+  "rounded_1ms_10deg": {
+   "hub_mean_ms": 9.34,
+   "net_cf": 0.4652,
+   "wake_loss_pct": 5.69,
+   "lcoe_fcr_usd_per_mwh": 106.7
+  }
+ }
+}

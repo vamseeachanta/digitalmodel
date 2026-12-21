@@ -2,6 +2,8 @@
 # ABOUTME: Compares actual production to theoretical production for efficiency rating.
 
 from typing import Optional
+from digitalmodel.marine_ops._checks import non_negative
+
 from .models import (
     DynacardAnalysisContext,
     ProductionAnalysis,
@@ -139,6 +141,11 @@ def calculate_efficiency_from_rates(
     Returns:
         Pump efficiency as percentage (0-100+)
     """
+    non_negative(
+        oil_rate=oil_rate,
+        water_rate=water_rate,
+        theoretical_production=theoretical_production,
+    )
     if theoretical_production <= 0:
         return 0.0
 

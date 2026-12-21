@@ -46,7 +46,6 @@ from .post_validator import (
 )
 from .routers.fowt_router import FowtRouter
 from .routers.mooring_router import MooringRouter
-from .routers.vessel_router import VesselRouter
 from .schema.generic import GenericModel
 
 logger = logging.getLogger(__name__)
@@ -71,12 +70,16 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
     against I/O failures during the copy itself.
     Optional failure retention copies staging before temporary cleanup. A copy
     failure is noted without replacing the original generation exception.
+    After publication, an include file named by a registered builder that this
+    run did not generate is removed, so a regenerated folder holds only the
+    current model's includes (#4954). Other files in ``includes/`` are kept.
     """
     with TemporaryDirectory(prefix="modular-model-") as temporary:
         staging = Path(temporary)
         try:
             yield staging
             shutil.copytree(staging, output_dir, dirs_exist_ok=True)
+            _remove_stale_includes(staging, output_dir)
         except BaseException as exc:
             if failure_dir is not None:
                 try:
@@ -84,6 +87,16 @@ def _staged_output(output_dir: Path, failure_dir: Path | None = None):
                 except Exception as error:
                     exc.add_note(f"Failed staging could not be retained ({type(error).__name__})")
             raise
+
+
+def _remove_stale_includes(staging: Path, output_dir: Path) -> None:
+    """Delete generator include files left from an earlier run (#4954)."""
+    generated = {path.name for path in (staging / "includes").glob("*")}
+    for name in BuilderRegistry.get_include_order():
+        stale = output_dir / "includes" / name
+        if name not in generated and stale.is_file():
+            logger.info("Removing stale include file %s from an earlier run", stale)
+            stale.unlink()
 
 
 class _NoAliasDumper(yaml.Dumper):
@@ -192,10 +205,6 @@ class ModularModelGenerator:
                 self.spec.mooring, stage_count=len(stages)
             )
             router_outputs.append(mooring_result)
-
-        # Route vessel from equipment (if standalone vessel model)
-        # VesselRouter is available for from_hull_catalog() calls
-        # but automatic routing requires explicit vessel spec
 
         if not router_outputs:
             return
@@ -326,6 +335,7 @@ class ModularModelGenerator:
         """
         validator = PostGenerationValidator()
         findings = validator.validate_directory(includes_dir)
+        findings.extend(self._spec_check_findings())
         for finding in findings:
             if finding.level == "error":
                 logger.error(
@@ -337,6 +347,29 @@ class ModularModelGenerator:
                 )
         if not allow_validation_errors and any(w.level == "error" for w in findings):
             raise ModelValidationError(findings)
+        return findings
+
+    def _spec_check_findings(self) -> list[ValidationWarning]:
+        """Checks of spec inputs that no builder writes into the model (#4954)."""
+        findings: list[ValidationWarning] = []
+        tensioner = self.spec.equipment.tensioner if self.spec.equipment else None
+        if tensioner is not None:
+            check = tensioner.capacity_check()
+            if check["status"] == "FAIL":
+                findings.append(ValidationWarning(
+                    "error", "tensioner_capacity",
+                    f"tension {check['tension_kn']} kN exceeds tensioner capacity "
+                    f"{check['capacity_kn']} kN (utilisation {check['utilisation']:.3f}); "
+                    "criterion: tension_value <= capacity_kn",
+                    object_name=tensioner.name,
+                ))
+            elif check["status"] == "NOT_EVALUATED":
+                findings.append(ValidationWarning(
+                    "warning", "tensioner_capacity",
+                    f"tensioner capacity not evaluated: capacity_kn is not given "
+                    f"(tension {check['tension_kn']} kN)",
+                    object_name=tensioner.name,
+                ))
         return findings
 
     def _write_parameters(self, path: Path) -> None:
@@ -352,7 +385,13 @@ class ModularModelGenerator:
             params['wind_speed'] = env.wind.speed
         if env.waves is not None:
             params['hs'] = env.waves.height
-            params['tp'] = env.waves.period
+            # The period keeps its meaning (#4954): tp or tz for a spectral
+            # wave as given, period for a regular one. No conversion is made.
+            for key in ('tp', 'tz', 'period'):
+                value = getattr(env.waves, key)
+                if value is not None:
+                    params[key] = value
+                    break
             params['wave_direction'] = env.waves.direction
         params['stage_durations'] = self.spec.simulation.stages
         params['time_step'] = self.spec.simulation.time_step

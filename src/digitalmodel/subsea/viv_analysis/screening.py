@@ -26,6 +26,10 @@ from .validation import (
 
 logger = logging.getLogger(__name__)
 
+# Default band: cross-flow, DNV-RP-C205 (October 2010) Sec. 9.1.7 low mass ratio, 3 to 16
+# (#5287). Pass ``LOCK_IN_RANGES['cross_flow_high_mass_ratio']`` for a wind exposed member.
+_CF_VR_MIN, _CF_VR_MAX = LOCK_IN_RANGES['cross_flow']
+
 
 def _lock_in_pair(left, right):
     # NumPy 1.x cannot promote an arbitrary Python int alongside a longdouble.
@@ -38,9 +42,9 @@ def _lock_in_pair(left, right):
 
 def _band_direction(vr_min: float, vr_max: float) -> str:
     """Direction whose ``LOCK_IN_RANGES`` band equals [vr_min, vr_max]."""
-    for key in ("cross_flow", "in_line"):
+    for key in ("cross_flow", "cross_flow_high_mass_ratio", "in_line"):
         if (vr_min, vr_max) == LOCK_IN_RANGES[key]:
-            return key.replace("_", "-")
+            return "cross-flow" if key.startswith("cross_flow") else "in-line"
     return "unspecified (caller band)"
 
 
@@ -48,8 +52,11 @@ class VIVScreening:
     """
     VIV susceptibility screening against one reduced-velocity band.
 
-    The verdict compares V_r against one lock-in band, default [4, 8],
-    which is the cross-flow band of ``LOCK_IN_RANGES``. The in-line band is
+    The verdict compares V_r against one lock-in band, default [3, 16],
+    which is the cross-flow band of ``LOCK_IN_RANGES``: DNV-RP-C205 (October
+    2010) Sec. 9.1.7, low mass ratio (risers, pipelines). A wind exposed
+    member is screened by passing the ``cross_flow_high_mass_ratio`` band,
+    [4, 8]. The in-line band is
     not checked, so a "safe" status does not clear in-line lock-in.
     ``design_code`` is recorded only; it does not select the band.
     """
@@ -102,16 +109,16 @@ class VIVScreening:
     def check_lock_in(
         self,
         reduced_velocity: float,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CF_VR_MIN,
+        vr_max: float = _CF_VR_MAX
     ) -> Tuple[bool, float, str]:
         """
         Check if reduced velocity is in lock-in range.
 
         Args:
             reduced_velocity: Reduced velocity V_r
-            vr_min: Minimum lock-in reduced velocity (default 4.0)
-            vr_max: Maximum lock-in reduced velocity (default 8.0)
+            vr_min: Minimum lock-in reduced velocity (default 3.0)
+            vr_max: Maximum lock-in reduced velocity (default 16.0)
 
         Returns:
             Tuple of (is_lock_in, margin, status)
@@ -167,8 +174,8 @@ class VIVScreening:
     def calculate_safety_factor(
         self,
         reduced_velocity: float,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CF_VR_MIN,
+        vr_max: float = _CF_VR_MAX
     ) -> float:
         """
         Calculate safety factor against VIV lock-in.
@@ -205,8 +212,8 @@ class VIVScreening:
         current_velocity: float,
         mode: int = 1,
         strouhal_number: float = 0.2,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CF_VR_MIN,
+        vr_max: float = _CF_VR_MAX
     ) -> VIVScreeningResult:
         """
         Screen tubular member against one lock-in band (cross-flow by default).
@@ -345,8 +352,8 @@ class VIVScreening:
         current_profile: CurrentProfile,
         mode: int = 1,
         use_max_current: bool = True,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0,
+        vr_min: float = _CF_VR_MIN,
+        vr_max: float = _CF_VR_MAX,
     ) -> VIVScreeningResult:
         """
         Screen a member over the whole depth range of a current profile.

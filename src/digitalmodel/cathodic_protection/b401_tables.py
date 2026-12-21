@@ -53,6 +53,7 @@ from digitalmodel.cathodic_protection._edition import (
     standard_for_edition,
 )
 from digitalmodel.citations import Citation, CitedValue
+from digitalmodel.common.validate import finite
 
 
 _WIKI_STANDARDS: Final = "wikis/engineering-standards/wiki/standards/"
@@ -518,6 +519,7 @@ def climate_from_temperature(surface_temperature_c: float) -> Climate:
     Climate
         Climatic region enum member.
     """
+    finite("surface_temperature_c", surface_temperature_c)
     if surface_temperature_c > _TROPICAL_ABOVE_C:
         return Climate.TROPICAL
     if surface_temperature_c >= _SUBTROPICAL_FROM_C:
@@ -548,6 +550,7 @@ def depth_band(depth_m: float) -> DepthBand:
     ValueError
         If ``depth_m`` is negative.
     """
+    finite("depth_m", depth_m)
     if depth_m < 0.0:
         raise ValueError(f"depth_m must be non-negative, got {depth_m!r}")
     for band, upper in _DEPTH_BAND_UPPER_M.items():

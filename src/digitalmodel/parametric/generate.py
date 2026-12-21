@@ -172,7 +172,7 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     result = FreespanVIVFatigue(
@@ -239,7 +239,12 @@ def _spectral_fatigue_annual_damage(
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
     )
 
-    # Response-grid follow-up #4094 (from #2613): preserve the legacy fatigue basis.
+    # No grid converges for a constant gain (#4094, PRO-93): the stress PSD keeps
+    # the omega^-5 wave tail, m4 grows with ln(cutoff) and Dirlik damage rises
+    # by 1-2.5 % per doubling of cutoff and points for Tp 4-20 s. A constant gain
+    # at high frequency is not physical (a real stress RAO rolls off), so the
+    # legacy 2.0 rad/s band is kept as a stated truncation of this quasi-static
+    # screening model, not as a converged grid.
     omega, s_omega = WaveSpectra().jonswap(
         hs=float(point["Hs"]), tp=float(point["Tp"]), gamma=gamma,
         freq_max=LEGACY_FREQ_MAX, n_points=LEGACY_N_POINTS,
@@ -374,7 +379,7 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     allowable = SpanAllowableLength(inp, submerged_weight_N_m=850.0).max_span_m()
@@ -384,7 +389,9 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
 def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
     """FOWT watch-circle vs dynamic-cable MBR utilisation (mbr_limit / governing
     bend radius) for one (watch_circle_radius, mbr_limit_m) point, at a fixed
-    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit)."""
+    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit).
+    The radius of this cable falls to zero at a 30 m offset (span = L - h),
+    where the utilisation is infinite; the registered axis ends at 25 m."""
     from digitalmodel.orcaflex.mooring_design_fowt import (
         DynamicCableConfig,
         check_watch_circle_vs_cable,
@@ -397,6 +404,8 @@ def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
         mbr_limit_m=float(point["mbr_limit_m"]),
     )
     result = check_watch_circle_vs_cable(float(point["watch_circle_radius"]), cable)
+    if result.governing_bend_radius_m <= 0.0:
+        return math.inf
     return float(result.mbr_limit_m / result.governing_bend_radius_m)
 
 

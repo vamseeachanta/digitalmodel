@@ -31,6 +31,28 @@ from . import (
     MOORING_MATERIALS,
     get_material,
 )
+from digitalmodel.common.limits import display_round
+from .designer import NOT_EVALUATED
+
+
+def _shown(value, places: int) -> str:
+    """Console text of a summary value; a value carrying more digits than
+    ``places`` (so it does not read as its limit) keeps them (#5438)."""
+    if isinstance(value, str):
+        return value
+    while places < 12 and round(value, places) != value:
+        places += 1
+    return f"{value:.{places}f}"
+
+
+def _row_sf(result):
+    """Safety factor of one line result for the JSON output (#5438)."""
+    if result.safety_factor <= 0:
+        return NOT_EVALUATED
+    required = result.details.get('strength_factor')
+    if required is None:
+        return round(result.safety_factor, 2)
+    return display_round(result.safety_factor, 2, required)
 
 
 @click.group()
@@ -322,8 +344,10 @@ def design_verification(
                     'line_id': r.line_id,
                     'load_case': r.load_case,
                     'max_tension': round(r.max_tension, 2),
-                    'safety_factor': round(r.safety_factor, 2),
-                    'utilization': round(r.utilization, 3),
+                    'safety_factor': _row_sf(r),
+                    'utilization': (
+                        round(r.utilization, 3) if r.safety_factor > 0 else NOT_EVALUATED
+                    ),
                     'status': 'PASS' if r.passes else 'FAIL',
                     'strength_factor_basis': r.details['strength_factor_basis'],
                     'strength_factor_citation': r.details['strength_factor_citation'],
@@ -339,12 +363,12 @@ def design_verification(
         click.echo(f"System Type:           {system_type.upper()}")
         click.echo(f"Number of Lines:       {n_lines}")
         click.echo(f"Overall Status (prescribed-offset line check): {summary['overall_status']}")
-        click.echo(f"Min Safety Factor:     {summary['min_safety_factor']:.2f}")
-        click.echo(f"Max Utilization:       {summary['max_utilization']:.3f}")
+        click.echo(f"Min Safety Factor:     {_shown(summary['min_safety_factor'], 2)}")
+        click.echo(f"Max Utilization:       {_shown(summary['max_utilization'], 3)}")
         click.echo(f"\nCritical Line:")
         click.echo(f"  Line ID:             {summary['critical_line']['line_id']}")
         click.echo(f"  Load Case:           {summary['critical_line']['load_case']}")
-        click.echo(f"  Safety Factor:       {summary['critical_line']['safety_factor']:.2f}")
+        click.echo(f"  Safety Factor:       {_shown(summary['critical_line']['safety_factor'], 2)}")
 
         # Save to file
         if output:

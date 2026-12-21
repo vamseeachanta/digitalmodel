@@ -8,6 +8,8 @@ Implements:
 """
 
 import numpy as np
+
+from digitalmodel.common.limits import within_limit
 from .models import MaterialProperties, PlateGeometry, BucklingResult
 from digitalmodel.codes import DNV_RP_C201, EUROCODE_3
 
@@ -30,6 +32,12 @@ class PlateBucklingAnalyzer:
     ) -> float:
         """
         Calculate elastic buckling stress.
+
+        sigma_e = k pi^2 E / (12 (1 - nu^2)) (t/b)^2, simply supported, uniform
+        compression parallel to the length a. k = (a/b + b/a)^2 for a/b < 1
+        (one half-wave); k = 4 for a/b >= 1, the lower bound of the classical
+        minimum over half-waves, exact at integer a/b and below it between
+        integers (see plate_capacity.classical_elastic_buckling).
 
         Args:
             plate: Plate geometry
@@ -127,8 +135,11 @@ class PlateBucklingAnalyzer:
         sigma_e_x = self.elastic_buckling_stress(plate)
         sigma_cr_x = self.johnson_ostenfeld(sigma_e_x)
 
-        # Shear buckling
-        k_tau = 5.34 + 4 * (b / plate.length)**2
+        # Shear buckling: classical k_tau with both a/b branches (short side
+        # rule); 5.34 + 4 (b/a)^2 alone holds only for a >= b.
+        from .girder_web_frame import web_shear_buckling_coefficient
+
+        k_tau = web_shear_buckling_coefficient(b, plate.length)
         tau_e = k_tau * np.pi**2 * self.E / (12 * (1 - self.nu**2)) * (t / b)**2
         tau_cr = self.johnson_ostenfeld(tau_e)
 
@@ -144,7 +155,7 @@ class PlateBucklingAnalyzer:
             utilization=total_util,
             safety_factor=1 / total_util if total_util > 0 else float('inf'),
             mode="plate_buckling",
-            passes=total_util <= 1.0,
+            passes=within_limit(total_util, 1.0),
             code_reference=DNV_RP_C201.label,
         )
 
@@ -272,6 +283,6 @@ class ColumnBucklingAnalyzer:
             utilization=util,
             safety_factor=1 / util if util > 0 else float('inf'),
             mode="column_buckling",
-            passes=util <= 1.0,
+            passes=within_limit(util, 1.0),
             code_reference=EUROCODE_3.label,
         )

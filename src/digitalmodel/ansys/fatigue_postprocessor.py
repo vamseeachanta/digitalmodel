@@ -40,7 +40,9 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative, positive
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.common.limits import within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -270,12 +272,16 @@ class FatiguePostprocessor:
         FatigueResult
             Fatigue damage result.
         """
+        positive("design_fatigue_factor", config.design_fatigue_factor)
+        positive("scf", config.scf)
         total_damage = 0.0
         damage_per_case: dict[str, float] = {}
         max_damage_case = ""
         max_damage = 0.0
 
         for lc in config.load_cases:
+            non_negative(f"stress_range_mpa of {lc.load_case_id}", lc.stress_range_mpa)
+            non_negative(f"num_cycles of {lc.load_case_id}", lc.num_cycles)
             # Apply SCF
             S = lc.stress_range_mpa * config.scf
 
@@ -435,6 +441,6 @@ class FatiguePostprocessor:
                 "allowable_damage": r.allowable_damage,
                 "utilization": r.utilization,
                 "critical_case": r.critical_load_case,
-                "status": "PASS" if r.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(r.utilization, 1.0) else "FAIL",
             })
         return pd.DataFrame(records)

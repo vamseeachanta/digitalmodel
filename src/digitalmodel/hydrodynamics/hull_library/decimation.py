@@ -74,7 +74,14 @@ def decimate_mesh(
         - Output panel count may be slightly above target when topology
           constraints prevent further reduction.
         - No external dependencies beyond numpy.
+
+    Raises:
+        ValueError: If target_panels is below 1.
+        RuntimeError: If the mesh collapses to nothing. No zero-area stub is
+            returned (HL-18).
     """
+    if not target_panels >= 1:
+        raise ValueError(f"target_panels must be >= 1, got {target_panels!r}")
     if target_panels >= mesh.n_panels:
         return mesh
 
@@ -227,7 +234,7 @@ def decimate_mesh(
     final_tris = [t for t in live_tris if t is not None]
 
     if len(final_tris) == 0:
-        return _empty_stub(mesh)
+        raise _collapsed(mesh, target_panels)
 
     tri_arr = np.vectorize(find)(np.array(final_tris, dtype=np.int32))
     used_verts = np.unique(tri_arr)
@@ -240,7 +247,7 @@ def decimate_mesh(
     out_panels, new_vertices = filter_degenerate_panels(out_panels, new_vertices)
 
     if len(out_panels) == 0:
-        return _empty_stub(mesh)
+        raise _collapsed(mesh, target_panels)
 
     return PanelMesh(
         vertices=new_vertices.astype(np.float64),
@@ -251,14 +258,11 @@ def decimate_mesh(
     )
 
 
-def _empty_stub(mesh: PanelMesh) -> PanelMesh:
-    """Return a minimal valid mesh when decimation over-collapses."""
-    return PanelMesh(
-        vertices=np.zeros((3, 3), dtype=np.float64),
-        panels=np.array([[0, 1, 2, 2]], dtype=np.int32),
-        name=mesh.name,
-        format_origin=mesh.format_origin,
-        symmetry_plane=mesh.symmetry_plane,
+def _collapsed(mesh: PanelMesh, target_panels: int) -> RuntimeError:
+    """Build the error for a decimation that left no panel."""
+    return RuntimeError(
+        f"decimation of {mesh.name!r} from {mesh.n_panels} to {target_panels} "
+        "panels left no valid panel; use a larger target_panels"
     )
 
 

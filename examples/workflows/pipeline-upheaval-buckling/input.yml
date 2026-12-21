@@ -13,6 +13,8 @@ pipeline:
     length_factor: [0, 0.2, 0.4, 0.6, 0.8, 1.0]
     depth: [410, 407, 404, 400, 397, 397]
   soil:
+    # mass in water is lb/in from lb/in^3 densities, equal to lbf/in at standard gravity
+    submerged_load_basis: weight_per_length
     friction_coefficient: 0.21
     displacement_at_full_friction_mobilization: 0.02
     trench:

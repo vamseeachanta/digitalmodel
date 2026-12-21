@@ -6,6 +6,8 @@ and API SPEC 16F riser running equipment requirements.
 
 from __future__ import annotations
 
+from digitalmodel.common import validate as _v
+
 # ---------------------------------------------------------------------------
 # Default margins (industry practice)
 # ---------------------------------------------------------------------------
@@ -34,6 +36,8 @@ def annular_clearance_mm(
     float
         Radial annular clearance [mm].
     """
+    _v.positive("riser_id_mm", riser_id_mm)
+    _v.positive("tool_od_mm", tool_od_mm)
     return (riser_id_mm - tool_od_mm) / 2.0
 
 
@@ -57,6 +61,8 @@ def minimum_riser_id_required(
     float
         Minimum required riser internal diameter [mm].
     """
+    _v.positive("tool_od_mm", tool_od_mm)
+    _v.non_negative("clearance_mm", clearance_mm)
     return tool_od_mm + 2.0 * clearance_mm
 
 
@@ -85,4 +91,7 @@ def spacing_requirement_m(
     float
         Required spacing between connectors [m].
     """
+    for name, value in (("connector_length_m", connector_length_m),
+                        ("tool_length_m", tool_length_m), ("margin_m", margin_m)):
+        _v.non_negative(name, value)
     return connector_length_m + tool_length_m + margin_m

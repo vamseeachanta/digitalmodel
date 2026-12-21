@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 from typing import Dict, Any, List
 
+from digitalmodel.common.limits import within_limit
+
 class LegacyFFSEngine:
     """
     Rewritten Fitness-for-Service (FFS) engine based on API 579.
@@ -29,7 +31,7 @@ class LegacyFFSEngine:
         future_corrosion_rate = data.get('fca_rate', 0.0)
         
         # Acceptability Check
-        is_acceptable = t_mm >= t_min
+        is_acceptable = within_limit(t_min, t_mm)
         
         # Remaining Life Calculation
         remaining_life = 0.0

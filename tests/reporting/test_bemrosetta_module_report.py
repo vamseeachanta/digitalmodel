@@ -114,10 +114,10 @@ def test_open_box_area_against_hand_value(committed):
     assert inward["consistent_normals"] is False and inward["quality_score"] == 80.0
 
 
-def test_gdf_symmetry_counterexample_is_recorded(committed):
-    """AQ-20 in #4979: labels differ from the mirrored-axis convention (x, y, xy)."""
+def test_gdf_symmetry_labels_name_the_mirrored_axes(committed):
+    """AQ-20 in #4979: ISX is the plane x = 0 and ISY is y = 0 (WAMIT v7.4, 6.1)."""
     rows = {row["flags"]: row["reader_label"] for row in committed["gdf_symmetry"]}
-    assert rows == {"1 0": "xz", "0 1": "yz", "1 1": "xy"}
+    assert rows == {"1 0": "x", "0 1": "y", "1 1": "xy"}
 
 
 def test_coefficient_validator_block_threshold(committed):

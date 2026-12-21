@@ -156,8 +156,10 @@ class RainflowCounter:
         range_counts: Dict[float, float] = {}
         
         for cycle in cycles:
-            # Round range to reasonable precision to group similar values
-            range_key = round(cycle.range_value, 6)
+            # Group equal ranges only. A key rounded to 6 decimals lowered the
+            # emitted ranges by up to 5e-7 in the input unit (PRO-108), which is
+            # the whole range for a signal in strain or other small units.
+            range_key = cycle.range_value
             
             if range_key in range_counts:
                 range_counts[range_key] += cycle.count

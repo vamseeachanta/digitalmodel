@@ -143,6 +143,19 @@ finance:
 
 # Named cost bases. "reference" is the case above, unchanged (the published
 # results). Select another with --cost-basis NAME or run(cfg, cost_basis=NAME).
+resource_bases:                     # select with --resource-basis NAME; the default keeps the 2023 year above
+  isd_44008_1984_2008:
+    description: >-
+      Buoy 44008 hourly wind 1984 to 2008 from the NOAA Integrated Surface
+      Database (station 992790), the 18 calendar years with at least 70% of
+      hours recorded. Replaces the wind of the energy calculation only; the
+      foundation and installation keep the 2023 wind and waves.
+    sources:
+      wind: "NOAA Integrated Surface Database, station 992790-99999 (NANTUCKET 54NM SOUTHEAST OF NANTUCKET, NDBC 44008), https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz, US Government work, public domain, read 19 Dec 2026; processing scripts/data/wind_isd_44008_hourly.py, gaps in wind_energy/data/SOURCES.md"
+    metocean_file: isd_992790_44008_hourly.csv.gz
+    anemometer_height_m: 3.8          # same as the 2023 case; the 1984-2008 hull and anemometer height are not established (SOURCES.md)
+    long_term_factor: 1.0             # the record is itself the long-term sample
+
 cost_bases:
   foundation:
     description: >-

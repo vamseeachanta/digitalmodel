@@ -16,7 +16,7 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema.equipment import Ves
 from digitalmodel.solvers.orcaflex.modular_generator.schema.riser import RiserVessel
 
 _PROPS = {
-    "loa": 100, "beam": 20, "draft": 5, "gmt": 2,
+    "loa": 100, "beam": 20, "draft": 5, 
     "cog": [50, 0, 5], "gyration_radii": [8, 25, 25],
 }
 

@@ -70,15 +70,16 @@ class CSVReporter:
                     timestamp,
                     str(result.file_path),
                     result.overall_status.value,
-                    result.level_1.status.value if result.level_1 else 'N/A',
-                    result.level_2.status.value if result.level_2 else 'N/A',
-                    result.level_3.status.value if result.level_3 else 'N/A',
-                    'Yes' if result.level_1 and result.level_1.yaml_valid else 'No',
-                    'Yes' if result.level_2 and result.level_2.orcaflex_loadable else 'No',
-                    result.level_3.parameters_validated if result.level_3 else 0,
+                    # #5438: a level that did not run reads "not evaluated", not N/A, No or 0.
+                    result.level_1.status.value if result.level_1 else 'not evaluated',
+                    result.level_2.status.value if result.level_2 else 'not evaluated',
+                    result.level_3.status.value if result.level_3 else 'not evaluated',
+                    ('Yes' if result.level_1.yaml_valid else 'No') if result.level_1 else 'not evaluated',
+                    ('Yes' if result.level_2.orcaflex_loadable else 'No') if result.level_2 else 'not evaluated',
+                    result.level_3.parameters_validated if result.level_3 else 'not evaluated',
                     len(result.issues),
-                    result.level_3.critical_issues if result.level_3 else 0,
-                    result.level_3.warnings if result.level_3 else 0,
+                    result.level_3.critical_issues if result.level_3 else 'not evaluated',
+                    result.level_3.warnings if result.level_3 else 'not evaluated',
                     f"{result.validation_time_seconds:.2f}",
                     self._get_summary_comment(result)
                 ])
@@ -112,4 +113,11 @@ class CSVReporter:
             if result.level_3.critical_issues > 0:
                 comments.append(f"Critical issues: {result.level_3.critical_issues}")
 
-        return "; ".join(comments) if comments else "OK"
+        if comments:
+            return "; ".join(comments)
+        # #5438: "OK" only for a result that passed; anything else names its status.
+        if result.overall_status == ValidationStatus.PASS:
+            return "OK"
+        if result.overall_status in (ValidationStatus.WARN, ValidationStatus.FAIL):
+            return result.overall_status.value
+        return f"not evaluated ({result.overall_status.value})"

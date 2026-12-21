@@ -1,0 +1,1 @@
+- drilling_riser: the operability atlas configuration now holds the steel strength and stiffness (`smys_pa`, `youngs_modulus_pa`; the RiserSection defaults the atlas is built with), and `screen_operability` escalates a section of another steel instead of returning the atlas verdict (#5351). Atlas content fingerprint unchanged; no rebuild.

@@ -83,7 +83,7 @@ Filters (all optional, AND-combined; each is canonicalized to the stored form be
 | `--current` | current velocity m/s | float, e.g. `0.6` |
 | `--gap` | gap ratio e/D | `1.0` (finite) or `inf` (jumper mid-water) |
 | `--span` | span length m | integer |
-| `--status` | screening status | `PASS` / `INLINE_ONLY` / `FAIL_CF` / `FAIL_LOCKIN` |
+| `--status` | screening status | `PASS` / `FAIL_IL` / `FAIL_CF` |
 | `--base-dir` | Store base dir | default the demo's `results/` dir |
 
 ```bash
@@ -142,7 +142,7 @@ fields):
 > 4. Report back with the generated `report.html` path and a one-line status summary. This is a
 >    **screening** (flags cases warranting detailed analysis), NOT an acceptance check — say so.
 >
-> Do NOT modify the Baseline Run, the golden fixture, or the 15 frozen JSON keys. The golden
+> Do NOT modify the Baseline Run, the golden fixture, or the 21 frozen JSON keys. The golden
 > regression suite must stay green.
 
 ## 7. Execution model — manual command, no scheduler

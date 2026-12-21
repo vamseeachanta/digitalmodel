@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -121,9 +122,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Check five million cycles at 80 MPa on a class D butt weld and find the stress range at the damage limit.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Thickness correction, branch selection and factored Miner damage</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Variable-amplitude spectra, mean stress corrections and seawater exposure</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The nominal stress range applies to a weld with SCF = 1.0 at the reference thickness.</li>
+  </ul>
+</div>
 
-
-
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-C203 (October 2011), Table 2-1, class D in air</li>
+  </ul>
+  <p><strong>Design Life:</strong> 5000000 constant-amplitude cycles</p>
+  <p><strong>Safety Class:</strong> High, with DFF = 3.0</p>
+  <p><strong>Environment:</strong> Air</p>
+</div>
 
 <div class="card">
   <h2>Inputs</h2>
@@ -254,7 +278,37 @@ details[open] summary{margin-bottom:8px;}
   </div>
 </div>
 
-
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Correct the nominal range for thickness</h3>
+    <div class="calc-detail">At t = t_ref = 25.000 mm, the factor is (25 / 25)^0.20 = 1.00.
+The corrected range is 80 × 1.00 = 80 MPa.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 §2.4</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Select the branch for the applied stress</h3>
+    <div class="calc-detail">The applied 80 MPa exceeds the 52.63 MPa knee. With m = 3,
+N = 10^12.164 / 80^3 ≈ 2849247 cycles.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 (October 2011), Table 2-1</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Check the single stress block</h3>
+    <div class="calc-detail">D = 5000000 / 2849247 ≈ 1.755. Factored damage = 3 × D ≈ 5.265.
+The applied range fails the limit of 1.0.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 §2.5</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Solve for the range at unit factored damage</h3>
+    <div class="calc-detail">Required endurance = 3 × 5000000 = 15000000 cycles, beyond the 10000000-cycle knee.
+The second branch gives (10^15.606 / 15000000)^(1/5) ≈ 48.53 MPa.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 (October 2011), Table 2-1</em></div>
+  </div>
+</div>
 
 <div class="card">
   <h2>Outputs</h2>
@@ -306,13 +360,13 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$D_factored$</td>
         <td>5.265</td>
         <td>-</td>
-        <td>—</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
         <td>≤ 1.0</td>
       </tr>
       <tr>
         <td><strong>Allowable stress range for n=5×10⁶</strong></td>
         <td class="katex-inline">$delta_sigma_allow$</td>
-        <td>46.0</td>
+        <td>48.53</td>
         <td>MPa</td>
         <td>—</td>
         <td>—</td>

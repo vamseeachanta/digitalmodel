@@ -99,9 +99,21 @@ class CalculiXResultParser:
                 "collapse_status": "NOT_EVALUATED"}
 
     def get_max_von_mises(self) -> float:
-        """Return maximum von Mises stress across all nodes."""
+        """Return maximum von Mises stress across all nodes.
+
+        CalculiX writes nodal stresses extrapolated from the integration
+        points; this maximum is not an unaveraged integration-point peak.
+
+        Raises
+        ------
+        ValueError
+            If the FRD file has no STRESS field. A missing field is not a
+            zero stress.
+        """
         if not self._parsed:
             self.parse_frd_file()
+        if not self._stresses:
+            raise ValueError("FRD file has no STRESS field; von Mises is unknown")
         max_vm = 0.0
         for stress in self._stresses.values():
             vm = _von_mises(
@@ -112,9 +124,14 @@ class CalculiXResultParser:
         return max_vm
 
     def get_max_displacement(self) -> float:
-        """Return maximum total displacement magnitude."""
+        """Return maximum total displacement magnitude.
+
+        Raises ValueError if the FRD file has no DISP field.
+        """
         if not self._parsed:
             self.parse_frd_file()
+        if not self._displacements:
+            raise ValueError("FRD file has no DISP field; displacement is unknown")
         max_d = 0.0
         for disp in self._displacements.values():
             max_d = max(max_d, disp["magnitude"])
@@ -124,6 +141,8 @@ class CalculiXResultParser:
         """Return maximum value of a specific stress component across all nodes."""
         if not self._parsed:
             self.parse_frd_file()
+        if not self._stresses:
+            raise ValueError("FRD file has no STRESS field; stress is unknown")
         return max(
             abs(s[component]) for s in self._stresses.values()
         )

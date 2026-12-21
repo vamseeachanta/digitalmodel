@@ -46,7 +46,10 @@ def _positive(value: float, name: str) -> float:
 
 
 def wave_number(period: float, depth: float) -> float:
-    """Linear-dispersion wave number k (1/m) for ``omega^2 = g k tanh(k d)``."""
+    """Linear-dispersion wave number k (1/m) for ``omega^2 = g k tanh(k d)``.
+
+    Shared ``solve_dispersion`` (Newton, tol 1e-13) with g = 9.80665 m/s2.
+    """
     omega = 2.0 * math.pi / _positive(period, "period")
     k = float(solve_dispersion(np.array([omega]), _positive(depth, "depth"), tol=1e-13, max_iter=100)[0])
     return k

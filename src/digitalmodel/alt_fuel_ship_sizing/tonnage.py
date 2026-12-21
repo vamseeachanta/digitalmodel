@@ -55,8 +55,11 @@ class TonnageResult:
 
 def gross_tonnage(total_enclosed_volume_m3: float) -> float:
     """ITC 69 Annex I Reg 3: ``GT = (0.2 + 0.02 log10 V) * V``."""
-    if total_enclosed_volume_m3 <= 0.0:
-        raise ValueError("total_enclosed_volume_m3 must be positive")
+    if not (math.isfinite(total_enclosed_volume_m3) and total_enclosed_volume_m3 > 0.0):
+        raise ValueError(
+            "total_enclosed_volume_m3 must be finite and positive, "
+            f"got {total_enclosed_volume_m3}"
+        )
     k1 = 0.2 + 0.02 * math.log10(total_enclosed_volume_m3)
     return k1 * total_enclosed_volume_m3
 
@@ -70,6 +73,19 @@ def tonnage(
     passengers_other: int = 0,
 ) -> TonnageResult:
     """ITC 69 Annex I Regs 3 and 4 gross/net tonnage with all provisos."""
+    for name, value in (
+        ("total_enclosed_volume_m3", total_enclosed_volume_m3),
+        ("cargo_volume_m3", cargo_volume_m3),
+        ("moulded_draught_m", moulded_draught_m),
+        ("moulded_depth_m", moulded_depth_m),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+    if total_enclosed_volume_m3 <= 0.0:
+        raise ValueError(
+            "total_enclosed_volume_m3 must be finite and positive, "
+            f"got {total_enclosed_volume_m3}"
+        )
     if cargo_volume_m3 <= 0.0:
         raise ValueError("cargo_volume_m3 must be positive")
     if cargo_volume_m3 > total_enclosed_volume_m3:

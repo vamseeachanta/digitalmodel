@@ -418,6 +418,11 @@ def check_surface(
     round-trip through decimal text, and a genuinely mismatched seam still
     shows up as an open edge.
     """
+    if isinstance(quantise, bool) or not isinstance(quantise, int) or quantise < 0:
+        raise ValueError(f"quantise must be an integer >= 0, got {quantise}")
+    for i, tri in enumerate(tris):
+        if not all(math.isfinite(c) for p in tri for c in p):
+            raise ValueError(f"tris[{i}] has a non-finite vertex coordinate")
     edges: Dict[Tuple[int, int], int] = defaultdict(int)
     verts: Dict[Tuple[float, ...], int] = {}
     degenerate = 0

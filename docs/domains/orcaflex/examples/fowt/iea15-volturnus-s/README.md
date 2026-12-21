@@ -203,12 +203,15 @@ acts along the shaft, inclined by the 6° tilt plus the 5.3° mean pitch, so its
 horizontal component is 2.0 % lower. The platform also heaves down 0.57 m and
 rotates, which changes the line geometry at the fairleads.
 
-The mean offset of 22.3 m lies on the watch-circle axis (5 m to 30 m) of the
+The mean offset of 22.3 m lies on the watch-circle axis (5 m to 25 m) of the
 repository's [`fowt_mooring` atlas](../../../../../../atlases/fowt_mooring/). At this offset,
 the atlas's template dynamic cable reaches a minimum-bend-radius utilisation of
-0.029 to 0.043, for bend-radius limits of 4 m to 6 m. That cable belongs to the
-atlas template, not to this design, which defines no export cable. The readout
-gives an order of magnitude only.
+1.80 to 2.70, for bend-radius limits of 4 m to 6 m: the template cable fails.
+Its bend radius at touchdown, from the direct check, is 2.24 m. Values of 0.029
+to 0.043 published here earlier used the radius of a circular arc through the
+cable ends, which does not bound the radius of a catenary (issue #4278, item
+56). That cable belongs to the atlas template, not to this design, which defines
+no export cable. The readout gives an order of magnitude only.
 
 ## What is established, and what is not
 

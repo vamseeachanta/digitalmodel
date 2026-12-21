@@ -1,0 +1,17 @@
+{
+  "tests/contracts/test_vba_credit.py": 14.26,
+  "tests/naval_architecture/test_mesh_hydrostatics.py": 5.44,
+  "tests/naval_architecture/test_parametric_hull_generator.py": 6.31,
+  "tests/naval_architecture/test_platform_screen.py": 20.69,
+  "tests/naval_architecture/test_topside_gz.py": 6.66,
+  "tests/naval_architecture/test_topside_study_example.py": 8.67,
+  "tests/naval_architecture/test_vessel_stability_screening_workflow.py": 5.09,
+  "tests/scripts/test_check_text_encoding.py": 7.65,
+  "tests/scripts/test_coverage_gate.py": 7.22,
+  "tests/scripts/test_detect_touched_domains.py": 19.83,
+  "tests/scripts/test_fast_gate.py": 7.9,
+  "tests/scripts/test_reporting_ci_registration.py": 22.33,
+  "tests/scripts/test_run_shard.py": 22.83,
+  "tests/scripts/test_unit_borders.py": 12.2,
+  "tests/workflows/test_ci_triggers.py": 20.02
+}

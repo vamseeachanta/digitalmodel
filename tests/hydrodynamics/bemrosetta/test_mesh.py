@@ -240,7 +240,7 @@ class TestGDFHandler:
 
         mesh = handler.read(gdf_file)
 
-        assert mesh.symmetry_plane is not None
+        assert mesh.symmetry_plane == "x"
 
     def test_read_gdf_file_not_found(self, handler, tmp_path):
         """Test MeshError raised for missing file."""

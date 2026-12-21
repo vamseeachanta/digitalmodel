@@ -134,6 +134,7 @@ from digitalmodel.naval_architecture.hull_girder_screening import (
 from digitalmodel.naval_architecture.hull_girder_strength import (
     wave_length_applicable,
 )
+from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -612,7 +613,7 @@ def _screening_status(
             "weight and buoyancy do not balance within closure_tolerance"
         )
     for name, peak in governing.items():
-        if peak is not None and not peak[0] <= limit:
+        if peak is not None and not within_limit(peak[0], limit):
             label = name.replace("_", " ")
             failures.append(
                 f"{label} {peak[0]:.3f} at x = {peak[1]:g} m exceeds {limit:g}"

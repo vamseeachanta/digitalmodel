@@ -14,7 +14,7 @@ Environment:
     InitialX: 0
     InitialY: 0
     InitialZ: -1.5
-    Mass: 55000
+    Mass: 55  # te (#5434; was 55000, a mass in kg)
     Volume: 300
     Height: 6
 

@@ -189,6 +189,22 @@ def dynamic_amplification(
     return factors
 
 
+def _difference_text(row: Any) -> tuple[str, str]:
+    """Difference and allowed bound with enough digits to tell them apart.
+
+    A FAIL whose difference rounds to its bound (1.004 against 1 at three
+    significant digits) gets more digits so it never reads as equal (#5438).
+    """
+    digits = 3
+    while (
+        row.status != "PASS"
+        and digits < 12
+        and f"{row.absolute_difference:.{digits}g}" == f"{row.allowed_difference:.{digits}g}"
+    ):
+        digits += 1
+    return f"{row.signed_difference:.{digits}g}", f"{row.allowed_difference:.{digits}g}"
+
+
 def _cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
@@ -215,10 +231,11 @@ def render_markdown(reports: Mapping[str, ComparisonReport], *, title: str) -> s
         for row in report.differences:
             relative = ("n/a" if row.relative_difference is None
                         else f"{100 * row.relative_difference:.2f}%")
+            difference, allowed = _difference_text(row)
             lines.append(
                 f"| {_cell(row.key.identifier)} | {_cell(row.key.component)} "
                 f"| {_cell(row.key.location)} | {row.reference:.6g} | {row.candidate:.6g} "
-                f"| {row.signed_difference:.3g} | {relative} | {row.allowed_difference:.3g} "
+                f"| {difference} | {relative} | {allowed} "
                 f"| {row.unit} | {row.status} |")
         lines.append("")
     lines.append("Agreement between solvers does not show that the model is right or that "

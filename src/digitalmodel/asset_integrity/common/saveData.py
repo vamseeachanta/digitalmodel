@@ -6,8 +6,11 @@ from collections import OrderedDict
 import yaml
 from yaml import SafeDumper, Dumper, SafeLoader
 
-noalias_dumper = yaml.dumper.SafeDumper
-noalias_dumper.ignore_aliases = lambda self, data: True
+from digitalmodel.common.yaml_dump import NoAliasSafeDumper
+
+# A subclass, so importing this module no longer changes yaml.SafeDumper for the
+# whole program (assetutilities #250). Name kept for callers that import it.
+noalias_dumper = NoAliasSafeDumper
 
 
 def saveDataJson(data, fileName):
@@ -15,7 +18,7 @@ def saveDataJson(data, fileName):
         json.dump(data, f)
 
 
-class OrderedDumper(SafeDumper):
+class OrderedDumper(NoAliasSafeDumper):
 
     def __init__(self, *args, **kwargs):
         super(OrderedDumper, self).__init__(*args, **kwargs)

@@ -54,6 +54,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrodynamicMatrix,
     RAOComponent,
     RAOSet,
+    require_water_depth,
 )
 from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
     HydroCoefficients,
@@ -72,7 +73,7 @@ from digitalmodel.hydrodynamics.orcawave_source import orcawave_source_of
 def rao_data_to_diffraction_results(
     rao: RAOData,
     coeffs: HydroCoefficients | None = None,
-    water_depth: float = 100.0,
+    water_depth: float | str | None = None,
     analysis_tool: str = "OrcaWave",
     source_file: str | None = None,
     matrix_source: Literal["solver", "placeholder", "unknown"] | None = None,
@@ -89,7 +90,8 @@ def rao_data_to_diffraction_results(
     coeffs : HydroCoefficients, optional
         Added mass and damping matrices. If None, zero-filled matrices are used.
     water_depth : float
-        Water depth in meters (default 100.0).
+        Water depth in meters, or "infinite". Required: the workbook does not
+        state it, and no default is assumed.
     analysis_tool : str
         Source solver name (default "OrcaWave").
     source_file : str, optional
@@ -103,6 +105,7 @@ def rao_data_to_diffraction_results(
     DiffractionResults
         Populated schema ready for OrcaFlexExporter.
     """
+    water_depth = require_water_depth(water_depth)
     source = orcawave_source_of(rao)
     if source is not None:
         if source_file and Path(source_file).name != source.file_name:
@@ -291,7 +294,7 @@ def convert_orcawave_xlsx_to_orcaflex(
     xlsx_path: str | Path,
     output_dir: str | Path,
     vessel_name: str | None = None,
-    water_depth: float = 100.0,
+    water_depth: float | str | None = None,
 ) -> dict[str, Path]:
     """Convert an OrcaWave .xlsx results file to OrcaFlex vessel type files.
 
@@ -306,7 +309,8 @@ def convert_orcawave_xlsx_to_orcaflex(
     vessel_name : str, optional
         Override the vessel name. Defaults to xlsx filename stem.
     water_depth : float
-        Water depth in meters (default 100.0).
+        Water depth in meters, or "infinite". Required: the workbook does not
+        state it, and no default is assumed.
 
     Returns
     -------
@@ -320,6 +324,7 @@ def convert_orcawave_xlsx_to_orcaflex(
         - 'excel': Hydrodynamics Excel workbook
         - 'summary': Text summary report
     """
+    water_depth = require_water_depth(water_depth)
     xlsx_path = Path(xlsx_path)
     output_dir = Path(output_dir)
 
@@ -372,8 +377,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--water-depth",
         type=float,
-        default=100.0,
-        help="Water depth in meters (default: 100.0)",
+        required=True,
+        help="Water depth in meters; 'inf' for deep water",
     )
     return parser
 

@@ -32,6 +32,14 @@ CHANGES = [
     {"revision": "A", "date": "2026-12-19", "change":
      "First issue. The module inventory, code-review findings, four worked "
      "examples and their limits are presented for initial review (issue #3315)."},
+    {"revision": "B", "date": "2026-12-19", "change":
+     "The mesh check reports a mesh with inconsistent, inward or opposed normals, "
+     "zero-area panels, non-finite vertices or no panels as invalid (issue #4979, "
+     "AQ-09). The normal check uses the panel winding and the enclosed volume."},
+    {"revision": "C", "date": "2026-12-19", "change":
+     "The GDF reader stores the mirrored axes as the symmetry label (x, y or xy) "
+     "and refuses malformed vertex lines and panel-count mismatches (issue #4979, "
+     "AQ-20). Section 5.3 and the findings give the corrected labels."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/validators/causality_checker.py",
@@ -44,7 +52,7 @@ SOURCES = {
           "first-to-third vertex diagonal."),
     "D": (f"{PACKAGE}/mesh/mesh_handler.py",
           "Mesh quality report: degenerate panels, duplicate vertices, aspect "
-          "ratio, normal-direction heuristic and the 0-100 score."),
+          "ratio, normal orientation, validity and the 0-100 score."),
     "E": (f"{PACKAGE}/validators/coefficient_validator.py",
           "Added-mass and damping checks: symmetry, diagonal sign with a "
           "per-block tolerance, and non-finite values."),
@@ -286,7 +294,7 @@ def render(data):
 <li>The module reads AQWA listing and QTF files and GDF, AQWA DAT and STL panel meshes, checks added mass and damping, and writes OrcaFlex vessel data. The optional BEMRosetta executable is not required for any function in this report [A-E].</li>
 <li>The Kramers-Kronig causality indicator reproduces the accuracy statements in its own documentation: {k1["indicator"]:.4f} against the documented 0.007 on the 0.05-5 rad/s grid and {k2["indicator"]:.4f} against the documented 0.15 on the 0.3-1.5 rad/s grid, for an exactly causal pair. The second value exceeds the 0.10 tolerance, so an exceedance on a short grid is not evidence of non-causal data; the module reports it as a warning [A, H].</li>
 <li>The open-box mesh area is {m_out["total_area_m2"]:.3f} m2 against the hand value {data["box_hand_area_m2"]:.3f} m2, and is unchanged after a GDF write and re-read [B, C, H].</li>
-<li>The GDF reader stores ISX = 1 as the label <code>{data["gdf_symmetry"][0]["reader_label"]}</code>. The repository convention used by <code>mesh_orientation</code> and <code>curvature_screen</code> names the mirrored axis, which is <code>x</code> for ISX = 1 [B, F, G]. This defect is finding AQ-20 of issue #4979, where its fix belongs; this report records it as an executable counterexample.</li>
+<li>The GDF reader stores ISX = 1 as the label <code>{data["gdf_symmetry"][0]["reader_label"]}</code> and ISY = 1 as <code>{data["gdf_symmetry"][1]["reader_label"]}</code>. The label names the mirrored axis, as <code>mesh_orientation</code> and <code>curvature_screen</code> read it [B, F, G]. Revision B recorded a different mapping as a defect (AQ-20 of issue #4979); it is corrected.</li>
 <li>The coefficient validator checks diagonal signs only. A damping matrix with a negative eigenvalue ({psd["min_eigenvalue"]:.3f}) and positive diagonal passes without error [E, H].</li>
 <li>Physical accuracy of parsed coefficients against an independent solver is not established; no solver output or measured data is used in this report.</li>
 </ul>
@@ -301,7 +309,7 @@ def render(data):
 
 <h2 id="s4">4. Analysis Methodology</h2>
 <p>Causality [A]. For K(t) = e<sup>-at</sup>(cos bt + c sin bt), B(&omega;) = &int; K(t) cos &omega;t dt and A(&omega;) - A(&infin;) = -(1/&omega;) &int; K(t) sin &omega;t dt over t &ge; 0. Both integrals have closed forms from &int; e<sup>-at</sup> e<sup>ist</sup> dt = 1/(a - is). The module evaluates (2/&pi;) P.V. &int; B(&omega;')/(&omega;'<sup>2</sup> - &omega;<sup>2</sup>) d&omega;' on the tabulated grid with assumed tails, fits A(&infin;) as the mean offset, and divides the largest residual by the variation of A. End frequencies are excluded.</p>
-<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check counts panels whose normal points towards the vertex mean by more than 0.1 in the dot product and fails when the count reaches 10 % of panels (at least one). The hand area of the open box is L B + 2 T (L + B).</p>
+<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check requires that adjacent panels traverse each shared edge in opposite directions and that the enclosed volume is positive; a mesh that fails is reported as invalid. The hand area of the open box is L B + 2 T (L + B).</p>
 <p>Coefficients [E]. A diagonal entry is an error when it is below minus the tolerance times the largest absolute entry of its own 3 by 3 block: translations (surge, sway, heave) or rotations (roll, pitch, yaw). Symmetry uses <code>numpy.allclose</code> with the same relative tolerance and gives a warning.</p>
 
 <h2 id="s5">5. Detailed Results</h2>
@@ -309,7 +317,7 @@ def render(data):
 {kk}
 <h3>5.2 Open-box mesh</h3>
 {mesh}
-<p>Reversing the four side panels changes the normal check to inconsistent and lowers the score from {m_out["quality_score"]:.1f} to {m_in["quality_score"]:.1f}; area is unchanged because it uses the cross-product magnitude [C, D].</p>
+<p>Reversing the four side panels changes the normal check to inconsistent, makes the mesh invalid and lowers the score from {m_out["quality_score"]:.1f} to {m_in["quality_score"]:.1f}; area is unchanged because it uses the cross-product magnitude [C, D].</p>
 <h3>5.3 GDF symmetry flags</h3>
 {sym}
 <h3>5.4 Coefficient validator</h3>
@@ -318,8 +326,8 @@ def render(data):
 
 <h2 id="s6">6. Key Findings</h2>
 <ol>
-<li>Code review, GDF symmetry label (AQ-20 in #4979). ISX = 1 is stored as <code>xz</code>, ISY = 1 as <code>yz</code> and both as <code>xy</code>. Consumers that read the label as mirrored axes would mirror about z for a half-body mesh. The GDF writer inverts the same mapping, so a GDF to GDF round trip keeps the flags.</li>
-<li>Code review, GDF reader (AQ-20 in #4979). Malformed vertex lines and panels with fewer than four vertices are skipped without a message.</li>
+<li>GDF symmetry label (AQ-20 in #4979, corrected). ISX = 1 is stored as <code>x</code>, ISY = 1 as <code>y</code> and both as <code>xy</code>. The earlier labels <code>xz</code> and <code>yz</code> made consumers mirror a half-body mesh about z as well. The GDF writer uses the same convention, so a GDF to GDF round trip keeps the flags.</li>
+<li>GDF reader (AQ-20 in #4979, corrected). A malformed vertex line, or a vertex count that does not match the declared panels, raises an error that names the file.</li>
 <li>Code review, coefficient validator. The check named positive definiteness tests diagonal entries only (Table 4 and section 5.4).</li>
 <li>Code review, GDF writer. The writer records gravity as 9.81 m/s2 and unit length 1.0 regardless of the source file [B].</li>
 <li>The causality indicator behaves as documented. Its value depends on the assumed tails and grid extent (Table 1).</li>
@@ -327,11 +335,10 @@ def render(data):
 </ol>
 
 <h2 id="s7">7. Limitations and Not Covered</h2>
-<p>Parsed AQWA coefficients are not compared with an independent solver run; accuracy of the parser against AQWA output is not established because no licensed listing is used. The OrcaFlex export is checked for structure by existing tests, not loaded into OrcaFlex. Non-planar quadrilateral areas depend on the split diagonal. The normal-direction check uses the vertex mean as an interior point and is unreliable for non-convex hulls. The causality indicator is a rough indicator by its own documentation [A].</p>
+<p>Parsed AQWA coefficients are not compared with an independent solver run; accuracy of the parser against AQWA output is not established because no licensed listing is used. The OrcaFlex export is checked for structure by existing tests, not loaded into OrcaFlex. Non-planar quadrilateral areas depend on the split diagonal. Where the surface has holes away from the waterline and symmetry planes, the enclosed volume is undefined; the report then warns and falls back to the vertex mean as an interior point, which is unreliable for non-convex hulls. The causality indicator is a rough indicator by its own documentation [A].</p>
 
 <h2 id="s8">8. Recommendations</h2>
 <ul>
-<li>The GDF symmetry mapping should follow the mirrored-axis convention of <code>mesh_orientation</code>, with this report rebuilt after the fix; tracked in #4979 (AQ-20).</li>
 <li>The damping check should test the smallest eigenvalue of the symmetric part, since non-negative radiated power requires a positive semi-definite damping matrix, and should keep the diagonal test as a fallback message.</li>
 <li>The GDF writer should carry ULEN and gravity from the source mesh when they are known.</li>
 <li>Causality exceedances on grids shorter than about 20 points should be reported with the grid extent, so that a user can tell a tail effect from a data defect.</li>

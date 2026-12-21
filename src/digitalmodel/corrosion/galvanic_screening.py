@@ -49,6 +49,8 @@ from the public values below.
 
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional
 
@@ -173,6 +175,15 @@ def screen_couple(
     """
     idx_a, idx_b = _lookup(metal_a), _lookup(metal_b)
     allow = _allowable(environment, environments)
+    if not (math.isfinite(allow) and allow >= 0.0):
+        raise ValueError(
+            f"environments[{environment!r}] (allowable dV) must be finite and "
+            f">= 0 V, got {allow}"
+        )
+    if not (math.isfinite(marginal_band_v) and marginal_band_v >= 0.0):
+        raise ValueError(
+            f"marginal_band_v must be finite and >= 0 V, got {marginal_band_v}"
+        )
     delta_v = abs(idx_a - idx_b)
     verdict = verdict_for_delta(delta_v, allow, marginal_band_v)
 

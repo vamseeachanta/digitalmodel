@@ -67,23 +67,23 @@ class TestDnvShallowWaterFactor:
         assert f_heave > f_surge, "Heave should amplify more than surge"
         assert f_heave > f_sway, "Heave should amplify more than sway"
 
-    def test_very_shallow_clamped(self):
-        """h/T < 1.05 is clamped to 1.05 — should not raise."""
-        factor = dnv_shallow_water_factor(0.5, "heave")
-        assert factor > 1.0
-        assert np.isfinite(factor)
+    @pytest.mark.parametrize("ratio", [float("nan"), -3.0, 0.5, 1.0, 1.049])
+    def test_below_fitted_range_is_refused(self, ratio):
+        """h/T <= 1 is grounded and the fit starts at 1.05 (#4979 HL-09)."""
+        with pytest.raises(ValueError, match="h_over_T must be >= 1.05"):
+            dnv_shallow_water_factor(ratio, "heave")
 
-    def test_exactly_at_clamp(self):
+    def test_lower_end_of_fit(self):
         """h/T = 1.05 should give a finite factor."""
         factor = dnv_shallow_water_factor(1.05, "heave")
         assert np.isfinite(factor)
         assert factor > 1.0
 
-    def test_unknown_dof_falls_back_to_heave(self):
-        """Unknown DOF string falls back to heave coefficients."""
-        f_unknown = dnv_shallow_water_factor(2.0, "yaw_imaginary")
-        f_heave = dnv_shallow_water_factor(2.0, "heave")
-        assert f_unknown == f_heave
+    @pytest.mark.parametrize("ratio", [2.0, 10.0])
+    def test_unknown_dof_is_refused(self, ratio):
+        """A DOF without fitted coefficients has no factor (#4979 HL-09)."""
+        with pytest.raises(ValueError, match="dof must be one of"):
+            dnv_shallow_water_factor(ratio, "heaev")
 
     def test_all_dofs_produce_valid_factor(self):
         """All known DOFs produce valid float > 1.0 at h/T=2."""

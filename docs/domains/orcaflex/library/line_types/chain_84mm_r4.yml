@@ -1,5 +1,6 @@
 # Chain 84mm R4 Studless - Library Component
 # Category: line_types
+# MassPerUnitLength: not confirmed (#5434). No source for 0.088 te/m is held in this repository; 0.0199 d^2 studless gives 0.140 te/m.
 # NOTE: No section header - properties only for IncludeFile
 # Category is provided by parent object, not in library file
 OD: 0.084

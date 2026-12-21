@@ -193,7 +193,8 @@ def test_workflow_failure_stops_before_dynamics_and_final_saves(module, failure,
     analysis = configured_analysis(module, model)
     analysis.cfg["file_management"]["input_files"]["yml"].append("later.yml")
     analysis.cfg["orcaflex"]["analysis"]["iterate"] = {
-        "flag": True, "to_target_value": True
+        "flag": True, "to_target_value": True,
+        "column": {"ObjectName": "Umbilical", "Variable": "Effective Tension"},
     }
     analysis.iterate_to_target_value = lambda *args: pytest.fail("iteration after failure")
     analysis.save_data = lambda: pytest.fail("aggregate save after failure")

@@ -7,6 +7,7 @@ Converts OrcaWave diffraction analysis results to OrcaFlex vessel type format
 import os
 import sys
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 import json
 import h5py
 import logging
@@ -416,7 +417,7 @@ class OrcaFlexConverter:
         logger.info(f"Saving OrcaFlex vessel type to: {output_file}")
         
         with open(output_file, 'w') as f:
-            yaml.dump(vessel_type, f, default_flow_style=False, sort_keys=False)
+            yaml.dump(vessel_type, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
         
         # Also save a compact version for direct import
         compact_file = self.output_dir / f"compact_{filename}"
@@ -468,7 +469,7 @@ class OrcaFlexConverter:
         compact['HydrodynamicData']['Damping'] = damping_flat
         
         with open(output_file, 'w') as f:
-            yaml.dump(compact, f, default_flow_style=False)
+            yaml.dump(compact, f, Dumper=NoAliasDumper, default_flow_style=False)
     
     def generate_summary_report(self, vessel_data: VesselData) -> str:
         """Generate summary report of conversion"""

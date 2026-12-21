@@ -610,7 +610,7 @@ workflows:
       response: mbr_utilisation
       tolerance: {metric: max_rel_error, threshold: 0.10}
       axes:
-        - {name: watch_circle_radius, scale: linear, grid: [5, 10, 15, 20, 25, 30]}
+        - {name: watch_circle_radius, scale: linear, grid: [5, 10, 15, 20, 25]}
         - {name: mbr_limit_m, scale: linear, grid: [4.0, 5.0, 6.0]}
       atlas: atlases/fowt_mooring
   - id: fowt-mooring-atlas-query
@@ -1282,6 +1282,22 @@ workflows:
     outputs:
       - examples/workflows/lifting-lug-atlas-query/results/input_result.yml
     test: tests/workflows/test_durable_workflows.py::test_workflow_registry[lifting-lug-atlas-query]
+    runtime: offline
+  - id: platform-screen
+    basename: platform_screen
+    title: Semisubmersible feasibility screen — mooring, stability, heave and riser travel in one pass, one table with the governing check
+    input: examples/workflows/platform-screen/input.yml
+    outputs:
+      - examples/workflows/platform-screen/results/platform_screen/platform_screen_summary.json
+    test: tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-screen]
+    runtime: offline
+  - id: code-sensitivity
+    basename: code_sensitivity
+    title: Code choice as an input — one case through every code a module holds, with the ratio to the chosen code and the step that differs
+    input: examples/workflows/code-sensitivity/input.yml
+    outputs:
+      - examples/workflows/code-sensitivity/results/code_sensitivity/code_sensitivity_summary.json
+    test: tests/workflows/test_durable_workflows.py::test_workflow_registry[code-sensitivity]
     runtime: offline
   - id: weather-window
     basename: weather_window

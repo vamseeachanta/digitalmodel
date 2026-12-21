@@ -78,6 +78,12 @@ def test_na06_kn_without_kg_is_refused():
         platform.compute_gz_curve(1.0, [0, 30], kn_values=[0, 5.0])
 
 
+def test_kg_without_kn_is_refused_not_dropped():
+    """#5484: KG takes no part in GZ = GM sin(heel); it was ignored without a word."""
+    with pytest.raises(ValueError, match="kg_m needs kn_values"):
+        platform.compute_gz_curve(1.0, [0, 30], kg_m=10.0)
+
+
 def test_na06_kn_is_interpolated():
     """KN 5.0 at 5 deg and 9.0 at 10 deg give 8.92 at 9.9 deg; the 5 deg value was used."""
     ((_, gz),) = platform.compute_gz_curve(1.0, [9.9], kg_m=1.0, kn_values=[0, 5.0, 9.0])

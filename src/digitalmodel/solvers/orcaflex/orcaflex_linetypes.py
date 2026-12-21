@@ -9,6 +9,18 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import (
 )
 
 save_data = SaveData()
+
+
+def _finite(value):
+    """True for a real finite number (a bool or text is not one)."""
+    if isinstance(value, (bool, str)) or value is None:
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError):
+        return False
+
+
 omu = OrcaflexModelUtilities()
 
 
@@ -39,6 +51,16 @@ class OrcaflexLineTypes:
         bending and torsional stiffness in N.m2 and axial stiffness in N.
         ``template_file`` names the OrcaFlex YAML file with the starting line type.
         """
+        # #4966: a NaN or negative stiffness was written to the line type as
+        # given (round(nan) is nan), and a NaN inner diameter gave a NaN OD.
+        for name in ("bending", "axial", "torsion"):
+            value = line_type["stiffness"][name]
+            if not _finite(value) or value <= 0:
+                raise ValueError(f"{name} stiffness must be a finite positive number, got {value!r}")
+        for name in ("ID", "OD"):
+            value = line_type[name]
+            if not _finite(value) or value < 0:
+                raise ValueError(f"{name} must be a finite diameter >= 0 m, got {value!r}")
         outer_diameter = self.displaced_outer_diameter(line_type)
         umbilical_template = omu.get_umbilical_LineType_template(
             line_type.get("template_file")

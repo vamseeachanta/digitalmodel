@@ -21,7 +21,7 @@ def _cfg(*, coating="3LPE", burial="buried", length=10000.0, anode_mass=400.0):
                 "length_m": length, "coating_type": coating,
                 "burial_condition": burial, "internal_fluid_temperature_C": 20.0,
             },
-            "coating": {"resistance_ohm_m2": 1.0},
+            "coating": {"resistivity_ohm_m": 1.0},
             "design_data": {"design_life": 25.0},
             "design": {"utilization_factor": 0.80},
             "anode": {"material": "aluminium", "individual_anode_mass_kg": anode_mass},

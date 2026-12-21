@@ -128,9 +128,11 @@ def test_item21_formula_chain_has_no_claim_of_certification():
 
 
 def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
-    # Design decision (#4278 item 18): the formula gives R4 120 mm an MBL of
-    # about 321 kN, so its safety factor is a screening placeholder, not a
-    # pass or fail. No replacement value is introduced.
+    # Design decision (#4278 item 18): the formula chain's safety factor is a
+    # screening placeholder, not a pass or fail. The formula gave R4 120 mm an
+    # MBL of about 321 kN from a mass coefficient; since #5432 it gives the
+    # grade formula, 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN, still
+    # not a certified property.
     cfg, summary, _ = _example_cfg(tmp_path)
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
     placeholder = "placeholder, not a certified property"

@@ -31,6 +31,10 @@ from pathlib import Path
 
 
 DISCOVERY_FALSE_POSITIVES = {
+    "scripts/audits/edition_labels.py": (
+        "scans src files (html among them) for edition labels and writes the "
+        "docs/audits edition-label Markdown and JSON, not docs/api pages"
+    ),
     "scripts/attestation_manifest.py": (
         "writes a caller-selected attestation summary, not committed docs/api pages"
     ),
@@ -59,6 +63,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_pipe_cross_section_module_report.py": (
+        "renders the pipe cross-section analysis under "
+        "docs/reports/modules/pipe_cross_section, not docs/api; "
+        "tests/reporting/test_pipe_cross_section_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
@@ -74,6 +84,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
         "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
         "byte reproduction, digest bindings and independent hand integrals"
+    ),
+    "scripts/reports/build_river_currents_module_report.py": (
+        "renders the river-currents analysis under docs/reports/modules/river_currents, "
+        "not docs/api; tests/reporting/test_river_currents_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_bemrosetta_module_report.py": (
         "renders the BEMRosetta analysis under docs/reports/modules/bemrosetta, "

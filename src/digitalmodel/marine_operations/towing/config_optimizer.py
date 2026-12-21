@@ -4,6 +4,8 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 from ._validation import nonnegative, positive
 from .bollard_pull import check_bollard_pull
 from .design_checks import TowEquipment, check_towing_gear
@@ -35,6 +37,18 @@ def assess_configuration(
 ) -> TowConfiguration:
     """Resolve the apex load and report strength ratios, even for overloads."""
     positive(padeye_spacing_m=padeye_spacing_m, dynamic_factor=dynamic_factor)
+    positive(
+        **{
+            "towline.length_m": towline.length_m,
+            "towline.weight_n_m": towline.weight_n_m,
+            "towline.horizontal_pull_n": towline.horizontal_pull_n,
+        }
+    )
+    nonnegative(**{"towline.span_m": towline.span_m, "towline.sag_m": towline.sag_m})
+    # End reactions are signed (positive upward) and enter by magnitude.
+    for name in ("apex_vertical_n", "tug_vertical_n"):
+        if not math.isfinite(getattr(towline, name)):
+            raise ValueError(f"towline.{name} must be finite")
     if dynamic_factor < 1:
         raise ValueError("dynamic_factor must be at least one")
     if not 0 < apex_angle_deg < 180:
@@ -113,7 +127,7 @@ def optimize_tow(
             rise_m=rise_m,
             horizontal_pull_n=horizontal_pull_n,
         )
-        if line.span_m < min_span_m or line.sag_m > max_sag_m:
+        if not within_limit(min_span_m, line.span_m) or not within_limit(line.sag_m, max_sag_m):
             continue
         for angle in normal_angles:
             candidate = assess_configuration(
@@ -123,9 +137,9 @@ def optimize_tow(
                 apex_angle_deg=angle,
                 dynamic_factor=dynamic_factor,
             )
-            if (
-                min(candidate.line_safety_factor, candidate.leg_safety_factor)
-                < minimum_safety_factor
+            if not within_limit(
+                minimum_safety_factor,
+                min(candidate.line_safety_factor, candidate.leg_safety_factor),
             ):
                 continue
             if best is None or candidate.total_length_m < best.total_length_m:

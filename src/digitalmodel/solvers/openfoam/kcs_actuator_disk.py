@@ -112,7 +112,15 @@ def source_dictionary(force_n: float) -> str:
 
 
 def control_dictionary(end: float, dt: float) -> str:
-    """Write transient controls and physical full-hull forces for each segment."""
+    """Write transient controls and physical full-hull forces for each segment.
+
+    The step is fixed (adjustTimeStep no), so the global Courant and maximum
+    step caps maxCo and maxDeltaT are not written: OpenCFD v2312
+    readTimeControls.H and VoF/setDeltaT.H use them only when adjustTimeStep
+    is enabled (sources in effective_time_controls, #2132). maxAlphaCo stays:
+    VoF/alphaCourantNo.H reads it on every fixed step, and start-up without it
+    is not established.
+    """
     return header("controlDict") + f"""application interFoam;
 startFrom latestTime;
 startTime 0;
@@ -120,9 +128,7 @@ stopAt endTime;
 endTime {end:.12g};
 deltaT {dt:.12g};
 adjustTimeStep no;
-maxCo 0.5;
 maxAlphaCo 0.5;
-maxDeltaT {dt:.12g};
 writeControl timeStep;
 writeInterval 1;
 purgeWrite 0;

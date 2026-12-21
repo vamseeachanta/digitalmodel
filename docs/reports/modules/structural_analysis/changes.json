@@ -8,5 +8,10 @@
     "change": "Values refreshed from the corrected checks. #5186 (#5152): the API RP 1111 burst check uses the wall less the corrosion allowance. #5182 (#5141): DNV-ST-F101 collapse uses t1, collapse and propagation use 0.96 SMYS and gamma_sc 1.14, and the API RP 1111 collapse factor is 0.7 for seamless pipe. Those utilisations rise; propagation still governs both codes.",
     "date": "2026-12-19",
     "revision": "B"
+  },
+  {
+    "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
+    "date": "2026-12-19",
+    "revision": "C"
   }
 ]

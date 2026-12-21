@@ -20,12 +20,15 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
+from digitalmodel.subsea.viv_analysis.models import LOCK_IN_RANGES
 from digitalmodel.subsea.viv_analysis.screening import VIVScreening
 
 _REPO = Path(__file__).resolve().parents[2]
 _OUT_DIR = _REPO / "docs" / "api" / "structural"
 
-_VR_MIN, _VR_MAX = 4.0, 8.0     # cross-flow lock-in band (DNV-RP-C205)
+# Cross-flow lock-in band of the module, DNV-RP-C205 (2010) Sec. 9.1.7 low mass ratio (#5287).
+_VR_MIN, _VR_MAX = LOCK_IN_RANGES["cross_flow"]
+_SCALE_MAX = 20.0  # V_r at the right end of the page scale
 
 # representative members: (label, natural frequency Hz, diameter m)
 _MEMBERS = {
@@ -52,7 +55,7 @@ def build_study() -> dict:
         "meta": {
             "members": {n: {"fn": fn, "d": d} for n, (fn, d) in _MEMBERS.items()},
             "v": _V, "vr_min": _VR_MIN, "vr_max": _VR_MAX,
-            "standard": "DNV-RP-C205 reduced-velocity lock-in",
+            "standard": "DNV-RP-C205 (2010) Sec. 9.1.7 cross-flow lock-in, low mass ratio",
         },
         "series": series,
     }
@@ -89,9 +92,9 @@ _HTML = """<!DOCTYPE html>
  .read b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:700}
  .pill{display:inline-block;padding:3px 12px;border-radius:20px;font-weight:700;font-size:15px}
  .safe{background:#e6f5ec;color:var(--ok)} .marginal{background:#fbf0dd;color:var(--warn)}
- .lockin{background:#fbe6e3;color:var(--bad)}
+ .lockin{background:#fbe6e3;color:var(--bad)} .na{background:#eef1f5;color:#5b6b86}
  .scale{position:relative;height:46px;margin:16px 0 6px;border-radius:9px;overflow:hidden;
-        background:linear-gradient(90deg,#e6f5ec 0%,#e6f5ec 33%,#fbf0dd 33%,#fbf0dd 40%,#fbe6e3 40%,#fbe6e3 80%,#fbf0dd 80%,#fbf0dd 100%);border:1px solid var(--line)}
+        background:linear-gradient(90deg,{grad});border:1px solid var(--line)}
  .band{position:absolute;top:0;bottom:0;border-left:2px dashed var(--bad);border-right:2px dashed var(--bad)}
  .marker{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--navy);transition:left .1s}
  .marker::after{content:attr(data-v);position:absolute;top:-16px;left:50%;transform:translateX(-50%);
@@ -102,8 +105,8 @@ _HTML = """<!DOCTYPE html>
 </style></head><body>
 <h1>Vortex-induced vibration &mdash; lock-in screening explorer</h1>
 <p class="sub">First-pass VIV screening on the reduced-velocity method: a member locks in to
-cross-flow vortex shedding when V<sub>r</sub> = V/(f<sub>n</sub>&middot;D) enters the 4&ndash;8 band
-(DNV-RP-C205). Pick a member and drag the current to see it cross into lock-in. Every point is a
+cross-flow vortex shedding when V<sub>r</sub> = V/(f<sub>n</sub>&middot;D) enters the {lo}&ndash;{hi} band
+(DNV-RP-C205 (2010) Sec. 9.1.7, low mass ratio: risers, pipelines). Pick a member and drag the current to see it cross into lock-in. Every point is a
 live <code>VIVScreening</code> evaluation.</p>
 <div class="spec" id="spec"></div>
 
@@ -120,8 +123,8 @@ live <code>VIVScreening</code> evaluation.</p>
     <div class="read">Safety factor<b id="rSf" style="color:var(--navy)">&mdash;</b></div>
   </div>
   <div class="scale"><div class="marker" id="mark" data-v=""></div></div>
-  <div class="scalelab"><span>V_r 0</span><span>4 (lock-in)</span><span>8</span><span>10</span></div>
-  <div class="cap">Green = below onset, amber = marginal, red = in the 4&ndash;8 cross-flow lock-in band. Marker = current V<sub>r</sub>.</div>
+  <div class="scalelab"><span>V_r 0</span><span>5</span><span>10</span><span>15</span><span>20</span></div>
+  <div class="cap">Green = below onset, amber = marginal, red = in the {lo}&ndash;{hi} cross-flow lock-in band. Marker = current V<sub>r</sub>.</div>
 </div>
 
 <p class="foot">Built by <code>scripts/capabilities/build_viv_explorer.py</code> from
@@ -130,7 +133,7 @@ live <code>VIVScreening</code> evaluation.</p>
 
 <script>
 const DATA = {data};
-const M = DATA.meta, V = M.v, MEM = M.members, SCALEMAX = 10.0;
+const M = DATA.meta, V = M.v, MEM = M.members, SCALEMAX = {smax};
 const spec = document.getElementById('spec');
 spec.innerHTML = [['Standard', M.standard], ['Lock-in band', M.vr_min+'–'+M.vr_max+' V_r'],
   ['Members', Object.keys(MEM).length]]
@@ -140,14 +143,23 @@ Object.keys(MEM).forEach(m=>selM.add(new Option(m+' (f_n '+MEM[m].fn+' Hz, D '+M
 const slider = document.getElementById('v');
 slider.max = V.length-1;
 const CLS = {safe:'safe', marginal:'marginal', 'lock-in':'lockin'};
+// PRO-122: an unknown or missing status reads "not evaluated" in grey, never the safe
+// colour; a safety factor that rounds onto 1.0 carries the digits that separate the two.
+function fmtSF(v){
+  if(v===null||v===undefined||Number.isNaN(v)) return 'not evaluated';
+  if(v===Infinity) return 'unbounded';
+  let d=2, s=v.toFixed(d);
+  if(Math.abs(v-1)>1e-9*Math.max(Math.abs(v),1)){ while(Number(s)===1&&d<12){ d++; s=v.toFixed(d); } }
+  return s;
+}
 
 function render(){
   const m = selM.value, idx = +slider.value, p = DATA.series[m][idx];
   document.getElementById('vval').textContent = V[idx].toFixed(1)+' m/s';
   document.getElementById('rVr').textContent = p.vr.toFixed(2);
   const st = document.getElementById('rSt');
-  st.textContent = p.status; st.className = 'pill '+(CLS[p.status]||'safe');
-  document.getElementById('rSf').textContent = p.sf.toFixed(2);
+  st.textContent = CLS[p.status] ? p.status : 'not evaluated'; st.className = 'pill '+(CLS[p.status]||'na');
+  document.getElementById('rSf').textContent = fmtSF(p.sf);
   const mk = document.getElementById('mark');
   mk.style.left = Math.min(p.vr/SCALEMAX*100, 100).toFixed(1)+'%';
   mk.setAttribute('data-v', p.vr.toFixed(1));
@@ -161,12 +173,26 @@ slider.value = start; render();
 """
 
 
+def _gradient() -> str:
+    """Scale colours from the band: safe, marginal within 1 of an edge, lock-in."""
+    safe, marginal, lockin = "#e6f5ec", "#fbf0dd", "#fbe6e3"
+    stops = [(0.0, safe), (_VR_MIN - 1.0, marginal), (_VR_MIN, lockin),
+             (_VR_MAX, marginal), (_VR_MAX + 1.0, safe), (_SCALE_MAX, None)]
+    parts = []
+    for (start, colour), (end, _) in zip(stops[:-1], stops[1:]):
+        a, b = (f"{100 * min(max(x, 0.0), _SCALE_MAX) / _SCALE_MAX:g}%" for x in (start, end))
+        parts += [f"{colour} {a}", f"{colour} {b}"]
+    return ",".join(parts)
+
+
 def main() -> None:
     _OUT_DIR.mkdir(parents=True, exist_ok=True)
     study = build_study()
     (_OUT_DIR / "viv-explorer.json").write_text(
         json.dumps(study, indent=2) + "\n", encoding="utf-8")
-    html = _HTML.replace("{data}", json.dumps(study, separators=(",", ":")))
+    html = (_HTML.replace("{grad}", _gradient()).replace("{lo}", f"{_VR_MIN:g}")
+            .replace("{hi}", f"{_VR_MAX:g}").replace("{smax}", f"{_SCALE_MAX:g}")
+            .replace("{data}", json.dumps(study, separators=(",", ":"))))
     (_OUT_DIR / "viv-explorer.html").write_text(html, encoding="utf-8")
     n = sum(len(v) for v in study["series"].values())
     print(f"wrote {(_OUT_DIR / 'viv-explorer.html').relative_to(_REPO)} ({n} points)")
