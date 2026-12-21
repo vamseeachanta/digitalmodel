@@ -2822,6 +2822,16 @@ def test_weather_window_persistence_and_fit_closed_form():
     assert res2["screening_status"] == "fail"
 
 
+def test_weather_window_workability_target_excludes_short_runs():
+    """MCP weather_window reference case, 6 h and 12 h runs in a 24 h record."""
+    from digitalmodel.weather_window.workflow import assess_weather_window
+
+    hs = [1, 1, 2.5, 1, 1.5, 1, 1, 3]
+    result = assess_weather_window(hs, 1.5, 12, 3, required_workability_pct=60)
+    assert result["workability_pct"] == 50
+    assert result["screening_status"] == "fail"
+
+
 def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
     """AC6 validation gate for esp-pump-hydraulics: the Hazen-Williams friction
     head, the total dynamic head decomposition, the stage count (ceil rule) and
