@@ -438,7 +438,8 @@ def semisub_stability(semi: SemiInput) -> SemiStabilityResult:
     # note on website #455, PRO-166).
     b_minus_g = float(pos.plane_normal @ (pos.buoyancy_centre - pos.g_m))
     if abs(pos.trim_angle_deg) > 0.01:
-        notes.append(f"the intact condition is trimmed {pos.trim_by_stern_m:.3f} m by the stern "
+        end = "stern" if pos.trim_by_stern_m > 0 else "head"
+        notes.append(f"the intact condition is trimmed {abs(pos.trim_by_stern_m):.3f} m by the {end} "
                      f"({abs(pos.trim_angle_deg):.2f} deg); GM and BM are taken at that waterplane")
     flooded = tuple(
         flooded_equilibrium(hull, space, disp, lcg_from_ap_m=lcg - semi.x_ap, kg_fluid_m=kg + fsc,
