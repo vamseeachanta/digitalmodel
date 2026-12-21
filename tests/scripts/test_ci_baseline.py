@@ -622,7 +622,10 @@ def test_workflows_pilot_only_orcaflex_in_report_mode():
         assert "matrix.domain" in workflow["jobs"][job]["name"]
         import runpy
         assert "contracts" in runpy.run_path(str(ROOT / "scripts/ci/run_shard.py"))["NO_RETRY_SHARDS"]
-        direct = '${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2'
+        direct = (
+            '${{ steps.gate.outputs.command }} ${NIGHTLY_BENCHMARK:+"--deselect=$NIGHTLY_BENCHMARK"} '
+            '--junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2'
+        )
         assert run.split("else\n")[1].split("\n")[0].strip() == direct
 
 
