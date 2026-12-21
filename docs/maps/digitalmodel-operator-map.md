@@ -57,7 +57,7 @@ PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c0
 | `data_systems` | `src/digitalmodel/data_systems/` | `tests/data_systems/` | `docs/domains/data_systems/` | Data catalogs, config loading, procurement/scraping support | pandas, SQL/file formats |
 | `drilling_riser` | `src/digitalmodel/drilling_riser/` | `tests/drilling_riser/` | `docs/domains/README.md` | Drilling riser stackup, damping, operability, tool passage | marine engineering standards |
 | `fatigue` | `src/digitalmodel/fatigue/` | `tests/fatigue/` | `docs/domains/fatigue/` | S-N curves, rainflow, spectral fatigue, weld classifications | NumPy, fatigue standards |
-| `fea` | `src/digitalmodel/fea/mesh_machine/schema.py` | `tests/structural/mesh_machine/` | `docs/domains/fea/plate-case.md` | Plate inputs, uniform pressure and review evidence | CAD units, Pint, Pydantic |
+| `fea` | `src/digitalmodel/fea/mesh_machine/` | `tests/structural/mesh_machine/` | [Plate case](../domains/fea/plate-case.md), [nozzle pilot](../domains/fea/nozzle-pilot.md) | Plate inputs, review evidence and synthetic nozzle utilization | CAD units, Pint, Pydantic, NumPy |
 | `field_development` | `src/digitalmodel/field_development/` | `tests/field_development/` | `docs/domains/README.md` | Concept selection, CAPEX/OPEX, timelines, architecture patterns | pandas, economic models |
 | `geotechnical` | `src/digitalmodel/geotechnical/` | `tests/geotechnical/` | `docs/domains/README.md` | Pile capacity, soil/scour/anchor calculations | geotechnical standards |
 | `gis` | `src/digitalmodel/gis/` | `tests/gis/` | `docs/domains/README.md` | CRS transforms, spatial queries, GeoJSON/QGIS/Blender export | pyproj, shapely/geospatial formats |
