@@ -22,7 +22,8 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
+
+from digitalmodel.workflow_registry import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 CSV = ROOT / "docs/audits/unused-inputs-2026-12-20.csv"
@@ -42,7 +43,7 @@ def _sweep():
 
 
 def _rows():
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8"))
+    registry = load_registry()
     return [
         row for row in registry["workflows"]
         if row.get("runtime", "offline") == "offline" and "invocation" not in row

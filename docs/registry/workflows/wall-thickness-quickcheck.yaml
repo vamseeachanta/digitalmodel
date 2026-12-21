@@ -1,0 +1,14 @@
+order: 73
+id: wall-thickness-quickcheck
+basename: wall_thickness
+title: DNV/API wall-thickness quickcheck cached report
+input: examples/workflows/wall-thickness-quickcheck/input.yml
+outputs:
+  - examples/workflows/wall-thickness-quickcheck/results/input.yml
+  - examples/workflows/wall-thickness-quickcheck/results/wall_thickness_quickcheck.html
+  - examples/workflows/wall-thickness-quickcheck/results/wall_thickness_quickcheck.json
+  - examples/workflows/wall-thickness-quickcheck/results/wall_thickness_quickcheck.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[wall-thickness-quickcheck]
+runtime: offline
+result:                             # workflow-API result descriptor (#3282 shape; #3295-reserved slot)
+  kind: files                       # extract_result globs the injected embed root; EXCLUDES the save_cfg dump

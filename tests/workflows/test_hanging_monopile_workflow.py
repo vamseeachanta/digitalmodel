@@ -8,15 +8,15 @@ import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.marine_ops.installation.hanging_monopile_report import main
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_workflow_cli_and_registry(tmp_path, capsys):
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8"))
+    registry = load_registry()
     row = next(row for row in registry["workflows"] if row["id"] == "hanging-monopile")
     assert row["test"] == "tests/workflows/test_hanging_monopile_workflow.py::test_workflow_cli_and_registry"
     assert "digitalmodel.marine_ops.installation.hanging_monopile_report" in row["invocation"]

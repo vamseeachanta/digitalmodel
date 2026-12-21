@@ -17,8 +17,6 @@ just because an unrelated commit landed — only when its own basis moves.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from copy import deepcopy
-from functools import lru_cache
 import hashlib
 import json
 import os
@@ -29,10 +27,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
-import yaml
+from digitalmodel.workflow_registry import load_registry, registry_path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
+REGISTRY = registry_path(REPO_ROOT)
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -230,15 +228,8 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 }
 
 
-@lru_cache(maxsize=1)
-def _parse_registry(text: str) -> list[dict[str, Any]]:
-    return yaml.safe_load(text)["workflows"]
-
-
 def _registry_rows() -> list[dict[str, Any]]:
-    # An atlas sweep reads the same registry for each fingerprint. Key by
-    # content so edits are visible immediately and keep caller mutations local.
-    return deepcopy(_parse_registry(REGISTRY.read_text(encoding="utf-8")))
+    return load_registry(REGISTRY)["workflows"]
 
 
 def _row(workflow_id: str) -> dict[str, Any]:

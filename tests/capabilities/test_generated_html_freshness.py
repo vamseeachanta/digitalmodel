@@ -598,7 +598,7 @@ def test_readiness_shadow_regeneration(tmp_path, monkeypatch):
     from scripts.ffs import build_ffs_readiness as builder
 
     entry = next(e for e in checker.GENERATORS if e.script == "scripts/ffs/build_ffs_readiness.py")
-    registry = builder.yaml.safe_load((checker.REPO / builder.REGISTRY).read_text())
+    registry = builder.load_registry()
     assert builder.evidence_targets(builder.oc.load(), registry) <= set(entry.inputs)
     monkeypatch.setattr(checker, "GENERATORS", (entry,))
     checker.prepare_shadow(checker.REPO, tmp_path)

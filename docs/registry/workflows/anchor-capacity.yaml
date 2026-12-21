@@ -1,0 +1,19 @@
+order: 86
+id: anchor-capacity
+basename: anchor_capacity
+title: Anchor drag + suction holding capacity screen (NAVFAC SP-2209-OCN / DNV-RP-E303)
+input: examples/workflows/anchor-capacity/input.yml
+outputs:
+  - examples/workflows/anchor-capacity/results/input.yml
+  - examples/workflows/anchor-capacity/results/anchor_capacity/anchor_capacity_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[anchor-capacity]
+runtime: offline
+parametric:
+  physics: linear
+  response: capacity_kN
+  tolerance: {metric: max_rel_error, threshold: 0.10}
+  axes:
+    - {name: diameter_m, scale: linear, grid: [2.0, 3.5, 5.0, 6.5, 8.0]}
+    - {name: length_m, scale: linear, grid: [10, 15, 20, 25, 30]}
+    - {name: su_kpa, scale: linear, grid: [20, 40, 60, 80, 100]}
+  atlas: atlases/anchor_capacity

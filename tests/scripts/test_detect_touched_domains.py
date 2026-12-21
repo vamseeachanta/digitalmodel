@@ -979,7 +979,7 @@ def registry_reader_shards(root: Path, detector, pytestconfig) -> dict[str, set[
         if "pytest" in shlex.split(gate.get("command", ""))
     ]
     references = re.compile(
-        r"""docs/registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
+        r"""docs/registry|digitalmodel\.workflow_registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
     )
     readers = {}
     for path in (root / "tests").rglob("*.py"):
@@ -1018,6 +1018,7 @@ def test_registry_route_covers_gate_readers(pytestconfig) -> None:
     'ROOT / "docs/registry/extra.yaml"',
     'ROOT / "docs" / "registry" / "extra.yaml"',
     'ROOT / "workflows.yaml"',
+    "from digitalmodel.workflow_registry import load_registry",
     'ROOT / "module-routing.yaml"',
 ])
 def test_registry_reader_guard_detects_missing_shard(

@@ -1,0 +1,11 @@
+order: 103
+id: concept-screening
+basename: concept_screening
+title: Four-axis concept screening with weighted sensitivity sweep
+input: examples/workflows/concept-screening/input.yml
+outputs:
+  - examples/workflows/concept-screening/results/input.yml
+  - examples/workflows/concept-screening/results/concept_screening/concept_screening_summary.json
+  - examples/workflows/concept-screening/results/concept_screening/concept_comparison_note.md
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[concept-screening]
+runtime: offline

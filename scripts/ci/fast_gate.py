@@ -87,8 +87,10 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
 DURATIONS = ROOT / "scripts/ci/test_durations.json"
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
+from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
@@ -107,7 +109,8 @@ NAMED_MAX = 5  # a file name more test files share is too common to select by
 # An atlas stores a fingerprint of its basis: the registry's parametric block, the
 # input template and the source files refresh.py lists. A basis change without a
 # rebuild makes the atlas stale, and these tests fail on it.
-ATLAS_REGISTRY = "docs/registry/workflows.yaml"
+ATLAS_ROWS = ATLAS_REGISTRY.removesuffix(".yaml") + "/"
+REGISTRY_LOADER = "src/digitalmodel/workflow_registry.py"
 ATLAS_REFRESH = "src/digitalmodel/parametric/refresh.py"
 # test_atlas_provenance_entries.py: a new atlas needs its provenance entry (#5385).
 # test_fast_gate_workflows.py: a registry change needs its workflow_sources.json entry (#5451).
@@ -116,6 +119,7 @@ ATLAS_TESTS = (
     "tests/parametric/test_atlas_provenance_entries.py",
     "tests/scripts/test_fast_gate_workflows.py",
     "tests/workflows/test_durable_workflows.py",
+    "tests/workflows/test_registry_versioning.py",
 )
 
 
@@ -153,6 +157,8 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
             *entry.inputs, *entry.outputs, *entry.prerequisites, *entry.arguments,
             WORKFLOW_SOURCES, "scripts/check_generated_html.py", "scripts/generated_html_ownership.py",
         ))
+    directories = {script: tuple(path for path in files if path.endswith("/"))
+                   for script, files in dependencies.items()}
     workflows: set[str] = set()
     atlases: set[str] = set()
     pages: set[str] = set()
@@ -162,7 +168,8 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         hit_w = sorted(wid for wid, files in record.get("workflows", {}).items() if changed_path in files)
         hit_a = sorted(wid for wid, files in record.get("atlases", {}).items() if changed_path in files)
         hit_p = {script for script, files in dependencies.items()
-                 if changed_path in files or changed_path == script}
+                 if changed_path in files or changed_path == script
+                 or changed_path.startswith(directories[script])}
         for entry in GENERATORS:
             if entry.output_glob and Path(changed_path).match(entry.output_glob):
                 hit_p.add(entry.script)
@@ -471,15 +478,12 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
 def atlas_basis(root: Path = ROOT) -> set[str]:
     """Files whose change can make a committed atlas stale.
 
-    ``SOURCE_FILES`` is read from refresh.py without importing the package, which is
-    not installed when the gate selects."""
-    import yaml
-
+    Read ``SOURCE_FILES`` from refresh.py without importing the atlas dependencies."""
     tree = ast.parse((root / ATLAS_REFRESH).read_text(encoding="utf-8"))
     (table,) = [node.value for node in tree.body
                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "SOURCE_FILES"]
-    rows = yaml.safe_load((root / ATLAS_REGISTRY).read_text(encoding="utf-8"))["workflows"]
-    return {ATLAS_REGISTRY, ATLAS_REFRESH,
+    rows = load_registry(root / ATLAS_REGISTRY)["workflows"]
+    return {ATLAS_REGISTRY, REGISTRY_LOADER, ATLAS_REFRESH,
             *(path for paths in ast.literal_eval(table).values() for path in paths),
             *(row["input"] for row in rows if row.get("parametric"))}
 
@@ -562,7 +566,7 @@ def command_select(args: argparse.Namespace) -> int:
                        if durations.get(path, 0.0) <= args.harness_slow_seconds]
         basis = atlas_basis()
         for path in map(detector.normalize_root, changed):
-            if path in basis or path.startswith("atlases/"):
+            if path in basis or path.startswith(("atlases/", ATLAS_ROWS)):
                 always += ATLAS_TESTS
                 result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)

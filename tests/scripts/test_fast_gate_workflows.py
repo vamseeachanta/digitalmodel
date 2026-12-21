@@ -135,6 +135,8 @@ def test_page_check_selects_registered_generators_only():
     ("examples/workflows/pipeline-ffs-assessment/input.yml", "build_pipeline_ffs_report.py"),
     ("scripts/capabilities/self_elevating_monitoring.html.template", "build_self_elevating_monitoring.py"),
     ("docs/registry/workflows.yaml", "build_ffs_readiness.py"),
+    ("docs/registry/workflows/added.yaml", "build_ffs_readiness.py"),
+    ("src/digitalmodel/workflow_registry.py", "build_ffs_readiness.py"),
     ("docs/api/cfd/cases/maccamy_fuchs/mf_results.json", "build_maccamy_fuchs.py"),
 ])
 def test_non_imported_page_dependencies(change, script):
