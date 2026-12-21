@@ -1,6 +1,14 @@
 {
   "schema": "historical-atlas-provenance-v1",
   "snapshot_semantics": "Retained publication basis; not proof of historical execution.",
+  "citation_corrections": {
+    "atlases/fowt_mooring/0af02c3aaf14/manifest.yaml": "atlases/fowt_mooring/0af02c3aaf14/citation-correction.json",
+    "atlases/fowt_mooring/15372d97a52f/manifest.yaml": "atlases/fowt_mooring/15372d97a52f/citation-correction.json",
+    "atlases/fowt_mooring/1f1871cd817d/manifest.yaml": "atlases/fowt_mooring/1f1871cd817d/citation-correction.json",
+    "atlases/fowt_mooring/5cbbbbbc0caa/manifest.yaml": "atlases/fowt_mooring/5cbbbbbc0caa/citation-correction.json",
+    "atlases/fowt_mooring/7ac02c8bc7f0/manifest.yaml": "atlases/fowt_mooring/7ac02c8bc7f0/citation-correction.json",
+    "atlases/fowt_mooring/b4046a89d219/manifest.yaml": "atlases/fowt_mooring/b4046a89d219/citation-correction.json"
+  },
   "atlases": [
     {
       "manifest": "atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml",
