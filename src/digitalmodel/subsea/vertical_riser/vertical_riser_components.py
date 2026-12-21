@@ -214,10 +214,13 @@ class VerticalRiser:
             )
 
         else:
-            logging.info(
-                "Properties can not evaluated for below jt values row as *Weight Method* not available"
+            # Neither branch ran, so no buoyancy diameter or wet weight exists
+            # for this row; refuse it rather than fail later on an unbound name.
+            raise ValueError(
+                "Weight Method must be 'measured' or 'calculated' for riser "
+                f"joint {self.riser_joints.iloc[row_index]['Component']!r}; got "
+                f"{self.riser_joints.iloc[row_index]['Weight Method']!r}"
             )
-            logging.info(self.riser_joints.iloc[row_index])
 
         if math.isnan(self.riser_joints.iloc[row_index]["Drag Diameter"]):
             drag_diameter = buoyancy_diameter
@@ -345,26 +348,26 @@ class VerticalRiser:
         self.stack_up_properties_df = stack_up_calculations.stack_up_properties_df
 
     def calculate_auxiliary_line_properties(self):
-        self.auxiliary_lines_properties = {"Ai": 0}
+        """Sum the bore areas of the auxiliary-line rows, in m**2.
+
+        Each ``Joint Type == "auxiliary_line"`` row contributes
+        pi/4 * (Pipe OD - 2 * Pipe WT)**2, with OD and WT in inches. The area is
+        taken from the rows themselves because ``prepare_riser_model`` calls
+        this method before ``calculate_joint_properties`` fills
+        ``pipe_properties``. It had looked the rows up in that still-empty list
+        (and added the first entry's area for every match), so the auxiliary
+        bore area was always zero and ``internal_fluid_ID`` excluded the
+        auxiliary-line contents (#3320).
+        """
         auxiliary_lines = self.riser_joints[
             self.riser_joints["Joint Type"] == "auxiliary_line"
         ]
-        auxiliary_lines.reset_index(inplace=True)
-        auxiliary_lines_internal_area = 0
-        for joint_item_index in range(0, len(auxiliary_lines)):
-            for properties_index in range(0, len(self.pipe_properties)):
-                if (
-                    auxiliary_lines.loc[joint_item_index, "Component"]
-                    == self.pipe_properties[properties_index]["section_properties"][
-                        "pipe"
-                    ]["Name"]
-                ):
-                    auxiliary_lines_internal_area = (
-                        auxiliary_lines_internal_area
-                        + self.pipe_properties[0]["section_properties"]["pipe"]["Ai"]
-                    )
+        auxiliary_lines_internal_area = 0.0
+        for od_in, wt_in in zip(auxiliary_lines["Pipe OD"], auxiliary_lines["Pipe WT"]):
+            bore_m = Q_(od_in - 2 * wt_in, "inch").to("m").magnitude
+            auxiliary_lines_internal_area += math.pi / 4 * bore_m**2
 
-        self.auxiliary_lines_properties["Ai"] = auxiliary_lines_internal_area
+        self.auxiliary_lines_properties = {"Ai": auxiliary_lines_internal_area}
 
     def prepare_fea_model(self):
         print("Building FEA model ... ")

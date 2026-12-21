@@ -1,0 +1,1 @@
+- Updated FastMCP’s locked Authlib dependency from 1.6.8 to 1.6.9 for [CVE-2026-27962](https://github.com/advisories/GHSA-wvwj-cvrp-7pv5) (#5531).
