@@ -1,4 +1,4 @@
-"""Free-span fatigue damage against DNV-RP-C203 hand calculations (workspace-hub #4612).
+"""Free-span fatigue damage against DNV-RP-C203 hand calculations (#5554, workspace-hub #4612).
 
 Comparator class: ``closed-form``. Each expected value is worked by hand from
 the published curve parameters, not captured from the code.
