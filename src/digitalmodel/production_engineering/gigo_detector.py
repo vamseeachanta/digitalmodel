@@ -19,6 +19,11 @@ Diagnostic logic:
 - Low drawdown + divergence → RESERVOIR_DEPLETION (reservoir pressure wrong)
 - GOR much higher/lower than model → GAS_BREAKOUT (PVT mismatch)
 - Default → UNKNOWN (investigate field conditions)
+
+Before a falling PI is read as formation damage, use
+``GigoDetector.pre_stimulation_triage`` (issue #3830). It runs the ordered
+checks from ``pi_diagnostics``: Pwf source, depletion, mobility,
+comparability, then skin, and stops at the first cause found.
 """
 
 from __future__ import annotations
@@ -27,6 +32,15 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional, Protocol
 
+from digitalmodel.production_engineering.pi_diagnostics import (
+    PwfSource,  # noqa: F401  (re-exported for triage callers)
+    ReservoirRockFluid,
+    TriageCause,  # noqa: F401  (re-exported for triage callers)
+    TriageResult,
+    TriageThresholds,
+    WellTestPoint,
+    pre_stimulation_triage,
+)
 from digitalmodel.production_engineering.test_quality_scorer import (
     ProductionTestRecord,
 )
@@ -194,3 +208,19 @@ class GigoDetector:
             f"Model: {model_rate:.0f} bopd, Test: {test_rate:.0f} bopd. "
             f"Likely causes: {', '.join(cause_names)}."
         )
+
+    def pre_stimulation_triage(
+        self,
+        current: WellTestPoint,
+        previous: WellTestPoint,
+        rock_fluid: Optional[ReservoirRockFluid],
+        thresholds: TriageThresholds,
+    ) -> TriageResult:
+        """Ordered checks before a PI fall is attributed to skin (#3830).
+
+        Delegates to ``pi_diagnostics.pre_stimulation_triage``: 1 Pwf source
+        and uncertainty, 2 depletion (rate against PI), 3 mobility (water cut
+        and GOR), 4 test comparability, 5 skin. Stops at the first cause
+        found. All seven thresholds are caller inputs with no defaults.
+        """
+        return pre_stimulation_triage(current, previous, rock_fluid, thresholds)
