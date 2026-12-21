@@ -422,6 +422,10 @@ def engine(
         from digitalmodel.naval_architecture.platform_screen import router as platform_screen
 
         cfg_base = platform_screen(cfg_base)
+    elif basename == "code_sensitivity":
+        from digitalmodel.code_sensitivity.workflow import router as code_sensitivity
+
+        cfg_base = code_sensitivity(cfg_base)
     elif basename == "esp_pump_hydraulics":
         from digitalmodel.production_engineering.esp_pump_hydraulics import (
             router as esp_pump_hydraulics,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fast gate in shadow: select the test files a change needs, run them, compare verdicts.
+"""Select and run the tests for a pull request or compare gate verdicts.
 
-Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job:
+The required PR check uses ``select --pr`` followed by ``run --enforce``.
 
 ``select``  lists the changed paths (fork point to head, as the detector does
             for a pull request) and maps each one to test files through
@@ -9,7 +9,8 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
 
             * a changed test file selects itself;
             * a change under a source unit selects the test files that import
-              the unit;
+              the unit. On a PR, keep the domains with a reader of the
+              changed module. With no exact match keep the whole unit;
             * any other path, and a source path with no unit in the file, falls
               back to every test file of the domains the detector gives it
               (``scripts/ci/detect_touched_domains.py``), which for source is the
@@ -57,9 +58,10 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
 
 ``run``     runs the selected files and records the outcome and the time it
             took. Files are grouped by the extras their nightly shard installs,
-            so a test sees the packages it sees at night, and each group is one
-            pytest invocation. With ``--workers``, pytest-xdist spreads repository
-            contracts and workflow nodes by test and other groups by file.
+            with one pytest invocation per group. On PRs, groups and files
+            start in descending order of recorded runtime. With ``--workers``,
+            pytest-xdist spreads repository contracts and workflow nodes by
+            test and other groups by file.
             Files in ``scripts/ci/serial_tests.txt`` watch folders that other tests
             write to and run alone.
 
@@ -83,6 +85,7 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+DURATIONS = ROOT / "scripts/ci/test_durations.json"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
@@ -328,8 +331,17 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
                 domain_fallback(path, "source path with no unit in OWNERS.toml")
             else:
                 found = expand(sources[unit]["tests"], universe)
+                readers = owners.get("module_readers", {}).get(path) if pr else None
+                reason = f"source unit {unit}"
+                if readers:
+                    # Keep the unit's tests in every affected domain, including
+                    # indirect importers. Other changes contribute their own
+                    # selections independently. Smoke and contracts come later.
+                    affected = [name for name, tests in shards.items() if readers & tests]
+                    found.intersection_update(set().union(*(shards[name] for name in affected)))
+                    reason += f" in {', '.join(affected)}"
                 selected.update(found)
-                reasons[path] = f"source unit {unit}: {len(found)} test files"
+                reasons[path] = f"{reason}: {len(found)} test files"
         else:
             domain_fallback(path, "path with no OWNERS.toml row")
 
@@ -358,8 +370,8 @@ def needs(selected: set[str], owners: dict) -> dict:
 
 
 def run_groups(selected: list[str], owners: dict, serial: list[str],
-               whole: list[str] = ()) -> list[dict]:
-    """Split the selection into pytest processes: one per set of extras, then the serial files.
+               whole: list[str] = (), durations: dict[str, float] | None = None) -> list[dict]:
+    """Group the selected files by extras and isolation, longest first.
 
     A file in two shards takes the larger set, where fewer of its tests skip.
     Each serial file gets a separate invocation. Files in ``whole`` run in
@@ -377,9 +389,24 @@ def run_groups(selected: list[str], owners: dict, serial: list[str],
         extras = extras_of.get(file, ("test",))
         isolated = path if path in serial else ""
         groups.setdefault((len(extras), extras, isolated, path in whole, node), []).append(path)
-    return [{"extras": list(extras), "serial": bool(alone), "tests": tests,
-             **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
-            for (_, extras, alone, entire, node), tests in sorted(groups.items())]
+    ordered = [
+        {"extras": list(extras), "serial": bool(alone), "tests": tests,
+         **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
+        for (_, extras, alone, entire, node), tests in sorted(groups.items())
+    ]
+    if durations:
+        def cost(test: str) -> float:
+            return durations.get(test.partition("::")[0], 0.0)
+
+        def total(group: dict) -> float:
+            # Count a file once even when several nodes are selected.
+            files = dict.fromkeys(test.partition("::")[0] for test in group["tests"])
+            return sum(durations.get(path, 0.0) for path in files)
+
+        for group in ordered:
+            group["tests"].sort(key=cost, reverse=True)
+        ordered.sort(key=total, reverse=True)
+    return ordered
 
 
 def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
@@ -480,17 +507,14 @@ def changed_files(base: str, head: str) -> list[str]:
     return [path for path in git("diff", "--name-only", "--no-renames", "-z", start, head).split("\0") if path]
 
 
-def owners_text(root: Path) -> tuple[str, bool]:
-    """The committed OWNERS.toml, or a fresh generation when it is stale.
+def read_owners(root: Path, changed: list[str]) -> tuple[dict, bool]:
+    """Read fresh ownership and module readers without persisting PR-specific data."""
+    from generate_owners import generate_with_readers
 
-    The shadow measures the gate as it would run if required, when the
-    generator's --check would keep the file current."""
-    from generate_owners import generate
-
-    fresh = generate(root)
+    fresh, readers = generate_with_readers(root, set(changed))
     committed = root / OWNERS_PATH
     current = committed.is_file() and committed.read_text(encoding="utf-8") == fresh
-    return fresh, current
+    return {**load_owners(fresh), "module_readers": readers}, current
 
 
 def write_outputs(values: dict) -> None:
@@ -525,10 +549,10 @@ def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
 
 
 def command_select(args: argparse.Namespace) -> int:
-    text, current = owners_text(ROOT)
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
-    owners = load_owners(text)
+    owners, current = read_owners(ROOT, changed if args.pr else [])
+    durations = {}
     result = select(changed, owners, domains, pr=args.pr)
     if args.pr:
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
@@ -560,10 +584,15 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
+        # Supplemental PR timings affect order only. Keep the nightly data
+        # as the sole input to the slow-file cutoffs above.
+        priority = DURATIONS.with_name("pr_durations.json")
+        if args.durations == DURATIONS and priority.is_file():
+            durations.update(json.loads(priority.read_text(encoding="utf-8")))
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
     result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
-                  groups=run_groups(result["selected"], owners, read_list(args.serial), whole))
+                  groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
@@ -650,7 +679,8 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
             command += ["-n", workers, "--dist", "load", "--maxschedchunk=1"]
         else:
             # Keep each module's fixtures and test order together as in a nightly shard.
-            command += ["-n", workers, "--dist", "loadfile"]
+            # xdist otherwise reorders files by test count, undoing the timing order.
+            command += ["--no-loadscope-reorder", "-n", workers, "--dist", "loadfile"]
     return command
 
 
@@ -818,7 +848,7 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--head", required=True)
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
-    chooser.add_argument("--durations", type=Path, default=ROOT / "scripts/ci/test_durations.json")
+    chooser.add_argument("--durations", type=Path, default=DURATIONS)
     chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
     chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")
     chooser.add_argument("--contracts", type=Path, default=ROOT / "scripts/ci/repo_contract_tests.txt")

@@ -210,7 +210,7 @@ def test_trimmed_intact_gm_uses_the_solved_waterplane():
     semi = _example(tanks=[], compartments=[], weight_t=RHO * 29_952.0, kg_m=kg, lcg_m=lcg)
     r = semisub_stability(semi)
     hand = _trimmed_by_hand(lcg, kg)
-    assert abs(math.degrees(math.atan(hand["t"]))) > 5.0  # a real trim, about 11.7 deg
+    assert math.degrees(math.atan(hand["t"])) == pytest.approx(13.316, abs=1e-3)  # by the head
     assert r.volume_m3 == pytest.approx(hand["v"], rel=1e-9)
     assert r.free_surface_correction_m == 0.0
     assert r.gm_trans_m == pytest.approx(hand["gm_t"], rel=1e-7)
@@ -222,7 +222,7 @@ def test_trimmed_intact_gm_uses_the_solved_waterplane():
     assert old_gm_t - r.gm_trans_m == pytest.approx(
         -hand["s"] * (1 - 1 / math.sqrt(1 + hand["t"] ** 2)), rel=1e-6)
     assert old_gm_t > r.gm_trans_m
-    assert any("trimmed" in n for n in r.notes)
+    assert any("trimmed 17.042 m by the head (13.32 deg)" in n for n in r.notes)
 
 
 def test_level_trim_gm_is_unchanged():

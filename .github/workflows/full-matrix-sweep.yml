@@ -2,28 +2,13 @@
 #
 # Owner decision, 17 Dec 2026: pull requests run only the tests their change
 # needs plus a smoke set (.github/workflows/pr-fast.yml), so this nightly run
-# on GitHub-hosted runners is the full check of main. Its last job keeps one
+# is the full check of main. Its last job keeps one
 # issue, "main health: nightly full run failed", up to date
 # (scripts/ci/nightly_health_issue.sh). The JUnit results it uploads also feed
 # scripts/ci/measure_durations.py, which the PR gate uses to leave slow files here.
 #
-# `Quality Gates by Domain` dispatches only the shards a change touches, so an
-# untouched-but-broken shard reports nothing rather than red and `main` can show
-# green indefinitely. This workflow is the counterweight: it runs EVERY domain
-# shard, ignoring touched-domain detection entirely, on
-#
-#   * a nightly cron        -> an untouched-but-broken shard is caught within a day
-#   * manual dispatch       -> on-demand "what is the true state of the matrix?"
-#
-# It no longer runs on every push to `main`: each merge then cost one full
-# matrix (133.8 runner-minutes in run 43824707679, 16 Nov 2026) on top of the touched-domain
-# run that `Quality Gates by Domain` already makes for the same push. A push
-# that changes shared source or dependencies still selects every shard there.
-#
-# Job names here are deliberately distinct from the PR-gating workflow's
-# (`sweep-tests-*` / `Full matrix sweep result` vs `tests-*` / `Domain test
-# aggregate`) so a diagnostic sweep failure is never confused with, and can
-# never be mistaken for, a required pull-request context.
+# Quality Gates by Domain also runs every shard on main. Keep the nightly
+# and on-demand runs independent, with distinct names for baseline reporting.
 name: Full Matrix Sweep
 
 "on":
@@ -42,11 +27,15 @@ concurrency:
 
 env:
   UV_PYTHON: "3.12"
+  # Match the push matrix. Ignore any runner-local knowledge store.
+  LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
   full-matrix:
     name: Build full shard matrix
-    runs-on: ubuntu-latest
+    runs-on: >-
+      ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -65,7 +54,8 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
-          enable-cache: true
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
           cache-dependency-glob: "uv.lock"
 
       - name: Build matrix
@@ -74,7 +64,7 @@ jobs:
           matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
             --mode full \
             --domains-file tests/DOMAINS.md \
-            --output-format json-matrix)
+            --longest-first --output-format json-matrix)
           total=$(uv run --no-sources python -c 'import json,sys; print(len(json.loads(sys.argv[1])["include"]))' "$matrix")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "total=$total" >> "$GITHUB_OUTPUT"
@@ -97,9 +87,13 @@ jobs:
   sweep-tests:
     name: sweep-tests-${{ matrix.domain }}
     needs: full-matrix
-    # GitHub-hosted runners (owner decision, 17 Dec 2026); each shard names its
-    # runner image in the matrix (scripts/ci/detect_touched_domains.py).
-    runs-on: ${{ matrix.runner }}
+    # Capabilities installs browser packages as root. Workflows tests require
+    # a hosted workspace. Marine needs an x64 wheel and the solver jobs need GLU.
+    runs-on: >-
+      ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)
+          && fromJSON(contains(fromJSON('["marine-engineering","solver-smoke","specialized"]'), matrix.domain)
+             && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
