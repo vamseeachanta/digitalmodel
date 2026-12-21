@@ -4,8 +4,8 @@ name: PR fast gate
 #
 # One job on a GitHub-hosted runner, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
-#      through tests/OWNERS.toml. It keeps domains that read changed modules,
-#      falling back to the whole unit for unknown readers. Changed tests
+#      through tests/OWNERS.toml. It keeps tests that read changed modules
+#      and folder audits. Unknown readers keep the whole unit. Changed tests
 #      always run, and CI changes add the harness tests. Every PR includes
 #      smoke tests (scripts/ci/smoke_tests.txt) and repository contracts
 #      (scripts/ci/repo_contract_tests.txt).

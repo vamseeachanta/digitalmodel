@@ -12,6 +12,7 @@ from digitalmodel.marine_ops.installation.models import (
     CraneTipConfig,
     InstallationCase,
     InstallationCriteria,
+    OperabilityResult,
     Structure,
     Vessel,
 )
@@ -111,6 +112,27 @@ def installation_case(structure, vessel, criteria):
 def tp_range():
     """Peak period range for operability [s]."""
     return np.arange(5.0, 14.0, 1.0)
+
+
+@pytest.fixture
+def wave_limit_case():
+    """Synthetic scatter and limits. Site and vessel limits are not established."""
+    tp_s = np.array([6.0, 8.0])
+    hs_m = np.array([1.0, 1.5, 2.0])
+    counts = np.array([
+        # Tp = 6 s, 8 s
+        [2, 0],  # Hs = 1.0 m
+        [1, 0],  # Hs = 1.5 m
+        [0, 1],  # Hs = 2.0 m
+    ])
+    envelope = OperabilityResult(
+        hs_limit_m=1.0,
+        tp_limits_s=np.array([1.0, 2.0]),  # Hs limits in metres at each Tp
+        governing_criterion="crane_tip_heave",
+        operability_pct=0.0,
+        details={"tp_range_s": tp_s},
+    )
+    return envelope, hs_m, tp_s, counts
 
 
 @pytest.fixture

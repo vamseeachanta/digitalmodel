@@ -32,6 +32,11 @@ env:
 jobs:
   detect-domains:
     name: Detect touched test domains
+    # Stagger full matrices during merge bursts. Queue the short setup job
+    # only, so the next push need not wait for every shard to finish.
+    concurrency:
+      group: domain-setup-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+      queue: max
     # Draft pull requests wait: detection is skipped, so every job that needs it is
     # skipped too, and the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
