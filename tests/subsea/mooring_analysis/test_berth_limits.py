@@ -26,7 +26,7 @@ def test_line_exactly_at_the_line_limit():
     (c,) = check_lines([line()], {"L": 350.0}, FULL)
     assert c.line_utilisation == pytest.approx(1.0)
     assert c.brake_utilisation == pytest.approx(350 / 390)
-    assert c.brake_to_line_mbl == pytest.approx(390 / 700)
+    assert c.brake_to_line_ratio == pytest.approx(390 / 700)
     assert c.governing == "line" and c.passes
     (c,) = check_lines([line()], {"L": 350.5}, FULL)
     assert c.line_utilisation > 1 and not c.passes and c.status == "FAIL"
@@ -47,7 +47,7 @@ def test_line_exactly_at_the_brake_limit():
 def test_brake_must_render_before_the_line_parts():
     # A 350 kN MBL line with a 390 kN brake: the brake holds more than the line breaks, ratio 1.114.
     (c,) = check_lines([line(mbl=350.0)], {"L": 100.0}, FULL)
-    assert c.brake_to_line_mbl == pytest.approx(390 / 350)
+    assert c.brake_to_line_ratio == pytest.approx(390 / 350)
     assert c.governing == "brake renders before line parts" and not c.passes
 
 

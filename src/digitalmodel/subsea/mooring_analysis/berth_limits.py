@@ -7,7 +7,7 @@ passes when it is at or below 1.0.
 * Line: tension / (fraction x line MBL). The fraction depends on the line material.
 * Brake: tension / brake holding load, where the holding load is a fraction of the ship design MBL. The
   brake should render before the line parts, so its holding load must also be below the line MBL:
-  ``brake_to_line_mbl`` is reported and must be below 1.0.
+  ``brake_to_line_ratio`` is reported and must be below 1.0.
 * Vertical angle: |angle| / guideline angle. ``horizontal_share`` = cos(angle) is the part of the line's
   capacity that works along the plan.
 
@@ -71,7 +71,7 @@ class LineCheck:
     horizontal_share: float
     line_utilisation: float | None
     brake_utilisation: float | None
-    brake_to_line_mbl: float | None
+    brake_to_line_ratio: float | None
     angle_utilisation: float | None
     governing: str
     passes: bool | None
@@ -135,7 +135,7 @@ def table(checks: Sequence[LineCheck]) -> str:
     for c in checks:
         rows.append(
             f"| {c.name} | {c.tension_kn:.1f} | {_fmt(c.line_utilisation, '.3f')} | {_fmt(c.brake_utilisation, '.3f')} "
-            f"| {_fmt(c.brake_to_line_mbl, '.3f')} | {c.vertical_angle_deg:.2f} | {_fmt(c.angle_utilisation, '.3f')} "
+            f"| {_fmt(c.brake_to_line_ratio, '.3f')} | {c.vertical_angle_deg:.2f} | {_fmt(c.angle_utilisation, '.3f')} "
             f"| {c.horizontal_share:.3f} | {c.governing} | {c.status} |"
         )
     return "\n".join(rows)
