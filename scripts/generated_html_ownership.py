@@ -91,6 +91,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
         "byte reproduction, digest bindings and independent hand integrals"
     ),
+    "scripts/reports/build_vertical_riser_module_report.py": (
+        "renders the vertical riser joint-property analysis under "
+        "docs/reports/modules/vertical_riser, not docs/api; "
+        "tests/reporting/test_vertical_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
