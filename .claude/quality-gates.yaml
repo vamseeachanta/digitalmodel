@@ -114,8 +114,8 @@ gates:
     description: "Domain tests for field-development"
     domain: "field-development"
     test_roots:
-      ["tests/field_development/", "tests/test_field_development_schematic.py", "tests/floating_wind/test_volturnus_coupled.py"]
-    command: "uv run --locked --extra test python -m pytest tests/field_development/ tests/test_field_development_schematic.py tests/floating_wind/test_volturnus_coupled.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+      ["tests/field_development/", "tests/test_field_development_schematic.py", "tests/floating_wind/"]
+    command: "uv run --locked --extra test python -m pytest tests/field_development/ tests/test_field_development_schematic.py tests/floating_wind/ -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
