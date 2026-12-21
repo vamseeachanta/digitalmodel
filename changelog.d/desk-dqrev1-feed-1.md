@@ -1,0 +1,1 @@
+- The floating platform screens now retain every named mooring clearance, check ballast and righting-arm coverage, use finite-depth vertical acceleration for heave and reject invalid riser margins. The [independent audit](docs/audits/platform-engines-independent-check-2026-12.md) gives the changes and test cases.

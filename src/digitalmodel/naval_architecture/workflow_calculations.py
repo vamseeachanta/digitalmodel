@@ -77,6 +77,9 @@ def run_platform_stability(input_payload: dict[str, Any]) -> dict[str, Any]:
     stability = asdict(check_intact_stability(platform_type, gm_m, gz_curve, wind))
     return {
         **stability,
+        "kz_m": vessel["kg_m"],
+        "kb_m": vessel["kb_m"],
+        "bm_m": gm_m + vessel["kg_m"] - vessel["kb_m"],
         "platform_type": platform_type,
         "wind_heel_angle_deg": wind.heel_angle_deg,
         "wind_pressure_kpa": wind.wind_pressure_kpa,
