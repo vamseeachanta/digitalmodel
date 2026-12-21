@@ -2166,6 +2166,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert stab["ballast_required_t"] == pytest.approx(stab["displacement_t"] - stab["loads"]["total_t"])
         assert result["governing_check"] == "ballast needed within the tanks, largest tank unavailable"
         assert result["sensitivity"]["moves_governing_margin_most"] == "draft_m"
+    elif workflow["id"] == "code-sensitivity":
+        result = cfg["code_sensitivity"]["result"]
+        summary = json.loads((output_root / workflow["outputs"][0]).read_text(encoding="utf-8"))
+        assert summary["result"] == json.loads(json.dumps(result))
+        assert result["chosen_code"] == "API RP 1111"
+        rows = {row["code"]: row for row in result["codes"]}
+        # API RP 1111 line pipe at 10 MPa: 29.05 MPa allowed (code-variation study, pressure containment).
+        assert 10.0 / rows["API RP 1111"]["value"] == pytest.approx(29.05, abs=0.005)
+        assert result["highest"]["code"] == "ISO 13623" and not result["verdict_changes"]
+        assert {c["code"] for c in result["not_comparable"]} >= {"DNV-ST-F201", "API RP 2RD", "API STD 2RD"}
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         result = cfg["pipeline_defect_screen"]
         assert len(result["methods"]) == 6

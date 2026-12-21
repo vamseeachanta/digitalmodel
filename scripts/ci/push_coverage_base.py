@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-"""Base commit for a main-push domain run: the last main run that finished (PRO-154).
+"""Choose the base for a scoped develop push (PRO-154).
 
-A newer push to main cancels the running "Quality Gates by Domain" run, and each push
-run tests only the domains its own commits touched. A cancelled run's domains were then
-never tested: on 20 Dec 2026 failures gathered on main unseen for that reason. The push
-run therefore compares from the head commit of the newest main-push run of this
-workflow that completed with a result (success or failure, not cancelled or skipped).
-A finished run covered its commits, so the union of the domains touched since then is
-tested. When no such run is found, or its commit is not an ancestor of HEAD, the push's
-own ``before`` commit is used, as before.
+Compare with the last finished push on this branch so an interrupted run
+cannot leave a gap. Use the push's own base if that commit is unavailable
+or no longer an ancestor. Main always runs the full matrix.
 
 Prints the chosen base SHA. Reads ``GH_TOKEN`` and ``GITHUB_API_URL``; any API failure
 falls back to ``--before``, never to a smaller range.
@@ -55,7 +50,7 @@ MAX_PAGES = 10  # 1,000 completed runs; beyond that the push's own range is used
 
 def main_push_runs(repo: str, workflow: str, branch: str,
                    fetch: Callable[[str], dict] | None = None) -> Iterator[dict]:
-    """Completed main-push runs, newest first, page by page as they are consumed.
+    """Completed branch pushes, newest first, page by page as they are consumed.
 
     A long series of cancelled runs can fill a page; the next page is read until a
     finished run is found or ``MAX_PAGES`` pages are read (review of #5487)."""

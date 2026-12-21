@@ -1,0 +1,30 @@
+{
+  "written_utc": "2026-12-16T15:32:54+00:00",
+  "hardware": {
+    "cpu_model": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "logical_cpus_on_host": 8,
+    "mpi_ranks_used": 6,
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+  },
+  "openfoam": {
+    "version": "v2606",
+    "install_dir": "/usr/lib/openfoam/openfoam2606",
+    "distribution": "OpenCFD (openfoam.com)",
+    "policy": "newest installed OpenCFD release, resolved at run time"
+  },
+  "mesh_cells": {
+    "log.checkMesh.water": 96000,
+    "log.checkMesh.die": 14508,
+    "log.checkMesh.tim": 9672,
+    "log.checkMesh.copper": 120000
+  },
+  "solver_runs": [
+    {
+      "log": "log.chtMultiRegionSimpleFoam",
+      "wall_time_s": 196.0,
+      "iterations": 4000
+    }
+  ],
+  "repo_commit_at_run": "71131dc1e",
+  "note": "GPU cold plate, 700 W, 1.5 L/min (half model)"
+}

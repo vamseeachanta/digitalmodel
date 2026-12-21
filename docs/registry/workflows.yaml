@@ -1291,6 +1291,14 @@ workflows:
       - examples/workflows/platform-screen/results/platform_screen/platform_screen_summary.json
     test: tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-screen]
     runtime: offline
+  - id: code-sensitivity
+    basename: code_sensitivity
+    title: Code choice as an input — one case through every code a module holds, with the ratio to the chosen code and the step that differs
+    input: examples/workflows/code-sensitivity/input.yml
+    outputs:
+      - examples/workflows/code-sensitivity/results/code_sensitivity/code_sensitivity_summary.json
+    test: tests/workflows/test_durable_workflows.py::test_workflow_registry[code-sensitivity]
+    runtime: offline
   - id: weather-window
     basename: weather_window
     title: Weather-window (workability) screening — persistence of Hs vs an operational limit (DNV-OS-H101)

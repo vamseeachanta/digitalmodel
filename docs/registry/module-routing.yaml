@@ -759,6 +759,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/code_checks/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#code_checks
+  - module: code_sensitivity
+    entry_point: src/digitalmodel/code_sensitivity/
+    maturity: beta
+    owner_wiki: examples/workflows/code-sensitivity/README.md
+    key_tests: [tests/code_sensitivity/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#code_sensitivity
   - module: compare_tool
     entry_point: src/digitalmodel/compare_tool/
     maturity: development

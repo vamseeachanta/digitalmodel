@@ -1,0 +1,1 @@
+- Map Deckhand calculation inputs, code coverage, offshore regulator references and sensitivity sweep decisions in `docs/domains/sensitivity-map.md` and its YAML companion.

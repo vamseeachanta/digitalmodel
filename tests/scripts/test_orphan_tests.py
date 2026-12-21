@@ -46,6 +46,22 @@ def inventory_cli(root, out):
     return result.returncode, json.loads((out / "list.json").read_text())
 
 
+def test_selector_matches_directory_boundaries_and_explicit_ignored_files(tmp_path):
+    files = {"tests/a/test_x.py", "tests/a/test_y.py", "tests/ab/test_x.py", "tests/ab/test_y.py"}
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    assert audit.selected_paths("pytest tests/a", files, set(), tmp_path) == {
+        "tests/a/test_x.py", "tests/a/test_y.py"}
+    assert audit.selected_paths("pytest . --ignore=tests/a", files, set(), tmp_path) == {
+        "tests/ab/test_x.py", "tests/ab/test_y.py"}
+    assert audit.selected_paths("pytest tests/a/test_x.py tests/ab --ignore=tests/ab/test_y.py",
+                                files, {"tests/a"}, tmp_path) == {"tests/a/test_x.py", "tests/ab/test_x.py"}
+    assert audit.selected_paths("pytest", files, set(), tmp_path) == files
+    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == set()
+
+
 def test_file_selection_across_triggers(selection_tree):
     code, data = inventory_cli(*selection_tree)
     assert code == 1 and data["unknown"] == ["test root has no Git revision"]
