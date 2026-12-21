@@ -47,4 +47,3 @@ def cell(record: dict, key: str) -> str:
     """Statement and locator as one table cell."""
     entry = record[key]
     return entry["text"] + (f" ({entry['clause']})" if entry["clause"] else "")
-
