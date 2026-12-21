@@ -66,7 +66,7 @@ def test_mixed_mesh_repeated_export_preserves_inputs_and_memberships(tmp_path, o
         data["connectivity"].flags.writeable = False
     nodes.flags.writeable = False
     kwargs = {} if order is None else {"beam_node_order": order}
-    writer = INPWriter(nodes, elements, **kwargs)
+    writer = INPWriter(nodes, elements, ignored_element_types=("unsupported",), **kwargs)
     writer.add_material("MAT", 200e9, 0.3)
     writer.add_shell_section("ESHELL_S4", "MAT", 0.01)
     writer.add_element_set("QUADRATIC", [3, 4])

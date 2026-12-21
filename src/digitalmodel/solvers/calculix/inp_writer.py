@@ -62,15 +62,33 @@ class INPWriter:
     only during serialization; caller arrays and other element types are unchanged.
     ``quadratic_beam_type`` names the CalculiX element written for "Line 3":
     "B32" (default) or the reduced-integration "B32R" that PIPE sections need.
+
+    Element groups without a CalculiX mapping make ``write`` fail (#2080).
+    A caller that deliberately drops a group, such as boundary triangles of a
+    volume mesh, names it in ``ignored_element_types``; ignored groups are not
+    written and do not count toward exported element IDs. A supported type
+    cannot be ignored.
+
+    Solid elements take their material from ``add_solid_section``. Without
+    one, the writer assigns ``EALL`` to the single defined material, and fails
+    when zero or several materials make that assignment ambiguous.
     """
 
     def __init__(self, nodes: np.ndarray, elements: dict, *,
                  beam_node_order: str = "calculix",
-                 quadratic_beam_type: str = "B32"):
+                 quadratic_beam_type: str = "B32",
+                 ignored_element_types=()):
         validate_beam_node_order(beam_node_order)
         if quadratic_beam_type not in ("B32", "B32R"):
             raise ValueError("quadratic_beam_type must be 'B32' or 'B32R'")
         self._element_types = {**ELEMENT_TYPE_MAP, "Line 3": quadratic_beam_type}
+        if isinstance(ignored_element_types, str):
+            raise ValueError("ignored_element_types must be a collection of names")
+        ignored = frozenset(ignored_element_types)
+        supported = sorted(ignored & self._element_types.keys())
+        if supported:
+            raise ValueError(f"Supported element types cannot be ignored: {supported}")
+        self.ignored_element_types = ignored
         self.beam_node_order = beam_node_order
         self.nodes = nodes
         self.elements = elements
@@ -79,6 +97,7 @@ class INPWriter:
         self._element_sets: list[dict] = []
         self._beam_sections: list[dict] = []
         self._shell_sections: list[dict] = []
+        self._solid_sections: list[dict] = []
         self._boundary_conditions: list[dict] = []
         self._loads: list[dict] = []
         self._steps: list[dict] = []
@@ -120,6 +139,13 @@ class INPWriter:
             raise ValueError("Shell thickness must be positive")
         self._shell_sections.append({"elset": _name(elset),
                                      "material": _name(material), "thickness": thickness})
+
+    def add_solid_section(self, elset: str, material: str):
+        """Assign a material to a solid-only element set (CalculiX *SOLID SECTION).
+
+        Solid sections must together cover every solid element exactly once.
+        """
+        self._solid_sections.append({"elset": _name(elset), "material": _name(material)})
 
     def add_node_set(self, name: str, node_ids: list[int]):
         """Define a named node set. node_ids are 0-based."""
@@ -283,12 +309,13 @@ class INPWriter:
     def write(self, filepath: Path) -> Path:
         """Write the .inp file and return its path."""
         filepath = Path(filepath)
+        self._validate_element_types()
         validate_beam_sections(
             self.elements, self._element_sets, self._beam_sections,
             element_type_map=self._element_types, beam_types=BEAM_ELEMENT_TYPES,
             shell_types=SHELL_ELEMENT_TYPES,
         )
-        self._validate_shell_sections()
+        solid_sections = self._validate_shell_sections()
         lines: list[str] = []
 
         self._write_heading(lines)
@@ -297,7 +324,7 @@ class INPWriter:
         self._write_node_sets(lines)
         self._write_element_sets(lines)
         self._write_materials(lines)
-        self._write_solid_sections(lines)
+        self._write_solid_sections(lines, solid_sections)
         self._write_beam_sections(lines)
         self._write_shell_sections(lines)
         self._write_steps(lines)
@@ -362,15 +389,47 @@ class INPWriter:
                 lines.append("*PLASTIC")
                 lines.extend(f"{stress}, {strain}" for stress, strain in mat["plastic"])
 
-    def _write_solid_sections(self, lines: list[str]):
-        has_solid = any(
-            self._element_types.get(name) not in BEAM_ELEMENT_TYPES | SHELL_ELEMENT_TYPES
-            for name in self.elements
-            if self._element_types.get(name) is not None
+    def _write_solid_sections(self, lines: list[str], sections):
+        for section in sections:
+            lines.append(
+                f"*SOLID SECTION, ELSET={section['elset']}, MATERIAL={section['material']}"
+            )
+
+    def _validate_element_types(self):
+        """Reject element groups that would be dropped without being named."""
+        unknown = sorted(
+            str(name) for name in self.elements
+            if name not in self._element_types and name not in self.ignored_element_types
         )
-        if self._materials and has_solid:
-            mat_name = self._materials[0]["name"]
-            lines.append(f"*SOLID SECTION, ELSET=EALL, MATERIAL={mat_name}")
+        if unknown:
+            raise ValueError(
+                f"Unsupported element types {unknown}; map them or name them in "
+                "ignored_element_types"
+            )
+
+    def _validate_solid_sections(self, groups, solid_ids):
+        """Resolve one material per solid element; reject ambiguous assignment."""
+        materials = {m["name"] for m in self._materials}
+        if not self._solid_sections:
+            if solid_ids and len(materials) != 1:
+                raise ValueError(
+                    "Solid elements need add_solid_section unless exactly one "
+                    f"material is defined; found {len(materials)}"
+                )
+            if not solid_ids:
+                return []
+            return [{"elset": "EALL", "material": self._materials[0]["name"]}]
+        assigned = set()
+        for section in self._solid_sections:
+            ids = groups.get(section["elset"], set())
+            if not ids or not ids <= solid_ids or assigned & ids:
+                raise ValueError("Solid section requires a nonempty, disjoint solid-only set")
+            if section["material"] not in materials:
+                raise ValueError("Solid section material is undefined")
+            assigned.update(ids)
+        if assigned != solid_ids:
+            raise ValueError("Every solid element requires exactly one solid section")
+        return list(self._solid_sections)
 
     def _write_beam_sections(self, lines: list[str]):
         for bs in self._beam_sections:
@@ -387,8 +446,11 @@ class INPWriter:
             lines.append(str(section["thickness"]))
 
     def _validate_shell_sections(self):
-        """Require exactly one shell section per shell element; reject mixed sets."""
-        groups, shell_ids, kinds, eid = {}, set(), {}, 0
+        """Require exactly one section per shell and solid element; reject mixed sets.
+
+        Returns the solid sections to write.
+        """
+        groups, shell_ids, solid_ids, kinds, eid = {}, set(), set(), {}, 0
         for name, data in self.elements.items():
             kind = self._element_types.get(name)
             if kind is None:
@@ -401,6 +463,8 @@ class INPWriter:
             else:
                 group = f"EBEAM_{kind}" if kind in BEAM_ELEMENT_TYPES else "EALL"
                 groups.setdefault(group, set()).update(ids)
+                if kind not in BEAM_ELEMENT_TYPES:
+                    solid_ids.update(ids)
             eid += len(ids)
         for group in self._element_sets:
             groups.setdefault(group["name"], set()).update(group["ids"])
@@ -414,7 +478,9 @@ class INPWriter:
             assigned.update(ids)
         if assigned != shell_ids:
             raise ValueError("Every shell element requires a shell section")
+        solid_sections = self._validate_solid_sections(groups, solid_ids)
         self._validate_pressures(groups, shell_ids, kinds)
+        return solid_sections
 
     def _validate_pressures(self, groups, shell_ids, kinds):
         loads = self._loads + [load for step in self._steps for load in step["loads"]]

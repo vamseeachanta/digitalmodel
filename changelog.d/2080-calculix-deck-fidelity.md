@@ -1,1 +1,1 @@
-- CalculiX deck writer (#2080): work in progress.
+- CalculiX deck writer (#2080): an element group without a CalculiX mapping now stops `INPWriter.write` instead of being dropped; a caller that drops one on purpose names it in `ignored_element_types`. Solid regions take materials from the new `add_solid_section`, and the old first-material default applies only when exactly one material is defined.
