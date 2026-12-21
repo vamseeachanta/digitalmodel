@@ -2,7 +2,7 @@
 
 This document describes only the `vessel_specs_*` files.
 Refs [issue 1773](https://github.com/vamseeachanta/digitalmodel/issues/1773).
-The arrays in `assets/data/` cover 32 heavy-lift vessels and 18 pipelay vessels
+The arrays in `assets/data/` cover 33 heavy-lift vessels and 18 pipelay vessels
 and barges. Operators, surveys and public reports describe different years and
 configurations. These historical references support GTM demonstrations only.
 Check the source edition before comparing vessels. The arrays do not establish
@@ -39,9 +39,9 @@ Table 1. Schema field meanings; technical fields apply only to their respective 
 
 ## Source readback and provenance
 
-`vessel_specs_provenance.json` records 52 documents across three collections
-on 2026-10-11, 2026-11-14 and 2026-12-18 UTC. They include 9 fleet pages,
-30 PDFs and 13 robots policies. Each record includes the URL, UTC retrieval
+`vessel_specs_provenance.json` records 53 documents across four collections
+on 2026-10-11, 2026-11-14, 2026-12-18 and 2026-12-21 UTC. They include 9 fleet
+pages, 31 PDFs and 13 robots policies. Each record includes the URL, UTC retrieval
 time, SHA-256 digest, size, source vintage and terms. Only extracted facts
 and source links are included. No reuse licence is assumed.
 
@@ -71,7 +71,7 @@ including retries. Until robots.txt is available, the minimum applies.
 A malformed or non-integer delay anywhere in the policy stops that site.
 The historical retrieval observations are unchanged.
 
-The December readback used the helper's policy and transport functions
+The 18 December readback used the helper's policy and transport functions
 sequentially with the documents held in memory. Rechecked Allseas and
 Saipem policies and the Pioneering Spirit sheet matched their existing
 digests. The manifest keeps the original retrieval for each identical URL.
@@ -166,6 +166,10 @@ Never substitute zero, an achieved depth, draught or a crane's subsea reach.
   2018 leaflet's deck and positioning data. Boreas uses the February 2022
   leaflet. Both leaflets give technical particulars on page 2. The Van Oord
   ton labels are interpreted as metric, as for Orion.
+- [Cadeler's June 2026 Wind Orca sheet](https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf#page=2)
+  gives an individual main-hook rating of 1,600 t at 40 m radius, a main
+  deck area of 4,300 m² and DP-2 on PDF page 2. The catalogue records this
+  lift point separately from assumed crane curves. Bollard pull is not established.
 - Wind Pace, Wind Peak, Wind Scylla and Wind Zaratan use the June 2026
   Cadeler sheets, page 2, for main hook, main deck area and DP class.
 - The 2023 TU Delft thesis, Appendix A, printed page 115, lists Aegir,

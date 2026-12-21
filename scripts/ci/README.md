@@ -6,11 +6,12 @@ A local five-path selection benchmark found the same nine matches in 0.26 second
 
 Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command prints one JSON record. Exit 0 requires successful push workflows at the current main commit and a successful scheduled run started within 36 hours. This allows 12 hours for scheduling delays. Exit 1 includes incomplete checks and lookup errors. Both normal and `--dry-run` modes are read-only. The log lists test identifiers found in failed job logs, which can be incomplete after a timeout or log expiry. The nightly commit may differ from the current commit.
 
-## Domain selection on pull requests
+## Test selection on pull requests
 
 `pr-fast.yml` runs the required PR check. For a changed Python module the
-selector keeps the source unit's tests in every domain that imports the
-module, including readers through helpers, package imports and fixtures.
+selector keeps the tests that read the module directly or through helpers,
+package imports and fixtures. Tests of sibling modules in the same domain
+stay in the full runs unless another changed path selects them.
 Tests that mention source paths can audit whole folders and stay eligible.
 Deleted files, package initializers and modules without a known reader retain
 the broader unit selection. The static graph cannot see every dynamic import.
