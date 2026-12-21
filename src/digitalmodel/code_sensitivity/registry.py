@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from . import runners as r
+from .viv import VIV_SCREENING
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -273,15 +274,6 @@ ON_BOTTOM_STABILITY = ModuleEntry(
                  OtherCode("BS 8010-3 (1993)", "no function: the study applied the static rule by hand")),
 )
 
-VIV_SCREENING = ModuleEntry(
-    module="viv_screening", title="Free-span VIV onset screening",
-    quantity="largest current that passes the onset screen", unit="m/s", higher_is_more_onerous=False,
-    source_modules=("digitalmodel.subsea.pipeline.free_span", "digitalmodel.wind.vortex"),
-    shared_inputs={}, input_units={},
-    other_codes=(OtherCode("DNV-RP-F105", "the only pipeline VIV code the module holds"),
-                 OtherCode("EN 1991-1-4 (wind.vortex)", "not comparable: a wind code for cross-flow vortex shedding, "
-                                                        "not in-line VIV of a pipe span in current")),
-)
 
 TUBULAR_JOINTS = ModuleEntry(
     module="tubular_joints", title="Tubular joint strength",

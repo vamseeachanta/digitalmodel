@@ -1,0 +1,1 @@
+- Register free-span VIV onset comparisons using existing F105 and C205-based criteria, with independent arithmetic tests, explicit scope gaps and an illustrative HTML report.
