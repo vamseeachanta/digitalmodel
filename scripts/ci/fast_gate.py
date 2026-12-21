@@ -53,10 +53,7 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
               contracts read the whole tree, so any change can break them and
               no import points from the change to the test. Their tests marked
-              ``slow`` run as well (``whole`` in the selection). When every
-              changed path is a document or data file that no source or test
-              file names (``skip_tests``), only the repository contract tests
-              run; the smoke set is left out.
+              ``slow`` run as well (``whole`` in the selection).
 
 ``run``     runs the selected files and records the outcome and the time it
             took. Files are grouped by the extras their nightly shard installs,
@@ -100,12 +97,6 @@ BROWSER_TESTS = "tests/report_pack/"
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
-# Paths a pull request may change without running the test job: documents and
-# images under docs/ and data files under data/. Routing tables and the operator
-# map are read by contract tests, so they always run the gate.
-SKIPPABLE_ROOTS = ("docs/", "data/")
-SKIPPABLE_DOC_SUFFIXES = {".md", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
-NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
 PR_MARKERS = "not slow"  # tests over 5 s run nightly only
 PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 NAMED_MAX = 5  # a file name more test files share is too common to select by
@@ -370,8 +361,9 @@ def run_groups(selected: list[str], owners: dict, serial: list[str],
                whole: list[str] = ()) -> list[dict]:
     """Split the selection into pytest processes: one per set of extras, then the serial files.
 
-    A file in two shards takes the larger set, where fewer of its tests skip. Files
-    in ``whole`` run in their own process with their slow tests."""
+    A file in two shards takes the larger set, where fewer of its tests skip.
+    Each serial file gets a separate invocation. Files in ``whole`` run in
+    their own group with their slow tests."""
     extras_of: dict[str, tuple[str, ...]] = {}
     for entry in owners["shards"].values():
         extras = tuple(sorted({"test", *entry.get("extras", [])}))
@@ -383,8 +375,9 @@ def run_groups(selected: list[str], owners: dict, serial: list[str],
         # A node id (file::test[param]) runs in a group of nodes, spread test by test.
         file, node = path.partition("::")[0], "::" in path
         extras = extras_of.get(file, ("test",))
-        groups.setdefault((len(extras), extras, path in serial, path in whole, node), []).append(path)
-    return [{"extras": list(extras), "serial": alone, "tests": tests,
+        isolated = path if path in serial else ""
+        groups.setdefault((len(extras), extras, isolated, path in whole, node), []).append(path)
+    return [{"extras": list(extras), "serial": bool(alone), "tests": tests,
              **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
             for (_, extras, alone, entire, node), tests in sorted(groups.items())]
 
@@ -399,31 +392,6 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     selected.difference_update(deferred)
     selected.update(path for path in always if (root / path).is_file())
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
-
-
-def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
-    """True when every changed path is a document or data file no code reads.
-
-    A path qualifies when it lies under ``docs/`` (document or image suffix) or
-    ``data/``, outside ``NEVER_SKIPPABLE``, and its file name appears in no file
-    under ``src/`` or ``tests/``. A name match is enough to run the gate, so a
-    test that reads the file still runs."""
-    paths = [detector.normalize_root(path) for path in changed]
-    if not paths:
-        return False
-    for path in paths:
-        if not path.startswith(SKIPPABLE_ROOTS) or path.startswith(NEVER_SKIPPABLE):
-            return False
-        if path.startswith("docs/") and Path(path).suffix.lower() not in SKIPPABLE_DOC_SUFFIXES:
-            return False
-    names = sorted({Path(path).name for path in paths})
-    command = ["git", "grep", "-l", "-F", "-I"]
-    for name in names:
-        command += ["-e", name]
-    found = subprocess.run([*command, "--", "src", "tests"], cwd=root, capture_output=True, text=True)
-    if found.returncode not in (0, 1):
-        return False  # git grep failed: run the gate
-    return found.returncode == 1  # 1: no file names any of them
 
 
 def _grep_tests(needles: list[str], root: Path, *, manifests: bool = False) -> set[str]:
@@ -562,8 +530,6 @@ def command_select(args: argparse.Namespace) -> int:
     changed = changed_files(args.base, args.head)
     owners = load_owners(text)
     result = select(changed, owners, domains, pr=args.pr)
-    named: dict[str, list[str]] = {}
-    nodes: list[str] = []
     if args.pr:
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
         always = [*read_list(args.smoke), *read_list(args.contracts)]
@@ -594,19 +560,9 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
-    # A data file no code names can still be pinned by a manifest a test reads.
-    # Never drop a page or record check because the path has no direct test reference.
-    skip = bool(args.pr and not named and not publications and not runs["pages"]
-                and not runs["nodes"] and not pinned["nodes"] and skip_tests(changed))
-    if skip:
-        # The repository-wide contracts still run: they read the whole tree (#4793).
-        contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}
-        result = {**result, **needs(contracts, owners)}
-        result["reasons"] = {path: "document or data file that no source or test file names"
-                             for path in result["changed"]}
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
-    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip, whole=whole,
+    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
                   groups=run_groups(result["selected"], owners, read_list(args.serial), whole))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -618,9 +574,6 @@ def command_select(args: argparse.Namespace) -> int:
         "history": str(needs_history(result["selected"])).lower(),
         "skip": str(not result["selected"]).lower(),
     })
-    if skip:
-        print("documents or data only, and no source or test file names them: only the "
-              "repository contract tests run")
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
     for path, reason in sorted(result["reasons"].items()):
@@ -679,6 +632,11 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         command += ["-m", markers]  # a node named for its sources runs even when marked slow
     if timeout:
         command += [f"--timeout={timeout}"]
+    # The registry must run apart from files that write to examples/. Its
+    # cases use independent tmp_path inputs, just like selected workflow nodes.
+    if workers and group["serial"] and group["tests"] == [WORKFLOW_TEST.partition("::")[0]]:
+        command += ["-n", workers, "--dist", "worksteal"]
+        return command
     if group.get("nodes"):
         # Workflow and atlas nodes share two files; spread them test by test.
         if workers and len(group["tests"]) > 1:
@@ -716,7 +674,7 @@ def command_run(args: argparse.Namespace) -> int:
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for number, group in enumerate(groups):
         junit = args.junit.with_name(f"{args.junit.stem}-{number}{args.junit.suffix}") if number else args.junit
-        label = f"{', '.join(group['extras'])}{' (serial)' if group['serial'] else ''}"
+        label = f"{', '.join(group['extras'])}{' (isolated)' if group['serial'] else ''}"
         print(f"fast gate: {len(group['tests'])} test files with extras {label}", flush=True)
         began = time.monotonic()
         code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout), cwd=ROOT).returncode

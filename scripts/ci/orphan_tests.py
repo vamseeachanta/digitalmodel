@@ -148,6 +148,15 @@ def at_or_below(path, prefix):
     return prefix == "." or path == prefix or path.startswith(prefix + "/")
 
 
+def under_roots(files, roots):
+    """Match all the gate's roots in one pass over the candidate files."""
+    exact = set(roots)
+    if "." in exact:
+        return set(files)
+    prefixes = tuple(root + "/" for root in exact)
+    return {path for path in files if path in exact or path.startswith(prefixes)}
+
+
 def selected_paths(command, files, ignored, root):
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
@@ -180,9 +189,10 @@ def selected_paths(command, files, ignored, root):
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
             includes.extend(path.relative_to(root).as_posix() for path in matches)
-    return {f for f in files if any(at_or_below(f, p) for p in includes or ["."])
-            and not any(at_or_below(f, p) for p in excludes)
-            and (f in includes or not any(at_or_below(f, p) for p in ignored))}
+    selected = under_roots(files, includes or ["."])
+    # Explicit files override collect_ignore, but never the command's --ignore.
+    selected.difference_update(under_roots(selected, excludes))
+    return selected - (under_roots(selected, ignored) - set(includes))
 
 
 def domain_commands(root, text):
@@ -394,7 +404,7 @@ def gate_divergence(gates, files, ignored, root, exceptions, automatic):
                 errors.append(f"{name}: declared root {pattern} matches no path")
             roots.extend(path.relative_to(root).as_posix() for path in matches)
         selected = selected_paths(gate["command"], files, ignored, root)
-        missing.update((name, p) for p in eligible - selected if any(at_or_below(p, r) for r in roots))
+        missing.update((name, p) for p in under_roots(eligible - selected, roots))
     for name, prefix in sorted(exceptions["divergence"]):
         paths = {p for gate, p in missing if gate == name and at_or_below(p, prefix)}
         if not paths:

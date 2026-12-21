@@ -3,6 +3,8 @@
 
 """Regression checks for gate triggers on stacked pull requests."""
 
+from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 import os
 import re
@@ -32,9 +34,14 @@ PUSH_ISOLATED = (
 MERGE_GUARDED = ("quality-gates-by-domain.yml",)
 
 
+@lru_cache(maxsize=32)
+def _parse_workflow(text: str) -> dict:
+    return yaml.safe_load(text)
+
+
 def load_workflow(filename: str) -> dict:
-    """Read a workflow without changing YAML 1.1 boolean-key handling."""
-    return yaml.safe_load((WORKFLOWS / filename).read_text(encoding="utf-8"))
+    """Reuse parses across trigger cases. Each caller gets its own copy."""
+    return deepcopy(_parse_workflow((WORKFLOWS / filename).read_text(encoding="utf-8")))
 
 
 @pytest.mark.parametrize("filename", GATES)
@@ -280,6 +287,37 @@ def test_every_pull_request_workflow_cancels_superseded_runs() -> None:
         concurrency = load_workflow(filename)["concurrency"]
         assert "github.event.pull_request.number" in concurrency["group"]
         assert str(concurrency["cancel-in-progress"]).lower() != "false"
+
+
+def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
+    """Every PR job that installs dependencies invalidates them with uv.lock."""
+    for name in pull_request_workflows():
+        for job in load_workflow(name)["jobs"].values():
+            if "uses" in job:  # The base-change workflow calls two jobs checked here.
+                continue
+            if name == "store-data-tests.yml":
+                setup = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/setup-python@"))
+                assert setup["with"]["cache"] == "pip"
+                assert setup["with"]["cache-dependency-path"] == "uv.lock"
+                continue
+            setup = next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+            assert setup["with"]["enable-cache"] is True, name
+            assert setup["with"]["cache-dependency-glob"] == "uv.lock", name
+            assert setup["with"]["prune-cache"] is False, name
+
+
+def test_fast_gate_reuses_the_main_cache_without_writing_back() -> None:
+    def setup(filename):
+        (job,) = load_workflow(filename)["jobs"].values()
+        return next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+
+    warm = setup("uv-cache-warm.yml")
+    gate = setup("pr-fast.yml")
+    assert warm["with"]["save-cache"] is True
+    assert gate["uses"] == warm["uses"]
+    assert gate["with"] == {**warm["with"], "save-cache": False}
+    assert gate["with"]["prune-cache"] is False
+    assert load_workflow("pr-fast.yml")["env"]["UV_LINK_MODE"] == "hardlink"
 
 
 def test_branch_pushes_start_no_workflow() -> None:
