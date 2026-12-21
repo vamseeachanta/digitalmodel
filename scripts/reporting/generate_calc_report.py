@@ -26,11 +26,16 @@ from calc_report_html import (  # noqa: E402
     build_assumptions_references, build_calculations_card,
     build_changelog_card, build_chart_scripts, build_charts_card,
     build_conclusions_card, build_data_tables_card,
-    build_design_basis_card, build_hero, build_inputs_card,
+    build_design_basis_card, build_hero,
+    output_cells, report_decision,
     build_materials_card, build_methodology_card, build_outputs_card,
     build_scope_card, build_sensitivity_card, build_validation_card,
     build_verification_card, dated_role, person_name, ILLUSTRATIVE_EXAMPLE_LINE,
     printable_status, printable_verification_status, report_signoff,
+)
+
+from digitalmodel.common.calculation_sheet import (  # noqa: E402
+    SHEET_CSS, front_page, input_cells, numeric,
 )
 
 # ── Validation constants ───────────────────────────────────────────────────
@@ -265,6 +270,16 @@ def load_and_validate(data, source_path=None):
                     f"Conclusions missing required field: {field}"
                 )
 
+        conclusions = data["conclusions"]
+        ratios = conclusions.get("code_utilisations", {})
+        if not isinstance(ratios, dict) or any(
+            not isinstance(code, str) or not code.strip() or
+            (ratio is not None and not numeric(ratio)) for code, ratio in ratios.items()
+        ):
+            raise ValueError("code_utilisations requires a number or null per code")
+        if conclusions.get("utilisation") is not None and not numeric(conclusions["utilisation"]):
+            raise ValueError("utilisation requires a number or null")
+
     if "charts" in data:
         for c, chart in enumerate(data["charts"]):
             for field in CHART_REQUIRED:
@@ -330,6 +345,12 @@ def render_markdown(data):
         lines.append(f"**Standard:** {std}")
     lines.append("")
 
+    decision = report_decision(data)
+    lines.append(" · ".join(f"**{key}** {value}" for key, value in decision.fields().items()))
+    if spread := decision.spread():
+        lines.append(f"\n{spread}")
+    lines.append("")
+
     # Scope (v2 optional)
     if data.get("scope"):
         scope = data["scope"]
@@ -376,8 +397,8 @@ def render_markdown(data):
     lines.append("## Inputs")
     rows = []
     for inp in data["inputs"]:
-        rows.append([inp["name"], f"${inp['symbol']}$", inp["value"],
-                     inp["unit"], inp.get("source", "\u2014")])
+        name, symbol, value, unit, source = input_cells(inp)
+        rows.append([name, f"${symbol}$", value, unit, source])
     lines.append(_md_table(["Name", "Symbol", "Value", "Unit", "Source"], rows))
     lines.append("")
 
@@ -387,8 +408,7 @@ def render_markdown(data):
         mat_rows = []
         for mat in data["materials"]:
             mat_rows.append([
-                mat["name"], str(mat["grade"]), str(mat["value"]),
-                mat["unit"], mat.get("source", "\u2014"),
+                mat["name"], str(mat["grade"]), *input_cells(mat)[2:],
                 str(mat.get("partial_factor", "\u2014")),
             ])
         lines.append(_md_table(
@@ -433,13 +453,10 @@ def render_markdown(data):
     lines.append("## Outputs")
     rows = []
     for out in data["outputs"]:
-        pf = out.get("pass_fail", "")
-        pf = "PASS" if pf == "pass" else ("FAIL" if pf == "fail" else "\u2014")
-        limit = out.get("limit", "\u2014")
-        if limit != "\u2014":
-            limit = f"\u2264 {limit}"
-        rows.append([out["name"], f"${out['symbol']}$", out["value"],
-                     out["unit"], pf, limit])
+        pf = str(out.get("pass_fail")).upper()
+        value, unit, limit = output_cells(out)
+        rows.append([out["name"], f"${out['symbol']}$", value, unit,
+                     pf if pf in ("PASS", "FAIL") else "—", limit])
     lines.append(_md_table(
         ["Name", "Symbol", "Value", "Unit", "Status", "Limit"], rows))
     lines.append("")
@@ -551,7 +568,12 @@ def render_html(data, markdown_str):
         build_design_basis_card(data["design_basis"])
         if data.get("design_basis") else ""
     )
-    inputs_card = build_inputs_card(data["inputs"])
+    overview = []
+    if data.get("scope"):
+        overview.append(f'Scope · {data["scope"]["objective"]}')
+    if data.get("design_basis"):
+        overview.append(f'Design Basis · {standard}')
+    sheet = front_page(report_decision(data), data["inputs"], "  |  ".join(overview))
     materials_card = (
         build_materials_card(data["materials"])
         if data.get("materials") else ""
@@ -607,6 +629,7 @@ def render_html(data, markdown_str):
 {chartjs_link}
 <style>
 {FULL_CSS}
+{SHEET_CSS}
 </style>
 </head>
 <body>
@@ -614,11 +637,11 @@ def render_html(data, markdown_str):
 {hero}
 
 <div class="content">
+{sheet}
+
 {scope_card}
 
 {design_basis_card}
-
-{inputs_card}
 
 {materials_card}
 

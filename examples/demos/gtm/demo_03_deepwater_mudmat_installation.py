@@ -1221,6 +1221,34 @@ def build_report(
         ],
     )
 
+    from digitalmodel.common.calculation_sheet import Decision, numeric
+
+    evaluated = [r for r in all_results if numeric(r["max_utilisation"])]
+    if evaluated:
+        case = max(evaluated, key=lambda r: r["max_utilisation"])
+        decision = Decision(case["overall_status"], case["max_utilisation"], case["governing_phase"])
+        inputs = [
+            {"name": name, "value": value, "unit": unit, "source": source}
+            for name, value, unit, source in (
+                ("Vessel", case["vessel_name"], "-", "Vessel catalogue"),
+                ("Mudmat", case["structure_name"], "-", "Structure catalogue"),
+                ("Mass in air", case["mass_te"], "t", "Structure catalogue"),
+                ("Water depth", case["water_depth_m"], "m", "Depth sweep"),
+                ("Significant wave height", case["hs_m"], "m", "Sea state sweep"),
+                ("Operating radius", operating_radius_m, "m", "Sweep settings"),
+                ("Splash zone dynamic factor", daf_splash, "-", "Sweep settings"),
+                ("Seawater density", seawater_density, "kg/m³", "Sweep settings"),
+                ("Undrained shear strength", soil_su_kpa, "kPa", "Sweep settings"),
+                ("Bearing safety factor", soil_fs, "-", "Sweep settings"),
+            )
+        ]
+        report.add_calculation_sheet(
+            decision, inputs, "Internal screening · Case with the highest reported utilisation "
+            f"({len(evaluated)} of {len(all_results)} cases evaluated).",
+        )
+    else:
+        report.add_calculation_sheet(Decision(), [], "No evaluated installation cases.")
+
     # B3a: the crane SWL is evaluated at the DERATED operating radius (operating_radius_m m),
     # NOT the maximum-capacity (most favourable) radius — describe the actual derating.
     # B3b (§4): Phase 5 checks the applied bearing pressure against a DERIVED undrained bearing

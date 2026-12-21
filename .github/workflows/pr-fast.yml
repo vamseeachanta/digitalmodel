@@ -2,7 +2,7 @@ name: PR fast gate
 
 # The required test check for pull requests. Target: about two minutes.
 #
-# One job on a GitHub-hosted runner, Python 3.12:
+# Two parallel GitHub-hosted runners, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
 #      through tests/OWNERS.toml. It keeps tests that read changed modules
 #      and folder audits. Unknown readers keep the whole unit. Changed tests
@@ -20,10 +20,9 @@ name: PR fast gate
 #      supplies exact test IDs over the repository budget.
 #      Contracts and explicitly selected reference cases include slow tests.
 #
-# "Domain test aggregate" is the required check name (protect-main ruleset). The
-# test job carries it itself: a separate summary job had to queue for a second
-# runner, which took up to 2 min 40 s on a busy day. The per-domain matrix in
-# quality-gates-by-domain.yml no longer runs on pull requests.
+# Each runner selects from the same merge commit, then takes its share by
+# file duration. The required check verifies both results and exact coverage
+# without checking out the repository a third time.
 
 on:
   workflow_call:
@@ -48,8 +47,11 @@ env:
 
 jobs:
   pr-tests:
-    # The required check. It tests the touched modules, the smoke set and the contracts.
-    name: Domain test aggregate
+    name: PR tests (runner ${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2]
     # Draft pull requests wait; the gate starts when the pull request is marked ready.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -81,7 +83,7 @@ jobs:
         run: |
           mkdir -p reports/fast-gate
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
-            --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+            --runner ${{ matrix.runner }} --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
@@ -156,7 +158,37 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pr-fast-gate
+          name: pr-fast-gate-${{ matrix.runner }}
           path: reports/fast-gate/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
+
+  domain-test-aggregate:
+    name: Domain test aggregate
+    needs: pr-tests
+    if: ${{ always() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download both test reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: pr-fast-gate-*
+
+      - name: Verify both results and the combined selection
+        env:
+          RESULT: ${{ needs.pr-tests.result }}
+        run: |
+          echo "PR test runners: $RESULT"
+          test "$RESULT" = success
+          jq -ers '
+            . as [$a, $b, $first, $second] |
+            if $a.all_selected == $b.all_selected and
+               ([$a.selected[], $b.selected[]] | sort) == $a.all_selected and
+               $first.selected_count == ($a.selected | length) and
+               $second.selected_count == ($b.selected | length) and
+               $first.verdict == "pass" and $second.verdict == "pass"
+            then "\($a.all_selected | length) files or nodes, \($first.junit.tests + $second.junit.tests) tests across both runners"
+            else error("Incomplete or inconsistent PR test results")
+            end
+          ' pr-fast-gate-{1,2}/selection.json pr-fast-gate-{1,2}/result.json >> "$GITHUB_STEP_SUMMARY"

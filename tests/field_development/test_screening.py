@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.field_development.layout_model import build_layout_model
 from digitalmodel.field_development.onshore_layout import (
     build_layout,
     load_field_config,
@@ -277,6 +278,84 @@ class TestFlowlineDiameterSweep:
 
 
 class TestSweepLayoutFlowlines:
+    @pytest.fixture
+    def routed_layout(self):
+        # One straight segment rises 400 m over 300 m in plan, so L = 500 m.
+        return build_layout_model(
+            {
+                "field": {"name": "Sloping route"},
+                "surface": {
+                    "kind": "synthetic",
+                    "base_elevation_m": -400,
+                    "amplitude_m": 0,
+                    "x_min_m": 0,
+                    "x_max_m": 300,
+                    "y_min_m": 0,
+                    "y_max_m": 100,
+                    "nx": 2,
+                    "ny": 2,
+                    "x_wavelength_m": 300,
+                    "y_wavelength_m": 100,
+                },
+                "routing": {"sample_spacing_m": 300},
+                "assets": [
+                    {
+                        "id": "W",
+                        "kind": "well",
+                        "x_m": 0,
+                        "y_m": 50,
+                        "rate_m3_per_day": 300,
+                    },
+                    {"id": "V", "kind": "vessel", "x_m": 300, "y_m": 50, "z_m": 0},
+                ],
+                "connections": [
+                    {
+                        "id": "F",
+                        "kind": "flowline",
+                        "from": "W",
+                        "to": "V",
+                        "roughness_m": 4.5e-5,
+                    },
+                ],
+            }
+        )
+
+    def test_generalized_model_uses_routed_length_and_source_rate(self, routed_layout):
+        fluid = {"density_kg_per_m3": 850, "viscosity_pa_s": 0.002}
+        (line,) = sweep_layout_flowlines(routed_layout, fluid, 6000, 1500)
+        assert (line["id"], line["kind"], line["from"], line["to"]) == (
+            "F",
+            "flowline",
+            "W",
+            "V",
+        )
+        assert line["length_m"] == pytest.approx(500)
+        assert line["elevation_change_m"] == 400
+        assert line["rate_m3_per_day"] == 300
+
+    @pytest.mark.parametrize("missing", ["roughness_m", "rate"])
+    def test_unresolved_connection_never_silently_disappears(
+        self, routed_layout, missing
+    ):
+        if missing == "rate":
+            routed_layout.asset("W").rate_m3_per_day = None
+        else:
+            routed_layout.connections[0].roughness_m = None
+        fluid = {"density_kg_per_m3": 850, "viscosity_pa_s": 0.002}
+        with pytest.raises(ValueError, match=missing):
+            sweep_layout_flowlines(routed_layout, fluid, 6000, 1500)
+        skipped = []
+        assert (
+            sweep_layout_flowlines(
+                routed_layout, fluid, 6000, 1500, skipped_connections=skipped
+            )
+            == []
+        )
+        (record,) = skipped
+        assert record["id"] == "F"
+        assert record["kind"] == "flowline"
+        assert missing in record["reason"]
+
     def test_consumes_tracer_layout_objects(self):
         config = load_field_config(DEMO_CONFIG)
         layout = build_layout(config, base_dir=DEMO_CONFIG.parent)

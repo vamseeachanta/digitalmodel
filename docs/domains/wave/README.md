@@ -192,3 +192,5 @@ Limits of use:
 The issue's "checked against a worked job" criterion is not yet met. Only the
 hand calculations in the tests and the comparison with
 `wind_energy.waves.morison_pile_load` check the table.
+
+See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.

@@ -1,5 +1,8 @@
 # digitalmodel — repository skills
 
+Use [diffraction-spec-converter](eng/diffraction-spec-converter/SKILL.md)
+to generate AQWA and OrcaWave input decks from a spec or import a legacy model.
+
 ## Where the marine/offshore skills actually live
 
 This directory used to list 12 marine and offshore engineering skills, each

@@ -114,4 +114,5 @@ optional_sections:
 
   conclusions:
     required: [adequacy, governing_check]
-    optional: [recommendations, compliance_statement]
+    # Ratios for the same input case only, keyed by code and edition.
+    optional: [recommendations, compliance_statement, utilisation, code_utilisations]

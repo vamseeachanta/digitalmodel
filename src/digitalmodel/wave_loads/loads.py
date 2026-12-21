@@ -89,8 +89,19 @@ def line_load(wave: AiryWave | StreamFunctionWave, theta: float, z: np.ndarray, 
 def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd: float, cm: float,
                         current: CurrentProfile | None = None, kinematics_factor: float = 1.0,
                         blockage: float = 1.0, accel_scale: float = 1.0, rho: float = RHO_SEAWATER,
-                        n_z: int = 64, n_phase: int = 720) -> WaveLoad:
-    """Maximum base shear and seabed overturning moment over one wave cycle."""
+                        n_z: int = 64, n_phase: int = 720,
+                        steady_force: float = 0.0, steady_moment: float = 0.0) -> WaveLoad:
+    """Maximum base shear and seabed overturning moment over one wave cycle.
+
+    ``steady_force`` (N) and ``steady_moment`` (N m about the seabed) are
+    signed external actions added at every phase before extracting absolute
+    maxima. They do not alter the wave/current kinematics. Defaults preserve
+    hydrodynamic-only results. Shear and moment maxima may occur separately.
+    """
+    # Signed external actions, e.g. steady wind, enter before peak extraction.
+    for value in (steady_force, steady_moment):
+        if not math.isfinite(value):
+            raise ValueError("steady actions must be finite")
     for v, n in ((diameter, "diameter"), (rho, "rho"), (kinematics_factor, "kinematics_factor")):
         if not (math.isfinite(v) and v > 0):
             raise ValueError(f"{n} must be finite and > 0")
@@ -106,7 +117,8 @@ def morison_member_load(wave: AiryWave | StreamFunctionWave, diameter: float, cd
         half = 0.5 * (top + d)
         z = half * x + 0.5 * (top - d)
         f = line_load(wave, theta, z, diameter, cd, cm, cur, kinematics_factor, blockage, accel_scale, rho)
-        return float(half * np.sum(w * f)), float(half * np.sum(w * f * (z + d)))
+        return (float(half * np.sum(w * f)) + steady_force,
+                float(half * np.sum(w * f * (z + d))) + steady_moment)
 
     phases = np.linspace(0.0, 2.0 * math.pi, n_phase, endpoint=False)
     vals = np.array([integrals(p) for p in phases])

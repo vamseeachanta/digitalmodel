@@ -144,3 +144,14 @@ def test_case_variant_set_names_are_one_set(tmp_path):
     writer.add_solid_section("CORE", "STEEL")
     writer.add_solid_section("core", "ALU")
     assert_not_written(writer, tmp_path, "disjoint")
+
+
+def test_force_totals_need_named_nonempty_node_sets(tmp_path):
+    writer = INPWriter(np.zeros((5, 3)), TWO_TETS)
+    writer.add_material("STEEL", 210000.0, 0.3)
+    with pytest.raises(ValueError, match="collection"):
+        writer.add_step(dat_force_sets="END")
+    writer.add_step(dat_force_sets=("END",))
+    assert_not_written(writer, tmp_path, "nonempty node set")
+    writer.add_node_set("END", [])
+    assert_not_written(writer, tmp_path, "nonempty node set")

@@ -34,8 +34,9 @@ OPAQUE_STEPS = {
     "parametric-atlas-drift": "8489ff994def372b522e",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    # Read those IDs only for ordinary PR groups. All domain commands remain unchanged.
-    "pr-fast": "d068b8f2731333df69d6",
+    # Both runners apply the nightly budget to ordinary groups. The aggregate checks
+    # their results and exact coverage of the selection without invoking pytest.
+    "pr-fast": "cc3c4d2514b450abc5bc",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
