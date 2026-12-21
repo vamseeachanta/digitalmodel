@@ -9,7 +9,7 @@ from typing import Literal, cast
 LengthUnit = Literal["m", "mm", "cm", "in", "ft"]
 Point3D = tuple[float, float, float]
 EntityKind = Literal["point", "line", "polyline", "triangle", "polygon"]
-CadFormat = Literal["dxf", "stl", "obj", "dwg"]
+CadFormat = Literal["dxf", "stl", "obj", "dwg", "step", "iges"]
 UnitBasis = Literal["file", "caller", "file_and_caller"]
 
 

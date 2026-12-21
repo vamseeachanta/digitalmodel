@@ -191,3 +191,45 @@ def test_holiday_detection_voltage_rejects_bad_inputs():
     # F106 has no tabulated rule for polychloroprene (project-specific).
     with pytest.raises(ValueError, match="project-specific"):
         holiday_detection_voltage(1.0, "neoprene")
+
+
+@pytest.mark.parametrize("length,demand", [(50, 0.1), (300, 1.0), (300, 0)])
+def test_conflicting_spacing_bounds_are_refused(length, demand):
+    with pytest.raises(ValueError, match="min_spacing_m"):
+        anode_spacing(length, demand, 0.5, min_spacing_m=100, max_spacing_m=75)
+
+
+def test_short_line_has_no_inter_anode_pitch():
+    # #4346: one anode covers 50 m. Two would have 50/2 = 25 m pitch.
+    result = anode_spacing(50, 0.1, 0.5)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (1, 50)
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(50, 0.6, 0.5)
+
+
+def test_spacing_count_preserves_input_precision():
+    import numpy as np
+
+    # Review #4346. Three outputs of 0.5 A fall short by 1e-12 A.
+    result = anode_spacing(400, 1.500000000001, 0.5)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (4, 100)
+    # At 300 m a fourth anode cannot fit. Do not round the current down.
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(300, 1.500000000001, 0.5)
+    # Three outputs of 0.1 A meet 0.3 A at the supplied precision.
+    result = anode_spacing(300, np.float32(0.3), np.float32(0.1))
+    assert (result.number_of_anodes, result.anode_spacing_m) == (3, 100)
+
+
+def test_spacing_cap_requires_an_integer_layout():
+    # 250/120 requires three segments, but 250/3 < 100 m.
+    with pytest.raises(ValueError, match="infeasible"):
+        anode_spacing(250, 0.5, 0.5, max_spacing_m=120)
+    result = anode_spacing(250, 0.5, 0.5, max_spacing_m=150)
+    assert (result.number_of_anodes, result.anode_spacing_m) == (2, 125)
+
+
+@pytest.mark.parametrize("length", [0, -1, math.inf, math.nan])
+def test_invalid_spacing_length(length):
+    with pytest.raises(ValueError, match="pipeline_length_m"):
+        anode_spacing(length, 0.5, 0.5)

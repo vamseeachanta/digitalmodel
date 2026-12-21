@@ -79,7 +79,11 @@ def generate_input(
     data = build_modular_spec(str(spec_path))
     data["metadata"] = {
         "name": name,
-        "description": "Jumper installation input; assumed M-profile and hub clearance",
+        "description": (
+            "Jumper lift input with assumed M-profile and rigid support"
+            if data["generic"].get("vessels")
+            else "Jumper installation input; assumed M-profile and hub clearance"
+        ),
         "structure": "jumper",
         "operation": "generic",
     }

@@ -289,3 +289,15 @@ def test_baseline_bounds_missing_target_and_geometry_limits():
     # former free-hanging answer sagged below the bed (#4278 item 3).
     with pytest.raises(ValueError):
         baseline_bounds(*args, 0, 500, 212_065.85, 480)
+
+
+def test_short_line_search_respects_geometric_reach():
+    # Review #4347. By Pythagoras, x² <= 10² - 9.97² = 0.5991 m².
+    # Check the requested tension to the workflow's existing 0.01 N tolerance.
+    chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUDLESS)
+    workflow = FPSOMooringFullWorkflow()
+    span = workflow._baseline_span(chain, 9.97, 10.0, 968.0)
+    assert 0 < span**2 <= 0.5991
+    result = workflow._solve_line(CatenarySolver(), 10.0, span, 9.97,
+                                  chain.weight_force_water, chain)
+    assert result["horizontal_tension_N"] == pytest.approx(968, abs=0.01, rel=0)

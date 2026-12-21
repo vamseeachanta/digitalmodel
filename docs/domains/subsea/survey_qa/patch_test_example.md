@@ -1,16 +1,16 @@
 # Synthetic MBES patch-test analysis
 
-The `digitalmodel.subsea.survey_qa` package estimates a roll bias from matched
-reciprocal profiles and pitch, yaw and latency biases from measured feature
-shifts. The solution is a planar geometry model for synthetic data. It provides
-a starting point for implementing feature matching and a complete calibration
-workflow; it does not qualify a real survey.
+The synthetic survey recovers all four injected biases. A 0.3 m residual
+exceeds the Special Order depth uncertainty limit at 20 m by about 0.0085 m.
+This comparison flags the overlap for review. Survey compliance is not
+established because the example has no propagated uncertainty budget.
 
 ## Revision history
 
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 1 | 2026-10-19 | Added synthetic profiles, independent displacement equations and a worked example to make the geometry testable. |
+| 2 | 2026-12-21 | Couple line observations and compare corrected overlap with the selected order. |
 
 ## Basis and geometry
 
@@ -75,77 +75,62 @@ squared residual about that line. It measures model fit, not survey accuracy;
 two distinct points determine a line exactly without providing redundancy.
 `correct_roll` removes the opposing angular terms and preserves datum offsets.
 
-## Reproducible example
+## Coupled example
 
-The prescribed offsets follow #2955: roll 0.5 degrees, pitch 1.0 degrees,
-yaw 1.5 degrees and latency 0.08 seconds. Depth, line coordinates and speeds
-below are deliberately chosen synthetic inputs, not field recommendations.
-The pitch and yaw shifts are analytical feature observations; only roll has a
-swath generator in this increment. Noise, when supplied, is an explicit additive
-array in metres; omitted noise is exactly zero.
+The synthetic inputs use the biases in #2955. The fast, slow and reciprocal
+passes observe each depth contour on a plane of slope 0.25. For true position
+`x`, local depth `z`, speed magnitude `v` and direction sign `s`, the reported
+position is `x + s*(v*t + z*tan(p))`. The same-heading difference isolates
+latency. Remove twice the fast timing displacement from the reciprocal shift
+before dividing by twice the mean depth. At 20 m, omitting this correction
+adds `2*6*0.08 = 0.96 m` to the pitch shift.
+
+Fit roll on the flat reciprocal pair. On each parallel line, remove
+`y*tan(r)` from the measured point depth before using it for the pitch
+correction. Subtract timing and pitch from the reported point positions,
+then estimate yaw from the residual displacement. All coordinates use
+pre-matched synthetic targets. The supplied offsets and constant sound speed
+are metadata for already reduced data. Ping and navigation stamps must
+coincide and increase strictly. The injected latency represents a residual
+position bias after clock synchronisation.
 
 ```python
-from math import isclose, radians, tan
+from math import isclose, sqrt
+from digitalmodel.subsea.survey_qa import Acquisition, calibrate, synthetic_survey
 
-from digitalmodel.subsea.survey_qa import (
-    correct_roll,
-    estimate_latency,
-    estimate_pitch,
-    estimate_roll,
-    estimate_yaw,
-    synthetic_roll_swaths,
+metadata = Acquisition(
+    sensor_offset_m=(0, 0, 1), sound_speed_m_s=(1500,),
+    ping_s=(0, 1, 2), navigation_s=(0, 1, 2),
+    slope=0.25, roll_site_slope=0,
 )
-
-# Synthetic design inputs; equations derived above from NOAA FPM (2020), 1.5.6.2.
-depth = 20.0
-first_speed, second_speed = 6.0, 2.0
-pair = synthetic_roll_swaths(
-    (-10.0, -5.0, 0.0, 5.0, 10.0), depth_m=depth, roll_deg=0.5,
+survey = synthetic_survey(
+    metadata, depth_m=20, speeds_m_s=(6, 2), across_m=(-10, 0, 10),
+    roll_deg=0.5, pitch_deg=1.0, yaw_deg=1.5, latency_s=0.08,
+    noise_m=(0, 0.3, 0),
 )
-latency = estimate_latency(
-    (first_speed - second_speed) * 0.08,
-    first_speed_m_s=first_speed, second_speed_m_s=second_speed,
-)
-pitch = estimate_pitch(2 * depth * tan(radians(1.0)), depth_m=depth)
-roll = estimate_roll(pair)
-yaw = estimate_yaw(
-    20.0 * tan(radians(1.5)),
-    first_across_track_m=-10.0, second_across_track_m=10.0,
-)
-corrected = correct_roll(pair, roll.roll_deg)
-# Numerical demonstration precision only; no engineering acceptance limit.
-for actual, prescribed in ((latency, 0.08), (pitch, 1.0),
-                           (roll.roll_deg, 0.5), (yaw, 1.5)):
-    assert isclose(actual, prescribed, rel_tol=1e-12, abs_tol=1e-12)
-assert all(isclose(a, b, abs_tol=1e-12) for a, b in zip(
-    corrected.forward_depth_m, corrected.reverse_depth_m, strict=True,
-))
+result = calibrate(survey, order="Special")
+for actual, injected in ((result.latency_s, 0.08), (result.pitch_deg, 1.0),
+                         (result.roll_deg, 0.5), (result.yaw_deg, 1.5)):
+    assert isclose(actual, injected, rel_tol=0, abs_tol=1e-12)
+assert isclose(result.max_overlap_m, 0.3)
+assert isclose(result.overlap_margin_m, sqrt(0.085) - 0.3)
 ```
 
-The example recovers the prescribed inputs at floating-point precision. This
-round trip demonstrates API usage; the test suite separately checks literal
-profile depths, offsets, fit residuals and signed shifts using hand calculations
-written out in its docstrings. A wrong-sign roll correction doubles the mismatch
-in the hand-calculated case.
+The absolute tolerance of 1e-12 seconds or degrees checks numerical recovery.
+The centre beam contributes no leverage to the fitted roll slope. Its injected
+0.3 m error remains after the angular correction. The overlap metric takes
+the largest absolute depth difference across the flat pair, matched feature
+and slope contours. For the latter, multiply the range of corrected positions
+by the absolute slope to obtain the equivalent depth difference.
 
-## Limits and way forward
+## Depth uncertainty comparison
 
-The package rejects nonfinite values, nonpositive depths/speeds, unequal profile
-lengths and unidentifiable geometries. It does not validate acquisition metadata,
-heading, sound velocity, time synchronisation or seabed suitability. The caller
-must establish the flat-bottom, slope, matched-feature and line-direction
-conditions described above. Near-identical speeds or lever arms can amplify
-noise; no conditioning or uncertainty acceptance threshold is assumed.
-
-IHO S-44 acceptance is **NOT_EVALUATED**: neither an order nor qualified
-uncertainty inputs are present, and overlap RMS alone is not a total propagated
-uncertainty assessment. No S-44 coefficients are stored. A later increment needs
-an explicitly selected order, a cited edition and appropriate uncertainty inputs.
-
-Later slices need sloping/feature swath generation with jointly injected offsets,
-automatic feature matching, metadata pre-checks and a coupled correction test.
-The example calls latency, pitch, roll, then yaw, following the requested workflow.
-It does not demonstrate order dependence: the current inputs isolate the biases.
-NOAA's cited section excludes timing from routine annual calibration and gives
-pitch, roll, heading as its angular sequence. The extra timing step here is a
-synthetic study of a supplied latency, not a recommendation for routine practice.
+[IHO S-44, edition 6.2.0 (October 2024), §3.2.3 and Table 1](https://iho.int/uploads/user/pubs/standards/s-44/S-44_Edition_6.2.0_adopted.pdf)
+gives the depth reference `sqrt(a² + (b*d)²)` at 95% confidence.
+At the synthetic reference depth of 20 m the Special Order values
+`a = 0.25 m` and `b = 0.0075` give `sqrt(0.0625 + 0.0225) ≈ 0.2915 m`.
+The user selects Exclusive, Special, 1a, 1b or 2. The signed margin subtracts
+the observed mismatch from the selected reference. A positive margin alone
+cannot qualify the survey. Absolute datum errors common to both passes can
+cancel. Ray tracing, raw data matching and field validation remain outside
+this planar model.

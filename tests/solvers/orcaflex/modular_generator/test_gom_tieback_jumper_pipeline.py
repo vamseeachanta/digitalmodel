@@ -200,3 +200,59 @@ def test_spec_to_modular_generation_runs_without_orcfxapi(name, tmp_path):
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
     assert (tmp_path / "model" / "master.yml").is_file()
+
+
+@pytest.fixture
+def lift():
+    """Synthetic rigid support. The heading turns local +x into global +y."""
+    return {
+        "vessel_type": {"name": "Test hull", "length": 80},
+        "vessel": {
+            "name": "Lift vessel", "vessel_type": "Test hull",
+            "initial_position": [10, 20, 1],
+            "properties": {"Orientation": [0, 0, 90], "PrimaryMotion": "None"},
+        },
+        "end_a_m": [2, 3, 8],
+    }
+
+
+@pytest.mark.parametrize("name", GOM_TIEBACK)
+def test_lift_connections_survive_generation(name, tmp_path, lift):
+    from digitalmodel.marine_ops.installation.jumper_input import generate_input
+
+    domain = yaml.safe_load(_spec_path(name).read_text())
+    domain["lift"] = lift
+    path = tmp_path / "lift.yml"
+    path.write_text(yaml.safe_dump(domain))
+    output = tmp_path / "model"
+    generate_input(path, output)
+    objects = yaml.safe_load((output / "includes/20_generic_objects.yml").read_text())
+    assert objects["VesselTypes"][0]["Name"] == "Test hull"
+    vessel, = objects["Vessels"]
+    assert vessel["VesselType"] == "Test hull"
+    assert vessel["InitialPosition"] == [10, 20, 1]
+    assert vessel["Orientation"] == [0, 0, 90]
+    line, = objects["Lines"]
+    a, b = line[next(key for key in line if key.startswith("Connection,"))]
+    assert a[0] == b[0] == vessel["Name"] == "Lift vessel"
+    assert a[1:4] == [2, 3, 8]
+    # Both retained input splines span 34.704 m and drop 4.3434 m.
+    # Translate the same shape, then rotate (x,y) to (-y,x) about (10,20).
+    assert b[1:4] == pytest.approx([36.704, 3, 3.6566])
+    spline = line[next(key for key in line if key.startswith("SplineControlPointX,"))]
+    assert spline[0] == pytest.approx([7, 22, 9])
+    assert spline[-1] == pytest.approx([7, 56.704, 4.6566])
+
+
+@pytest.mark.parametrize("error", ["end_a_m", "vessel_type", "Orientation", "initial_position"])
+def test_incomplete_lift_never_falls_back_to_fixed_hubs(tmp_path, lift, error):
+    if error == "end_a_m":
+        del lift[error]
+    elif error == "Orientation":
+        lift["vessel"]["properties"][error] = [0, 0, float("nan")]
+    else:
+        lift["vessel"][error] = "unknown"
+    path = tmp_path / "lift.yml"
+    path.write_text(yaml.safe_dump({"metadata": {}, "environment": {}, "pipe": {}, "lift": lift}))
+    with pytest.raises(ValueError, match=error):
+        build_modular_spec(path)
