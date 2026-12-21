@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
 from numbers import Real
 from urllib.parse import urlsplit
 
@@ -16,6 +17,15 @@ def numeric_inputs(value, path=""):
             yield from numeric_inputs(child, f"{path}[{i}]")
     elif isinstance(value, Real) and not isinstance(value, bool):
         yield path, value
+
+
+def _matches_value(citation: dict, value: Real) -> bool:
+    """Bind each source to the reviewed number, without duplicating monetary inputs."""
+    if "value" in citation:
+        return citation["value"] == value
+    if "value_sha256" in citation:
+        return sha256(str(value).encode("ascii")).hexdigest() == citation["value_sha256"]
+    return False
 
 
 def input_evidence(config: dict, quantities: dict) -> list[dict]:
@@ -38,7 +48,7 @@ def input_evidence(config: dict, quantities: dict) -> list[dict]:
         url = citation.get("url", "")
         parsed = urlsplit(url)
         cited = (parsed.scheme in {"http", "https"} and bool(parsed.hostname)
-                 and bool(citation.get("locator")) and citation.get("value") == value)
+                 and bool(citation.get("locator")) and _matches_value(citation, value))
         row = {"input": path, "status": "public source cited" if cited else "not established"}
         if cited:
             row.update(source=url, locator=citation["locator"])

@@ -26,7 +26,13 @@ def test_every_numeric_input_has_an_explicit_evidence_status():
         for path, _ in numeric_inputs(cfg[section], section):
             assert path in rows
     assert rows["quantities.crew_lines[0].hours"]["status"] == "not established"
-    assert rows["rates.rate_year_factor"]["status"] == "not established"
+    assert rows["farm.rotation_deg"]["status"] == "not established"
+    # BLS CPI-U annual averages, US city all items, 2023 divided by 2024.
+    assert cfg["rates"]["rate_year_factor"] == round(304.702 / 313.689, 5)
+    assert rows["rates.rate_year_factor"]["status"] == "public source cited"
+    del cfg["input_evidence"]["rates.rate_year_factor"]
+    uncited = {row["input"]: row for row in input_evidence(cfg, q)}
+    assert uncited["rates.rate_year_factor"]["status"] == "not established"
     assert all(row.get("source") or row.get("gap") for row in rows.values())
 
 
@@ -39,6 +45,18 @@ def test_changed_input_cannot_inherit_the_reference_citation():
     cfg["installation"]["crews"]["port"]["hours_per_year"] = 2000
     rows = {r["input"]: r for r in input_evidence(cfg, {})}
     assert rows[path]["status"] == "not established"
+
+
+def test_changed_rate_loses_only_its_own_citation():
+    cfg = evidence_config()
+    path = "installation.crews.labour_usd_per_hour"
+    before = {r["input"]: r for r in input_evidence(cfg, {})}
+    assert "Table 4" in before[path]["locator"]
+    cfg["installation"]["crews"]["labour_usd_per_hour"] *= 1.01
+    after = {r["input"]: r for r in input_evidence(cfg, {})}
+    assert after[path]["status"] == "not established"
+    assert set(after[path]) == {"input", "status", "gap"}
+    assert [key for key in before if before[key] != after[key]] == [path]
 
 
 def test_port_crew_cost_hand_check_without_republishing_a_rate():
@@ -66,6 +84,27 @@ def test_stored_quantity_share_matches_rerun_with_evidence():
     rows = result["cost"]["input_evidence"]
     assert rows
     assert all("value" not in row for row in rows)
+    cited = {row["input"] for row in rows if row["status"] == "public source cited"}
+    assert cited == set(load_config()["input_evidence"])
+    for row in rows:
+        if row["input"] in cited:
+            assert set(row) == {"input", "status", "source", "locator"}
+        else:
+            assert set(row) == {"input", "status", "gap"}
+
+    summary = json.loads(path.with_name("fixed_bottom_cost_share_evidence.json").read_text())
+    assert summary["input_evidence"] == rows
+    assert summary["evidence_counts"] == {
+        "public source cited": len(cited),
+        "not established": len(rows) - len(cited),
+    }
+    reference = json.loads(path.with_name("fixed_bottom_reference_results.json").read_text())
+    original = reference["cost"]["bottom_up_share"]
+    expanded = stored["cost"]["bottom_up_share"]
+    assert summary["reference_bottom_up_share"] == pytest.approx(original)
+    assert summary["bottom_up_share"] == pytest.approx(expanded)
+    assert summary["increase_percentage_points"] == pytest.approx(100 * (expanded - original))
+    assert summary["meets_share_criterion"] is True
 
 
 def test_switches_are_not_quantities():

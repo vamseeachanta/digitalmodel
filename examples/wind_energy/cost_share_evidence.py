@@ -17,6 +17,7 @@ def report():
     quantities = run(cfg, cost_basis="quantities")
     original = reference["cost"]["bottom_up_share"]
     expanded = quantities["cost"]["bottom_up_share"]
+    rows = quantities["cost"]["input_evidence"]
     return {
         "cost_basis": "quantities",
         "reference_bottom_up_share": original,
@@ -25,7 +26,11 @@ def report():
         "criterion": "bottom_up_share > 0.29",
         "meets_share_criterion": expanded > 0.29,
         "qualification": quantities["cost"]["bottom_up_share_note"],
-        "input_evidence": quantities["cost"]["input_evidence"],
+        "evidence_counts": {
+            status: sum(row["status"] == status for row in rows)
+            for status in ("public source cited", "not established")
+        },
+        "input_evidence": rows,
         "independent_wake_farm": "Lillgrund; constants retained from Horns Rev 1",
         "wake_error_basis": "RMS of normalized downstream turbine power error, 48 points",
         "wake_rms": {model: lillgrund_errors(model)["rms"] for model in ("gaussian", "jensen")},
