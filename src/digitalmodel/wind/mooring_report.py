@@ -3,18 +3,21 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import statistics
 from html import escape
 from pathlib import Path
 
 from digitalmodel import __version__
+from digitalmodel.reporting.provenance import Provenance, provenance_block
 from digitalmodel.wind.benchmark_report import _markdown, render
 from digitalmodel.wind.mooring import (
     PERIODS, comparison, gust_ratios, mean_to_peak, period_mixup, spectrum_study, turbulence,
 )
-from digitalmodel.wind.mooring_codes import EVIDENCE, MISSING, cell, load_methods
+from digitalmodel.wind.mooring_codes import EVIDENCE, MISSING, PATH as METHODS_PATH, cell, load_methods
 from digitalmodel.wind.mooring_html import render_html
+from digitalmodel.wind.sources import REGISTER_PATH
 
 DOCS = Path("docs/domains/wind")
 
@@ -157,6 +160,17 @@ def generated_parts(rows, seeds, methods):
     }
 
 
+def html_page(text, methods):
+    """HTML edition of the finished Markdown, with its sources declared."""
+    provenance = Provenance(code_edition="listed by code in Table 5", units_system="SI", validated_path="screening")
+    for path, description in ((REGISTER_PATH, "code values"), (METHODS_PATH, "what each code asks for")):
+        # Digest of the text with LF endings, so every platform writes the same page.
+        digest = hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+        provenance.add("file", f"src/digitalmodel/wind/data/{path.name}", digest=digest, description=description)
+    block = provenance_block(provenance.require())
+    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>')
+
+
 def write():
     from digitalmodel.wind.sources import load_register
     from digitalmodel.wind.spread_report import _write_csv, expanded_lookup_rows
@@ -176,7 +190,7 @@ def write():
     page, methods = DOCS/"mooring-wind-basis.md", load_methods()
     text = render(page.read_text(encoding="utf-8"), generated_parts(rows, seeds, methods))
     page.write_text(text, encoding="utf-8", newline="\n")
-    page.with_suffix(".html").write_text(render_html(text, methods, DOCS), encoding="utf-8", newline="\n")
+    page.with_suffix(".html").write_text(html_page(text, methods), encoding="utf-8", newline="\n")
     lookup = DOCS/"verification-lookup.md"
     lookup.write_text(render(lookup.read_text(encoding="utf-8"), {"mooring": force_table(rows)}), encoding="utf-8", newline="\n")
 

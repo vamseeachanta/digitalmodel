@@ -8,7 +8,6 @@ import pytest
 
 from digitalmodel.wind import mooring, mooring_report
 from digitalmodel.wind.mooring_codes import MISSING, cell, load_methods
-from digitalmodel.wind.mooring_html import render_html
 
 DOCS = Path("docs/domains/wind")
 KN = 0.514444
@@ -130,7 +129,7 @@ def test_page_charts_and_html_match_the_engine():
     page = (DOCS/"mooring-wind-basis.md").read_text(encoding="utf-8")
     parts = mooring_report.generated_parts(rows, seeds, methods)
     assert mooring_report.render(page, parts) == page
-    assert (DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8") == render_html(page, methods, DOCS)
+    assert (DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8") == mooring_report.html_page(page, methods)
     charts = {"mooring-gust-ratios": mooring_report.ratio_chart(mooring.gust_ratios()),
               "mooring-mean-to-peak": mooring_report.peak_chart(mooring.mean_to_peak(seeds)),
               "mooring-forces": mooring_report.chart(rows), "mooring-waterfall": mooring_report.chart(rows, True)}

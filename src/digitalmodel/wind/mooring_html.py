@@ -135,7 +135,7 @@ def tip_targets(methods: dict) -> dict[str, str]:
     return {label: r["id"] for r in methods["codes"] for label in [r["code"], *r["rows"]]}
 
 
-def render_html(markdown: str, methods: dict, base: Path) -> str:
+def render_html(markdown: str, methods: dict, base: Path, footer: str = "") -> str:
     """Render the page. Links stay relative to the Markdown file's folder."""
     title = re.search(r"^# (.*)$", markdown, re.M)[1]
     tips = "\n".join(
@@ -146,5 +146,5 @@ def render_html(markdown: str, methods: dict, base: Path) -> str:
     body = "\n".join(_blocks(markdown, base, tip_targets(methods)))
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title>'
-            f"<style>{CSS}</style></head><body><main>\n{body}\n</main>\n"
+            f"<style>{CSS}</style></head><body><main>\n{body}\n{footer}\n</main>\n"
             f'<div hidden>\n{tips}\n</div><div id="tip" role="tooltip" hidden></div><script>{JS}</script></body></html>\n')
