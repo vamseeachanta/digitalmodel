@@ -1,0 +1,1 @@
+- The sensitivity map records two-point responses for 27 class calculations, with reproducible inputs and explicit gaps in the cost comparisons.
