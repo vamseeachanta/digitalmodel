@@ -6,6 +6,61 @@ A local five-path selection benchmark found the same nine matches in 0.26 second
 
 Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command prints one JSON record. Exit 0 requires successful push workflows at the current main commit and a successful scheduled run started within 36 hours. This allows 12 hours for scheduling delays. Exit 1 includes incomplete checks and lookup errors. Both normal and `--dry-run` modes are read-only. The log lists test identifiers found in failed job logs, which can be incomplete after a timeout or log expiry. The nightly commit may differ from the current commit.
 
+## Pull request timing on the same changes
+
+The CI change took 129.5 s locally, close to the 120 s target. The broader
+change took 175.7 s. Hosted completion time after the change is not established.
+These measurements cover selection and tests. They exclude the queue, checkout,
+cache restore, dependency installation and artifact upload.
+
+| Base → head | Selected files | Before (s) | After (s) | Passing cases before → after | Skips | Expected failures |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `d4c2f491e` → `816b48759` | 24 | 34.6 | 60.4 | 529 → 530 | 0 | 0 |
+| `816b48759` → `cae258767` | 56 | 139.3 | 129.5 | 1,962 → 1,967 | 203 | 2 |
+| `d4c2f491e` → `d28bf0239` | 192 | 241.4 | 175.7 | 6,822 → 6,827 | 214 | 5 |
+
+Table 1. One paired replay per range on the same machine. The small change
+took 34.3 s on repeat. Its pipe capacity import test took 1.5 s before and
+12.1 s on the first replay after the change. The cause is not established.
+
+Each pair selected the same files. JUnit showed no failures, errors or changes
+of outcome for matching cases. The two larger selections replaced 11 cases
+covering the former smoke exception with 16 cases covering smoke, isolation,
+cache settings and path matching. The small selection gained the path check.
+The workflow registry ran in isolation in both versions. Distributing its
+172 cases across workers reduced its wall time from 52.6 to 35.9 s in the CI
+change and from 70.5 to 36.5 s in the broader change.
+
+For each row, use the same source checkout at `d28bf0239`, first with the
+original gate and then with these changes. Set `BASE` and `HEAD` to the row's
+commits and use a fresh output directory for each run. The runs used an
+existing Python 3.12 test environment, one BLAS thread per process, and
+`-p no:cacheprovider --durations=20` on each pytest invocation. Add the wall
+times of the two commands before rounding.
+
+```sh
+out=$(mktemp -d "${TMPDIR:?}/gate.XXXXXXXX")
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+export PYTHONPATH="$PWD/src:$PWD" LLM_WIKI_PATH="$PWD"
+time python scripts/ci/fast_gate.py select --pr --base "$BASE" --head "$HEAD" \
+  --out "$out/selection.json"
+time python - run --enforce --workers 4 --selection "$out/selection.json" \
+  --junit "$out/junit.xml" --out "$out/result.json" <<'PY'
+from scripts.ci import fast_gate
+
+original = fast_gate.pytest_command
+def timed(*args, **kwargs):
+    return original(*args, **kwargs) + ["-p", "no:cacheprovider", "--durations=20"]
+
+fast_gate.pytest_command = timed
+raise SystemExit(fast_gate.main())
+PY
+```
+
+PR updates cancel earlier runs of the same workflow for that PR. Each push
+to main or develop keeps its own checks because it covers a separate diff.
+The nightly full matrix still checks every domain.
+
 ## Before the changes on 20 December 2026
 
 Sampled up to 30 latest runs per workflow with `gh api repos/{owner}/{repo}/actions/workflows/FILE/runs?per_page=30`. Times in seconds include queueing, from `created_at` to `updated_at` for completed runs excluding skips and cancellations. Shares use all sampled runs. Failed job steps and selected logs identify causes. Cancellation events show which trigger was affected. Forecasts above have yet to be measured on hosted runners.
