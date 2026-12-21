@@ -83,6 +83,10 @@ IMO MSC.1/Circ.1175/Rev.2, annex, appendix A, 3.2.1 gives the ship design MBL of
 
 The rope tables in `src/digitalmodel/data/marine_engineering/aqwa/rope.csv` list sizes and breaking loads by maker. Two ropes of equal strength can differ widely in stretch. HMPE stretches far less than polypropylene or polyester of the same strength, so changing the fibre changes line loads and the effect of tide even when the breaking load stays the same.
 
+## Line lengths and angles at every tide and draft
+
+`digitalmodel.subsea.mooring_analysis.berth_geometry` places each body (ship, barge, jetty) from its body-fixed fittings and sweeps water level and draft. A floating body is set by plan position, heading, draft and trim; a fixed body stays at its datum. For each line it returns the chock-to-hook length, the vertical angle (below horizontal at the chock) and the plan angle to the ship's bow direction, and picks the steepest case per line. `Sweep.berth_lines` returns `BerthLine` objects at those cases. Lines between two floating bodies do not change with tide; lines to a fixed body do. OCIMF MEG4 (2018), 3.4.2 takes the vertical angle at the lightest ballasted condition, so include that draft in the sweep.
+
 ## Next improvements
 
 - Line weight and sag, and friction where a line bends round the hull.
