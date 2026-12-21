@@ -369,6 +369,15 @@ docs/reports/*
 !/docs/reports/modules/capping_stack/manifest.json
 !/docs/reports/modules/capping_stack/README.md
 
+# Offshore container module report (#3325).
+!/docs/reports/modules/offshore_container/
+/docs/reports/modules/offshore_container/*
+!/docs/reports/modules/offshore_container/index.html
+!/docs/reports/modules/offshore_container/changes.json
+!/docs/reports/modules/offshore_container/results.json
+!/docs/reports/modules/offshore_container/manifest.json
+!/docs/reports/modules/offshore_container/README.md
+
 # Retain only the deterministic mooring_analysis module report deliverables.
 !/docs/reports/modules/mooring_analysis/
 /docs/reports/modules/mooring_analysis/*
@@ -738,6 +747,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_structural_analysis_module_report.py
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
+!/scripts/reports/build_offshore_container_module_report.py
 !/scripts/reports/build_mooring_analysis_module_report.py
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py

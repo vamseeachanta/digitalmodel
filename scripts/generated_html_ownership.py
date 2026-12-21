@@ -63,6 +63,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_offshore_container_module_report.py": (
+        "renders the offshore-container screening analysis under "
+        "docs/reports/modules/offshore_container, not docs/api; "
+        "tests/reporting/test_offshore_container_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
