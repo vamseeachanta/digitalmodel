@@ -354,7 +354,7 @@ BERTH_LINE_LIMIT = ModuleEntry(
     codes=(
         CodeEntry("OCIMF MEG4 (2018)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_meg4,
                   "working limit as a share of line MBL"),
-        CodeEntry("UFC 4-159-03 (2020)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_ufc,
+        CodeEntry("UFC 4-159-03 (2026)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_ufc,
                   "minimum quasi-static factor of safety on new break strength"),
         CodeEntry(_PIANC_153B, f"{_BERTH_LIMITS}.PIANC_WG153B_LIMITS", r.berth_line_pianc,
                   "winch brake setting as a share of ship design MBL",
