@@ -1,0 +1,1 @@
+- Main pushes now queue the domain matrix setup one at a time, leaving more hosted runners available for pull requests during merge bursts. Each push still runs the full matrix.
