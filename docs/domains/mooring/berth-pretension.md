@@ -67,15 +67,15 @@ A second layer of line on the drum makes the brake slip at 11 % less, about 53 %
 | New line, line design break force | 100 to 105 % |
 | Synthetic tail, line design break force | 125 to 130 % |
 | Used line, replace when its strength falls to | 75 % |
-| Joining shackle, safe working load | 50 % synthetic, 55 % wire |
+| Joining shackle, SWL | 50 % synthetic, 55 % wire |
 | Winch, highest rated pull | 33 % |
-| Chock, bollard and winch foundation, safe working load | 100 % |
-| Shore point with 1 hook, safe working load | 100 to 118 % |
+| Chock, bollard and winch foundation, SWL | 100 % |
+| Shore point with 1 hook, SWL | 100 to 118 % |
 | Shore point with 2 hooks | 120 to 210 % (United States example 160 %) |
 | Shore point with 3 hooks | 180 to 280 % (220 %) |
 | Shore point with 4 hooks | 240 to 350 % (280 %) |
 
-Table 4. OCIMF MEG4 (2018), figure 1.3, pp. 8 and 9. The shore values are examples that MEG4 takes from PIANC; the low end is a sheltered site and the high end an accidental load. Shore fittings follow the largest ship design MBL the berth is meant for.
+Table 4. OCIMF MEG4 (2018), figure 1.3, pp. 8 and 9. SWL is the rated working load of the fitting. The shore values are examples that MEG4 takes from PIANC; the low end is a sheltered site and the high end an accidental load. Shore fittings follow the largest ship design MBL the berth is meant for.
 
 ### Choosing the breaking load when no certificate is held
 
