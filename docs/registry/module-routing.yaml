@@ -165,7 +165,7 @@ modules:
     entry_point: src/digitalmodel/fea/
     maturity: development
     owner_wiki: docs/domains/fea/straight-scl.md
-    key_tests: [tests/solvers/fea/test_straight_scl.py]
+    key_tests: [tests/solvers/fea/test_straight_scl.py, tests/solvers/fea/test_tension_patch.py, tests/structural/mesh_machine/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
