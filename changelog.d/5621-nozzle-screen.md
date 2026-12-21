@@ -1,0 +1,1 @@
+- Consolidate nozzle figures and the illustrative pressure fatigue screen; state full stress range, curve basis and absence of a weld strength reduction factor, and check signed torque and closed-end pressure balance without a native solver.

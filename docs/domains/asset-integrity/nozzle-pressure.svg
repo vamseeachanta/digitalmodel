@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 230" role="img">
+<title>Pressure case · von Mises stress (MPa)</title>
+<rect width="396" height="230" fill="white"/>
+<g font-family="Arial, sans-serif" font-size="13" fill="#344863">
+<text x="46" y="15" font-weight="bold">Pressure case · von Mises stress (MPa)</text>
+<path d="M46 177.00h250" stroke="#d4deea"/>
+<text x="36" y="181.00" text-anchor="end">120</text>
+<path d="M46 140.50h250" stroke="#d4deea"/>
+<text x="36" y="144.50" text-anchor="end">160</text>
+<path d="M46 104.00h250" stroke="#d4deea"/>
+<text x="36" y="108.00" text-anchor="end">200</text>
+<path d="M46 67.50h250" stroke="#d4deea"/>
+<text x="36" y="71.50" text-anchor="end">240</text>
+<path d="M46 31.00h250" stroke="#d4deea"/>
+<text x="36" y="35.00" text-anchor="end">280</text>
+<text x="46.00" y="198" text-anchor="middle">2.5</text>
+<text x="129.33" y="198" text-anchor="middle">1.25</text>
+<text x="212.67" y="198" text-anchor="middle">0.625</text>
+<text x="296.00" y="198" text-anchor="middle">0.3125</text>
+<text x="171" y="220" text-anchor="middle">Corner spacing h (mm)</text>
+<g fill="#ae481b">
+<polyline points="46.00,152.66 129.33,126.98 212.67,88.25 296.00,32.34" fill="none" stroke="#ae481b" stroke-width="2.5"/>
+<circle cx="46.00" cy="152.66" r="3.8"/>
+<circle cx="129.33" cy="126.98" r="3.8"/>
+<circle cx="212.67" cy="88.25" r="3.8"/>
+<circle cx="296.00" cy="32.34" r="3.8"/>
+<text x="306" y="36.34" font-weight="bold">Edge max</text></g>
+<g fill="#225b9c">
+<polyline points="46.00,112.37 129.33,111.31 212.67,110.55 296.00,110.02" fill="none" stroke="#225b9c" stroke-width="2.5"/>
+<circle cx="46.00" cy="112.37" r="3.8"/>
+<circle cx="129.33" cy="111.31" r="3.8"/>
+<circle cx="212.67" cy="110.55" r="3.8"/>
+<circle cx="296.00" cy="110.02" r="3.8"/>
+<text x="306" y="114.02" font-weight="bold">M + B</text></g>
+<g fill="#007568">
+<polyline points="46.00,152.87 129.33,153.27 212.67,153.59 296.00,153.81" fill="none" stroke="#007568" stroke-width="2.5"/>
+<circle cx="46.00" cy="152.87" r="3.8"/>
+<circle cx="129.33" cy="153.27" r="3.8"/>
+<circle cx="212.67" cy="153.59" r="3.8"/>
+<circle cx="296.00" cy="153.81" r="3.8"/>
+<text x="306" y="157.81" font-weight="bold">M</text></g>
+</g>
+</svg>

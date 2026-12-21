@@ -175,3 +175,42 @@ def test_torque_variants_change_only_the_requested_inputs():
     assert set(base) - set(sliding) == {"4,1,1"}
     assert {"4,2,2", "4,3,3", "1,1,1", "1,3,3", "3,2,2", "3,3,3"} <= set(sliding)
     assert "1,2,2" not in sliding and "3,1,1" not in sliding
+
+
+def test_closed_end_hand_balance_without_native_solver():
+    # Lame: A=p*a^2/(b^2-a^2), B=A*b^2. Integrating hoop
+    # A+B/r^2 over [a,b] gives A+B/(a*b)=p*a/t=100 MPa.
+    # Axial force is A*pi*(b^2-a^2)=p*pi*a^2=500000*pi N.
+    from digitalmodel.solvers.calculix.stress_linearization import linearize
+
+    a, b, p = 500, 510, 2
+    axial = p * a**2 / (b**2 - a**2)
+    assert axial == pytest.approx(5000 / 101)
+    assert axial * np.pi * (b**2 - a**2) == pytest.approx(500000 * np.pi)
+    r = np.linspace(a, b, 4097)
+    stress = np.zeros((len(r), 6))
+    stress[:, 0] = axial
+    stress[:, 1] = axial * (1 + b**2 / r**2)
+    stress[:, 2] = axial * (1 - b**2 / r**2)
+    line = linearize(r - a, stress)
+    assert line.membrane[:2] == pytest.approx([5000 / 101, 100], abs=1e-8)
+    check_far(line)
+
+
+def test_pressure_cards_balance_both_cap_thrusts_without_mesher():
+    # Two curved brick corner sets cover shell bore/end and neck bore/end.
+    # Only corners are used by face selection; midsides are unnecessary here.
+    shell = [(x, r*np.sin(t), -r*np.cos(t))
+             for x, r, t in [(1190,500,0),(1200,500,0),(1200,500,.1),(1190,500,.1),
+                             (1190,510,0),(1200,510,0),(1200,510,.1),(1190,510,.1)]]
+    neck = [(r*np.cos(t), r*np.sin(t), z)
+            for r,t,z in [(40,0,600),(50,0,600),(50,.1,600),(40,.1,600),
+                          (40,0,610),(50,0,610),(50,.1,610),(40,.1,610)]]
+    cards = list(pressure_cards(Vessel(), np.array(shell+neck),
+                               np.arange(16).reshape(2,8), 2))[1:]
+    loads = {row.split(',')[1]: float(row.split(',')[2]) for row in cards}
+    assert loads['P1'] == loads['P6'] == 2
+    # Shell half-end and neck quarter-end reflect to these full thrusts.
+    # Negative pressure is tensile end traction in CalculiX.
+    assert -loads['P4'] * np.pi*(510**2-500**2) == pytest.approx(500000*np.pi)
+    assert -loads['P2'] * np.pi*(50**2-40**2) == pytest.approx(3200*np.pi)
