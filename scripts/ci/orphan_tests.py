@@ -28,7 +28,8 @@ OPAQUE_STEPS = {
     "docs": "21422580722acd91e85c",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards.
     "full-matrix-sweep": "75dc550e9b1b94d17c5b",
-    "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
+    # Runtime resolver added to explicit pytest and Ruff lists; OC4 selectors retained.
+    "gmsh-meshing-tests": "caecda72b3e29afde591",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "2d0edd785ce9382860c3",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
