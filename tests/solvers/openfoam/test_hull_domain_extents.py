@@ -114,10 +114,14 @@ def test_the_defaults_are_todays_values_so_existing_callers_do_not_move(
 
 
 def test_each_multiple_reaches_the_emitted_box(full_scale, stl_file) -> None:
+    """Hand check (#2033): bow 160.2 m, stern -1.0 m, Lpp 158.20 m.
+
+    Inlet 160.2 + 2.0 x 158.20 = 476.6 m; outlet -1.0 - 3.5 x 158.20 = -554.7 m.
+    """
     lpp = full_scale.lpp_m
     domain = derive_hull_case(_config(full_scale, stl_file, **TRIMMED)).domain
-    assert domain.x_inlet == pytest.approx(TRIMMED["upstream_lpp"] * lpp)
-    assert domain.x_outlet == pytest.approx(-TRIMMED["downstream_lpp"] * lpp)
+    assert domain.x_inlet == pytest.approx(476.6)
+    assert domain.x_outlet == pytest.approx(-554.7)
     assert domain.y_side == pytest.approx(-TRIMMED["lateral_lpp"] * lpp)
     assert domain.z_levels[0] == pytest.approx(-TRIMMED["depth_lpp"] * lpp)
     assert domain.z_levels[-1] == pytest.approx(TRIMMED["freeboard_lpp"] * lpp)
@@ -250,3 +254,67 @@ def test_the_floor_moves_with_the_draft_to_lpp_ratio() -> None:
     build_hull_domain(deep_manifest, freeboard_lpp=_freeboard_floor(deep_manifest) + 0.02)
     with pytest.raises(HullDomainError, match="FS_OUTER_LPP"):
         build_hull_domain(deep_manifest, freeboard_lpp=0.30)
+
+
+# --------------------------------------------------------------------------- #
+#  Clearances are measured from the hull's ends (#2033)
+# --------------------------------------------------------------------------- #
+
+def _shifted(manifest_dict: Dict[str, Any], dx: float) -> HullManifest:
+    d = json.loads(json.dumps(manifest_dict))
+    d["bbox_min_m"][0] += dx
+    d["bbox_max_m"][0] += dx
+    return HullManifest.from_dict(d)
+
+
+def test_default_clearances_run_from_the_bow_and_the_stern(full_scale) -> None:
+    """Hand check: bow 160.2 m, stern -1.0 m, Lpp 158.20 m, defaults 2.0/4.5.
+
+    Inlet 160.2 + 2.0 x 158.20 = 476.6 m; outlet -1.0 - 4.5 x 158.20 =
+    -712.9 m; length 1189.5 m. Placed about the origin it was 316.4 m and
+    -711.9 m (1028.3 m), a forward clearance of 156.2 m = 0.987 Lpp.
+    """
+    domain = build_hull_domain(full_scale)
+    assert domain.x_inlet == pytest.approx(476.6)
+    assert domain.x_outlet == pytest.approx(-712.9)
+    assert domain.length == pytest.approx(1189.5)
+    lpp = full_scale.lpp_m
+    assert (domain.x_inlet - full_scale.bbox_max_m[0]) / lpp == pytest.approx(UPSTREAM_LPP)
+    assert (full_scale.bbox_min_m[0] - domain.x_outlet) / lpp == pytest.approx(DOWNSTREAM_LPP)
+
+
+@pytest.mark.parametrize("dx", [50.0, -30.0])
+def test_an_off_origin_hull_keeps_its_clearances(full_scale, dx) -> None:
+    """Moving the hull in x moves both planes by the same amount."""
+    base = build_hull_domain(full_scale)
+    moved = build_hull_domain(_shifted(FULL_SCALE, dx))
+    assert moved.x_inlet == pytest.approx(base.x_inlet + dx)
+    assert moved.x_outlet == pytest.approx(base.x_outlet + dx)
+    assert moved.length == pytest.approx(base.length)
+    assert moved.location_in_mesh[0] == pytest.approx(base.location_in_mesh[0] + dx)
+
+
+def test_trimmed_multiples_are_exact_clearances(full_scale) -> None:
+    lpp = full_scale.lpp_m
+    domain = build_hull_domain(full_scale, upstream_lpp=2.0, downstream_lpp=3.5)
+    assert (domain.x_inlet - full_scale.bbox_max_m[0]) / lpp == pytest.approx(2.0)
+    assert (full_scale.bbox_min_m[0] - domain.x_outlet) / lpp == pytest.approx(3.5)
+
+
+def test_keep_point_and_boxes_stay_inside_the_moved_domain(full_scale) -> None:
+    for manifest in (full_scale, _shifted(FULL_SCALE, 50.0)):
+        domain = build_hull_domain(manifest)
+        x, y, z = domain.location_in_mesh
+        assert domain.x_outlet < x < manifest.bbox_min_m[0]
+        assert domain.y_side < y < domain.y_centreplane
+        assert domain.z_levels[0] < z < domain.waterline
+        for lo, hi in refinement_boxes(manifest, domain):
+            assert domain.x_outlet <= lo[0] and hi[0] <= domain.x_inlet
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan"), float("inf")])
+def test_a_non_positive_or_non_finite_clearance_is_refused(full_scale, bad) -> None:
+    with pytest.raises(HullDomainError):
+        build_hull_domain(full_scale, upstream_lpp=bad)
+    with pytest.raises(HullDomainError):
+        build_hull_domain(full_scale, downstream_lpp=bad)

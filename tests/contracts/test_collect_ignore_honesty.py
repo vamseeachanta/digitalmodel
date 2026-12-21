@@ -40,9 +40,6 @@ COLLECTS_BUT_RED = {
     "tests/workflows/orcawave/test_end_to_end.py": (
         "3 of 11 fail importing the removed src.mcp.orcawave tree"
     ),
-    MARKITDOWN_CONVERTER: (
-        "3 tests patch markitdown.MarkItDown after converter.py imported the class"
-    ),
     "tests/hydrodynamics/hull_library/test_hull_library_expansion.py": (
         "WRK-110 hull profiles, panels and catalog entries are not in data/"
     ),

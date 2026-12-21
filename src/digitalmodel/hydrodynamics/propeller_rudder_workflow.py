@@ -30,6 +30,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterable
 
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 from digitalmodel.hydrodynamics.propeller_rudder import (
     RudderForces,
     RudderGeometry,
@@ -69,6 +70,15 @@ OPEN_WATER_HEADERS = [*OPEN_WATER_UNITS, "open_water_status", "open_water_reason
 
 SUPPORTED_METHODS = {"soding", "actuator_disk_flat_plate"}
 SUPPORTED_TABLE_FORMATS = {"csv", "json"}
+
+PAYLOAD_KEYS = ("method", "case", "propulsion", "rudder", "sweep", "outputs")
+RUDDER_KEYS = ("area_m2", "aspect_ratio", "x_from_cg_m", "dihedral_deg")
+# Soding/Brix scales the rudder force with C_rp x thrust; rudder area and aspect
+# ratio enter only the actuator-disk flat-plate method (#5415).
+SODING_RUDDER_NOT_USED = {
+    "area_m2": "not used by the Soding/Brix method: the force is C_rp x thrust; used by actuator_disk_flat_plate",
+    "aspect_ratio": "not used by the Soding/Brix method: the force is C_rp x thrust; used by actuator_disk_flat_plate",
+}
 
 _METHOD_FUNCS = {
     "soding": soding_forces,
@@ -195,9 +205,11 @@ def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderI
     if missing:
         raise ValueError(f"missing required top-level sections: {missing}")
 
+    refuse_unknown_keys("propeller_rudder", payload, PAYLOAD_KEYS)
     case = payload["case"]
     propulsion = payload["propulsion"]
     rudder_cfg = payload["rudder"]
+    refuse_unknown_keys("propeller_rudder.rudder", rudder_cfg, RUDDER_KEYS)
     sweep = payload["sweep"]
     outputs = payload["outputs"]
 
@@ -398,6 +410,10 @@ def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
         "method": config.method,
         "units": _units_metadata(),
     }
+    if config.method == "soding":
+        metadata["inputs_not_used"] = inputs_not_used(
+            "rudder", config.raw.get("rudder"), SODING_RUDDER_NOT_USED
+        )
     if config.open_water:
         metadata["units"].update(OPEN_WATER_UNITS)
         metadata["open_water"] = {

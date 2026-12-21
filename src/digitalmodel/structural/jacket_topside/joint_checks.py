@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Mapping, Optional
 
+from digitalmodel.common.limits import within_limit
+
 STANDARD = "API RP 2A-WSD, 21st edition, Errata and Supplement 3 (October 2007)"
 
 FS_BASIC = 1.60
@@ -545,7 +547,7 @@ def joint_strength_uc(
         allowable_ipb_moment=allowable_ipb,
         allowable_opb_moment=allowable_opb,
         unity_check=uc,
-        passes=uc <= 1.0,
+        passes=within_limit(uc, 1.0),
         joint_type=max(fractions, key=fractions.get),
         details={
             "standard": STANDARD,

@@ -1,15 +1,15 @@
 {
   "run_id": "baseline",
   "demo_id": "demo_01",
-  "utc": "2026-12-19T17:01:56.815520+00:00",
-  "git_sha": "cb882d8b394d2aad21446148a9f1ff9b221f5002",
+  "utc": "2026-12-20T00:41:41.109839+00:00",
+  "git_sha": "ee2370eb65487d6d0aec6ba27b28dcab7a242bd3",
   "code_ref": "DNV-RP-F105 (February 2006)",
   "raw_source_path": "examples/demos/gtm/inputs/demo_01_freespan.yml",
   "total_cases": 680,
   "summary_counts": {
     "PASS": 122,
-    "FAIL_IL": 68,
-    "FAIL_CF": 490
+    "FAIL_IL": 70,
+    "FAIL_CF": 488
   },
   "resolved_config": {
     "demo_id": "demo_01",

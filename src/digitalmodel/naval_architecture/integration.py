@@ -7,6 +7,7 @@ Covers Simpson's 1st and 2nd rules as used in USNA EN400 Chapter 2
 for waterplane area, sectional area curves, and volume integration.
 """
 
+import math
 from typing import List
 
 
@@ -24,6 +25,8 @@ def simpsons_first_rule(ordinates: List[float], spacing: float) -> float:
     Returns:
         Integrated area
     """
+    if not (math.isfinite(spacing) and spacing > 0.0):
+        raise ValueError(f"spacing must be finite and > 0, got {spacing}")
     n = len(ordinates)
     if n < 3:
         raise ValueError("Need at least 3 ordinates for Simpson's 1st rule")

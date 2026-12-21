@@ -495,5 +495,15 @@ def jonswap(omega_rad_s: np.ndarray, hs_m: float, tp_s: float, gamma: float = 3.
 
 def standard_deviation(transfer: np.ndarray, spectrum: np.ndarray, omega_rad_s: np.ndarray) -> float:
     """Standard deviation of a response from its transfer function and the wave spectrum."""
+    omega = np.asarray(omega_rad_s, dtype=float)
+    spec = np.asarray(spectrum, dtype=float)
+    if not (np.isfinite(omega).all() and (omega >= 0).all()):
+        raise ValueError("omega_rad_s must be finite and >= 0")
+    if np.any(np.diff(omega) <= 0):
+        raise ValueError("omega_rad_s must be strictly increasing")
+    if not (np.isfinite(spec).all() and (spec >= 0).all()):
+        raise ValueError("spectrum must be finite and >= 0")
+    if not np.isfinite(np.asarray(transfer)).all():
+        raise ValueError("transfer must be finite")
     density = np.abs(transfer) ** 2 * spectrum
     return math.sqrt(float(np.sum((density[1:] + density[:-1]) / 2.0 * np.diff(omega_rad_s))))

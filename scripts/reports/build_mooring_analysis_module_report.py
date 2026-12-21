@@ -31,6 +31,21 @@ CHANGES = [{
         "(#5153). Revision A quoted the dynamic factors 1.67 and 1.25. No tension or "
         "pass result changed."
     ),
+}, {
+    "revision": "C", "date": "2026-12-20",
+    "change": (
+        "The lift-off reach is evaluated as a*asinh(L/a), equal to a*acosh(1 + z/a) "
+        "without its precision loss as z/a tends to 0 (#4349). The reported reach "
+        "agrees with revision B to within the relative tolerance 1e-12 of the hand check."
+    ),
+}, {
+    "revision": "D", "date": "2026-12-20",
+    "change": (
+        "A safety factor in Table 7.2 now carries the digits that separate it from the "
+        "factor beside it, so 1.66996 against 1.67 reads 1.66996, not 1.6700, beside a "
+        "failed screen (PRO-122). No tension, factor or pass result changed, and every "
+        "value of this example reads as in revision C."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
@@ -127,6 +142,13 @@ INVENTORY = {
 def _sig(value, digits):
     """Round to significant digits so platform libm and roundoff noise cannot reach the bytes."""
     return float(f"{value:.{digits - 1}e}")
+
+
+def factor_text(value, required):
+    """Four decimals; beside the required factor, the digits that separate the two (PRO-122)."""
+    from digitalmodel.common.limits import display_round
+    shown = display_round(value, 4, required)
+    return f"{shown:.4f}" if round(shown, 4) == shown else f"{shown:.12g}"
 
 
 def json_text(value):
@@ -338,7 +360,7 @@ def render(data):
     screen_rows = "".join(
         f'<tr><td>{r["mbl_kn"]:.0f}</td><td>{escape(r["case"])}</td><td>{r["n_results"]}</td>'
         f'<td>{r["load_increase_factor"]:.4f}</td><td>{r["max_tension_kn"]:.3f}</td>'
-        f'<td>{r["safety_factor"]:.4f}</td><td>{r["required_factor"]:.2f}</td><td>{r["passes"]}</td>'
+        f'<td>{factor_text(r["safety_factor"], r["required_factor"])}</td><td>{r["required_factor"]:.2f}</td><td>{r["passes"]}</td>'
         f'<td>{escape(r["strength_factor_basis"])}</td></tr>'
         for r in data["screens"]
     )

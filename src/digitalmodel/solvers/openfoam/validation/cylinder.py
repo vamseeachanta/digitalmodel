@@ -80,6 +80,10 @@ def strouhal_number(
     Raises:
         ValueError: If ``diameter`` or ``velocity`` is not positive.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(shedding_frequency)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"shedding_frequency must be finite and > 0, got {shedding_frequency!r}")
     if diameter <= 0.0:
         raise ValueError(f"diameter must be positive, got {diameter}")
     if velocity <= 0.0:
@@ -103,6 +107,13 @@ def shedding_frequency(
     Raises:
         ValueError: If ``diameter`` is not positive.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(strouhal)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"strouhal must be finite and > 0, got {strouhal!r}")
+    v = float(velocity)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"velocity must be finite and > 0, got {velocity!r}")
     if diameter <= 0.0:
         raise ValueError(f"diameter must be positive, got {diameter}")
     return strouhal * velocity / diameter

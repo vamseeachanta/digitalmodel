@@ -1,4 +1,5 @@
 import ast
+import math
 import os
 import pathlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -519,12 +520,43 @@ class Mooring:
             fender_force_df.at[index, "delta_compression"] = shift
         return -shift
 
+    @staticmethod
+    def _finite_float(value, name):
+        """Float of ``value``; ValueError when it is missing or not finite (#4966)."""
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"{name} is missing or not a number: {value!r}") from None
+        if not math.isfinite(number):
+            raise ValueError(f"{name} is not finite: {value!r}")
+        return number
+
     def get_tension_criteria(self, cfg, group, target_pre_tension_df):
-        tolerance = group["target_pretension"]["tolerance"]
+        """
+        True when every line tension is within the tolerance of its target:
+        |T - T_target| / T_target x 100 <= tolerance (%).
+
+        Missing, zero, negative or non-finite targets, tensions or tolerance,
+        and an empty table, raise ValueError instead of passing (#4966).
+        """
+        tolerance = self._finite_float(
+            group["target_pretension"]["tolerance"], "pretension tolerance"
+        )
+        if tolerance < 0:
+            raise ValueError(f"pretension tolerance must be >= 0 %, got {tolerance}")
+        if len(target_pre_tension_df) == 0:
+            raise ValueError("no lines to check against the target pretension")
         tension_criteria_pass_flag = True
         for index, row in target_pre_tension_df.iterrows():
-            current_tension = row["current_tension"]
-            target_tension = row["target_tension"]
+            name = row.get("ObjectName", index)
+            current_tension = self._finite_float(
+                row["current_tension"], f"{name} current tension"
+            )
+            target_tension = self._finite_float(
+                row["target_tension"], f"{name} target tension"
+            )
+            if target_tension <= 0:
+                raise ValueError(f"{name} target tension must be positive, got {target_tension}")
             tension_difference = (
                 abs(current_tension - target_tension) / target_tension * 100
             )
@@ -534,20 +566,39 @@ class Mooring:
         return tension_criteria_pass_flag
 
     def get_fender_criteria(self, cfg, group, output_dict):
-        tolerance = group["target_fender_force"]["tolerance"]
+        """
+        True when the fender resultant is within the tolerance of its target:
+        | |sum F_i| - R | / R x 100 <= tolerance (%).
+
+        A missing or non-finite fender force, a zero, negative or non-finite
+        target, or no fenders raise ValueError instead of passing (#4966).
+        """
+        tolerance = self._finite_float(
+            group["target_fender_force"]["tolerance"], "fender force tolerance"
+        )
+        if tolerance < 0:
+            raise ValueError(f"fender force tolerance must be >= 0 %, got {tolerance}")
         fender_force_df = output_dict["fender_force_df"]
-        fender_criteria_pass_flag = True
-        total_fender_force_current = fender_force_df["current_fender_force"].sum()
-        total_fender_force_target = group["target_fender_force"]["resultant_force"]
+        if len(fender_force_df) == 0:
+            raise ValueError("no fenders to check against the target resultant")
+        forces = [
+            self._finite_float(value, f"fender force {i}")
+            for i, value in enumerate(fender_force_df["current_fender_force"])
+        ]
+        total_fender_force_current = sum(forces)
+        total_fender_force_target = self._finite_float(
+            group["target_fender_force"]["resultant_force"], "target fender resultant"
+        )
+        if total_fender_force_target <= 0:
+            raise ValueError(
+                f"target fender resultant must be positive, got {total_fender_force_target}"
+            )
         fender_force_difference = (
             abs(abs(total_fender_force_current) - total_fender_force_target)
             / total_fender_force_target
             * 100
         )
-        if fender_force_difference > tolerance:
-            fender_criteria_pass_flag = False
-
-        return fender_criteria_pass_flag
+        return not fender_force_difference > tolerance
 
     def get_iteration_flag(
         self, cfg, group, force_balance_analysis_dict, current_iteration

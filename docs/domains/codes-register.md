@@ -35,7 +35,7 @@ kept in sync with `codes.REGISTER` by
 | API RP 2RD | 2013 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
 | API STD 2RD | 2013 | `.../wall_thickness_codes/api_std_2rd.py` | `test_wall_thickness_codes` |
 | DNV-ST-F201 | 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
-| DNV-ST-F101 | 2021 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver` |
+| DNV-OS-F101 | 2013 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver`, `test_low_class_system_pressure_test` |
 | PD 8010-2 | 2015 | `.../wall_thickness_codes/pd_8010_2.py` | `test_wall_thickness_codes` |
 | ISO 13623 | 2017 | `.../wall_thickness_codes/iso_13623.py` | `test_wall_thickness_codes` |
 | ASME B31.4 | 2019 | `.../wall_thickness_codes/asme_b31_4.py` | `test_wall_thickness_codes` |

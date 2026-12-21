@@ -9,6 +9,7 @@ import math
 from html import escape
 
 from digitalmodel.lifting_lug.assessment import PadeyeAssessment
+from digitalmodel.reporting.display import format_ratio
 
 
 def _number(value: float | None) -> str:
@@ -43,7 +44,9 @@ def render_report(result: PadeyeAssessment) -> str:
         f"<tr><td>{escape(check.name)}</td>"
         f"<td>{_number(check.demand_mpa)}</td>"
         f"<td>{_number(check.allowable_mpa)}</td>"
-        f"<td>{_number(check.utilization)}</td><td>{check.status}</td></tr>"
+        # One decimal, plus the digits that keep a utilization above 1 from
+        # reading 1.0 beside its FAIL; a missing one reads not evaluated (#5438).
+        f"<td>{format_ratio(check.utilization, 1)}</td><td>{check.status}</td></tr>"
         for check in result.checks
     )
     evidence = "\n".join(

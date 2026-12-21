@@ -28,11 +28,16 @@ class MooringCondition(str, Enum):
     DAMAGED_QUASI_STATIC = "damaged-quasi-static"
 
 
+# The ABS record lives in the engineering-standards wiki (#4253).
+ABS_POSITION_MOORING_WIKI_PATH: Final = (
+    "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
+)
+
 _ABS_POSITION_MOORING_CITATION_TEMPLATE: Final = {
     "code_id": "ABS-POSITION-MOORING",
     "publisher": "ABS",
     "revision": "2022-04",
-    "wiki_path": "wikis/engineering/wiki/standards/abs-position-mooring.md",
+    "wiki_path": ABS_POSITION_MOORING_WIKI_PATH,
 }
 
 

@@ -59,9 +59,9 @@ Keys not in the schema (for example `operational_limits` in `offshore.yml`) are 
 
 Cross-check: the file is rejected if `water_depth` is smaller than the moored vessel draft.
 A finite `water_depth` is refused at calculation unless `accept_placeholder_depth_factor` is `true`.
-Of the numerical settings only `cache_size` changes behaviour today; `num_points`, `integration_tolerance`,
-`max_iterations` and `depth_modes` are validated and stored but the integration uses fixed
-tolerances and 10 harmonic terms ([README.md](README.md#known-limitations)).
+`integration_tolerance` is the absolute and relative tolerance of the force integrals (1/m², yaw 1/m). `depth_modes` is the
+number of harmonic terms in the placeholder depth factor. `num_points` and `max_iterations` have no effect, and
+setting one gives a warning ([README.md](README.md#known-limitations)).
 `stagger_distance`, `lateral_separation` and `passing_velocity` are read by the CLI and the workflow
 router; `calculate_forces` takes them as arguments.
 
@@ -124,7 +124,7 @@ merged = merger.merge({"environment": {"water_depth": 40.0}}, {"environment": {"
 
 `UnitConverter().convert(value, from_unit, to_unit)` handles length (`m`, `ft`), force (`N`, `kN`, `MN`, `lbf`, `kip`),
 moment (`N.m`, `kN.m`, `MN.m`), velocity (`m/s`, `knots`, `kt`, `ft/s`) and density (`kg/m3`, `sg`).
-An unrecognised source unit returns the value unchanged. For Imperial vessel data use
+An unknown unit, or two units of different kinds, raises `ValueError`. For Imperial vessel data use
 `PassingShipCalculator.from_imperial`. Unit table for the module: [CONVENTIONS.md](../../../../src/digitalmodel/hydrodynamics/passing_ship/CONVENTIONS.md).
 
 ## Python configuration

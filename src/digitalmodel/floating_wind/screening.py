@@ -41,6 +41,7 @@ from digitalmodel.floating_wind.floaters import (
     build_floater,
 )
 from digitalmodel.orcaflex.batch_parametric import ParameterSweep, ParametricStudy
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "LoadCase",
@@ -123,7 +124,7 @@ def _stability_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
         name="stability",
         value=p.GM_m,
         limit=c.gm_min_m,
-        passed=margin >= 0.0,
+        passed=within_limit(c.gm_min_m, p.GM_m),
         margin=margin,
         basis="intact GM vs minimum (DNV-OS-C301)",
     )
@@ -140,7 +141,7 @@ def _motion_check(
         name="motion",
         value=governing,
         limit=c.daf_limit,
-        passed=margin >= 0.0,
+        passed=within_limit(governing, c.daf_limit),
         margin=margin,
         basis=f"max(heave,pitch) DAF at Tp={lc.tp_s:g}s",
     )
@@ -192,7 +193,7 @@ def _mooring_check(
         name="mooring",
         value=offset,
         limit=c.max_offset_m,
-        passed=margin >= 0.0,
+        passed=within_limit(offset, c.max_offset_m),
         margin=margin,
         basis="steady offset magnitude = |load| / mooring stiffness vs allowable",
     )

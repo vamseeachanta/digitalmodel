@@ -176,7 +176,9 @@ class TestStresses:
     def test_max_von_mises(self, parser):
         assert parser.get_max_von_mises() == pytest.approx(1.279171e7)
         assert parser.get_max_von_mises("HEXA8") == pytest.approx(1.279171e7)
-        assert parser.get_max_von_mises("QUAD4") == 0.0
+        # No QUAD4 rows: unknown, not a zero stress (PRO-83, #2134).
+        with pytest.raises(ValueError, match="QUAD4"):
+            parser.get_max_von_mises("QUAD4")
 
     def test_bar_block_is_skipped_gracefully(self, parser):
         s = parser.parse_f06()["element_stresses"]

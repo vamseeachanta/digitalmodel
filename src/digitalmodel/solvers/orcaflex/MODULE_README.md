@@ -514,9 +514,9 @@ not possible on Linux. To transfer this work to a Windows machine:
    uv sync
    ```
 
-3. **Install OrcaFlex Demo** from [Orcina](https://www.orcina.com/orcaflex/demo/):
-   - Download and run the installer (`Setup.exe` or `OrcaFlex64.msi`)
-   - Default location: `C:\Program Files (x86)\Orcina\OrcaFlex\Demo\`
+3. **Confirm licensed OrcaFlex access** for the API load tests. For a
+   licence-free check with Orcina-signed examples, follow the
+   [demo troubleshooting guide](../../../../docs/orcaflex/demo-troubleshoot.md).
 
 4. **Install OrcFxAPI**:
    ```powershell

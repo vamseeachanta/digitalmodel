@@ -103,7 +103,7 @@ The legacy-validated port is `digitalmodel.hydrodynamics.wang_passing_ship`, des
 
 ## Known limitations
 
-- `CalculationConfig.num_points`, `integration_tolerance`, `max_iterations` and `depth_modes` are validated but do not change the integration; it uses fixed tolerances and 10 harmonic terms.
+- `CalculationConfig.num_points` and `max_iterations` have no effect, because the integration is adaptive; setting one gives a `UserWarning`.
 - The finite-depth factor is a simplified harmonic series, refused unless `accept_placeholder_depth_factor` is set. It is not Wang's image-method sum (see [methodology.md](methodology.md#finite-depth-correction)).
 
 ## Troubleshooting

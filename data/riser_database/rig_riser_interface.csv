@@ -4,7 +4,7 @@ drillship-10k-stack-511kip,drillship,,,,,,,,,,,,,,wikis/riser-projects/wiki/data
 drillship-15k-stack-784kip,drillship,,,,,,,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,drillship class keyed by subsea stack GA mass; lighter variant
 drillship-15k-stack-893kip,drillship,,,,,,,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,drillship class keyed by subsea stack GA mass; deeper-water-rated variant
 drillship-16w-wireline,drillship,,wireline,,,,,16,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,wireline-tensioner drillship class; two wires may fail per the tension criterion
-drillship-6g-16x3600k-dat,drillship,16,direct-acting,3600,unconfirmed,,60,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,sixth-generation drillship class with direct-acting tensioners
+drillship-6g-16x3600k-dat,drillship,16,direct-acting,3600,system,,60,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,"sixth-generation drillship class with direct-acting tensioners; capacity basis assumed: the system rating of all 16 units, the lower-capacity reading of the registry summaries (#4866); the source page is not public"
 drillship-generic-market,drillship,,direct-acting,3500,unconfirmed,50,65,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,market-typical capability figures for screening
 semisub-10x250k-wireline,semisub,10,wireline,250,per_unit,,,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,wireline-tensioner DP semisub class
 semisub-12x125k-wireline,semisub,12,wireline,125,per_unit,,,,,,,,,,wikis/riser-projects/wiki/datasets/stackup-registry.md,wireline-tensioner semisub class; two lines may fail per the tension criterion

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import math
 from typing import Dict, Optional
+from digitalmodel.common.inputs import require_inputs
 
 #: Seawater unit weight, API RP 2A-WSD Sec. 3.2.5.a: 64 lb/ft3.
 SEAWATER_UNIT_WEIGHT_LB_FT3 = 64.0
@@ -102,11 +103,13 @@ def _condition(one_third_increase: bool) -> str:
 
 def geometric_parameter_m(D: float, t: float, L: float) -> float:
     """M = (L/D)(2D/t)^0.5, Eq. 3.2.5-5."""
+    require_inputs(D=(D, 'positive'), t=(t, 'positive'), L=(L, 'positive'))  # #5364
     return (L / D) * math.sqrt(2.0 * D / t)
 
 
 def hoop_buckling_coefficient(M: float, dt: float) -> float:
     """Ch, Sec. 3.2.5.b item 1 (five ranges of M)."""
+    require_inputs(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
     if M >= 1.6 * dt:
         return 0.44 / dt
     if M >= 0.825 * dt:
@@ -120,6 +123,7 @@ def hoop_buckling_coefficient(M: float, dt: float) -> float:
 
 def critical_hoop_stress(Fhe: float, Fy: float) -> float:
     """Fhc, Eq. 3.2.5-6."""
+    require_inputs(Fhe=(Fhe, 'positive'), Fy=(Fy, 'positive'))  # #5364
     if Fhe <= 0.55 * Fy:
         return Fhe
     if Fhe <= 1.6 * Fy:
@@ -146,6 +150,12 @@ def hoop_buckling_stresses(
 
 def local_buckling_stresses(D: float, t: float, Fy: float, E: float) -> Dict[str, float]:
     """Fxe (Eq. 3.2.2-3, C = 0.3) and Fxc (Eq. 3.2.2-4), ksi."""
+    require_inputs(  # #5364
+        D=(D, 'positive'),
+        t=(t, 'positive'),
+        Fy=(Fy, 'positive'),
+        E=(E, 'positive'),
+    )
     dt = D / t
     if dt > 300.0:
         raise ValueError(
@@ -161,6 +171,7 @@ def local_buckling_stresses(D: float, t: float, Fy: float, E: float) -> Dict[str
 
 def hoop_stress(p: float, D: float, t: float) -> float:
     """fh = pD/2t, Eq. 3.2.5-2."""
+    require_inputs(p=(p, 'nonnegative'), D=(D, 'positive'), t=(t, 'positive'))  # #5364
     return p * D / (2.0 * t)
 
 
@@ -179,6 +190,7 @@ def hoop_buckling_uc(
     ``pressure`` is the net external pressure (ksi) and ``unstiffened_length``
     the length L between stiffening rings, diaphragms or end connections (in).
     """
+    require_inputs(pressure=(pressure, 'nonnegative'))  # #5364
     stresses = hoop_buckling_stresses(D, t, unstiffened_length, Fy, E)
     sf_h = SF_HOOP[_condition(one_third_increase)]
     fh = hoop_stress(pressure, D, t)
@@ -198,6 +210,7 @@ def lrfd_1993_hoop_buckling_coefficient(M: float, dt: float) -> float:
     The short-spacing range is 0.737/(M - 0.579) for 1.6 <= M < 0.825 D/t and
     0.80 below M = 1.6; the held scan gives the 1.6 break in both lines.
     """
+    require_inputs(M=(M, 'positive'), dt=(dt, 'positive'))  # #5364
     if M >= 1.6 * dt:
         return 0.44 / dt
     if M >= 0.825 * dt:
@@ -280,6 +293,13 @@ def tension_pressure_uc(
     The interaction value A^2 + B^2 + 2 nu |A| B is returned as the
     unity check (the clause compares it with 1.0).
     """
+    require_inputs(  # #5364
+        fa=(fa, 'finite'),
+        fb=(fb, 'finite'),
+        fh=(fh, 'nonnegative'),
+        Fy=(Fy, 'positive'),
+        Fhc=(Fhc, 'positive'),
+    )
     cond = _condition(one_third_increase)
     sf_x = SF_AXIAL_TENSION[cond]
     sf_h = SF_HOOP[cond]

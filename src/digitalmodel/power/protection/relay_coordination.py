@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 # ── Enums ───────────────────────────────────────────────────────────
 
@@ -239,7 +241,7 @@ def coordination_check(
     )
     margin = t_up - t_down
     return {
-        "pass": margin >= min_margin_s,
+        "pass": within_limit(min_margin_s, margin),
         "margin_s": margin,
         "upstream_time_s": t_up,
         "downstream_time_s": t_down,

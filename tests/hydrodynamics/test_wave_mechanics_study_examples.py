@@ -114,9 +114,9 @@ def test_holtrop_series60_pinned():
     kw = dict(lwl=121.92, beam=16.26, draft=6.50, cb=0.60, cm=0.977, cwp=0.70,
               cp=0.614, lcb_pct=-2.02, cstern=0, abt=0.0, tf=6.50, hb=0.0, at=0.0)
     rt = total_resistance(speed_ms=7.72, **kw)
-    assert rt == pytest.approx(197514.2, rel=1e-4)
+    assert rt == pytest.approx(195697.8, rel=1e-4)
     assert effective_power(rt, 7.72) == pytest.approx(rt * 7.72)
     r_lo = total_resistance(speed_ms=6.17, **kw)
     r_hi = total_resistance(speed_ms=9.26, **kw)
-    assert r_lo == pytest.approx(114042.2, rel=1e-4) and r_hi == pytest.approx(341810.8, rel=1e-4)
+    assert r_lo == pytest.approx(114102.6, rel=1e-4) and r_hi == pytest.approx(353793.7, rel=1e-4)
     assert r_lo < rt < r_hi

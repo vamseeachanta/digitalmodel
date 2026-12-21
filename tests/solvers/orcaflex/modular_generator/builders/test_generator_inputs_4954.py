@@ -92,7 +92,8 @@ def test_power_law_current_keeps_the_surface_speed(current, raw, surface):
     ],
 )
 def test_wave_type_spelling_does_not_lose_height_and_period(name, native, keys):
-    (train,) = environment(waves={"type": name, "height": 4, "period": 9})["WaveTrains"]
+    period_key = "tz" if keys[1] == "WaveTz" else "period"
+    (train,) = environment(waves={"type": name, "height": 4, period_key: 9})["WaveTrains"]
     assert train["WaveType"] == native
     assert [train[key] for key in keys] == [4, 9]
 

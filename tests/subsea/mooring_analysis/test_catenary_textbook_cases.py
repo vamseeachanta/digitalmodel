@@ -372,3 +372,25 @@ def test_stiffness_rejects_negative_total_line_length():
     result = analyzer.solve_catenary(_line(length=500.0), horizontal_tension=981.0)
     with pytest.raises(ValueError, match="positive total line length"):
         analyzer.calculate_stiffness(line, result)
+
+
+def test_check_touchdown_reach_keeps_precision_for_tiny_span():
+    """#4349: L 2000 m, z 0.001 m, so a = (L^2 - z^2)/(2z) = 1.9999999995e9 m.
+
+    x = a*acosh(1 + z/a) = a*asinh(L/a); mpmath at 50 digits gives
+    1999.99999999966667 m for both forms, about L - L^3/(6a^2), never above L.
+    In double precision 1 + z/a = 1 + 5e-13 rounds, and the acosh form returns
+    2000.0889 m; the asinh form keeps full precision.
+    """
+    import numpy as np
+
+    length, depth = 2000.0, 0.001
+    a = (length**2 - depth**2) / (2 * depth)
+    reference = 1999.99999999966667
+    old_form = a * np.arccosh(1 + depth / a)
+    assert old_form - reference > 0.08  # precision loss of the acosh form
+    limit = CatenaryAnalyzer(water_depth=depth).check_touchdown(
+        _line(length), horizontal_distance=0.0
+    )
+    assert limit["max_horizontal_reach"] == pytest.approx(reference, rel=1e-14)
+    assert limit["max_horizontal_reach"] < length

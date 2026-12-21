@@ -35,7 +35,8 @@ class PanelMesh:
         panel_centers: Panel centroids [n_panels x 3] (optional).
         name: Mesh name or identifier.
         format_origin: Original file format.
-        symmetry_plane: Symmetry plane ('x', 'y', 'z', 'xy', 'xz', 'yz', or None).
+        symmetry_plane: Mirrored axes: 'x' for the plane x=0, 'y' for y=0, 'xy' for
+            both, or None for a full mesh.
         reference_point: Reference point for the mesh [x, y, z].
         metadata: Additional mesh information.
     """

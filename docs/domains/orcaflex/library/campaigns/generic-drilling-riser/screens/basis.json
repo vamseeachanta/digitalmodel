@@ -2,14 +2,14 @@
   "template_sha256": "298fa98a2c3065d55b5c05bc67f36106a9bbafda4faa74644a288a7861ec7629",
   "limitations": "Approximate riser-column screen; constant assumed top tension, uniform drag, pinned ends; lower joint angle is not established because effective tension varies along the column. Both joint-angle comparisons are omitted: constant tension can introduce an error of about a factor of two. Weight treats the above-water 20 m as submerged, underestimating column weight by about 1.0 %. Stress retains the constant-tension approximation. Screen tension is the legacy screen reading, not graded, not the modelled tension. attached members, nonlinear tensioner response, pressure stress and wave loading omitted. Geometric extension is not mechanical tensioner stroke. No assembly acceptance is established.",
   "case_table_sha256": "9fb3270db5f3e7ab223c8a5b3cdb71aeef34391ccf79d4edeede2973c4a4cf5a",
-  "screen_csv_sha256": "f35eda7ca22ef2c09b7a6b6584cd9420b1b6a96d48821c11d2cd1e5ba951585c",
+  "screen_csv_sha256": "f7c4bda36ca88ea73435c14328e888751baf0bed07df0601d4ab0bb8a2539c42",
   "calculation_fingerprints": {
-    "generic_campaign.py": "464f817e9785e602876148165dfe1ac3ca02b95e69a11185d75f2c512683a622",
-    "operability.py": "08a7a80df8ceb4104fe19709bda3df89d6b71528a34c6271f4844347b2391c5b",
-    "riser_response.py": "444dbd62bcc1923515a98dece2de62aed14c373516c2d916604fff3782886f1f",
-    "section.py": "b7b8c7436c86d1bf72a0d9b9fbf3e113a31c6ed0ebf2205b48e2f721b006178b",
-    "stackup.py": "c824d847cc4d6c68ba2c6ae4d0989550a3343b9ee334a32e897e8d14db82c60b",
-    "assembly.py": "ef36ab982beddd3c3048ade3bec49c0af4505643dd4fb3ea2f1f32d71996284c",
+    "generic_campaign.py": "5e22f159af183a21078d02793e7c4db45442ce88be99db4808cf908ded3f6f69",
+    "operability.py": "ceb44c4edc1778e8b5fdd467c3816f0f0bffed969a76fe168887cbd81a340a91",
+    "riser_response.py": "c890d99dbd3649aacc4eaa0bc197ebc1800b548c935acd7dbfc1667da7d0bb2d",
+    "section.py": "a677a72b665567ad5c0de403cbb2ca323f6cff6a22f272b9dfa1f1dcc135b8ba",
+    "stackup.py": "d093b6c06f09d2e0af2e22d2d91ef1b412399d00935bc71c9afffc6255a6ff23",
+    "assembly.py": "332f86acb30f52196cef9f215e53feefab540120f058c621a6625a48bc8d2b90",
     "generic_tension.py": "0863f12ef8f6271144898cf265760a66a49a2645d381b02cae668f8ba50a98ac"
   },
   "criteria": {

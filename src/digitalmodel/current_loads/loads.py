@@ -11,6 +11,7 @@ blockage, no dynamic amplification: this is the mean current drag only.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from digitalmodel.current_loads.profiles import CurrentProfile, _check_positive
@@ -22,7 +23,10 @@ NU_SEAWATER = 1.19e-6
 
 
 def drag_per_metre(speed: float, diameter: float, cd: float, rho: float = RHO_SEAWATER) -> float:
-    """Drag force per unit length, N/m, for in-line speed ``speed`` (m/s)."""
+    """Drag force per unit length, N/m, for in-line speed ``speed`` (m/s).
+
+    Morison drag term ``0.5 rho Cd D V^2`` for V >= 0 (magnitude only).
+    """
     _check_positive(diameter, "diameter")
     _check_positive(cd, "cd")
     _check_positive(rho, "rho")
@@ -32,6 +36,11 @@ def drag_per_metre(speed: float, diameter: float, cd: float, rho: float = RHO_SE
 
 
 def reynolds_number(speed: float, diameter: float, nu: float = NU_SEAWATER) -> float:
+    """Re = V D / nu for in-line speed ``speed`` >= 0 (m/s)."""
+    _check_positive(diameter, "diameter")
+    _check_positive(nu, "nu")
+    if not math.isfinite(speed) or speed < 0:
+        raise ValueError(f"speed must be finite and >= 0, got {speed}")
     return speed * diameter / nu
 
 

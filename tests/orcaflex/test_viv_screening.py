@@ -145,10 +145,17 @@ class TestVIVScreening:
 
     def test_low_current_passes(self):
         """Very low current should pass screening (no lock-in)."""
-        viv_input = VIVScreeningInput(current_speed=0.01, outer_diameter=0.3)
-        beam = BeamProperties(length=50.0, mass_per_length=100.0)
+        # Every physical input declared: a pass on model defaults is withheld (#3283 V09).
+        viv_input = VIVScreeningInput(current_speed=0.01, outer_diameter=0.3,
+                                      kinematic_viscosity=1.19e-6, mass_ratio=1.5,
+                                      damping_ratio=0.01)
+        beam = BeamProperties(length=50.0, outer_diameter=0.273, inner_diameter=0.203,
+                              youngs_modulus=207e9, mass_per_length=100.0,
+                              effective_tension=0.0, boundary="pinned_pinned")
         result = viv_screening(viv_input, beam, n_modes=3)
         assert result.screening_pass is True
+        assert result.disposition == "screened"
+        assert result.undeclared_inputs == []
 
     def test_details_per_mode(self):
         """Details should contain one entry per mode."""

@@ -41,12 +41,14 @@ from typing import Optional, Tuple
 import numpy as np
 from scipy.signal import savgol_filter
 
+from digitalmodel.marine_ops._checks import finite_all, non_negative, positive
+
 from .damping import estimate_damping_profile
 from ..solver_guards import deviation_metadata, validate_stroke
 
 # ---------------------------------------------------------------------------
-# Optional numba acceleration. The kernel is a doubly-nested Python loop, so
-# numba gives a large speedup when present, but it is never required.
+# Optional numba acceleration of the marching kernel. It is never required: the
+# kernel works on whole rows of time steps, which numpy runs fast on its own.
 # ---------------------------------------------------------------------------
 try:  # pragma: no cover - exercised implicitly by whichever path is installed
     from numba import njit as _njit
@@ -111,6 +113,8 @@ class RodString:
             raise ValueError("rod string must have at least one section")
         if np.any(self.diameters <= 0) or np.any(self.lengths <= 0):
             raise ValueError("rod diameters and lengths must all be positive")
+        if not (np.isfinite(self.diameters).all() and np.isfinite(self.lengths).all()):
+            raise ValueError("rod diameters and lengths must all be finite")
 
         if self.densities is None:
             self.densities = np.full(n, STEEL_DENSITY_KG_M3)
@@ -123,6 +127,12 @@ class RodString:
         self.coupling_diameters = np.asarray(
             self.coupling_diameters, dtype=np.float64
         )
+        for name in ("densities", "moduli", "coupling_diameters"):
+            values = getattr(self, name)
+            if values.shape != (n,):
+                raise ValueError(f"rod {name} must have one value per section ({n})")
+            if not (np.isfinite(values).all() and (values > 0).all()):
+                raise ValueError(f"rod {name} must all be finite and positive")
 
     @property
     def total_length(self) -> float:
@@ -363,6 +373,10 @@ def build_simulation(
         )
     if strokes_per_minute <= 0:
         raise ValueError(f"strokes_per_minute must be positive; got {strokes_per_minute}")
+    finite_all("position", position)
+    finite_all("load", load)
+    positive(fluid_density=fluid_density, gravity=gravity)
+    non_negative(friction_coefficient=friction_coefficient)
 
     sim = Simulation()
     # Up is the positive marching direction, so negate the conventional card.
@@ -526,93 +540,52 @@ def _march(
     stroke closes on itself.
     """
     for i in range(1, n_x - 1):
-        for j in range(1, n_t - 1):
-            ea_plus = (e_mod[i + 1, j] * area[i + 1, j] + e_mod[i, j] * area[i, j]) / 2.0
-            ea_minus = (e_mod[i - 1, j] * area[i - 1, j] + e_mod[i, j] * area[i, j]) / 2.0
-            rho_a_ij = rho_a[i, j]
-            buoyant_rho_a_ij = buoyant_rho_a[i, j]
-            rho_a_c = rho_a[i, j] * c[i, j]
+        # All time steps 0 .. n_t - 2 at once: row i + 1 reads only rows i and
+        # i - 1. The step before time 0 is n_t - 2, because the last sample
+        # repeats the first.
+        row = u[i, : n_t - 1]
+        above = u[i - 1, : n_t - 1]
+        after = u[i, 1:]
+        before = np.empty(n_t - 1, dtype=np.float64)
+        before[0] = u[i, n_t - 2]
+        before[1:] = u[i, : n_t - 2]
 
-            # Direction of travel, for Coulomb friction.
-            delta = u[i, j + 1] - u[i, j]
-            if delta > 0:
-                sign = 1.0
-            elif delta < 0:
-                sign = -1.0
-            else:
-                sign = 0.0
+        ea = e_mod[i, : n_t - 1] * area[i, : n_t - 1]
+        ea_plus = (e_mod[i + 1, : n_t - 1] * area[i + 1, : n_t - 1] + ea) / 2.0
+        ea_minus = (e_mod[i - 1, : n_t - 1] * area[i - 1, : n_t - 1] + ea) / 2.0
+        rho_a_i = rho_a[i, : n_t - 1]
+        buoyant_rho_a_i = buoyant_rho_a[i, : n_t - 1]
+        rho_a_c = rho_a_i * c[i, : n_t - 1]
+        phi_i = phi[i, : n_t - 1]
 
-            c1 = (rho_a_ij / ea_plus) * (dx / dt) ** 2
-            c2 = (rho_a_c / ea_plus) * dx ** 2 / dt
-            c3 = (lam * sign / ea_plus) * dx ** 2
-            c4 = (buoyant_rho_a_ij / ea_plus) * dx ** 2
+        # Direction of travel, for Coulomb friction.
+        delta = after - row
+        sign = np.where(delta > 0, 1.0, np.where(delta < 0, -1.0, 0.0))
 
-            reduced_axial_force = (
-                ea_minus * (u[i, j] - u[i - 1, j]) / dx
-            )
-            axial_force = reduced_axial_force + remaining_buoyant[i]
-            q_n = _normal_force_per_length(
-                buoyant_rho_a_ij,
-                g,
-                phi[i, j],
-                d_phi[i, j],
-                d_psi[i, j],
-                axial_force,
-            )
-
-            u[i + 1, j] = (
-                u[i, j]
-                + (ea_minus / ea_plus) * u[i, j]
-                - (ea_minus / ea_plus) * u[i - 1, j]
-                + c1 * (u[i, j + 1] - 2 * u[i, j] + u[i, j - 1])
-                + c2 * (u[i, j + 1] - u[i, j - 1]) / 2.0
-                + c3 * q_n * muteg
-                - c4 * g * (np.cos(phi[i, j]) - 1.0) * muteg
-            )
-
-        # Wrap-around time step. Coefficients are re-evaluated at j = 0 rather
-        # than reusing the last inner-loop values, which the reference
-        # implementation did by leaking the loop variable.
-        ea_plus = (e_mod[i + 1, 0] * area[i + 1, 0] + e_mod[i, 0] * area[i, 0]) / 2.0
-        ea_minus = (e_mod[i - 1, 0] * area[i - 1, 0] + e_mod[i, 0] * area[i, 0]) / 2.0
-        rho_a_ij = rho_a[i, 0]
-        buoyant_rho_a_ij = buoyant_rho_a[i, 0]
-        rho_a_c = rho_a[i, 0] * c[i, 0]
-
-        c1 = (rho_a_ij / ea_plus) * (dx / dt) ** 2
+        c1 = (rho_a_i / ea_plus) * (dx / dt) ** 2
         c2 = (rho_a_c / ea_plus) * dx ** 2 / dt
-        delta = u[i, 1] - u[i, 0]
-        if delta > 0:
-            sign = 1.0
-        elif delta < 0:
-            sign = -1.0
-        else:
-            sign = 0.0
-
         c3 = (lam * sign / ea_plus) * dx ** 2
-        c4 = (buoyant_rho_a_ij / ea_plus) * dx ** 2
+        c4 = (buoyant_rho_a_i / ea_plus) * dx ** 2
 
-        reduced_axial_force = (
-            ea_minus * (u[i, 0] - u[i - 1, 0]) / dx
-        )
+        reduced_axial_force = ea_minus * (row - above) / dx
         axial_force = reduced_axial_force + remaining_buoyant[i]
         q_n = _normal_force_per_length(
-            buoyant_rho_a_ij,
+            buoyant_rho_a_i,
             g,
-            phi[i, 0],
-            d_phi[i, 0],
-            d_psi[i, 0],
+            phi_i,
+            d_phi[i, : n_t - 1],
+            d_psi[i, : n_t - 1],
             axial_force,
         )
 
-        u[i + 1, 0] = (
-            u[i, 0]
-            + (ea_minus / ea_plus) * u[i, 0]
-            - (ea_minus / ea_plus) * u[i - 1, 0]
-            + c1 * (u[i, 1] - 2 * u[i, 0] + u[i, n_t - 2])
-            + c2 * (u[i, 1] - u[i, n_t - 2]) / 2.0
+        u[i + 1, : n_t - 1] = (
+            row
+            + (ea_minus / ea_plus) * row
+            - (ea_minus / ea_plus) * above
+            + c1 * (after - 2 * row + before)
+            + c2 * (after - before) / 2.0
             + c3 * q_n * muteg
-            - c4 * g * (np.cos(phi[i, 0]) - 1.0) * muteg
+            - c4 * g * (np.cos(phi_i) - 1.0) * muteg
         )
         u[i + 1, n_t - 1] = u[i + 1, 0]
 

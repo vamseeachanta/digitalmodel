@@ -1,6 +1,7 @@
 import logging
 
 from digitalmodel.units import Q_
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class OrcaflexModelComponents():
@@ -476,7 +477,7 @@ class OrcaflexModelComponents():
         model.update({"IncludeAxialContentsInertia": "Yes"})
         model.update({"ContentsDensity": self.riser_model.cfg['Material']['Fluid']['Rho'] / 1000})
         model.update({"ContentsPressureRefZ": "~"})
-        model.update({"ContentsPressure": self.riser_model.cfg['FEASettings']['DesignPressure']['Surface'] * 6.894745})
+        model.update({"ContentsPressure": self.riser_model.cfg['FEASettings']['DesignPressure']['Surface'] * KPA_PER_PSI})
         model.update({"ContentsFlowRate": 0})
         model.update({"IncludedInStatics": "Yes"})
         model.update({"StaticsStep1": "Catenary"})
@@ -797,13 +798,15 @@ class OrcaflexModelComponents():
 
     def WriteOrcaflexModel(self, Files):
         import oyaml as yaml
+
+        from digitalmodel.common.yaml_dump import NoAliasDumper
         with open(self.riser_model.cfg['Analysis']['fe_filename'], 'w') as f:
             for file in Files:
                 if isinstance(file, str):
                     with open(file, "r") as infile:
                         f.write(infile.read())
                 else:
-                    yaml.dump(file, f)
+                    yaml.dump(file, f, Dumper=NoAliasDumper)
         print('Successfully write file: "{0}"'.format(self.riser_model.cfg['Analysis']['fe_filename']))
 
     def build_model(self, shear7_flag):

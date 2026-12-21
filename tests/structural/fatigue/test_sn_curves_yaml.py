@@ -35,7 +35,7 @@ EXPECTED_COUNTS = {
     "DNV": 14,
     "API": 5,
     "BS": 8,
-    "AWS": 8,
+    "AWS": 7,  # C1 (C') has no catalogue record (#5434)
     "DNV_MULTISLOPE": 2,
 }
 
@@ -60,9 +60,15 @@ def _all_single_slope_cases(std_to_attr=_STD_TO_ATTR):
             yield std, cls_name, params
 
 
+# BS and AWS rows are references to the shared catalogue (#5434, PRO-118).
+_LIBRARY_STANDARDS = {"BS", "AWS"}
 _YAML_NUMERIC_CASES = [
     (std, name, params) for std, name, params in _all_single_slope_cases(_YAML_STD_TO_ATTR)
-    if (std, name) != ("BS", "C")  # Class C is a library reference.
+    if std not in _LIBRARY_STANDARDS
+]
+_YAML_LIBRARY_CASES = [
+    (std, name, params) for std, name, params in _all_single_slope_cases(_YAML_STD_TO_ATTR)
+    if std in _LIBRARY_STANDARDS
 ]
 
 
@@ -257,6 +263,22 @@ class TestCrossCheck:
         assert yaml_curve["fatigue_limit"] == pytest.approx(
             expected["fatigue_limit"], rel=1e-6
         )
+
+    @pytest.mark.parametrize(
+        "standard, curve_class, expected",
+        _YAML_LIBRARY_CASES,
+        ids=[f"{s}-{c}" for s, c, _ in _YAML_LIBRARY_CASES],
+    )
+    def test_yaml_library_reference_match(self, yaml_data, standard, curve_class, expected):
+        """BS and AWS rows name the catalogue record the Python dict carries."""
+        from digitalmodel.fatigue.sn_library import get_library_curve
+
+        yaml_curve = yaml_data["standards"][standard]["curves"][curve_class]
+        assert yaml_curve == {"curve_id": expected["curve_id"]}
+        rec = get_library_curve(expected["curve_id"])
+        assert expected["A"] == pytest.approx(10.0**rec.log_a1, rel=1e-12)
+        assert expected["m"] == rec.m1
+        assert expected["standard_edition"] == rec.standard_edition
 
     def test_multislope_key_parity(self, yaml_data):
         python_keys = set(StandardSNCurves.DNV_MULTISLOPE_CURVES.keys())

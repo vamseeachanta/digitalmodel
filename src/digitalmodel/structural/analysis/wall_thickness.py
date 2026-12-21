@@ -13,7 +13,8 @@ Implements:
 - Propagation buckling          - DNV Sec 5 D600, API 4.3.3
 - Combined loading (P+M+T)      - DNV Sec 5 D700
 
-Standards: DNV-ST-F101 (2021), API RP 1111 (2015)
+Standards: DNV-OS-F101 (October 2013), the edition the DNV factors were checked
+against (DNV-ST-F101 2021 was not checked, #1588); API RP 1111 (2015)
 Units: SI throughout (metres, Pascals, Newtons)
 """
 
@@ -25,6 +26,8 @@ import math
 import logging
 
 from digitalmodel import codes as _codes
+from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -245,12 +248,27 @@ class DesignFactors:
 
     @property
     def gamma_sc(self) -> float:
-        """Safety class resistance factor for pressure containment."""
+        """Safety class resistance factor for pressure containment, Table 5-3.
+
+        Without the system pressure test; see :attr:`gamma_sc_containment`.
+        """
         return {
             SafetyClass.LOW: 1.046,
             SafetyClass.MEDIUM: 1.138,
             SafetyClass.HIGH: 1.308,
         }[self.safety_class]
+
+    @property
+    def gamma_sc_containment(self) -> float:
+        """Factor on p_b / gamma_m, with the system pressure test included.
+
+        DNV-OS-F101 (October 2013) Table 5-3 note 2: in safety class low the
+        system pressure test governs and adds 3 %, 1.046 x 1.03 = 1.07738.
+        Medium and high keep ``gamma_sc``. The value comes from
+        ``subsea.pipeline.pipeline_pressure``, where medium is named normal.
+        """
+        name = "normal" if self.safety_class is SafetyClass.MEDIUM else self.safety_class.value
+        return dnv_containment_resistance_factor(name)
 
     @property
     def gamma_sc_other(self) -> float:
@@ -285,7 +303,7 @@ class WallThicknessResult:
     governing_check: Optional[str] = None
     max_utilisation: float = 0.0
     details: Dict[str, Dict[str, float]] = field(default_factory=dict)
-    code_reference: str = ""   # governing design code, e.g. "DNV-ST-F101 (2021)"
+    code_reference: str = ""   # governing design code, e.g. "DNV-OS-F101 (2013)"
     # Nonzero loads that no check of the selected code evaluated. A result
     # with unevaluated loads is never safe (#4277 items 15, 16).
     unevaluated_loads: tuple = ()
@@ -352,7 +370,7 @@ class WallThicknessAnalyzer:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = self.factors.gamma_sc
+        gamma_sc = self.factors.gamma_sc_containment
         gamma_m = self.factors.gamma_m
         gamma_inc = self.factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
@@ -618,7 +636,7 @@ class WallThicknessAnalyzer:
             code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
-            is_safe=max_util <= 1.0 and not unevaluated,
+            is_safe=within_limit(max_util, 1.0) and not unevaluated,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,

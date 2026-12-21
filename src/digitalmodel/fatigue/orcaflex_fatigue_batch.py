@@ -29,6 +29,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit
+
 from .damage import thickness_correction
 from .fatigue_reporting import FatigueCheckLocation, FatigueReport, generate_report
 from .orcaflex_fatigue import CurveBasis, SNCurve, StressHistory, fatigue_assessment
@@ -222,7 +224,7 @@ def batch_fatigue(
             "design_life_damage": damage * design_life_years,
             "life_years": 1.0 / damage if damage > 0 else float("inf"),
             "utilisation": utilisation,
-            "passed": utilisation <= 1.0,
+            "passed": within_limit(utilisation, 1.0),
             "governing_sea_state": max(annual[name], key=annual[name].get) if damage > 0 else None,
             "max_stress_range_mpa": largest[name],
         })

@@ -47,7 +47,7 @@ def test_required_quality_gate_context_fails_closed():
     # Only the pull request comment may fail without failing the check. Every
     # checking step runs unconditionally.
     lenient = [step["name"] for step in job["steps"] if step.get("continue-on-error")]
-    assert lenient == ["Comment PR with results"]
+    assert lenient == ["Summarize PR results"]
     for name in (
         "Check report provenance ratchet",
         "Check engineering register changes",

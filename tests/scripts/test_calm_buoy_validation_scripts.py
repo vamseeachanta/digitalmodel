@@ -122,7 +122,11 @@ def test_run_validation_exits_non_zero_and_names_level_2(tmp_path, capsys):
     assert "skipped by configuration" in out
 
 
-def test_validate_without_orcaflex_installed_is_incomplete(tmp_path, capsys):
+def test_validate_without_orcaflex_installed_is_incomplete(tmp_path, capsys, monkeypatch):
+    # Make OrcFxAPI unimportable so this runs the not-installed path on every
+    # host; on a licensed host the import would succeed and level 2 would load
+    # the model and run statics (#5278).
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", None)
     path = model_file(tmp_path)
     status = load("validate_calm_buoy_files").main([str(path), *common_args(tmp_path)])
     out = capsys.readouterr().out

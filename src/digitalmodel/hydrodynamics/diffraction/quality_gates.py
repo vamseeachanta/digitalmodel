@@ -35,6 +35,7 @@ QUALITY_REPORT_FILENAME = "mesh_quality_report.json"
 # auxiliary formats have no panel topology; .fdf free-surface zones get a
 # structural check only (#4641).
 _CHECKABLE_EXTENSIONS = {".gdf", ".dat", ".stl"}
+_AUXILIARY_EXTENSIONS = {".fdf", ".csf"}
 
 
 class MeshQualityError(ValueError):
@@ -299,9 +300,10 @@ def run_mesh_quality_gate(
 ) -> QualityGateResult:
     """Run the geometry quality checks on one mesh file.
 
-    Non-panel formats are SKIPPED; an ``.fdf`` free-surface zone only after its
-    structural check, which FAILs an invalid file. A mesh the reader cannot
-    load is a FAIL that names the file (#4641). The checker's console narration
+    Control surfaces (``.csf``) are SKIPPED, and so is an ``.fdf`` free-surface
+    zone after its structural check, which FAILs an invalid file. Any other
+    format without a reader is a FAIL (D2-24). A mesh the reader cannot load is
+    a FAIL that names the file (#4641). The checker's console narration
     is suppressed; callers present the result themselves.
 
     With ``curvature=True`` (default) and the optional ``hullprod`` extra
@@ -320,9 +322,19 @@ def run_mesh_quality_gate(
                 status="FAIL",
                 blocking=structural,
             )
-    if mesh_path.suffix.lower() not in _CHECKABLE_EXTENSIONS:
+    if mesh_path.suffix.lower() in _AUXILIARY_EXTENSIONS:
         return QualityGateResult(
             label=label, mesh=mesh_path.name, status="SKIPPED"
+        )
+    if mesh_path.suffix.lower() not in _CHECKABLE_EXTENSIONS:
+        return QualityGateResult(
+            label=label,
+            mesh=mesh_path.name,
+            status="FAIL",
+            blocking=[
+                f"{mesh_path.name}: no quality check reads this mesh format; "
+                f"supported: {', '.join(sorted(_CHECKABLE_EXTENSIONS))}"
+            ],
         )
 
     # Solver-strict structural check first: BEMRosetta's readers are

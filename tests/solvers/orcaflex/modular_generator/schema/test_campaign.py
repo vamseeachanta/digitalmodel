@@ -56,7 +56,7 @@ def _make_base_spec_data(s_lay: bool = False) -> dict:
             "vessel": {
                 "name": "VesselA",
                 "properties": {
-                    "loa": 130, "beam": 28, "draft": 4.0, "gmt": 2.5,
+                    "loa": 130, "beam": 28, "draft": 4.0, 
                     "cog": [0, 0, 3], "gyration_radii": [10, 30, 30],
                 },
             },
@@ -76,7 +76,7 @@ class TestEnvironmentVariation:
         from digitalmodel.solvers.orcaflex.modular_generator.schema.campaign import EnvironmentVariation
         ev = EnvironmentVariation(
             name="storm",
-            waves={"type": "jonswap", "height": 3.0, "period": 9, "direction": 180},
+            waves={"type": "jonswap", "height": 3.0, "tz": 9, "direction": 180},
             current={"speed": 1.0, "direction": 270},
             wind={"speed": 12, "direction": 270},
         )
@@ -212,7 +212,7 @@ class TestCampaignMatrixCombinations:
                 ),
                 EnvironmentVariation(
                     name="storm",
-                    waves={"type": "jonswap", "height": 3.0, "period": 9, "direction": 180},
+                    waves={"type": "jonswap", "height": 3.0, "tz": 9, "direction": 180},
                     current={"speed": 1.0, "direction": 270},
                     wind={"speed": 12, "direction": 270},
                 ),

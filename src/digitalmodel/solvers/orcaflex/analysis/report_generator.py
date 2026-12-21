@@ -232,8 +232,11 @@ class ReportGenerator:
             tension_range = None if high is None or low is None else high - low
             self.report.append(f"- **{config} Configuration:**")
             self.report.append(f"  - Tension Range: {_text(tension_range, unit=' kN')} ({_text(row['min_tension'])} - {_text(row['max_tension'], unit=' kN')})")
-            self.report.append(f"  - Average Deviation from Target: {_text(row['avg_tension_diff_percent'], unit='%')}")
-            self.report.append(f"  - Maximum Deviation: {_text(row['max_tension_diff_percent'], unit='%')}")
+            # The average is signed, so a slack and a tight line cancel; the
+            # maximum is the largest magnitude, so a slack line is not hidden
+            # behind a smaller positive difference (#4966).
+            self.report.append(f"  - Average Signed Deviation from Target: {_text(row['avg_tension_diff_percent'], unit='%')}")
+            self.report.append(f"  - Maximum Deviation (magnitude): {_text(row.get('max_abs_tension_diff_percent'), unit='%')}")
     
     def _add_line_group_analysis(self):
         """Add line group analysis section."""
@@ -245,12 +248,10 @@ class ReportGenerator:
         
         values = ['k_axial', 'force_magnitude', 'k_x', 'k_y']
         df = df.assign(**_numeric(df, values))
-        group_stats = df.groupby(['configuration', 'line_group']).agg({
-            'k_axial': 'mean',
-            'force_magnitude': 'mean',
-            'k_x': 'mean',
-            'k_y': 'mean'
-        }).round(1)
+        # A missing value makes the group mean missing ("not evaluated"),
+        # not a mean over the remaining lines (#4966).
+        group_stats = df.groupby(['configuration', 'line_group'])[values].agg(
+            lambda column: column.mean(skipna=False)).round(1)
         
         self.report.append("### 3.1 Average Properties by Line Group\n")
         
@@ -339,7 +340,7 @@ class ReportGenerator:
             conv_rate = _ratio(row['converged_lines'], row['num_lines'])
             
             if conv_rate is None:
-                self.report.append(f"- **{config}:** convergence {NOT_EVALUATED}, no tension differences in the results")
+                self.report.append(f"- **{config}:** convergence {NOT_EVALUATED}, tension differences are missing from the results")
             else:
                 self.report.append(f"- **{config}:** {conv_rate:.1%} of lines within 10% of the target tension")
             

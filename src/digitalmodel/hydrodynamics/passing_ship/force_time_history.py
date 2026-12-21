@@ -27,6 +27,7 @@ Typical usage::
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Union
@@ -149,15 +150,26 @@ def generate_time_history(
         ForceTimeHistory containing the complete time series.
 
     Raises:
-        ValueError: If ``speed_ms`` or ``separation_m`` are not positive,
-                    or if ``dt`` is not positive.
+        ValueError: If ``speed_ms``, ``separation_m`` or ``dt`` is not finite
+                    and positive, if the window is not finite or does not run
+                    forward, or if fewer than two samples span it (PS-10).
+                    The calculator refuses a separation that does not exceed
+                    the combined half-beams.
     """
-    if speed_ms <= 0:
-        raise ValueError(f"speed_ms must be positive, got {speed_ms}")
-    if separation_m <= 0:
-        raise ValueError(f"separation_m must be positive, got {separation_m}")
-    if dt <= 0:
-        raise ValueError(f"dt must be positive, got {dt}")
+    for name, value in (
+        ("speed_ms", speed_ms), ("separation_m", separation_m), ("dt", dt)
+    ):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be positive and finite, got {value}")
+    if not (
+        math.isfinite(x_start_factor)
+        and math.isfinite(x_end_factor)
+        and x_end_factor > x_start_factor
+    ):
+        raise ValueError(
+            "x_end_factor must be finite and greater than x_start_factor, "
+            f"got {x_start_factor} to {x_end_factor}"
+        )
 
     loa = calculator.moored_vessel.length
     x_start = x_start_factor * loa
@@ -166,9 +178,11 @@ def generate_time_history(
     step = speed_ms * dt
     stagger_values = np.arange(x_start, x_end, step)
 
-    if len(stagger_values) == 0:
-        # Degenerate case: ensure at least one point at x_start
-        stagger_values = np.array([x_start])
+    if len(stagger_values) < 2:
+        raise ValueError(
+            f"dt={dt} s gives a {step} m step, which does not sample the "
+            f"{x_end - x_start} m passage; reduce dt"
+        )
 
     times = (stagger_values - x_start) / speed_ms
 

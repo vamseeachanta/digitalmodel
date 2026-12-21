@@ -279,7 +279,8 @@ def test_engine_route_matches_updated_snapshot():
 
 
 def test_zero_current_screen_preserves_base_pass():
-    result = viv_screening(VIVScreeningInput(current_speed=0), BeamProperties(), n_modes=3)
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0})
+    result = viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3)
     assert result.screening_pass is True
     assert result.critical_mode is None
     for row in result.details:
@@ -295,9 +296,9 @@ def test_zero_current_bypasses_strouhal_lookup(monkeypatch):
     def unavailable(*args):
         pytest.fail('zero current must not request Strouhal')
     monkeypatch.setattr(module, 'strouhal_number', unavailable)
-    vin = VIVScreeningInput(current_speed=0, lock_in_vr_range=(0, 8))
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0}, lock_in_vr_range=(0, 8))
     assert vin.vortex_shedding_frequency == 0.
-    assert viv_screening(vin, BeamProperties(), n_modes=3).screening_pass is True
+    assert viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3).screening_pass is True
 
 
 @pytest.mark.parametrize('speed', [.001, 100 * 1.19e-6 / .273])

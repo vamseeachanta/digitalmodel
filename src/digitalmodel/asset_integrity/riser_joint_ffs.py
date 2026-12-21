@@ -37,21 +37,27 @@ The fatigue-severity margins are practice parameters (defaults from the source
 program) pending a fatigue flaw-growth clock (follow-up to #1270); the
 strength, fracture and remaining-life legs are code-anchored.
 Units: inches / psi / feet / years (crack_fad works in mm / MPa; converted
-internally at 25.4 mm/in and 145.038 psi/MPa).
+internally at 25.4 mm/in and the exact psi factor).
 """
 
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from dataclasses import dataclass, field
 from typing import Optional
 
 import pandas as pd
 
-from .assessment.crack_fad import assess_crack_like_flaw, kmat_from_charpy
+from digitalmodel.common.limits import within_limit, within_limit_each
+
+from .assessment.crack_fad import assess_crack_like_flaw, inside_fad, kmat_from_charpy
 from .corroded_pipe import SMYS_PSI
 from .dnv_rp_f101 import SMTS_PSI
+from digitalmodel.common.units import PSI_PER_MPA
+
 from .ffs_acceptance_curves import _max_acceptable_length
+from digitalmodel.common import validate as _v
 
 # Seawater hydrostatic gradient (psi per ft of depth) — 64 lb/ft3 seawater.
 SEAWATER_PSI_PER_FT = 0.4444
@@ -66,7 +72,6 @@ COLLAPSE_DESIGN_FACTOR = 0.70
 
 # Unit conversions between this module (inches/psi) and crack_fad (mm/MPa).
 MM_PER_IN = 25.4
-PSI_PER_MPA = 145.038
 
 # Register component label of the riser main tube. The fixture register labels
 # the main tube and the auxiliary lines neutrally as Line A to Line D.
@@ -81,6 +86,11 @@ DEFAULT_WELD_CVN_JOULES = 27.0
 
 STEEL_E_PSI = 30.0e6
 STEEL_POISSON = 0.30
+
+
+def _is_int(value) -> bool:
+    """True for an integer (bool is not)."""
+    return isinstance(value, Integral) and not isinstance(value, bool)
 
 
 def _finite(value) -> bool:
@@ -120,12 +130,12 @@ def _max_acceptable_crack_length_in(
     t_mm = wt_in * MM_PER_IN
 
     def ok(length_in: float) -> bool:
-        return assess_crack_like_flaw(
+        return inside_fad(assess_crack_like_flaw(
             a_mm=a_mm, c_mm=length_in * MM_PER_IN / 2.0, t_mm=t_mm,
             sigma_m_mpa=sigma_m_mpa, sigma_b_mpa=sigma_b_mpa,
             sigma_y_mpa=sigma_y_mpa, sigma_u_mpa=sigma_u_mpa,
             k_mat=k_mat, cvn_joules=cvn_joules,
-        ).acceptable
+        ))
 
     lo = 2.0 * a_in
     if lo > max_length_in or not ok(lo):
@@ -193,6 +203,7 @@ def level1_flaw_envelope(
     else ``"established"``.  A provisional envelope is not a measured-basis
     acceptance.
     """
+    _v.positive("max_length_in", max_length_in)
     if region not in ("base", "weld"):
         raise ValueError(f"region must be 'base' or 'weld', got '{region}'.")
     if grade not in SMYS_PSI:
@@ -279,7 +290,7 @@ def level1_flaw_envelope(
 # Collapse-limited water depth (API RP 1111 equations)
 # ---------------------------------------------------------------------------
 def collapse_pressure_psi(od_in: float, wt_in: float, smys_psi: float) -> dict:
-    """API RP 1111 collapse pressure: elastic/yield interaction.
+    """API RP 1111 (2009) collapse pressure, Eqs. (10) to (12): elastic/yield interaction.
 
     p_el = 2E(t/D)^3/(1-nu^2);  p_y = 2*SMYS*t/D;
     p_c = p_el*p_y/sqrt(p_el^2 + p_y^2).
@@ -310,6 +321,7 @@ def acceptable_water_depth_ft(
     scenario uses the fraction of full seawater head that acts as net
     differential (project design basis).
     """
+    _v.positive("design_factor", design_factor)
     if not 0.0 < differential_head_fraction <= 1.0:
         raise ValueError("differential_head_fraction must be in (0, 1].")
     p_c = collapse_pressure_psi(od_in, wt_min_in, SMYS_PSI[grade])["p_c_psi"]
@@ -391,9 +403,9 @@ def place_joint(
     depth_ok_ft = acceptable_water_depth_ft(
         od_in, wt_min_in, grade,
         differential_head_fraction=differential_head_fraction)
-    strength_ok = depth_ok_ft >= campaign_water_depth_ft
+    strength_ok = within_limit(campaign_water_depth_ft, depth_ok_ft)
     life_zones = [z for z, m in margins.items()
-                  if min_life_years >= campaign_years * m]
+                  if within_limit(campaign_years * m, min_life_years)]
     zones = sorted(life_zones) if strength_ok else []
     placement = JointPlacement(
         joint_id=joint_id,
@@ -404,8 +416,8 @@ def place_joint(
     )
     if zones:
         return placement
-    strong_at_half = depth_ok_ft >= 0.5 * campaign_water_depth_ft
-    fits_mid = min_life_years >= campaign_years * margins["mid"]
+    strong_at_half = within_limit(0.5 * campaign_water_depth_ft, depth_ok_ft)
+    fits_mid = within_limit(campaign_years * margins["mid"], min_life_years)
     if not fits_mid and not strong_at_half:
         placement.verdict = "REPAIR"
         placement.reason = (
@@ -452,7 +464,23 @@ def fleet_rollup(
     Datetime and timedelta life columns are rejected. Numeric life strings
     are converted before taking the minimum. Rows of other components do
     not contribute. The input register is not modified.
+
+    Parameters are validated before any count (issue 3279, A60):
+    ``campaign_years`` and ``high_fatigue_margin`` must be finite and
+    positive, ``n_campaigns`` a positive integer and
+    ``min_high_fatigue_joints`` a nonnegative integer.
     """
+    for name, value in (("campaign_years", campaign_years),
+                        ("high_fatigue_margin", high_fatigue_margin)):
+        if not _finite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    if not _is_int(n_campaigns) or n_campaigns < 1:
+        raise ValueError(
+            f"n_campaigns must be a positive integer, got {n_campaigns!r}.")
+    if not _is_int(min_high_fatigue_joints) or min_high_fatigue_joints < 0:
+        raise ValueError(
+            "min_high_fatigue_joints must be a nonnegative integer, "
+            f"got {min_high_fatigue_joints!r}.")
     comp = register[register["component"] == component].copy()
     if comp.empty:
         raise ValueError(f"no rows for component '{component}'.")
@@ -485,8 +513,8 @@ def fleet_rollup(
     campaigns = []
     for n in range(1, n_campaigns + 1):
         horizon = n * campaign_years
-        fit = int((life >= horizon).sum())
-        hf = int((life >= horizon * high_fatigue_margin).sum())
+        fit = int(within_limit_each(horizon, life).sum())
+        hf = int(within_limit_each(horizon * high_fatigue_margin, life).sum())
         campaigns.append({
             "campaign": n,
             "horizon_years": horizon,

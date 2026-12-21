@@ -1,12 +1,43 @@
 """
 Tests for MarkItDown converter
+
+The converter binds ``MarkItDown`` in its own namespace at import, so these
+tests patch that binding (patching ``markitdown.MarkItDown`` afterwards had no
+effect, #4982). A stand-in ``markitdown`` module is installed for the import:
+no test needs the optional extra, and none converts a real document.
 """
 
-import pytest
-from pathlib import Path
+import importlib
+import sys
+import types
 from unittest.mock import Mock, patch
 
-from digitalmodel.workflows.mcp_server.standalone.markitdown.core.converter import DocumentConverter
+import pytest
+
+CONVERTER = "digitalmodel.workflows.mcp_server.standalone.markitdown.core.converter"
+PACKAGE = "digitalmodel.workflows.mcp_server.standalone.markitdown"
+
+
+@pytest.fixture(autouse=True)
+def converter_module(monkeypatch):
+    """Import the converter against a stand-in markitdown, then forget it."""
+    stand_in = types.ModuleType("markitdown")
+    stand_in.MarkItDown = Mock(name="MarkItDown")
+    monkeypatch.setitem(sys.modules, "markitdown", stand_in)
+    for name in [n for n in sys.modules if n == PACKAGE or n.startswith(PACKAGE + ".")]:
+        monkeypatch.delitem(sys.modules, name)
+    module = importlib.import_module(CONVERTER)
+    yield module
+    for name in [n for n in sys.modules if n == PACKAGE or n.startswith(PACKAGE + ".")]:
+        sys.modules.pop(name, None)
+
+
+def DocumentConverter(*args, **kwargs):
+    return sys.modules[CONVERTER].DocumentConverter(*args, **kwargs)
+
+
+def _patch_markitdown():
+    return patch(f"{CONVERTER}.MarkItDown")
 
 
 class TestDocumentConverter:
@@ -30,53 +61,55 @@ class TestDocumentConverter:
         converter = DocumentConverter(config)
         assert converter.config == config
     
-    @patch('markitdown.MarkItDown')
-    def test_convert_file_success(self, mock_markitdown):
+    def test_convert_file_success(self):
         """Test successful file conversion"""
         # Setup mock
         mock_instance = Mock()
         mock_result = Mock()
         mock_result.text_content = "# Test Content"
         mock_instance.convert.return_value = mock_result
-        mock_markitdown.return_value = mock_instance
-        
+
         # Test conversion
-        converter = DocumentConverter()
-        result = converter.convert_file("test.pdf")
+        with _patch_markitdown() as mock_markitdown:
+            mock_markitdown.return_value = mock_instance
+            converter = DocumentConverter()
+            result = converter.convert_file("test.pdf")
         
+        mock_instance.convert.assert_called_once_with("test.pdf")
         assert result["success"] is True
         assert result["content"] == "# Test Content"
         assert result["output_path"] is None
     
-    @patch('markitdown.MarkItDown')
-    def test_convert_file_with_output(self, mock_markitdown, tmp_path):
+    def test_convert_file_with_output(self, tmp_path):
         """Test file conversion with output path"""
         # Setup mock
         mock_instance = Mock()
         mock_result = Mock()
         mock_result.text_content = "# Test Content"
         mock_instance.convert.return_value = mock_result
-        mock_markitdown.return_value = mock_instance
-        
+
         # Test conversion with output
-        converter = DocumentConverter()
         output_path = tmp_path / "output.md"
-        result = converter.convert_file("test.pdf", str(output_path))
+        with _patch_markitdown() as mock_markitdown:
+            mock_markitdown.return_value = mock_instance
+            converter = DocumentConverter()
+            result = converter.convert_file("test.pdf", str(output_path))
         
         assert result["success"] is True
         assert result["output_path"] == str(output_path)
+        assert output_path.read_text(encoding="utf-8") == "# Test Content"
     
-    @patch('markitdown.MarkItDown')
-    def test_convert_file_failure(self, mock_markitdown):
+    def test_convert_file_failure(self):
         """Test file conversion failure"""
         # Setup mock to raise exception
         mock_instance = Mock()
         mock_instance.convert.side_effect = Exception("Conversion failed")
-        mock_markitdown.return_value = mock_instance
-        
+
         # Test conversion failure
-        converter = DocumentConverter()
-        result = converter.convert_file("test.pdf")
+        with _patch_markitdown() as mock_markitdown:
+            mock_markitdown.return_value = mock_instance
+            converter = DocumentConverter()
+            result = converter.convert_file("test.pdf")
         
         assert result["success"] is False
         assert "Conversion failed" in result["error"]

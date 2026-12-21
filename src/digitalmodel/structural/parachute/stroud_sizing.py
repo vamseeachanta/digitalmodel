@@ -4,6 +4,7 @@ ABOUTME: WRK-1362 — lookup tables from Stroud Safety catalog
 """
 
 from dataclasses import dataclass
+from digitalmodel.common.inputs import require_inputs
 
 
 @dataclass
@@ -41,6 +42,10 @@ def recommend_stroud_chute(
     vehicle_weight_lbs: float, speed_mph: float
 ) -> StroudRecommendation:
     """Recommend single vs dual chute config per Stroud sizing charts."""
+    require_inputs(  # #5364
+        vehicle_weight_lbs=(vehicle_weight_lbs, 'positive'),
+        speed_mph=(speed_mph, 'nonnegative'),
+    )
     if speed_mph > DUAL_CHUTE_SPEED_THRESHOLD_MPH:
         model = _lookup_dual_model(vehicle_weight_lbs, speed_mph)
         return StroudRecommendation(

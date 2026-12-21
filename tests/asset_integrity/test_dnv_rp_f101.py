@@ -623,3 +623,39 @@ def test_psf_caller_factors_need_no_edition():
     assert res.details["factors_from_table"] == []
     assert "caller" in res.details["psf_table_edition"]
     assert res.details["safety_class"] is None
+
+
+# ---------------------------------------------------------------------------
+# DNV-RP-F101 (October 2010) Sec. 2.6 (temperature) and Sec. 1.8 (grade)
+# ---------------------------------------------------------------------------
+def test_strength_reduction_above_50_degc_hand_value():
+    """X52 reference pipe with a 4351 psi (30 MPa) reduction.
+
+    Q = sqrt(1 + 0.31 x 64 / 11.25) = 1.66239; f_u = 66700 - 4351 = 62349 psi;
+    2 x 0.375 x 62349 / 29.625 x 0.6 / (1 - 0.4 / 1.66239) = 1247.16 psi.
+    Without the reduction the capacity is 1334.19 psi.
+    """
+    hot = dnv_f101_single_defect(
+        30.0, 0.375, 0.15, 8.0, 66_700.0, temperature_c=100.0, smts_derating_psi=4351.0)
+    assert hot.capacity_pressure_psi == pytest.approx(1247.16, abs=0.01)
+    assert hot.details["f_u_psi"] == 62_349.0
+    at_50 = dnv_f101_single_defect(30.0, 0.375, 0.15, 8.0, 66_700.0, temperature_c=50.0)
+    assert at_50.capacity_pressure_psi == pytest.approx(1334.19, abs=0.01)
+
+
+@pytest.mark.parametrize("temperature, reduction", [
+    (51.0, None), (80.0, 0.0), (80.0, -1.0), (20.0, 70_000.0), (float("nan"), None),
+])
+def test_temperature_without_valid_reduction_raises(temperature, reduction):
+    with pytest.raises(ValueError):
+        dnv_f101_single_defect(
+            30.0, 0.375, 0.15, 8.0, 66_700.0,
+            temperature_c=temperature, smts_derating_psi=reduction)
+
+
+def test_grade_above_x80_is_flagged_and_not_accepted():
+    x80 = dnv_f101_single_defect(30.0, 0.375, 0.15, 8.0, 90_600.0, maop_psi=500.0)
+    x100 = dnv_f101_single_defect(30.0, 0.375, 0.15, 8.0, 110_200.0, maop_psi=500.0)
+    assert x80.applicability.ok and x80.acceptable is True
+    assert x100.applicability.flags == ["DNV_F101_SMTS_GT_X80"]
+    assert x100.acceptable is None

@@ -210,15 +210,15 @@ def test_unavailable_row_is_partial_without_hiding_failure(tmp_path, renderer, g
     if failed:
         data.strength_results.append(report.StrengthResult("Bottom", 1, 1, 0, 1, 1.1))
     output = read_outputs(data, tmp_path)
-    assert data.evidence_issues == [f"{group}[0] (Top: N/A)"]
+    assert data.evidence_issues == [f"{group}[0] (Top: not evaluated)"]
     assert data.overall_status == ("FAIL" if failed else "N/A")
-    assert_evidence_gaps(output, f"{group}[0] (Top: N/A)")
-    status = "FAIL" if failed else "N/A"
+    assert_evidence_gaps(output, f"{group}[0] (Top: not evaluated)")
+    status = "FAIL" if failed else "NOT EVALUATED"  # PRO-122: status N/A is shown as NOT EVALUATED
     assert f"<strong>Overall status</strong></td><td>{status}</td>" in output["html"]
     assert f"- **Overall status:** {status}" in output["markdown"].splitlines()
     for text in output.values():
         assert "PARTIAL EVIDENCE — NOT CERTIFIED" in text
-        assert f"{group}[0] (Top: N/A)" in text
+        assert f"{group}[0] (Top: not evaluated)" in text
 
 
 def test_calculation_time_stays_missing_when_report_is_rendered(tmp_path, monkeypatch):
@@ -241,8 +241,8 @@ def test_evidence_gap_order_is_stable_across_provenance_rows_and_groups(tmp_path
     data.code_checks[0].allowable = 0
     data.revision_history = []
     expected = [
-        "run_id", "strength_results[0] (Top: N/A)", "fatigue_results",
-        "code_checks[0] (Top: N/A)", "revision_history",
+        "run_id", "strength_results[0] (Top: not evaluated)", "fatigue_results",
+        "code_checks[0] (Top: not evaluated)", "revision_history",
     ]
     output = read_outputs(data, tmp_path)
     assert data.evidence_issues == expected

@@ -27,6 +27,8 @@ import yaml
 
 from digitalmodel.hydrodynamics.propeller_rudder import RudderGeometry, VesselPropulsion
 from digitalmodel.naval_architecture import maneuvering_envelope as me
+from digitalmodel.naval_architecture.yaw_moment import behind_hull_flag
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 
 KNOT_TO_M_PER_S = me.KNOT_TO_M_PER_S
 M_PER_S_TO_KNOT = me.M_PER_S_TO_KNOT
@@ -53,6 +55,8 @@ SUPPORTED_TABLE_FORMATS = {"csv", "json"}
 
 
 def _finite(name: str, value: Any) -> float:
+    if value is None:
+        raise ValueError(f"{name} is required")
     value = float(value)
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value}")
@@ -118,6 +122,22 @@ class ManeuveringEnvelopeInput:
     raw: dict[str, Any]
 
 
+_RUDDER_KEYS = ("area_m2", "span_m", "aspect_ratio", "x_from_cg_m", "behind_hull")
+_LOADING_KEYS = (
+    "name", "draft_m", "Cb", "rudder_effective_area_m2", "lateral_underwater_area_m2",
+    "windage_area_m2", "inflow_factor_engine_off", "inflow_factor_engine_on",
+)
+# The heading-hold rudder force is Soding/Brix (C_rp x thrust), which takes no
+# rudder aspect ratio; no calculation of the sweep reads the lateral underwater
+# area (#5415). Both are validated and listed beside the result.
+_RUDDER_NOT_USED = {
+    "aspect_ratio": "not used: the heading-hold rudder force is Soding/Brix, C_rp x thrust",
+}
+_LOADING_NOT_USED = {
+    "lateral_underwater_area_m2": "not used by any calculation of the manoeuvring envelope sweep",
+}
+
+
 def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringEnvelopeInput:
     """Validate the documented manoeuvring-envelope input contract."""
 
@@ -129,9 +149,11 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     if missing:
         raise ValueError(f"missing required top-level sections: {missing}")
 
+    refuse_unknown_keys("maneuvering_envelope", payload, sorted(required | {"imo"}))
     case = payload["case"]
     ship = payload["ship"]
     rudder = payload["rudder"]
+    refuse_unknown_keys("maneuvering_envelope.rudder", rudder, _RUDDER_KEYS)
     prop = payload["propulsion"]
     env = payload["environment"]
     if not isinstance(env, dict):
@@ -159,6 +181,10 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
     loadings_cfg = payload["loading_conditions"]
     if not loadings_cfg:
         raise ValueError("loading_conditions must contain at least one entry")
+    for index, lc in enumerate(loadings_cfg):
+        refuse_unknown_keys(
+            f"maneuvering_envelope.loading_conditions[{index}]", lc, _LOADING_KEYS
+        )
     loadings = tuple(
         _Loading(
             name=str(lc["name"]),
@@ -172,10 +198,10 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
             ),
             windage_area_m2=_positive("loading.windage_area_m2", lc["windage_area_m2"]),
             inflow_factor_engine_off=_positive(
-                "loading.inflow_factor_engine_off", lc.get("inflow_factor_engine_off", 1.0)
+                "loading.inflow_factor_engine_off", lc.get("inflow_factor_engine_off")
             ),
             inflow_factor_engine_on=_positive(
-                "loading.inflow_factor_engine_on", lc.get("inflow_factor_engine_on", 1.5)
+                "loading.inflow_factor_engine_on", lc.get("inflow_factor_engine_on")
             ),
         )
         for lc in loadings_cfg
@@ -208,7 +234,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         rudder_span_m=_positive("rudder.span_m", rudder["span_m"]),
         rudder_aspect_ratio=_positive("rudder.aspect_ratio", rudder["aspect_ratio"]),
         x_rudder_from_cg_m=_positive("rudder.x_from_cg_m", rudder["x_from_cg_m"]),
-        behind_hull=bool(rudder.get("behind_hull", True)),
+        behind_hull=behind_hull_flag(rudder),
         prop_diameter_m=_positive("propulsion.diameter_m", prop["diameter_m"]),
         kt_coeffs=kt_coeffs,
         thrust_deduction=_finite("propulsion.thrust_deduction", prop["thrust_deduction"]),
@@ -217,7 +243,7 @@ def validate_maneuvering_envelope_input(payload: dict[str, Any]) -> ManeuveringE
         ship_speed_m_s=_positive("propulsion.ship_speed_m_s", prop["ship_speed_m_s"]),
         shaft_speed_rev_s=_positive("propulsion.shaft_speed_rev_s", prop["shaft_speed_rev_s"]),
         wind_speed_m_s=_nonnegative("environment.wind_speed_m_s", env["wind_speed_m_s"]),
-        wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff", 0.8)),
+        wind_force_coeff=_positive("environment.wind_force_coeff", env.get("wind_force_coeff")),
         CXYc=cxyc,
         imo_rudder_angle_deg=_positive("imo.rudder_angle_deg", imo.get("rudder_angle_deg", 35.0)),
         imo_advance_m=_positive("imo.advance_m", imo["advance_m"]),
@@ -339,8 +365,12 @@ def run_maneuvering_envelope_sweep(config: ManeuveringEnvelopeInput) -> dict[str
                 "engine_off_rudder_yaw_moment_MNm": n_off / 1e6,
             })
 
+    not_used = inputs_not_used("rudder", config.raw.get("rudder"), _RUDDER_NOT_USED)
+    for index, lc in enumerate(config.raw.get("loading_conditions") or []):
+        not_used += inputs_not_used(f"loading_conditions[{index}]", lc, _LOADING_NOT_USED)
     return {
         "metadata": {
+            "inputs_not_used": not_used,
             "case_id": config.case_id,
             "case_description": config.case_description,
             "lbp_m": config.lbp_m,

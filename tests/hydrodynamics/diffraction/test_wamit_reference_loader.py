@@ -457,14 +457,13 @@ class TestFromYamlInfiniteDepth:
 
         assert result.water_depth == pytest.approx(100.5)
 
-    def test_default_depth_is_infinite(self, tmp_path: Path) -> None:
+    def test_missing_depth_is_refused(self, tmp_path: Path) -> None:
         data = _minimal_yaml_data()
         del data["water_depth"]
         path = _write_yaml(tmp_path / "nowd.yml", data)
 
-        result = WamitReferenceLoader.from_yaml(path)
-
-        assert result.water_depth == float("inf")
+        with pytest.raises(ValueError, match="water_depth"):
+            WamitReferenceLoader.from_yaml(path)
 
 
 # ---------------------------------------------------------------------------

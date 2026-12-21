@@ -165,12 +165,17 @@ def test_worked_example_cp_curve_is_the_table_2_2_curve():
 
 
 def test_non_dnv_curves_keep_their_cut_off():
-    """API X keeps its 48 MPa cut-off; BS D keeps 50 MPa."""
+    """API X keeps its 48 MPa cut-off; AWS D keeps its 48.3 MPa CAFL. BS D is
+    the BS 7608:2014 Table 18 curve with the clause 16.4 slope change at 5e7
+    cycles and no cut-off (#5434)."""
     from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves
 
     assert math.isinf(StandardSNCurves.get_curve("API", "X").get_allowable_cycles(47.0))
-    assert math.isinf(StandardSNCurves.get_curve("BS", "D").get_allowable_cycles(49.0))
+    assert math.isinf(StandardSNCurves.get_curve("AWS", "D").get_allowable_cycles(48.0))
     assert StandardSNCurves.get_curve("API", "X").m2 is None
+    bs_d = StandardSNCurves.get_curve("BS", "D")
+    assert bs_d.m2 == 5.0 and bs_d.knee_cycles == 5e7
+    assert math.isfinite(bs_d.get_allowable_cycles(49.0))
 
 
 # -- signal_processing (finding 2) ---------------------------------------------

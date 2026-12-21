@@ -73,6 +73,7 @@ from digitalmodel.naval_architecture.vessel_stability_screening import (
     build_loading_condition,
     solve_equilibrium,
 )
+from digitalmodel.common.limits import within_limit
 
 __all__ = [
     "FloodedCompartment",
@@ -335,6 +336,8 @@ def damage_gz_analysis(
             raise ValueError(f"damage GZ analysis: {name} must be finite")
     if displacement_t <= 0.0:
         raise ValueError("damage GZ analysis: displacement_t must be > 0")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"damage GZ analysis: steps must be an integer >= 1, got {steps}")
     if transverse_moment_t_m < 0.0:
         raise ValueError(
             "damage GZ analysis: transverse_moment_t_m must be >= 0 "
@@ -599,7 +602,7 @@ def evaluate_damage_case(
     if heel is None:
         if analysis is not None and analysis.has_heeling_arm:
             failures.append("no static equilibrium under the heeling arm")
-    elif limit_angle_deg is not None and heel > limit_angle_deg:
+    elif limit_angle_deg is not None and not within_limit(heel, limit_angle_deg):
         failures.append(
             f"equilibrium heel {heel:.2f} deg is beyond the downflooding or "
             f"margin-line angle {limit_angle_deg:g} deg"

@@ -94,8 +94,8 @@ def test_summary_counts_match(produced_cases):
         counts[c["status"]] += 1
     assert counts == {
         "PASS": 122,
-        "FAIL_IL": 68,
-        "FAIL_CF": 490,
+        "FAIL_IL": 70,
+        "FAIL_CF": 488,
     }
 
 

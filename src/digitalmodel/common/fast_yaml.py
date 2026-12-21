@@ -13,6 +13,8 @@ Not for dumping: the two emitters format some values differently.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
+from functools import lru_cache
 from typing import IO, Any
 
 import yaml
@@ -32,6 +34,59 @@ _PARSERS_MAY_DIFFER_BYTES = re.compile(_FORMS.encode() + b"|\xef\xbb\xbf")
 _QUESTION = r"""[^ \n] *\?|\?(?! )|^(?![^][{}"'#\n]*\[[^][{}"'#\n]*\] *$)[^][{}\n]*[][{}]"""
 _QUESTION_MAY_DIFFER = re.compile(_QUESTION, re.MULTILINE)
 _QUESTION_MAY_DIFFER_BYTES = re.compile(_QUESTION.encode(), re.MULTILINE)
+
+
+@lru_cache(maxsize=None)
+def _c_twin(loader: type) -> type:
+    """libyaml's parser with the constructors and resolvers of a Python safe loader."""
+    if loader is yaml.SafeLoader:
+        return _C_LOADER
+    names = ("yaml_constructors", "yaml_multi_constructors", "yaml_implicit_resolvers", "yaml_path_resolvers")
+    return type(f"C{loader.__name__}", (_C_LOADER,), {name: getattr(loader, name) for name in names})
+
+
+def _flow_holds(node: yaml.Node | None, spots: list[int]) -> bool:
+    """True when a flow collection under ``node`` spans one of the sorted positions."""
+    stack, seen = [node], set()
+    while stack:
+        node = stack.pop()
+        if not isinstance(node, yaml.CollectionNode) or id(node) in seen:
+            continue
+        seen.add(id(node))  # an anchor may hold its own alias
+        first = bisect_left(spots, node.start_mark.index)
+        if node.flow_style:
+            if first < len(spots) and spots[first] < node.end_mark.index:
+                return True
+        elif isinstance(node, yaml.MappingNode):
+            for pair in node.value:
+                stack.extend(pair)
+        else:
+            stack.extend(node.value)
+    return False
+
+
+def _libyaml_documents(text: str, loader: type) -> list[Any] | None:
+    """The documents of a text whose only doubtful form is "?", or None.
+
+    The parsers read "?" differently only inside a flow collection. They agree up
+    to the first such place, so libyaml opens that collection where the Python
+    parser does, and its span shows the "?". A comment or a quoted text with a
+    bracket, as in OrcaFlex scripts, then no longer needs the Python parser.
+    """
+    if _C_LOADER is None or not isinstance(text, str) or _PARSERS_MAY_DIFFER.search(text):
+        return None
+    spots = [match.start() for match in re.finditer(r"\?", text)]
+    reader = _c_twin(loader)(text)
+    documents = []
+    try:
+        while reader.check_node():
+            node = reader.get_node()
+            if _flow_holds(node, spots):
+                return None
+            documents.append(reader.construct_document(node))
+    finally:
+        reader.dispose()
+    return documents
 
 
 def _uses_libyaml(text: str | bytes) -> bool:
@@ -58,8 +113,12 @@ def compose_all(text: str | bytes) -> list[yaml.Node | None]:
     return list(yaml.compose_all(text, Loader=yaml.SafeLoader))
 
 
-def safe_load(stream: str | bytes | IO) -> Any:
-    """Return what ``yaml.safe_load(stream)`` returns, or raise what it raises."""
+def safe_load(stream: str | bytes | IO, loader: type = yaml.SafeLoader) -> Any:
+    """Return what ``yaml.safe_load(stream)`` returns, or raise what it raises.
+
+    ``loader`` may be a subclass of ``yaml.SafeLoader`` that only adds constructors
+    or resolvers; the result is then that of ``yaml.load(stream, Loader=loader)``.
+    """
     if isinstance(stream, (str, bytes)):
         text = stream
     else:
@@ -67,12 +126,21 @@ def safe_load(stream: str | bytes | IO) -> Any:
         text = stream.read()
     if _uses_libyaml(text):
         try:
-            return yaml.load(text, Loader=_C_LOADER)  # nosec B506 - CSafeLoader
+            return yaml.load(text, Loader=_c_twin(loader))  # nosec B506 - CSafeLoader
         except yaml.YAMLError:
             pass  # the Python parser decides, with its own message
+    else:
+        try:
+            documents = _libyaml_documents(text, loader)
+            if documents is not None and len(documents) < 2:
+                return documents[0] if documents else None
+        except yaml.YAMLError:
+            pass
     if text is not stream:
         stream.seek(start)  # keeps the file name in the error message
-    return yaml.safe_load(stream)
+    if loader is yaml.SafeLoader:
+        return yaml.safe_load(stream)
+    return yaml.load(stream, Loader=loader)  # nosec B506 - a SafeLoader subclass
 
 
 def safe_load_all(text: str | bytes) -> list[Any]:
@@ -82,4 +150,11 @@ def safe_load_all(text: str | bytes) -> list[Any]:
             return list(yaml.load_all(text, Loader=_C_LOADER))  # nosec B506 - CSafeLoader
         except yaml.YAMLError:
             pass  # the Python parser decides, with its own message
+    else:
+        try:
+            documents = _libyaml_documents(text, yaml.SafeLoader)
+            if documents is not None:
+                return documents
+        except yaml.YAMLError:
+            pass
     return list(yaml.safe_load_all(text))

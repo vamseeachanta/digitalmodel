@@ -33,12 +33,14 @@ from typing import Any
 
 import pandas as pd
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.viv_screening import (
     CF_LOCK_IN_VR_LOW_MASS_RATIO,
     DECLARED_BEAM_INPUTS,
     DECLARED_SCREENING_INPUTS,
     BeamProperties,
     VIVScreeningInput,
+    round_positive,
     viv_screening,
 )
 
@@ -72,7 +74,7 @@ def screening_response(res) -> tuple[float | None, float | None]:
         return None, None
     a_d = max(check["a_d_ratio"] for check in res.details)
     frequency = res.details[0]["vortex_shedding_freq_Hz"]
-    return a_d, None if frequency is None else round(frequency * (a_d ** M_EXP), 6)
+    return a_d, None if frequency is None else round_positive(frequency * (a_d ** M_EXP), 6)
 
 
 class VIVParametricScreeningWorkflow:
@@ -80,6 +82,7 @@ class VIVParametricScreeningWorkflow:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         params = cfg.get("viv_parametric_screening", {}) or {}
+        refuse_unknown_keys("viv_parametric_screening", params, ("input", "beam", "n_modes"))
         _require_declared(params)
         vin = VIVScreeningInput(**params["input"])
         if vin.lock_in_vr_range != CF_LOCK_IN_VR_LOW_MASS_RATIO:

@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -122,6 +123,33 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Check the touchdown weld of a steel catenary riser over 25 years without planned inspection.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Class E endurance, sea-state contributions and factored fatigue life</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Global riser analysis, rainflow counting and other weld locations</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The chart gives relative contributions. Reproducing the absolute damage of 0.032 requires the missing stress counts and sea-state exposure times.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-C203 (October 2011), Table 2-2, class E</li>
+    <li>DNV-OS-F201 (2010), design fatigue factor of 10 for this example</li>
+  </ul>
+  <p><strong>Design Life:</strong> 25 years</p>
+  <p><strong>Environment:</strong> Seawater with cathodic protection at 1500 m water depth</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -222,6 +250,34 @@ planned inspection access.</p>
 </div>
 
 <div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Illustrate the hot-spot stress lookup</h3>
+    <div class="calc-detail">A nominal range of 100 / 1.2 ≈ 83.33 MPa gives 100 MPa after applying the SCF.
+At this point on the class E curve, N = 10^11.610 / 100^3 ≈ 407380 cycles.
+</div>
+    <div class="calc-clause"><em>Ref: DNV-RP-C203 (October 2011), Table 2-2</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Allocate the reported Miner damage</h3>
+    <div class="calc-detail">The ten sea-state fractions sum to 1.0. The largest share occurs at 8 m wave height.
+Its contribution to the reported sum of n/N is 0.32 × 0.032 = 0.01024.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Apply the fatigue factor</h3>
+    <div class="calc-detail">Factored damage = 10 × 0.032 = 0.32, below the limit of 1.0.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Compare fatigue life with the required life</h3>
+    <div class="calc-detail">At the reported damage rate, life = 25 / 0.032 = 781.25 years.
+Rounded to 781.3 years, this exceeds the required 25 × 10 = 250 years.
+</div>
+  </div>
+</div>
+
+<div class="card">
   <h2>Outputs</h2>
   <table>
     <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Pass/Fail</th><th>Limit</th></tr></thead>
@@ -247,16 +303,16 @@ planned inspection access.</p>
         <td class="katex-inline">$T_{calc}$</td>
         <td>781.3</td>
         <td>years</td>
-        <td>—</td>
-        <td>—</td>
+        <td><span class="badge badge-pass">PASS</span></td>
+        <td>≥ 250.0</td>
       </tr>
       <tr>
         <td><strong>Minimum Required Life</strong></td>
         <td class="katex-inline">$T_{req}$</td>
         <td>250.0</td>
         <td>years</td>
-        <td><span class="badge badge-pass">PASS</span></td>
-        <td>≤ 250.0</td>
+        <td>—</td>
+        <td>—</td>
       </tr>
     </tbody>
   </table>
@@ -328,7 +384,7 @@ document.addEventListener("DOMContentLoaded", function() {
 <script>
 document.addEventListener('DOMContentLoaded', function() {
 new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV E Curve","data":[{"x": 10, "y": 22387211386}, {"x": 20, "y": 699600356}, {"x": 50, "y": 7163908}, {"x": 74.131025, "y": 1000000}, {"x": 100, "y": 407380}, {"x": 200, "y": 50923}, {"x": 500, "y": 3259}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
-new Chart(document.getElementById("chart-damage_by_seastate"), {"type":"bar","data":{"labels":[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],"datasets":[{"label":"Damage","data":[0.001, 0.003, 0.008, 0.025, 0.065, 0.12, 0.21, 0.32, 0.18, 0.068],"backgroundColor":"#8a5a2bcc","borderColor":"#8a5a2b","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Significant Wave Height"}},"y":{"title":{"display":true,"text":"Damage Fraction"}}}}}});
+new Chart(document.getElementById("chart-damage_by_seastate"), {"type":"bar","data":{"labels":[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],"datasets":[{"label":"Damage","data":[0.001, 0.003, 0.008, 0.025, 0.065, 0.12, 0.21, 0.32, 0.18, 0.068],"backgroundColor":"#8a5a2bcc","borderColor":"#8a5a2b","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Significant Wave Height"}},"y":{"title":{"display":true,"text":"Damage Fraction"}}}}});
 });
 </script>
 </body>

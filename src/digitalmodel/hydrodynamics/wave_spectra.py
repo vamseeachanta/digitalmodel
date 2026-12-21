@@ -15,6 +15,16 @@ DEFAULT_FREQ_MAX_PEAK_MULTIPLE = 15.0
 DEFAULT_N_POINTS_TP_GRID = 200
 LEGACY_FREQ_MAX = 2.0
 LEGACY_N_POINTS = 100
+# Response grid for RAO-weighted callers (#4094, PRO-93): 8 rad/s with 400
+# points keeps the legacy 0.02 rad/s spacing. Doubling both to 16 rad/s and
+# 800 points changes RAO spectral-fatigue damage by at most 0.34 % and catalog
+# significant heave by at most 0.18 % for Tp = 3 to 20 s
+# (scripts/studies/response_grid_convergence.py). The legacy grid is not
+# converged below Tp of about 10 s: the band is renormalised to Hs, so energy
+# above 2 rad/s is moved into the band; legacy damage is 39 % above the
+# converged value at Tp = 4 s, and catalog heave is held at Hs/2.
+RESPONSE_FREQ_MAX = 8.0
+RESPONSE_N_POINTS = 400
 
 # HY-02: minimum share of the spectrum's full-band m0 that the sampled band
 # must hold before it is rescaled to the target Hs, and the reference band
@@ -97,6 +107,7 @@ def default_frequency_grid(
     finer grid and confirming the quantity of interest changes by less than
     its tolerance. Moments of order four and above remain cutoff-dependent.
     """
+    _require_finite("Peak period tp", tp, positive=True)
     default_points = LEGACY_N_POINTS if freq_max is not None else DEFAULT_N_POINTS_TP_GRID
     if freq_max is None:
         freq_max = DEFAULT_FREQ_MAX_PEAK_MULTIPLE * 2 * np.pi / tp
@@ -115,6 +126,15 @@ class WaveSpectra:
 
     Default grids use 15 x peak frequency and 200 points. An explicit freq_max
     retains the legacy 100-point default; an explicit n_points is always used.
+
+    Normalisation (basis statement, #5433): every spectrum here is band
+    renormalised. The sampled grid is scaled so that its trapezoidal m0 equals
+    Hs^2/16; energy outside the grid is moved into it. Neither the analytic
+    full-spectrum m0 of the shape nor the DNV-RP-C205 (2014) JONSWAP normaliser
+    1 - 0.287 ln(gamma) is used. On the 0.05 to 6.0 rad/s grid the band form
+    gives m0 up to 0.589 % above the full-spectrum form, and the DNV-RP-C205
+    normaliser gives m0 1.753 % below it at gamma = 7
+    (docs/audits/duplicate-engines-2026-12-20.md, Table 3).
 
     Reference: DNV-RP-C205 Environmental Conditions and Environmental Loads
     """
@@ -170,6 +190,9 @@ class WaveSpectra:
         raw_shape=None,
     ) -> np.ndarray:
         """Scale a discrete spectrum so its integrated energy matches the target Hs.
+
+        This is the band renormalisation stated in the class docstring: the
+        trapezoidal m0 over the sampled grid is set to Hs^2/16.
 
         When ``tp`` and ``raw_shape`` (the unnormalised spectrum as a function of
         frequency) are given, the sampled band is first checked to contain the

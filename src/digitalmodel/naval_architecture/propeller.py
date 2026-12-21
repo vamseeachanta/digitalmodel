@@ -17,6 +17,8 @@ WRK-1280 | Parent: WRK-1147
 import math
 from typing import Optional
 
+from digitalmodel.naval_architecture._checks import finite, positive
+
 # ---------------------------------------------------------------------------
 # 1st-quadrant polynomial coefficients
 # Source: Oosterveld & van Oossanen (1975) via Bernitsas et al. (1981)
@@ -243,6 +245,8 @@ def advance_angle(V_A: float, n: float, D: float) -> float:
         n: Rotational speed (rev/s), signed
         D: Propeller diameter (m)
     """
+    finite(V_A=V_A, n=n)
+    positive(D=D)
     circumferential = 0.7 * math.pi * n * D
     beta_rad = math.atan2(V_A, circumferential)
     beta_deg = math.degrees(beta_rad)
@@ -253,6 +257,8 @@ def advance_angle(V_A: float, n: float, D: float) -> float:
 
 def reference_velocity(V_A: float, n: float, D: float) -> float:
     """Reference velocity V_R = sqrt(V_A² + (0.7π·n·D)²)."""
+    finite(V_A=V_A, n=n)
+    positive(D=D)
     circumferential = 0.7 * math.pi * n * D
     return math.sqrt(V_A**2 + circumferential**2)
 
@@ -446,6 +452,7 @@ class FourQuadrantPropeller:
 
     def thrust(self, V_A: float, n: float, D: float, rho: float = 1025.0) -> float:
         """Dimensional thrust T (N) at any operating point."""
+        positive(rho=rho)
         beta = advance_angle(V_A, n, D)
         V_R = reference_velocity(V_A, n, D)
         ct = self.ct_star(beta)
@@ -453,6 +460,7 @@ class FourQuadrantPropeller:
 
     def torque(self, V_A: float, n: float, D: float, rho: float = 1025.0) -> float:
         """Dimensional torque Q (N·m) at any operating point."""
+        positive(rho=rho)
         beta = advance_angle(V_A, n, D)
         V_R = reference_velocity(V_A, n, D)
         cq = self.cq_star(beta)

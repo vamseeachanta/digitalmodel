@@ -13,6 +13,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_DNV_RP_B401_2021 import (
     _b401_offshore_platform,
 )
+from digitalmodel.common.limits import within_limit
 
 
 class CathodicProtection:
@@ -619,7 +620,9 @@ class CathodicProtection:
         max_spacing_m = anode.get("max_spacing_m", 50.0)  # Maximum 50m typical
 
         # Validate spacing falls within DNV acceptable range
-        spacing_valid = min_spacing_m <= spacing_m <= max_spacing_m
+        spacing_valid = within_limit(min_spacing_m, spacing_m) and within_limit(
+            spacing_m, max_spacing_m
+        )
 
         return {
             "spacing_m": round(spacing_m, 3),
@@ -629,6 +632,37 @@ class CathodicProtection:
             "max_spacing_m": round(max_spacing_m, 3),
             "spacing_valid": spacing_valid,
         }
+
+    @staticmethod
+    def _coating_bulk_resistivity(coating, pipeline):
+        """Coating bulk resistivity (ohm-m) and the basis it came from (#4276 item 30)."""
+        import math
+
+        def positive(name, value):
+            value = float(value)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
+            return value
+
+        if "resistivity_ohm_m" in coating:
+            if "resistance_ohm_m2" in coating:
+                raise ValueError(
+                    "give coating.resistivity_ohm_m (ohm-m) or coating.resistance_ohm_m2 "
+                    "(ohm-m^2), not both")
+            return positive("coating.resistivity_ohm_m", coating["resistivity_ohm_m"]), (
+                "coating.resistivity_ohm_m")
+        if "resistance_ohm_m2" in coating:
+            resistance = positive("coating.resistance_ohm_m2", coating["resistance_ohm_m2"])
+            thickness = coating.get("thickness_m", pipeline.get("coating_thickness_m"))
+            if thickness is None or not float(thickness) > 0:
+                raise ValueError(
+                    "coating.resistance_ohm_m2 is an area-specific resistance (ohm-m^2); "
+                    "give the coating thickness (coating.thickness_m or "
+                    "pipeline.coating_thickness_m) to convert it, or give "
+                    "coating.resistivity_ohm_m")
+            thickness = positive("coating thickness", thickness)
+            return resistance / thickness, "coating.resistance_ohm_m2 / coating thickness"
+        return 1.0, "default 1.0 ohm-m (no coating resistance given)"
 
     def _dnv_attenuation(self, inputs, geometry, current_densities, coating_breakdown, anode_spacing):
         """
@@ -664,16 +698,25 @@ class CathodicProtection:
         # Calculate inner diameter
         inner_diameter_m = outer_diameter_m - (2.0 * wall_thickness_m)
 
-        # Extract coating resistivity from configuration
-        # NOTE: Parameter is named "resistance_ohm_m2" for historical reasons, but is actually
-        # coating RESISTIVITY in Ω·m, not resistance in Ω·m². The formula requires resistivity.
-        # Typical values: 0.05-1.0 Ω·m produce attenuation lengths of 100-500m
-        # Bug fix: Changed from wrong default of 50000 (way too high) to 1.0 (good quality coating)
+        # Coating input with an explicit dimension (#4276 item 30). The formula
+        # needs bulk resistivity in ohm-m:
+        # - ``coating.resistivity_ohm_m``: bulk resistivity, used as given;
+        # - ``coating.resistance_ohm_m2``: area-specific resistance in ohm-m^2,
+        #   converted with the coating thickness, rho = R / t. The thickness
+        #   is required (``coating.thickness_m`` or ``pipeline.coating_thickness_m``).
+        # With neither, the former default of 1.0 ohm-m bulk resistivity is
+        # kept and reported as the basis.
         coating = inputs.get("coating", {})
-        coating_resistivity_ohm_m = coating.get("resistance_ohm_m2", 1.0)  # Despite name, this is resistivity in Ω·m
+        coating_resistivity_ohm_m, coating_resistivity_basis = self._coating_bulk_resistivity(
+            coating, inputs.get("pipeline", {}))
 
-        # Steel resistivity (carbon steel typical value)
-        steel_resistivity_ohm_m = 1.7e-7  # ohm-m for carbon steel
+        # Steel resistivity: the supplied pipeline value, the same one that
+        # sets the longitudinal resistance (was fixed at 1.7e-7 ohm-m).
+        steel_resistivity_ohm_m = float(
+            inputs.get("pipeline", {}).get("resistivity_ohm_m", 0.2e-6))
+        if not math.isfinite(steel_resistivity_ohm_m) or steel_resistivity_ohm_m <= 0:
+            raise ValueError(
+                f"pipeline.resistivity_ohm_m must be finite and > 0, got {steel_resistivity_ohm_m}")
 
         # DNV RP-F103 2010 attenuation length formula:
         # La = sqrt((D × t × ρ_coating) / (4 × ρ_steel × ln(D/d)))
@@ -825,12 +868,15 @@ class CathodicProtection:
         )
         protection_adequate = (
             protection_reach_m > 0
-            and potential_decay_factor >= protection_threshold
-            and midpoint_potential_V <= design_protective_potential_V
+            and within_limit(protection_threshold, potential_decay_factor)
+            and within_limit(midpoint_potential_V, design_protective_potential_V)
         )
 
         return {
             "attenuation_length_m": round(attenuation_length_m, 3),
+            "coating_resistivity_ohm_m": coating_resistivity_ohm_m,
+            "coating_resistivity_basis": coating_resistivity_basis,
+            "steel_resistivity_ohm_m": steel_resistivity_ohm_m,
             "potential_decay_factor": round(potential_decay_factor, 6),
             "midpoint_distance_m": round(midpoint_distance_m, 3),
             "governing_distance_m": round(governing_distance_m, 3),
@@ -1206,8 +1252,10 @@ class CathodicProtection:
         icf = current_densities["final_coated"] * coated_area / 1000.0
 
         initial_uncoated = current_densities["initial_uncoated"] * uncoated_area / 1000.0
-        disbond_icm = current_densities["mean_uncoated_disbonding"] * uncoated_area / 1000.0
-        disbond_icf = current_densities["final_uncoated_disbonding"] * uncoated_area / 1000.0
+        # Disbondment exposes steel under the coating, so it applies to the
+        # originally coated area only (#4276 item 36).
+        disbond_icm = current_densities["mean_uncoated_disbonding"] * coated_area / 1000.0
+        disbond_icf = current_densities["final_uncoated_disbonding"] * coated_area / 1000.0
 
         return {
             "coated": {
@@ -1320,9 +1368,9 @@ class CathodicProtection:
             },
             "checks": {
                 "initial_meets_demand": initial_total is not None
-                and initial_total >= current_demand["totals"]["initial"],
+                and within_limit(current_demand["totals"]["initial"], initial_total),
                 "final_meets_demand": final_total is not None
-                and final_total >= current_demand["totals"]["final"],
+                and within_limit(current_demand["totals"]["final"], final_total),
             },
         }
         if delta_e <= 0:
@@ -1455,7 +1503,10 @@ class CathodicProtection:
         Based on ABS Guidelines for Cathodic Protection of Ships (Dec 2017)
 
         Two anode types:
-        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1]
+        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1], applied
+           for every L/r. No L >= 4r check is made: for L < 4r the result
+           is below the DNV-RP-B401 Table 10-7 short slender stand-off form
+           (by up to 17.5 % in the 2026-12-20 duplicate-engine audit cases).
         2. Flush-mounted anodes given only their exposed area:
            R_a = 0.315 ρ / sqrt(A), the area-based short-flush form
            (ABS GN Ships, Dec 2017, 2/6.3; #4276 item 39)
@@ -1856,7 +1907,9 @@ class CathodicProtection:
             return "NOT_EVALUATED", None
         measured = float(measured)
         upper, lower = max(min_potential, max_potential), min(min_potential, max_potential)
-        return ("PASS" if lower <= measured <= upper else "FAIL"), measured
+        return (
+            "PASS" if (within_limit(lower, measured) and within_limit(measured, upper)) else "FAIL"
+        ), measured
 
     @staticmethod
     def _overall(current_check, potential_check):
@@ -1905,7 +1958,10 @@ class CathodicProtection:
             initial_utilization = None
         else:
             current_margin = total_current_capacity - initial_current
-            current_check = "PASS" if current_margin > 0 else "FAIL"
+            # Output equal to the demand meets it, as in the B401 count checks above.
+            current_check = (
+                "PASS" if within_limit(initial_current, total_current_capacity) else "FAIL"
+            )
             initial_utilization = (
                 (initial_current / total_current_capacity) * 100
                 if total_current_capacity > 0 else None
@@ -1997,7 +2053,8 @@ class CathodicProtection:
             final_utilization = None
         else:
             current_margin = total_final_current - final_current
-            current_check = "PASS" if current_margin > 0 else "FAIL"
+            # Output equal to the demand meets it, as in the B401 count checks above.
+            current_check = "PASS" if within_limit(final_current, total_final_current) else "FAIL"
             final_utilization = (
                 (final_current / total_final_current) * 100 if total_final_current > 0 else None
             )

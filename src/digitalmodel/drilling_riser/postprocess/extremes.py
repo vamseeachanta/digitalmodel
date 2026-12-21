@@ -21,6 +21,7 @@ import math
 from dataclasses import asdict, dataclass
 from statistics import NormalDist
 from typing import Iterable
+from digitalmodel.common import validate as _v
 
 EULER_GAMMA = 0.5772156649015329
 _VAR_LOC = 1.0 + 6.0 / math.pi**2 * (1.0 - EULER_GAMMA) ** 2
@@ -48,6 +49,8 @@ class GumbelFit:
 
 def gumbel_quantile(loc: float, scale: float, p: float) -> float:
     """Quantile of a Gumbel maximum distribution at non-exceedance probability ``p``."""
+    _v.finite("loc", loc)
+    _v.non_negative("scale", scale)
     return loc - scale * math.log(-math.log(p))
 
 
@@ -98,6 +101,7 @@ def gumbel_fit(values: Iterable[float], *, kind: str = "max", confidence: float 
     """Gumbel fit over seed extremes. ``kind`` = ``max`` (seed maxima) or ``min`` (seed minima)."""
     if kind not in ("max", "min"):
         raise ValueError(f"kind must be 'max' or 'min', not {kind!r}")
+    _v.in_range("confidence", confidence, 0.0, 1.0, low_inclusive=False, high_inclusive=False)
     raw = [float(v) for v in values]
     if len(raw) < 2:
         raise ValueError("a Gumbel fit needs at least 2 seed extremes")

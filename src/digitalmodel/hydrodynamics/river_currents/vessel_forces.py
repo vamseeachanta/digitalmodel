@@ -33,6 +33,7 @@ from collections.abc import Callable
 
 from digitalmodel.hydrodynamics.models import VesselProperties
 from digitalmodel.hydrodynamics.ocimf_loading import OCIMFLoading
+from digitalmodel.common.limits import within_limit
 
 from .bank_effects import _positive, declared_profile_depth
 
@@ -125,7 +126,7 @@ def towing_assessment(loads: dict[str, float], available_pull_N: float, *,
         raise ValueError("yaw capacity must be finite and nonnegative")
     required = math.hypot(loads['Fx_surge_N'], loads['Fy_sway_N']) * reserve_factor / efficiency
     moment = abs(loads['Mz_yaw_Nm'])
-    yaw_ok = moment == 0 if yaw_capacity_Nm is None else moment <= yaw_capacity_Nm
+    yaw_ok = moment == 0 if yaw_capacity_Nm is None else within_limit(moment, yaw_capacity_Nm)
     return {'required_bollard_pull_N': required, 'available_bollard_pull_N': available_pull_N,
             'required_yaw_capacity_Nm': moment, 'yaw_ok': yaw_ok,
-            'go': required <= available_pull_N and yaw_ok}
+            'go': within_limit(required, available_pull_N) and yaw_ok}

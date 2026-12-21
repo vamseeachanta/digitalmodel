@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
     APIRP2SKInput,
@@ -38,10 +39,13 @@ DNV_OS_F201_REQUIRED = (
     "outer_diameter", "wall_thickness", "smys", "smts", "safety_class", "fab_factor",
 )
 API_RP_2SK_REQUIRED = ("mbl_kN",)
+# Keys of the code_check block; the inputs block is checked per code (#5415).
+CODE_CHECK_KEYS = ("code", "inputs", "output_dir")
 
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("code_check") or {}
+    refuse_unknown_keys("code_check", settings, CODE_CHECK_KEYS)
     inputs = _inputs(settings)
     code = _code_standard(settings.get("code"))
     rows, not_evaluated, unused_inputs = _run_check(code, inputs)

@@ -1362,6 +1362,8 @@ def build_report(
         return str(int(value)) if float(value).is_integer() else str(value)
 
     water_depth_str = _fmt_num(rpt_water_depth)
+    # Calculated, not fixed text: 1025 x 9.80665 x 500 m = 5.026 MPa (#5415, PRO-121).
+    p_ext_str = f"{external_pressure_pa(depth=rpt_water_depth, config=config) / 1e6:.3f}"
     smys_str = _fmt_num(rpt_smys_mpa)
     smts_str = _fmt_num(rpt_smts_mpa)
     corrosion_str = _fmt_num(rpt_corrosion_mm)
@@ -1407,7 +1409,7 @@ def build_report(
     <h3>Common Parameters</h3>
     <ul>
         <li>Grade: API 5L {rpt_grade} (SMYS = {smys_str} MPa, SMTS = {smts_str} MPa)</li>
-        <li>Water depth: {water_depth_str} m (external pressure ≈ 5.02 MPa)</li>
+        <li>Water depth: {water_depth_str} m (external pressure {p_ext_str} MPa)</li>
         <li>Internal pressures: {rpt_pressures_list} MPa</li>
         <li>Corrosion allowance: {corrosion_str} mm</li>
         <li>Safety Class: Medium (DNV), standard factors (API, PD 8010-2)</li>
@@ -1417,6 +1419,7 @@ def build_report(
         smys_str=smys_str,
         smts_str=smts_str,
         water_depth_str=water_depth_str,
+        p_ext_str=p_ext_str,
         rpt_pressures_list=rpt_pressures_list,
         corrosion_str=corrosion_str,
     )
@@ -1474,7 +1477,7 @@ def build_report(
     # Assumptions
     report.add_assumptions([
         f"All analyses use API 5L {rpt_grade} grade (SMYS = {smys_str} MPa, SMTS = {smts_str} MPa)",
-        f"Water depth fixed at {water_depth_str} m for all cases (P_ext ≈ 5.02 MPa)",
+        f"Water depth fixed at {water_depth_str} m for all cases (P_ext = {p_ext_str} MPa)",
         "Corrosion allowance = 1.0 mm internal, 0.0 mm external (intact coating assumed)",
         "Fabrication tolerance = 12.5% (DNV default for seamless pipe)",
         "Ovality = 0.5% (Dmax-Dmin)/Dnom — conservative for good-quality pipe",

@@ -213,21 +213,20 @@ class Level2OrcaFlexValidator:
             model: OrcaFlex model object
 
         Returns:
-            Analysis mode (e.g., 'Time Domain', 'Frequency Domain')
+            The model's ``DynamicsSolutionMethod`` (for example
+            ``"Implicit time domain"`` or ``"Frequency domain"``), or
+            ``"Unknown"`` when the model does not state it.
         """
+        # #4966: the mode was inferred from the presence of StaticsMinDamping,
+        # a statics parameter every model has, so every model was labelled
+        # "Time Domain (Dynamic)", a frequency-domain model included.
         try:
-            # Check general parameters
-            general = model.general
-
-            # OrcaFlex uses different analysis types
-            # This is a simplified check - extend as needed
-            if hasattr(general, 'StaticsMinDamping'):
-                return "Time Domain (Dynamic)"
-            else:
-                return "Time Domain"
-
+            method = getattr(model.general, 'DynamicsSolutionMethod')
         except Exception:
             return "Unknown"
+        if isinstance(method, str) and method.strip():
+            return method.strip()
+        return "Unknown"
 
     def _calculate_statics(self, model) -> dict:
         """

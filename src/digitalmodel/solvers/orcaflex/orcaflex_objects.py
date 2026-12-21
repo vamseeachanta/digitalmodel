@@ -1,5 +1,7 @@
 # Standard library imports
 import logging
+import math
+
 import pandas as pd
 
 # Third party imports
@@ -13,6 +15,59 @@ if OrcFxAPI is None:
     print("OrcaFlex license not available. Run on different computer")
 
 
+_END_NAMES = ("End A", "End B", "Touchdown")
+
+
+def _arc_lengths(ArcLength):
+    """The one or two arc lengths of a range, as finite non-negative numbers.
+
+    #4966: three or more values used to select the whole line, and NaN, a
+    negative arc length or a range from a larger to a smaller arc length went
+    to the solver unchecked.
+    """
+    if len(ArcLength) not in (1, 2):
+        raise ValueError(
+            f"ArcLength {list(ArcLength)!r} must give one arc length or a start and an end"
+        )
+    values = []
+    for value in ArcLength:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"ArcLength {value!r} is not a number") from None
+        if not math.isfinite(number) or number < 0:
+            raise ValueError(f"ArcLength {value!r} is not a finite arc length >= 0")
+        values.append(value)
+    if len(values) == 2 and float(values[0]) > float(values[1]):
+        raise ValueError(f"ArcLength range {values!r} starts after it ends")
+    return values
+
+
+def _period_times(times):
+    """Start and end times of a specified period, checked finite and in order."""
+    numbers = []
+    for value in times:
+        if isinstance(value, bool):
+            raise ValueError(f"Simulation period time {value!r} is not a number")
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            raise ValueError(f"Simulation period time {value!r} is not a number") from None
+        if not math.isfinite(number):
+            raise ValueError(f"Simulation period time {value!r} is not finite")
+        numbers.append(number)
+    if numbers[0] > numbers[-1]:
+        raise ValueError(f"Simulation period {list(times)!r} starts after it ends")
+
+
+def _end_name(name):
+    """'End A', 'End B' or 'Touchdown' named in ``name``, else None."""
+    for end in _END_NAMES:
+        if end in str(name):
+            return end
+    return None
+
+
 class OrcaFlexObjects:
     def __init__(self) -> None:
         pass
@@ -23,17 +78,8 @@ class OrcaFlexObjects:
 
         TimePeriod = self.get_SimulationPeriod(cfg, model_dict)
 
-        TimePeriod = self.get_SimulationPeriod(cfg, model_dict)
-
         ArcLengthArray, arclengthRange = self.get_arc_length_objects(cfg)
 
-        objectExtra = None
-        if OrcFXAPIObject is not None:
-            objectExtra, arclengthRange_objectExtra = self.get_objectExtra(
-                cfg, OrcFXAPIObject
-            )
-            if arclengthRange is None:
-                arclengthRange = arclengthRange_objectExtra
         objectExtra = None
         if OrcFXAPIObject is not None:
             objectExtra, arclengthRange_objectExtra = self.get_objectExtra(
@@ -75,7 +121,7 @@ class OrcaFlexObjects:
     def get_ArcLengthObject(self, ArcLength, cfg):
 
         arclengthRange = None
-        if "objectExtra" in cfg and cfg["objectExtra"] is not None:
+        if cfg.get("objectExtra"):
             if "End A" in cfg["objectExtra"][0]:
                 arclengthRange = OrcFxAPI.oeEndA
             elif "End B" in cfg["objectExtra"][0]:
@@ -83,8 +129,8 @@ class OrcaFlexObjects:
             elif "Touchdown" in cfg["objectExtra"][0]:
                 arclengthRange = OrcFxAPI.oeTouchdown
 
-        if arclengthRange is None and ArcLength is None:
-            arclengthRange = None
+        if ArcLength is None:
+            pass
         elif type(ArcLength) is str:
             if "End A" in ArcLength:
                 arclengthRange = OrcFxAPI.oeEndA
@@ -97,19 +143,19 @@ class OrcaFlexObjects:
                     f"ArcLength {ArcLength!r} is not 'End A', 'End B' or 'Touchdown'"
                 )
 
-        elif len(ArcLength) == 2:
-            StartArcLength = ArcLength[0]
-            EndArcLength = ArcLength[1]
-            arclengthRange = OrcFxAPI.arSpecifiedArclengths(
-                StartArcLength, EndArcLength
-            )
-        elif len(ArcLength) == 1:
-            StartArcLength = ArcLength[0]
-            arclengthRange = OrcFxAPI.arSpecifiedArclengths(
-                StartArcLength, StartArcLength
-            )
+        elif len(ArcLength) == 0:
+            # No arc length: the end named in objectExtra, or the whole line.
+            pass
         else:
-            arclengthRange = None
+            if arclengthRange is not None:
+                # #4966: the arc lengths used to replace the end named in
+                # objectExtra without a word.
+                raise ValueError(
+                    f"objectExtra {cfg['objectExtra'][0]!r} and ArcLength "
+                    f"{list(ArcLength)!r} both give the location; give one"
+                )
+            values = _arc_lengths(ArcLength)
+            arclengthRange = OrcFxAPI.arSpecifiedArclengths(values[0], values[-1])
 
         return arclengthRange
 
@@ -164,6 +210,14 @@ class OrcaFlexObjects:
                     )
                 elif len(SimulationPeriod) == 1:
                     TimePeriod = self.get_TimePeriodObject(SimulationPeriod)
+                else:
+                    # #4966: any other length used to give no period at all.
+                    raise ValueError(
+                        f"SimulationPeriod {SimulationPeriod!r} must give one time "
+                        "or a start and an end"
+                    )
+            else:
+                TimePeriod = self.get_TimePeriodObject(SimulationPeriod)
 
         return TimePeriod
 
@@ -176,26 +230,30 @@ class OrcaFlexObjects:
         Returns:
             OrcaFlex time period object
         """
-        if len(SimulationPeriod) == 2:
+        # #4966: a number used to reach len() first and raise TypeError; a
+        # name of one or two characters was read as a pair of times.
+        named = {
+            "StaticState": "StaticState",
+            "WholeSimulation": "WholeSimulation",
+            "LatestWave": "LatestWave",
+        }
+        if isinstance(SimulationPeriod, str):
+            if SimulationPeriod not in named:
+                raise ValueError(
+                    f"Could not specify time period for simulation: {SimulationPeriod!r}"
+                )
+            return getattr(OrcFxAPI.PeriodNum, named[SimulationPeriod])
+        if isinstance(SimulationPeriod, (int, float)) and not isinstance(SimulationPeriod, bool):
+            SimulationPeriod = [SimulationPeriod]
+        if isinstance(SimulationPeriod, (list, tuple)) and len(SimulationPeriod) in (1, 2):
+            _period_times(SimulationPeriod)
             TimePeriodObject = OrcFxAPI.SpecifiedPeriod(
-                SimulationPeriod[0], SimulationPeriod[1]
+                SimulationPeriod[0], SimulationPeriod[-1]
             )
-        elif len(SimulationPeriod) == 1:
-            TimePeriodObject = OrcFxAPI.SpecifiedPeriod(
-                SimulationPeriod[0], SimulationPeriod[0]
-            )
-        elif type(SimulationPeriod) is int:
-            TimePeriodObject = OrcFxAPI.SpecifiedPeriod(
-                SimulationPeriod, SimulationPeriod
-            )
-        elif SimulationPeriod == "StaticState":
-            TimePeriodObject = OrcFxAPI.PeriodNum.StaticState
-        elif SimulationPeriod == "WholeSimulation":
-            TimePeriodObject = OrcFxAPI.PeriodNum.WholeSimulation
-        elif SimulationPeriod == "LatestWave":
-            TimePeriodObject = OrcFxAPI.PeriodNum.LatestWave
         else:
-            raise ValueError("Could not specify time period for simulation")
+            raise ValueError(
+                f"Could not specify time period for simulation: {SimulationPeriod!r}"
+            )
 
         return TimePeriodObject
 
@@ -236,32 +294,45 @@ class OrcaFlexObjects:
             and len(cfg["objectExtra"]) > 0
         ):
             if cfg["objectExtra"][0] == "Section":
-                if len(cfg["objectExtra"][1]) == 1:
-                    objectExtra = OrcFxAPI.arSpecifiedSections(
-                        FromSection=cfg["objectExtra"][1][0],
-                        ToSection=cfg["objectExtra"][1][0],
+                sections = cfg["objectExtra"][1] if len(cfg["objectExtra"]) > 1 else []
+                if len(sections) not in (1, 2):
+                    # #4966: no section or three sections used to give no
+                    # location, so the whole line was read.
+                    raise ValueError(
+                        f"objectExtra Section {sections!r} must give one section "
+                        "or a first and a last section"
                     )
-                elif len(cfg["objectExtra"][1]) == 2:
-                    objectExtra = OrcFxAPI.arSpecifiedSections(
-                        FromSection=cfg["objectExtra"][1][0],
-                        ToSection=cfg["objectExtra"][1][1],
-                    )
-            elif "End A" in cfg["objectExtra"][0]:
+                objectExtra = OrcFxAPI.arSpecifiedSections(
+                    FromSection=sections[0],
+                    ToSection=sections[-1],
+                )
+            elif _end_name(cfg["objectExtra"][0]) == "End A":
                 objectExtra = OrcFxAPI.oeEndA
-            elif "End B" in cfg["objectExtra"][0]:
+            elif _end_name(cfg["objectExtra"][0]) == "End B":
                 objectExtra = OrcFxAPI.oeEndB
-            elif "Touchdown" in cfg["objectExtra"][0]:
+            elif _end_name(cfg["objectExtra"][0]) == "Touchdown":
                 objectExtra = OrcFxAPI.oeTouchdown
+            else:
+                # #4966: an unknown name used to give no location at all.
+                raise ValueError(
+                    f"objectExtra {cfg['objectExtra'][0]!r} is not 'Section', "
+                    "'End A', 'End B' or 'Touchdown'"
+                )
             arclengthRange = objectExtra
 
-        elif "ArcLength" in cfg and len(cfg["ArcLength"]) > 0:
+        elif cfg.get("ArcLength"):
             ArcLength = cfg["ArcLength"]
-            if len(ArcLength) == 1:
-                objectExtra = OrcFxAPI.oeLine(ArcLength[0])
-            elif len(ArcLength) == 2:
-                objectExtra = OrcFxAPI.oeLine(ArcLength[0], ArcLength[1])
+            if isinstance(ArcLength, str):
+                end = _end_name(ArcLength)
+                if end is None:
+                    raise ValueError(
+                        f"ArcLength {ArcLength!r} is not 'End A', 'End B' or 'Touchdown'"
+                    )
+                objectExtra = {"End A": OrcFxAPI.oeEndA, "End B": OrcFxAPI.oeEndB,
+                               "Touchdown": OrcFxAPI.oeTouchdown}[end]
             else:
-                objectExtra = OrcFxAPI.oeLine([])
+                values = _arc_lengths(ArcLength)
+                objectExtra = OrcFxAPI.oeLine(*values)
 
         if OrcFXAPIObject.type == OrcFxAPI.ObjectType.Vessel:
             objectExtra = self.get_objectExtra_vessel(cfg)
@@ -273,7 +344,12 @@ class OrcaFlexObjects:
             Position = cfg["Position"]
         else:
             Position = [0, 0, 0]
-            logging.debug("Position not defined. Defaulting to [0, 0, 0]")
+            # #4966: logged at debug level, so a result at the vessel origin
+            # was reported without a trace that no position was given.
+            logging.warning(
+                "Position not defined for vessel result %r; using the vessel origin [0, 0, 0]",
+                cfg.get("Variable"),
+            )
 
         objectExtra = OrcFxAPI.oeVessel(Position[0], Position[1], Position[2])
 
@@ -288,6 +364,9 @@ class OrcaFlexObjects:
                 RadialPos = 1
             elif RadialPos_text == "Inner":
                 RadialPos = 0
+            else:
+                # #4966: any other value used to raise UnboundLocalError.
+                raise ValueError(f"RadialPos {RadialPos_text!r} is not 'Outer' or 'Inner'")
             Theta = cfg_time_series["Theta"]
             objectExtra = OrcFxAPI.oeLine(
                 ArcLength=ArcLength, RadialPos=RadialPos, Theta=Theta

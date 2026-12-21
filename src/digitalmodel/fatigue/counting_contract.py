@@ -72,7 +72,7 @@ ISSUE_URL = "https://github.com/vamseeachanta/workspace-hub/issues/3839"
 
 #: Relative tolerance on range comparisons. Loose enough to admit an
 #: implementation that rounds its aggregation key to six decimals
-#: (``fatigue_apps/rainflow_counter.py`` does), tight enough that every
+#: (``fatigue_apps/rainflow_counter.py`` did until PRO-108), tight enough that every
 #: recorded failure — the smallest of which understates the span by 4.3 % —
 #: is rejected by four orders of magnitude.
 DEFAULT_RTOL = 1e-6
@@ -595,17 +595,6 @@ _PATHS: tuple[CountingPath, ...] = (
             "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
             "RainflowFatigue._rainflow_algorithm",
         ),
-        damage_entry_points=(
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "compute_fatigue_life",
-            "digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue:"
-            "ScatterDiagramFatigue.compute",
-        ),
-        damage_hold=(
-            "the damage of one tension history is reported as design-life damage "
-            "without scaling by its duration, and the chain and wire curves do "
-            "not state whether their range is a tension (kN) or a stress (MPa)."
-        ),
         note="Uses the shared structural rainflow kernel and retains residual half cycles.",
     ),
     CountingPath(
@@ -643,9 +632,8 @@ _PATHS: tuple[CountingPath, ...] = (
         ),
         note=(
             "Uses the shared structural rainflow kernel. "
-            "Aggregates on a range key rounded to six decimals, so the emitted "
-            "maximum can differ from the span by up to 5e-7; DEFAULT_RTOL admits "
-            "that and nothing larger."
+            "Aggregates equal ranges only; the range key is no longer rounded "
+            "to six decimals (PRO-108)."
         ),
     ),
     CountingPath(

@@ -268,6 +268,16 @@ def run_pack(cases, work_root: Path, *, machine_label: str, repeats: int = 3,
     if repeats < 1 or warmup < 0:
         raise ValueError(f"repeats must be >= 1 and warmup >= 0 "
                          f"(got repeats={repeats}, warmup={warmup})")
+    # #5364: a NaN or non-positive core count used to become a negative
+    # variant. The check sits here, the only caller of resolve_variants,
+    # because cases.py is pinned by the parametric RAO pilot record.
+    for name, value in (("cores", cores), ("physical_cores", physical_cores)):
+        if value is not None and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not (math.isfinite(value) and value >= 1 and float(value).is_integer())
+        ):
+            raise ValueError(f"{name} must be None or a whole number >= 1, got {value!r}")
     work_root = Path(work_root)
     work_root.mkdir(parents=True, exist_ok=True)
     cores = cores or os.cpu_count() or 1

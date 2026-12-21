@@ -232,13 +232,17 @@ class MooringDesignResult:
 
 
 # Pre-defined mooring line materials (common offshore grades)
+# Chain MBL (kN) = c d^2 (44 - 0.08 d), d in mm, with the grade coefficients
+# of chain_db_client.CHAIN_MBL_COEFFICIENTS (R3 0.0223, R4 0.0274; attributed
+# there to DNV-OS-E302). The former 8500, 12200 and 9800 kN were 36 to 47 %
+# above the formula for the grade named (#5434).
 
 # Studlink chain R3 grade
 CHAIN_R3_84MM = MooringLineProperties(
     line_type=LineType.CHAIN,
     length=0.0,  # To be specified per application
     diameter=84.0,
-    mbl=8500.0,
+    mbl=5865.963,  # 0.0223 x 84^2 x (44 - 0.08 x 84); was 8500
     weight_water=145.0,
     ea=850000.0,
     drag_coeff=2.4,
@@ -249,7 +253,7 @@ CHAIN_R3_102MM = MooringLineProperties(
     line_type=LineType.CHAIN,
     length=0.0,
     diameter=102.0,
-    mbl=12200.0,
+    mbl=8315.210,  # 0.0223 x 102^2 x (44 - 0.08 x 102); was 12200
     weight_water=210.0,
     ea=1050000.0,
     drag_coeff=2.4,
@@ -260,7 +264,7 @@ CHAIN_R4_84MM = MooringLineProperties(
     line_type=LineType.CHAIN,
     length=0.0,
     diameter=84.0,
-    mbl=9800.0,
+    mbl=7207.506,  # 0.0274 x 84^2 x (44 - 0.08 x 84); was 9800
     weight_water=145.0,
     ea=850000.0,
     drag_coeff=2.4,

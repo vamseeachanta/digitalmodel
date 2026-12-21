@@ -96,7 +96,9 @@ def test_invalid_report_values_never_pass(value):
                              strength_results=[strength], fatigue_results=[fatigue], code_checks=[check])
     assert report.overall_status == "N/A"
     for rendered in (render_html(report), render_markdown(report)):
-        assert "N/A" in rendered
+        # PRO-122: an unavailable result reads "not evaluated", never "N/A".
+        assert "not evaluated" in rendered and "NOT EVALUATED" in rendered
+        assert "N/A" not in rendered
 
 
 def test_fatigue_factor_is_a_cited_input():
@@ -124,9 +126,9 @@ def test_fatigue_factor_is_a_cited_input():
         ("design_fatigue_factor", 7, ".2f", 2.0),
     )
     for value, expected in (
-        (None, "N/A"), (0, "N/A"), (-1, "N/A"),
-        (float("nan"), "N/A"), (float("inf"), "N/A"),
-        (-float("inf"), "N/A"), (valid, format(valid, format_spec)),
+        (None, "not evaluated"), (0, "not evaluated"), (-1, "not evaluated"),
+        (float("nan"), "not evaluated"), (float("inf"), "not evaluated"),
+        (-float("inf"), "not evaluated"), (valid, format(valid, format_spec)),
     )
 ] + [("damage_per_year", 4, 1e-6, "1.000e-06")])
 def test_fatigue_numeric_cells(field, index, value, expected):
@@ -153,8 +155,8 @@ def test_strength_kpi_is_incomplete_with_invalid_rows(value):
     report = RiserReportData("generic", "generic", "SCR", 1000,
                              strength_results=[valid, invalid])
     assert report.max_strength_utilisation is None
-    assert "<strong>Max strength utilisation</strong></td><td>N/A (incomplete)</td>" in render_html(report)
-    assert "**Max strength utilisation:** N/A (incomplete)" in render_markdown(report)
+    assert "<strong>Max strength utilisation</strong></td><td>not evaluated (incomplete)</td>" in render_html(report)
+    assert "**Max strength utilisation:** not evaluated (incomplete)" in render_markdown(report)
 
 
 @pytest.mark.parametrize("force", [{"horizontal_tension": 500000},

@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.code_checks.dnv_os_f101 import propagation_pressure
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
+    ALPHA_U,
     GAMMA_SC,
     GAMMA_M,
     GAMMA_INC,
@@ -26,6 +28,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     _validate_safety_class,
     api_water_pressure,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # DNV-ST-F101 (2021), System collapse: qualification remains unavailable.
@@ -174,7 +177,7 @@ def dnv_external_collapse_check(
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_water": p_water,
         "p_c": p_c,
@@ -193,9 +196,17 @@ def dnv_propagating_buckle_pressure(
     t: float,
     mat: PipeMaterial,
 ) -> float:
-    """Propagating buckle pressure per DNV-ST-F101 Section 5.4.6.
+    """Propagating buckle pressure, DNV-OS-F101 (October 2013) Sec. 5 D501, Eq. 5.16.
 
-    p_pr = 35 * SMYS * (t/D)^2.5
+    p_pr = 35 * f_y * alpha_fab * (t/D)^2.5,  f_y = SMYS * alpha_U
+
+    f_y is the characteristic yield strength of Eq. 5.4 without temperature
+    de-rating, with alpha_U = ``ALPHA_U`` (0.96), the basis of
+    ``dnv_burst_resistance`` and of ``code_checks.dnv_os_f101``,
+    ``DnvStF101Strategy`` and ``RigidPipe``. SMYS was used before and
+    overstated p_pr by 1 / 0.96. The material carries no fabrication route, so
+    alpha_fab = 1.0 (seamless) is taken. Computed by the shared
+    ``code_checks.dnv_os_f101.propagation_pressure``.
 
     Args:
         D:    Outside diameter [m].
@@ -205,7 +216,7 @@ def dnv_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_pr [MPa].
     """
-    return 35.0 * mat.SMYS * (t / D) ** 2.5
+    return propagation_pressure(D, t, mat.SMYS * ALPHA_U, alpha_fab=1.0)
 
 
 def dnv_propagating_buckle_check(
@@ -241,7 +252,7 @@ def dnv_propagating_buckle_check(
     p_pr = dnv_propagating_buckle_pressure(D=D, t=t, mat=mat)
     p_pr_allowable = p_pr / (GAMMA_INC * GAMMA_M * gsc)
     utilization = p_water / p_pr_allowable if p_pr_allowable > 0.0 else float("inf")
-    check_passes = utilization <= 1.0
+    check_passes = within_limit(utilization, 1.0)
 
     return {
         "pass": check_passes,
@@ -327,7 +338,7 @@ def dnv_combined_loading_check(
         utilization = float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "M_p": M_p,
         "S_p": S_p,

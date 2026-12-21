@@ -33,6 +33,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 _G = 9.81  # m/s^2
 _SECONDS_PER_DAY = 86400.0
 
@@ -84,15 +86,49 @@ def size_esp(
     max_rate_m3_per_day: float,
     hazen_williams_c: float = 120.0,
 ) -> ESPResult:
-    """Total dynamic head, stage count, motor brake power and pass/fail checks."""
+    """Total dynamic head, stage count, motor brake power and pass/fail checks.
+
+    Every input must be finite. The dynamic fluid level (depth below surface, m)
+    and the wellhead pressure (gauge, kPa) must be >= 0: a negative value would
+    lower the head and could pass an undersized pump.
+    """
+    inputs = {
+        "flow_rate_m3_per_day": flow_rate_m3_per_day,
+        "dynamic_fluid_level_m": dynamic_fluid_level_m,
+        "pump_setting_depth_m": pump_setting_depth_m,
+        "wellhead_pressure_kpa": wellhead_pressure_kpa,
+        "specific_gravity": specific_gravity,
+        "tubing_inner_diameter_m": tubing_inner_diameter_m,
+        "head_per_stage_m": head_per_stage_m,
+        "bhp_per_stage_hp": bhp_per_stage_hp,
+        "motor_rating_hp": motor_rating_hp,
+        "min_rate_m3_per_day": min_rate_m3_per_day,
+        "max_rate_m3_per_day": max_rate_m3_per_day,
+        "hazen_williams_c": hazen_williams_c,
+    }
+    for name, value in inputs.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    for name in (
+        "flow_rate_m3_per_day",
+        "dynamic_fluid_level_m",
+        "pump_setting_depth_m",
+        "wellhead_pressure_kpa",
+        "min_rate_m3_per_day",
+    ):
+        if inputs[name] < 0.0:
+            raise ValueError(f"{name} must be >= 0, got {inputs[name]}")
+    for name in ("motor_rating_hp", "max_rate_m3_per_day"):
+        if inputs[name] <= 0.0:
+            raise ValueError(f"{name} must be > 0, got {inputs[name]}")
     if specific_gravity <= 0.0:
         raise ValueError("specific_gravity must be positive")
     if head_per_stage_m <= 0.0:
         raise ValueError("head_per_stage_m must be positive")
     if bhp_per_stage_hp <= 0.0:
         raise ValueError("bhp_per_stage_hp must be positive")
-    if max_stages <= 0:
-        raise ValueError("max_stages must be positive")
+    if not math.isfinite(max_stages) or max_stages <= 0:
+        raise ValueError(f"max_stages must be finite and positive, got {max_stages}")
 
     net_lift = dynamic_fluid_level_m
     friction_head = hazen_williams_head_m(
@@ -154,8 +190,8 @@ def _check(
     lower: float | None = None,
 ) -> dict[str, Any]:
     utilization = demand / allowable if allowable > 0 else float("inf")
-    passes = demand <= allowable
-    if lower is not None and demand < lower:
+    passes = within_limit(demand, allowable)
+    if lower is not None and not within_limit(lower, demand):
         passes = False
     return {
         "name": name,

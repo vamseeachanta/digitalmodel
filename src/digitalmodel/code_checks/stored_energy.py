@@ -9,6 +9,8 @@ from dataclasses import dataclass
 import math
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class StoredEnergyInputs:
@@ -165,7 +167,7 @@ def stored_energy(
     return StoredEnergyResult(
         energy_j=energy_j,
         tnt_equivalent_kg=tnt_equivalent_kg,
-        exceeds_threshold=None if threshold_j is None else energy_j > threshold_j,
+        exceeds_threshold=None if threshold_j is None else not within_limit(energy_j, threshold_j),
         formula=formula,
         inputs=StoredEnergyInputs(
             volume_m3=volume_m3,

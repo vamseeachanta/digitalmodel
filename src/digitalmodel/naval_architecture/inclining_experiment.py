@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from statistics import linear_regression
 from typing import TYPE_CHECKING
 
+from digitalmodel.common.limits import within_limit
+
 from .hydrostatics import gm_from_inclining_experiment
 from .vessel_stability_screening import RHO_SEAWATER_T_M3, HydrostaticTable, WeightItem
 
@@ -101,10 +103,10 @@ class IncliningFit:
     def passed(self) -> bool:
         """Screen linearity, both directions and the caller's absolute heel limit."""
         return (
-            self.r_squared >= self.min_r_squared
+            within_limit(self.min_r_squared, self.r_squared)
             and min(self.moments_t_m) < 0 < max(self.moments_t_m)
-            and max(map(abs, self.tangents))
-            <= math.tan(math.radians(self.max_heel_deg))
+            and within_limit(max(map(abs, self.tangents)),
+                             math.tan(math.radians(self.max_heel_deg)))
         )
 
 

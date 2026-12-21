@@ -19,10 +19,17 @@ References:
 
 import math
 from enum import Enum
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
+    CF_LOCK_IN_VR_HIGH_MASS_RATIO,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_VR,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -91,11 +98,9 @@ def strouhal_number(reynolds: float) -> float:
 # estimate_response_amplitude; these endpoints are not a verified standard limit.
 CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 
-# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7. The clause gives no
-# mass ratio that divides them. This module screens risers and pipelines in water, which
-# the clause names as low mass ratio.
-CF_LOCK_IN_VR_LOW_MASS_RATIO = (3.0, 16.0)   # risers, pipelines
-CF_LOCK_IN_VR_HIGH_MASS_RATIO = (4.0, 8.0)   # wind exposed structures
+# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7, defined once in
+# ``digitalmodel.viv_lock_in_bands`` (#5287). This module screens risers and pipelines in
+# water, which the clause names as low mass ratio.
 
 
 class VIVScreeningInput(BaseModel):
@@ -205,7 +210,7 @@ class VIVScreeningInput(BaseModel):
         _finite_argument("reduced_velocity", vr)
 
         cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
-        il_lock_in = 1.0 <= vr <= 3.5
+        il_lock_in = IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
 
         shedding = self.shedding_details
         result = {
@@ -384,7 +389,10 @@ class VIVScreeningResult(BaseModel):
     critical_mode: Optional[int] = Field(None, description="Mode number at risk of lock-in")
     critical_vr: Optional[float] = Field(None, description="Reduced velocity of critical mode")
     details: List[Dict] = Field(default_factory=list, description="Per-mode check details")
-    disposition: str = Field("screened", description="screened or unstable")
+    disposition: str = Field(
+        "screened",
+        description="screened, unstable, or undeclared_inputs (no pass on model defaults)",
+    )
     undeclared_inputs: List[str] = Field(
         default_factory=list,
         description="Physical inputs taken from illustrative model defaults, not case data",
@@ -455,9 +463,14 @@ def viv_screening(
         # The response curve covers 4 to 8 only. In the rest of the lock-in band the
         # response is not established, which is not the same as zero.
         modelled = CF_RESPONSE_VR_RANGE[0] <= vr <= CF_RESPONSE_VR_RANGE[1]
-        check["a_d_ratio"] = None if check["cross_flow_lock_in"] and not modelled else (
+        amplitude = None if check["cross_flow_lock_in"] and not modelled else (
             estimate_response_amplitude(
-                vr, viv_input.outer_diameter, viv_input.stability_parameter))
+                vr, viv_input.outer_diameter, viv_input.stability_parameter, decimals=None))
+        if check["cross_flow_lock_in"] and amplitude is not None and not amplitude > 0:
+            # Inclusive band edge or suppressed response: a locked mode with zero
+            # modelled A/D is indeterminate, not zero response (#3283 V02).
+            amplitude = None
+        check["a_d_ratio"] = None if amplitude is None else round_positive(amplitude, 4)
         between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
         if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False
@@ -470,14 +483,29 @@ def viv_screening(
 
         details.append(check)
 
+    # A verdict on illustrative defaults is not a screening of the case (#3283 V09).
+    disposition = "undeclared_inputs" if undeclared else "screened"
     return VIVScreeningResult(
-        screening_pass=overall_pass,
+        screening_pass=overall_pass and not undeclared,
         modes_checked=n_modes,
         critical_mode=critical_mode,
         critical_vr=critical_vr,
         details=details,
+        disposition=disposition,
         undeclared_inputs=undeclared,
     )
+
+
+def round_positive(value: float, decimals: int) -> float:
+    """Round for presentation without turning a positive value into zero.
+
+    A value that would round to zero keeps four significant figures instead
+    (#3283 V03: rounding zeroed a positive near-boundary response).
+    """
+    rounded = round(value, decimals)
+    if rounded == 0 and value > 0:
+        return float(f"{value:.4g}")
+    return rounded
 
 
 def estimate_response_amplitude(
@@ -514,6 +542,10 @@ def estimate_response_amplitude(
     _finite_argument("reduced_velocity", reduced_velocity)
     _finite_argument("outer_diameter", outer_diameter, positive=True)
     _finite_argument("stability_parameter", stability_parameter)
+    if decimals is not None and (
+        isinstance(decimals, bool) or not isinstance(decimals, Integral) or decimals < 0
+    ):
+        raise ValueError(f"decimals must be None or an integer >= 0, got {decimals!r}")
     # Check if in lock-in range (cross-flow: 4-8)
     lower, upper = CF_RESPONSE_VR_RANGE
     if reduced_velocity < lower or reduced_velocity > upper:

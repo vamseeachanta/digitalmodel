@@ -23,6 +23,7 @@ from typing import Iterable, Mapping
 
 from digitalmodel.citations.registry import get_pianc_depth_band_reference
 from digitalmodel.citations.schema import Citation, CitedValue, validate_citation
+from digitalmodel.common.limits import within_limit
 
 from .models import DepthClassification, classify_depth
 
@@ -204,7 +205,7 @@ def clearance_budget(
         margin = residual - minimum
         if not isfinite(margin):
             raise ValueError("clearance margin overflow")
-        status = "MEETS_INPUT_MINIMUM" if margin >= 0 else "BELOW_INPUT_MINIMUM"
+        status = "MEETS_INPUT_MINIMUM" if within_limit(minimum, residual) else "BELOW_INPUT_MINIMUM"
     return ClearanceResult(squat, static, allowance_m, residual, minimum_clearance, margin, status)
 
 

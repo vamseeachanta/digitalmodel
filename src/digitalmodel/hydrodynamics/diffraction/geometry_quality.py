@@ -519,7 +519,7 @@ class GeometryQualityChecker:
             report.passed_checks += 1
             print("   [PASS] Normals are consistent")
         else:
-            print(f"   [WARNING] {len(report.normal_issues)} issue(s) found")
+            print(f"   [FAIL] {len(report.normal_issues)} issue(s) found (blocking)")
 
         print("3. Checking panel count...")
         report.panel_count_ok, report.panel_count_issues = self.check_panel_count(len(panels))
@@ -631,7 +631,7 @@ class GeometryQualityChecker:
                     'issues': report.watertight_issues
                 },
                 'normals': {
-                    'status': 'PASS' if report.normals_consistent else 'WARNING',
+                    'status': 'PASS' if report.normals_consistent else 'FAIL',  # blocking (#5438)
                     'issues': report.normal_issues
                 },
                 'panel_count': {

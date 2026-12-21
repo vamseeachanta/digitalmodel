@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+
 from .models import OnsetScreeningResult, PipeSpanInput
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
 
@@ -136,6 +138,6 @@ class SpanOnsetScreening:
             Ur_CF=Ur_CF,
             Ur_onset_IL=Vr_on_IL,
             Ur_onset_CF=Vr_on_CF,
-            il_viv_onset=Ur_IL >= Vr_on_IL,
-            cf_viv_onset=Ur_CF >= Vr_on_CF,
+            il_viv_onset=within_limit(Vr_on_IL, Ur_IL),
+            cf_viv_onset=within_limit(Vr_on_CF, Ur_CF),
         )

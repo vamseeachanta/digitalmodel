@@ -48,11 +48,15 @@ def _load(text: str) -> dict:
 def test_chain_r4_120mm_fragment_in_te_and_kn():
     client = ChainDatabaseClient()
     line = _load(client.to_orcaflex_line_type(client.get_chain("R4", 120)))
-    assert line["Proof load"] == pytest.approx(1440.0, abs=1e-9)
-    assert line["Minimum breaking load"] == pytest.approx(2160.0, abs=1e-9)
-    assert line["EA"] == pytest.approx(565487.0, abs=1e-9)
-    assert line["Mass per unit length"] == pytest.approx(0.11318, abs=1e-12)
-    assert line["Submerged mass per unit length"] == pytest.approx(0.09841, abs=1e-12)
+    # #5426: MBL = 0.0274 x 120^2 x (44 - 0.08 x 120) = 13572.864 kN (R4 coefficient of
+    # mooring_router CHAIN_DATABASE); proof load 2/3 of it; EA = 85.4 x 120^2 kN;
+    # mass 0.0219 x 120^2 kg/m = 0.31536 te/m, submerged x (1 - 1.025/7.85).
+    # Before, 3 d^2 x 50 gave an MBL of 2160 kN.
+    assert line["Proof load"] == pytest.approx(9048.576, abs=1e-9)
+    assert line["Minimum breaking load"] == pytest.approx(13572.864, abs=1e-9)
+    assert line["EA"] == pytest.approx(1229760.0, abs=1e-9)
+    assert line["Mass per unit length"] == pytest.approx(0.31536, abs=1e-12)
+    assert line["Submerged mass per unit length"] == pytest.approx(0.27418, abs=1e-12)
 
 
 def test_wire_6x36_iwrc_100mm_fragment_in_te_and_kn():

@@ -33,6 +33,7 @@ from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenedPanelGeometry,
     StiffenedPanelBucklingAnalyzer,
 )
+from digitalmodel.common.limits import display_round, within_limit
 
 
 STANDARD = "DNV-RP-C201"
@@ -171,13 +172,14 @@ def run_sweep(cfg: PanelSweepConfig) -> list[dict]:
                 "plate_length_mm": _round(cfg.plate_length, 1),
                 "sigma_x": _round(sigma_x, 2),
                 "tau": _round(tau, 2),
-                "utilization": _round(res.utilization, 4),
+                # Rounded for the table, but never to 1.0 beside a FAIL (#5438).
+                "utilization": display_round(res.utilization, 4, 1.0),
                 "governing_mode": res.governing_mode,
                 "plate_util": _round(res.plate_utilization, 4),
                 "column_util": _round(res.column_utilization, 4),
                 "torsional_util": _round(res.stiffener_utilization, 4),
                 "critical_stress_mpa": _round(res.critical_stress, 2),
-                "status": "PASS" if res.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
             }
         )
 

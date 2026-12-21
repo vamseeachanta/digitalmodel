@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from math import gamma
 
 import numpy as np
+from digitalmodel.common import validate as _v
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,8 @@ def fit_weibull_mle(speeds) -> Weibull:
 
 def sector_index(direction_deg, n_sectors: int = 12) -> np.ndarray:
     """Sector number 0..n-1, sector 0 centred on north."""
+    _v.finite("direction_deg", direction_deg) if not hasattr(direction_deg, "__len__") else None
+    _v.positive("n_sectors", n_sectors)
     width = 360.0 / n_sectors
     d = np.mod(np.asarray(direction_deg, dtype=float) + width / 2.0, 360.0)
     return np.floor(d / width).astype(int) % n_sectors
@@ -92,6 +95,8 @@ def sector_index(direction_deg, n_sectors: int = 12) -> np.ndarray:
 
 def sector_frequencies(direction_deg, n_sectors: int = 12) -> np.ndarray:
     """Fraction of records in each direction sector (sums to 1)."""
+    _v.finite("direction_deg", direction_deg) if not hasattr(direction_deg, "__len__") else None
+    _v.positive("n_sectors", n_sectors)
     d = np.asarray(direction_deg, dtype=float)
     d = d[np.isfinite(d)]
     counts = np.bincount(sector_index(d, n_sectors), minlength=n_sectors)

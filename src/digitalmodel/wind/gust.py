@@ -23,6 +23,12 @@ from digitalmodel.wind.coefficients import FT, EN1991Profile
 from digitalmodel.wind.sources import Register
 
 
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+
+
 def _admittance(eta: float) -> float:
     """1/eta - (1 - exp(-2 eta)) / (2 eta^2); EN (B.7), (B.8) and ASCE Eq. 6-13."""
     if eta < 1e-9:
@@ -71,6 +77,10 @@ def en1991_cscd(register: Register, profile: EN1991Profile, *, basic_speed: floa
 def en1991_aerodynamic_decrement(*, cf: float, rho: float, width: float, mean_speed: float,
                                  natural_frequency: float, mass_per_length: float) -> float:
     """Along-wind aerodynamic damping ``delta_a`` (Expression F.18)."""
+    _positive(cf=cf, rho=rho, width=width, natural_frequency=natural_frequency,
+              mass_per_length=mass_per_length)
+    if not math.isfinite(mean_speed) or mean_speed < 0:
+        raise ValueError(f"mean_speed must be finite and >= 0, got {mean_speed}")
     return cf * rho * width * mean_speed / (2.0 * natural_frequency * mass_per_length)
 
 
@@ -96,6 +106,10 @@ def asce7_flexible_gust_factor(*, gust_speed: float, height: float, width: float
 
     ``exposure`` holds alpha_bar, b_bar, c, l_ft, eps_bar and z_min_ft (Table 6-2).
     """
+    _positive(gust_speed=gust_speed, height=height, width=width, depth=depth,
+              natural_frequency=natural_frequency, damping_ratio=damping_ratio)
+    _positive(**{f"exposure.{key}": exposure[key]
+                 for key in ("alpha_bar", "b_bar", "c", "l_ft", "eps_bar", "z_min_ft")})
     # Constants below are those printed in ASCE 7-02 6.5.8.2, Eqs. 6-5 to 6-14.
     ft33 = 33.0 * FT
     z = max(0.6 * height, exposure["z_min_ft"] * FT)

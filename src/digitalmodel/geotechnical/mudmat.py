@@ -34,6 +34,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass
 class BearingCapacityResult:
@@ -165,6 +167,10 @@ def mudmat_bearing_capacity(
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(submerged_unit_weight_kn_m3)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
         length_l_m=length_l_m,
@@ -250,7 +256,7 @@ def mudmat_bearing_capacity(
             vertical_load_kn * math.tan(math.radians(delta_deg)) + cohesion * area_eff
         )
 
-    if horizontal_load_kn > max(sliding_capacity, 0.0):
+    if not within_limit(horizontal_load_kn, max(sliding_capacity, 0.0)):
         inclination = {"ic": 0.0, "iq": 0.0, "igamma": 0.0}
         notes.append(
             "horizontal load exceeds the base sliding resistance: the base slides and "

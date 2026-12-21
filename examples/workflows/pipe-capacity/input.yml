@@ -65,6 +65,8 @@ DesignFactors:
   API STD 2RD-2013 Section 5:
     internal_pressure:
       Fd: 0.60
+      # The pipe is API 5L X65, so the API 5L row of k applies (#5415, PRO-121).
+      k_basis: API 5L
       k:
         API 5L: 0.45
         API 5CT: 0.45

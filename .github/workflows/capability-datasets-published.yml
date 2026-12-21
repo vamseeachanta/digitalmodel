@@ -1,0 +1,42 @@
+# Capability datasets published (#5444, PRO-120)
+#
+# Nightly: data/hf_publish must match a rebuild from main (offline), and the
+# published Hugging Face revision of each dataset must match data/hf_publish.
+# Without network the Hub comparison reports "skipped" and passes. Scheduled and
+# manual only, so it never runs on pull requests and cannot be a required check.
+name: Capability datasets published
+
+on:
+  schedule:
+    - cron: '29 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
+
+jobs:
+  datasets:
+    runs-on: >-
+      ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - name: Folder matches main, and the published revision matches the folder
+        env:
+          CAPABILITY_NETWORK_CHECK: '1'
+          DIGITALMODEL_NETWORK_TESTS: '1'
+        run: >-
+          uv run --no-project --python 3.12 --no-sources --with-editable '.[test]'
+          --with huggingface_hub
+          python -m pytest tests/capabilities/test_hf_republish_5444.py -q
+          -p no:randomly

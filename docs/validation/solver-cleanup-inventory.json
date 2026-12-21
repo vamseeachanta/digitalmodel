@@ -141,7 +141,7 @@
         },
         {
           "path": "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_ef_server.py",
-          "sha256": "6d578c0f7b16829b6cc00bcc4451fe39d29cec152aab48aaa5117ea1150eb56e"
+          "sha256": "e9edea3b75b43ad65a42139911dce8af884470dfd0292f012fa2496fe789a1ef"
         }
       ],
       "observations": {

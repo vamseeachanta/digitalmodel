@@ -15,13 +15,14 @@ from openpyxl import Workbook
 
 from digitalmodel.fatigue.assessment import AssessmentInput, AssessmentResult, assess_fatigue
 from digitalmodel.fatigue.c203_editions import (
-    DNV_RP_C203_IMPLEMENTED_EDITION, DNV_RP_C203_VERIFIED_EDITION,
+    DNV_RP_C203_IMPLEMENTED_EDITION, DNV_RP_C203_RESULT_EDITION,
 )
 from digitalmodel.reporting._metadata import package_code_edition
 from digitalmodel.reporting import (
     DocumentMeta, Provenance, ReportArtifacts, ReportSpec, Section, StandardLabel,
     StatusBlock, TableBlock, TextBlock, write_report,
 )
+from digitalmodel.reporting.display import format_ratio
 from digitalmodel.reporting.pdf import PdfMode
 
 
@@ -44,11 +45,19 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
 def _summary_rows(result: AssessmentResult) -> list[list[Any]]:
     """Return native summary values without recalculation."""
     return [["Block damage", result.block_damage],
-            ["Life (years)", result.life_years],
+            # Null life is unbounded life under zero damage (#5438: never an
+            # empty cell); it is not a missing result.
+            ["Life (years)", "unbounded (zero damage)" if result.life_years is None
+             else result.life_years],
             ["Design utilisation", result.utilisation],
             ["Governing load case", result.governing_load_case],
             ["Criterion", "Design utilisation <= 1.0"],
             ["Result", "PASS" if result.passed else "FAIL"]]
+
+
+def _utilisation_text(value: float) -> str:
+    """Utilisation to three decimals, more when a fail would read 1.000 (#5438)."""
+    return format_ratio(value, 3)
 
 
 def _display_values(value: Any) -> Any:
@@ -94,13 +103,20 @@ def _write_excel(path: Path, result: AssessmentResult, inp: AssessmentInput) -> 
     for key, value in inp.model_dump().items():
         echo.append([key, json.dumps(_display_values(value), allow_nan=False)])
     _format_cells(book)
+    # The utilisation is shown in fixed point with the digits that keep a fail
+    # from reading 1.0E+00 beside its FAIL (#5438); the stored value is native.
+    for row in summary.iter_rows(min_row=2):
+        if row[0].value == "Design utilisation" and isinstance(row[1].value, float):
+            decimals = len(_utilisation_text(row[1].value).partition(".")[2])
+            row[1].number_format = "0." + "0" * decimals
     book.save(path)
     book.close()
 
 
 def _report_sections(result: AssessmentResult, document: DocumentMeta) -> list[Section]:
     """Bind the reported conclusion to its case and utilisation criterion."""
-    summary = [[key, f"{value:.1e}" if isinstance(value, float) else value]
+    summary = [[key, _utilisation_text(value) if key == "Design utilisation"
+                else f"{value:.1e}" if isinstance(value, float) else value]
                for key, value in _summary_rows(result)]
     revisions = [[row.rev, row.date, row.description]
                  for row in document.revision_history]
@@ -126,9 +142,10 @@ def _report_sections(result: AssessmentResult, document: DocumentMeta) -> list[S
             "Displayed numbers use one decimal in scientific notation. Native JSON "
             "retains calculation precision.\n\n"
             f"DNV-RP-C203, Fatigue design of offshore steel structures, "
-            f"{DNV_RP_C203_IMPLEMENTED_EDITION}, S-N curves. Library values were checked "
-            f"against {DNV_RP_C203_VERIFIED_EDITION}; agreement with the implemented "
-            "edition is not established. ASTM E1049-85, Standard Practices for "
+            f"{DNV_RP_C203_RESULT_EDITION}, S-N curves. Library values were checked "
+            f"against the {DNV_RP_C203_RESULT_EDITION} edition only; the "
+            f"{DNV_RP_C203_IMPLEMENTED_EDITION} edition was not checked. ASTM E1049-85, "
+            "Standard Practices for "
             "Cycle Counting in Fatigue Analysis, Rainflow Counting.\n\n"
             "Curve classification, mean-stress corrections, thickness corrections "
             "and load representativeness require an engineering basis. If utilisation "
@@ -178,7 +195,7 @@ def export_assessment(
     ).add("native_calculation", native_path.name, digest=digest)
     spec = ReportSpec(document=document, sections=_report_sections(result, document),
                       standards=[StandardLabel(code_id=inp.design_code,
-                                               edition=DNV_RP_C203_IMPLEMENTED_EDITION,
+                                               edition=DNV_RP_C203_RESULT_EDITION,
                                                provenance="Repository S-N library")],
                       provenance=provenance, input_echo=_display_values(readback["input"]))
     report = write_report(spec, output_dir, "fatigue-analysis", pdf=pdf)

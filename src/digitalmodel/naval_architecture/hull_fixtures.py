@@ -17,6 +17,8 @@ from typing import Optional
 
 import numpy as np
 
+from digitalmodel.naval_architecture._checks import positive
+
 
 def _signed_volume(vertices: np.ndarray, faces: np.ndarray) -> float:
     a = vertices[faces[:, 0]]
@@ -29,6 +31,7 @@ def box_mesh(length: float, beam: float, depth: float) -> tuple[np.ndarray, np.n
 
     Vertex index = ix + 2 iy + 4 iz.
     """
+    positive(length=length, beam=beam, depth=depth)
     xs = (-length / 2, length / 2)
     ys = (-beam / 2, beam / 2)
     zs = (0.0, depth)
@@ -49,6 +52,7 @@ def box_mesh(length: float, beam: float, depth: float) -> tuple[np.ndarray, np.n
 
 def wigley_half_breadth(x, z_baseline, length: float, beam: float, draft: float):
     """Wigley y = (B/2)(1-(2x/L)^2)(1-(z/T)^2), z from the waterline (= z_baseline - T)."""
+    positive(length=length, beam=beam, draft=draft)
     xi = 2.0 * np.asarray(x, float) / length
     zeta = (np.asarray(z_baseline, float) - draft) / draft
     return 0.5 * beam * (1.0 - xi**2) * (1.0 - zeta**2)
@@ -74,6 +78,7 @@ def wigley_mesh(
     ``diagonal`` ("ac", "bd", "alternate") selects the quad split. Different grids give
     independent tessellations, not subdivisions of one mesh.
     """
+    positive(length=length, beam=beam, draft=draft)
     depth = 1.5 * draft if depth is None else float(depth)
     if depth <= draft or nx < 2 or nz < 1 or n_topside < 1:
         raise ValueError("wigley_mesh needs depth > draft, nx >= 2, nz >= 1, n_topside >= 1")
@@ -150,6 +155,7 @@ def wigley_wetted_area_reference(length: float, beam: float, draft: float, *, ep
     S = 2 * integral over x in [-L/2, L/2], z in [0, T] of sqrt(1 + y_x^2 + y_z^2).
     """
     from scipy import integrate
+    positive(length=length, beam=beam, draft=draft, epsrel=epsrel)
 
     def integrand(z, x):
         xi = 2.0 * x / length

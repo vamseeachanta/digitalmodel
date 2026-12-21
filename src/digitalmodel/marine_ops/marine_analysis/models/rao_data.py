@@ -11,6 +11,17 @@ import numpy as np
 from datetime import datetime
 
 
+def rao_period_to_frequency(period_s: float) -> float:
+    """Circular frequency 2 pi / T in rad/s for an RAO table row.
+
+    An infinite period is the zero-frequency limit. A zero, negative or NaN
+    period raises ValueError; it is not read as the 0 rad/s row.
+    """
+    if not period_s > 0:
+        raise ValueError(f"RAO period must be positive, got {period_s!r}")
+    return float(2 * np.pi / period_s)
+
+
 class RAOType(Enum):
     """RAO types supported by the unified reader."""
     DISPLACEMENT = "displacement"
@@ -286,6 +297,11 @@ class UnifiedRAOData:
 
 def create_dof_data(amplitude: np.ndarray, phase: np.ndarray) -> DOFData:
     """Helper function to create DOFData with validation."""
+    amp = np.asarray(amplitude, dtype=float)
+    if not (np.isfinite(amp).all() and (amp >= 0).all()):
+        raise ValueError("amplitude must be finite and >= 0")
+    if not np.isfinite(np.asarray(phase, dtype=float)).all():
+        raise ValueError("phase must be finite")
     return DOFData(amplitude=amplitude, phase=phase)
 
 

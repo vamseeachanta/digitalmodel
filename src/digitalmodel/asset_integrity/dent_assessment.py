@@ -93,6 +93,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from digitalmodel.codes import API_579, ASME_B31_8
+from digitalmodel.common.limits import within_limit
 
 # --- Published screening defaults (all parameterized in assess_dent) --------
 #: Plain-dent depth acceptance, d/OD.  EPRG plain-dent guideline (7 % OD);
@@ -342,12 +343,12 @@ def assess_dent(
     # --- Verdict ------------------------------------------------------------
     # Independent criteria are each evaluated; the worst required action
     # governs (issue #3279, A30).  Feature flags escalate, never relax.
-    strain_ok = strain is not None and strain.eps_max <= strain_limit
-    strain_bad = strain is not None and strain.eps_max > strain_limit
+    strain_ok = strain is not None and within_limit(strain.eps_max, strain_limit)
+    strain_bad = strain is not None and not strain_ok
     criteria: list = []   # (verdict, governing text)
 
     # Pipe-body depth / strain screen (always evaluated).
-    if depth_ratio <= plain_dent_depth_limit:
+    if within_limit(depth_ratio, plain_dent_depth_limit):
         if strain_bad:
             criteria.append(("NEEDS_ASSESSMENT", (
                 f"plain-dent depth screen passes (d/OD = "
@@ -385,7 +386,7 @@ def assess_dent(
                "estimate") + " — detailed assessment required")))
 
     if on_weld:
-        if depth_ratio <= weld_dent_depth_limit:
+        if within_limit(depth_ratio, weld_dent_depth_limit):
             criteria.append(("MONITOR", (
                 f"dent on weld with d/OD = {depth_ratio:.4f} <= "
                 f"{weld_dent_depth_limit:.2%} OD weld screen — shallow enough "

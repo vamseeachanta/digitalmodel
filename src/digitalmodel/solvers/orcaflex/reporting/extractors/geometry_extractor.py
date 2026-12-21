@@ -7,6 +7,8 @@ Extractor for structural geometry from OrcaFlex models.
 from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
 from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
+import math
+
 from ..models.geometry import GeometryData, LineProfileData, KeyPointData
 
 ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
@@ -24,7 +26,19 @@ def extract_geometry(line: 'ofx.OrcaFlexLineObject') -> GeometryData:
     x_s = [line.StaticResult("X", ofx.oeArcLength(s)) for s in arc_lengths]
     y_s = [line.StaticResult("Y", ofx.oeArcLength(s)) for s in arc_lengths]
     z_s = [line.StaticResult("Z", ofx.oeArcLength(s)) for s in arc_lengths]
-    
+
+    # A NaN coordinate makes min() order-dependent, so the lowest node could
+    # be missed or misplaced without a message. Refuse it instead.
+    if not arc_lengths:
+        raise ValueError(f"Line {getattr(line, 'Name', '?')} has no nodes")
+    for name, values in (("arc length", arc_lengths), ("X", x_s), ("Y", y_s), ("Z", z_s)):
+        for s, v in zip(arc_lengths, values):
+            if not math.isfinite(float(v)):
+                raise ValueError(
+                    f"Line {getattr(line, 'Name', '?')}: static {name} is missing or "
+                    f"non-finite at arc length {s}"
+                )
+
     # Identify basic key points
     key_points = [
         KeyPointData(label="End A", arc_length_m=arc_lengths[0], x=x_s[0], y=y_s[0], z=z_s[0]),

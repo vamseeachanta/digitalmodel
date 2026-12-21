@@ -97,7 +97,13 @@ class AQWAParser(BaseParser):
             )
 
         # Extract metadata
-        self._metadata = self._parse_metadata(content, file_path)
+        try:
+            self._metadata = self._parse_metadata(content, file_path)
+        except ValueError as e:
+            raise ParserError(
+                f"Failed to parse AQWA metadata: {e}",
+                file_path=str(file_path),
+            )
 
         # Extract data
         try:
@@ -214,7 +220,8 @@ class AQWAParser(BaseParser):
                 float("inf") if depth_str.upper() == "INFINITE" else float(depth_str)
             )
         else:
-            water_depth = float("inf")
+            water_depth = None
+            logger.warning(f"Water depth is not stated in {file_path.name}")
 
         # Look for structure/vessel name
         name_match = re.search(
