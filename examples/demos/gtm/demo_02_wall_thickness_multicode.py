@@ -1382,6 +1382,49 @@ def _pressure_sweep_notes(results: List[Dict], depth: str, design_pressure: str)
     return "".join(f"<p>{note}</p>" for note in notes)
 
 
+def _add_screening_sheet(report, results, smys, smts, corrosion, safety_class):
+    """Compare codes at the same wall, depth and pressure as the peak case."""
+    from digitalmodel.common.calculation_sheet import Decision, UNKNOWN, numeric
+
+    evaluated = [r for r in results if numeric(r["max_utilisation"])]
+    if not evaluated:
+        report.add_calculation_sheet(Decision(), [], "No evaluated wall checks.")
+        return
+    failures = [r for r in evaluated if r["is_safe"] is False]
+    peak = max(failures or evaluated, key=lambda r: r["max_utilisation"])
+    verdict = UNKNOWN
+    if failures:
+        verdict = "FAIL"
+    elif len(evaluated) == len(results) and all(r["is_safe"] is True for r in results):
+        verdict = "PASS"
+
+    keys = ("od_m", "wt_m", "grade", "internal_pressure_mpa", "external_pressure_mpa",
+            "water_depth_m")
+    ratios = {r["code"]: r["max_utilisation"] for r in results
+              if all(r[key] == peak[key] for key in keys)}
+    check = (peak["governing_check"] or UNKNOWN).replace("_", " ")
+    decision = Decision(verdict, peak["max_utilisation"], f'{peak["code"]} · {check}', ratios)
+    inputs = [
+        {"name": name, "value": value, "unit": unit, "source": source}
+        for name, value, unit, source in (
+            ("Outside diameter", peak["od_mm"], "mm", "Pipe size table"),
+            ("Wall thickness", peak["wt_mm"], "mm", "Selected catalogue wall"),
+            ("Steel grade", peak["grade"], "-", "Sweep settings"),
+            ("Water depth", peak["water_depth_m"], "m", "Sweep settings"),
+            ("Internal pressure", peak["internal_pressure_mpa"], "MPa", "Pressure sweep"),
+            ("External pressure", peak["external_pressure_mpa"], "MPa", "Hydrostatic head"),
+            ("SMYS", smys, "MPa", "Sweep settings"),
+            ("SMTS", smts, "MPa", "Sweep settings"),
+            ("Corrosion allowance", corrosion, "mm", "Sweep settings"),
+            ("Safety class", safety_class, "-", "Sweep settings"),
+        )
+    ]
+    report.add_calculation_sheet(
+        decision, inputs, "Internal screening · Highest reported utilisation for the selected "
+        f"catalogue walls ({len(evaluated)} of {len(results)} cases evaluated).",
+    )
+
+
 def build_report(
     fig1: go.Figure,
     fig2: go.Figure,
@@ -1453,6 +1496,11 @@ def build_report(
             "PD 8010-2 (2015) — Code of Practice for Pipelines – Part 2: Subsea Pipelines",
             "API 5L (2018) — Line Pipe (material grades)",
         ],
+    )
+
+    _add_screening_sheet(
+        report, all_results, rpt_smys_mpa, rpt_smts_mpa, rpt_corrosion_mm,
+        config.safety_class_label if config is not None else "MEDIUM",
     )
 
     # Methodology section
