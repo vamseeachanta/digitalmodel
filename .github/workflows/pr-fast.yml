@@ -2,7 +2,7 @@ name: PR fast gate
 
 # The required test check for pull requests. Target: about two minutes.
 #
-# Two parallel GitHub-hosted runners, Python 3.12:
+# Four parallel GitHub-hosted runners, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
 #      through tests/OWNERS.toml. It keeps tests that read changed modules
 #      and folder audits. Unknown readers keep the whole unit. Changed tests
@@ -21,8 +21,8 @@ name: PR fast gate
 #      Contracts and explicitly selected reference cases include slow tests.
 #
 # Each runner selects from the same merge commit, then takes its share by
-# file duration. The required check verifies both results and exact coverage
-# without checking out the repository a third time.
+# file duration. The required check verifies all four results and exact coverage
+# without another repository checkout.
 
 on:
   workflow_call:
@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2]
+        runner: [1, 2, 3, 4]
     # Draft pull requests wait; the gate starts when the pull request is marked ready.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p reports/fast-gate
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
-            --runner ${{ matrix.runner }} --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+            --runner ${{ matrix.runner }} --runner-count 4 --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
@@ -170,25 +170,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Download both test reports
+      - name: Download all four test reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: pr-fast-gate-*
 
-      - name: Verify both results and the combined selection
+      - name: Verify all four results and the combined selection
         env:
           RESULT: ${{ needs.pr-tests.result }}
         run: |
-          echo "PR test runners: $RESULT"
-          test "$RESULT" = success
-          jq -ers '
-            . as [$a, $b, $first, $second] |
-            if $a.all_selected == $b.all_selected and
-               ([$a.selected[], $b.selected[]] | sort) == $a.all_selected and
-               $first.selected_count == ($a.selected | length) and
-               $second.selected_count == ($b.selected | length) and
-               $first.verdict == "pass" and $second.verdict == "pass"
-            then "\($a.all_selected | length) files or nodes, \($first.junit.tests + $second.junit.tests) tests across both runners"
-            else error("Incomplete or inconsistent PR test results")
-            end
-          ' pr-fast-gate-{1,2}/selection.json pr-fast-gate-{1,2}/result.json >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          if os.environ["RESULT"] != "success":
+              raise SystemExit("A PR test runner did not succeed")
+          folders = [Path(f"pr-fast-gate-{i}") for i in range(1, 5)]
+          selections = [json.loads((p / "selection.json").read_text()) for p in folders]
+          results = [json.loads((p / "result.json").read_text()) for p in folders]
+          expected = selections[0]["all_selected"]
+          combined = sorted(test for s in selections for test in s["selected"])
+          if combined != expected or any(s["all_selected"] != expected for s in selections):
+              raise SystemExit("Incomplete or inconsistent PR test selection")
+          if any(r["verdict"] != "pass" or r["selected_count"] != len(s["selected"])
+                 for s, r in zip(selections, results)):
+              raise SystemExit("Incomplete or failed PR test results")
+          tests = sum(r["junit"]["tests"] for r in results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"{len(expected)} files or nodes, {tests} tests across four runners\n")
+          PY

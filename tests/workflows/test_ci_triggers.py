@@ -12,6 +12,7 @@ import re
 import subprocess
 import shutil
 import shlex
+import sys
 from typing import Any
 
 import pytest
@@ -359,9 +360,9 @@ def test_pull_requests_test_one_interpreter() -> None:
 def test_pr_fast_gate_gives_the_required_test_check() -> None:
     jobs = load_workflow("pr-fast.yml")["jobs"]
     job = jobs["pr-tests"]
-    assert job["strategy"] == {"fail-fast": False, "matrix": {"runner": [1, 2]}}
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"runner": [1, 2, 3, 4]}}
     select = next(step for step in job["steps"] if step.get("id") == "select")
-    assert "--runner ${{ matrix.runner }}" in select["run"]
+    assert "--runner ${{ matrix.runner }} --runner-count 4" in select["run"]
     upload = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
     assert upload["with"]["name"] == "pr-fast-gate-${{ matrix.runner }}"
     assert upload["if"] == "always()"
@@ -373,7 +374,7 @@ def test_pr_fast_gate_gives_the_required_test_check() -> None:
 
 
 @pytest.mark.parametrize("status", ["success", "failure", "cancelled", "skipped"])
-def test_required_aggregate_needs_both_successful_runners(status, tmp_path):
+def test_required_aggregate_needs_all_successful_runners(status, tmp_path):
     job = load_workflow("pr-fast.yml")["jobs"]["domain-test-aggregate"]
     assert job["name"] == "Domain test aggregate"
     assert job["needs"] == "pr-tests"
@@ -385,18 +386,20 @@ def test_required_aggregate_needs_both_successful_runners(status, tmp_path):
     assert not {"if", "continue-on-error"} & set(check)
 
     def aggregate():
-        return subprocess.run(["bash", "-eo", "pipefail", "-c", check["run"]], cwd=tmp_path,
+        assert check["run"].startswith("python - <<'PY'\n")
+        code = check["run"].split("\n", 1)[1].rsplit("\nPY", 1)[0]
+        return subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
                               env={**os.environ, "RESULT": status, "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
 
-    for runner, path in enumerate(["a", "b"], 1):
+    for runner, path in enumerate(["a", "b", "c", "d"], 1):
         folder = tmp_path / f"pr-fast-gate-{runner}"
         folder.mkdir()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b"], "selected": [path]}))
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": [path]}))
         (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
     assert (aggregate().returncode == 0) == (status == "success")
     if status == "success":
-        assert "6 tests" in (tmp_path / "summary").read_text()
-        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b"], "selected": ["a"]}))
+        assert "12 tests" in (tmp_path / "summary").read_text()
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b", "c", "d"], "selected": ["a"]}))
         assert aggregate().returncode != 0  # duplicate a and missing b
         (folder / "result.json").unlink()
         assert aggregate().returncode != 0
