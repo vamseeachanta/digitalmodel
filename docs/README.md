@@ -1,6 +1,8 @@
 # digitalmodel documentation
 
-Start here to find the code, tests and docs for a change. The operator map gives the module, source folder, tests and docs for every package; the routing registry holds the same data for scripts.
+Start with the [mission](../.claude/product/mission.md) and the [road map](../ROADMAP.md).
+Use the [calculation guide](vision/CALCULATIONS-VISION.md) to show what changes
+the decision in a project report, article or public MCP answer.
 
 ## Routing surfaces
 
