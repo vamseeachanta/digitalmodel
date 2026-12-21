@@ -3847,9 +3847,11 @@ families:
     symbol: run_jlay
     line: 63
     kind: function
-    what: *a4cbd82cf2b
+    what: Uses the J-lay sagbend calculation for top tension and strain utilisation.
     signals: *ac227a1b9d3
-    relation: independent
+    relation: caller
+    delegates_to:
+    - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
     file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
@@ -27543,6 +27545,151 @@ families:
   reconciliation:
     matched_definitions: 9
     unresolved_definitions: 0
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
+- id: pipelay-screening
+  title: J-lay and reel-lay analytical screening
+  search_signals:
+  - search: algorithm
+    pattern: ^router$|run_jlay|run_reel_lay|_reel_result|^calculate_sagbend$|lay_rate_at_hs
+  - search: vocabulary
+    pattern: stinger|_operability|residual_curvature
+  - search: constants_or_keys
+    pattern: straightener_efficiency|allowable_sagbend_strain|max_hs_welding
+  inventory_scope:
+    revision: 1a114c47be31b3c198ba20c7e1580d6fca26a0ca
+    source_paths:
+    - src/digitalmodel/pipelay/workflow.py
+    - src/digitalmodel/orcaflex/pipelay_analysis.py
+    method_note: docs/registry/implementation-map-families.md
+    basis: Issue 2766 covers the J-lay and reel-lay branches, their optional operability checks and shared stinger calculation.
+  limitations:
+  - S-lay and input validation are outside this inventory. Numerical qualification, physical validation and native solver agreement are not established by these references.
+  implementations:
+  - path: src/digitalmodel/pipelay/workflow.py
+    symbol: router
+    line: 168
+    kind: function
+    what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
+    relation: delegate
+    module: pipelay/workflow.py
+    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    body_sha256: 9fd32f8ce761ac5d2085099c132b824dc943704cbbecad3eab85efa70c3a074e
+    signals: []
+    delegates_to:
+    - path: src/digitalmodel/pipelay/workflow.py
+      symbol: run_jlay
+    - path: src/digitalmodel/pipelay/workflow.py
+      symbol: run_reel_lay
+    - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+      symbol: calculate_stinger_radius
+  - path: src/digitalmodel/pipelay/workflow.py
+    symbol: run_jlay
+    line: 63
+    kind: function
+    what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
+    relation: delegate
+    module: pipelay/workflow.py
+    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
+    signals: []
+    delegates_to:
+    - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+      symbol: JLayConfig.calculate_sagbend
+    - path: src/digitalmodel/pipelay/workflow.py
+      symbol: _operability
+  - path: src/digitalmodel/pipelay/workflow.py
+    symbol: run_reel_lay
+    line: 98
+    kind: function
+    what: Requests the residual curvature screen and optional lay-only operability.
+    relation: delegate
+    module: pipelay/workflow.py
+    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    body_sha256: 7972cdab275e067c76cb828fdbe2a70f25743cc41a1b5db1f7b7510c9b500aa7
+    signals: []
+    delegates_to:
+    - path: src/digitalmodel/pipelay/workflow.py
+      symbol: _reel_result
+    - path: src/digitalmodel/pipelay/workflow.py
+      symbol: _operability
+  - path: src/digitalmodel/pipelay/workflow.py
+    symbol: _reel_result
+    line: 118
+    kind: function
+    what: Computes reeling strain, residual curvature and midspan offset after straightening.
+    relation: independent
+    module: pipelay/workflow.py
+    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
+    signals: []
+  - path: src/digitalmodel/pipelay/workflow.py
+    symbol: _operability
+    line: 50
+    kind: function
+    what: Selects the applicable wave height limit and requests a lay rate table.
+    relation: delegate
+    module: pipelay/workflow.py
+    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
+    signals: []
+    delegates_to:
+    - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+      symbol: LayOperability.generate_operability_table
+  - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+    symbol: JLayConfig.calculate_sagbend
+    line: 264
+    kind: function
+    what: Calculates flexible-line equilibrium, derived top tension and sagbend strain.
+    relation: independent
+    module: orcaflex/pipelay_analysis.py
+    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    body_sha256: b9507e2f62261de69a949dca3828f42b5df554bec87c78e8e887cf01a10bea3d
+    signals: []
+  - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+    symbol: LayOperability.generate_operability_table
+    line: 341
+    kind: function
+    what: Samples the lay rate at successive significant wave heights.
+    relation: delegate
+    module: orcaflex/pipelay_analysis.py
+    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    body_sha256: 4f78e49ed648e8ee674b430a5603accabe0647545ab5ac66de9110a13a2a3ee9
+    signals: []
+    delegates_to:
+    - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+      symbol: LayOperability.lay_rate_at_hs
+  - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+    symbol: LayOperability.lay_rate_at_hs
+    line: 325
+    kind: function
+    what: Applies the laying and optional welding limits and calculates rate degradation.
+    relation: independent
+    module: orcaflex/pipelay_analysis.py
+    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    body_sha256: 587e3e192459c42ed78261e500dbd198e8044725cdb6cb110d90ae68182439ae
+    signals: []
+  - path: src/digitalmodel/orcaflex/pipelay_analysis.py
+    symbol: calculate_stinger_radius
+    line: 355
+    kind: function
+    what: Calculates minimum radius from pipe diameter and allowable overbend strain.
+    relation: independent
+    module: orcaflex/pipelay_analysis.py
+    file_sha256: a4d228114b6c7042e266d8a6bc2cf21c6f5c075f3157cbeba163e7458057f5f4
+    body_sha256: 18bc8c714d9a5a316a1aff674f3efe50eb0ca83ac884dbd96524bf5dcb4188cb
+    signals: []
+  identical_groups: []
+  search_audit:
+  - search: algorithm
+    matching_files: 2
+  - search: vocabulary
+    matching_files: 2
+  - search: constants_or_keys
+    matching_files: 2
+  reconciliation:
+    matched_definitions: 9
+    unresolved_definitions: 0
+  coverage: partial
   coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic completeness.
 byte_identical_groups:
 - id: file-001
