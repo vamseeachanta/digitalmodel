@@ -539,6 +539,7 @@ metadata:
   revision: 1
   date: '2026-01-01'
   status: approved
+  independent_check: {method: Hand calculation, result: Ratio confirmed}
   reviewer:
     name: A. Example
     date: 2026-02-01
@@ -595,6 +596,9 @@ references:
 def test_omitted_status_leaves_no_blank_chip_line():
     data = _base_data()
     data["metadata"]["status"] = "approved"
+    data["metadata"]["independent_check"] = {
+        "method": "Hand calculation", "result": "Ratio confirmed",
+    }
     data["metadata"]["approver"] = {"name": "Approver", "date": "2026-02-01"}
 
     _, html = _render_both(data)
@@ -613,6 +617,7 @@ metadata:
   revision: 1
   date: '2026-01-01'
   status: approved
+  independent_check: {method: Hand calculation, result: Ratio confirmed}
   reviewer:
     name: A. Example
     date: 2026-02-01 01:02:03
@@ -697,3 +702,72 @@ def test_removed_wording_search_over_generated_pages():
     assert "approver" not in lowered
     assert "(automated)" not in lowered
     assert "author" not in lowered
+
+
+def test_signoff_identifies_assistance_and_each_input_source(tmp_path):
+    data = _base_data()
+    data["metadata"].update(
+        status="approved",
+        approver={"name": "B. Example", "date": "2026-02-02"},
+        ai_assistance="Tool X drafted inputs <P> & R",
+        independent_check={"method": "Hand calculation", "result": "100 / 200 = 0.5"},
+    )
+    data["inputs"][0]["source"] = "https://example.org/loads"
+    data["inputs"].append(
+        {"name": "Resistance", "symbol": "R", "value": 200, "unit": "kN"}
+    )
+
+    markdown, html = _generate_both(_write_input(tmp_path, data), tmp_path)
+    for title in (markdown.split("## Inputs")[0], html.split('<div class="content">')[0]):
+        assert "B. Example" in title and "APPROVED" in title
+        assert "AI assistance" in title and "Tool X drafted inputs &lt;P&gt; &amp; R" in title
+        assert "Sources" in title and "Resistance — not established" in title
+        assert "Independent check" in title and "Hand calculation — 100 / 200 = 0.5" in title
+    assert "Load — <https://example.org/loads>" in markdown
+    assert '<a href="https://example.org/loads">Load</a>' in html
+
+
+@pytest.mark.parametrize("source", [None, " ", "Local study", "javascript:alert(1)", "http://127.0.0.1"])
+def test_legacy_draft_signoff_is_explicit(source):
+    data = _base_data()
+    data["inputs"][0]["source"] = source
+    markdown, html = _render_both(data)
+    for label, value in [
+        ("AI assistance", "none"),
+        ("Sources", "Load — not established"),
+        ("Independent check", "not established"),
+    ]:
+        assert f"**{label}:** {value}" in markdown
+        assert f"<strong>{label}</strong>{value}" in html
+
+
+@pytest.mark.parametrize("fmt", ["html", "md"])
+@pytest.mark.parametrize("check", [
+    None, {}, " ", {"method": "Hand calculation"}, {"result": "Pass"},
+    {"method": " ", "result": "Pass"}, {"method": "Second code", "result": "\t"},
+    {"method": "Hand calculation", "result": "not established"},
+])
+def test_approval_requires_independent_method_and_result(tmp_path, fmt, check):
+    from generate_calc_report import generate_report
+
+    data = _base_data()
+    data["metadata"].update(status="approved", approver={"name": "B. Example", "date": "2026-02-02"})
+    if check is not None:
+        data["metadata"]["independent_check"] = check
+    target = tmp_path / f"report.{fmt}"
+    with pytest.raises(ValueError, match="Independent check"):
+        generate_report(_write_input(tmp_path, data), fmt=fmt, output_path=target)
+    assert not target.exists()
+
+
+def test_direct_rendering_cannot_bypass_approval_check():
+    from generate_calc_report import load_and_validate, render_html, render_markdown
+
+    data = load_and_validate(_base_data())
+    data["verification"] = {
+        "status": "Approved", "method": "Review", "checker": "C. Example", "date": "2026-02-03",
+    }
+    with pytest.raises(ValueError, match="Independent check"):
+        render_markdown(data)
+    with pytest.raises(ValueError, match="Independent check"):
+        render_html(data, "")

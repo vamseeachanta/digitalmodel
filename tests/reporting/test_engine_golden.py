@@ -304,3 +304,28 @@ def test_markdown_wrapped_list_items_continue_on_indented_lines():
     ]
     # an unindented non-marker line still makes the block a paragraph
     assert markdown_to_html("- a\nb").startswith("<p>")
+
+
+@pytest.mark.parametrize("claim", ["status", "approved_by", "revision"])
+def test_approval_requires_evidence_even_after_spec_construction(claim):
+    spec = fixture_spec()
+    if claim == "revision":
+        spec.document.revision_history[0].approved = "Approved"
+    else:
+        setattr(spec.document, claim, "Approved")
+    with pytest.raises(ValueError, match="Independent check"):
+        render_html(spec)
+
+
+def test_standard_signoff_links_inputs_and_escapes_evidence():
+    spec = fixture_spec()
+    spec.document.status = "Approved"
+    spec.document.input_sources = {"environment.depth_m": "https://example.org/depth"}
+    spec.document.ai_assistance = "Tool X reviewed <inputs>"
+    spec.document.independent_check = {"method": "Hand check", "result": "Demand < capacity"}
+    html = render_html(spec)
+    signoff = html.split("Sign-off</div>", 1)[1].split("</table>", 1)[0]
+    assert "Tool X reviewed &lt;inputs&gt;" in signoff
+    assert '<a href="https://example.org/depth">environment.depth_m</a>' in signoff
+    assert "environment.temp_c — not established" in signoff
+    assert "Hand check — Demand &lt; capacity" in signoff

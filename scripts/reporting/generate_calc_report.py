@@ -26,11 +26,11 @@ from calc_report_html import (  # noqa: E402
     build_assumptions_references, build_calculations_card,
     build_changelog_card, build_chart_scripts, build_charts_card,
     build_conclusions_card, build_data_tables_card,
-    build_design_basis_card, build_computed_hero, build_hero, build_inputs_card,
+    build_design_basis_card, build_hero, build_inputs_card,
     build_materials_card, build_methodology_card, build_outputs_card,
     build_scope_card, build_sensitivity_card, build_validation_card,
     build_verification_card, dated_role, person_name, ILLUSTRATIVE_EXAMPLE_LINE,
-    printable_status, printable_verification_status,
+    printable_status, printable_verification_status, report_signoff,
 )
 
 # ── Validation constants ───────────────────────────────────────────────────
@@ -277,6 +277,7 @@ def load_and_validate(data, source_path=None):
                             f"Chart #{c+1} dataset #{d+1} missing: {field}"
                         )
 
+    report_signoff(meta, data["inputs"], data.get("verification"))
     return data
 
 
@@ -311,6 +312,9 @@ def render_markdown(data):
         if role:
             parts.append(f"{label}: {role['name']} ({role['date']})")
     lines.append(" | ".join(parts))
+    signoff = report_signoff(meta, data["inputs"], data.get("verification"))
+    for label, value in signoff.markdown_rows():
+        lines.append(f"**{label}:** {value}  ")
     status = printable_status(meta)
     if status:
         lines.append(f"\n**Status:** {status.upper()}")
@@ -538,9 +542,9 @@ def render_html(data, markdown_str):
     standard = data["methodology"]["standard"]
     charts = data.get("charts", [])
 
-    hero = (
-        build_computed_hero(meta, standard)
-        if data.get("_computed_by") else build_hero(meta, standard)
+    hero = build_hero(
+        meta, standard, show_notice=not data.get("_computed_by"),
+        inputs=data["inputs"], verification=data.get("verification"),
     )
     scope_card = build_scope_card(data["scope"]) if data.get("scope") else ""
     design_basis_card = (

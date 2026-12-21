@@ -9,7 +9,11 @@ from datetime import date, datetime
 from html import escape as html_escape
 from pathlib import Path
 
+# The YAML generator also runs directly from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from digitalmodel._report_signoff import sign_off  # noqa: E402
 
 from script_json import script_json  # noqa: E402
 
@@ -287,7 +291,15 @@ def pass_fail_badge(pf):
     return "—"
 
 
-def build_hero(meta, standard, show_notice=True):
+def report_signoff(meta, inputs, verification):
+    status = printable_verification_status(verification or {})
+    return sign_off(
+        meta, ((item["name"], item.get("source")) for item in inputs),
+        approved=str(status).strip().casefold() == "approved",
+    )
+
+
+def build_hero(meta, standard, show_notice=True, *, inputs=(), verification=None):
     """Build the hero header HTML."""
     status = printable_status(meta)
     status_html = ""
@@ -313,6 +325,20 @@ def build_hero(meta, standard, show_notice=True):
                 f'\n        <div class="meta-chip"><strong>{label}</strong>'
                 f'{html_escape(role["name"])} ({html_escape(role["date"])})</div>'
             )
+    signoff = report_signoff(meta, inputs, verification)
+    sources = " · ".join(
+        f'<a href="{html_escape(url)}">{html_escape(name)}</a>' if url
+        else f"{html_escape(name)} — not established"
+        for name, url in signoff.sources
+    )
+    for label, value in (
+        ("AI assistance", html_escape(signoff.assistance)),
+        ("Sources", sources or "not established"),
+        ("Independent check", html_escape(signoff.check)),
+    ):
+        role_html += (
+            f'\n        <div class="meta-chip"><strong>{label}</strong>{value}</div>'
+        )
     project_html = ""
     if meta.get("project"):
         project_html = (

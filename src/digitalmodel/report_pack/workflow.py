@@ -104,9 +104,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional, cast
 
+from digitalmodel._report_signoff import sign_off
 from digitalmodel.citations.schema import Citation, CitationValidationError
 from digitalmodel.reporting._metadata import package_code_edition
-from digitalmodel.reporting.engine import render_html
+from digitalmodel.reporting.engine import _flatten_echo, render_html
 from digitalmodel.reporting.pdf import PDF_MODES, PdfMode, render_pdf
 from digitalmodel.reporting.provenance import Provenance
 from digitalmodel.reporting.spec import (
@@ -188,7 +189,8 @@ def router(cfg: dict) -> dict:
     layer_manifest_path = out_dir / "report-layer-manifest.json"
 
     markdown = render_markdown(
-        pack.document, pack.sections, pack.results, pack.appendices, pack.citations
+        pack.document, pack.sections, pack.results, pack.appendices, pack.citations,
+        input_echo=spec.input_echo,
     )
     md_path.write_text(markdown, encoding="utf-8", newline="\n")
     html_path.write_text(render_html(spec), encoding="utf-8", newline="\n")
@@ -642,6 +644,10 @@ def build_report_spec(pack: ReportPack) -> ReportSpec:
         prepared_by=str(document.get("prepared_by") or ""),
         checked_by=str(document.get("checked_by") or ""),
         approved_by=str(document.get("approved_by") or ""),
+        status=document.get("status", ""),
+        ai_assistance=document.get("ai_assistance", "none"),
+        independent_check=document.get("independent_check"),
+        input_sources=document.get("input_sources", {}),
         revision_history=[
             RevisionRow(
                 rev=str(row.get("rev", "")),
@@ -798,6 +804,8 @@ def render_markdown(
     results: dict[str, Any],
     appendices: list[dict[str, Any]],
     citations: list[Citation],
+    *,
+    input_echo: dict[str, Any] | None = None,
 ) -> str:
     lines: list[str] = []
     lines.append(f"# {document['title']}")
@@ -817,9 +825,16 @@ def render_markdown(
         ("Prepared by", "prepared_by"),
         ("Checked by", "checked_by"),
         ("Approved by", "approved_by"),
+        ("Status", "status"),
     ):
         if document.get(key):
             lines.append(f"| {role} | {document[key]} |")
+    sources = document.get("input_sources", {})
+    signoff = sign_off(
+        document, ((key, sources.get(key)) for key, _ in _flatten_echo(input_echo or {}))
+    )
+    for label, value in signoff.markdown_rows():
+        lines.append(f"| {label} | {value} |")
     lines.append("")
     lines.append("### Revision history")
     lines.append("")

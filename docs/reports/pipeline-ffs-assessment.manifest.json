@@ -862,7 +862,7 @@
     "src/digitalmodel/codes.py": "dd70c12966531003e3dee8f2df670ade65764135f2134adbabdb52ef5a0617c9",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
     "src/digitalmodel/reporting/assets/assessment_report.html.j2": "6ca3b435cf7104e4a8500fa97c514ceff8723f4a0e255adef08b484ea5740fb0",
-    "src/digitalmodel/reporting/engine.py": "484be0351a87610374064943f2dd950b872660c8292612a01f58d1fb54a6703a",
+    "src/digitalmodel/reporting/engine.py": "d25c4ffa105578bb6fea311d20213b304e4458cac1a080213c8b3154832acad9",
     "src/digitalmodel/units.py": "3e4a1cfdd4c1032f30526e9866d65d3e09728acbf28b3e86c470c566af153c90"
   },
   "configuration_sha256_lf": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",

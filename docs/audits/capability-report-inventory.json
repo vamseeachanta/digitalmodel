@@ -62,7 +62,7 @@
       "docs/domains/openfoam/calm-water-resistance-study.html": "c384dafce539fedd11b8f36cece1e231f09adc7a9babfeb067a91a3adbb0c427",
       "docs/reports/padeye-lift-point-analysis.html": "72fa87b7be27807b51dd785441381245bc7ea8398892460154a0ae9163c23959",
       "docs/reports/pipeline-ffs-assessment.html": "488443a7431139d95447519d18199a6feaa8dd832f52cc56cdcf10bdf623a59f",
-      "docs/reports/pipeline-ffs-assessment.manifest.json": "3ffd6e0eae86ea4083a7ef4e358ad2b7455a138e716f524c58306e7040e12a4b",
+      "docs/reports/pipeline-ffs-assessment.manifest.json": "989e30b76fbf4707274a89e8aac1607d829d6759e0d9c949d81df5aa22bb6893",
       "docs/subsea/cross_sections/offshore_cross_section_report.html": "2e1a8b71a26797d3a34414e79b6e216b010364d126da79048eadbafb1abfa79b",
       "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
       "examples/workflows/pipeline-ffs-assessment/input.yml": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
@@ -261,7 +261,7 @@
         "report_path": "docs/reports/pipeline-ffs-assessment.html",
         "source_digests": {
           "docs/reports/pipeline-ffs-assessment.html": "488443a7431139d95447519d18199a6feaa8dd832f52cc56cdcf10bdf623a59f",
-          "docs/reports/pipeline-ffs-assessment.manifest.json": "3ffd6e0eae86ea4083a7ef4e358ad2b7455a138e716f524c58306e7040e12a4b",
+          "docs/reports/pipeline-ffs-assessment.manifest.json": "989e30b76fbf4707274a89e8aac1607d829d6759e0d9c949d81df5aa22bb6893",
           "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
           "examples/workflows/pipeline-ffs-assessment/input.yml": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
           "scripts/reporting/build_pipeline_ffs_report.py": "d890588e92919bab4a0e581bdde36eda5b71c367a243ad0275b33b044a000b73",
@@ -499,7 +499,7 @@
       "report_path": "docs/reports/pipeline-ffs-assessment.html",
       "source_digests": {
         "docs/reports/pipeline-ffs-assessment.html": "488443a7431139d95447519d18199a6feaa8dd832f52cc56cdcf10bdf623a59f",
-        "docs/reports/pipeline-ffs-assessment.manifest.json": "3ffd6e0eae86ea4083a7ef4e358ad2b7455a138e716f524c58306e7040e12a4b",
+        "docs/reports/pipeline-ffs-assessment.manifest.json": "989e30b76fbf4707274a89e8aac1607d829d6759e0d9c949d81df5aa22bb6893",
         "examples/workflows/pipeline-ffs-assessment/assumptions.yml": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
         "examples/workflows/pipeline-ffs-assessment/input.yml": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
         "scripts/reporting/build_pipeline_ffs_report.py": "d890588e92919bab4a0e581bdde36eda5b71c367a243ad0275b33b044a000b73",
