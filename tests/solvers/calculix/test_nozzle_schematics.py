@@ -74,13 +74,40 @@ def test_mesh_plot_from_saved_coordinates_and_spacing_guard(tmp_path, monkeypatc
     for path,h in zip(paths,sizes,strict=True):
         write_deck(path,h)
     (tmp_path/'calculix-nozzle-vessel.md').write_text(
-        '| h (mm) | Bricks | Edge maximum |\n|---|---|---|\n' +
-        ''.join(f'| {h} | 1 | 0 |\n' for h in sizes))
+        '| h (mm) | Bricks | Nodes | Edge maximum |\n|---|---|---|---|\n' +
+        ''.join(f'| {h} | 1 | 20 | 0 |\n' for h in sizes))
     monkeypatch.setattr(schematics, 'DOCS', tmp_path)
     svg = schematics.mesh_svg(paths)
     ET.fromstring(svg)
     assert 'h = 0.3125 mm' in svg
-    assert '105.000,495.000 116.250,495.000 127.500,495.000' in svg
+    # First panel starts at (420, 6). The corner is 10 mm right and down
+    # at 9 units/mm. The 2.5 mm edge has a node halfway along it.
+    assert '510.000,96.000 521.250,96.000 532.500,96.000' in svg
+    path = paths[-1]
+    path.write_text(path.read_text().replace('*ELEMENT', '21,0,0,0\n*ELEMENT'))
+    with pytest.raises(ValueError, match='node count'):
+        schematics.mesh_svg(paths)
     write_deck(paths[-1], .5)
     with pytest.raises(ValueError, match='junction spacing'):
         schematics.mesh_svg(paths)
+
+
+def test_appendix_mesh_matches_quarter_block_counts():
+    report = (schematics.DOCS / "calculix-nozzle-report.html").read_text(encoding="utf-8")
+    assert report.index('id="appendix"') < report.index('src="nozzle-mesh.svg"')
+    svg = ET.parse(schematics.DOCS / "nozzle-mesh.svg")
+    labels = [t.text for t in svg.iter("{http://www.w3.org/2000/svg}text")]
+    for split in range(4):
+        k = 4 + split
+        # Count the plan quads and boundary edges in nozzle_vessel.geo.
+        faces = 16 * (2*k + 12) + 28*8 + 28*40 + 8*40
+        perimeter = 16 + 2 * (2*k + 12) + 28 + 48 + 36 + 40
+        edges = 2 * faces + perimeter // 2
+        corners = edges - faces + 1  # Euler, simply connected quarter
+        # Each plane has corners and edge midsides. Each extrusion adds
+        # vertical midsides. The 16 by k neck shares its base with the shell.
+        shell = (k + 1) * (corners + edges) + k * corners
+        neck = (k + 12) * (2 * 17 * (k + 1) + 16 * (k + 1) + 17 * k)
+        assert f"{shell + neck:,} nodes" in labels
+        assert f"{k * faces + 16 * k * (k + 12):,} bricks" in labels
+        assert f"h = {2.5 / 2**split:g} mm" in labels

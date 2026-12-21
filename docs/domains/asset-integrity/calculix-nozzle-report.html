@@ -34,19 +34,22 @@ code { overflow-wrap: anywhere }
   article { margin: 0 0 1em }
   header { font-size: .7em }
 }
-@page { size: A4; margin: 15mm }
+@page { size: A4; margin: 12mm }
 @media print {
-  body { background: white; font-size: 10pt; line-height: 1.32 }
+  body { background: white; font-size: 9pt; line-height: 1.2 }
   article { margin: 0; padding: 0; box-shadow: none }
   article + article { break-before: page }
-  #appendix h3 { margin-top: .65em }
-  #appendix p { margin: .35em 0 }
+  h1, h2 { margin: .35em 0 .25em }
+  h3 { margin-top: .55em }
+  p { margin: .3em 0 }
   .scroll { overflow: visible }
-  .component { margin-top: .4em }
-  .component img { max-height: 53mm }
-  article:first-child { font-size: 9pt; line-height: 1.22 }
-  article:first-child h3 { margin-top: .6em }
-  figure { break-inside: avoid }
+  th, td { padding-block: .2em }
+  sub { line-height: 0 }
+  figure { margin-top: .45em; break-inside: avoid }
+  img { object-fit: contain }
+  .component img { max-height: 60mm }
+  #appendix img { max-height: 78mm }
+  footer { margin-top: .6em; padding-top: .4em }
 }
 </style>
 </head>
@@ -121,16 +124,12 @@ The shell axis is x and the nozzle axis is z.</p>
 a and outside radius b, cap thrust divided by metal area gives p a²/(b² − a²).
 At 2 MPa this gives 49.505 MPa for the shell (500, 510 mm) and 3.556 MPa
 for the neck (40, 50 mm). Two symmetry cuts and one remote z restraint permit expansion.</p>
-<p>Opposite the nozzle, Lamé gives mean hoop stress p a/t = 100 MPa and axial stress
-49.505 MPa. CalculiX gives 100.35058 and 49.50298 MPa (+0.351% and −0.004%),
-both within 2%. For a uniform 60 K rise, 12 × 10⁻⁶/K × 60 K × 1,200 mm gives
-0.864 mm axial motion. The model gives 0.864 mm.</p>
+<p>Opposite the nozzle, mean hoop and axial stresses of 100.35058 and 49.50298 MPa are within 2% of Lamé’s
+100 MPa (p a/t) and 49.505 MPa (+0.351% and −0.004%). CalculiX matches free growth of 12 × 10⁻⁶/K × 60 K × 1,200 mm = 0.864 mm.</p>
 
 <h3>Stress classification lines</h3>
-<p>Both lines run from z = 500 to 510 mm at y = 0. At <strong>x = 60 mm</strong>,
-the offset crown screen retains six membrane components and the two tangential normal
-bending terms. The range combines pressure and thermal stresses at the same face
-(60 K rise inside, 40 K outside). Torque acts separately.</p>
+<p>Both lines span z = 500 to 510 mm at y = 0. The crown at <strong>x = 60 mm</strong> uses six membrane and two tangential normal bending terms.
+The range combines pressure and thermal stresses at one face (60 K rise inside, 40 K outside). Torque acts separately.</p>
 <div class="scroll">
 <table>
 <caption>Table A1. Illustrative ASME VIII-2, Annex 5-A, §§5.2.2 and 5.5.6. S = 120 MPa and S<sub>PS</sub> = 360 MPa are example inputs.</caption>
@@ -148,18 +147,16 @@ face von Mises stress. Code classification of this line is not established.</p>
 
 <h3>Local refinement</h3>
 <!-- saved-mesh:start -->
-<p><strong>Mesh schematic pending:</strong> the saved nozzle node and element files
-are not included in this checkout. The developed Gmsh geometry is not a substitute
-for the wrapped analysis mesh. A mesh plot has not been fabricated.</p>
+<figure>
+<img src="nozzle-mesh.svg" alt="Regenerated wrapped quarter C3D20R mesh with four junction section zooms at equal scale, from 2.5 to 0.3125 mm corner spacing.">
+<figcaption>Figure A1. Regenerated quarter meshes. The oblique view shows all boundary edges through their midside nodes.</figcaption>
+</figure>
 <!-- saved-mesh:end -->
-<p>Starting with four layers, each split halves the radial and vertical intervals at the edge.
-Angular and remote in-plane divisions stay fixed. For the last three meshes, observed order
-p = log₂(Δprevious / Δlast). For positive p, the
-<a href="https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html">fine GCI</a>
-is 1.25 |Δlast| / [(2ᵖ − 1) |fine stress|], expressed as a percentage.
-The saved study gives p = 0.540 for M and 0.503 for M + B. At the edge, p = −0.530
-and a finite limit is not established. The fixed outer point also rises from 135.006 to 246.590 MPa.
-GCI covers only the refined directions.</p>
+<p>The study starts with four layers and holds angular and remote in-plane divisions fixed. For the last three meshes,
+p = log₂(Δprevious / Δlast). For p &gt; 0, the <a href="https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html">fine GCI</a>
+is 1.25 |Δlast| / [(2ᵖ − 1) |fine stress|] as a percentage, covering only the refined directions.
+Orders are 0.540 for M, 0.503 for M + B and −0.530 for the edge, where a finite limit is not established.
+The fixed outer point rises from 135.006 to 246.590 MPa.</p>
 
 <h3>Signed shear and moment balance</h3>
 <p>The ends are clamped and both cuts antisymmetric. With T = 1,000,000 N·mm and R = 50 mm,
@@ -172,14 +169,8 @@ Rounding stresses before division can change the last digit.</p>
 <footer>
 <a href="calculix-nozzle-vessel.md">Saved results and solver commands</a> ·
 <a href="https://github.com/vamseeachanta/digitalmodel/pull/5505">#5505</a> ·
-<a href="https://github.com/vamseeachanta/digitalmodel/pull/5519">#5519</a><br>
-Regenerate the convergence figures from the saved tables with <code>python3.12 examples/calculix/nozzle_figures.py</code>.
-<br>Regenerate the component with <code>python3.12 examples/calculix/nozzle_schematics.py</code>.
-The same script accepts <code>--mesh-decks</code> followed by four saved wrapped
-<code>vessel.inp</code> files in coarse-to-fine order. It plots boundary edges through
-midside nodes, a quarter overview and four junction section zooms, and checks
-brick counts and corner spacings against the saved convergence table.
-
+<a href="https://github.com/vamseeachanta/digitalmodel/pull/5519">#5519</a> ·
+<a href="calculix-nozzle-vessel.md#pressure-at-the-sharp-edge">Deck locations and figure commands</a>
 </footer>
 </article>
 </main>

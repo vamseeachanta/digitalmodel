@@ -124,14 +124,46 @@ uses that tensor less the linearised outer tensor. M is the membrane and
 M+B is the larger face value including all six bending components.
 Each column uses von Mises after tensor operations.
 
-| h (mm) | Bricks | Edge maximum | Point | Residual | M | M+B |
-|---:|---:|---:|---:|---:|---:|---:|
-| 2.5000 | 8,960 | 146.677 | 135.006 | 58.065 | 146.440 | 190.830 |
-| 1.2500 | 11,440 | 174.814 | 154.563 | 93.795 | 146.001 | 191.986 |
-| 0.6250 | 14,016 | 217.255 | 189.781 | 142.779 | 145.653 | 192.817 |
-| 0.3125 | 16,688 | 278.531 | 246.590 | 210.497 | 145.414 | 193.403 |
+| h (mm) | Bricks | Nodes | Edge maximum | Point | Residual | M | M+B |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2.5000 | 8,960 | 44,249 | 146.677 | 135.006 | 58.065 | 146.440 | 190.830 |
+| 1.2500 | 11,440 | 54,726 | 174.814 | 154.563 | 93.795 | 146.001 | 191.986 |
+| 0.6250 | 14,016 | 65,605 | 217.255 | 189.781 | 142.779 | 145.653 | 192.817 |
+| 0.3125 | 16,688 | 76,886 | 278.531 | 246.590 | 210.497 | 145.414 | 193.403 |
 
 Pressure of 2 MPa on the closed vessel. All stresses are in MPa.
+
+[Figure A1](nozzle-mesh.svg) uses regenerated wrapped decks. The original
+table supplied brick counts and spacings. Node counts include one node per
+corner and one per distinct edge of the quadratic mesh. The stress results
+come from the original study.
+
+The local decks in `results/nozzle/` are excluded from Git. To rebuild
+them without solving, use the same mesh and deck functions as the pressure
+study. Only the intermediate Gmsh files go in the temporary directory.
+The plotting script checks node and brick counts and corner spacing.
+
+```sh
+PYTHONPATH=src python3.12 - <<'PYTHON'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from examples.calculix.nozzle_vessel import Vessel, deck, mesh
+
+v = Vessel()
+for split in range(4):
+    folder = Path("results/nozzle") / f"pressure-4-{split}"
+    folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as work:
+        xyz, cells = mesh(Path(work), v, 4, splits=split)
+    cards = deck(v, xyz, cells, pressure=2)
+    (folder / "vessel.inp").write_text("\n".join(cards) + "\n")
+PYTHON
+python3.12 examples/calculix/nozzle_schematics.py --mesh-decks \
+  results/nozzle/pressure-4-0/vessel.inp results/nozzle/pressure-4-1/vessel.inp \
+  results/nozzle/pressure-4-2/vessel.inp results/nozzle/pressure-4-3/vessel.inp
+python3.12 examples/calculix/nozzle_figures.py
+```
 
 For the finest three meshes, p = log₂(Δprevious / Δlast) with signed
 changes in refinement order. For positive p the

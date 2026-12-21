@@ -166,17 +166,33 @@ def mesh_svg(decks):
     except ImportError:  # Direct script execution
         from nozzle_figures import table
     rows = table((DOCS / "calculix-nozzle-vessel.md").read_text(encoding="utf-8"), "Edge maximum")
-    if len(decks) != len(rows):
+    if len(decks) != 4 or len(rows) != 4:
         raise ValueError("Supply all four saved corner-study decks, coarse to fine")
-    loaded = [read_deck(p) for p in decks]
     v = model_inputs()
-    a, r = v['diameter']/2, v['nozzle_diameter']/2+v['tn']
-    corner = (r, 0, a+v['t'])
-    parts = start("Saved wrapped quarter mesh and junction refinement", 840, 670)
-    label(parts, 12, 22, "C3D20R · undeformed saved mesh · boundary edges through midside nodes")
-    for (nodes, cells), row in zip(loaded, rows, strict=True):
-        if len(cells) != int(row['Bricks']):
+    a = v["diameter"] / 2
+    r = v["nozzle_diameter"] / 2 + v["tn"]
+    corner = (r, 0, a + v["t"])
+    xmin, xmax = r - v["tn"], r + v["t"]
+    zmin, zmax = a, a + 2 * v["t"]
+    parts = start("Wrapped quarter mesh and junction refinement", 840, 384)
+    label(parts, 12, 20, "Coarsest quarter · undeformed C3D20R mesh", 15)
+    label(parts, 12, 337, "Junction sections at y = 0 · same scale · x →, z ↑", 14)
+    label(parts, 12, 358, f"x = {xmin:g}–{xmax:g} mm, z = {zmin:g}–{zmax:g} mm", 14)
+    label(parts, 12, 379, "Each split halves the radial and vertical corner spacing.", 14)
+
+    def draw(edges, coords, width):
+        parts.append(f'<g fill="none" stroke="#225b9c" stroke-width="{width}">')
+        for edge in edges:
+            points = " ".join(f"{coords[i][0]:.3f},{coords[i][1]:.3f}" for i in edge)
+            parts.append(f'<polyline points="{points}"/>')
+        parts.append("</g>")
+
+    for index, (path, row) in enumerate(zip(decks, rows, strict=True)):
+        nodes, cells = read_deck(path)
+        if len(cells) != row["Bricks"]:
             raise ValueError("Deck element count differs from saved convergence study")
+        if len(nodes) != row["Nodes"]:
+            raise ValueError("Deck node count differs from convergence table")
         edges = boundary_edges(cells)
         lengths = []
         for i, _, j in edges:
@@ -185,33 +201,28 @@ def mesh_svg(decks):
                     lengths.append(sum((c[k]-other[k])**2 for k in range(3))**0.5)
         if not lengths or abs(min(lengths)-row['h (mm)']) > 1e-5:
             raise ValueError("Deck junction spacing differs from saved convergence study")
-    nodes, cells = loaded[0]
-    edges = boundary_edges(cells)
-    projected = {i: (x-0.6*y, -z+0.3*y) for i,(x,y,z) in nodes.items()}
-    xmin, xmax = min(p[0] for p in projected.values()), max(p[0] for p in projected.values())
-    ymin, ymax = min(p[1] for p in projected.values()), max(p[1] for p in projected.values())
-    scale = min(780/(xmax-xmin), 260/(ymax-ymin))
-    coords = {i: (30+(p[0]-xmin)*scale, 48+(p[1]-ymin)*scale) for i,p in projected.items()}
-    def draw(edges, coords):
-        for edge in edges:
-            points = " ".join(f"{coords[i][0]:.3f},{coords[i][1]:.3f}" for i in edge)
-            parts.append(f'<polyline points="{points}" fill="none" stroke="#225b9c" stroke-width="0.45"/>')
-    draw(edges, coords)
-    label(parts, 12, 340, "Overview: coarsest quarter; oblique projection, all boundary edges (no hidden-line removal).", 12)
-    label(parts, 12, 365, f"Junction zooms · y = 0 section · identical scale; x →, z ↑ · box: x = {r-v['tn']:g}–{r+v['t']:g}, z = {a:g}–{a+2*v['t']:g} mm", 12)
-    for index, ((nodes, cells), row) in enumerate(zip(loaded, rows, strict=True)):
-        left, top = 15+index*207, 405
-        selected = []
-        for edge in boundary_edges(cells):
-            if all(abs(nodes[i][1]) < 1e-6 and r-v['tn']-1e-6 <= nodes[i][0] <= r+v['t']+1e-6
-                   and a-1e-6 <= nodes[i][2] <= a+2*v['t']+1e-6 for i in edge):
-                selected.append(edge)
-        coords = {i:(left+(x-(r-v['tn']))*9, top+(a+2*v['t']-z)*9) for i,(x,y,z) in nodes.items()}
-        draw(selected, coords)
-        label(parts, left, 390, f"h = {row['h (mm)']:g} mm")
-        label(parts, left, 609, f"{len(cells):,} bricks; split {index}")
-    label(parts, 12, 640, "Radial and vertical corner intervals halve; angular and remote in-plane divisions remain fixed.", 12)
-    label(parts, 12, 658, "Mesh plots establish representation only; stress convergence and physical validation are separate checks.", 12)
+
+        if index == 0:
+            projected = {i: (x - 0.6*y, -z + 0.3*y) for i, (x, y, z) in nodes.items()}
+            xs, ys = zip(*projected.values())
+            x0, y0 = min(xs), min(ys)
+            scale = min(380 / (max(xs) - x0), 275 / (max(ys) - y0))
+            draw(edges, {i: (12 + (x-x0)*scale, 36 + (y-y0)*scale)
+                         for i, (x, y) in projected.items()}, 0.45)
+
+        # Use the open quadrant above the shell for each section's legend.
+        left, top = 420 + 210 * (index % 2), 6 + 192 * (index // 2)
+        section = {
+            i: (left + (x - xmin) * 9, top + (zmax - z) * 9)
+            for i, (x, y, z) in nodes.items()
+            if abs(y) < 1e-6 and xmin - 1e-6 <= x <= xmax + 1e-6
+            and zmin - 1e-6 <= z <= zmax + 1e-6
+        }
+        draw((edge for edge in edges if all(i in section for i in edge)), section, 0.9)
+        label(parts, left + 98, top + 18, f"Split {index}")
+        label(parts, left + 98, top + 38, f"h = {row['h (mm)']:g} mm")
+        label(parts, left + 98, top + 58, f"{len(nodes):,} nodes")
+        label(parts, left + 98, top + 78, f"{len(cells):,} bricks")
     return "\n".join([*parts, "</g></svg>", ""])
 
 
@@ -229,10 +240,8 @@ def main():
         _, after = rest.split(end)
         figure = '''
 <figure>
-<img src="nozzle-mesh.svg" alt="Saved wrapped quarter C3D20R mesh with four junction section zooms at equal scale, from 2.5 to 0.3125 mm corner spacing.">
-<figcaption>Figure A1. Saved mesh topology; overview uses the coarsest mesh.
-The four zooms retain actual corner and midside nodes. Boundary edges are shown
-without hidden-line removal. Refined directions are radial and vertical only.</figcaption>
+<img src="nozzle-mesh.svg" alt="Regenerated wrapped quarter C3D20R mesh with four junction section zooms at equal scale, from 2.5 to 0.3125 mm corner spacing.">
+<figcaption>Figure A1. Regenerated quarter meshes. The oblique view shows all boundary edges through their midside nodes.</figcaption>
 </figure>
 '''
         report.write_text(before + begin + figure + end + after, encoding="utf-8")
