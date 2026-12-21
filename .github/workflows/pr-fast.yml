@@ -1,22 +1,23 @@
 name: PR fast gate
 
-# The required test check for pull requests. Target: done in 2 to 3 minutes.
+# The required test check for pull requests. Target: about two minutes.
 #
 # One job on a GitHub-hosted runner, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
-#      through tests/OWNERS.toml (the tests that import each changed source
-#      folder, plus changed test files), adds the CI harness tests when CI files
-#      change, and always adds the smoke set (scripts/ci/smoke_tests.txt) and the
-#      repository-wide contract tests (scripts/ci/repo_contract_tests.txt).
+#      through tests/OWNERS.toml. It keeps domains that read changed modules,
+#      falling back to the whole unit for unknown readers. Changed tests
+#      always run, and CI changes add the harness tests. Every PR includes
+#      smoke tests (scripts/ci/smoke_tests.txt) and repository contracts
+#      (scripts/ci/repo_contract_tests.txt).
 #      Shared files that would pull in whole domains (packaging, conftest, CI
 #      files, documents) and unchanged test files slower than 5 s are left to the
-#      nightly full run (Full Matrix Sweep).
-#   2. scripts/ci/fast_gate.py run starts one pytest process per set of extras,
+#      full runs on main and nightly (Full Matrix Sweep).
+#   2. scripts/ci/fast_gate.py run orders groups and files by duration,
+#      longest first, with a separate pytest process per set of extras,
 #      as the nightly shards install them, over all CPU cores (pytest-xdist).
 #      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
 #      each test stops after 60 s.
-#      A pull request that changes only documents or data files that no source
-#      or test file names runs only the repository contract tests.
+#      Contracts and explicitly selected reference cases include slow tests.
 #
 # "Domain test aggregate" is the required check name (protect-main ruleset). The
 # test job carries it itself: a separate summary job had to queue for a second
@@ -38,6 +39,9 @@ permissions:
 # Citation lookups read the knowledge pages committed in this checkout.
 env:
   UV_PYTHON: "3.12"
+  # Link the restored wheels into the disposable environment. This job never
+  # saves its cache, so writes cannot propagate back to the main cache.
+  UV_LINK_MODE: hardlink
   LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:

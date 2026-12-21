@@ -51,7 +51,7 @@ UNVERIFIED: supported solver versions, coordinate-frame origin, heading sign and
 | Shape YAML | source length units retained | expanded length/width; existing height retained | `get_shape_data` saves the selected shape mapping. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L549-L575] |
 | `add_trace_to_fig` | caller-supplied x/y units | no return payload | Adds one Plotly scatter trace to the caller's subplot. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L305-L329] |
 
-UNVERIFIED: input amplitude normalisation, phase convention and length-unit consistency are not enforced by the empty `check_*` methods; #36. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L399-L412]
+UNVERIFIED: input amplitude normalisation, phase convention and length-unit consistency are not enforced by the empty `check_*` methods; #36. After the pin, #36 makes the five methods run `rao_checks.py`: unit and phase conventions are read and converted, the table is checked, and long-wave amplitudes and phases are compared with `diffraction.long_wave_limits`. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L399-L412]
 
 ### Public symbols
 
@@ -183,11 +183,11 @@ No external-text `int`/`float` conversions, `continue`, explicit `return None`, 
 | 03 | Disabled displacement flag returns config without plots; intentional, but does not report a structured status. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L18-L29] | C5.1; issue pending (1). |
 | 04 | Disabled seastate flag returns config without assessment; intentional. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L416-L437] | C5.1; issue pending (1). |
 | 05 | `plot_multiple_vessel_data` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L61-L62] | no detection check exists; #36. |
-| 06 | `check_amplitudes` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L399-L400] | no detection check exists; #36. |
-| 07 | `check_phases` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L402-L403] | no detection check exists; #36. |
-| 08 | `check_locations` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L405-L406] | no detection check exists; #36. |
-| 09 | `check_definitions` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L408-L409] | no detection check exists; #36. |
-| 10 | `check_units` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L411-L412] | C0.3 hand comparison only; #36. |
+| 06 | `check_amplitudes` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L399-L400] | no detection check exists; #36. Corrected for #36 after the pin: runs `rao_checks.check_amplitudes`. |
+| 07 | `check_phases` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L402-L403] | no detection check exists; #36. Corrected for #36 after the pin: runs `rao_checks.check_phases`. |
+| 08 | `check_locations` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L405-L406] | no detection check exists; #36. Corrected for #36 after the pin: runs `rao_checks.check_locations`. |
+| 09 | `check_definitions` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L408-L409] | no detection check exists; #36. Corrected for #36 after the pin: runs `rao_checks.check_definitions`. |
+| 10 | `check_units` is empty. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L411-L412] | C0.3 hand comparison only; #36. Corrected for #36 after the pin: runs `rao_checks.check_units`. |
 | 11 | Empty amplitude heading selection expands to all unique directions. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L89-L91] | C0.2; #36. |
 | 12 | Empty phase heading selection expands to all unique directions. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L201-L203] | C0.2; #36. |
 | 13 | Empty draught selection expands to all draughts. [src/digitalmodel/hydrodynamics/rao_analysis/rao_analysis.py:L363-L370] | C0.2; #36. |
