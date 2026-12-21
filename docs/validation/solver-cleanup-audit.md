@@ -18,6 +18,7 @@ licence release and solver reuse remain `NOT_EVALUATED` for every entry.
 | Update | 2026-10-25 | Record completed source review and distinguish cancelled hosted tests from observed test failures. |
 | Update | 2026-12-20 | Re-review `aqwa_analysis_ef_server.py` after #5325 (#4979): the change adds non-finite motion and explicit added-mass refusals inside the force callback; the launch, `wait` and `terminate` lines (98-111) are unchanged, so the `aqwa-external-force` observations stand and only its digest is renewed (#4793, #5109). |
 | Update | 2026-12-21 | Reviewed `orcaflex-pool` (#5461). In `parallel_runner.py`, #5400 added a finite, nonnegative whole-number check for `n_cases` before pool creation. `run_cases` still observes futures and can replace a broken pool after `shutdown(wait=False)` without a job census. The `IN_PROCESS` observations stand. Confirmed the SHA-256 prefix `14310b778a06` recorded in #5562. |
+| Update | 2026-12-21 | Re-reviewed `calculix-chain` after #5611. In `fem_chain.py`, `run_plate_validation` gains a `side_mm` input, refuses a non-positive or non-finite stress or a side not larger than the hole diameter, and refuses a missing hole stress. The `solve` method and its `subprocess.run` call are unchanged, so the `ROOT_ONLY` observations stand. Only the digest is renewed, to prefix `655c1b86f382` (#5109). |
 
 ## Scope and method
 
