@@ -1,22 +1,24 @@
 name: PR fast gate
 
-# The required test check for pull requests. Target: done in 2 to 3 minutes.
+# The required test check for pull requests. Target: about two minutes.
 #
 # One job on a GitHub-hosted runner, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
-#      through tests/OWNERS.toml (the tests that import each changed source
-#      folder, plus changed test files), adds the CI harness tests when CI files
-#      change, and always adds the smoke set (scripts/ci/smoke_tests.txt) and the
-#      repository-wide contract tests (scripts/ci/repo_contract_tests.txt).
+#      through tests/OWNERS.toml. It keeps domains that read changed modules,
+#      falling back to the whole unit for unknown readers. Changed tests
+#      always run, and CI changes add the harness tests. Every PR includes
+#      smoke tests (scripts/ci/smoke_tests.txt) and repository contracts
+#      (scripts/ci/repo_contract_tests.txt).
 #      Shared files that would pull in whole domains (packaging, conftest, CI
 #      files, documents) and unchanged test files slower than 5 s are left to the
-#      nightly full run (Full Matrix Sweep).
-#   2. scripts/ci/fast_gate.py run starts one pytest process per set of extras,
+#      full runs on main and nightly (Full Matrix Sweep).
+#   2. scripts/ci/fast_gate.py run orders groups and files by duration,
+#      longest first, with a separate pytest process per set of extras,
 #      as the nightly shards install them, over all CPU cores (pytest-xdist).
 #      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
-#      each test stops after 60 s.
-#      A pull request that changes only documents or data files that no source
-#      or test file names runs only the repository contract tests.
+#      each test stops after 60 s. A successful nightly sweep also
+#      supplies exact test IDs over the repository budget.
+#      Contracts and explicitly selected reference cases include slow tests.
 #
 # "Domain test aggregate" is the required check name (protect-main ruleset). The
 # test job carries it itself: a separate summary job had to queue for a second
@@ -34,10 +36,14 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 # Citation lookups read the knowledge pages committed in this checkout.
 env:
   UV_PYTHON: "3.12"
+  # Link the restored wheels into the disposable environment. This job never
+  # saves its cache, so writes cannot propagate back to the main cache.
+  UV_LINK_MODE: hardlink
   LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
@@ -120,11 +126,29 @@ jobs:
           print(render_pdf(page, page.with_suffix(".pdf")).message)
           PY
 
+      # Read data only from the scheduled sweep on main. If it failed or the
+      # artifact is unavailable, run every case the gate previously selected.
+      - name: Read the nightly test budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
+          if run=$(gh api "$endpoint?branch=main&event=schedule&status=completed&per_page=1" \
+              --jq '.workflow_runs[0] | select(.conclusion == "success") | .id') &&
+              [ -n "$run" ] &&
+              gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+              [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
+            mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
+          else
+            echo "No complete nightly budget available. Keeping the full PR selection."
+          fi
+
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
         run: |
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
             --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 

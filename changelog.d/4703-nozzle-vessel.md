@@ -1,0 +1,1 @@
+- CalculiX (#4703) adds a Gmsh radial nozzle example with closed-end pressure, nozzle loads, thermal expansion, stress linearisation and a three-mesh convergence check.

@@ -122,6 +122,7 @@ _read_by_code:
 - cfg_variations
 - citation_repo_root
 - code_check
+- code_sensitivity
 - column
 - columns
 - commonDefinition

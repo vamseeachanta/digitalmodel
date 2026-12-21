@@ -1,0 +1,348 @@
+# ABOUTME: Closed-form VIV and pipeline test vectors (beam and string natural frequency, Strouhal,
+# ABOUTME: Reynolds, reduced velocity, Morison) from Blevins and Morison et al.; checked by tests (#161)
+source_type: literature
+source_description: Closed-form beam, string, vortex-shedding and Morison formulas from two textbooks
+  and one paper, evaluated at chosen inputs. The inputs are test choices, not values printed in the sources,
+  and the outputs are the formulas evaluated in double precision (comparator class closed-form). The clamped-clamped
+  and clamped-free roots are solved by bisection of the frequency equation. Neither the formulas nor the
+  outputs were taken from digitalmodel code.
+extracted_date: '2026-12-20'
+category: viv_pipeline_subsea
+subcategory: closed_form_literature
+worked_examples:
+- id: blevins1979_beam_pp_1
+  description: Pinned-pinned steel pipe span, mode 1, in air (no added mass)
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Formulas for Natural Frequency and Mode Shape, Van Nostrand Reinhold, 1979
+  source_version: 1st edition (1979)
+  source_section: 'Chapter 8, straight beams: f_i = lambda_i^2 / (2 pi L^2) * sqrt(E I / m), with lambda_i
+    the i-th root of the frequency equation for the end conditions (pinned-pinned i*pi; clamped-clamped
+    cos(lambda) cosh(lambda) = 1; clamped-free cos(lambda) cosh(lambda) = -1). Section, table and page
+    numbers not confirmed against a copy.'
+  formula: f_n = lambda**2 / (2*pi*L**2) * sqrt(E*I / (m_s + m_a)); m_a = rho_w*Ca*pi*D**2/4
+  inputs:
+    D: 0.3239
+    t: 0.0159
+    rho_s: 7850.0
+    E: 207000.0
+    L: 30.0
+    mode: 1
+  input_units:
+    D: m
+    t: m
+    rho_s: kg/m^3
+    E: MPa
+    L: m
+    mode: '-'
+  outputs:
+    lambda: 3.141592653589793
+    m_s: 120.77230921380551
+    I: 0.0001829216049164138
+    f_n: 0.9772627759447221
+  output_units:
+    lambda: '-'
+    m_s: kg/m
+    I: m^4
+    f_n: Hz
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: blevins1979_beam_pp_2
+  description: Pinned-pinned steel pipe span, mode 2, submerged (Ca = 1)
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Formulas for Natural Frequency and Mode Shape, Van Nostrand Reinhold, 1979
+  source_version: 1st edition (1979)
+  source_section: 'Chapter 8, straight beams: f_i = lambda_i^2 / (2 pi L^2) * sqrt(E I / m), with lambda_i
+    the i-th root of the frequency equation for the end conditions (pinned-pinned i*pi; clamped-clamped
+    cos(lambda) cosh(lambda) = 1; clamped-free cos(lambda) cosh(lambda) = -1). Section, table and page
+    numbers not confirmed against a copy.'
+  formula: f_n = lambda**2 / (2*pi*L**2) * sqrt(E*I / (m_s + m_a)); m_a = rho_w*Ca*pi*D**2/4
+  inputs:
+    D: 0.3239
+    t: 0.0159
+    rho_s: 7850.0
+    E: 207000.0
+    L: 30.0
+    mode: 2
+    rho_w: 1025.0
+    Ca: 1.0
+  input_units:
+    D: m
+    t: m
+    rho_s: kg/m^3
+    E: MPa
+    L: m
+    mode: '-'
+    rho_w: kg/m^3
+    Ca: '-'
+  outputs:
+    lambda: 6.283185307179586
+    m_s: 120.77230921380551
+    I: 0.0001829216049164138
+    f_n: 2.9987160434705897
+    m_a: 84.45699844514913
+  output_units:
+    lambda: '-'
+    m_s: kg/m
+    I: m^4
+    f_n: Hz
+    m_a: kg/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: blevins1979_beam_cc_1
+  description: Clamped-clamped steel pipe span, mode 1, in air
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Formulas for Natural Frequency and Mode Shape, Van Nostrand Reinhold, 1979
+  source_version: 1st edition (1979)
+  source_section: 'Chapter 8, straight beams: f_i = lambda_i^2 / (2 pi L^2) * sqrt(E I / m), with lambda_i
+    the i-th root of the frequency equation for the end conditions (pinned-pinned i*pi; clamped-clamped
+    cos(lambda) cosh(lambda) = 1; clamped-free cos(lambda) cosh(lambda) = -1). Section, table and page
+    numbers not confirmed against a copy.'
+  formula: f_n = lambda**2 / (2*pi*L**2) * sqrt(E*I / (m_s + m_a)); m_a = rho_w*Ca*pi*D**2/4
+  inputs:
+    D: 0.3239
+    t: 0.0159
+    rho_s: 7850.0
+    E: 207000.0
+    L: 20.0
+    mode: 1
+  input_units:
+    D: m
+    t: m
+    rho_s: kg/m^3
+    E: MPa
+    L: m
+    mode: '-'
+  outputs:
+    lambda: 4.730040744862704
+    m_s: 120.77230921380551
+    I: 0.0001829216049164138
+    f_n: 4.984526314298494
+  output_units:
+    lambda: '-'
+    m_s: kg/m
+    I: m^4
+    f_n: Hz
+  tolerance: 0.0006
+  tolerance_kind: relative
+  tolerance_basis: The expected value uses the exact root of the frequency equation. The engine table
+    holds lambda*L to three decimals; a half-unit rounding of 5e-4 on lambda*L >= 1.875 changes lambda^2
+    by at most 5.4e-4 relative, so the tolerance is 6e-4. Fixed before the run.
+  use_as_test: true
+- id: blevins1979_beam_cf_1
+  description: Clamped-free (cantilever) steel pipe, mode 1, in air
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Formulas for Natural Frequency and Mode Shape, Van Nostrand Reinhold, 1979
+  source_version: 1st edition (1979)
+  source_section: 'Chapter 8, straight beams: f_i = lambda_i^2 / (2 pi L^2) * sqrt(E I / m), with lambda_i
+    the i-th root of the frequency equation for the end conditions (pinned-pinned i*pi; clamped-clamped
+    cos(lambda) cosh(lambda) = 1; clamped-free cos(lambda) cosh(lambda) = -1). Section, table and page
+    numbers not confirmed against a copy.'
+  formula: f_n = lambda**2 / (2*pi*L**2) * sqrt(E*I / (m_s + m_a)); m_a = rho_w*Ca*pi*D**2/4
+  inputs:
+    D: 0.3239
+    t: 0.0159
+    rho_s: 7850.0
+    E: 207000.0
+    L: 12.0
+    mode: 1
+  input_units:
+    D: m
+    t: m
+    rho_s: kg/m^3
+    E: MPa
+    L: m
+    mode: '-'
+  outputs:
+    lambda: 1.8751040687119613
+    m_s: 120.77230921380551
+    I: 0.0001829216049164138
+    f_n: 2.175917279660184
+  output_units:
+    lambda: '-'
+    m_s: kg/m
+    I: m^4
+    f_n: Hz
+  tolerance: 0.0006
+  tolerance_kind: relative
+  tolerance_basis: The expected value uses the exact root of the frequency equation. The engine table
+    holds lambda*L to three decimals; a half-unit rounding of 5e-4 on lambda*L >= 1.875 changes lambda^2
+    by at most 5.4e-4 relative, so the tolerance is 6e-4. Fixed before the run.
+  use_as_test: true
+- id: blevins1979_string_1
+  description: Taut string (tension-controlled riser), mode 1, submerged (Ca = 1)
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Formulas for Natural Frequency and Mode Shape, Van Nostrand Reinhold, 1979
+  source_version: 1st edition (1979)
+  source_section: 'Chapter 7, strings and cables: taut string f_i = i / (2 L) * sqrt(T / m). Section,
+    table and page numbers not confirmed against a copy.'
+  formula: f_n = mode / (2*L) * sqrt(T / (m_s + m_a)); m_a = rho_w*Ca*pi*D**2/4
+  inputs:
+    D: 0.3239
+    t: 0.0159
+    rho_s: 7850.0
+    E: 207000.0
+    L: 100.0
+    T: 500000.0
+    mode: 1
+    rho_w: 1025.0
+    Ca: 1.0
+  input_units:
+    D: m
+    t: m
+    rho_s: kg/m^3
+    E: MPa
+    L: m
+    T: N
+    mode: '-'
+    rho_w: kg/m^3
+    Ca: '-'
+  outputs:
+    m_s: 120.77230921380551
+    m_a: 84.45699844514913
+    f_n: 0.24679440884181758
+  output_units:
+    m_s: kg/m
+    m_a: kg/m
+    f_n: Hz
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: blevins1990_strouhal_1
+  description: Vortex shedding frequency of a fixed cylinder in steady flow
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Flow-Induced Vibration, 2nd edition, Van Nostrand Reinhold, 1990
+  source_version: 2nd edition (1990)
+  source_section: 'Chapter 3, vortex-induced vibration: Strouhal relation f_s = S U / D. Section, table
+    and page numbers not confirmed against a copy.'
+  formula: f_s = St * U / D
+  inputs:
+    D: 0.3239
+    U: 1.2
+    St: 0.2
+  input_units:
+    D: m
+    U: m/s
+    St: '-'
+  outputs:
+    f_s: 0.7409694350108057
+  output_units:
+    f_s: Hz
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: blevins1990_reynolds_1
+  description: Reynolds number of a cylinder in steady flow
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Flow-Induced Vibration, 2nd edition, Van Nostrand Reinhold, 1990
+  source_version: 2nd edition (1990)
+  source_section: 'Chapter 1, dimensionless parameters: Reynolds number Re = U D / nu. Section, table
+    and page numbers not confirmed against a copy.'
+  formula: Re = U * D / nu
+  inputs:
+    D: 0.3239
+    U: 1.2
+    nu: 1.0e-06
+  input_units:
+    D: m
+    U: m/s
+    nu: m^2/s
+  outputs:
+    Re: 388680.00000000006
+  output_units:
+    Re: '-'
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: blevins1990_reduced_velocity_1
+  description: Reduced velocity of a cylinder span
+  provenance_type: closed_form_evaluation
+  source: Blevins, R. D., Flow-Induced Vibration, 2nd edition, Van Nostrand Reinhold, 1990
+  source_version: 2nd edition (1990)
+  source_section: 'Chapter 1, dimensionless parameters: reduced velocity U / (f D). Section, table and
+    page numbers not confirmed against a copy.'
+  formula: V_r = U / (f_n * D)
+  inputs:
+    D: 0.3239
+    U: 0.8
+    f_n: 0.25
+  input_units:
+    D: m
+    U: m/s
+    f_n: Hz
+  outputs:
+    V_r: 9.879592466810744
+  output_units:
+    V_r: '-'
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: morison1950_drag_1
+  description: Morison drag per unit length, reversed flow (signed result)
+  provenance_type: closed_form_evaluation
+  source: Morison, J. R., O'Brien, M. P., Johnson, J. W. and Schaaf, S. A., The force exerted by surface
+    waves on piles, Petroleum Transactions AIME, vol. 189, 1950, pp. 149-154
+  source_version: Petroleum Transactions AIME 189 (1950)
+  source_section: 'Force per unit length on a pile: drag term 0.5 rho C_D D u|u| plus inertia term rho
+    C_M (pi D^2 / 4) du/dt. Section, table and page numbers not confirmed against a copy.'
+  formula: F_D = 0.5 * rho_w * C_D * D * U * abs(U)
+  inputs:
+    rho_w: 1025.0
+    C_D: 1.2
+    D: 0.4
+    U: -1.5
+  input_units:
+    rho_w: kg/m^3
+    C_D: '-'
+    D: m
+    U: m/s
+  outputs:
+    F_D: -553.5
+  output_units:
+    F_D: N/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true
+- id: morison1950_inertia_1
+  description: Morison inertia per unit length
+  provenance_type: closed_form_evaluation
+  source: Morison, J. R., O'Brien, M. P., Johnson, J. W. and Schaaf, S. A., The force exerted by surface
+    waves on piles, Petroleum Transactions AIME, vol. 189, 1950, pp. 149-154
+  source_version: Petroleum Transactions AIME 189 (1950)
+  source_section: 'Force per unit length on a pile: drag term 0.5 rho C_D D u|u| plus inertia term rho
+    C_M (pi D^2 / 4) du/dt. Section, table and page numbers not confirmed against a copy.'
+  formula: F_I = rho_w * C_M * pi / 4 * D**2 * a
+  inputs:
+    rho_w: 1025.0
+    C_M: 2.0
+    D: 0.4
+    a: 0.6
+  input_units:
+    rho_w: kg/m^3
+    C_M: '-'
+    D: m
+    a: m/s^2
+  outputs:
+    F_I: 154.56635855661784
+  output_units:
+    F_I: N/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point
+    rounding only. No printed answer is compared.
+  use_as_test: true

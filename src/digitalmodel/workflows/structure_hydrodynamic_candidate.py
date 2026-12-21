@@ -116,7 +116,10 @@ def _calculate(inputs):
     calculator.cfg = cfg
     properties = {'translational': calculator.get_translational_properties()}
     properties['translational']['cd'].pop('splash')
-    code = Path(inspect.getfile(DNVRPH103_hydrodynamics_rectangular)).read_bytes()
+    # The calculation runs code inherited from the shared buoy base, so the
+    # digest covers the module of every class in the MRO (object excluded).
+    code = b''.join(Path(inspect.getfile(cls)).read_bytes()
+                    for cls in DNVRPH103_hydrodynamics_rectangular.__mro__[:-1])
     return properties, cfg['rho_water'], hashlib.sha256(raw).hexdigest(), hashlib.sha256(code).hexdigest()
 
 

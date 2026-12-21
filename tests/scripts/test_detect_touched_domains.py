@@ -893,8 +893,7 @@ def test_push_like_pr_scopes_single_domain(tmp_path: Path) -> None:
 
 
 def test_workflow_routes_push_to_touched_mode() -> None:
-    """Structural guard: the workflow routes push -> touched (--on-missing-base full),
-    and --mode full is reachable only from the schedule/dispatch (else) arm."""
+    """A develop push keeps its diff. Main and dispatch take the full branch."""
     workflow_text = Path(
         ".github/workflows/quality-gates-by-domain.yml"
     ).read_text()
@@ -907,9 +906,8 @@ def test_workflow_routes_push_to_touched_mode() -> None:
     assert "github.event.before" in workflow_text
     assert "github.event.after" in workflow_text
 
-    # the --mode full arm must not be reached from the push branch: it lives in the
-    # final else (schedule + workflow_dispatch). Assert the push arm precedes full.
-    push_idx = workflow_text.index('EVENT_NAME" = "push"')
+    # Only develop pushes use the diff.
+    push_idx = workflow_text.index('EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop"')
     full_idx = workflow_text.index("--mode full")
     assert push_idx < full_idx, "push arm must precede the --mode full (else) arm"
 
@@ -1740,7 +1738,7 @@ def test_workflow_pull_request_arm_diffs_from_the_merge_base() -> None:
     A push compares before and after on one line of history and keeps the default."""
     text = Path(".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8")
     start = text.index('if [ "$EVENT_NAME" = "pull_request" ]; then')
-    push = text.index('elif [ "$EVENT_NAME" = "push" ]; then')
+    push = text.index('elif [ "$EVENT_NAME" = "push" ]')
     end = text.index("has_domains=", push)
     assert "--diff-from merge-base" in text[start:push]
     assert "--diff-from" not in text[push:end]
@@ -1986,3 +1984,15 @@ def test_pyproject_added_at_head_selects_full_matrix(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ORCAFLEX_FAMILY_FULL
+
+
+def test_matrix_orders_only_selected_domains_by_recorded_seconds(tmp_path):
+    detector = load_detector_module()
+    domains = [detector.Domain(name, (f"tests/{name}/",)) for name in ("new", "small", "large")]
+    owners = tmp_path / "OWNERS.toml"
+    owners.write_text('[shards.small]\ntests = ["a"]\n[shards.large]\ntests = ["b", "c"]\n'
+                      '[shards.untouched]\ntests = ["d"]\n')
+    timings = tmp_path / "times.json"
+    assert detector.longest_first(domains, owners, timings) == domains
+    timings.write_text(json.dumps({"a": 4, "b": 3, "c": 3, "d": 90}))
+    assert detector.longest_first(domains, owners, timings) == [domains[2], domains[1], domains[0]]
