@@ -25,19 +25,22 @@ OPAQUE_STEPS = {
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
     "docs": "5b00ce3382ecdcd0ce3f",
-    "full-matrix-sweep": "ecba2456c4eaea406800",
+    # Order nightly domains by duration and publish exact over-budget IDs after all shards.
+    "full-matrix-sweep": "206b653caba7043c5701",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "02923b59caf42e8d3677",
-    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "711d4125ea579886a2ea",
+    # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
+    "parametric-atlas-drift": "8489ff994def372b522e",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    "pr-fast": "83510436dd44bc47c512",
+    # Read those IDs only for ordinary PR groups. All domain commands remain unchanged.
+    "pr-fast": "d068b8f2731333df69d6",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
-    "quality-gates-by-domain": "f85bf9376c44c216b473",
+    # Run every domain on main and scope develop. Same commands, longest first.
+    "quality-gates-by-domain": "cbb4798e7311ce02eb09",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     "quality-gates": "4b368a9f0d57d11e7997",
     # Builds and caches the PR test environment on main; runs no test.
@@ -148,6 +151,15 @@ def at_or_below(path, prefix):
     return prefix == "." or path == prefix or path.startswith(prefix + "/")
 
 
+def under_roots(files, roots):
+    """Match all the gate's roots in one pass over the candidate files."""
+    exact = set(roots)
+    if "." in exact:
+        return set(files)
+    prefixes = tuple(root + "/" for root in exact)
+    return {path for path in files if path in exact or path.startswith(prefixes)}
+
+
 def selected_paths(command, files, ignored, root):
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
@@ -180,9 +192,10 @@ def selected_paths(command, files, ignored, root):
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
             includes.extend(path.relative_to(root).as_posix() for path in matches)
-    return {f for f in files if any(at_or_below(f, p) for p in includes or ["."])
-            and not any(at_or_below(f, p) for p in excludes)
-            and (f in includes or not any(at_or_below(f, p) for p in ignored))}
+    selected = under_roots(files, includes or ["."])
+    # Explicit files override collect_ignore, but never the command's --ignore.
+    selected.difference_update(under_roots(selected, excludes))
+    return selected - (under_roots(selected, ignored) - set(includes))
 
 
 def domain_commands(root, text):
@@ -394,7 +407,7 @@ def gate_divergence(gates, files, ignored, root, exceptions, automatic):
                 errors.append(f"{name}: declared root {pattern} matches no path")
             roots.extend(path.relative_to(root).as_posix() for path in matches)
         selected = selected_paths(gate["command"], files, ignored, root)
-        missing.update((name, p) for p in eligible - selected if any(at_or_below(p, r) for r in roots))
+        missing.update((name, p) for p in under_roots(eligible - selected, roots))
     for name, prefix in sorted(exceptions["divergence"]):
         paths = {p for gate, p in missing if gate == name and at_or_below(p, prefix)}
         if not paths:

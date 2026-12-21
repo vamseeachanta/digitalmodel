@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated section-property worked example and sweeps. Impossible geometry (a wall thicker than the radius, negative coating thickness, non-finite or non-positive densities) now raises ValueError; it had produced a negative bore and a positive, meaningless mass. Steel-only section properties promised by the calculator docstring are added.",
+    "date": "2026-12-21",
+    "revision": "A"
+  }
+]

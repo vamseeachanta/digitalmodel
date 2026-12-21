@@ -1,0 +1,30 @@
+basename: code_sensitivity
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+# ALL INPUTS ARE INVENTED for illustration: a 508 x 22.2 mm X65 line pipe with a
+# 1.0 mm mill tolerance at 10 MPa. The comparison shows how far the other codes the
+# module holds lie from the chosen one. It does not say which code to use.
+code_sensitivity:
+  case:
+    id: registry_code_sensitivity
+    description: Pressure containment of one line pipe under every code of the wall-thickness module
+  module: pressure_containment
+  code: API RP 1111
+  inputs:
+    outside_diameter_m: 0.508
+    wall_thickness_m: 0.0222
+    fabrication_tolerance: 0.045045045045045      # 1.0 mm of 22.2 mm
+    smys_mpa: 450.0
+    smts_mpa: 531.0
+    fabrication_type: uoe
+    safety_class: medium
+    internal_pressure_mpa: 10.0
+    zone: pipeline
+  outputs:
+    directory: results/code_sensitivity
+    summary_json: code_sensitivity_summary.json

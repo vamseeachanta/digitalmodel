@@ -1,0 +1,1 @@
+- #161: ten closed-form VIV and pipeline vectors (Blevins beam and taut-string frequencies, Strouhal, Reynolds, reduced velocity; Morison drag and inertia) run against the engine; the VIV and pipeline domain reaches 10 literature vectors.

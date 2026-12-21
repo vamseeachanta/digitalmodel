@@ -20,9 +20,8 @@ files a change needs. Nothing in it is written by hand:
   (``"digitalmodel.x.y"``) or a source path (``"src/digitalmodel/x/"``) in a
   test also counts, for tests that import by name or run a module as a command.
 
-What static imports cannot see (a test reaching a module only through a
-function-level import or a configuration-driven dispatch) is what the shadow
-run measures: such a miss shows up as a fast-gate pass beside a matrix failure.
+A function-level import or configuration-driven dispatch can escape this
+static analysis. Main and nightly run all domains independently of this map.
 
 Run with ``--check`` to fail when the committed file differs from a fresh
 generation.
@@ -185,7 +184,12 @@ def string_references(strings: set[str], modules: dict[str, Path], root: Path) -
             for candidate in (path, path.with_suffix(".py"), path / "__init__.py"):
                 if candidate.is_file() and candidate.suffix == ".py":
                     name = ".".join(candidate.relative_to(root / SOURCE).with_suffix("").parts)
-                    found.add(name.removesuffix(".__init__"))
+                    module = name.removesuffix(".__init__")
+                    found.add(module)
+                    # Audit tests may list reviewed files while scanning the
+                    # entire unit. Preserve those readers on sibling edits.
+                    if module in modules and (unit := unit_of(candidate.relative_to(root).as_posix())):
+                        found.add("unit:" + unit)
                     break
             else:
                 if unit := unit_of(target if not path.is_dir() else target + "/"):
@@ -219,8 +223,22 @@ def shard_tests(root: Path) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def generate(root: Path = ROOT) -> str:
+    return generate_with_readers(root, set())[0]
+
+
+def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str, set[str]]]:
+    """Collect exact PR readers in the same pass as the folder-level ownership table.
+
+    The extra index is local to this checkout. A deleted file or a package
+    initializer keeps the folder route, as does a module with no known reader.
+    """
     modules = module_files(root)
-    module_units = {name: unit_of(path.relative_to(root).as_posix()) for name, path in modules.items()}
+    paths = {name: path.relative_to(root).as_posix() for name, path in modules.items()}
+    changed_modules = {name for name, path in paths.items()
+                       if path in changed and not path.endswith("/__init__.py")}
+    readers: dict[str, set[str]] = defaultdict(set)
+    unit_readers: dict[str, set[str]] = defaultdict(set)
+    module_units = {name: unit_of(path) for name, path in paths.items()}
     tasks = [(path, name if path.name == "__init__.py" else name.rpartition(".")[0], True)
              for name, path in modules.items()]
     tasks += [(path, ".".join(path.relative_to(root).with_suffix("").parts[:-1]), False)
@@ -299,10 +317,17 @@ def generate(root: Path = ROOT) -> str:
                 break
             folder = folder.parent
         for module in closure(reached_modules):
+            if module in changed_modules:
+                readers[paths[module]].add(test)
             if unit := module_units.get(module):
                 owners[unit].add(test)
         for unit in reached_units:
             owners[unit].add(test)
+            unit_readers[unit].add(test)
+    # Literal folder references apply to any module in that folder. Only
+    # refine units with at least one exact match.
+    for path, tests in readers.items():
+        tests.update(unit_readers.get(unit_of(path), ()))
 
     lines = [HEADER, "version = 1", ""]
     for domain in sorted(shards):
@@ -311,11 +336,12 @@ def generate(root: Path = ROOT) -> str:
         lines.append(array("extras", gates[domain][1]))
         lines.append("")
     universe = {test for tests in shards.values() for test in tests}
+    folders = folder_members(universe)
     for unit in sorted(owners):
         lines.append(f'[sources."{unit}"]')
-        lines.append(array("tests", compress(owners[unit], universe)))
+        lines.append(array("tests", _compress(owners[unit], folders)))
         lines.append("")
-    return "\n".join(lines)
+    return "\n".join(lines), dict(readers)
 
 
 def folders_of(test: str) -> list[str]:
@@ -323,16 +349,24 @@ def folders_of(test: str) -> list[str]:
     return ["/".join(parts[:end]) + "/" for end in range(2, len(parts) + 1)]
 
 
-def compress(tests: set[str], universe: set[str]) -> list[str]:
-    """Replace every test file under a folder by the folder ("tests/x/") when the
-    set holds all of that folder's gate-selected test files."""
+def folder_members(universe: set[str]) -> dict[str, set[str]]:
+    """Build the folder index once for all source units in this generation."""
     members: dict[str, set[str]] = defaultdict(set)
     for test in universe:
         for folder in folders_of(test):
             members[folder].add(test)
+    return {folder: members[folder] for folder in sorted(members, key=lambda item: (item.count("/"), item))}
+
+
+def compress(tests: set[str], universe: set[str]) -> list[str]:
+    return _compress(tests, folder_members(universe))
+
+
+def _compress(tests: set[str], members: dict[str, set[str]]) -> list[str]:
+    """Use a folder entry only when all its gate-selected tests are present."""
     chosen: list[str] = []
     covered: set[str] = set()
-    for folder in sorted(members, key=lambda item: (item.count("/"), item)):
+    for folder in members:
         if any(folder.startswith(parent) for parent in chosen):
             continue
         if members[folder] <= tests:

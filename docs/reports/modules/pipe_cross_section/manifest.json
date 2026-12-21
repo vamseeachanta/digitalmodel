@@ -1,0 +1,21 @@
+{
+  "artifacts": {
+    "README.md": "e0db3ed52e43850a16c8b64d5ac9edacd3a30a555b01fe70da1902a114415ac3",
+    "changes.json": "63ecebb398a2ba9057edc7a35418ac3eae33ff203a842bd6cc2988a31c4568d6",
+    "index.html": "b9f014c0cfae280b387cedeae84ad7feb6ce68fa57ae36aff93e02360440eb10",
+    "results.json": "c87124b20157b7c77e30d4a314b71adf3ac3bdbafd66258141d4d828e53c684d"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_pipe_cross_section_module_report.py": "6b99195f65ded0ba3aaf1c1bc26ab169ec01a6cbebdc433caf302761e997ec0f",
+    "src/digitalmodel/structural/pipe_cross_section/__init__.py": "2c834f4b75a73733c22efc959f65d9d396054b8880b561f2a18a415668b57bd7",
+    "src/digitalmodel/structural/pipe_cross_section/calculator.py": "64f3b96bb899ed5b600fd586a7fa0321bd76480a84db9012d9502cab7a5e6756",
+    "src/digitalmodel/structural/pipe_cross_section/docs/worked-layered-pipe-buoyancy.md": "b7b77ed682968175c482ef77251e84442f246506b7bca9bdf5ebe27ef257c33d",
+    "src/digitalmodel/structural/pipe_cross_section/models.py": "f55edcca19d261ead60020be1e717ec5f4bfd01ea6758eaacb52677eb28dbbaf",
+    "tests/reporting/test_pipe_cross_section_module_report.py": "28ee257f1dc2b267a0c5e09719dd842868ca6250ed137d9df691fc0c26e41752",
+    "tests/structural/pipe_cross_section/test_section_properties.py": "176e21d7dace6089370f1d23685a9583962ea4c3a9e1c35c233067039c613121"
+  }
+}

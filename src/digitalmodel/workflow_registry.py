@@ -1,6 +1,8 @@
 """Read the workflow registry without importing the engine or its dependencies."""
 
 from collections.abc import Callable, Iterable
+from copy import deepcopy
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -26,6 +28,12 @@ class _UniqueLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
 
 
 def _mapping(data: bytes, name: str) -> dict:
+    # Atlas sweeps reread each row. Key by content and isolate caller edits.
+    return deepcopy(_parse_mapping(data, name))
+
+
+@lru_cache(maxsize=256)
+def _parse_mapping(data: bytes, name: str) -> dict:
     try:
         value = yaml.load(data, Loader=_UniqueLoader)
     except (yaml.YAMLError, ValueError) as error:

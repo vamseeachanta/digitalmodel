@@ -84,12 +84,11 @@ def test_an_entry_whose_atlas_is_gone_is_reported(tmp_path):
     ]
 
 
-def test_refresh_writes_the_entry_that_was_written_by_hand():
-    """For each current atlas with a regeneration entry, the generated entry equals
-    the committed one. Only the digests of the registry, refresh.py and generate.py
-    may differ: they are checked but do not enter the content fingerprint."""
+@pytest.fixture(scope="module")
+def current_regenerations():
+    """Pair each current atlas entry with the record rebuilt from this checkout."""
     committed = {row["manifest"]: row for row in _index()["atlases"]}
-    compared = 0
+    entries = []
     for workflow in refresh.parametric_workflow_ids():
         status = refresh.refresh_status(workflow)
         manifest = (
@@ -99,20 +98,29 @@ def test_refresh_writes_the_entry_that_was_written_by_hand():
         if status["stale"] or row is None or "source_publication" not in row:
             continue
         record = history.regeneration_record(workflow, manifest, ROOT)
+        entries.append((row, record))
+    assert entries, "no current atlas has a regeneration entry to compare"
+    return entries
+
+
+def test_refresh_writes_the_entry_that_was_written_by_hand(current_regenerations):
+    """For each current atlas with a regeneration entry, the generated entry equals
+    the committed one. Only the digests of the registry, refresh.py and generate.py
+    may differ: they are checked but do not enter the content fingerprint."""
+    for row, record in current_regenerations:
+        manifest = row["manifest"]
         assert set(record) == set(row), manifest
         assert {k: v for k, v in record.items() if k != "sources"} == {
             k: v for k, v in row.items() if k != "sources"
         }, manifest
         # Pre-split publications retained the whole registry. A new publication
         # also pins its own row, without depending on unrelated workflows.
-        row_file = f"docs/registry/workflows/{workflow}.yaml"
+        row_file = f"docs/registry/workflows/{row['workflow_id']}.yaml"
         assert set(record["sources"]) == set(row["sources"]) | {row_file}, manifest
         assert record["sources"][row_file] == history.sha256((ROOT / row_file).read_bytes())
         unhashed = {history.REGISTRY, row_file, history.REFRESH, history.WRAPPER}
         for name in set(row["sources"]) - unhashed:
             assert record["sources"][name] == row["sources"][name], (manifest, name)
-        compared += 1
-    assert compared, "no current atlas has a regeneration entry to compare"
 
 
 def test_a_record_whose_sources_do_not_rebuild_its_fingerprint_is_refused(
@@ -188,38 +196,20 @@ def test_new_entries_match_the_merge_result():
 @pytest.mark.parametrize(
     "source", [history.REGISTRY, history.REFRESH, "docs/registry/workflows/{workflow}.yaml"]
 )
-def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused(source):
-    row = next(
-        r
-        for r in _index()["atlases"]
-        if "source_publication" in r
-        and history.REGISTRY in r["sources"]
-        and _verifies(_with_current_registry(r))
-    )
-    stale = _with_current_registry(row)
+def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused(
+    current_regenerations, source,
+):
+    # The registry and refresh code can change without changing a fingerprint.
+    # Start from a verified checkout so that only the selected digest is stale.
+    _, row = current_regenerations[0]
+    assert history.verify_checkout(row, ROOT) == row["content_fingerprint"]
+    stale = json.loads(json.dumps(row))
     name = source.format(workflow=row["workflow_id"])
     assert name in stale["sources"]
     stale["sources"][name] = "0" * 64
-    base = {"atlases": [r for r in _index()["atlases"] if r is not row]}
+    base = {"atlases": [row]}
     assert history.unpublished_entries({"atlases": [stale]}, base) == [stale]
-    with pytest.raises(history.EvidenceError, match="Source digest mismatch"):
+    with pytest.raises(history.EvidenceError, match=f"Source digest mismatch: {name}"):
         history.verify_checkout(stale, ROOT)
     # The same entry already on the base is not re-checked against the tree.
-    assert history.unpublished_entries({"atlases": [row]}, {"atlases": [row]}) == []
-
-
-def _with_current_registry(record) -> dict:
-    """Adapt only the registry layout and refresh module to this checkout."""
-    current = json.loads(json.dumps(record))
-    row_file = f"docs/registry/workflows/{record['workflow_id']}.yaml"
-    for name in (history.REGISTRY, history.REFRESH, row_file):
-        current["sources"][name] = history.sha256((ROOT / name).read_bytes())
-    return current
-
-
-def _verifies(record) -> bool:
-    try:
-        history.verify_checkout(record, ROOT)
-    except history.EvidenceError:
-        return False
-    return True
+    assert history.unpublished_entries({"atlases": [row]}, base) == []
