@@ -3,11 +3,14 @@
 # One pytest node ID per line. Refresh from a full run's JUnit XML; see
 # scripts/ci/fast_gate.py.
 # On 21 Dec the riser provenance rebuild took 106 s in the four-worker full run.
+# Both the shared HTML rebuild (#5603) and the two catalogue builds (#5578)
+# exceeded 60 s on 21 Dec. Either HTML test can start the shared fixture.
 # Measured 19 Dec 2026: the 175 test files over 5 s in scripts/ci/test_durations.json,
 # Python 3.12, 4 workers. Security, secret, legal and privacy checks are never listed
 # (left out: test_published_documentation_has_no_internal_host, 15.6 s;
 # test_exact_reproduction_and_check_detects_tampering, 5.5 s).
 tests/capabilities/test_generated_html_freshness.py::test_every_registered_page_is_byte_identical_to_its_generator
+tests/capabilities/test_generated_html_freshness.py::test_regenerated_pages_inherit_core_brand_tokens
 tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/code_checks/docs/agent-pack.md]
 tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/drilling_riser/docs/agent-pack.md]
 tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/marine_ops/artificial_lift/docs/agent-pack.md]
@@ -52,4 +55,5 @@ tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaig
 tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_force_overwrites
 tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_resume_skips_existing
 tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_returns_result
+tests/solvers/orcaflex/test_model_catalogue.py::test_committed_page_is_fresh
 tests/solvers/orcaflex/test_yaml_validator_timestep.py::test_production_validator_accepts_campaign_objects
