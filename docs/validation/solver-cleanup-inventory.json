@@ -192,7 +192,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/calculix/fem_chain.py",
-          "sha256": "9402b4b0432feb0bf594f7e03a1be8b40e4c0d2eedead1dd12c112557ebc5eca"
+          "sha256": "655c1b86f3828bfda54afe6dd2b0a445543fee1a127ecad174ea218d887f9cae"
         }
       ],
       "observations": {

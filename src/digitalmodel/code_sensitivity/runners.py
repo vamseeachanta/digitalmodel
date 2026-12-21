@@ -136,6 +136,71 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
     return run
 
 
+def _library_curve(prefix: str, class_input: str, inputs: Mapping[str, Any]):
+    """The confirmed library curve of one code, or NotAvailable with the reason."""
+    from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_library_curve
+
+    curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
+    try:
+        curve = get_library_curve(curve_id)
+        curve.require_confirmed()
+    except KeyError as exc:
+        raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
+    except UnconfirmedSNCurveError as exc:
+        raise NotAvailable(f"{curve_id} is not confirmed by a held source: {exc}") from exc
+    return curve_id, curve
+
+
+def _curve_basis(curve_id: str, curve) -> str:
+    return (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
+            f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
+
+
+def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Miner damage of one block of constant-range cycles: n / N on the thickness-corrected curve."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        import numpy as np
+
+        from digitalmodel.fatigue.damage import thickness_correction
+
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
+                                            curve.thickness_ref, curve.thickness_exponent)[0])
+        allowable = float(curve.cycles(stress))
+        damage = inputs["block_cycles"] / allowable
+        knee = curve.switch_stress
+        below = knee is not None and stress < knee
+        steps = {
+            "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
+            "corrected stress range": Step(stress, RESULT, "MPa"),
+            "allowable cycles": Step(allowable, RESULT, "cycles"),
+            "slope applied": Step(curve.m2 if below else curve.m1, RESISTANCE),
+        }
+        if knee is not None:
+            steps["knee stress range"] = Step(knee, RESISTANCE, "MPa")
+        return CodeRun(damage, within_limit(damage, 1.0), steps, _curve_basis(curve_id, curve),
+                       ("damage is the block count over the allowable count on the curve; no fatigue factor",))
+    return run
+
+
+def sn_knee(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Stress range at the slope change of the library curve, with the endurance there."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        knee = curve.switch_stress
+        if knee is None:
+            raise NotAvailable(f"{curve_id} has a single slope and no knee")
+        endurance = 10 ** curve.log_a1 * knee ** (-curve.m1)  # first segment at the knee
+        steps = {
+            "endurance at the knee": Step(endurance, RESULT, "cycles"),
+            "slope above the knee": Step(curve.m1, RESISTANCE),
+            "slope below the knee": Step(curve.m2, RESISTANCE),
+            "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),
+        }
+        return CodeRun(knee, None, steps, _curve_basis(curve_id, curve))
+    return run
+
+
 # ---------------------------------------------------------------- mooring line strength
 
 def _strength_steps(screen, inputs: Mapping[str, Any], on_capacity: bool) -> dict[str, Step]:
@@ -242,3 +307,87 @@ def wind_basis(label):
                        {key: Step(row[key], LOAD_FACTOR, "-") for key in
                         ("averaging_factor", "code_factor")}, row["source"])
     return run
+
+
+# ---------------------------------------------------------------- lifting: padeye and lift dynamic factor
+
+_API_SITE = {"onshore": "land", "inshore": "sheltered", "offshore": "offshore"}
+
+
+def _lift_factors(code: str, inputs: Mapping[str, Any]):
+    """Load factors of one code from its own function: (factors, dynamic factor name)."""
+    from digitalmodel.lifting_lug import code_checks as cc
+
+    mass = inputs["gross_mass_t"]
+    if code == "n001":
+        return cc.n001_load_factors(mass, inputs["location"], inputs["skew_load_factor"]), "dynamic"
+    legs = inputs["num_slings"]
+    return cc.dnv_273_load_factors(
+        mass, inputs["operational_class"], legs,
+        inputs["skew_load_factor"] if legs > 1 else None,
+        inputs["most_loaded_share"], inputs["sling_angle_deg"]), "design"
+
+
+def _split_factors(code: str, inputs: Mapping[str, Any]) -> tuple[float, float, list]:
+    import math
+
+    factors, dynamic_name = _lift_factors(code, inputs)
+    dynamic = next(f.value for f in factors if f.name == dynamic_name)
+    others = math.prod(f.value for f in factors if f.name != dynamic_name)
+    return dynamic, others, factors
+
+
+def _padeye(inputs: Mapping[str, Any]):
+    from digitalmodel.lifting_lug.code_checks import Padeye
+
+    return Padeye(plate_thickness_mm=inputs["plate_thickness_mm"], pin_diameter_mm=inputs["pin_diameter_mm"],
+                  hole_diameter_mm=inputs["hole_diameter_mm"], outer_radius_mm=inputs["outer_radius_mm"],
+                  yield_strength_mpa=inputs["yield_strength_mpa"])
+
+
+def _padeye_run(code: str, inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.lifting_lug import code_checks as cc
+
+    dynamic, others, factors = _split_factors(code, inputs)
+    design_load = inputs["gross_mass_t"] * cc.G_M_S2 * dynamic * others
+    padeye = _padeye(inputs)
+    if code == "n001":
+        checks = cc.n001_checks(padeye, design_load, inputs["padeye_use"])
+    else:
+        checks = cc.dnv_273_checks(padeye, design_load)
+    governing = max(checks, key=lambda c: c["utilization"])
+    steps = {"dynamic factor": Step(dynamic, LOAD_FACTOR),
+             "other load factors": Step(others, LOAD_FACTOR),
+             "design load": Step(design_load, RESULT, "kN"),
+             "allowable stress": Step(governing["allowable_mpa"], MATERIAL_FACTOR, "MPa")}
+    notes = (f"governing check {governing['name']}",)
+    return CodeRun(governing["utilization"], all(c["passes"] for c in checks), steps, governing["clause"], notes)
+
+
+def lifting_padeye_n001(inputs: Mapping[str, Any]) -> CodeRun:
+    return _padeye_run("n001", inputs)
+
+
+def lifting_padeye_273(inputs: Mapping[str, Any]) -> CodeRun:
+    return _padeye_run("273", inputs)
+
+
+def lift_factor_n001(inputs: Mapping[str, Any]) -> CodeRun:
+    dynamic, others, factors = _split_factors("n001", inputs)
+    return CodeRun(dynamic, None, {"other load factors": Step(others, LOAD_FACTOR)},
+                   next(f.source for f in factors if f.name == "dynamic") + f", {inputs['location']}")
+
+
+def lift_factor_273(inputs: Mapping[str, Any]) -> CodeRun:
+    dynamic, others, factors = _split_factors("273", inputs)
+    return CodeRun(dynamic, None, {"other load factors": Step(others, LOAD_FACTOR)},
+                   next(f.source for f in factors if f.name == "design"))
+
+
+def lift_factor_api_2a(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.lifting_lug.code_checks import _API_2A_WSD_LIFT_EDITIONS, api_rp_2a_wsd_lift_load_factor
+
+    out = api_rp_2a_wsd_lift_load_factor(_API_SITE[inputs["location"]], "lift_point", _API_2A_WSD_LIFT_EDITIONS[0])
+    return CodeRun(out["load_factor"], None, {"other load factors": Step(1.0, LOAD_FACTOR)}, out["clause"],
+                   ("a minimum factor on the static load that includes the dynamic effect; the check is at "
+                    "0.6 x yield in tension, with no one-third increase",))

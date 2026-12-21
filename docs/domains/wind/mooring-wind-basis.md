@@ -359,6 +359,36 @@ wind alone raises the peak force by a factor of about 1.44 over the steady 30 s 
 A larger rise in line tension comes from the response of the moored system. The
 [dynamic unit check](../environmental-loads/dynamic-check.md) shows that effect by period and damping.
 
+## How to choose a code
+
+A comparison shows the spread; a design needs one basis and a reason for it. Four steps:
+
+1. **Take the code written for what is moored, and where.** A ship at a berth: OCIMF MEG4
+   for the ship's lines and fittings, PIANC WG 153B for the berth. A permanent offshore
+   mooring: API RP 2SK or DNV-OS-E301. A naval facility: UFC 4-159-03. A port designed to
+   British practice: BS 6349-1. Codes for fixed platforms, members or buildings (API RP 2A,
+   ISO 19901-1 local actions, ASCE 7, EN 1991-1-4) give the wind, not the mooring method.
+2. **Match the wind to the response.** Use the averaging period and gust treatment the chosen
+   code gives for the analysis (Table 11), and quote the period with every speed. Use the
+   coefficients written for the body (MEG4 gives them for ships), not a generic Cf, and the
+   code's own height and shielding rules.
+3. **Check against the most onerous code that could apply, and explain the gap.** Run the
+   other applicable mooring codes on the same storm. A gap that comes from the averaging
+   period, the gust ratio or a code factor is convention: keep the governing code's value and
+   state the gap. A gap that comes from physics, such as a soft mooring that follows slow
+   gusts or a squall, needs its own analysis: the mean-plus-spectrum case or a squall time
+   history.
+4. **Report the steady check and one dynamic case.** The steady value of the governing code is
+   the design basis. The dynamic case, from the same hourly mean with several seeds, shows
+   whether the moored system amplifies it; report each seed's maximum and their mean.
+   Take squalls separately.
+
+At the storm on this page (60 kn as a 30 s mean), step 1 gives MEG4 for a ship at a berth:
+583.6 N on 1 m2 at Cf 1. The other mooring codes bracket it from 504.8 N (BS 6349-1, 13.5 %
+lower) to 665.6 N (UFC, non-hurricane, 14.1 % higher), and all three causes of that range
+(gust ratio, code factor, averaging period) are convention. A design that follows MEG4 and
+states this range has considered the alternatives; it does not need to adopt the largest.
+
 ## How a project uses this
 
 A project keeps its site wind, areas, coefficients and results in its own input
